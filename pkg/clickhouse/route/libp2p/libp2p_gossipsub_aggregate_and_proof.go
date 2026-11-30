@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/ClickHouse/ch-go/proto"
+
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 )
@@ -100,6 +102,12 @@ func (b *libp2pGossipsubAggregateAndProofBatch) appendRuntime(event *xatu.Decora
 //nolint:gosec // G115: proto uint64 values are bounded by ClickHouse uint32 column schema
 func (b *libp2pGossipsubAggregateAndProofBatch) appendPayload(event *xatu.DecoratedEvent) {
 	payload := event.GetLibp2PTraceGossipsubAggregateAndProof()
+
+	if index := payload.GetMessage().GetAggregate().GetData().GetOriginalDataIndex(); index != nil {
+		b.AttestationDataIndex.Append(proto.NewNullable(index.GetValue()))
+	} else {
+		b.AttestationDataIndex.Append(proto.Nullable[uint64]{})
+	}
 
 	msg := payload.GetMessage()
 	if msg == nil {

@@ -49,7 +49,7 @@ func (p *Processor) handleGossipAggregateAndProof(
 
 		message := evt.SignedAggregateAttestationAndProofElectra.GetMessage()
 
-		return p.handleAggregateAndProofFromCommitteeAttestation(ctx, clientMeta, event, &evt.TraceEventPayloadMetaData, message.GetAggregatorIndex(), message.GetAggregate())
+		return p.handleAggregateAndProofFromCommitteeAttestation(ctx, clientMeta, event, &evt.TraceEventPayloadMetaData, message.GetAggregatorIndex(), message.GetAggregate(), false)
 	case *TraceEventSignedAggregateAttestationAndProofGloas:
 		if evt.SignedAggregateAttestationAndProofGloas == nil || evt.SignedAggregateAttestationAndProofGloas.GetMessage() == nil {
 			return fmt.Errorf("handleGossipAggregateAndProof() called with nil gloas aggregate attestation and proof")
@@ -57,7 +57,7 @@ func (p *Processor) handleGossipAggregateAndProof(
 
 		message := evt.SignedAggregateAttestationAndProofGloas.GetMessage()
 
-		return p.handleAggregateAndProofFromCommitteeAttestation(ctx, clientMeta, event, &evt.TraceEventPayloadMetaData, message.GetAggregatorIndex(), message.GetAggregate())
+		return p.handleAggregateAndProofFromCommitteeAttestation(ctx, clientMeta, event, &evt.TraceEventPayloadMetaData, message.GetAggregatorIndex(), message.GetAggregate(), true)
 	case *TraceEventSignedAggregateAttestationAndProofPQ:
 		if evt.Data == nil {
 			return fmt.Errorf("handleGossipAggregateAndProof() called with nil pq aggregate attestation data")
@@ -67,7 +67,7 @@ func (p *Processor) handleGossipAggregateAndProof(
 			AggregationBits: evt.AggregationBits,
 			Data:            evt.Data,
 			CommitteeBits:   bitfield.Bitvector64(evt.CommitteeBits),
-		})
+		}, true)
 	default:
 		return fmt.Errorf("unsupported payload type for aggregate and proof: %T", payload)
 	}
@@ -164,12 +164,20 @@ func (p *Processor) handleAggregateAndProofFromCommitteeAttestation(
 	payload *TraceEventPayloadMetaData,
 	aggregatorIndex primitives.ValidatorIndex,
 	attestation committeeAttestation,
+	hasPayloadVote bool,
 ) error {
 	if attestation.GetData() == nil {
 		return fmt.Errorf("handleAggregateAndProofFromCommitteeAttestation() called with nil attestation data")
 	}
 
 	attestationData := attestation.GetData()
+
+	// Only Gloas/PQ interpret data.index as a payload vote. Keep its exact value
+	// separately: Index below remains the committee projection used by existing consumers.
+	var originalDataIndex *wrapperspb.UInt64Value
+	if hasPayloadVote {
+		originalDataIndex = wrapperspb.UInt64(uint64(attestationData.GetCommitteeIndex()))
+	}
 
 	// Create the aggregate and proof message using the actual payload data with V2 types
 	aggregateAndProof := &v1.SignedAggregateAttestationAndProofV2{
@@ -189,7 +197,8 @@ func (p *Processor) handleAggregateAndProofFromCommitteeAttestation(
 						Root:  fmt.Sprintf("0x%x", attestationData.GetTarget().GetRoot()),
 					},
 					// For Electra, derive committee index from committee bits
-					Index: wrapperspb.UInt64(deriveCommitteeIndexFromBits(attestation.GetCommitteeBits())),
+					Index:             wrapperspb.UInt64(deriveCommitteeIndexFromBits(attestation.GetCommitteeBits())),
+					OriginalDataIndex: originalDataIndex,
 				},
 				Signature: fmt.Sprintf("0x%x", attestation.GetSignature()),
 			},

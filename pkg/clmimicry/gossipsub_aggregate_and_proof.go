@@ -133,9 +133,10 @@ func (p *Processor) handleAggregateAndProofFromAttestation(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_GOSSIPSUB_AGGREGATE_AND_PROOF,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_GOSSIPSUB_AGGREGATE_AND_PROOF,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -221,9 +222,10 @@ func (p *Processor) handleAggregateAndProofFromCommitteeAttestation(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_GOSSIPSUB_AGGREGATE_AND_PROOF,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_GOSSIPSUB_AGGREGATE_AND_PROOF,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,

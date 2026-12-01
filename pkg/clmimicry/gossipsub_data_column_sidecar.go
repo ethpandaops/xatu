@@ -42,9 +42,10 @@ func (p *Processor) handleGossipDataColumnSidecar(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_GOSSIPSUB_DATA_COLUMN_SIDECAR,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_GOSSIPSUB_DATA_COLUMN_SIDECAR,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,

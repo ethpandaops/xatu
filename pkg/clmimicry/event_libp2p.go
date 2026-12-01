@@ -213,9 +213,10 @@ func (p *Processor) handleJoinEvent(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_JOIN,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_JOIN,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -253,9 +254,10 @@ func (p *Processor) handleLeaveEvent(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_LEAVE,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_LEAVE,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -292,9 +294,10 @@ func (p *Processor) handleGraftEvent(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_GRAFT,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_GRAFT,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -331,9 +334,10 @@ func (p *Processor) handlePruneEvent(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_PRUNE,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_PRUNE,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -378,9 +382,10 @@ func (p *Processor) handleSendRPCEvent(
 
 	rootRPCEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_SEND_RPC,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       rootEventID,
+			Name:       xatu.Event_LIBP2P_TRACE_SEND_RPC,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         rootEventID,
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -465,9 +470,10 @@ func (p *Processor) handleRecvRPCEvent(
 
 	rootRPCEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_RECV_RPC,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       rootEventID,
+			Name:       xatu.Event_LIBP2P_TRACE_RECV_RPC,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         rootEventID,
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -552,9 +558,10 @@ func (p *Processor) handleDropRPCEvent(
 
 	rootRPCEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_DROP_RPC,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       rootEventID,
+			Name:       xatu.Event_LIBP2P_TRACE_DROP_RPC,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         rootEventID,
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -631,9 +638,10 @@ func (p *Processor) handlePublishMessageEvent(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_PUBLISH_MESSAGE,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_PUBLISH_MESSAGE,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -670,9 +678,10 @@ func (p *Processor) handleRejectMessageEvent(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_REJECT_MESSAGE,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_REJECT_MESSAGE,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -709,9 +718,10 @@ func (p *Processor) handleDuplicateMessageEvent(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_DUPLICATE_MESSAGE,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_DUPLICATE_MESSAGE,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -748,9 +758,10 @@ func (p *Processor) handleDeliverMessageEvent(
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_DELIVER_MESSAGE,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_DELIVER_MESSAGE,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -960,9 +971,10 @@ func (p *Processor) parseRPCMetaControlIHave(
 		for _, msgWithIndex := range filteredMsgIDsWithIndex {
 			decoratedEvents = append(decoratedEvents, &xatu.DecoratedEvent{
 				Event: &xatu.Event{
-					Name:     eventType,
-					DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-					Id:       uuid.New().String(),
+					Name:       eventType,
+					DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+					SourceTime: traceSourceTime(event),
+					Id:         uuid.New().String(),
 				},
 				Meta: &xatu.Meta{
 					Client: metadata,
@@ -1026,9 +1038,10 @@ func (p *Processor) parseRPCMetaControlIWant(
 		for _, msgWithIndex := range filteredMsgIDsWithIndex {
 			decoratedEvents = append(decoratedEvents, &xatu.DecoratedEvent{
 				Event: &xatu.Event{
-					Name:     eventType,
-					DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-					Id:       uuid.New().String(),
+					Name:       eventType,
+					DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+					SourceTime: traceSourceTime(event),
+					Id:         uuid.New().String(),
 				},
 				Meta: &xatu.Meta{
 					Client: metadata,
@@ -1091,9 +1104,10 @@ func (p *Processor) parseRPCMetaControlIDontWant(
 		for _, msgWithIndex := range filteredMsgIDsWithIndex {
 			decoratedEvents = append(decoratedEvents, &xatu.DecoratedEvent{
 				Event: &xatu.Event{
-					Name:     eventType,
-					DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-					Id:       uuid.New().String(),
+					Name:       eventType,
+					DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+					SourceTime: traceSourceTime(event),
+					Id:         uuid.New().String(),
 				},
 				Meta: &xatu.Meta{
 					Client: metadata,
@@ -1161,9 +1175,10 @@ func (p *Processor) parseRPCMetaControlGraft(
 
 		decoratedEvents = append(decoratedEvents, &xatu.DecoratedEvent{
 			Event: &xatu.Event{
-				Name:     xatu.Event_LIBP2P_TRACE_RPC_META_CONTROL_GRAFT,
-				DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-				Id:       uuid.New().String(),
+				Name:       xatu.Event_LIBP2P_TRACE_RPC_META_CONTROL_GRAFT,
+				DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+				SourceTime: traceSourceTime(event),
+				Id:         uuid.New().String(),
 			},
 			Meta: &xatu.Meta{
 				Client: metadata,
@@ -1244,9 +1259,10 @@ func (p *Processor) parseRPCMetaControlPrune(
 			// No peer IDs present - create a single event with empty GraftPeerId
 			decoratedEvents = append(decoratedEvents, &xatu.DecoratedEvent{
 				Event: &xatu.Event{
-					Name:     eventType,
-					DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-					Id:       uuid.New().String(),
+					Name:       eventType,
+					DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+					SourceTime: traceSourceTime(event),
+					Id:         uuid.New().String(),
 				},
 				Meta: &xatu.Meta{
 					Client: metadata,
@@ -1271,9 +1287,10 @@ func (p *Processor) parseRPCMetaControlPrune(
 
 				decoratedEvents = append(decoratedEvents, &xatu.DecoratedEvent{
 					Event: &xatu.Event{
-						Name:     eventType,
-						DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-						Id:       uuid.New().String(),
+						Name:       eventType,
+						DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+						SourceTime: traceSourceTime(event),
+						Id:         uuid.New().String(),
 					},
 					Meta: &xatu.Meta{
 						Client: metadata,
@@ -1377,9 +1394,10 @@ func (p *Processor) parseRPCMetaSubscription(
 
 		decoratedEvents = append(decoratedEvents, &xatu.DecoratedEvent{
 			Event: &xatu.Event{
-				Name:     eventType,
-				DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-				Id:       uuid.New().String(),
+				Name:       eventType,
+				DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+				SourceTime: traceSourceTime(event),
+				Id:         uuid.New().String(),
 			},
 			Meta: &xatu.Meta{
 				Client: metadata,
@@ -1482,9 +1500,10 @@ func (p *Processor) parseRPCMetaMessage(
 		for range filteredMsgIDsWithIndex {
 			decoratedEvents = append(decoratedEvents, &xatu.DecoratedEvent{
 				Event: &xatu.Event{
-					Name:     eventType,
-					DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-					Id:       uuid.New().String(),
+					Name:       eventType,
+					DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+					SourceTime: traceSourceTime(event),
+					Id:         uuid.New().String(),
 				},
 				Meta: &xatu.Meta{
 					Client: metadata,

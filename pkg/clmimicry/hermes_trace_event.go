@@ -7,6 +7,8 @@ package clmimicry
 import (
 	"time"
 
+	"github.com/ethpandaops/xatu/pkg/timestamp"
+
 	"github.com/libp2p/go-libp2p/core/peer"
 )
 
@@ -19,7 +21,10 @@ type TraceEvent struct {
 	Topic     string
 	PeerID    peer.ID
 	Timestamp time.Time
-	Payload   any `json:"Data"` // cannot use field "Data" because of gk.Record method
+	// SourceClock describes the supplied Timestamp. Nil preserves it with unknown basis.
+	// Existing callers remain valid; never infer this identity from collector metadata.
+	SourceClock *timestamp.Identity `json:"SourceClock,omitempty"`
+	Payload     any                 `json:"Data"` // cannot use field "Data" because of gk.Record method
 }
 
 // TraceEventPayloadMetaData contains metadata for trace event payloads.

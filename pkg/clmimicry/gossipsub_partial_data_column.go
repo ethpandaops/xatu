@@ -243,9 +243,10 @@ func (p *Processor) partialDecoratedEvent(
 ) *xatu.DecoratedEvent {
 	return &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     name,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       name,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,

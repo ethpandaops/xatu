@@ -123,9 +123,10 @@ func (p *Processor) handleConnectedEvent(ctx context.Context,
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_CONNECTED,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_CONNECTED,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -161,9 +162,10 @@ func (p *Processor) handleDisconnectedEvent(ctx context.Context,
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_DISCONNECTED,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_DISCONNECTED,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -199,9 +201,10 @@ func (p *Processor) handleSyntheticHeartbeatEvent(ctx context.Context,
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_SYNTHETIC_HEARTBEAT,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_SYNTHETIC_HEARTBEAT,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,
@@ -237,9 +240,10 @@ func (p *Processor) handleIdentifyEvent(ctx context.Context,
 
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
-			Name:     xatu.Event_LIBP2P_TRACE_IDENTIFY,
-			DateTime: timestamppb.New(event.Timestamp.Add(p.clockDrift)),
-			Id:       uuid.New().String(),
+			Name:       xatu.Event_LIBP2P_TRACE_IDENTIFY,
+			DateTime:   timestamppb.New(event.Timestamp.Add(p.clockDrift)),
+			SourceTime: traceSourceTime(event),
+			Id:         uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
 			Client: metadata,

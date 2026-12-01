@@ -49,6 +49,7 @@ CLICKHOUSE_PROTO_GEN_IMAGE ?= xatu-clickhouse-proto-gen:2dba381b6a5d
 		--config /workspace/deploy/clickhouse-proto-gen.yaml \
 		--dsn "clickhouse://xatu-clickhouse-01:9000/default" \
 		--out /workspace/pkg/proto/clickhouse
+	python3 scripts/preserve-source-time-query-contract.py pkg/proto/clickhouse
 	cd pkg/proto/clickhouse && buf generate
 	go build ./pkg/proto/clickhouse/...
 

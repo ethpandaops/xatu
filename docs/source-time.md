@@ -79,7 +79,7 @@ No float conversions occur. Existing API names, field numbers and presence are
 checked against a reflection snapshot of Xatu #1001 (`658b4a98009e`). The local
 regeneration helper preserves those numbers when nullable filters are appended;
 otherwise the generator would move pagination field numbers. It changes no
-upstream generator source and reuses #51 (`2dba381b6a5d`).
+upstream generator source and uses the released `ethpandaops/clickhouse-proto-gen:0.0.31` image, which includes #51.
 
 Example bounded raw SQL (supply a real network and time window):
 

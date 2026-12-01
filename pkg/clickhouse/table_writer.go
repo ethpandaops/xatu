@@ -15,6 +15,7 @@ import (
 	"github.com/ethpandaops/xatu/pkg/clickhouse/telemetry"
 	"github.com/ethpandaops/xatu/pkg/observability"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/pkg/timestamp"
 )
 
 type chTableWriter struct {
@@ -81,7 +82,12 @@ func (tw *chTableWriter) flush(ctx context.Context, events []*xatu.DecoratedEven
 	)
 
 	for _, event := range events {
-		err := batch.FlattenTo(event)
+		err := timestamp.Validate(event.GetEvent())
+		if err != nil {
+			err = fmt.Errorf("source timestamp: %w: %w", err, route.ErrInvalidEvent)
+		} else {
+			err = batch.FlattenTo(event)
+		}
 		if err == nil {
 			continue
 		}

@@ -1064,13 +1064,31 @@ var metaColumnDefs = map[string]metaColumnDef{
 	"meta_labels": {special: "labels"},
 }
 
+// Source metadata is independent of ClientMeta; absent origin fields stay NULL.
+var sourceColumnExprs = map[string]string{
+	"meta_source_date_time":           "route.SourceOriginalTime(event)",
+	"meta_source_corrected_date_time": "route.SourceCorrectedTime(event)",
+	"meta_source_time_basis":          "route.SourceTimeBasis(event)",
+	"meta_source_clock_id":            "route.SourceIdentityString(event.GetEvent().GetSourceTime().GetClockId())",
+	"meta_source_process_id":          "route.SourceIdentityString(event.GetEvent().GetSourceTime().GetProcessId())",
+	"meta_source_host_id":             "route.SourceIdentityString(event.GetEvent().GetSourceTime().GetHostId())",
+	"meta_source_time_precision_ns":   "route.SourceTimePrecision(event)",
+	"meta_source_time_capture":        "route.SourceIdentityString(event.GetEvent().GetSourceTime().GetCapture())",
+}
+
 func writeAppendMetadata(b *bytes.Buffer, batchName string, cols []column, gens []protoGen) {
 	b.WriteString("func (b *" + batchName + ") appendMetadata(event *xatu.DecoratedEvent) {\n")
+
+	for _, col := range cols {
+		if expr, ok := sourceColumnExprs[col.Name]; ok {
+			fmt.Fprintf(b, "\tb.%s.Append(%s)\n", col.Field, expr)
+		}
+	}
 	b.WriteString("\tif event == nil || event.GetMeta() == nil {\n")
 
 	// Nil case: append zero values for all meta columns.
 	for i, col := range cols {
-		if !strings.HasPrefix(col.Name, "meta_") {
+		if !strings.HasPrefix(col.Name, "meta_") || strings.HasPrefix(col.Name, "meta_source_") {
 			continue
 		}
 
@@ -1102,7 +1120,7 @@ func writeAppendMetadata(b *bytes.Buffer, batchName string, cols []column, gens 
 	}
 
 	for i, col := range cols {
-		if !strings.HasPrefix(col.Name, "meta_") {
+		if !strings.HasPrefix(col.Name, "meta_") || strings.HasPrefix(col.Name, "meta_source_") {
 			continue
 		}
 

@@ -12,7 +12,7 @@ preserved, not normalized to a boolean or silently rejected by collection.
 Electra and earlier inputs leave this field absent. Existing `data.index`
 and ClickHouse `committee_index` retain their previous meanings.
 
-Migration 029 adds `attestation_data_index Nullable(UInt64)` to
+Migration 031 adds `attestation_data_index Nullable(UInt64)` to
 `libp2p_gossipsub_aggregate_and_proof_local` and its Distributed table. The
 column is NULL for pre-Gloas input, events from older collectors, and
 historical rows. Never coalesce NULL to zero when grouping payload votes:
@@ -33,7 +33,7 @@ votes must also use the existing block root and source/target checkpoints.
 
 ## Rollout
 
-Apply migration 029 before deploying the updated ClickHouse writer or typed
+Apply migration 031 before deploying the updated ClickHouse writer or typed
 query API. Update the collector, server and consumer together so the new
 field survives any JSON conversion as well as protobuf transport. An old
 collector remains readable, but its new column will be NULL. No client
@@ -50,29 +50,16 @@ query builder and row mapper use `ethpandaops/clickhouse-proto-gen:0.0.29`
 against the migrated Distributed table, followed by the pinned Buf plugins.
 The event protobuf and VT implementation use the repository root Buf config.
 
-Two existing read-generator limitations require compatibility adjustments
-when regenerating this table:
-
-- Keep `attestation_data_index` at field 51 in the response and field 44 in
-  the list request. Keep existing pagination tags (`page_size` 41,
-  `page_token` 42, `order_by` 43); the generator otherwise shifts them.
-- Keep protobuf descriptor names spelled `Libp2p...`, but keep public Go
-  identifiers spelled `Libp2P...`, matching the committed read API. After
-  Buf generation, normalize `Libp2p` to `Libp2P` in this table's `.pb.go`
-  identifiers/text only; do not change the protobuf schema or descriptor
-  bytes. The pinned ClickHouse generator already uses `Libp2P` in its Go
-  query builder and row mapper.
-
-These are compatibility constraints of the existing generator, not a
-change to wire naming. The tests pin them. A broad unreviewed `make proto`
-regeneration can still overwrite these adjustments; a general generator
-compatibility fix is outside this focused change.
+`make .proto-clickhouse` regenerates the read package as is. Adding the
+column gives `attestation_data_index` field 51 in the response and field 41
+in the list request, and moves `page_size`, `page_token` and `order_by` to
+42, 43 and 44.
 
 ## Validation
 
 ```sh
 go test ./pkg/clmimicry ./pkg/clickhouse/route/libp2p \
-  ./pkg/proto/eth/v1 ./pkg/proto/clickhouse \
+  ./pkg/proto/eth/v1 \
   ./pkg/server/service/event-ingester/event/libp2p
 ```
 

@@ -106,7 +106,7 @@ type Libp2PGossipsubAggregateAndProof struct {
 	MetaClientGeoAutonomousSystemOrganization *wrapperspb.StringValue `protobuf:"bytes,49,opt,name=meta_client_geo_autonomous_system_organization,json=metaClientGeoAutonomousSystemOrganization,proto3" json:"meta_client_geo_autonomous_system_organization,omitempty"`
 	// Name of the network associated with the client
 	MetaNetworkName string `protobuf:"bytes,50,opt,name=meta_network_name,json=metaNetworkName,proto3" json:"meta_network_name,omitempty"`
-	// Original Gloas/PQ AttestationData.index before committee projection (0 or 1 for valid payload votes); NULL for pre-Gloas or unavailable data
+	// Original Gloas/PQ AttestationData.index before committee projection (0 or 1 for valid payload votes), NULL for pre-Gloas or unavailable data
 	AttestationDataIndex *wrapperspb.UInt64Value `protobuf:"bytes,51,opt,name=attestation_data_index,json=attestationDataIndex,proto3" json:"attestation_data_index,omitempty"`
 }
 
@@ -515,19 +515,19 @@ type ListLibp2PGossipsubAggregateAndProofRequest struct {
 	MetaClientGeoAutonomousSystemNumber *NullableUInt32Filter `protobuf:"bytes,39,opt,name=meta_client_geo_autonomous_system_number,json=metaClientGeoAutonomousSystemNumber,proto3" json:"meta_client_geo_autonomous_system_number,omitempty"`
 	// Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
 	MetaClientGeoAutonomousSystemOrganization *NullableStringFilter `protobuf:"bytes,40,opt,name=meta_client_geo_autonomous_system_organization,json=metaClientGeoAutonomousSystemOrganization,proto3" json:"meta_client_geo_autonomous_system_organization,omitempty"`
-	// Filter by attestation_data_index - Original Gloas/PQ AttestationData.index before committee projection (0 or 1 for valid payload votes); NULL for pre-Gloas or unavailable data (optional)
-	AttestationDataIndex *NullableUInt64Filter `protobuf:"bytes,44,opt,name=attestation_data_index,json=attestationDataIndex,proto3" json:"attestation_data_index,omitempty"`
+	// Filter by attestation_data_index - Original Gloas/PQ AttestationData.index before committee projection (0 or 1 for valid payload votes), NULL for pre-Gloas or unavailable data (optional)
+	AttestationDataIndex *NullableUInt64Filter `protobuf:"bytes,41,opt,name=attestation_data_index,json=attestationDataIndex,proto3" json:"attestation_data_index,omitempty"`
 	// The maximum number of libp2p_gossipsub_aggregate_and_proof to return.
 	// If unspecified, at most 100 items will be returned.
 	// The maximum value is 10000; values above 10000 will be coerced to 10000.
-	PageSize int32 `protobuf:"varint,41,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// A page token, received from a previous `ListLibp2PGossipsubAggregateAndProof` call.
+	PageSize int32 `protobuf:"varint,42,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// A page token, received from a previous `ListLibp2pGossipsubAggregateAndProof` call.
 	// Provide this to retrieve the subsequent page.
-	PageToken string `protobuf:"bytes,42,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageToken string `protobuf:"bytes,43,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// The order of results. Format: comma-separated list of fields.
 	// Example: "foo,bar" or "foo desc,bar" for descending order on foo.
 	// If unspecified, results will be returned in the default order.
-	OrderBy string `protobuf:"bytes,43,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
+	OrderBy string `protobuf:"bytes,44,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
 }
 
 func (x *ListLibp2PGossipsubAggregateAndProofRequest) Reset() {
@@ -1367,16 +1367,16 @@ var file_libp2p_gossipsub_aggregate_and_proof_proto_rawDesc = []byte{
 	0x69, 0x65, 0x6e, 0x74, 0x47, 0x65, 0x6f, 0x41, 0x75, 0x74, 0x6f, 0x6e, 0x6f, 0x6d, 0x6f, 0x75,
 	0x73, 0x53, 0x79, 0x73, 0x74, 0x65, 0x6d, 0x4f, 0x72, 0x67, 0x61, 0x6e, 0x69, 0x7a, 0x61, 0x74,
 	0x69, 0x6f, 0x6e, 0x12, 0x59, 0x0a, 0x16, 0x61, 0x74, 0x74, 0x65, 0x73, 0x74, 0x61, 0x74, 0x69,
-	0x6f, 0x6e, 0x5f, 0x64, 0x61, 0x74, 0x61, 0x5f, 0x69, 0x6e, 0x64, 0x65, 0x78, 0x18, 0x2c, 0x20,
+	0x6f, 0x6e, 0x5f, 0x64, 0x61, 0x74, 0x61, 0x5f, 0x69, 0x6e, 0x64, 0x65, 0x78, 0x18, 0x29, 0x20,
 	0x01, 0x28, 0x0b, 0x32, 0x23, 0x2e, 0x63, 0x6c, 0x69, 0x63, 0x6b, 0x68, 0x6f, 0x75, 0x73, 0x65,
 	0x2e, 0x76, 0x31, 0x2e, 0x4e, 0x75, 0x6c, 0x6c, 0x61, 0x62, 0x6c, 0x65, 0x55, 0x49, 0x6e, 0x74,
 	0x36, 0x34, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x14, 0x61, 0x74, 0x74, 0x65, 0x73, 0x74,
 	0x61, 0x74, 0x69, 0x6f, 0x6e, 0x44, 0x61, 0x74, 0x61, 0x49, 0x6e, 0x64, 0x65, 0x78, 0x12, 0x1b,
-	0x0a, 0x09, 0x70, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x18, 0x29, 0x20, 0x01, 0x28,
+	0x0a, 0x09, 0x70, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x18, 0x2a, 0x20, 0x01, 0x28,
 	0x05, 0x52, 0x08, 0x70, 0x61, 0x67, 0x65, 0x53, 0x69, 0x7a, 0x65, 0x12, 0x1d, 0x0a, 0x0a, 0x70,
-	0x61, 0x67, 0x65, 0x5f, 0x74, 0x6f, 0x6b, 0x65, 0x6e, 0x18, 0x2a, 0x20, 0x01, 0x28, 0x09, 0x52,
+	0x61, 0x67, 0x65, 0x5f, 0x74, 0x6f, 0x6b, 0x65, 0x6e, 0x18, 0x2b, 0x20, 0x01, 0x28, 0x09, 0x52,
 	0x09, 0x70, 0x61, 0x67, 0x65, 0x54, 0x6f, 0x6b, 0x65, 0x6e, 0x12, 0x19, 0x0a, 0x08, 0x6f, 0x72,
-	0x64, 0x65, 0x72, 0x5f, 0x62, 0x79, 0x18, 0x2b, 0x20, 0x01, 0x28, 0x09, 0x52, 0x07, 0x6f, 0x72,
+	0x64, 0x65, 0x72, 0x5f, 0x62, 0x79, 0x18, 0x2c, 0x20, 0x01, 0x28, 0x09, 0x52, 0x07, 0x6f, 0x72,
 	0x64, 0x65, 0x72, 0x42, 0x79, 0x22, 0xd7, 0x01, 0x0a, 0x2c, 0x4c, 0x69, 0x73, 0x74, 0x4c, 0x69,
 	0x62, 0x70, 0x32, 0x70, 0x47, 0x6f, 0x73, 0x73, 0x69, 0x70, 0x73, 0x75, 0x62, 0x41, 0x67, 0x67,
 	0x72, 0x65, 0x67, 0x61, 0x74, 0x65, 0x41, 0x6e, 0x64, 0x50, 0x72, 0x6f, 0x6f, 0x66, 0x52, 0x65,
@@ -1443,11 +1443,11 @@ func file_libp2p_gossipsub_aggregate_and_proof_proto_rawDescGZIP() []byte {
 
 var file_libp2p_gossipsub_aggregate_and_proof_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_libp2p_gossipsub_aggregate_and_proof_proto_goTypes = []any{
-	(*Libp2PGossipsubAggregateAndProof)(nil),             // 0: clickhouse.v1.Libp2PGossipsubAggregateAndProof
-	(*ListLibp2PGossipsubAggregateAndProofRequest)(nil),  // 1: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest
-	(*ListLibp2PGossipsubAggregateAndProofResponse)(nil), // 2: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofResponse
-	(*GetLibp2PGossipsubAggregateAndProofRequest)(nil),   // 3: clickhouse.v1.GetLibp2PGossipsubAggregateAndProofRequest
-	(*GetLibp2PGossipsubAggregateAndProofResponse)(nil),  // 4: clickhouse.v1.GetLibp2PGossipsubAggregateAndProofResponse
+	(*Libp2PGossipsubAggregateAndProof)(nil),             // 0: clickhouse.v1.Libp2pGossipsubAggregateAndProof
+	(*ListLibp2PGossipsubAggregateAndProofRequest)(nil),  // 1: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest
+	(*ListLibp2PGossipsubAggregateAndProofResponse)(nil), // 2: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofResponse
+	(*GetLibp2PGossipsubAggregateAndProofRequest)(nil),   // 3: clickhouse.v1.GetLibp2pGossipsubAggregateAndProofRequest
+	(*GetLibp2PGossipsubAggregateAndProofResponse)(nil),  // 4: clickhouse.v1.GetLibp2pGossipsubAggregateAndProofResponse
 	(*wrapperspb.StringValue)(nil),                       // 5: google.protobuf.StringValue
 	(*wrapperspb.DoubleValue)(nil),                       // 6: google.protobuf.DoubleValue
 	(*wrapperspb.UInt32Value)(nil),                       // 7: google.protobuf.UInt32Value
@@ -1460,59 +1460,59 @@ var file_libp2p_gossipsub_aggregate_and_proof_proto_goTypes = []any{
 	(*NullableUInt64Filter)(nil),                         // 14: clickhouse.v1.NullableUInt64Filter
 }
 var file_libp2p_gossipsub_aggregate_and_proof_proto_depIdxs = []int32{
-	5,  // 0: clickhouse.v1.Libp2PGossipsubAggregateAndProof.meta_client_ip:type_name -> google.protobuf.StringValue
-	6,  // 1: clickhouse.v1.Libp2PGossipsubAggregateAndProof.meta_client_geo_longitude:type_name -> google.protobuf.DoubleValue
-	6,  // 2: clickhouse.v1.Libp2PGossipsubAggregateAndProof.meta_client_geo_latitude:type_name -> google.protobuf.DoubleValue
-	7,  // 3: clickhouse.v1.Libp2PGossipsubAggregateAndProof.meta_client_geo_autonomous_system_number:type_name -> google.protobuf.UInt32Value
-	5,  // 4: clickhouse.v1.Libp2PGossipsubAggregateAndProof.meta_client_geo_autonomous_system_organization:type_name -> google.protobuf.StringValue
-	8,  // 5: clickhouse.v1.Libp2PGossipsubAggregateAndProof.attestation_data_index:type_name -> google.protobuf.UInt64Value
-	9,  // 6: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_network_name:type_name -> clickhouse.v1.StringFilter
-	10, // 7: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.slot_start_date_time:type_name -> clickhouse.v1.UInt32Filter
-	9,  // 8: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_name:type_name -> clickhouse.v1.StringFilter
-	11, // 9: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.peer_id_unique_key:type_name -> clickhouse.v1.Int64Filter
-	9,  // 10: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.message_id:type_name -> clickhouse.v1.StringFilter
-	10, // 11: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.updated_date_time:type_name -> clickhouse.v1.UInt32Filter
-	11, // 12: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.event_date_time:type_name -> clickhouse.v1.Int64Filter
-	10, // 13: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.slot:type_name -> clickhouse.v1.UInt32Filter
-	10, // 14: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.epoch:type_name -> clickhouse.v1.UInt32Filter
-	10, // 15: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.epoch_start_date_time:type_name -> clickhouse.v1.UInt32Filter
-	10, // 16: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.wallclock_slot:type_name -> clickhouse.v1.UInt32Filter
-	10, // 17: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.wallclock_slot_start_date_time:type_name -> clickhouse.v1.UInt32Filter
-	10, // 18: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.wallclock_epoch:type_name -> clickhouse.v1.UInt32Filter
-	10, // 19: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.wallclock_epoch_start_date_time:type_name -> clickhouse.v1.UInt32Filter
-	10, // 20: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.propagation_slot_start_diff:type_name -> clickhouse.v1.UInt32Filter
-	10, // 21: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.message_size:type_name -> clickhouse.v1.UInt32Filter
-	9,  // 22: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.topic_layer:type_name -> clickhouse.v1.StringFilter
-	9,  // 23: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.topic_fork_digest_value:type_name -> clickhouse.v1.StringFilter
-	9,  // 24: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.topic_name:type_name -> clickhouse.v1.StringFilter
-	9,  // 25: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.topic_encoding:type_name -> clickhouse.v1.StringFilter
-	10, // 26: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.aggregator_index:type_name -> clickhouse.v1.UInt32Filter
-	9,  // 27: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.committee_index:type_name -> clickhouse.v1.StringFilter
-	9,  // 28: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.aggregation_bits:type_name -> clickhouse.v1.StringFilter
-	9,  // 29: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.beacon_block_root:type_name -> clickhouse.v1.StringFilter
-	10, // 30: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.source_epoch:type_name -> clickhouse.v1.UInt32Filter
-	9,  // 31: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.source_root:type_name -> clickhouse.v1.StringFilter
-	10, // 32: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.target_epoch:type_name -> clickhouse.v1.UInt32Filter
-	9,  // 33: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.target_root:type_name -> clickhouse.v1.StringFilter
-	9,  // 34: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_version:type_name -> clickhouse.v1.StringFilter
-	9,  // 35: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_implementation:type_name -> clickhouse.v1.StringFilter
-	9,  // 36: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_os:type_name -> clickhouse.v1.StringFilter
-	12, // 37: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_ip:type_name -> clickhouse.v1.NullableStringFilter
-	9,  // 38: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_geo_city:type_name -> clickhouse.v1.StringFilter
-	9,  // 39: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_geo_country:type_name -> clickhouse.v1.StringFilter
-	9,  // 40: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_geo_country_code:type_name -> clickhouse.v1.StringFilter
-	9,  // 41: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_geo_continent_code:type_name -> clickhouse.v1.StringFilter
-	6,  // 42: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_geo_longitude:type_name -> google.protobuf.DoubleValue
-	6,  // 43: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_geo_latitude:type_name -> google.protobuf.DoubleValue
-	13, // 44: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_geo_autonomous_system_number:type_name -> clickhouse.v1.NullableUInt32Filter
-	12, // 45: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.meta_client_geo_autonomous_system_organization:type_name -> clickhouse.v1.NullableStringFilter
-	14, // 46: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest.attestation_data_index:type_name -> clickhouse.v1.NullableUInt64Filter
-	0,  // 47: clickhouse.v1.ListLibp2PGossipsubAggregateAndProofResponse.libp2p_gossipsub_aggregate_and_proof:type_name -> clickhouse.v1.Libp2PGossipsubAggregateAndProof
-	0,  // 48: clickhouse.v1.GetLibp2PGossipsubAggregateAndProofResponse.item:type_name -> clickhouse.v1.Libp2PGossipsubAggregateAndProof
-	1,  // 49: clickhouse.v1.Libp2PGossipsubAggregateAndProofService.List:input_type -> clickhouse.v1.ListLibp2PGossipsubAggregateAndProofRequest
-	3,  // 50: clickhouse.v1.Libp2PGossipsubAggregateAndProofService.Get:input_type -> clickhouse.v1.GetLibp2PGossipsubAggregateAndProofRequest
-	2,  // 51: clickhouse.v1.Libp2PGossipsubAggregateAndProofService.List:output_type -> clickhouse.v1.ListLibp2PGossipsubAggregateAndProofResponse
-	4,  // 52: clickhouse.v1.Libp2PGossipsubAggregateAndProofService.Get:output_type -> clickhouse.v1.GetLibp2PGossipsubAggregateAndProofResponse
+	5,  // 0: clickhouse.v1.Libp2pGossipsubAggregateAndProof.meta_client_ip:type_name -> google.protobuf.StringValue
+	6,  // 1: clickhouse.v1.Libp2pGossipsubAggregateAndProof.meta_client_geo_longitude:type_name -> google.protobuf.DoubleValue
+	6,  // 2: clickhouse.v1.Libp2pGossipsubAggregateAndProof.meta_client_geo_latitude:type_name -> google.protobuf.DoubleValue
+	7,  // 3: clickhouse.v1.Libp2pGossipsubAggregateAndProof.meta_client_geo_autonomous_system_number:type_name -> google.protobuf.UInt32Value
+	5,  // 4: clickhouse.v1.Libp2pGossipsubAggregateAndProof.meta_client_geo_autonomous_system_organization:type_name -> google.protobuf.StringValue
+	8,  // 5: clickhouse.v1.Libp2pGossipsubAggregateAndProof.attestation_data_index:type_name -> google.protobuf.UInt64Value
+	9,  // 6: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_network_name:type_name -> clickhouse.v1.StringFilter
+	10, // 7: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.slot_start_date_time:type_name -> clickhouse.v1.UInt32Filter
+	9,  // 8: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_name:type_name -> clickhouse.v1.StringFilter
+	11, // 9: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.peer_id_unique_key:type_name -> clickhouse.v1.Int64Filter
+	9,  // 10: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.message_id:type_name -> clickhouse.v1.StringFilter
+	10, // 11: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.updated_date_time:type_name -> clickhouse.v1.UInt32Filter
+	11, // 12: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.event_date_time:type_name -> clickhouse.v1.Int64Filter
+	10, // 13: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.slot:type_name -> clickhouse.v1.UInt32Filter
+	10, // 14: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.epoch:type_name -> clickhouse.v1.UInt32Filter
+	10, // 15: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.epoch_start_date_time:type_name -> clickhouse.v1.UInt32Filter
+	10, // 16: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.wallclock_slot:type_name -> clickhouse.v1.UInt32Filter
+	10, // 17: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.wallclock_slot_start_date_time:type_name -> clickhouse.v1.UInt32Filter
+	10, // 18: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.wallclock_epoch:type_name -> clickhouse.v1.UInt32Filter
+	10, // 19: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.wallclock_epoch_start_date_time:type_name -> clickhouse.v1.UInt32Filter
+	10, // 20: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.propagation_slot_start_diff:type_name -> clickhouse.v1.UInt32Filter
+	10, // 21: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.message_size:type_name -> clickhouse.v1.UInt32Filter
+	9,  // 22: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.topic_layer:type_name -> clickhouse.v1.StringFilter
+	9,  // 23: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.topic_fork_digest_value:type_name -> clickhouse.v1.StringFilter
+	9,  // 24: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.topic_name:type_name -> clickhouse.v1.StringFilter
+	9,  // 25: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.topic_encoding:type_name -> clickhouse.v1.StringFilter
+	10, // 26: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.aggregator_index:type_name -> clickhouse.v1.UInt32Filter
+	9,  // 27: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.committee_index:type_name -> clickhouse.v1.StringFilter
+	9,  // 28: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.aggregation_bits:type_name -> clickhouse.v1.StringFilter
+	9,  // 29: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.beacon_block_root:type_name -> clickhouse.v1.StringFilter
+	10, // 30: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.source_epoch:type_name -> clickhouse.v1.UInt32Filter
+	9,  // 31: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.source_root:type_name -> clickhouse.v1.StringFilter
+	10, // 32: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.target_epoch:type_name -> clickhouse.v1.UInt32Filter
+	9,  // 33: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.target_root:type_name -> clickhouse.v1.StringFilter
+	9,  // 34: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_version:type_name -> clickhouse.v1.StringFilter
+	9,  // 35: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_implementation:type_name -> clickhouse.v1.StringFilter
+	9,  // 36: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_os:type_name -> clickhouse.v1.StringFilter
+	12, // 37: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_ip:type_name -> clickhouse.v1.NullableStringFilter
+	9,  // 38: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_geo_city:type_name -> clickhouse.v1.StringFilter
+	9,  // 39: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_geo_country:type_name -> clickhouse.v1.StringFilter
+	9,  // 40: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_geo_country_code:type_name -> clickhouse.v1.StringFilter
+	9,  // 41: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_geo_continent_code:type_name -> clickhouse.v1.StringFilter
+	6,  // 42: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_geo_longitude:type_name -> google.protobuf.DoubleValue
+	6,  // 43: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_geo_latitude:type_name -> google.protobuf.DoubleValue
+	13, // 44: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_geo_autonomous_system_number:type_name -> clickhouse.v1.NullableUInt32Filter
+	12, // 45: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.meta_client_geo_autonomous_system_organization:type_name -> clickhouse.v1.NullableStringFilter
+	14, // 46: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest.attestation_data_index:type_name -> clickhouse.v1.NullableUInt64Filter
+	0,  // 47: clickhouse.v1.ListLibp2pGossipsubAggregateAndProofResponse.libp2p_gossipsub_aggregate_and_proof:type_name -> clickhouse.v1.Libp2pGossipsubAggregateAndProof
+	0,  // 48: clickhouse.v1.GetLibp2pGossipsubAggregateAndProofResponse.item:type_name -> clickhouse.v1.Libp2pGossipsubAggregateAndProof
+	1,  // 49: clickhouse.v1.Libp2pGossipsubAggregateAndProofService.List:input_type -> clickhouse.v1.ListLibp2pGossipsubAggregateAndProofRequest
+	3,  // 50: clickhouse.v1.Libp2pGossipsubAggregateAndProofService.Get:input_type -> clickhouse.v1.GetLibp2pGossipsubAggregateAndProofRequest
+	2,  // 51: clickhouse.v1.Libp2pGossipsubAggregateAndProofService.List:output_type -> clickhouse.v1.ListLibp2pGossipsubAggregateAndProofResponse
+	4,  // 52: clickhouse.v1.Libp2pGossipsubAggregateAndProofService.Get:output_type -> clickhouse.v1.GetLibp2pGossipsubAggregateAndProofResponse
 	51, // [51:53] is the sub-list for method output_type
 	49, // [49:51] is the sub-list for method input_type
 	49, // [49:49] is the sub-list for extension type_name

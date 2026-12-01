@@ -39,6 +39,8 @@ import "pkg/proto/libp2p/peer.proto";
 import "pkg/proto/libp2p/trace.proto";
 import "pkg/proto/libp2p/gossipsub/eth.proto";
 
+import "pkg/proto/telemetry/pq/pq.proto";
+
 import "pkg/proto/noderecord/consensus.proto";
 import "pkg/proto/noderecord/execution.proto";
 
@@ -2904,6 +2906,18 @@ message Event {
     // unincluded, and per-peer blob transaction announcements seen by mimicry.
     MEMPOOL_TRANSACTION_REMOVED = 152;
     MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT = 153;
+
+    // pq.* client telemetry events received over OTLP logs.
+    PQ_CONTEXT = 154;
+    PQ_AGGREGATE_RECEIVED = 155;
+    PQ_AGGREGATE_PROCESSED = 156;
+    PQ_AGGREGATE_PUBLISHED = 157;
+    PQ_VALIDATION_BATCH = 158;
+    PQ_OPERATION_ADMITTED = 159;
+    PQ_OPERATION_COMPLETED = 160;
+    PQ_DUTY_SCHEDULED = 161;
+    PQ_DUTY_COMPLETED = 162;
+    PQ_AGGREGATE_TRAFFIC = 163;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3748,6 +3762,27 @@ message DecoratedEvent {
         [ json_name = "MEMPOOL_TRANSACTION_REMOVED" ];
     MempoolBlobTransactionAnnouncement mempool_blob_transaction_announcement = 274
         [ json_name = "MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT" ];
+
+    xatu.telemetry.pq.Context pq_context = 275
+        [ json_name = "PQ_CONTEXT" ];
+    xatu.telemetry.pq.AggregateReceived pq_aggregate_received = 276
+        [ json_name = "PQ_AGGREGATE_RECEIVED" ];
+    xatu.telemetry.pq.AggregateProcessed pq_aggregate_processed = 277
+        [ json_name = "PQ_AGGREGATE_PROCESSED" ];
+    xatu.telemetry.pq.AggregatePublished pq_aggregate_published = 278
+        [ json_name = "PQ_AGGREGATE_PUBLISHED" ];
+    xatu.telemetry.pq.ValidationBatch pq_validation_batch = 279
+        [ json_name = "PQ_VALIDATION_BATCH" ];
+    xatu.telemetry.pq.OperationAdmitted pq_operation_admitted = 280
+        [ json_name = "PQ_OPERATION_ADMITTED" ];
+    xatu.telemetry.pq.OperationCompleted pq_operation_completed = 281
+        [ json_name = "PQ_OPERATION_COMPLETED" ];
+    xatu.telemetry.pq.DutyScheduled pq_duty_scheduled = 282
+        [ json_name = "PQ_DUTY_SCHEDULED" ];
+    xatu.telemetry.pq.DutyCompleted pq_duty_completed = 283
+        [ json_name = "PQ_DUTY_COMPLETED" ];
+    xatu.telemetry.pq.AggregateTraffic pq_aggregate_traffic = 284
+        [ json_name = "PQ_AGGREGATE_TRAFFIC" ];
   };
 }
 

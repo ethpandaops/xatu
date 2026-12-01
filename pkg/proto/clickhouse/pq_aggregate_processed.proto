@@ -1,0 +1,354 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+// Each row is a pq.aggregate_processed event: the outcome and timing of one processing attempt of an aggregate gossip message, with its decoded metadata.
+
+message PqAggregateProcessed {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context within process_id (eth.telemetry.context_id), resolve it with pq_context on (process_id, context_id)
+  string context_id = 17;
+  // production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // Full gossip topic of the message
+  string message_topic = 20;
+  // Gossip ID of the message, lowercase 0x hex from the networking stack
+  string message_gossip_id = 21;
+  // This processing attempt: process that owns the referenced ID
+  string attempt_process_id = 22;
+  // This processing attempt: process-local ID
+  string attempt_id = 23;
+  // Attempt of the first receipt of the message: process that owns the referenced ID
+  string receipt_attempt_process_id = 24;
+  // Attempt of the first receipt of the message: process-local ID
+  string receipt_attempt_id = 25;
+  // Whether vote and sizes metadata exist: decoded (vote_* and sizes_* describe the message claims), malformed, not_decoded or not_exposed
+  string metadata_status = 26;
+  // Slot of the original AttestationData of the decoded aggregate, NULL when not decoded (see metadata_status) or not_exposed
+  google.protobuf.UInt64Value vote_slot = 27;
+  // Single committee selected by the aggregate committee bits, NULL when not decoded or when vote_committee_index_missing is set
+  google.protobuf.UInt64Value vote_committee_index = 28;
+  // Why vote_committee_index is unknown for a decoded aggregate: not_exposed or invalid_committee_bits (zero or several committees selected), empty otherwise
+  string vote_committee_index_missing = 29;
+  // hash_tree_root of the complete original AttestationData, NULL when not decoded or not_exposed
+  google.protobuf.StringValue vote_attestation_data_root = 30;
+  // Popcount of the aggregation bits, excluding the SSZ delimiter, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value vote_signers = 31;
+  // Logical length of the decoded aggregation bitlist, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value vote_aggregation_bits_bit_length = 32;
+  // Canonical SSZ bitlist bytes including the delimiter, lowercase 0x hex, NULL when not decoded or when vote_aggregation_bits_missing is set
+  google.protobuf.StringValue vote_aggregation_bits_ssz = 33;
+  // Why vote_aggregation_bits_ssz is unknown for a decoded aggregate: limit_exceeded (more than 2048 data bits, the length is kept) or not_exposed, empty otherwise
+  string vote_aggregation_bits_missing = 34;
+  // Length of the ordered committee this attempt consulted, NULL when not decoded or when vote_committee_missing is set
+  google.protobuf.UInt64Value vote_committee_members = 35;
+  // Root of the exact state whose committee was consulted, NULL when not decoded, when vote_committee_missing is set, or not_exposed
+  google.protobuf.StringValue vote_committee_state_root = 36;
+  // Why no committee assignment is known for a decoded aggregate: not_checked, missing_state or not_exposed, empty otherwise
+  string vote_committee_missing = 37;
+  // Bytes of the full uncompressed SSZ gossip object, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value sizes_ssz_bytes = 38;
+  // Bytes of the compressed gossip payload observed on this path, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value sizes_compressed_payload_bytes = 39;
+  // Bytes of the inner aggregate proof, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value sizes_proof_bytes = 40;
+  // Validation queue admission: UTC time, nanosecond precision, NULL when the point is missing
+  google.protobuf.Int64Value queued_date_time = 41;
+  // Validation queue admission: monotonic nanoseconds from a fixed origin within queued_process_id, NULL when the point is missing
+  google.protobuf.UInt64Value queued_mono_ns = 42;
+  // Validation queue admission: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string queued_process_id = 43;
+  // Why validation queue admission has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured
+  string queued_missing = 44;
+  // Validation start: UTC time, nanosecond precision, NULL when the point is missing
+  google.protobuf.Int64Value started_date_time = 45;
+  // Validation start: monotonic nanoseconds from a fixed origin within started_process_id, NULL when the point is missing
+  google.protobuf.UInt64Value started_mono_ns = 46;
+  // Validation start: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string started_process_id = 47;
+  // Why validation start has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured
+  string started_missing = 48;
+  // Validation decision: UTC time, nanosecond precision, NULL when the point is missing
+  google.protobuf.Int64Value finished_date_time = 49;
+  // Validation decision: monotonic nanoseconds from a fixed origin within finished_process_id, NULL when the point is missing
+  google.protobuf.UInt64Value finished_mono_ns = 50;
+  // Validation decision: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string finished_process_id = 51;
+  // Why validation decision has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured
+  string finished_missing = 52;
+  // Insertion into the production proposal pool: UTC time, nanosecond precision, NULL when the point is missing
+  google.protobuf.Int64Value usable_date_time = 53;
+  // Insertion into the production proposal pool: monotonic nanoseconds from a fixed origin within usable_process_id, NULL when the point is missing
+  google.protobuf.UInt64Value usable_mono_ns = 54;
+  // Insertion into the production proposal pool: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string usable_process_id = 55;
+  // Why insertion into the production proposal pool has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured
+  string usable_missing = 56;
+  // Validation verdict: accepted, rejected, ignored, deferred, error, dropped, expired or cancelled
+  string validation_outcome = 57;
+  // Proposal pool result: inserted, already_available, not_inserted, not_applicable or error
+  string pool_outcome = 58;
+  // Reason for the outcome: none, invalid, duplicate, already_covered, missing_state, no_inputs, deadline, reorg, shutdown, backend_error, queue_full, decode_error, early_gate, dependency_timeout, pool_error, duplicate_suppressed, accepted_zero_recipients or other
+  string reason = 59;
+  // Validation batch the attempt was validated in: process that owns the referenced ID, empty when omitted
+  string batch_process_id = 60;
+  // Validation batch the attempt was validated in: process-local ID, empty when omitted
+  string batch_id = 61;
+  // Nested aggregate proof verification time in nanoseconds, NULL when omitted
+  google.protobuf.UInt64Value proof_verify_ns = 62;
+  // Stage that ended the attempt: decode, precheck, queue, validation or pool
+  string terminal_stage = 63;
+  // Scope of proof_verify_ns: backend or caller, empty when omitted
+  string proof_verify_scope = 64;
+  // Name of the sentry that received the event
+  string meta_client_name = 65;
+  // Version of the sentry that received the event
+  string meta_client_version = 66;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 67;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 68;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 69;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 70;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 71;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 72;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 73;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 74;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 75;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 76;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 77;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 78;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 79;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 80;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 81;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 82;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 83;
+}
+
+// Request for listing pq_aggregate_processed records
+message ListPqAggregateProcessedRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client (ORDER BY column 3 - optional)
+  StringFilter node_id = 3;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 4 - optional)
+  StringFilter service_name = 4;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID (ORDER BY column 5 - optional)
+  StringFilter process_id = 5;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
+  UInt64Filter event_seq = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context within process_id (eth.telemetry.context_id), resolve it with pq_context on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 10;
+  // Filter by message_topic - Full gossip topic of the message (optional)
+  StringFilter message_topic = 11;
+  // Filter by message_gossip_id - Gossip ID of the message, lowercase 0x hex from the networking stack (optional)
+  StringFilter message_gossip_id = 12;
+  // Filter by attempt_process_id - This processing attempt: process that owns the referenced ID (optional)
+  StringFilter attempt_process_id = 13;
+  // Filter by attempt_id - This processing attempt: process-local ID (optional)
+  StringFilter attempt_id = 14;
+  // Filter by receipt_attempt_process_id - Attempt of the first receipt of the message: process that owns the referenced ID (optional)
+  StringFilter receipt_attempt_process_id = 15;
+  // Filter by receipt_attempt_id - Attempt of the first receipt of the message: process-local ID (optional)
+  StringFilter receipt_attempt_id = 16;
+  // Filter by metadata_status - Whether vote and sizes metadata exist: decoded (vote_* and sizes_* describe the message claims), malformed, not_decoded or not_exposed (optional)
+  StringFilter metadata_status = 17;
+  // Filter by vote_slot - Slot of the original AttestationData of the decoded aggregate, NULL when not decoded (see metadata_status) or not_exposed (optional)
+  NullableUInt64Filter vote_slot = 18;
+  // Filter by vote_committee_index - Single committee selected by the aggregate committee bits, NULL when not decoded or when vote_committee_index_missing is set (optional)
+  NullableUInt64Filter vote_committee_index = 19;
+  // Filter by vote_committee_index_missing - Why vote_committee_index is unknown for a decoded aggregate: not_exposed or invalid_committee_bits (zero or several committees selected), empty otherwise (optional)
+  StringFilter vote_committee_index_missing = 20;
+  // Filter by vote_attestation_data_root - hash_tree_root of the complete original AttestationData, NULL when not decoded or not_exposed (optional)
+  NullableStringFilter vote_attestation_data_root = 21;
+  // Filter by vote_signers - Popcount of the aggregation bits, excluding the SSZ delimiter, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter vote_signers = 22;
+  // Filter by vote_aggregation_bits_bit_length - Logical length of the decoded aggregation bitlist, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter vote_aggregation_bits_bit_length = 23;
+  // Filter by vote_aggregation_bits_ssz - Canonical SSZ bitlist bytes including the delimiter, lowercase 0x hex, NULL when not decoded or when vote_aggregation_bits_missing is set (optional)
+  NullableStringFilter vote_aggregation_bits_ssz = 24;
+  // Filter by vote_aggregation_bits_missing - Why vote_aggregation_bits_ssz is unknown for a decoded aggregate: limit_exceeded (more than 2048 data bits, the length is kept) or not_exposed, empty otherwise (optional)
+  StringFilter vote_aggregation_bits_missing = 25;
+  // Filter by vote_committee_members - Length of the ordered committee this attempt consulted, NULL when not decoded or when vote_committee_missing is set (optional)
+  NullableUInt64Filter vote_committee_members = 26;
+  // Filter by vote_committee_state_root - Root of the exact state whose committee was consulted, NULL when not decoded, when vote_committee_missing is set, or not_exposed (optional)
+  NullableStringFilter vote_committee_state_root = 27;
+  // Filter by vote_committee_missing - Why no committee assignment is known for a decoded aggregate: not_checked, missing_state or not_exposed, empty otherwise (optional)
+  StringFilter vote_committee_missing = 28;
+  // Filter by sizes_ssz_bytes - Bytes of the full uncompressed SSZ gossip object, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter sizes_ssz_bytes = 29;
+  // Filter by sizes_compressed_payload_bytes - Bytes of the compressed gossip payload observed on this path, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter sizes_compressed_payload_bytes = 30;
+  // Filter by sizes_proof_bytes - Bytes of the inner aggregate proof, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter sizes_proof_bytes = 31;
+  // Filter by queued_date_time - Validation queue admission: UTC time, nanosecond precision, NULL when the point is missing (optional)
+  NullableInt64Filter queued_date_time = 32;
+  // Filter by queued_mono_ns - Validation queue admission: monotonic nanoseconds from a fixed origin within queued_process_id, NULL when the point is missing (optional)
+  NullableUInt64Filter queued_mono_ns = 33;
+  // Filter by queued_process_id - Validation queue admission: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter queued_process_id = 34;
+  // Filter by queued_missing - Why validation queue admission has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured (optional)
+  StringFilter queued_missing = 35;
+  // Filter by started_date_time - Validation start: UTC time, nanosecond precision, NULL when the point is missing (optional)
+  NullableInt64Filter started_date_time = 36;
+  // Filter by started_mono_ns - Validation start: monotonic nanoseconds from a fixed origin within started_process_id, NULL when the point is missing (optional)
+  NullableUInt64Filter started_mono_ns = 37;
+  // Filter by started_process_id - Validation start: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter started_process_id = 38;
+  // Filter by started_missing - Why validation start has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured (optional)
+  StringFilter started_missing = 39;
+  // Filter by finished_date_time - Validation decision: UTC time, nanosecond precision, NULL when the point is missing (optional)
+  NullableInt64Filter finished_date_time = 40;
+  // Filter by finished_mono_ns - Validation decision: monotonic nanoseconds from a fixed origin within finished_process_id, NULL when the point is missing (optional)
+  NullableUInt64Filter finished_mono_ns = 41;
+  // Filter by finished_process_id - Validation decision: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter finished_process_id = 42;
+  // Filter by finished_missing - Why validation decision has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured (optional)
+  StringFilter finished_missing = 43;
+  // Filter by usable_date_time - Insertion into the production proposal pool: UTC time, nanosecond precision, NULL when the point is missing (optional)
+  NullableInt64Filter usable_date_time = 44;
+  // Filter by usable_mono_ns - Insertion into the production proposal pool: monotonic nanoseconds from a fixed origin within usable_process_id, NULL when the point is missing (optional)
+  NullableUInt64Filter usable_mono_ns = 45;
+  // Filter by usable_process_id - Insertion into the production proposal pool: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter usable_process_id = 46;
+  // Filter by usable_missing - Why insertion into the production proposal pool has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured (optional)
+  StringFilter usable_missing = 47;
+  // Filter by validation_outcome - Validation verdict: accepted, rejected, ignored, deferred, error, dropped, expired or cancelled (optional)
+  StringFilter validation_outcome = 48;
+  // Filter by pool_outcome - Proposal pool result: inserted, already_available, not_inserted, not_applicable or error (optional)
+  StringFilter pool_outcome = 49;
+  // Filter by reason - Reason for the outcome: none, invalid, duplicate, already_covered, missing_state, no_inputs, deadline, reorg, shutdown, backend_error, queue_full, decode_error, early_gate, dependency_timeout, pool_error, duplicate_suppressed, accepted_zero_recipients or other (optional)
+  StringFilter reason = 50;
+  // Filter by batch_process_id - Validation batch the attempt was validated in: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter batch_process_id = 51;
+  // Filter by batch_id - Validation batch the attempt was validated in: process-local ID, empty when omitted (optional)
+  StringFilter batch_id = 52;
+  // Filter by proof_verify_ns - Nested aggregate proof verification time in nanoseconds, NULL when omitted (optional)
+  NullableUInt64Filter proof_verify_ns = 53;
+  // Filter by terminal_stage - Stage that ended the attempt: decode, precheck, queue, validation or pool (optional)
+  StringFilter terminal_stage = 54;
+  // Filter by proof_verify_scope - Scope of proof_verify_ns: backend or caller, empty when omitted (optional)
+  StringFilter proof_verify_scope = 55;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 56;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 57;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 58;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 59;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 60;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 61;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 62;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 63;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 64;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 65;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 66;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 67;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 68;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 69;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 70;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 71;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 72;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 73;
+
+  // The maximum number of pq_aggregate_processed to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 74;
+  // A page token, received from a previous `ListPqAggregateProcessed` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 75;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 76;
+}
+
+// Response for listing pq_aggregate_processed records
+message ListPqAggregateProcessedResponse {
+  // The list of pq_aggregate_processed.
+  repeated PqAggregateProcessed pq_aggregate_processed = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single pq_aggregate_processed record by primary key
+message GetPqAggregateProcessedRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single pq_aggregate_processed record
+message GetPqAggregateProcessedResponse {
+  PqAggregateProcessed item = 1;
+}
+
+// Query pq_aggregate_processed data
+service PqAggregateProcessedService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListPqAggregateProcessedRequest) returns (ListPqAggregateProcessedResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetPqAggregateProcessedRequest) returns (GetPqAggregateProcessedResponse);
+}

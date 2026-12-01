@@ -1,0 +1,242 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+// Each row is a pq.aggregate_traffic event: one second of aggregate gossip payload traffic on one topic, as ten ordered 100 ms buckets. event_date_time is the nominal window close.
+
+message PqAggregateTraffic {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context within process_id (eth.telemetry.context_id), resolve it with pq_context on (process_id, context_id)
+  string context_id = 17;
+  // production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // Full gossip topic of the counted traffic
+  string topic = 20;
+  // Nominal window start, mapped from a fixed UTC and monotonic anchor: UTC time, nanosecond precision
+  int64 window_start_date_time = 21;
+  // Nominal window start, mapped from a fixed UTC and monotonic anchor: monotonic nanoseconds from a fixed origin within window_start_process_id
+  uint64 window_start_mono_ns = 22;
+  // Nominal window start, mapped from a fixed UTC and monotonic anchor: process identity of the clock, which can differ from process_id
+  string window_start_process_id = 23;
+  // Bucket width in nanoseconds
+  uint64 bucket_ns = 24;
+  // Code location that counts received payload copies
+  string rx_scope_code_location = 25;
+  // Encoding of counted received payload bytes: compressed, uncompressed or unavailable
+  string rx_scope_payload_encoding = 26;
+  // What counts as one received copy: all_received_copies or unavailable
+  string rx_scope_copy_basis = 27;
+  // Code location that counts sent payload copies
+  string tx_scope_code_location = 28;
+  // Encoding of counted sent payload bytes: compressed, uncompressed or unavailable
+  string tx_scope_payload_encoding = 29;
+  // What counts as one sent copy: per_recipient or unavailable
+  string tx_scope_copy_basis = 30;
+  // Received payload bytes of each of the ten 100 ms buckets in order, NULL where buckets_rx_missing is set
+  repeated uint64 buckets_rx_payload_bytes = 31;
+  // Received payload copies of each bucket, NULL where buckets_rx_missing is set
+  repeated uint64 buckets_rx_message_copies = 32;
+  // Why each Received bucket has no counts: not_exposed or not_observed, empty where it was observed (zero counts are measured zeros)
+  repeated string buckets_rx_missing = 33;
+  // Sent payload bytes of each of the ten 100 ms buckets in order, NULL where buckets_tx_missing is set
+  repeated uint64 buckets_tx_payload_bytes = 34;
+  // Sent payload copies of each bucket, NULL where buckets_tx_missing is set
+  repeated uint64 buckets_tx_message_copies = 35;
+  // Why each Sent bucket has no counts: not_exposed or not_observed, empty where it was observed (zero counts are measured zeros)
+  repeated string buckets_tx_missing = 36;
+  // Name of the sentry that received the event
+  string meta_client_name = 37;
+  // Version of the sentry that received the event
+  string meta_client_version = 38;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 39;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 40;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 41;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 42;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 43;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 44;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 45;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 46;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 47;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 48;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 49;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 50;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 51;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 52;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 53;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 54;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 55;
+}
+
+// Request for listing pq_aggregate_traffic records
+message ListPqAggregateTrafficRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client (ORDER BY column 3 - optional)
+  StringFilter node_id = 3;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 4 - optional)
+  StringFilter service_name = 4;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID (ORDER BY column 5 - optional)
+  StringFilter process_id = 5;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
+  UInt64Filter event_seq = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context within process_id (eth.telemetry.context_id), resolve it with pq_context on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 10;
+  // Filter by topic - Full gossip topic of the counted traffic (optional)
+  StringFilter topic = 11;
+  // Filter by window_start_date_time - Nominal window start, mapped from a fixed UTC and monotonic anchor: UTC time, nanosecond precision (optional)
+  Int64Filter window_start_date_time = 12;
+  // Filter by window_start_mono_ns - Nominal window start, mapped from a fixed UTC and monotonic anchor: monotonic nanoseconds from a fixed origin within window_start_process_id (optional)
+  UInt64Filter window_start_mono_ns = 13;
+  // Filter by window_start_process_id - Nominal window start, mapped from a fixed UTC and monotonic anchor: process identity of the clock, which can differ from process_id (optional)
+  StringFilter window_start_process_id = 14;
+  // Filter by bucket_ns - Bucket width in nanoseconds (optional)
+  UInt64Filter bucket_ns = 15;
+  // Filter by rx_scope_code_location - Code location that counts received payload copies (optional)
+  StringFilter rx_scope_code_location = 16;
+  // Filter by rx_scope_payload_encoding - Encoding of counted received payload bytes: compressed, uncompressed or unavailable (optional)
+  StringFilter rx_scope_payload_encoding = 17;
+  // Filter by rx_scope_copy_basis - What counts as one received copy: all_received_copies or unavailable (optional)
+  StringFilter rx_scope_copy_basis = 18;
+  // Filter by tx_scope_code_location - Code location that counts sent payload copies (optional)
+  StringFilter tx_scope_code_location = 19;
+  // Filter by tx_scope_payload_encoding - Encoding of counted sent payload bytes: compressed, uncompressed or unavailable (optional)
+  StringFilter tx_scope_payload_encoding = 20;
+  // Filter by tx_scope_copy_basis - What counts as one sent copy: per_recipient or unavailable (optional)
+  StringFilter tx_scope_copy_basis = 21;
+  // Filter by buckets_rx_payload_bytes - Received payload bytes of each of the ten 100 ms buckets in order, NULL where buckets_rx_missing is set (optional)
+  ArrayUInt64Filter buckets_rx_payload_bytes = 22;
+  // Filter by buckets_rx_message_copies - Received payload copies of each bucket, NULL where buckets_rx_missing is set (optional)
+  ArrayUInt64Filter buckets_rx_message_copies = 23;
+  // Filter by buckets_rx_missing - Why each Received bucket has no counts: not_exposed or not_observed, empty where it was observed (zero counts are measured zeros) (optional)
+  ArrayStringFilter buckets_rx_missing = 24;
+  // Filter by buckets_tx_payload_bytes - Sent payload bytes of each of the ten 100 ms buckets in order, NULL where buckets_tx_missing is set (optional)
+  ArrayUInt64Filter buckets_tx_payload_bytes = 25;
+  // Filter by buckets_tx_message_copies - Sent payload copies of each bucket, NULL where buckets_tx_missing is set (optional)
+  ArrayUInt64Filter buckets_tx_message_copies = 26;
+  // Filter by buckets_tx_missing - Why each Sent bucket has no counts: not_exposed or not_observed, empty where it was observed (zero counts are measured zeros) (optional)
+  ArrayStringFilter buckets_tx_missing = 27;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 28;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 29;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 30;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 31;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 32;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 33;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 34;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 35;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 36;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 37;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 38;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 39;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 40;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 41;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 42;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 43;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 44;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 45;
+
+  // The maximum number of pq_aggregate_traffic to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 46;
+  // A page token, received from a previous `ListPqAggregateTraffic` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 47;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 48;
+}
+
+// Response for listing pq_aggregate_traffic records
+message ListPqAggregateTrafficResponse {
+  // The list of pq_aggregate_traffic.
+  repeated PqAggregateTraffic pq_aggregate_traffic = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single pq_aggregate_traffic record by primary key
+message GetPqAggregateTrafficRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single pq_aggregate_traffic record
+message GetPqAggregateTrafficResponse {
+  PqAggregateTraffic item = 1;
+}
+
+// Query pq_aggregate_traffic data
+service PqAggregateTrafficService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListPqAggregateTrafficRequest) returns (ListPqAggregateTrafficResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetPqAggregateTrafficRequest) returns (GetPqAggregateTrafficResponse);
+}

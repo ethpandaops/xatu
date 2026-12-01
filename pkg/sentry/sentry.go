@@ -920,6 +920,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 		}
 	}
 
+	if err := s.startOTLPReceiver(ctx); err != nil {
+		return err
+	}
+
 	go s.summary.Start(ctx)
 
 	if s.Config.Ethereum.OverrideNetworkName != "" {
@@ -1151,6 +1155,10 @@ func (s *Sentry) handleNewDecoratedEvent(ctx context.Context, event *xatu.Decora
 		return err
 	}
 
+	return s.sendDecoratedEvent(ctx, event)
+}
+
+func (s *Sentry) sendDecoratedEvent(ctx context.Context, event *xatu.DecoratedEvent) error {
 	network := event.GetMeta().GetClient().GetEthereum().GetNetwork().GetId()
 	networkStr := fmt.Sprintf("%d", network)
 

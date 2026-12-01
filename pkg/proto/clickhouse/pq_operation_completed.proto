@@ -1,0 +1,558 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+// Each row is a pq.operation_completed event: the outcome and timing of one proof operation (one backend call).
+
+message PqOperationCompleted {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context within process_id (eth.telemetry.context_id), resolve it with pq_context on (process_id, context_id)
+  string context_id = 17;
+  // production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // This proof operation: process that owns the referenced ID
+  string operation_process_id = 20;
+  // This proof operation: process-local ID
+  string operation_id = 21;
+  // Duty that owns the operation: process that owns the referenced ID, empty when omitted
+  string duty_process_id = 22;
+  // Duty that owns the operation: process-local ID, empty when omitted
+  string duty_id = 23;
+  // Revision of the owning duty, NULL when omitted
+  google.protobuf.UInt64Value duty_revision = 24;
+  // Computation of the operation: committee or merge
+  string workload_kind = 25;
+  // Why the operation runs: committee_duty, proposal_preparation or reusable_preparation
+  string workload_purpose = 26;
+  // Committee index of a committee workload, NULL when omitted
+  google.protobuf.UInt64Value workload_committee_index = 27;
+  // Committees per slot of a committee workload, NULL when omitted
+  google.protobuf.UInt64Value workload_committees_per_slot = 28;
+  // Assigned committee members of a committee workload, NULL when omitted
+  google.protobuf.UInt64Value workload_committee_members = 29;
+  // Actual signatures of a committee workload, NULL when omitted
+  google.protobuf.UInt64Value workload_signatures = 30;
+  // Proposal slot the workload prepares for, NULL when omitted
+  google.protobuf.UInt64Value workload_proposal_slot = 31;
+  // Vote slot of a committee workload, NULL when omitted
+  google.protobuf.UInt64Value workload_vote_slot = 32;
+  // Unique sorted vote slots of a merge workload
+  repeated uint64 workload_vote_slots = 33;
+  // Whether the record carried workload vote_slots
+  bool workload_vote_slots_present = 34;
+  // Input proofs of a merge workload, NULL when omitted
+  google.protobuf.UInt64Value workload_input_proofs = 35;
+  // Distinct signing roots across the inputs of a merge workload, NULL when omitted
+  google.protobuf.UInt64Value workload_input_messages = 36;
+  // Raw signature inputs of a merge workload, NULL when omitted
+  google.protobuf.UInt64Value workload_raw_signatures = 37;
+  // Local preparation sequence of a merge workload: process that owns the referenced ID, empty when omitted
+  string workload_sequence_process_id = 38;
+  // Local preparation sequence of a merge workload: process-local ID, empty when omitted
+  string workload_sequence_id = 39;
+  // 1-based index of the merge within its sequence, counting retries and failures, NULL when omitted
+  google.protobuf.UInt64Value workload_attempt_index = 40;
+  // Earlier result used as a merge input: process that owns the referenced ID, empty when omitted
+  string workload_baseline_process_id = 41;
+  // Earlier result used as a merge input: process-local ID, empty when omitted
+  string workload_baseline_id = 42;
+  // Packing or preparation plan the call belongs to: process that owns the referenced ID, empty when omitted
+  string workload_plan_process_id = 43;
+  // Packing or preparation plan the call belongs to: process-local ID, empty when omitted
+  string workload_plan_id = 44;
+  // 1-based index of the call within its plan, NULL when omitted
+  google.protobuf.UInt64Value workload_plan_call_index = 45;
+  // Older local result used only for replacement comparison, not as an input: process that owns the referenced ID, empty when omitted
+  string workload_previous_retained_result_process_id = 46;
+  // Older local result used only for replacement comparison, not as an input: process-local ID, empty when omitted
+  string workload_previous_retained_result_id = 47;
+  // Submission to the executor: UTC time, nanosecond precision
+  int64 queued_date_time = 48;
+  // Submission to the executor: monotonic nanoseconds from a fixed origin within queued_process_id
+  uint64 queued_mono_ns = 49;
+  // Submission to the executor: process identity of the clock, which can differ from process_id
+  string queued_process_id = 50;
+  // Immediately before the backend call: UTC time, nanosecond precision, NULL when the point is missing
+  google.protobuf.Int64Value started_date_time = 51;
+  // Immediately before the backend call: monotonic nanoseconds from a fixed origin within started_process_id, NULL when the point is missing
+  google.protobuf.UInt64Value started_mono_ns = 52;
+  // Immediately before the backend call: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string started_process_id = 53;
+  // Why immediately before the backend call has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured
+  string started_missing = 54;
+  // Return of the backend call: UTC time, nanosecond precision, NULL when the point is missing
+  google.protobuf.Int64Value backend_finished_date_time = 55;
+  // Return of the backend call: monotonic nanoseconds from a fixed origin within backend_finished_process_id, NULL when the point is missing
+  google.protobuf.UInt64Value backend_finished_mono_ns = 56;
+  // Return of the backend call: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string backend_finished_process_id = 57;
+  // Why return of the backend call has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured
+  string backend_finished_missing = 58;
+  // Result installed for its consumer: UTC time, nanosecond precision, NULL when the point is missing
+  google.protobuf.Int64Value ready_date_time = 59;
+  // Result installed for its consumer: monotonic nanoseconds from a fixed origin within ready_process_id, NULL when the point is missing
+  google.protobuf.UInt64Value ready_mono_ns = 60;
+  // Result installed for its consumer: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string ready_process_id = 61;
+  // Why result installed for its consumer has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured
+  string ready_missing = 62;
+  // End of the operation: UTC time, nanosecond precision
+  int64 terminal_date_time = 63;
+  // End of the operation: monotonic nanoseconds from a fixed origin within terminal_process_id
+  uint64 terminal_mono_ns = 64;
+  // End of the operation: process identity of the clock, which can differ from process_id
+  string terminal_process_id = 65;
+  // Clock scope of started and backend_finished: backend, rpc or caller
+  string timing_scope = 66;
+  // External process RPC start: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value rpc_started_date_time = 67;
+  // External process RPC start: monotonic nanoseconds from a fixed origin within rpc_started_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value rpc_started_mono_ns = 68;
+  // External process RPC start: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string rpc_started_process_id = 69;
+  // Why external process RPC start has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string rpc_started_missing = 70;
+  // External process RPC end: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value rpc_finished_date_time = 71;
+  // External process RPC end: monotonic nanoseconds from a fixed origin within rpc_finished_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value rpc_finished_mono_ns = 72;
+  // External process RPC end: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string rpc_finished_process_id = 73;
+  // Why external process RPC end has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string rpc_finished_missing = 74;
+  // Operation result: success, failed, expired, cancelled or discarded_late
+  string outcome = 75;
+  // Reason for the outcome: none, invalid, duplicate, already_covered, missing_state, no_inputs, deadline, reorg, shutdown, backend_error, queue_full, decode_error, early_gate, dependency_timeout, pool_error, duplicate_suppressed, accepted_zero_recipients or other
+  string reason = 76;
+  // Bytes of the output proof, NULL when omitted
+  google.protobuf.UInt64Value output_proof_bytes = 77;
+  // Sum of input claims, counting overlap repeatedly, NULL when omitted
+  google.protobuf.UInt64Value claims_input_sum = 78;
+  // Unique union of input claims, NULL when omitted
+  google.protobuf.UInt64Value claims_input_unique = 79;
+  // Unique claims of the input baseline, NULL when omitted
+  google.protobuf.UInt64Value claims_baseline_unique = 80;
+  // Unique output claims, NULL when omitted
+  google.protobuf.UInt64Value claims_output_unique = 81;
+  // Output claims not in the baseline, NULL when omitted
+  google.protobuf.UInt64Value claims_added_unique = 82;
+  // Whether the record carried a claims object, its counts are optional
+  bool claims_present = 83;
+  // Parent root of the credited comparison, NULL when omitted
+  google.protobuf.StringValue credited_parent_root = 84;
+  // State root of the credited comparison, NULL when omitted
+  google.protobuf.StringValue credited_state_root = 85;
+  // Definition of the credited value, empty when omitted
+  string credited_definition = 86;
+  // Unit of the credited value, empty when omitted
+  string credited_unit = 87;
+  // Credited value of the baseline, NULL when omitted
+  google.protobuf.UInt64Value credited_baseline = 88;
+  // Credited value of the output, NULL when omitted
+  google.protobuf.UInt64Value credited_output = 89;
+  // Jobs occupying an execution slot at execution start, including this one, NULL when omitted
+  google.protobuf.UInt64Value concurrency_active_jobs_including_self = 90;
+  // Jobs waiting for an execution slot at execution start, excluding this one, NULL when omitted
+  google.protobuf.UInt64Value concurrency_queued_jobs_excluding_self = 91;
+  // Scheduling pool of the execution start snapshot, empty when omitted
+  string concurrency_pool = 92;
+  // Async submission by the caller: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value caller_started_date_time = 93;
+  // Async submission by the caller: monotonic nanoseconds from a fixed origin within caller_started_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value caller_started_mono_ns = 94;
+  // Async submission by the caller: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string caller_started_process_id = 95;
+  // Why async submission by the caller has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string caller_started_missing = 96;
+  // Async resolution seen by the caller: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value caller_finished_date_time = 97;
+  // Async resolution seen by the caller: monotonic nanoseconds from a fixed origin within caller_finished_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value caller_finished_mono_ns = 98;
+  // Async resolution seen by the caller: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string caller_finished_process_id = 99;
+  // Why async resolution seen by the caller has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string caller_finished_missing = 100;
+  // Native worker entry: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value worker_started_date_time = 101;
+  // Native worker entry: monotonic nanoseconds from a fixed origin within worker_started_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value worker_started_mono_ns = 102;
+  // Native worker entry: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string worker_started_process_id = 103;
+  // Why native worker entry has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string worker_started_missing = 104;
+  // What the ready point installed: committee, intermediate, proposal or reusable, empty when omitted
+  string ready_kind = 105;
+  // Final installation of the plan result: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value plan_ready_date_time = 106;
+  // Final installation of the plan result: monotonic nanoseconds from a fixed origin within plan_ready_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value plan_ready_mono_ns = 107;
+  // Final installation of the plan result: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string plan_ready_process_id = 108;
+  // Why final installation of the plan result has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string plan_ready_missing = 109;
+  // Submission snapshot capture time: UTC time, nanosecond precision, NULL when no snapshot was recorded
+  google.protobuf.Int64Value submission_concurrency_sampled_date_time = 110;
+  // Submission snapshot capture time: monotonic nanoseconds, NULL when no snapshot was recorded
+  google.protobuf.UInt64Value submission_concurrency_sampled_mono_ns = 111;
+  // Submission snapshot capture time: process identity of the clock, empty when no snapshot was recorded
+  string submission_concurrency_sampled_process_id = 112;
+  // Scheduling pool of the submission snapshot, empty when no snapshot was recorded
+  string submission_concurrency_pool = 113;
+  // Jobs occupying an execution slot of the pool just before admission, excluding this one, NULL when omitted
+  google.protobuf.UInt64Value submission_concurrency_active_jobs_excluding_self = 114;
+  // Jobs waiting for an execution slot of the pool just before admission, excluding this one, NULL when omitted
+  google.protobuf.UInt64Value submission_concurrency_queued_jobs_excluding_self = 115;
+  // Name of the sentry that received the event
+  string meta_client_name = 116;
+  // Version of the sentry that received the event
+  string meta_client_version = 117;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 118;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 119;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 120;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 121;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 122;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 123;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 124;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 125;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 126;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 127;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 128;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 129;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 130;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 131;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 132;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 133;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 134;
+}
+
+// Request for listing pq_operation_completed records
+message ListPqOperationCompletedRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client (ORDER BY column 3 - optional)
+  StringFilter node_id = 3;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 4 - optional)
+  StringFilter service_name = 4;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID (ORDER BY column 5 - optional)
+  StringFilter process_id = 5;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
+  UInt64Filter event_seq = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context within process_id (eth.telemetry.context_id), resolve it with pq_context on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 10;
+  // Filter by operation_process_id - This proof operation: process that owns the referenced ID (optional)
+  StringFilter operation_process_id = 11;
+  // Filter by operation_id - This proof operation: process-local ID (optional)
+  StringFilter operation_id = 12;
+  // Filter by duty_process_id - Duty that owns the operation: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter duty_process_id = 13;
+  // Filter by duty_id - Duty that owns the operation: process-local ID, empty when omitted (optional)
+  StringFilter duty_id = 14;
+  // Filter by duty_revision - Revision of the owning duty, NULL when omitted (optional)
+  NullableUInt64Filter duty_revision = 15;
+  // Filter by workload_kind - Computation of the operation: committee or merge (optional)
+  StringFilter workload_kind = 16;
+  // Filter by workload_purpose - Why the operation runs: committee_duty, proposal_preparation or reusable_preparation (optional)
+  StringFilter workload_purpose = 17;
+  // Filter by workload_committee_index - Committee index of a committee workload, NULL when omitted (optional)
+  NullableUInt64Filter workload_committee_index = 18;
+  // Filter by workload_committees_per_slot - Committees per slot of a committee workload, NULL when omitted (optional)
+  NullableUInt64Filter workload_committees_per_slot = 19;
+  // Filter by workload_committee_members - Assigned committee members of a committee workload, NULL when omitted (optional)
+  NullableUInt64Filter workload_committee_members = 20;
+  // Filter by workload_signatures - Actual signatures of a committee workload, NULL when omitted (optional)
+  NullableUInt64Filter workload_signatures = 21;
+  // Filter by workload_proposal_slot - Proposal slot the workload prepares for, NULL when omitted (optional)
+  NullableUInt64Filter workload_proposal_slot = 22;
+  // Filter by workload_vote_slot - Vote slot of a committee workload, NULL when omitted (optional)
+  NullableUInt64Filter workload_vote_slot = 23;
+  // Filter by workload_vote_slots - Unique sorted vote slots of a merge workload (optional)
+  ArrayUInt64Filter workload_vote_slots = 24;
+  // Filter by workload_vote_slots_present - Whether the record carried workload vote_slots (optional)
+  BoolFilter workload_vote_slots_present = 25;
+  // Filter by workload_input_proofs - Input proofs of a merge workload, NULL when omitted (optional)
+  NullableUInt64Filter workload_input_proofs = 26;
+  // Filter by workload_input_messages - Distinct signing roots across the inputs of a merge workload, NULL when omitted (optional)
+  NullableUInt64Filter workload_input_messages = 27;
+  // Filter by workload_raw_signatures - Raw signature inputs of a merge workload, NULL when omitted (optional)
+  NullableUInt64Filter workload_raw_signatures = 28;
+  // Filter by workload_sequence_process_id - Local preparation sequence of a merge workload: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter workload_sequence_process_id = 29;
+  // Filter by workload_sequence_id - Local preparation sequence of a merge workload: process-local ID, empty when omitted (optional)
+  StringFilter workload_sequence_id = 30;
+  // Filter by workload_attempt_index - 1-based index of the merge within its sequence, counting retries and failures, NULL when omitted (optional)
+  NullableUInt64Filter workload_attempt_index = 31;
+  // Filter by workload_baseline_process_id - Earlier result used as a merge input: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter workload_baseline_process_id = 32;
+  // Filter by workload_baseline_id - Earlier result used as a merge input: process-local ID, empty when omitted (optional)
+  StringFilter workload_baseline_id = 33;
+  // Filter by workload_plan_process_id - Packing or preparation plan the call belongs to: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter workload_plan_process_id = 34;
+  // Filter by workload_plan_id - Packing or preparation plan the call belongs to: process-local ID, empty when omitted (optional)
+  StringFilter workload_plan_id = 35;
+  // Filter by workload_plan_call_index - 1-based index of the call within its plan, NULL when omitted (optional)
+  NullableUInt64Filter workload_plan_call_index = 36;
+  // Filter by workload_previous_retained_result_process_id - Older local result used only for replacement comparison, not as an input: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter workload_previous_retained_result_process_id = 37;
+  // Filter by workload_previous_retained_result_id - Older local result used only for replacement comparison, not as an input: process-local ID, empty when omitted (optional)
+  StringFilter workload_previous_retained_result_id = 38;
+  // Filter by queued_date_time - Submission to the executor: UTC time, nanosecond precision (optional)
+  Int64Filter queued_date_time = 39;
+  // Filter by queued_mono_ns - Submission to the executor: monotonic nanoseconds from a fixed origin within queued_process_id (optional)
+  UInt64Filter queued_mono_ns = 40;
+  // Filter by queued_process_id - Submission to the executor: process identity of the clock, which can differ from process_id (optional)
+  StringFilter queued_process_id = 41;
+  // Filter by started_date_time - Immediately before the backend call: UTC time, nanosecond precision, NULL when the point is missing (optional)
+  NullableInt64Filter started_date_time = 42;
+  // Filter by started_mono_ns - Immediately before the backend call: monotonic nanoseconds from a fixed origin within started_process_id, NULL when the point is missing (optional)
+  NullableUInt64Filter started_mono_ns = 43;
+  // Filter by started_process_id - Immediately before the backend call: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter started_process_id = 44;
+  // Filter by started_missing - Why immediately before the backend call has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured (optional)
+  StringFilter started_missing = 45;
+  // Filter by backend_finished_date_time - Return of the backend call: UTC time, nanosecond precision, NULL when the point is missing (optional)
+  NullableInt64Filter backend_finished_date_time = 46;
+  // Filter by backend_finished_mono_ns - Return of the backend call: monotonic nanoseconds from a fixed origin within backend_finished_process_id, NULL when the point is missing (optional)
+  NullableUInt64Filter backend_finished_mono_ns = 47;
+  // Filter by backend_finished_process_id - Return of the backend call: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter backend_finished_process_id = 48;
+  // Filter by backend_finished_missing - Why return of the backend call has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured (optional)
+  StringFilter backend_finished_missing = 49;
+  // Filter by ready_date_time - Result installed for its consumer: UTC time, nanosecond precision, NULL when the point is missing (optional)
+  NullableInt64Filter ready_date_time = 50;
+  // Filter by ready_mono_ns - Result installed for its consumer: monotonic nanoseconds from a fixed origin within ready_process_id, NULL when the point is missing (optional)
+  NullableUInt64Filter ready_mono_ns = 51;
+  // Filter by ready_process_id - Result installed for its consumer: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter ready_process_id = 52;
+  // Filter by ready_missing - Why result installed for its consumer has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured (optional)
+  StringFilter ready_missing = 53;
+  // Filter by terminal_date_time - End of the operation: UTC time, nanosecond precision (optional)
+  Int64Filter terminal_date_time = 54;
+  // Filter by terminal_mono_ns - End of the operation: monotonic nanoseconds from a fixed origin within terminal_process_id (optional)
+  UInt64Filter terminal_mono_ns = 55;
+  // Filter by terminal_process_id - End of the operation: process identity of the clock, which can differ from process_id (optional)
+  StringFilter terminal_process_id = 56;
+  // Filter by timing_scope - Clock scope of started and backend_finished: backend, rpc or caller (optional)
+  StringFilter timing_scope = 57;
+  // Filter by rpc_started_date_time - External process RPC start: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter rpc_started_date_time = 58;
+  // Filter by rpc_started_mono_ns - External process RPC start: monotonic nanoseconds from a fixed origin within rpc_started_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter rpc_started_mono_ns = 59;
+  // Filter by rpc_started_process_id - External process RPC start: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter rpc_started_process_id = 60;
+  // Filter by rpc_started_missing - Why external process RPC start has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter rpc_started_missing = 61;
+  // Filter by rpc_finished_date_time - External process RPC end: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter rpc_finished_date_time = 62;
+  // Filter by rpc_finished_mono_ns - External process RPC end: monotonic nanoseconds from a fixed origin within rpc_finished_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter rpc_finished_mono_ns = 63;
+  // Filter by rpc_finished_process_id - External process RPC end: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter rpc_finished_process_id = 64;
+  // Filter by rpc_finished_missing - Why external process RPC end has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter rpc_finished_missing = 65;
+  // Filter by outcome - Operation result: success, failed, expired, cancelled or discarded_late (optional)
+  StringFilter outcome = 66;
+  // Filter by reason - Reason for the outcome: none, invalid, duplicate, already_covered, missing_state, no_inputs, deadline, reorg, shutdown, backend_error, queue_full, decode_error, early_gate, dependency_timeout, pool_error, duplicate_suppressed, accepted_zero_recipients or other (optional)
+  StringFilter reason = 67;
+  // Filter by output_proof_bytes - Bytes of the output proof, NULL when omitted (optional)
+  NullableUInt64Filter output_proof_bytes = 68;
+  // Filter by claims_input_sum - Sum of input claims, counting overlap repeatedly, NULL when omitted (optional)
+  NullableUInt64Filter claims_input_sum = 69;
+  // Filter by claims_input_unique - Unique union of input claims, NULL when omitted (optional)
+  NullableUInt64Filter claims_input_unique = 70;
+  // Filter by claims_baseline_unique - Unique claims of the input baseline, NULL when omitted (optional)
+  NullableUInt64Filter claims_baseline_unique = 71;
+  // Filter by claims_output_unique - Unique output claims, NULL when omitted (optional)
+  NullableUInt64Filter claims_output_unique = 72;
+  // Filter by claims_added_unique - Output claims not in the baseline, NULL when omitted (optional)
+  NullableUInt64Filter claims_added_unique = 73;
+  // Filter by claims_present - Whether the record carried a claims object, its counts are optional (optional)
+  BoolFilter claims_present = 74;
+  // Filter by credited_parent_root - Parent root of the credited comparison, NULL when omitted (optional)
+  NullableStringFilter credited_parent_root = 75;
+  // Filter by credited_state_root - State root of the credited comparison, NULL when omitted (optional)
+  NullableStringFilter credited_state_root = 76;
+  // Filter by credited_definition - Definition of the credited value, empty when omitted (optional)
+  StringFilter credited_definition = 77;
+  // Filter by credited_unit - Unit of the credited value, empty when omitted (optional)
+  StringFilter credited_unit = 78;
+  // Filter by credited_baseline - Credited value of the baseline, NULL when omitted (optional)
+  NullableUInt64Filter credited_baseline = 79;
+  // Filter by credited_output - Credited value of the output, NULL when omitted (optional)
+  NullableUInt64Filter credited_output = 80;
+  // Filter by concurrency_active_jobs_including_self - Jobs occupying an execution slot at execution start, including this one, NULL when omitted (optional)
+  NullableUInt64Filter concurrency_active_jobs_including_self = 81;
+  // Filter by concurrency_queued_jobs_excluding_self - Jobs waiting for an execution slot at execution start, excluding this one, NULL when omitted (optional)
+  NullableUInt64Filter concurrency_queued_jobs_excluding_self = 82;
+  // Filter by concurrency_pool - Scheduling pool of the execution start snapshot, empty when omitted (optional)
+  StringFilter concurrency_pool = 83;
+  // Filter by caller_started_date_time - Async submission by the caller: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter caller_started_date_time = 84;
+  // Filter by caller_started_mono_ns - Async submission by the caller: monotonic nanoseconds from a fixed origin within caller_started_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter caller_started_mono_ns = 85;
+  // Filter by caller_started_process_id - Async submission by the caller: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter caller_started_process_id = 86;
+  // Filter by caller_started_missing - Why async submission by the caller has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter caller_started_missing = 87;
+  // Filter by caller_finished_date_time - Async resolution seen by the caller: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter caller_finished_date_time = 88;
+  // Filter by caller_finished_mono_ns - Async resolution seen by the caller: monotonic nanoseconds from a fixed origin within caller_finished_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter caller_finished_mono_ns = 89;
+  // Filter by caller_finished_process_id - Async resolution seen by the caller: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter caller_finished_process_id = 90;
+  // Filter by caller_finished_missing - Why async resolution seen by the caller has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter caller_finished_missing = 91;
+  // Filter by worker_started_date_time - Native worker entry: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter worker_started_date_time = 92;
+  // Filter by worker_started_mono_ns - Native worker entry: monotonic nanoseconds from a fixed origin within worker_started_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter worker_started_mono_ns = 93;
+  // Filter by worker_started_process_id - Native worker entry: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter worker_started_process_id = 94;
+  // Filter by worker_started_missing - Why native worker entry has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter worker_started_missing = 95;
+  // Filter by ready_kind - What the ready point installed: committee, intermediate, proposal or reusable, empty when omitted (optional)
+  StringFilter ready_kind = 96;
+  // Filter by plan_ready_date_time - Final installation of the plan result: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter plan_ready_date_time = 97;
+  // Filter by plan_ready_mono_ns - Final installation of the plan result: monotonic nanoseconds from a fixed origin within plan_ready_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter plan_ready_mono_ns = 98;
+  // Filter by plan_ready_process_id - Final installation of the plan result: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter plan_ready_process_id = 99;
+  // Filter by plan_ready_missing - Why final installation of the plan result has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter plan_ready_missing = 100;
+  // Filter by submission_concurrency_sampled_date_time - Submission snapshot capture time: UTC time, nanosecond precision, NULL when no snapshot was recorded (optional)
+  NullableInt64Filter submission_concurrency_sampled_date_time = 101;
+  // Filter by submission_concurrency_sampled_mono_ns - Submission snapshot capture time: monotonic nanoseconds, NULL when no snapshot was recorded (optional)
+  NullableUInt64Filter submission_concurrency_sampled_mono_ns = 102;
+  // Filter by submission_concurrency_sampled_process_id - Submission snapshot capture time: process identity of the clock, empty when no snapshot was recorded (optional)
+  StringFilter submission_concurrency_sampled_process_id = 103;
+  // Filter by submission_concurrency_pool - Scheduling pool of the submission snapshot, empty when no snapshot was recorded (optional)
+  StringFilter submission_concurrency_pool = 104;
+  // Filter by submission_concurrency_active_jobs_excluding_self - Jobs occupying an execution slot of the pool just before admission, excluding this one, NULL when omitted (optional)
+  NullableUInt64Filter submission_concurrency_active_jobs_excluding_self = 105;
+  // Filter by submission_concurrency_queued_jobs_excluding_self - Jobs waiting for an execution slot of the pool just before admission, excluding this one, NULL when omitted (optional)
+  NullableUInt64Filter submission_concurrency_queued_jobs_excluding_self = 106;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 107;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 108;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 109;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 110;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 111;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 112;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 113;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 114;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 115;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 116;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 117;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 118;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 119;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 120;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 121;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 122;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 123;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 124;
+
+  // The maximum number of pq_operation_completed to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 125;
+  // A page token, received from a previous `ListPqOperationCompleted` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 126;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 127;
+}
+
+// Response for listing pq_operation_completed records
+message ListPqOperationCompletedResponse {
+  // The list of pq_operation_completed.
+  repeated PqOperationCompleted pq_operation_completed = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single pq_operation_completed record by primary key
+message GetPqOperationCompletedRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single pq_operation_completed record
+message GetPqOperationCompletedResponse {
+  PqOperationCompleted item = 1;
+}
+
+// Query pq_operation_completed data
+service PqOperationCompletedService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListPqOperationCompletedRequest) returns (ListPqOperationCompletedResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetPqOperationCompletedRequest) returns (GetPqOperationCompletedResponse);
+}

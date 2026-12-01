@@ -1,0 +1,369 @@
+// Package otlp receives client telemetry events as OTLP logs and turns each
+// event into its own typed Xatu event through converters registered by event
+// name and schema version.
+package otlp
+
+import (
+	"compress/gzip"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+	collectorlogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
+	logsv1 "go.opentelemetry.io/proto/otlp/logs/v1"
+	resourcev1 "go.opentelemetry.io/proto/otlp/resource/v1"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	_ "google.golang.org/grpc/encoding/gzip"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/ethpandaops/xatu/pkg/observability"
+	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+)
+
+const (
+	// LogsPath is the OTLP/HTTP logs path.
+	LogsPath = "/v1/logs"
+
+	maxRequestBytes   = 16 << 20
+	protobufMediaType = "application/x-protobuf"
+)
+
+// Converter turns telemetry events of one event name and schema version into
+// typed Xatu events.
+type Converter struct {
+	EventName     string
+	SchemaVersion string
+	// Convert sets event.Event.Name and event.Data from record. An error
+	// rejects the record.
+	Convert func(record *Record, event *xatu.DecoratedEvent) error
+}
+
+// MetaFunc returns the client metadata of new events, or an error while it is
+// not yet available.
+type MetaFunc func(ctx context.Context) (*xatu.ClientMeta, error)
+
+// EmitFunc hands a converted event to the sentry's sinks.
+type EmitFunc func(ctx context.Context, event *xatu.DecoratedEvent) error
+
+type converterKey struct {
+	eventName     string
+	schemaVersion string
+}
+
+// Receiver serves OTLP LogsService over gRPC and OTLP/HTTP protobuf logs.
+//
+// A record whose event name and schema version have no converter is accepted
+// and discarded. A record with a converter that fails to convert is rejected
+// through partial success. While MetaFunc fails, requests holding a
+// convertible record fail as unavailable so the client retries them.
+type Receiver struct {
+	collectorlogs.UnimplementedLogsServiceServer
+
+	log        observability.ContextualLogger
+	config     *Config
+	meta       MetaFunc
+	emit       EmitFunc
+	metrics    *Metrics
+	converters map[converterKey]Converter
+
+	grpcServer *grpc.Server
+	httpServer *http.Server
+}
+
+// NewReceiver returns a receiver for converters, which must not repeat an
+// event name and schema version.
+func NewReceiver(log observability.ContextualLogger, config *Config, meta MetaFunc, emit EmitFunc, metrics *Metrics, converters ...Converter) (*Receiver, error) {
+	r := &Receiver{
+		log:        log.WithField("module", "sentry/otlp"),
+		config:     config,
+		meta:       meta,
+		emit:       emit,
+		metrics:    metrics,
+		converters: make(map[converterKey]Converter, len(converters)),
+	}
+
+	for _, c := range converters {
+		key := converterKey{eventName: c.EventName, schemaVersion: c.SchemaVersion}
+		if _, ok := r.converters[key]; ok {
+			return nil, fmt.Errorf("duplicate converter for %s %s", c.EventName, c.SchemaVersion)
+		}
+
+		r.converters[key] = c
+	}
+
+	return r, nil
+}
+
+// Start listens on the configured addresses and serves in the background.
+func (r *Receiver) Start(ctx context.Context) error {
+	if r.config.GRPCAddr != "" {
+		lis, err := net.Listen("tcp", r.config.GRPCAddr)
+		if err != nil {
+			return fmt.Errorf("listen on OTLP gRPC address: %w", err)
+		}
+
+		r.grpcServer = grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes))
+		collectorlogs.RegisterLogsServiceServer(r.grpcServer, r)
+
+		go func() {
+			if err := r.grpcServer.Serve(lis); err != nil {
+				r.log.WithError(err).WithContext(ctx).Error("OTLP gRPC server stopped")
+			}
+		}()
+
+		r.log.WithField("address", lis.Addr().String()).WithContext(ctx).Info("Receiving OTLP logs over gRPC")
+	}
+
+	if r.config.HTTPAddr != "" {
+		lis, err := net.Listen("tcp", r.config.HTTPAddr)
+		if err != nil {
+			return fmt.Errorf("listen on OTLP HTTP address: %w", err)
+		}
+
+		mux := http.NewServeMux()
+		mux.Handle(LogsPath, r)
+
+		r.httpServer = &http.Server{Handler: mux, ReadHeaderTimeout: 15 * time.Second}
+
+		go func() {
+			if err := r.httpServer.Serve(lis); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				r.log.WithError(err).WithContext(ctx).Error("OTLP HTTP server stopped")
+			}
+		}()
+
+		r.log.WithField("address", lis.Addr().String()).WithContext(ctx).Info("Receiving OTLP logs over HTTP")
+	}
+
+	return nil
+}
+
+// Stop stops both servers, letting in-flight requests finish until ctx ends.
+func (r *Receiver) Stop(ctx context.Context) error {
+	if r.grpcServer != nil {
+		stopped := make(chan struct{})
+
+		go func() {
+			r.grpcServer.GracefulStop()
+			close(stopped)
+		}()
+
+		select {
+		case <-stopped:
+		case <-ctx.Done():
+			r.grpcServer.Stop()
+		}
+	}
+
+	if r.httpServer != nil {
+		return r.httpServer.Shutdown(ctx)
+	}
+
+	return nil
+}
+
+// Export implements the OTLP LogsService.
+func (r *Receiver) Export(ctx context.Context, req *collectorlogs.ExportLogsServiceRequest) (*collectorlogs.ExportLogsServiceResponse, error) {
+	resp, err := r.export(ctx, req)
+	if err != nil {
+		return nil, status.Error(codes.Unavailable, err.Error())
+	}
+
+	return resp, nil
+}
+
+// ServeHTTP implements OTLP/HTTP protobuf logs.
+func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	if req.Method != http.MethodPost {
+		writeHTTPStatus(w, http.StatusMethodNotAllowed, codes.Unimplemented, "only POST is supported")
+
+		return
+	}
+
+	if req.Header.Get("Content-Type") != protobufMediaType {
+		writeHTTPStatus(w, http.StatusUnsupportedMediaType, codes.InvalidArgument, "only "+protobufMediaType+" is supported")
+
+		return
+	}
+
+	body, err := readBody(w, req)
+	if err != nil {
+		writeHTTPStatus(w, http.StatusBadRequest, codes.InvalidArgument, err.Error())
+
+		return
+	}
+
+	exportReq := &collectorlogs.ExportLogsServiceRequest{}
+	if err = proto.Unmarshal(body, exportReq); err != nil {
+		writeHTTPStatus(w, http.StatusBadRequest, codes.InvalidArgument, "invalid ExportLogsServiceRequest")
+
+		return
+	}
+
+	resp, err := r.export(req.Context(), exportReq)
+	if err != nil {
+		writeHTTPStatus(w, http.StatusServiceUnavailable, codes.Unavailable, err.Error())
+
+		return
+	}
+
+	out, err := proto.Marshal(resp)
+	if err != nil {
+		writeHTTPStatus(w, http.StatusInternalServerError, codes.Internal, "failed to encode response")
+
+		return
+	}
+
+	w.Header().Set("Content-Type", protobufMediaType)
+	_, _ = w.Write(out)
+}
+
+type pendingRecord struct {
+	resource  *resourcev1.Resource
+	record    *logsv1.LogRecord
+	converter Converter
+}
+
+func (r *Receiver) export(ctx context.Context, req *collectorlogs.ExportLogsServiceRequest) (*collectorlogs.ExportLogsServiceResponse, error) {
+	var (
+		pending     []pendingRecord
+		unsupported []string
+	)
+
+	for _, resourceLogs := range req.GetResourceLogs() {
+		for _, scopeLogs := range resourceLogs.GetScopeLogs() {
+			for _, record := range scopeLogs.GetLogRecords() {
+				converter, ok := r.converters[converterKey{eventName: record.GetEventName(), schemaVersion: schemaVersion(record)}]
+				if !ok {
+					unsupported = append(unsupported, record.GetEventName())
+
+					continue
+				}
+
+				pending = append(pending, pendingRecord{resource: resourceLogs.GetResource(), record: record, converter: converter})
+			}
+		}
+	}
+
+	resp := &collectorlogs.ExportLogsServiceResponse{}
+
+	if len(pending) > 0 {
+		meta, err := r.meta(ctx)
+		if err != nil {
+			for _, p := range pending {
+				r.metrics.addRecord(p.converter.EventName, resultUnavailable)
+			}
+
+			return nil, fmt.Errorf("client metadata is not available yet: %w", err)
+		}
+
+		var (
+			rejected int64
+			message  string
+		)
+
+		for _, p := range pending {
+			event, err := convert(p, meta)
+			if err != nil {
+				r.metrics.addRecord(p.converter.EventName, resultRejected)
+
+				if rejected == 0 {
+					message = fmt.Sprintf("%s: %v", p.converter.EventName, err)
+				}
+
+				rejected++
+
+				continue
+			}
+
+			if err := r.emit(ctx, event); err != nil {
+				return nil, fmt.Errorf("failed to hand event to sinks: %w", err)
+			}
+
+			r.metrics.addRecord(p.converter.EventName, resultAccepted)
+		}
+
+		if rejected > 0 {
+			r.log.WithField("rejected", rejected).WithField("first_error", message).WithContext(ctx).Debug("Rejected OTLP telemetry records")
+
+			resp.PartialSuccess = &collectorlogs.ExportLogsPartialSuccess{RejectedLogRecords: rejected, ErrorMessage: message}
+		}
+	}
+
+	for _, name := range unsupported {
+		r.metrics.addRecord(name, resultUnsupported)
+	}
+
+	return resp, nil
+}
+
+func convert(p pendingRecord, meta *xatu.ClientMeta) (*xatu.DecoratedEvent, error) {
+	record, err := newRecord(p.resource, p.record)
+	if err != nil {
+		return nil, err
+	}
+
+	clientMeta, ok := proto.Clone(meta).(*xatu.ClientMeta)
+	if !ok {
+		return nil, errors.New("failed to copy client metadata")
+	}
+
+	event := &xatu.DecoratedEvent{
+		Event: &xatu.Event{
+			DateTime: timestamppb.New(record.Time),
+			Id:       uuid.New().String(),
+		},
+		Meta: &xatu.Meta{Client: clientMeta},
+	}
+
+	if err := p.converter.Convert(record, event); err != nil {
+		return nil, err
+	}
+
+	return event, nil
+}
+
+func readBody(w http.ResponseWriter, req *http.Request) ([]byte, error) {
+	reader := io.Reader(http.MaxBytesReader(w, req.Body, maxRequestBytes))
+
+	switch req.Header.Get("Content-Encoding") {
+	case "", "identity":
+	case "gzip":
+		gz, err := gzip.NewReader(reader)
+		if err != nil {
+			return nil, fmt.Errorf("invalid gzip body: %w", err)
+		}
+
+		defer gz.Close()
+
+		reader = io.LimitReader(gz, maxRequestBytes+1)
+	default:
+		return nil, fmt.Errorf("unsupported content encoding %q", req.Header.Get("Content-Encoding"))
+	}
+
+	body, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read body: %w", err)
+	}
+
+	if len(body) > maxRequestBytes {
+		return nil, errors.New("request body is too large")
+	}
+
+	return body, nil
+}
+
+func writeHTTPStatus(w http.ResponseWriter, httpStatus int, code codes.Code, message string) {
+	body, _ := proto.Marshal(status.New(code, message).Proto())
+
+	w.Header().Set("Content-Type", protobufMediaType)
+	w.WriteHeader(httpStatus)
+	_, _ = w.Write(body)
+}

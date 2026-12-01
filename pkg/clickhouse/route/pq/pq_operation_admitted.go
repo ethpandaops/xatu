@@ -1,0 +1,65 @@
+package pq
+
+import (
+	"time"
+
+	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
+	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+)
+
+func init() {
+	register(pqOperationAdmittedTableName, xatu.Event_PQ_OPERATION_ADMITTED, func() route.ColumnarBatch { return newpqOperationAdmittedBatch() })
+}
+
+func (b *pqOperationAdmittedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetPqOperationAdmitted()
+	if err := validate(event, p); err != nil {
+		return err
+	}
+
+	b.UpdatedDateTime.Append(time.Now())
+	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
+	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	appendRef(p.GetOperation(), &b.OperationProcessID, &b.OperationID)
+	appendRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
+	b.DutyRevision.Append(nullUInt(p.GetDutyRevision()))
+	(&workloadColumns{
+		kind:              &b.WorkloadKind,
+		purpose:           &b.WorkloadPurpose,
+		committeeIndex:    b.WorkloadCommitteeIndex,
+		committeesPerSlot: b.WorkloadCommitteesPerSlot,
+		committeeMembers:  b.WorkloadCommitteeMembers,
+		signatures:        b.WorkloadSignatures,
+		proposalSlot:      b.WorkloadProposalSlot,
+		voteSlot:          b.WorkloadVoteSlot,
+		voteSlots:         b.WorkloadVoteSlots,
+		voteSlotsPresent:  &b.WorkloadVoteSlotsPresent,
+		inputProofs:       b.WorkloadInputProofs,
+		inputMessages:     b.WorkloadInputMessages,
+		rawSignatures:     b.WorkloadRawSignatures,
+		sequenceProcess:   &b.WorkloadSequenceProcessID,
+		sequenceID:        &b.WorkloadSequenceID,
+		attemptIndex:      b.WorkloadAttemptIndex,
+		baselineProcess:   &b.WorkloadBaselineProcessID,
+		baselineID:        &b.WorkloadBaselineID,
+		planProcess:       &b.WorkloadPlanProcessID,
+		planID:            &b.WorkloadPlanID,
+		planCallIndex:     b.WorkloadPlanCallIndex,
+		retainedProcess:   &b.WorkloadPreviousRetainedResultProcessID,
+		retainedID:        &b.WorkloadPreviousRetainedResultID,
+	}).append(p.GetWorkload())
+	appendTime(p.GetQueued(), &b.QueuedDateTime, &b.QueuedMonoNs, &b.QueuedProcessID)
+	(&submissionColumns{
+		sampledAt:      b.SubmissionConcurrencySampledDateTime,
+		sampledMono:    b.SubmissionConcurrencySampledMonoNs,
+		sampledProcess: &b.SubmissionConcurrencySampledProcessID,
+		pool:           &b.SubmissionConcurrencyPool,
+		active:         b.SubmissionConcurrencyActiveJobsExcludingSelf,
+		queued:         b.SubmissionConcurrencyQueuedJobsExcludingSelf,
+	}).append(p.GetSubmissionConcurrency())
+
+	b.appendMetadata(event)
+	b.rows++
+
+	return nil
+}

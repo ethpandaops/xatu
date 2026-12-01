@@ -8,6 +8,7 @@ import (
 	_ "github.com/ethpandaops/xatu/pkg/clickhouse/route/libp2p"
 	_ "github.com/ethpandaops/xatu/pkg/clickhouse/route/mev"
 	_ "github.com/ethpandaops/xatu/pkg/clickhouse/route/node"
+	_ "github.com/ethpandaops/xatu/pkg/clickhouse/route/pq"
 )
 
 // All returns all registered table routes.

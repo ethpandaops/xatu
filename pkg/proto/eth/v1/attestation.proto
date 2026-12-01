@@ -49,6 +49,11 @@ message AttestationDataV2 {
   CheckpointV2 source = 4;
 
   CheckpointV2 target = 5;
+
+  // Original Gloas/PQ AttestationData.index before the legacy committee-index projection.
+  // Valid payload votes are 0 or 1; preserve other decoded values without normalizing.
+  // Absent for pre-Gloas input and producers that do not expose the original value.
+  google.protobuf.UInt64Value original_data_index = 6 [ json_name = "original_data_index" ];
 }
 
 message AggregateAttestationAndProof {

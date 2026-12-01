@@ -53,6 +53,7 @@ type libp2pGossipsubAggregateAndProofBatch struct {
 	MetaClientGeoAutonomousSystemNumber       *proto.ColNullable[uint32]
 	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
 	MetaNetworkName                           proto.ColStr
+	AttestationDataIndex                      *proto.ColNullable[uint64]
 	rows                                      int
 }
 
@@ -67,6 +68,7 @@ func newlibp2pGossipsubAggregateAndProofBatch() *libp2pGossipsubAggregateAndProo
 		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
+		AttestationDataIndex:                      new(proto.ColUInt64).Nullable(),
 	}
 }
 
@@ -151,6 +153,7 @@ func (b *libp2pGossipsubAggregateAndProofBatch) Input() proto.Input {
 		{Name: "meta_client_geo_autonomous_system_number", Data: b.MetaClientGeoAutonomousSystemNumber},
 		{Name: "meta_client_geo_autonomous_system_organization", Data: b.MetaClientGeoAutonomousSystemOrganization},
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
+		{Name: "attestation_data_index", Data: b.AttestationDataIndex},
 	}
 }
 
@@ -195,6 +198,7 @@ func (b *libp2pGossipsubAggregateAndProofBatch) Reset() {
 	b.MetaClientGeoAutonomousSystemNumber.Reset()
 	b.MetaClientGeoAutonomousSystemOrganization.Reset()
 	b.MetaNetworkName.Reset()
+	b.AttestationDataIndex.Reset()
 	b.rows = 0
 }
 
@@ -203,7 +207,7 @@ func (b *libp2pGossipsubAggregateAndProofBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 40)
+		row := make(map[string]any, 41)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -264,6 +268,11 @@ func (b *libp2pGossipsubAggregateAndProofBatch) Snapshot() []map[string]any {
 			row["meta_client_geo_autonomous_system_organization"] = nil
 		}
 		row["meta_network_name"] = b.MetaNetworkName.Row(i)
+		if v := b.AttestationDataIndex.Row(i); v.Set {
+			row["attestation_data_index"] = v.Value
+		} else {
+			row["attestation_data_index"] = nil
+		}
 		out[i] = row
 	}
 

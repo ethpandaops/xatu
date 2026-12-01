@@ -3,6 +3,9 @@ package event
 import (
 	"context"
 	"fmt"
+	"strings"
+
+	"github.com/ethpandaops/xatu/pkg/sentry/otlp/cl"
 
 	"github.com/ethpandaops/xatu/pkg/observability"
 	"github.com/ethpandaops/xatu/pkg/proto/telemetry"
@@ -46,6 +49,12 @@ func (e *TelemetryEvent) Validate(_ context.Context) error {
 
 	if payload.GetEnvelope().GetProcessId() == "" || payload.GetEnvelope().GetEventSeq() == nil {
 		return fmt.Errorf("%s telemetry envelope is missing process_id or event_seq", e.eventType)
+	}
+
+	if strings.HasPrefix(e.eventType, "OTEL_CL_") {
+		_, err := cl.DecodeEvent(e.event)
+
+		return err
 	}
 
 	return nil

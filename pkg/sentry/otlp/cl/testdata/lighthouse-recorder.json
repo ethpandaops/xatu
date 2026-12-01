@@ -1,0 +1,1128 @@
+[
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "chain": {
+        "genesis_time_unix_seconds": 0,
+        "genesis_validators_root": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "slot_duration_ns": "12000000000"
+      },
+      "client_revision": "test-commit",
+      "clock": {
+        "monotonic_origin": "Recorder process start Instant",
+        "monotonic_resolution_ns": "1",
+        "source_process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "wall_resolution_ns": "1"
+      },
+      "coverage": [
+        {
+          "hooks": {
+            "decode": {
+              "description": "PubsubMessage::decode start and return, including failures",
+              "status": "available"
+            },
+            "execution_validation": {
+              "description": "EL response not collected",
+              "status": "not_applicable"
+            },
+            "handoff": {
+              "description": "http_api::utils::publish_network_message before network channel; network processor sends distinguish republication",
+              "status": "available"
+            },
+            "import": {
+              "description": "Optional import point not collected",
+              "status": "not_exposed"
+            },
+            "network_result": {
+              "description": "lighthouse_network::Service::publish immediately around gossipsub.publish",
+              "status": "available"
+            },
+            "payload_available": {
+              "description": "Independent DA readiness not collected",
+              "status": "not_applicable"
+            },
+            "receipt": {
+              "description": "lighthouse_network::inject_gs_event Event::Message before SSZ decode; partial/RPC/API ingress not instrumented",
+              "status": "available"
+            },
+            "validation": {
+              "description": "network_beacon_processor before public chain verifier through final gossip acceptance disposition; retry without gossip verdict ends at verifier return",
+              "status": "available"
+            }
+          },
+          "object_kind": "beacon_block",
+          "publication_roles": [
+            "originator",
+            "api_submission",
+            "republication"
+          ],
+          "receipt_after_decompression": "yes",
+          "receipt_after_deduplication": "yes",
+          "receipt_after_validation_queue": "no",
+          "receive_sources": [
+            "gossip"
+          ]
+        },
+        {
+          "hooks": {
+            "decode": {
+              "description": "PubsubMessage::decode start and return, including failures",
+              "status": "available"
+            },
+            "execution_validation": {
+              "description": "EL response not collected",
+              "status": "not_exposed"
+            },
+            "handoff": {
+              "description": "http_api::utils::publish_network_message before network channel; network processor sends distinguish republication",
+              "status": "available"
+            },
+            "import": {
+              "description": "Optional import point not collected",
+              "status": "not_exposed"
+            },
+            "network_result": {
+              "description": "lighthouse_network::Service::publish immediately around gossipsub.publish",
+              "status": "available"
+            },
+            "payload_available": {
+              "description": "Independent DA readiness not collected",
+              "status": "not_exposed"
+            },
+            "receipt": {
+              "description": "lighthouse_network::inject_gs_event Event::Message before SSZ decode; partial/RPC/API ingress not instrumented",
+              "status": "available"
+            },
+            "validation": {
+              "description": "network_beacon_processor before public chain verifier through final gossip acceptance disposition; retry without gossip verdict ends at verifier return",
+              "status": "available"
+            }
+          },
+          "object_kind": "execution_payload_envelope",
+          "publication_roles": [
+            "originator",
+            "api_submission",
+            "republication"
+          ],
+          "receipt_after_decompression": "yes",
+          "receipt_after_deduplication": "yes",
+          "receipt_after_validation_queue": "no",
+          "receive_sources": [
+            "gossip"
+          ]
+        }
+      ],
+      "deployment_ref": "deployment:test-node",
+      "gossip_id_rule": "ethereum-altair:sha256(domain4||topic_len_le_u64||topic||uncompressed_ssz)[0..20];lowercase-0x-hex",
+      "instrumentation_revision": "lighthouse-cl/spec-90c9962",
+      "limits": {
+        "dedup_slots": 64,
+        "max_tracked_receipts": 4096,
+        "summary_timeout_slots": 2
+      },
+      "protocol": "gossipsub",
+      "protocol_variant": "whole-object-default"
+    },
+    "event_name": "eth.cl.context",
+    "event_seq": 1,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871733847000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "handoff": {
+        "mono_ns": "133250",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871733963000"
+      },
+      "invoked": {
+        "mono_ns": "146708",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871733976000"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000385",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object": {
+        "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000385",
+        "kind": "beacon_block",
+        "proposer_index": 1,
+        "slot": 1
+      },
+      "object_kind": "beacon_block",
+      "origin": {
+        "basis": "configured_producer",
+        "reference": "deployment:test-bn/known-vc"
+      },
+      "outcome": "accepted",
+      "publication": {
+        "id": "0",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "reason": "none",
+      "returned": {
+        "mono_ns": "148500",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871733978000"
+      },
+      "role": "originator",
+      "terminal": {
+        "mono_ns": "154875",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871733984000"
+      }
+    },
+    "event_name": "eth.cl.object_published",
+    "event_seq": 2,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871733984000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "handoff": {
+        "mono_ns": "385250",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734215000"
+      },
+      "invoked": {
+        "mono_ns": "397083",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734227000"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000386",
+        "topic": "/eth2/00000000/execution_payload_envelope/ssz_snappy"
+      },
+      "object": {
+        "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000385",
+        "builder_index": "18446744073709551615",
+        "execution_block_hash": "0x0000000000000000000000000000000000000000000000000000000000000386",
+        "kind": "execution_payload_envelope",
+        "signed_envelope_root": {
+          "missing": "not_exposed"
+        },
+        "slot": 1
+      },
+      "object_kind": "execution_payload_envelope",
+      "origin": {
+        "basis": "configured_producer",
+        "reference": "deployment:test-bn/known-vc"
+      },
+      "outcome": "accepted",
+      "publication": {
+        "id": "5",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "reason": "none",
+      "returned": {
+        "mono_ns": "398708",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734228000"
+      },
+      "role": "originator",
+      "terminal": {
+        "mono_ns": "402583",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734232000"
+      }
+    },
+    "event_name": "eth.cl.object_published",
+    "event_seq": 6,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734232000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "handoff": {
+        "mono_ns": "848875",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734678000"
+      },
+      "invoked": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "missing": "not_exposed"
+      },
+      "object": {
+        "missing": "not_exposed"
+      },
+      "object_kind": "execution_payload_envelope",
+      "origin": {
+        "basis": "unknown"
+      },
+      "outcome": "failed",
+      "publication": {
+        "id": "17",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "reason": "cancelled",
+      "returned": {
+        "missing": "not_reached"
+      },
+      "role": "republication",
+      "terminal": {
+        "mono_ns": "858083",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734688000"
+      }
+    },
+    "event_name": "eth.cl.object_published",
+    "event_seq": 15,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734688000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "handoff": {
+        "mono_ns": "889375",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734719000"
+      },
+      "invoked": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "missing": "not_exposed"
+      },
+      "object": {
+        "missing": "not_exposed"
+      },
+      "object_kind": "execution_payload_envelope",
+      "origin": {
+        "basis": "unknown"
+      },
+      "outcome": "not_observed",
+      "publication": {
+        "id": "18",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "reason": "timeout",
+      "returned": {
+        "missing": "not_exposed"
+      },
+      "role": "republication",
+      "terminal": {
+        "mono_ns": "960125",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734790000"
+      }
+    },
+    "event_name": "eth.cl.object_published",
+    "event_seq": 17,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734790000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "handoff": {
+        "mono_ns": "4869958",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871738700000"
+      },
+      "invoked": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "missing": "not_exposed"
+      },
+      "object": {
+        "missing": "not_exposed"
+      },
+      "object_kind": "beacon_block",
+      "origin": {
+        "basis": "unknown"
+      },
+      "outcome": "failed",
+      "publication": {
+        "id": "24",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "reason": "cancelled",
+      "returned": {
+        "missing": "not_reached"
+      },
+      "role": "republication",
+      "terminal": {
+        "mono_ns": "4949667",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871738780000"
+      }
+    },
+    "event_name": "eth.cl.object_published",
+    "event_seq": 20,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871738780000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000385",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object_kind": "beacon_block",
+      "receipt": {
+        "id": "1",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "received": {
+        "mono_ns": "199417",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734029000"
+      },
+      "source": "gossip"
+    },
+    "event_name": "eth.cl.object_received",
+    "event_seq": 3,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734029000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000386",
+        "topic": "/eth2/00000000/execution_payload_envelope/ssz_snappy"
+      },
+      "object_kind": "execution_payload_envelope",
+      "receipt": {
+        "id": "6",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "received": {
+        "mono_ns": "444167",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734274000"
+      },
+      "source": "gossip"
+    },
+    "event_name": "eth.cl.object_received",
+    "event_seq": 7,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734274000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "message": {
+        "gossip_id": "0xdead",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object_kind": "beacon_block",
+      "receipt": {
+        "id": "10",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "received": {
+        "mono_ns": "620958",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734451000"
+      },
+      "source": "gossip"
+    },
+    "event_name": "eth.cl.object_received",
+    "event_seq": 10,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734451000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "message": {
+        "gossip_id": "0xaaaa",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object_kind": "beacon_block",
+      "receipt": {
+        "id": "12",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "received": {
+        "mono_ns": "707208",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734537000"
+      },
+      "source": "gossip"
+    },
+    "event_name": "eth.cl.object_received",
+    "event_seq": 12,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734537000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "message": {
+        "gossip_id": "0xbbbb",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object_kind": "beacon_block",
+      "receipt": {
+        "id": "15",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "received": {
+        "mono_ns": "812167",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734642000"
+      },
+      "source": "gossip"
+    },
+    "event_name": "eth.cl.object_received",
+    "event_seq": 14,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734642000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "message": {
+        "gossip_id": "0xcccc",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object_kind": "beacon_block",
+      "receipt": {
+        "id": "19",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "received": {
+        "mono_ns": "991333",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734821000"
+      },
+      "source": "gossip"
+    },
+    "event_name": "eth.cl.object_received",
+    "event_seq": 18,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734821000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "admitted": {
+        "mono_ns": "205583",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734035000"
+      },
+      "attempt": {
+        "id": "2",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "decode_finished": {
+        "mono_ns": "242667",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734072000"
+      },
+      "decode_started": {
+        "mono_ns": "240458",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734070000"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000385",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object": {
+        "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000385",
+        "kind": "beacon_block",
+        "proposer_index": 1,
+        "slot": 1
+      },
+      "object_kind": "beacon_block",
+      "outcome": "deferred",
+      "readiness": {
+        "execution_status": "not_applicable",
+        "execution_validated": {
+          "missing": "not_applicable"
+        },
+        "imported": {
+          "missing": "not_exposed"
+        },
+        "payload_available": {
+          "missing": "not_applicable"
+        }
+      },
+      "reason": "unknown_parent",
+      "receipt": {
+        "id": "1",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "terminal": {
+        "mono_ns": "254042",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734084000"
+      },
+      "validation_finished": {
+        "mono_ns": "251375",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734081000"
+      },
+      "validation_started": {
+        "mono_ns": "249542",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734079000"
+      }
+    },
+    "event_name": "eth.cl.object_processed",
+    "event_seq": 4,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734084000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "admitted": {
+        "mono_ns": "312958",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734142000"
+      },
+      "attempt": {
+        "id": "4",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "decode_finished": {
+        "missing": "not_applicable"
+      },
+      "decode_started": {
+        "missing": "not_applicable"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000385",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object": {
+        "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000385",
+        "kind": "beacon_block",
+        "proposer_index": 1,
+        "slot": 1
+      },
+      "object_kind": "beacon_block",
+      "outcome": "accepted",
+      "readiness": {
+        "execution_status": "not_applicable",
+        "execution_validated": {
+          "missing": "not_applicable"
+        },
+        "imported": {
+          "missing": "not_exposed"
+        },
+        "payload_available": {
+          "missing": "not_applicable"
+        }
+      },
+      "reason": "none",
+      "receipt": {
+        "id": "1",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "terminal": {
+        "mono_ns": "330167",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734160000"
+      },
+      "validation_finished": {
+        "mono_ns": "327083",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734157000"
+      },
+      "validation_started": {
+        "mono_ns": "325333",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734155000"
+      }
+    },
+    "event_name": "eth.cl.object_processed",
+    "event_seq": 5,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734160000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "admitted": {
+        "mono_ns": "449458",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734279000"
+      },
+      "attempt": {
+        "id": "7",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "decode_finished": {
+        "mono_ns": "483292",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734313000"
+      },
+      "decode_started": {
+        "mono_ns": "481292",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734311000"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000386",
+        "topic": "/eth2/00000000/execution_payload_envelope/ssz_snappy"
+      },
+      "object": {
+        "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000385",
+        "builder_index": "18446744073709551615",
+        "execution_block_hash": "0x0000000000000000000000000000000000000000000000000000000000000386",
+        "kind": "execution_payload_envelope",
+        "signed_envelope_root": {
+          "missing": "not_exposed"
+        },
+        "slot": 1
+      },
+      "object_kind": "execution_payload_envelope",
+      "outcome": "deferred",
+      "readiness": {
+        "execution_status": "not_observed",
+        "execution_validated": {
+          "missing": "not_exposed"
+        },
+        "imported": {
+          "missing": "not_exposed"
+        },
+        "payload_available": {
+          "missing": "not_exposed"
+        }
+      },
+      "reason": "unknown_parent",
+      "receipt": {
+        "id": "6",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "terminal": {
+        "mono_ns": "493083",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734323000"
+      },
+      "validation_finished": {
+        "mono_ns": "490875",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734320000"
+      },
+      "validation_started": {
+        "mono_ns": "489208",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734319000"
+      }
+    },
+    "event_name": "eth.cl.object_processed",
+    "event_seq": 8,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734323000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "admitted": {
+        "mono_ns": "553167",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734383000"
+      },
+      "attempt": {
+        "id": "9",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "decode_finished": {
+        "missing": "not_applicable"
+      },
+      "decode_started": {
+        "missing": "not_applicable"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000386",
+        "topic": "/eth2/00000000/execution_payload_envelope/ssz_snappy"
+      },
+      "object": {
+        "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000385",
+        "builder_index": "18446744073709551615",
+        "execution_block_hash": "0x0000000000000000000000000000000000000000000000000000000000000386",
+        "kind": "execution_payload_envelope",
+        "signed_envelope_root": {
+          "missing": "not_exposed"
+        },
+        "slot": 1
+      },
+      "object_kind": "execution_payload_envelope",
+      "outcome": "accepted",
+      "readiness": {
+        "execution_status": "not_observed",
+        "execution_validated": {
+          "missing": "not_exposed"
+        },
+        "imported": {
+          "missing": "not_exposed"
+        },
+        "payload_available": {
+          "missing": "not_exposed"
+        }
+      },
+      "reason": "none",
+      "receipt": {
+        "id": "6",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "terminal": {
+        "mono_ns": "569750",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734399000"
+      },
+      "validation_finished": {
+        "mono_ns": "566875",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734396000"
+      },
+      "validation_started": {
+        "mono_ns": "565167",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734395000"
+      }
+    },
+    "event_name": "eth.cl.object_processed",
+    "event_seq": 9,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734399000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "admitted": {
+        "mono_ns": "626083",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734456000"
+      },
+      "attempt": {
+        "id": "11",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "decode_finished": {
+        "mono_ns": "658750",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734488000"
+      },
+      "decode_started": {
+        "mono_ns": "656792",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734486000"
+      },
+      "message": {
+        "gossip_id": "0xdead",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object": {
+        "missing": "not_decoded"
+      },
+      "object_kind": "beacon_block",
+      "outcome": "decode_error",
+      "readiness": {
+        "execution_status": "not_applicable",
+        "execution_validated": {
+          "missing": "not_applicable"
+        },
+        "imported": {
+          "missing": "not_exposed"
+        },
+        "payload_available": {
+          "missing": "not_applicable"
+        }
+      },
+      "reason": "decode_error",
+      "receipt": {
+        "id": "10",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "terminal": {
+        "mono_ns": "660875",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734490000"
+      },
+      "validation_finished": {
+        "missing": "not_reached"
+      },
+      "validation_started": {
+        "missing": "not_reached"
+      }
+    },
+    "event_name": "eth.cl.object_processed",
+    "event_seq": 11,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734490000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "admitted": {
+        "mono_ns": "712208",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734542000"
+      },
+      "attempt": {
+        "id": "13",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "decode_finished": {
+        "missing": "not_reached"
+      },
+      "decode_started": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "gossip_id": "0xaaaa",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object": {
+        "missing": "not_decoded"
+      },
+      "object_kind": "beacon_block",
+      "outcome": "cancelled",
+      "readiness": {
+        "execution_status": "not_applicable",
+        "execution_validated": {
+          "missing": "not_applicable"
+        },
+        "imported": {
+          "missing": "not_exposed"
+        },
+        "payload_available": {
+          "missing": "not_applicable"
+        }
+      },
+      "reason": "cancelled",
+      "receipt": {
+        "id": "12",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "terminal": {
+        "mono_ns": "743917",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734574000"
+      },
+      "validation_finished": {
+        "missing": "not_reached"
+      },
+      "validation_started": {
+        "missing": "not_reached"
+      }
+    },
+    "event_name": "eth.cl.object_processed",
+    "event_seq": 13,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734574000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "admitted": {
+        "mono_ns": "817417",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734647000"
+      },
+      "attempt": {
+        "id": "16",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "decode_finished": {
+        "missing": "not_reached"
+      },
+      "decode_started": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "gossip_id": "0xbbbb",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object": {
+        "missing": "not_decoded"
+      },
+      "object_kind": "beacon_block",
+      "outcome": "expired",
+      "readiness": {
+        "execution_status": "not_applicable",
+        "execution_validated": {
+          "missing": "not_applicable"
+        },
+        "imported": {
+          "missing": "not_exposed"
+        },
+        "payload_available": {
+          "missing": "not_applicable"
+        }
+      },
+      "reason": "timeout",
+      "receipt": {
+        "id": "15",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "terminal": {
+        "mono_ns": "916667",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871734746000"
+      },
+      "validation_finished": {
+        "missing": "not_reached"
+      },
+      "validation_started": {
+        "missing": "not_reached"
+      }
+    },
+    "event_name": "eth.cl.object_processed",
+    "event_seq": 16,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871734746000"
+  },
+  {
+    "context_id": "test-context-cl",
+    "data": {
+      "admitted": {
+        "mono_ns": "4855958",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871738686000"
+      },
+      "attempt": {
+        "id": "23",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "decode_finished": {
+        "missing": "not_applicable"
+      },
+      "decode_started": {
+        "missing": "not_applicable"
+      },
+      "message": {
+        "gossip_id": "0xcccc",
+        "topic": "/eth2/00000000/beacon_block/ssz_snappy"
+      },
+      "object": {
+        "beacon_block_root": {
+          "missing": "not_exposed"
+        },
+        "kind": "beacon_block",
+        "proposer_index": 1,
+        "slot": 2
+      },
+      "object_kind": "beacon_block",
+      "outcome": "cancelled",
+      "readiness": {
+        "execution_status": "not_applicable",
+        "execution_validated": {
+          "missing": "not_applicable"
+        },
+        "imported": {
+          "missing": "not_exposed"
+        },
+        "payload_available": {
+          "missing": "not_applicable"
+        }
+      },
+      "reason": "cancelled",
+      "receipt": {
+        "id": "19",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148"
+      },
+      "terminal": {
+        "mono_ns": "4892667",
+        "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+        "unix_ns": "1796168871738723000"
+      },
+      "validation_finished": {
+        "missing": "not_reached"
+      },
+      "validation_started": {
+        "missing": "not_reached"
+      }
+    },
+    "event_name": "eth.cl.object_processed",
+    "event_seq": 19,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "cadc878c-3f57-4dec-8da1-b7c515e7d148",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796168871738723000"
+  }
+]

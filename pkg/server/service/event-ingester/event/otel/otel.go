@@ -5,6 +5,11 @@ package otel
 
 // Types lists every OTLP telemetry event type.
 var Types = []string{
+	"OTEL_CL_CONTEXT",
+	"OTEL_CL_OBJECT_PUBLISHED",
+	"OTEL_CL_OBJECT_RECEIVED",
+	"OTEL_CL_OBJECT_PROCESSED",
+
 	"OTEL_PQ_CONTEXT",
 	"OTEL_PQ_AGGREGATE_RECEIVED",
 	"OTEL_PQ_AGGREGATE_PROCESSED",

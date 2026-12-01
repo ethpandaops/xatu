@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -234,8 +235,13 @@ func logRecord(t *testing.T, f fixture) *logsv1.LogRecord {
 		},
 	}
 
+	prefix := "pq."
+	if strings.HasPrefix(record.GetEventName(), "eth.cl.") {
+		prefix = "eth.cl."
+	}
+
 	for _, m := range f.data {
-		record.Attributes = append(record.Attributes, &commonv1.KeyValue{Key: "pq." + m.key, Value: anyValue(t, m.value)})
+		record.Attributes = append(record.Attributes, &commonv1.KeyValue{Key: prefix + m.key, Value: anyValue(t, m.value)})
 	}
 
 	if errorType := errorType(f.record); errorType != "" {
@@ -255,6 +261,15 @@ func (f fixture) str(t *testing.T, key string) string {
 }
 
 var failureOutcomes = map[string]bool{
+	"eth.cl.object_published/failed":       true,
+	"eth.cl.object_published/not_observed": true,
+	"eth.cl.object_processed/rejected":     true,
+	"eth.cl.object_processed/decode_error": true,
+	"eth.cl.object_processed/error":        true,
+	"eth.cl.object_processed/dropped":      true,
+	"eth.cl.object_processed/expired":      true,
+	"eth.cl.object_processed/cancelled":    true,
+
 	"pq.aggregate_processed/rejected":       true,
 	"pq.aggregate_processed/error":          true,
 	"pq.aggregate_processed/dropped":        true,

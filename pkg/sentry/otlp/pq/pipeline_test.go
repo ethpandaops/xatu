@@ -31,6 +31,7 @@ import (
 	tabledefs "github.com/ethpandaops/xatu/pkg/clickhouse/route/all"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp"
+	"github.com/ethpandaops/xatu/pkg/sentry/otlp/cl"
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp/pq"
 )
 
@@ -113,7 +114,7 @@ func startReceiverWithAdmission(t *testing.T, admit otlp.EmitFunc) *harness {
 	}
 
 	log := logrus.New()
-	receiver, err := otlp.NewReceiver(log, &otlp.Config{Enabled: true, GRPCAddr: h.grpcAddr, HTTPAddr: httpAddr}, meta, emit, metrics, pq.Converters()...)
+	receiver, err := otlp.NewReceiver(log, &otlp.Config{Enabled: true, GRPCAddr: h.grpcAddr, HTTPAddr: httpAddr}, meta, emit, metrics, append(pq.Converters(), cl.Converters()...)...)
 	require.NoError(t, err)
 	require.NoError(t, receiver.Start(context.Background()))
 
@@ -253,14 +254,14 @@ func TestFixturesRoundTrip(t *testing.T) {
 	req, ordered := exportRequest(t, fixtures)
 
 	transports := map[string]func() []*xatu.DecoratedEvent{
-		"grpc": func() []*xatu.DecoratedEvent {
+		grpcTransport: func() []*xatu.DecoratedEvent {
 			resp, err := h.exportGRPC(t, req)
 			require.NoError(t, err)
 			require.Nil(t, resp.GetPartialSuccess(), "every fixture converts")
 
 			return h.takeEvents()
 		},
-		"http": func() []*xatu.DecoratedEvent {
+		httpTransport: func() []*xatu.DecoratedEvent {
 			code, resp := h.exportHTTP(t, req)
 			require.Equal(t, http.StatusOK, code)
 			require.Nil(t, resp.GetPartialSuccess(), "every fixture converts")
@@ -315,7 +316,7 @@ func TestUnsupportedEventsAreAcceptedAndCounted(t *testing.T) {
 
 	fixtures := loadFixtures(t)
 	unknownName := logRecord(t, fixtures[0])
-	unknownName.EventName = "eth.cl.block.received"
+	unknownName.EventName = unknownCLTestEvent
 
 	unknownVersion := logRecord(t, fixtures[0])
 	for _, kv := range unknownVersion.GetAttributes() {
@@ -339,7 +340,7 @@ func TestUnsupportedEventsAreAcceptedAndCounted(t *testing.T) {
 
 	assert.Empty(t, h.takeEvents())
 	assert.InDelta(t, 4, h.records("unsupported", "unsupported"), 0, "client-supplied names never become label values")
-	assert.InDelta(t, 0, h.records("eth.cl.block.received", "unsupported"), 0)
+	assert.InDelta(t, 0, h.records(unknownCLTestEvent, "unsupported"), 0)
 }
 
 func TestNotReadyFailsAsUnavailable(t *testing.T) {
@@ -349,7 +350,7 @@ func TestNotReadyFailsAsUnavailable(t *testing.T) {
 	req, _ := exportRequest(t, loadFixtures(t)[:2])
 	scope := req.GetResourceLogs()[0].GetScopeLogs()[0]
 	unsupported := proto.CloneOf(scope.GetLogRecords()[0])
-	unsupported.EventName = "eth.cl.block.received"
+	unsupported.EventName = unknownCLTestEvent
 	scope.LogRecords = append(scope.GetLogRecords(), unsupported)
 
 	_, err := h.exportGRPC(t, req)
@@ -414,7 +415,7 @@ func TestOutputAdmissionResponses(t *testing.T) {
 	fixture := loadFixtures(t)[0]
 
 	for _, tc := range cases {
-		for _, transport := range []string{"grpc", "http"} {
+		for _, transport := range []string{grpcTransport, httpTransport} {
 			t.Run(tc.name+"/"+transport, func(t *testing.T) {
 				var dispatched atomic.Int32
 
@@ -435,7 +436,7 @@ func TestOutputAdmissionResponses(t *testing.T) {
 
 				if tc.retryable {
 					unsupported := logRecord(t, fixture)
-					unsupported.EventName = "eth.cl.block.received"
+					unsupported.EventName = unknownCLTestEvent
 					records = append(records, unsupported)
 				}
 
@@ -446,7 +447,7 @@ func TestOutputAdmissionResponses(t *testing.T) {
 
 				var resp *collectorlogs.ExportLogsServiceResponse
 
-				if transport == "grpc" {
+				if transport == grpcTransport {
 					var err error
 
 					resp, err = h.exportGRPC(t, req)

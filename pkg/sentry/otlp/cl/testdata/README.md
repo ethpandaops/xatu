@@ -1,0 +1,3 @@
+Fixtures and schema copied verbatim from ethDreamer/pq-measurement-spec commit `90c99625547d6d0d411662acff952350d48068a4`. `examples.json` is cl.examples.json; `conformance.json` is cl.conformance.json. Synthetic fixtures establish contract fidelity, not live client hook placement.
+
+`lighthouse-recorder.json` is a 20-record Rust Recorder → OpenTelemetry SDK → loopback OTLP → normalized capture from Lighthouse CL implementation commit `054d78c53a87723d33c6b671dae1685ded22fa7d` (base `b261e788`). It exercises actual exporter shape, including self-build UInt64 max, deferred processing, cancellation and explicit unavailable stages; it is not a live network capture. SHA-256: `7c43432e264a7815e5bea5ae91d6e35819a55b3aa115439c5a8db71c48afc7c5`.

@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package xatu.telemetry.cl;
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/telemetry/cl";
+import "pkg/proto/telemetry/telemetry.proto";
+
+// Record preserves the complete validated eth.telemetry/0.3 CL normalized
+// record. Canonical JSON is used instead of Struct because Struct numbers
+// are doubles. It preserves uint64 builder indices, decimal nanoseconds,
+// missing markers, nested context coverage and future analysis metadata.
+// Dedicated ClickHouse tables project typed indexed identity/timing columns.
+// This payload must be validated against the pinned CL schema before routing.
+message Record {
+  xatu.telemetry.Envelope envelope = 1 [json_name = "envelope"];
+  string canonical_record_json = 2 [json_name = "canonical_record_json"];
+}

@@ -40,6 +40,7 @@ import "pkg/proto/libp2p/trace.proto";
 import "pkg/proto/libp2p/gossipsub/eth.proto";
 
 import "pkg/proto/telemetry/pq/pq.proto";
+import "pkg/proto/telemetry/cl/cl.proto";
 
 import "pkg/proto/noderecord/consensus.proto";
 import "pkg/proto/noderecord/execution.proto";
@@ -2919,6 +2920,11 @@ message Event {
     OTEL_PQ_DUTY_SCHEDULED = 162;
     OTEL_PQ_DUTY_COMPLETED = 163;
     OTEL_PQ_AGGREGATE_TRAFFIC = 164;
+    OTEL_CL_CONTEXT = 165;
+    OTEL_CL_OBJECT_PUBLISHED = 166;
+    OTEL_CL_OBJECT_RECEIVED = 167;
+    OTEL_CL_OBJECT_PROCESSED = 168;
+
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3784,6 +3790,14 @@ message DecoratedEvent {
         [ json_name = "OTEL_PQ_DUTY_COMPLETED" ];
     xatu.telemetry.pq.AggregateTraffic otel_pq_aggregate_traffic = 285
         [ json_name = "OTEL_PQ_AGGREGATE_TRAFFIC" ];
+    xatu.telemetry.cl.Record otel_cl_context = 286
+        [ json_name = "OTEL_CL_CONTEXT" ];
+    xatu.telemetry.cl.Record otel_cl_object_published = 287
+        [ json_name = "OTEL_CL_OBJECT_PUBLISHED" ];
+    xatu.telemetry.cl.Record otel_cl_object_received = 288
+        [ json_name = "OTEL_CL_OBJECT_RECEIVED" ];
+    xatu.telemetry.cl.Record otel_cl_object_processed = 289
+        [ json_name = "OTEL_CL_OBJECT_PROCESSED" ];
   };
 }
 

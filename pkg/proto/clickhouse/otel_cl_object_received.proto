@@ -1,0 +1,511 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Immutable CL object_received observations; retains exact retries and conflicts for explicit reconciliation
+message OtelClObjectReceived {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_cl_context on (process_id, context_id)
+  string context_id = 17;
+  // production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // Lossless canonical CL record; decimal nanoseconds and uint64 strings retain exact source values
+  string canonical_record_json = 20;
+  // SHA256 of canonical record for exact retry/conflict diagnostics; never a payload or consensus hash
+  string payload_hash = 21;
+  // beacon_block or execution_payload_envelope; empty for context
+  string object_kind = 22;
+  // Decoded object slot; NULL until decoded
+  google.protobuf.UInt64Value slot = 23;
+  // Decoded builder index including UINT64_MAX self-build sentinel; NULL for blocks/undecoded
+  google.protobuf.UInt64Value builder_index = 24;
+  // Decoded block proposer index
+  google.protobuf.UInt64Value proposer_index = 25;
+  // Unsigned beacon message root or envelope-associated beacon root
+  google.protobuf.StringValue beacon_block_root = 26;
+  // Signed envelope root if exposed; see canonical record missing reason
+  google.protobuf.StringValue signed_envelope_root = 27;
+  // Execution block hash if exposed
+  google.protobuf.StringValue execution_block_hash = 28;
+  // Full networking topic; NULL if unavailable
+  google.protobuf.StringValue message_topic = 29;
+  // Full canonical gossip ID; NULL if unavailable
+  google.protobuf.StringValue message_gossip_id = 30;
+  // Explicit not_exposed/not_applicable marker; empty when identity known
+  string message_missing = 31;
+  // Original local receipt ID; qualify with process_id
+  google.protobuf.StringValue receipt_id = 32;
+  // Local processing attempt ID; qualify with process_id
+  google.protobuf.StringValue attempt_id = 33;
+  // Local publication attempt ID; qualify with process_id
+  google.protobuf.StringValue publication_id = 34;
+  // gossip/rpc/api/self/replay on receipts; empty otherwise
+  string source = 35;
+  // Originator/API/republication role on publication records
+  string role = 36;
+  // Evidence kind for origin attribution
+  string origin_basis = 37;
+  // Recorded attempt disposition, never inferred from absence
+  string outcome = 38;
+  // Bounded disposition reason
+  string reason = 39;
+  // Independent EL response disposition
+  string execution_status = 40;
+  // Chain identity on context rows
+  google.protobuf.StringValue genesis_validators_root = 41;
+  // Chain genesis time on context rows
+  google.protobuf.UInt64Value genesis_time_unix_seconds = 42;
+  // Exact slot duration on context rows
+  google.protobuf.UInt64Value slot_duration_ns = 43;
+  // Dissemination protocol on context rows
+  string protocol = 44;
+  // Pinned protocol variant on context rows
+  string protocol_variant = 45;
+  // Pinned ID algorithm on context rows
+  string gossip_id_rule = 46;
+  // Operator metadata reference; not collector identity
+  string deployment_ref = 47;
+  // Exact source UTC handoff; NULL has explicit missing reason
+  google.protobuf.Int64Value handoff_date_time = 48;
+  // Exact process-local monotonic handoff
+  google.protobuf.UInt64Value handoff_mono_ns = 49;
+  // Missing reason for handoff; empty if captured or inapplicable event shape
+  string handoff_missing = 50;
+  // Exact source UTC invoked; NULL has explicit missing reason
+  google.protobuf.Int64Value invoked_date_time = 51;
+  // Exact process-local monotonic invoked
+  google.protobuf.UInt64Value invoked_mono_ns = 52;
+  // Missing reason for invoked; empty if captured or inapplicable event shape
+  string invoked_missing = 53;
+  // Exact source UTC returned; NULL has explicit missing reason
+  google.protobuf.Int64Value returned_date_time = 54;
+  // Exact process-local monotonic returned
+  google.protobuf.UInt64Value returned_mono_ns = 55;
+  // Missing reason for returned; empty if captured or inapplicable event shape
+  string returned_missing = 56;
+  // Exact source UTC received; NULL has explicit missing reason
+  google.protobuf.Int64Value received_date_time = 57;
+  // Exact process-local monotonic received
+  google.protobuf.UInt64Value received_mono_ns = 58;
+  // Missing reason for received; empty if captured or inapplicable event shape
+  string received_missing = 59;
+  // Exact source UTC admitted; NULL has explicit missing reason
+  google.protobuf.Int64Value admitted_date_time = 60;
+  // Exact process-local monotonic admitted
+  google.protobuf.UInt64Value admitted_mono_ns = 61;
+  // Missing reason for admitted; empty if captured or inapplicable event shape
+  string admitted_missing = 62;
+  // Exact source UTC decode_started; NULL has explicit missing reason
+  google.protobuf.Int64Value decode_started_date_time = 63;
+  // Exact process-local monotonic decode_started
+  google.protobuf.UInt64Value decode_started_mono_ns = 64;
+  // Missing reason for decode_started; empty if captured or inapplicable event shape
+  string decode_started_missing = 65;
+  // Exact source UTC decode_finished; NULL has explicit missing reason
+  google.protobuf.Int64Value decode_finished_date_time = 66;
+  // Exact process-local monotonic decode_finished
+  google.protobuf.UInt64Value decode_finished_mono_ns = 67;
+  // Missing reason for decode_finished; empty if captured or inapplicable event shape
+  string decode_finished_missing = 68;
+  // Exact source UTC validation_started; NULL has explicit missing reason
+  google.protobuf.Int64Value validation_started_date_time = 69;
+  // Exact process-local monotonic validation_started
+  google.protobuf.UInt64Value validation_started_mono_ns = 70;
+  // Missing reason for validation_started; empty if captured or inapplicable event shape
+  string validation_started_missing = 71;
+  // Exact source UTC validation_finished; NULL has explicit missing reason
+  google.protobuf.Int64Value validation_finished_date_time = 72;
+  // Exact process-local monotonic validation_finished
+  google.protobuf.UInt64Value validation_finished_mono_ns = 73;
+  // Missing reason for validation_finished; empty if captured or inapplicable event shape
+  string validation_finished_missing = 74;
+  // Exact source UTC terminal; NULL has explicit missing reason
+  google.protobuf.Int64Value terminal_date_time = 75;
+  // Exact process-local monotonic terminal
+  google.protobuf.UInt64Value terminal_mono_ns = 76;
+  // Missing reason for terminal; empty if captured or inapplicable event shape
+  string terminal_missing = 77;
+  // Exact source UTC imported; NULL has explicit missing reason
+  google.protobuf.Int64Value imported_date_time = 78;
+  // Exact process-local monotonic imported
+  google.protobuf.UInt64Value imported_mono_ns = 79;
+  // Missing reason for imported; empty if captured or inapplicable event shape
+  string imported_missing = 80;
+  // Exact source UTC payload_available; NULL has explicit missing reason
+  google.protobuf.Int64Value payload_available_date_time = 81;
+  // Exact process-local monotonic payload_available
+  google.protobuf.UInt64Value payload_available_mono_ns = 82;
+  // Missing reason for payload_available; empty if captured or inapplicable event shape
+  string payload_available_missing = 83;
+  // Exact source UTC execution_validated; NULL has explicit missing reason
+  google.protobuf.Int64Value execution_validated_date_time = 84;
+  // Exact process-local monotonic execution_validated
+  google.protobuf.UInt64Value execution_validated_mono_ns = 85;
+  // Missing reason for execution_validated; empty if captured or inapplicable event shape
+  string execution_validated_missing = 86;
+  // Name of the sentry that received the event
+  string meta_client_name = 87;
+  // Version of the sentry that received the event
+  string meta_client_version = 88;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 89;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 90;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 91;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 92;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 93;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 94;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 95;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 96;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 97;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 98;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 99;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 100;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 101;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 102;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 103;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 104;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 105;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; handoff_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value handoff_date_time_unix_nano = 200038;
+  // Exact signed Unix nanoseconds; invoked_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value invoked_date_time_unix_nano = 200041;
+  // Exact signed Unix nanoseconds; returned_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value returned_date_time_unix_nano = 200044;
+  // Exact signed Unix nanoseconds; received_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value received_date_time_unix_nano = 200047;
+  // Exact signed Unix nanoseconds; admitted_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value admitted_date_time_unix_nano = 200050;
+  // Exact signed Unix nanoseconds; decode_started_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value decode_started_date_time_unix_nano = 200053;
+  // Exact signed Unix nanoseconds; decode_finished_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value decode_finished_date_time_unix_nano = 200056;
+  // Exact signed Unix nanoseconds; validation_started_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value validation_started_date_time_unix_nano = 200059;
+  // Exact signed Unix nanoseconds; validation_finished_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value validation_finished_date_time_unix_nano = 200062;
+  // Exact signed Unix nanoseconds; terminal_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value terminal_date_time_unix_nano = 200065;
+  // Exact signed Unix nanoseconds; imported_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value imported_date_time_unix_nano = 200068;
+  // Exact signed Unix nanoseconds; payload_available_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value payload_available_date_time_unix_nano = 200071;
+  // Exact signed Unix nanoseconds; execution_validated_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value execution_validated_date_time_unix_nano = 200074;
+}
+
+// Request for listing otel_cl_object_received records
+message ListOtelClObjectReceivedRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID (ORDER BY column 3 - optional)
+  StringFilter process_id = 3;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 4 - optional)
+  UInt64Filter event_seq = 4;
+
+  // Filter by payload_hash - SHA256 of canonical record for exact retry/conflict diagnostics; never a payload or consensus hash (ORDER BY column 5 - optional)
+  StringFilter payload_hash = 5;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 6;
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client (optional)
+  StringFilter node_id = 7;
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (optional)
+  StringFilter service_name = 8;
+  // Filter by context_id - Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_cl_context on (process_id, context_id) (optional)
+  StringFilter context_id = 9;
+  // Filter by mode - production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 10;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 11;
+  // Filter by canonical_record_json - Lossless canonical CL record; decimal nanoseconds and uint64 strings retain exact source values (optional)
+  StringFilter canonical_record_json = 12;
+  // Filter by object_kind - beacon_block or execution_payload_envelope; empty for context (optional)
+  StringFilter object_kind = 13;
+  // Filter by slot - Decoded object slot; NULL until decoded (optional)
+  NullableUInt64Filter slot = 14;
+  // Filter by builder_index - Decoded builder index including UINT64_MAX self-build sentinel; NULL for blocks/undecoded (optional)
+  NullableUInt64Filter builder_index = 15;
+  // Filter by proposer_index - Decoded block proposer index (optional)
+  NullableUInt64Filter proposer_index = 16;
+  // Filter by beacon_block_root - Unsigned beacon message root or envelope-associated beacon root (optional)
+  NullableStringFilter beacon_block_root = 17;
+  // Filter by signed_envelope_root - Signed envelope root if exposed; see canonical record missing reason (optional)
+  NullableStringFilter signed_envelope_root = 18;
+  // Filter by execution_block_hash - Execution block hash if exposed (optional)
+  NullableStringFilter execution_block_hash = 19;
+  // Filter by message_topic - Full networking topic; NULL if unavailable (optional)
+  NullableStringFilter message_topic = 20;
+  // Filter by message_gossip_id - Full canonical gossip ID; NULL if unavailable (optional)
+  NullableStringFilter message_gossip_id = 21;
+  // Filter by message_missing - Explicit not_exposed/not_applicable marker; empty when identity known (optional)
+  StringFilter message_missing = 22;
+  // Filter by receipt_id - Original local receipt ID; qualify with process_id (optional)
+  NullableStringFilter receipt_id = 23;
+  // Filter by attempt_id - Local processing attempt ID; qualify with process_id (optional)
+  NullableStringFilter attempt_id = 24;
+  // Filter by publication_id - Local publication attempt ID; qualify with process_id (optional)
+  NullableStringFilter publication_id = 25;
+  // Filter by source - gossip/rpc/api/self/replay on receipts; empty otherwise (optional)
+  StringFilter source = 26;
+  // Filter by role - Originator/API/republication role on publication records (optional)
+  StringFilter role = 27;
+  // Filter by origin_basis - Evidence kind for origin attribution (optional)
+  StringFilter origin_basis = 28;
+  // Filter by outcome - Recorded attempt disposition, never inferred from absence (optional)
+  StringFilter outcome = 29;
+  // Filter by reason - Bounded disposition reason (optional)
+  StringFilter reason = 30;
+  // Filter by execution_status - Independent EL response disposition (optional)
+  StringFilter execution_status = 31;
+  // Filter by genesis_validators_root - Chain identity on context rows (optional)
+  NullableStringFilter genesis_validators_root = 32;
+  // Filter by genesis_time_unix_seconds - Chain genesis time on context rows (optional)
+  NullableUInt64Filter genesis_time_unix_seconds = 33;
+  // Filter by slot_duration_ns - Exact slot duration on context rows (optional)
+  NullableUInt64Filter slot_duration_ns = 34;
+  // Filter by protocol - Dissemination protocol on context rows (optional)
+  StringFilter protocol = 35;
+  // Filter by protocol_variant - Pinned protocol variant on context rows (optional)
+  StringFilter protocol_variant = 36;
+  // Filter by gossip_id_rule - Pinned ID algorithm on context rows (optional)
+  StringFilter gossip_id_rule = 37;
+  // Filter by deployment_ref - Operator metadata reference; not collector identity (optional)
+  StringFilter deployment_ref = 38;
+  // Filter by handoff_date_time - Exact source UTC handoff; NULL has explicit missing reason (optional)
+  NullableInt64Filter handoff_date_time = 39;
+  // Filter by handoff_mono_ns - Exact process-local monotonic handoff (optional)
+  NullableUInt64Filter handoff_mono_ns = 40;
+  // Filter by handoff_missing - Missing reason for handoff; empty if captured or inapplicable event shape (optional)
+  StringFilter handoff_missing = 41;
+  // Filter by invoked_date_time - Exact source UTC invoked; NULL has explicit missing reason (optional)
+  NullableInt64Filter invoked_date_time = 42;
+  // Filter by invoked_mono_ns - Exact process-local monotonic invoked (optional)
+  NullableUInt64Filter invoked_mono_ns = 43;
+  // Filter by invoked_missing - Missing reason for invoked; empty if captured or inapplicable event shape (optional)
+  StringFilter invoked_missing = 44;
+  // Filter by returned_date_time - Exact source UTC returned; NULL has explicit missing reason (optional)
+  NullableInt64Filter returned_date_time = 45;
+  // Filter by returned_mono_ns - Exact process-local monotonic returned (optional)
+  NullableUInt64Filter returned_mono_ns = 46;
+  // Filter by returned_missing - Missing reason for returned; empty if captured or inapplicable event shape (optional)
+  StringFilter returned_missing = 47;
+  // Filter by received_date_time - Exact source UTC received; NULL has explicit missing reason (optional)
+  NullableInt64Filter received_date_time = 48;
+  // Filter by received_mono_ns - Exact process-local monotonic received (optional)
+  NullableUInt64Filter received_mono_ns = 49;
+  // Filter by received_missing - Missing reason for received; empty if captured or inapplicable event shape (optional)
+  StringFilter received_missing = 50;
+  // Filter by admitted_date_time - Exact source UTC admitted; NULL has explicit missing reason (optional)
+  NullableInt64Filter admitted_date_time = 51;
+  // Filter by admitted_mono_ns - Exact process-local monotonic admitted (optional)
+  NullableUInt64Filter admitted_mono_ns = 52;
+  // Filter by admitted_missing - Missing reason for admitted; empty if captured or inapplicable event shape (optional)
+  StringFilter admitted_missing = 53;
+  // Filter by decode_started_date_time - Exact source UTC decode_started; NULL has explicit missing reason (optional)
+  NullableInt64Filter decode_started_date_time = 54;
+  // Filter by decode_started_mono_ns - Exact process-local monotonic decode_started (optional)
+  NullableUInt64Filter decode_started_mono_ns = 55;
+  // Filter by decode_started_missing - Missing reason for decode_started; empty if captured or inapplicable event shape (optional)
+  StringFilter decode_started_missing = 56;
+  // Filter by decode_finished_date_time - Exact source UTC decode_finished; NULL has explicit missing reason (optional)
+  NullableInt64Filter decode_finished_date_time = 57;
+  // Filter by decode_finished_mono_ns - Exact process-local monotonic decode_finished (optional)
+  NullableUInt64Filter decode_finished_mono_ns = 58;
+  // Filter by decode_finished_missing - Missing reason for decode_finished; empty if captured or inapplicable event shape (optional)
+  StringFilter decode_finished_missing = 59;
+  // Filter by validation_started_date_time - Exact source UTC validation_started; NULL has explicit missing reason (optional)
+  NullableInt64Filter validation_started_date_time = 60;
+  // Filter by validation_started_mono_ns - Exact process-local monotonic validation_started (optional)
+  NullableUInt64Filter validation_started_mono_ns = 61;
+  // Filter by validation_started_missing - Missing reason for validation_started; empty if captured or inapplicable event shape (optional)
+  StringFilter validation_started_missing = 62;
+  // Filter by validation_finished_date_time - Exact source UTC validation_finished; NULL has explicit missing reason (optional)
+  NullableInt64Filter validation_finished_date_time = 63;
+  // Filter by validation_finished_mono_ns - Exact process-local monotonic validation_finished (optional)
+  NullableUInt64Filter validation_finished_mono_ns = 64;
+  // Filter by validation_finished_missing - Missing reason for validation_finished; empty if captured or inapplicable event shape (optional)
+  StringFilter validation_finished_missing = 65;
+  // Filter by terminal_date_time - Exact source UTC terminal; NULL has explicit missing reason (optional)
+  NullableInt64Filter terminal_date_time = 66;
+  // Filter by terminal_mono_ns - Exact process-local monotonic terminal (optional)
+  NullableUInt64Filter terminal_mono_ns = 67;
+  // Filter by terminal_missing - Missing reason for terminal; empty if captured or inapplicable event shape (optional)
+  StringFilter terminal_missing = 68;
+  // Filter by imported_date_time - Exact source UTC imported; NULL has explicit missing reason (optional)
+  NullableInt64Filter imported_date_time = 69;
+  // Filter by imported_mono_ns - Exact process-local monotonic imported (optional)
+  NullableUInt64Filter imported_mono_ns = 70;
+  // Filter by imported_missing - Missing reason for imported; empty if captured or inapplicable event shape (optional)
+  StringFilter imported_missing = 71;
+  // Filter by payload_available_date_time - Exact source UTC payload_available; NULL has explicit missing reason (optional)
+  NullableInt64Filter payload_available_date_time = 72;
+  // Filter by payload_available_mono_ns - Exact process-local monotonic payload_available (optional)
+  NullableUInt64Filter payload_available_mono_ns = 73;
+  // Filter by payload_available_missing - Missing reason for payload_available; empty if captured or inapplicable event shape (optional)
+  StringFilter payload_available_missing = 74;
+  // Filter by execution_validated_date_time - Exact source UTC execution_validated; NULL has explicit missing reason (optional)
+  NullableInt64Filter execution_validated_date_time = 75;
+  // Filter by execution_validated_mono_ns - Exact process-local monotonic execution_validated (optional)
+  NullableUInt64Filter execution_validated_mono_ns = 76;
+  // Filter by execution_validated_missing - Missing reason for execution_validated; empty if captured or inapplicable event shape (optional)
+  StringFilter execution_validated_missing = 77;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 78;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 79;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 80;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 81;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 82;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 83;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 84;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 85;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 86;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 87;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 88;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 89;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 90;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 91;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 92;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 93;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 94;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 95;
+
+  // The maximum number of otel_cl_object_received to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 96;
+  // A page token, received from a previous `ListOtelClObjectReceived` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 97;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 98;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for handoff_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter handoff_date_time_unix_nano = 200038;
+
+  // Exact signed Unix nanosecond filter for invoked_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter invoked_date_time_unix_nano = 200041;
+
+  // Exact signed Unix nanosecond filter for returned_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter returned_date_time_unix_nano = 200044;
+
+  // Exact signed Unix nanosecond filter for received_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter received_date_time_unix_nano = 200047;
+
+  // Exact signed Unix nanosecond filter for admitted_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter admitted_date_time_unix_nano = 200050;
+
+  // Exact signed Unix nanosecond filter for decode_started_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter decode_started_date_time_unix_nano = 200053;
+
+  // Exact signed Unix nanosecond filter for decode_finished_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter decode_finished_date_time_unix_nano = 200056;
+
+  // Exact signed Unix nanosecond filter for validation_started_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter validation_started_date_time_unix_nano = 200059;
+
+  // Exact signed Unix nanosecond filter for validation_finished_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter validation_finished_date_time_unix_nano = 200062;
+
+  // Exact signed Unix nanosecond filter for terminal_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter terminal_date_time_unix_nano = 200065;
+
+  // Exact signed Unix nanosecond filter for imported_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter imported_date_time_unix_nano = 200068;
+
+  // Exact signed Unix nanosecond filter for payload_available_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter payload_available_date_time_unix_nano = 200071;
+
+  // Exact signed Unix nanosecond filter for execution_validated_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter execution_validated_date_time_unix_nano = 200074;
+}
+
+// Response for listing otel_cl_object_received records
+message ListOtelClObjectReceivedResponse {
+  // The list of otel_cl_object_received.
+  repeated OtelClObjectReceived otel_cl_object_received = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_cl_object_received record by primary key
+message GetOtelClObjectReceivedRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_cl_object_received record
+message GetOtelClObjectReceivedResponse {
+  OtelClObjectReceived item = 1;
+}
+
+// Query otel_cl_object_received data
+service OtelClObjectReceivedService {
+  // List records | Immutable CL object_received observations; retains exact retries and conflicts for explicit reconciliation
+  rpc List(ListOtelClObjectReceivedRequest) returns (ListOtelClObjectReceivedResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelClObjectReceivedRequest) returns (GetOtelClObjectReceivedResponse);
+}

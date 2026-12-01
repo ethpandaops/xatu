@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains beacon API eventstream "data_column_sidecar" data from each sentry client attached to a beacon node.
 type BeaconApiEthV1EventsDataColumnSidecar struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

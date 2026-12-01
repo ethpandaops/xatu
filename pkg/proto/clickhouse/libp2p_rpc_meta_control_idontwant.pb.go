@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the IDONTWANT control messages from the peer.
 type Libp2PRpcMetaControlIdontwant struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

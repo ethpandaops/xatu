@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains beacon block classification for a given slot. This is a best guess based on the client probabilities of the proposer. This is not guaranteed to be correct.
 type BeaconBlockClassification struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a pq.operation_admitted event: a proof operation (one backend call) admitted to its executor.
 
+// Each row is a pq.operation_admitted event: a proof operation (one backend call) admitted to its executor.
 message OtelPqOperationAdmitted {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -139,6 +139,12 @@ message OtelPqOperationAdmitted {
   string meta_consensus_version_patch = 74;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 75;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; queued_date_time retains its legacy microsecond units.
+  optional int64 queued_date_time_unix_nano = 200038;
+  // Exact signed Unix nanoseconds; submission_concurrency_sampled_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value submission_concurrency_sampled_date_time_unix_nano = 200041;
 }
 
 // Request for listing otel_pq_operation_admitted records
@@ -291,6 +297,15 @@ message ListOtelPqOperationAdmittedRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 68;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for queued_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter queued_date_time_unix_nano = 200038;
+
+  // Exact signed Unix nanosecond filter for submission_concurrency_sampled_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter submission_concurrency_sampled_date_time_unix_nano = 200041;
 }
 
 // Response for listing otel_pq_operation_admitted records
@@ -315,7 +330,7 @@ message GetOtelPqOperationAdmittedResponse {
 
 // Query otel_pq_operation_admitted data
 service OtelPqOperationAdmittedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a pq.operation_admitted event: a proof operation (one backend call) admitted to its executor.
   rpc List(ListOtelPqOperationAdmittedRequest) returns (ListOtelPqOperationAdmittedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelPqOperationAdmittedRequest) returns (GetOtelPqOperationAdmittedResponse);

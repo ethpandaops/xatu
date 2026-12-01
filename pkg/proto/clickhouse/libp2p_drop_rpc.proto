@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the RPC messages dropped by the peer.
 
+// Contains the details of the RPC messages dropped by the peer.
 message Libp2pDropRpc {
   // Unique identifier for each record
   int64 unique_key = 11;
@@ -125,7 +125,7 @@ message GetLibp2pDropRpcResponse {
 
 // Query libp2p_drop_rpc data
 service Libp2pDropRpcService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the RPC messages dropped by the peer.
   rpc List(ListLibp2pDropRpcRequest) returns (ListLibp2pDropRpcResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pDropRpcRequest) returns (GetLibp2pDropRpcResponse);

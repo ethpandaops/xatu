@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a pq.context event: the immutable chain identity, client, prover and instrumentation context of one emitting process, referenced by context_id. Clients send it at start and again after a failed export.
 
+// Each row is a pq.context event: the immutable chain identity, client, prover and instrumentation context of one emitting process, referenced by context_id. Clients send it at start and again after a failed export.
 message OtelPqContext {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -121,6 +121,10 @@ message OtelPqContext {
   string meta_consensus_version_patch = 65;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 66;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; genesis_date_time retains its legacy microsecond units.
+  optional int64 genesis_date_time_unix_nano = 200012;
 }
 
 // Request for listing otel_pq_context records
@@ -255,6 +259,12 @@ message ListOtelPqContextRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 59;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for genesis_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter genesis_date_time_unix_nano = 200012;
 }
 
 // Response for listing otel_pq_context records
@@ -279,7 +289,7 @@ message GetOtelPqContextResponse {
 
 // Query otel_pq_context data
 service OtelPqContextService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a pq.context event: the immutable chain identity, client, prover and instrumentation context of one emitting process, referenced by context_id. Clients send it at start and again after a failed export.
   rpc List(ListOtelPqContextRequest) returns (ListOtelPqContextResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelPqContextRequest) returns (GetOtelPqContextResponse);

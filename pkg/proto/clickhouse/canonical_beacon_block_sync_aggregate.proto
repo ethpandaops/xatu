@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical beacon block sync aggregate data with expanded validator participation.
 
+// Contains canonical beacon block sync aggregate data with expanded validator participation.
 message CanonicalBeaconBlockSyncAggregate {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -111,7 +111,7 @@ message GetCanonicalBeaconBlockSyncAggregateResponse {
 
 // Query canonical_beacon_block_sync_aggregate data
 service CanonicalBeaconBlockSyncAggregateService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical beacon block sync aggregate data with expanded validator participation.
   rpc List(ListCanonicalBeaconBlockSyncAggregateRequest) returns (ListCanonicalBeaconBlockSyncAggregateResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockSyncAggregateRequest) returns (GetCanonicalBeaconBlockSyncAggregateResponse);

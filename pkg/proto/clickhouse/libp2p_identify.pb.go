@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains libp2p identify protocol exchange results including remote peer agent info, supported protocols, and connection metadata
 type Libp2PIdentify struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

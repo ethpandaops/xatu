@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Builder pending payment settle/drop decisions at epoch boundary (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
 
+// Builder pending payment settle/drop decisions at epoch boundary (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
 message BeaconSyntheticBuilderPendingPaymentSettlement {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -182,7 +182,7 @@ message GetBeaconSyntheticBuilderPendingPaymentSettlementResponse {
 
 // Query beacon_synthetic_builder_pending_payment_settlement data
 service BeaconSyntheticBuilderPendingPaymentSettlementService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Builder pending payment settle/drop decisions at epoch boundary (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
   rpc List(ListBeaconSyntheticBuilderPendingPaymentSettlementRequest) returns (ListBeaconSyntheticBuilderPendingPaymentSettlementResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconSyntheticBuilderPendingPaymentSettlementRequest) returns (GetBeaconSyntheticBuilderPendingPaymentSettlementResponse);

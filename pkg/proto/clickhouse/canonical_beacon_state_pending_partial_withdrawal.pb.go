@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the Electra pending partial withdrawal queue snapshot for a canonical beacon state epoch.
 type CanonicalBeaconStatePendingPartialWithdrawal struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

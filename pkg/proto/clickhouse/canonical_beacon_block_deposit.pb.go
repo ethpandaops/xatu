@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains a deposit from a beacon block.
 type CanonicalBeaconBlockDeposit struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

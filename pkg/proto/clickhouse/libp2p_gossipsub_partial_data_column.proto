@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains gossipsub partial messages extension RPC parts on data column topics, one row per observation in either direction
 
+// Contains gossipsub partial messages extension RPC parts on data column topics, one row per observation in either direction
 message Libp2pGossipsubPartialDataColumn {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -259,7 +259,7 @@ message GetLibp2pGossipsubPartialDataColumnResponse {
 
 // Query libp2p_gossipsub_partial_data_column data
 service Libp2pGossipsubPartialDataColumnService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains gossipsub partial messages extension RPC parts on data column topics, one row per observation in either direction
   rpc List(ListLibp2pGossipsubPartialDataColumnRequest) returns (ListLibp2pGossipsubPartialDataColumnResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubPartialDataColumnRequest) returns (GetLibp2pGossipsubPartialDataColumnResponse);

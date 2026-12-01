@@ -18,6 +18,7 @@ import (
 type OtelPqOperationAdmittedRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -54,9 +55,11 @@ type OtelPqOperationAdmittedRow struct {
 	WorkloadPreviousRetainedResultProcessId string `ch:"workload_previous_retained_result_process_id" json:"workload_previous_retained_result_process_id"`
 	WorkloadPreviousRetainedResultId string `ch:"workload_previous_retained_result_id" json:"workload_previous_retained_result_id"`
 	QueuedDateTime int64 `ch:"queued_date_time" json:"queued_date_time"`
+	QueuedDateTimeUnixNano int64 `ch:"queued_date_time_unix_nano" json:"queued_date_time_unix_nano"`
 	QueuedMonoNs uint64 `ch:"queued_mono_ns" json:"queued_mono_ns"`
 	QueuedProcessId string `ch:"queued_process_id" json:"queued_process_id"`
 	SubmissionConcurrencySampledDateTime *int64 `ch:"submission_concurrency_sampled_date_time" json:"submission_concurrency_sampled_date_time"`
+	SubmissionConcurrencySampledDateTimeUnixNano *int64 `ch:"submission_concurrency_sampled_date_time_unix_nano" json:"submission_concurrency_sampled_date_time_unix_nano"`
 	SubmissionConcurrencySampledMonoNs *uint64 `ch:"submission_concurrency_sampled_mono_ns" json:"submission_concurrency_sampled_mono_ns"`
 	SubmissionConcurrencySampledProcessId string `ch:"submission_concurrency_sampled_process_id" json:"submission_concurrency_sampled_process_id"`
 	SubmissionConcurrencyPool string `ch:"submission_concurrency_pool" json:"submission_concurrency_pool"`
@@ -94,6 +97,7 @@ func (r *OtelPqOperationAdmittedRow) ToProto() *OtelPqOperationAdmitted {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -154,11 +158,13 @@ func (r *OtelPqOperationAdmittedRow) ToProto() *OtelPqOperationAdmitted {
 	p.WorkloadPreviousRetainedResultProcessId = r.WorkloadPreviousRetainedResultProcessId
 	p.WorkloadPreviousRetainedResultId = r.WorkloadPreviousRetainedResultId
 	p.QueuedDateTime = r.QueuedDateTime
+	{ value := r.QueuedDateTimeUnixNano; p.QueuedDateTimeUnixNano = &value }
 	p.QueuedMonoNs = r.QueuedMonoNs
 	p.QueuedProcessId = r.QueuedProcessId
 	if r.SubmissionConcurrencySampledDateTime != nil {
 		p.SubmissionConcurrencySampledDateTime = wrapperspb.Int64(*r.SubmissionConcurrencySampledDateTime)
 	}
+	if r.SubmissionConcurrencySampledDateTimeUnixNano != nil { p.SubmissionConcurrencySampledDateTimeUnixNano = wrapperspb.Int64(*r.SubmissionConcurrencySampledDateTimeUnixNano) }
 	if r.SubmissionConcurrencySampledMonoNs != nil {
 		p.SubmissionConcurrencySampledMonoNs = wrapperspb.UInt64(*r.SubmissionConcurrencySampledMonoNs)
 	}

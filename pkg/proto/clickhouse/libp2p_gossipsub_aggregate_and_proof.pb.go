@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Table for libp2p gossipsub aggregate and proof data.
 type Libp2PGossipsubAggregateAndProof struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

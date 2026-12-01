@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Builder bids from beacon API SSE (execution_payload_bid event).
 
+// Builder bids from beacon API SSE (execution_payload_bid event).
 message BeaconApiEthV1EventsExecutionPayloadBid {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -205,7 +205,7 @@ message GetBeaconApiEthV1EventsExecutionPayloadBidResponse {
 
 // Query beacon_api_eth_v1_events_execution_payload_bid data
 service BeaconApiEthV1EventsExecutionPayloadBidService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Builder bids from beacon API SSE (execution_payload_bid event).
   rpc List(ListBeaconApiEthV1EventsExecutionPayloadBidRequest) returns (ListBeaconApiEthV1EventsExecutionPayloadBidResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsExecutionPayloadBidRequest) returns (GetBeaconApiEthV1EventsExecutionPayloadBidResponse);

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains execution transaction from a beacon block.
 
+// Contains execution transaction from a beacon block.
 message CanonicalBeaconBlockExecutionTransaction {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -175,7 +175,7 @@ message GetCanonicalBeaconBlockExecutionTransactionResponse {
 
 // Query canonical_beacon_block_execution_transaction data
 service CanonicalBeaconBlockExecutionTransactionService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains execution transaction from a beacon block.
   rpc List(ListCanonicalBeaconBlockExecutionTransactionRequest) returns (ListCanonicalBeaconBlockExecutionTransactionResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockExecutionTransactionRequest) returns (GetCanonicalBeaconBlockExecutionTransactionResponse);

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains libp2p identify protocol exchange results including remote peer agent info, supported protocols, and connection metadata
 
+// Contains libp2p identify protocol exchange results including remote peer agent info, supported protocols, and connection metadata
 message Libp2pIdentify {
   uint32 updated_date_time = 11;
   int64 event_date_time = 12;
@@ -191,7 +191,7 @@ message GetLibp2pIdentifyResponse {
 
 // Query libp2p_identify data
 service Libp2pIdentifyService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains libp2p identify protocol exchange results including remote peer agent info, supported protocols, and connection metadata
   rpc List(ListLibp2pIdentifyRequest) returns (ListLibp2pIdentifyResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pIdentifyRequest) returns (GetLibp2pIdentifyResponse);

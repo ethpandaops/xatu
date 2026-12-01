@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains proposer slashing from a beacon block.
 
+// Contains proposer slashing from a beacon block.
 message CanonicalBeaconBlockProposerSlashing {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -137,7 +137,7 @@ message GetCanonicalBeaconBlockProposerSlashingResponse {
 
 // Query canonical_beacon_block_proposer_slashing data
 service CanonicalBeaconBlockProposerSlashingService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains proposer slashing from a beacon block.
   rpc List(ListCanonicalBeaconBlockProposerSlashingRequest) returns (ListCanonicalBeaconBlockProposerSlashingResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockProposerSlashingRequest) returns (GetCanonicalBeaconBlockProposerSlashingResponse);

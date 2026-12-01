@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains custody probe events for data column availability verification
 type Libp2PRpcDataColumnCustodyProbe struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

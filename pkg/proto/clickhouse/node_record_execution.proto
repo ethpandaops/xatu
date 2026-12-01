@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains execution node records discovered by the Xatu discovery module.
 
+// Contains execution node records discovered by the Xatu discovery module.
 message NodeRecordExecution {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -225,7 +225,7 @@ message GetNodeRecordExecutionResponse {
 
 // Query node_record_execution data
 service NodeRecordExecutionService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains execution node records discovered by the Xatu discovery module.
   rpc List(ListNodeRecordExecutionRequest) returns (ListNodeRecordExecutionResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetNodeRecordExecutionRequest) returns (GetNodeRecordExecutionResponse);

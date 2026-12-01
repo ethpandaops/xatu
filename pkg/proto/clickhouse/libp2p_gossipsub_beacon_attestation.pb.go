@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Table for libp2p gossipsub beacon attestation data.
 type Libp2PGossipsubBeaconAttestation struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

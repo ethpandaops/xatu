@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the Gloas builder pending withdrawal queue snapshot for a canonical beacon state epoch.
 
+// Contains the Gloas builder pending withdrawal queue snapshot for a canonical beacon state epoch.
 message CanonicalBeaconStateBuilderPendingWithdrawal {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -88,7 +88,7 @@ message GetCanonicalBeaconStateBuilderPendingWithdrawalResponse {
 
 // Query canonical_beacon_state_builder_pending_withdrawal data
 service CanonicalBeaconStateBuilderPendingWithdrawalService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the Gloas builder pending withdrawal queue snapshot for a canonical beacon state epoch.
   rpc List(ListCanonicalBeaconStateBuilderPendingWithdrawalRequest) returns (ListCanonicalBeaconStateBuilderPendingWithdrawalResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconStateBuilderPendingWithdrawalRequest) returns (GetCanonicalBeaconStateBuilderPendingWithdrawalResponse);

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a pq.aggregate_published event: one call of the gossip publish API for an aggregate, with its outcome and decoded metadata.
 
+// Each row is a pq.aggregate_published event: one call of the gossip publish API for an aggregate, with its outcome and decoded metadata.
 message OtelPqAggregatePublished {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -141,6 +141,14 @@ message OtelPqAggregatePublished {
   string meta_consensus_version_patch = 75;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 76;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; requested_date_time retains its legacy microsecond units.
+  optional int64 requested_date_time_unix_nano = 200014;
+  // Exact signed Unix nanoseconds; returned_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value returned_date_time_unix_nano = 200017;
+  // Exact signed Unix nanoseconds; handoff_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value handoff_date_time_unix_nano = 200043;
 }
 
 // Request for listing otel_pq_aggregate_published records
@@ -295,6 +303,18 @@ message ListOtelPqAggregatePublishedRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 69;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for requested_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter requested_date_time_unix_nano = 200014;
+
+  // Exact signed Unix nanosecond filter for returned_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter returned_date_time_unix_nano = 200017;
+
+  // Exact signed Unix nanosecond filter for handoff_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter handoff_date_time_unix_nano = 200043;
 }
 
 // Response for listing otel_pq_aggregate_published records
@@ -319,7 +339,7 @@ message GetOtelPqAggregatePublishedResponse {
 
 // Query otel_pq_aggregate_published data
 service OtelPqAggregatePublishedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a pq.aggregate_published event: one call of the gossip publish API for an aggregate, with its outcome and decoded metadata.
   rpc List(ListOtelPqAggregatePublishedRequest) returns (ListOtelPqAggregatePublishedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelPqAggregatePublishedRequest) returns (GetOtelPqAggregatePublishedResponse);

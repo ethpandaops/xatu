@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a withdrawal from a beacon block.
 
+// Contains a withdrawal from a beacon block.
 message CanonicalBeaconBlockWithdrawal {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -105,7 +105,7 @@ message GetCanonicalBeaconBlockWithdrawalResponse {
 
 // Query canonical_beacon_block_withdrawal data
 service CanonicalBeaconBlockWithdrawalService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a withdrawal from a beacon block.
   rpc List(ListCanonicalBeaconBlockWithdrawalRequest) returns (ListCanonicalBeaconBlockWithdrawalResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockWithdrawalRequest) returns (GetCanonicalBeaconBlockWithdrawalResponse);

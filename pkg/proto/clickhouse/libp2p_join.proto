@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the JOIN events from the libp2p client.
 
+// Contains the details of the JOIN events from the libp2p client.
 message Libp2pJoin {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -139,7 +139,7 @@ message GetLibp2pJoinResponse {
 
 // Query libp2p_join data
 service Libp2pJoinService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the JOIN events from the libp2p client.
   rpc List(ListLibp2pJoinRequest) returns (ListLibp2pJoinResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pJoinRequest) returns (GetLibp2pJoinResponse);

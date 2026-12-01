@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains timing and instrumentation data for engine_getBlobs calls between the consensus and execution layer.
 type ConsensusEngineApiGetBlobs struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

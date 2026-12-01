@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the PUBLISH_MESSAGE events from the libp2p client.
 
+// Contains the details of the PUBLISH_MESSAGE events from the libp2p client.
 message Libp2pPublishMessage {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -139,7 +139,7 @@ message GetLibp2pPublishMessageResponse {
 
 // Query libp2p_publish_message data
 service Libp2pPublishMessageService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the PUBLISH_MESSAGE events from the libp2p client.
   rpc List(ListLibp2pPublishMessageRequest) returns (ListLibp2pPublishMessageResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pPublishMessageRequest) returns (GetLibp2pPublishMessageResponse);

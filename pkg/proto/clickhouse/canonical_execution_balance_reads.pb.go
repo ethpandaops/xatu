@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution balance read data.
 type CanonicalExecutionBalanceReads struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

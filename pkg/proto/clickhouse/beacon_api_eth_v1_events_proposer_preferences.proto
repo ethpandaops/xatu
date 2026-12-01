@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Proposer preferences from beacon API SSE (proposer_preferences event).
 
+// Proposer preferences from beacon API SSE (proposer_preferences event).
 message BeaconApiEthV1EventsProposerPreferences {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -181,7 +181,7 @@ message GetBeaconApiEthV1EventsProposerPreferencesResponse {
 
 // Query beacon_api_eth_v1_events_proposer_preferences data
 service BeaconApiEthV1EventsProposerPreferencesService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Proposer preferences from beacon API SSE (proposer_preferences event).
   rpc List(ListBeaconApiEthV1EventsProposerPreferencesRequest) returns (ListBeaconApiEthV1EventsProposerPreferencesResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsProposerPreferencesRequest) returns (GetBeaconApiEthV1EventsProposerPreferencesResponse);

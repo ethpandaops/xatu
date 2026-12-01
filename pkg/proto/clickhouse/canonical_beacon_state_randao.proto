@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the RANDAO mix for a canonical beacon state epoch.
 
+// Contains the RANDAO mix for a canonical beacon state epoch.
 message CanonicalBeaconStateRandao {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -75,7 +75,7 @@ message GetCanonicalBeaconStateRandaoResponse {
 
 // Query canonical_beacon_state_randao data
 service CanonicalBeaconStateRandaoService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the RANDAO mix for a canonical beacon state epoch.
   rpc List(ListCanonicalBeaconStateRandaoRequest) returns (ListCanonicalBeaconStateRandaoResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconStateRandaoRequest) returns (GetCanonicalBeaconStateRandaoResponse);

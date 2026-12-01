@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a pq.aggregate_traffic event: one second of aggregate gossip payload traffic on one topic, as ten ordered 100 ms buckets. event_date_time is the nominal window close.
 
+// Each row is a pq.aggregate_traffic event: one second of aggregate gossip payload traffic on one topic, as ten ordered 100 ms buckets. event_date_time is the nominal window close.
 message OtelPqAggregateTraffic {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -99,6 +99,22 @@ message OtelPqAggregateTraffic {
   string meta_consensus_version_patch = 54;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 55;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; window_start_date_time retains its legacy microsecond units.
+  optional int64 window_start_date_time_unix_nano = 200011;
+  // Element-aligned NULL bitmap for buckets_rx_payload_bytes: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool buckets_rx_payload_bytes_nulls = 100021;
+  // Element-aligned NULL bitmap for buckets_rx_message_copies: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool buckets_rx_message_copies_nulls = 100022;
+  // Element-aligned NULL bitmap for buckets_tx_payload_bytes: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool buckets_tx_payload_bytes_nulls = 100024;
+  // Element-aligned NULL bitmap for buckets_tx_message_copies: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool buckets_tx_message_copies_nulls = 100025;
 }
 
 // Request for listing otel_pq_aggregate_traffic records
@@ -211,6 +227,12 @@ message ListOtelPqAggregateTrafficRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 48;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for window_start_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter window_start_date_time_unix_nano = 200011;
 }
 
 // Response for listing otel_pq_aggregate_traffic records
@@ -235,7 +257,7 @@ message GetOtelPqAggregateTrafficResponse {
 
 // Query otel_pq_aggregate_traffic data
 service OtelPqAggregateTrafficService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a pq.aggregate_traffic event: one second of aggregate gossip payload traffic on one topic, as ten ordered 100 ms buckets. event_date_time is the nominal window close.
   rpc List(ListOtelPqAggregateTrafficRequest) returns (ListOtelPqAggregateTrafficResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelPqAggregateTrafficRequest) returns (GetOtelPqAggregateTrafficResponse);

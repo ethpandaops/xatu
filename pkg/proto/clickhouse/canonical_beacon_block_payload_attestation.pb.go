@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Aggregated PTC payload attestations from canonical beacon blocks (max 4 per block).
 type CanonicalBeaconBlockPayloadAttestation struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

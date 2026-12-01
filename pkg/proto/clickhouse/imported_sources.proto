@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// This table contains the list of sources that have been imported into the database
 
+// This table contains the list of sources that have been imported into the database
 message ImportedSources {
   // Creation date of this row
   int64 create_date_time = 11;
@@ -62,7 +62,7 @@ message GetImportedSourcesResponse {
 
 // Query imported_sources data
 service ImportedSourcesService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | This table contains the list of sources that have been imported into the database
   rpc List(ListImportedSourcesRequest) returns (ListImportedSourcesResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetImportedSourcesRequest) returns (GetImportedSourcesResponse);

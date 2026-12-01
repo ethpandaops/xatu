@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head events. Each row represents a `head` event from the Beacon API `/eth/v1/events?topics=head`, indicating the chain's canonical head has been updated. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.'
 type BeaconApiEthV1EventsHead struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

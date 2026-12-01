@@ -1338,6 +1338,198 @@ func BuildListOtelPqDutyScheduledQuery(req *ListOtelPqDutyScheduledRequest, opti
 		}
 	}
 
+	if req.EventDateTimeUnixNano != nil {
+		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
+		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("event_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("event_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("event_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("event_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("event_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("event_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("event_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("event_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("event_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.KnownDateTimeUnixNano != nil {
+		if req.KnownDateTime != nil { return SQLQuery{}, fmt.Errorf("use either known_date_time or known_date_time_unix_nano, not both") }
+		switch filter := req.KnownDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("known_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("known_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("known_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("known_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("known_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("known_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("known_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("known_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("known_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.CollectionDateTimeUnixNano != nil {
+		if req.CollectionDateTime != nil { return SQLQuery{}, fmt.Errorf("use either collection_date_time or collection_date_time_unix_nano, not both") }
+		switch filter := req.CollectionDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("collection_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("collection_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("collection_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("collection_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("collection_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("collection_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("collection_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("collection_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("collection_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.collection_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.collection_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.BroadcastDateTimeUnixNano != nil {
+		if req.BroadcastDateTime != nil { return SQLQuery{}, fmt.Errorf("use either broadcast_date_time or broadcast_date_time_unix_nano, not both") }
+		switch filter := req.BroadcastDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("broadcast_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("broadcast_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("broadcast_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("broadcast_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("broadcast_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("broadcast_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("broadcast_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("broadcast_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("broadcast_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.broadcast_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.broadcast_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.ProposalDateTimeUnixNano != nil {
+		if req.ProposalDateTime != nil { return SQLQuery{}, fmt.Errorf("use either proposal_date_time or proposal_date_time_unix_nano, not both") }
+		switch filter := req.ProposalDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("proposal_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("proposal_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("proposal_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("proposal_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("proposal_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("proposal_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("proposal_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("proposal_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("proposal_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.proposal_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.proposal_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1368,14 +1560,19 @@ func BuildListOtelPqDutyScheduledQuery(req *ListOtelPqDutyScheduledRequest, opti
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
+		for i := range orderFields { if orderFields[i].Field == "event_date_time" { orderFields[i].Field = "_t.event_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "known_date_time" { orderFields[i].Field = "_t.known_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "collection_date_time" { orderFields[i].Field = "_t.collection_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "broadcast_date_time" { orderFields[i].Field = "_t.broadcast_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "proposal_date_time" { orderFields[i].Field = "_t.proposal_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`known_date_time`) AS `known_date_time`", "known_mono_ns", "known_process_id", "toUnixTimestamp64Micro(`collection_date_time`) AS `collection_date_time`", "toUnixTimestamp64Micro(`broadcast_date_time`) AS `broadcast_date_time`", "toUnixTimestamp64Micro(`proposal_date_time`) AS `proposal_date_time`", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`known_date_time`) AS `known_date_time`", "toUnixTimestamp64Nano(`_t`.`known_date_time`) AS `known_date_time_unix_nano`", "known_mono_ns", "known_process_id", "toUnixTimestamp64Micro(`collection_date_time`) AS `collection_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_date_time`) AS `collection_date_time_unix_nano`", "toUnixTimestamp64Micro(`broadcast_date_time`) AS `broadcast_date_time`", "toUnixTimestamp64Nano(`_t`.`broadcast_date_time`) AS `broadcast_date_time_unix_nano`", "toUnixTimestamp64Micro(`proposal_date_time`) AS `proposal_date_time`", "toUnixTimestamp64Nano(`_t`.`proposal_date_time`) AS `proposal_date_time_unix_nano`", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	return BuildParameterizedQuery("otel_pq_duty_scheduled", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1392,10 +1589,10 @@ func BuildGetOtelPqDutyScheduledQuery(req *GetOtelPqDutyScheduledRequest, option
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`known_date_time`) AS `known_date_time`", "known_mono_ns", "known_process_id", "toUnixTimestamp64Micro(`collection_date_time`) AS `collection_date_time`", "toUnixTimestamp64Micro(`broadcast_date_time`) AS `broadcast_date_time`", "toUnixTimestamp64Micro(`proposal_date_time`) AS `proposal_date_time`", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`known_date_time`) AS `known_date_time`", "toUnixTimestamp64Nano(`_t`.`known_date_time`) AS `known_date_time_unix_nano`", "known_mono_ns", "known_process_id", "toUnixTimestamp64Micro(`collection_date_time`) AS `collection_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_date_time`) AS `collection_date_time_unix_nano`", "toUnixTimestamp64Micro(`broadcast_date_time`) AS `broadcast_date_time`", "toUnixTimestamp64Nano(`_t`.`broadcast_date_time`) AS `broadcast_date_time_unix_nano`", "toUnixTimestamp64Micro(`proposal_date_time`) AS `proposal_date_time`", "toUnixTimestamp64Nano(`_t`.`proposal_date_time`) AS `proposal_date_time_unix_nano`", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_duty_scheduled", columns, qb, orderByClause, 1, 0, options...)

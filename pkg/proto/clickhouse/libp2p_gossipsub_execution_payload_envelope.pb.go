@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Execution payload envelope gossip propagation from libp2p.
 type Libp2PGossipsubExecutionPayloadEnvelope struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

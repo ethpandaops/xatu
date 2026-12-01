@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains IWANT control messages from gossipsub. Collected from deep instrumentation within forked consensus layer clients. Peers request specific message IDs. Partition: monthly by `event_date_time`
 
+// Contains IWANT control messages from gossipsub. Collected from deep instrumentation within forked consensus layer clients. Peers request specific message IDs. Partition: monthly by `event_date_time`
 message Libp2pRpcMetaControlIwant {
   // Unique identifier for each "I want" control record
   int64 unique_key = 11;
@@ -143,7 +143,7 @@ message GetLibp2pRpcMetaControlIwantResponse {
 
 // Query libp2p_rpc_meta_control_iwant data
 service Libp2pRpcMetaControlIwantService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains IWANT control messages from gossipsub. Collected from deep instrumentation within forked consensus layer clients. Peers request specific message IDs. Partition: monthly by `event_date_time`
   rpc List(ListLibp2pRpcMetaControlIwantRequest) returns (ListLibp2pRpcMetaControlIwantResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaControlIwantRequest) returns (GetLibp2pRpcMetaControlIwantResponse);

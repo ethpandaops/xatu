@@ -1046,6 +1046,78 @@ func BuildListOtelPqAggregateReceivedQuery(req *ListOtelPqAggregateReceivedReque
 		}
 	}
 
+	if req.EventDateTimeUnixNano != nil {
+		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
+		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("event_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("event_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("event_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("event_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("event_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("event_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("event_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("event_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("event_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.ReceivedDateTimeUnixNano != nil {
+		if req.ReceivedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either received_date_time or received_date_time_unix_nano, not both") }
+		switch filter := req.ReceivedDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("received_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("received_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("received_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("received_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("received_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("received_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("received_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("received_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("received_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1076,14 +1148,16 @@ func BuildListOtelPqAggregateReceivedQuery(req *ListOtelPqAggregateReceivedReque
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
+		for i := range orderFields { if orderFields[i].Field == "event_date_time" { orderFields[i].Field = "_t.event_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "received_date_time" { orderFields[i].Field = "_t.received_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "toUnixTimestamp64Micro(`received_date_time`) AS `received_date_time`", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "toUnixTimestamp64Micro(`received_date_time`) AS `received_date_time`", "toUnixTimestamp64Nano(`_t`.`received_date_time`) AS `received_date_time_unix_nano`", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	return BuildParameterizedQuery("otel_pq_aggregate_received", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1100,10 +1174,10 @@ func BuildGetOtelPqAggregateReceivedQuery(req *GetOtelPqAggregateReceivedRequest
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "toUnixTimestamp64Micro(`received_date_time`) AS `received_date_time`", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "toUnixTimestamp64Micro(`received_date_time`) AS `received_date_time`", "toUnixTimestamp64Nano(`_t`.`received_date_time`) AS `received_date_time_unix_nano`", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_aggregate_received", columns, qb, orderByClause, 1, 0, options...)

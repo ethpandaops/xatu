@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the original peer id of a seahashed peer_id + meta_network_name, commonly seen in other tables as the field peer_id_unique_key
 
+// Contains the original peer id of a seahashed peer_id + meta_network_name, commonly seen in other tables as the field peer_id_unique_key
 message Libp2pPeer {
   // Unique identifier for each record, seahash of peer_id + meta_network_name
   int64 unique_key = 11;
@@ -65,7 +65,7 @@ message GetLibp2pPeerResponse {
 
 // Query libp2p_peer data
 service Libp2pPeerService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the original peer id of a seahashed peer_id + meta_network_name, commonly seen in other tables as the field peer_id_unique_key
   rpc List(ListLibp2pPeerRequest) returns (ListLibp2pPeerResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pPeerRequest) returns (GetLibp2pPeerResponse);

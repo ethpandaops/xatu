@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains beacon API eventstream "attestation" data from each sentry client attached to a beacon node.
 type BeaconApiEthV1EventsAttestation struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

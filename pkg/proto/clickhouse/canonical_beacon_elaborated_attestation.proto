@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains elaborated attestations from beacon blocks.
 
+// Contains elaborated attestations from beacon blocks.
 message CanonicalBeaconElaboratedAttestation {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -144,7 +144,7 @@ message GetCanonicalBeaconElaboratedAttestationResponse {
 
 // Query canonical_beacon_elaborated_attestation data
 service CanonicalBeaconElaboratedAttestationService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains elaborated attestations from beacon blocks.
   rpc List(ListCanonicalBeaconElaboratedAttestationRequest) returns (ListCanonicalBeaconElaboratedAttestationResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconElaboratedAttestationRequest) returns (GetCanonicalBeaconElaboratedAttestationResponse);

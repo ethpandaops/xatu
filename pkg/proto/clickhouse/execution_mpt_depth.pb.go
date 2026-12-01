@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains execution layer Merkle Patricia Trie depth metrics including nodes written and nodes deleted at specific block heights.
 type ExecutionMptDepth struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

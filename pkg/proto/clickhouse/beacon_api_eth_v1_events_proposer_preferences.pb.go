@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Proposer preferences from beacon API SSE (proposer_preferences event).
 type BeaconApiEthV1EventsProposerPreferences struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

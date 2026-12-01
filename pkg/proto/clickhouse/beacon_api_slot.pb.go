@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Aggregated beacon API slot data. Each row represents a slot from each sentry client attached to a beacon node.
 type BeaconApiSlot struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

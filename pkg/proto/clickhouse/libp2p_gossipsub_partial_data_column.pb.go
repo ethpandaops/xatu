@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains gossipsub partial messages extension RPC parts on data column topics, one row per observation in either direction
 type Libp2PGossipsubPartialDataColumn struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

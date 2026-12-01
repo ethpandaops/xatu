@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains MEV relay block bids data.
 
+// Contains MEV relay block bids data.
 message MevRelayBidTrace {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -216,7 +216,7 @@ message GetMevRelayBidTraceResponse {
 
 // Query mev_relay_bid_trace data
 service MevRelayBidTraceService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains MEV relay block bids data.
   rpc List(ListMevRelayBidTraceRequest) returns (ListMevRelayBidTraceResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetMevRelayBidTraceRequest) returns (GetMevRelayBidTraceResponse);

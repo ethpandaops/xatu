@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API eventstream "fast_confirmation" data from each sentry client attached to a beacon node.
 
+// Contains beacon API eventstream "fast_confirmation" data from each sentry client attached to a beacon node.
 message BeaconApiEthV1EventsFastConfirmation {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -181,7 +181,7 @@ message GetBeaconApiEthV1EventsFastConfirmationResponse {
 
 // Query beacon_api_eth_v1_events_fast_confirmation data
 service BeaconApiEthV1EventsFastConfirmationService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API eventstream "fast_confirmation" data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV1EventsFastConfirmationRequest) returns (ListBeaconApiEthV1EventsFastConfirmationResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsFastConfirmationRequest) returns (GetBeaconApiEthV1EventsFastConfirmationResponse);

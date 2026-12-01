@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains timing and instrumentation data for engine_getBlobs calls between the consensus and execution layer.
 
+// Contains timing and instrumentation data for engine_getBlobs calls between the consensus and execution layer.
 message ConsensusEngineApiGetBlobs {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -194,7 +194,7 @@ message GetConsensusEngineApiGetBlobsResponse {
 
 // Query consensus_engine_api_get_blobs data
 service ConsensusEngineApiGetBlobsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains timing and instrumentation data for engine_getBlobs calls between the consensus and execution layer.
   rpc List(ListConsensusEngineApiGetBlobsRequest) returns (ListConsensusEngineApiGetBlobsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetConsensusEngineApiGetBlobsRequest) returns (GetConsensusEngineApiGetBlobsResponse);

@@ -18,6 +18,7 @@ import (
 type OtelPqDutyCompletedRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -31,18 +32,21 @@ type OtelPqDutyCompletedRow struct {
 	Kind string `ch:"kind" json:"kind"`
 	Slot uint64 `ch:"slot" json:"slot"`
 	TerminalDateTime int64 `ch:"terminal_date_time" json:"terminal_date_time"`
+	TerminalDateTimeUnixNano int64 `ch:"terminal_date_time_unix_nano" json:"terminal_date_time_unix_nano"`
 	TerminalMonoNs uint64 `ch:"terminal_mono_ns" json:"terminal_mono_ns"`
 	TerminalProcessId string `ch:"terminal_process_id" json:"terminal_process_id"`
 	Outcome string `ch:"outcome" json:"outcome"`
 	Reason string `ch:"reason" json:"reason"`
 	Late bool `ch:"late" json:"late"`
 	CollectionClosedDateTime *int64 `ch:"collection_closed_date_time" json:"collection_closed_date_time"`
+	CollectionClosedDateTimeUnixNano *int64 `ch:"collection_closed_date_time_unix_nano" json:"collection_closed_date_time_unix_nano"`
 	CollectionClosedMonoNs *uint64 `ch:"collection_closed_mono_ns" json:"collection_closed_mono_ns"`
 	CollectionClosedProcessId string `ch:"collection_closed_process_id" json:"collection_closed_process_id"`
 	CollectionClosedMissing string `ch:"collection_closed_missing" json:"collection_closed_missing"`
 	AvailableSigners *uint64 `ch:"available_signers" json:"available_signers"`
 	SelectedSigners *uint64 `ch:"selected_signers" json:"selected_signers"`
 	SelectionTimeDateTime *int64 `ch:"selection_time_date_time" json:"selection_time_date_time"`
+	SelectionTimeDateTimeUnixNano *int64 `ch:"selection_time_date_time_unix_nano" json:"selection_time_date_time_unix_nano"`
 	SelectionTimeMonoNs *uint64 `ch:"selection_time_mono_ns" json:"selection_time_mono_ns"`
 	SelectionTimeProcessId string `ch:"selection_time_process_id" json:"selection_time_process_id"`
 	SelectionTimeMissing string `ch:"selection_time_missing" json:"selection_time_missing"`
@@ -56,6 +60,7 @@ type OtelPqDutyCompletedRow struct {
 	PublicationProcessId string `ch:"publication_process_id" json:"publication_process_id"`
 	PublicationId string `ch:"publication_id" json:"publication_id"`
 	PublishedAtDateTime *int64 `ch:"published_at_date_time" json:"published_at_date_time"`
+	PublishedAtDateTimeUnixNano *int64 `ch:"published_at_date_time_unix_nano" json:"published_at_date_time_unix_nano"`
 	PublishedAtMonoNs *uint64 `ch:"published_at_mono_ns" json:"published_at_mono_ns"`
 	PublishedAtProcessId string `ch:"published_at_process_id" json:"published_at_process_id"`
 	PublishedAtMissing string `ch:"published_at_missing" json:"published_at_missing"`
@@ -95,6 +100,7 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -108,6 +114,7 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 	p.Kind = r.Kind
 	p.Slot = r.Slot
 	p.TerminalDateTime = r.TerminalDateTime
+	{ value := r.TerminalDateTimeUnixNano; p.TerminalDateTimeUnixNano = &value }
 	p.TerminalMonoNs = r.TerminalMonoNs
 	p.TerminalProcessId = r.TerminalProcessId
 	p.Outcome = r.Outcome
@@ -116,6 +123,7 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 	if r.CollectionClosedDateTime != nil {
 		p.CollectionClosedDateTime = wrapperspb.Int64(*r.CollectionClosedDateTime)
 	}
+	if r.CollectionClosedDateTimeUnixNano != nil { p.CollectionClosedDateTimeUnixNano = wrapperspb.Int64(*r.CollectionClosedDateTimeUnixNano) }
 	if r.CollectionClosedMonoNs != nil {
 		p.CollectionClosedMonoNs = wrapperspb.UInt64(*r.CollectionClosedMonoNs)
 	}
@@ -130,6 +138,7 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 	if r.SelectionTimeDateTime != nil {
 		p.SelectionTimeDateTime = wrapperspb.Int64(*r.SelectionTimeDateTime)
 	}
+	if r.SelectionTimeDateTimeUnixNano != nil { p.SelectionTimeDateTimeUnixNano = wrapperspb.Int64(*r.SelectionTimeDateTimeUnixNano) }
 	if r.SelectionTimeMonoNs != nil {
 		p.SelectionTimeMonoNs = wrapperspb.UInt64(*r.SelectionTimeMonoNs)
 	}
@@ -149,6 +158,7 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 	if r.PublishedAtDateTime != nil {
 		p.PublishedAtDateTime = wrapperspb.Int64(*r.PublishedAtDateTime)
 	}
+	if r.PublishedAtDateTimeUnixNano != nil { p.PublishedAtDateTimeUnixNano = wrapperspb.Int64(*r.PublishedAtDateTimeUnixNano) }
 	if r.PublishedAtMonoNs != nil {
 		p.PublishedAtMonoNs = wrapperspb.UInt64(*r.PublishedAtMonoNs)
 	}

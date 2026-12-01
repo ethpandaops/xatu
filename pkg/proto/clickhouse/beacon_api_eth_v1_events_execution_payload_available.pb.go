@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Execution payload availability signals from beacon API SSE (execution_payload_available event, fires when payload+blobs are locally verified for PTC vote).
 type BeaconApiEthV1EventsExecutionPayloadAvailable struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

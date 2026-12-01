@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution nonce diff data.
 type CanonicalExecutionNonceDiffs struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

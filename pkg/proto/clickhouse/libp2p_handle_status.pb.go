@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the status handling events for libp2p peers.
 type Libp2PHandleStatus struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

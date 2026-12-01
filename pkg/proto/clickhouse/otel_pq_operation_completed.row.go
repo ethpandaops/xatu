@@ -18,6 +18,7 @@ import (
 type OtelPqOperationCompletedRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -54,29 +55,36 @@ type OtelPqOperationCompletedRow struct {
 	WorkloadPreviousRetainedResultProcessId string `ch:"workload_previous_retained_result_process_id" json:"workload_previous_retained_result_process_id"`
 	WorkloadPreviousRetainedResultId string `ch:"workload_previous_retained_result_id" json:"workload_previous_retained_result_id"`
 	QueuedDateTime int64 `ch:"queued_date_time" json:"queued_date_time"`
+	QueuedDateTimeUnixNano int64 `ch:"queued_date_time_unix_nano" json:"queued_date_time_unix_nano"`
 	QueuedMonoNs uint64 `ch:"queued_mono_ns" json:"queued_mono_ns"`
 	QueuedProcessId string `ch:"queued_process_id" json:"queued_process_id"`
 	StartedDateTime *int64 `ch:"started_date_time" json:"started_date_time"`
+	StartedDateTimeUnixNano *int64 `ch:"started_date_time_unix_nano" json:"started_date_time_unix_nano"`
 	StartedMonoNs *uint64 `ch:"started_mono_ns" json:"started_mono_ns"`
 	StartedProcessId string `ch:"started_process_id" json:"started_process_id"`
 	StartedMissing string `ch:"started_missing" json:"started_missing"`
 	BackendFinishedDateTime *int64 `ch:"backend_finished_date_time" json:"backend_finished_date_time"`
+	BackendFinishedDateTimeUnixNano *int64 `ch:"backend_finished_date_time_unix_nano" json:"backend_finished_date_time_unix_nano"`
 	BackendFinishedMonoNs *uint64 `ch:"backend_finished_mono_ns" json:"backend_finished_mono_ns"`
 	BackendFinishedProcessId string `ch:"backend_finished_process_id" json:"backend_finished_process_id"`
 	BackendFinishedMissing string `ch:"backend_finished_missing" json:"backend_finished_missing"`
 	ReadyDateTime *int64 `ch:"ready_date_time" json:"ready_date_time"`
+	ReadyDateTimeUnixNano *int64 `ch:"ready_date_time_unix_nano" json:"ready_date_time_unix_nano"`
 	ReadyMonoNs *uint64 `ch:"ready_mono_ns" json:"ready_mono_ns"`
 	ReadyProcessId string `ch:"ready_process_id" json:"ready_process_id"`
 	ReadyMissing string `ch:"ready_missing" json:"ready_missing"`
 	TerminalDateTime int64 `ch:"terminal_date_time" json:"terminal_date_time"`
+	TerminalDateTimeUnixNano int64 `ch:"terminal_date_time_unix_nano" json:"terminal_date_time_unix_nano"`
 	TerminalMonoNs uint64 `ch:"terminal_mono_ns" json:"terminal_mono_ns"`
 	TerminalProcessId string `ch:"terminal_process_id" json:"terminal_process_id"`
 	TimingScope string `ch:"timing_scope" json:"timing_scope"`
 	RpcStartedDateTime *int64 `ch:"rpc_started_date_time" json:"rpc_started_date_time"`
+	RpcStartedDateTimeUnixNano *int64 `ch:"rpc_started_date_time_unix_nano" json:"rpc_started_date_time_unix_nano"`
 	RpcStartedMonoNs *uint64 `ch:"rpc_started_mono_ns" json:"rpc_started_mono_ns"`
 	RpcStartedProcessId string `ch:"rpc_started_process_id" json:"rpc_started_process_id"`
 	RpcStartedMissing string `ch:"rpc_started_missing" json:"rpc_started_missing"`
 	RpcFinishedDateTime *int64 `ch:"rpc_finished_date_time" json:"rpc_finished_date_time"`
+	RpcFinishedDateTimeUnixNano *int64 `ch:"rpc_finished_date_time_unix_nano" json:"rpc_finished_date_time_unix_nano"`
 	RpcFinishedMonoNs *uint64 `ch:"rpc_finished_mono_ns" json:"rpc_finished_mono_ns"`
 	RpcFinishedProcessId string `ch:"rpc_finished_process_id" json:"rpc_finished_process_id"`
 	RpcFinishedMissing string `ch:"rpc_finished_missing" json:"rpc_finished_missing"`
@@ -99,23 +107,28 @@ type OtelPqOperationCompletedRow struct {
 	ConcurrencyQueuedJobsExcludingSelf *uint64 `ch:"concurrency_queued_jobs_excluding_self" json:"concurrency_queued_jobs_excluding_self"`
 	ConcurrencyPool string `ch:"concurrency_pool" json:"concurrency_pool"`
 	CallerStartedDateTime *int64 `ch:"caller_started_date_time" json:"caller_started_date_time"`
+	CallerStartedDateTimeUnixNano *int64 `ch:"caller_started_date_time_unix_nano" json:"caller_started_date_time_unix_nano"`
 	CallerStartedMonoNs *uint64 `ch:"caller_started_mono_ns" json:"caller_started_mono_ns"`
 	CallerStartedProcessId string `ch:"caller_started_process_id" json:"caller_started_process_id"`
 	CallerStartedMissing string `ch:"caller_started_missing" json:"caller_started_missing"`
 	CallerFinishedDateTime *int64 `ch:"caller_finished_date_time" json:"caller_finished_date_time"`
+	CallerFinishedDateTimeUnixNano *int64 `ch:"caller_finished_date_time_unix_nano" json:"caller_finished_date_time_unix_nano"`
 	CallerFinishedMonoNs *uint64 `ch:"caller_finished_mono_ns" json:"caller_finished_mono_ns"`
 	CallerFinishedProcessId string `ch:"caller_finished_process_id" json:"caller_finished_process_id"`
 	CallerFinishedMissing string `ch:"caller_finished_missing" json:"caller_finished_missing"`
 	WorkerStartedDateTime *int64 `ch:"worker_started_date_time" json:"worker_started_date_time"`
+	WorkerStartedDateTimeUnixNano *int64 `ch:"worker_started_date_time_unix_nano" json:"worker_started_date_time_unix_nano"`
 	WorkerStartedMonoNs *uint64 `ch:"worker_started_mono_ns" json:"worker_started_mono_ns"`
 	WorkerStartedProcessId string `ch:"worker_started_process_id" json:"worker_started_process_id"`
 	WorkerStartedMissing string `ch:"worker_started_missing" json:"worker_started_missing"`
 	ReadyKind string `ch:"ready_kind" json:"ready_kind"`
 	PlanReadyDateTime *int64 `ch:"plan_ready_date_time" json:"plan_ready_date_time"`
+	PlanReadyDateTimeUnixNano *int64 `ch:"plan_ready_date_time_unix_nano" json:"plan_ready_date_time_unix_nano"`
 	PlanReadyMonoNs *uint64 `ch:"plan_ready_mono_ns" json:"plan_ready_mono_ns"`
 	PlanReadyProcessId string `ch:"plan_ready_process_id" json:"plan_ready_process_id"`
 	PlanReadyMissing string `ch:"plan_ready_missing" json:"plan_ready_missing"`
 	SubmissionConcurrencySampledDateTime *int64 `ch:"submission_concurrency_sampled_date_time" json:"submission_concurrency_sampled_date_time"`
+	SubmissionConcurrencySampledDateTimeUnixNano *int64 `ch:"submission_concurrency_sampled_date_time_unix_nano" json:"submission_concurrency_sampled_date_time_unix_nano"`
 	SubmissionConcurrencySampledMonoNs *uint64 `ch:"submission_concurrency_sampled_mono_ns" json:"submission_concurrency_sampled_mono_ns"`
 	SubmissionConcurrencySampledProcessId string `ch:"submission_concurrency_sampled_process_id" json:"submission_concurrency_sampled_process_id"`
 	SubmissionConcurrencyPool string `ch:"submission_concurrency_pool" json:"submission_concurrency_pool"`
@@ -153,6 +166,7 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -213,11 +227,13 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	p.WorkloadPreviousRetainedResultProcessId = r.WorkloadPreviousRetainedResultProcessId
 	p.WorkloadPreviousRetainedResultId = r.WorkloadPreviousRetainedResultId
 	p.QueuedDateTime = r.QueuedDateTime
+	{ value := r.QueuedDateTimeUnixNano; p.QueuedDateTimeUnixNano = &value }
 	p.QueuedMonoNs = r.QueuedMonoNs
 	p.QueuedProcessId = r.QueuedProcessId
 	if r.StartedDateTime != nil {
 		p.StartedDateTime = wrapperspb.Int64(*r.StartedDateTime)
 	}
+	if r.StartedDateTimeUnixNano != nil { p.StartedDateTimeUnixNano = wrapperspb.Int64(*r.StartedDateTimeUnixNano) }
 	if r.StartedMonoNs != nil {
 		p.StartedMonoNs = wrapperspb.UInt64(*r.StartedMonoNs)
 	}
@@ -226,6 +242,7 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	if r.BackendFinishedDateTime != nil {
 		p.BackendFinishedDateTime = wrapperspb.Int64(*r.BackendFinishedDateTime)
 	}
+	if r.BackendFinishedDateTimeUnixNano != nil { p.BackendFinishedDateTimeUnixNano = wrapperspb.Int64(*r.BackendFinishedDateTimeUnixNano) }
 	if r.BackendFinishedMonoNs != nil {
 		p.BackendFinishedMonoNs = wrapperspb.UInt64(*r.BackendFinishedMonoNs)
 	}
@@ -234,18 +251,21 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	if r.ReadyDateTime != nil {
 		p.ReadyDateTime = wrapperspb.Int64(*r.ReadyDateTime)
 	}
+	if r.ReadyDateTimeUnixNano != nil { p.ReadyDateTimeUnixNano = wrapperspb.Int64(*r.ReadyDateTimeUnixNano) }
 	if r.ReadyMonoNs != nil {
 		p.ReadyMonoNs = wrapperspb.UInt64(*r.ReadyMonoNs)
 	}
 	p.ReadyProcessId = r.ReadyProcessId
 	p.ReadyMissing = r.ReadyMissing
 	p.TerminalDateTime = r.TerminalDateTime
+	{ value := r.TerminalDateTimeUnixNano; p.TerminalDateTimeUnixNano = &value }
 	p.TerminalMonoNs = r.TerminalMonoNs
 	p.TerminalProcessId = r.TerminalProcessId
 	p.TimingScope = r.TimingScope
 	if r.RpcStartedDateTime != nil {
 		p.RpcStartedDateTime = wrapperspb.Int64(*r.RpcStartedDateTime)
 	}
+	if r.RpcStartedDateTimeUnixNano != nil { p.RpcStartedDateTimeUnixNano = wrapperspb.Int64(*r.RpcStartedDateTimeUnixNano) }
 	if r.RpcStartedMonoNs != nil {
 		p.RpcStartedMonoNs = wrapperspb.UInt64(*r.RpcStartedMonoNs)
 	}
@@ -254,6 +274,7 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	if r.RpcFinishedDateTime != nil {
 		p.RpcFinishedDateTime = wrapperspb.Int64(*r.RpcFinishedDateTime)
 	}
+	if r.RpcFinishedDateTimeUnixNano != nil { p.RpcFinishedDateTimeUnixNano = wrapperspb.Int64(*r.RpcFinishedDateTimeUnixNano) }
 	if r.RpcFinishedMonoNs != nil {
 		p.RpcFinishedMonoNs = wrapperspb.UInt64(*r.RpcFinishedMonoNs)
 	}
@@ -304,6 +325,7 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	if r.CallerStartedDateTime != nil {
 		p.CallerStartedDateTime = wrapperspb.Int64(*r.CallerStartedDateTime)
 	}
+	if r.CallerStartedDateTimeUnixNano != nil { p.CallerStartedDateTimeUnixNano = wrapperspb.Int64(*r.CallerStartedDateTimeUnixNano) }
 	if r.CallerStartedMonoNs != nil {
 		p.CallerStartedMonoNs = wrapperspb.UInt64(*r.CallerStartedMonoNs)
 	}
@@ -312,6 +334,7 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	if r.CallerFinishedDateTime != nil {
 		p.CallerFinishedDateTime = wrapperspb.Int64(*r.CallerFinishedDateTime)
 	}
+	if r.CallerFinishedDateTimeUnixNano != nil { p.CallerFinishedDateTimeUnixNano = wrapperspb.Int64(*r.CallerFinishedDateTimeUnixNano) }
 	if r.CallerFinishedMonoNs != nil {
 		p.CallerFinishedMonoNs = wrapperspb.UInt64(*r.CallerFinishedMonoNs)
 	}
@@ -320,6 +343,7 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	if r.WorkerStartedDateTime != nil {
 		p.WorkerStartedDateTime = wrapperspb.Int64(*r.WorkerStartedDateTime)
 	}
+	if r.WorkerStartedDateTimeUnixNano != nil { p.WorkerStartedDateTimeUnixNano = wrapperspb.Int64(*r.WorkerStartedDateTimeUnixNano) }
 	if r.WorkerStartedMonoNs != nil {
 		p.WorkerStartedMonoNs = wrapperspb.UInt64(*r.WorkerStartedMonoNs)
 	}
@@ -329,6 +353,7 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	if r.PlanReadyDateTime != nil {
 		p.PlanReadyDateTime = wrapperspb.Int64(*r.PlanReadyDateTime)
 	}
+	if r.PlanReadyDateTimeUnixNano != nil { p.PlanReadyDateTimeUnixNano = wrapperspb.Int64(*r.PlanReadyDateTimeUnixNano) }
 	if r.PlanReadyMonoNs != nil {
 		p.PlanReadyMonoNs = wrapperspb.UInt64(*r.PlanReadyMonoNs)
 	}
@@ -337,6 +362,7 @@ func (r *OtelPqOperationCompletedRow) ToProto() *OtelPqOperationCompleted {
 	if r.SubmissionConcurrencySampledDateTime != nil {
 		p.SubmissionConcurrencySampledDateTime = wrapperspb.Int64(*r.SubmissionConcurrencySampledDateTime)
 	}
+	if r.SubmissionConcurrencySampledDateTimeUnixNano != nil { p.SubmissionConcurrencySampledDateTimeUnixNano = wrapperspb.Int64(*r.SubmissionConcurrencySampledDateTimeUnixNano) }
 	if r.SubmissionConcurrencySampledMonoNs != nil {
 		p.SubmissionConcurrencySampledMonoNs = wrapperspb.UInt64(*r.SubmissionConcurrencySampledMonoNs)
 	}

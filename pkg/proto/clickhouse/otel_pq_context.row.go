@@ -18,6 +18,7 @@ import (
 type OtelPqContextRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -28,6 +29,7 @@ type OtelPqContextRow struct {
 	Network string `ch:"network" json:"network"`
 	GenesisRoot *string `ch:"genesis_root" json:"genesis_root"`
 	GenesisDateTime int64 `ch:"genesis_date_time" json:"genesis_date_time"`
+	GenesisDateTimeUnixNano int64 `ch:"genesis_date_time_unix_nano" json:"genesis_date_time_unix_nano"`
 	SlotNs uint64 `ch:"slot_ns" json:"slot_ns"`
 	ClientCommit string `ch:"client_commit" json:"client_commit"`
 	ProverRevision string `ch:"prover_revision" json:"prover_revision"`
@@ -85,6 +87,7 @@ func (r *OtelPqContextRow) ToProto() *OtelPqContext {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -97,6 +100,7 @@ func (r *OtelPqContextRow) ToProto() *OtelPqContext {
 		p.GenesisRoot = *r.GenesisRoot
 	}
 	p.GenesisDateTime = r.GenesisDateTime
+	{ value := r.GenesisDateTimeUnixNano; p.GenesisDateTimeUnixNano = &value }
 	p.SlotNs = r.SlotNs
 	p.ClientCommit = r.ClientCommit
 	p.ProverRevision = r.ProverRevision

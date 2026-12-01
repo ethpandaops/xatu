@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the "Prune" control messages from the peer.
 
+// Contains the details of the "Prune" control messages from the peer.
 message Libp2pRpcMetaControlPrune {
   // Unique identifier for each "Prune" control record
   int64 unique_key = 11;
@@ -157,7 +157,7 @@ message GetLibp2pRpcMetaControlPruneResponse {
 
 // Query libp2p_rpc_meta_control_prune data
 service Libp2pRpcMetaControlPruneService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the "Prune" control messages from the peer.
   rpc List(ListLibp2pRpcMetaControlPruneRequest) returns (ListLibp2pRpcMetaControlPruneResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaControlPruneRequest) returns (GetLibp2pRpcMetaControlPruneResponse);

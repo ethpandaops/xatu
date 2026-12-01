@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains execution layer state size metrics including account, contract code, and storage data measurements at specific block heights.
 type ExecutionStateSize struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

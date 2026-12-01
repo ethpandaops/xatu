@@ -18,6 +18,7 @@ import (
 type OtelPqDutyScheduledRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -31,11 +32,15 @@ type OtelPqDutyScheduledRow struct {
 	Kind string `ch:"kind" json:"kind"`
 	Slot uint64 `ch:"slot" json:"slot"`
 	KnownDateTime int64 `ch:"known_date_time" json:"known_date_time"`
+	KnownDateTimeUnixNano int64 `ch:"known_date_time_unix_nano" json:"known_date_time_unix_nano"`
 	KnownMonoNs uint64 `ch:"known_mono_ns" json:"known_mono_ns"`
 	KnownProcessId string `ch:"known_process_id" json:"known_process_id"`
 	CollectionDateTime *int64 `ch:"collection_date_time" json:"collection_date_time"`
+	CollectionDateTimeUnixNano *int64 `ch:"collection_date_time_unix_nano" json:"collection_date_time_unix_nano"`
 	BroadcastDateTime *int64 `ch:"broadcast_date_time" json:"broadcast_date_time"`
+	BroadcastDateTimeUnixNano *int64 `ch:"broadcast_date_time_unix_nano" json:"broadcast_date_time_unix_nano"`
 	ProposalDateTime *int64 `ch:"proposal_date_time" json:"proposal_date_time"`
+	ProposalDateTimeUnixNano *int64 `ch:"proposal_date_time_unix_nano" json:"proposal_date_time_unix_nano"`
 	AggregatorPosition *uint64 `ch:"aggregator_position" json:"aggregator_position"`
 	CommitteeIndex *uint64 `ch:"committee_index" json:"committee_index"`
 	CommitteeMembers *uint64 `ch:"committee_members" json:"committee_members"`
@@ -72,6 +77,7 @@ func (r *OtelPqDutyScheduledRow) ToProto() *OtelPqDutyScheduled {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -85,17 +91,21 @@ func (r *OtelPqDutyScheduledRow) ToProto() *OtelPqDutyScheduled {
 	p.Kind = r.Kind
 	p.Slot = r.Slot
 	p.KnownDateTime = r.KnownDateTime
+	{ value := r.KnownDateTimeUnixNano; p.KnownDateTimeUnixNano = &value }
 	p.KnownMonoNs = r.KnownMonoNs
 	p.KnownProcessId = r.KnownProcessId
 	if r.CollectionDateTime != nil {
 		p.CollectionDateTime = wrapperspb.Int64(*r.CollectionDateTime)
 	}
+	if r.CollectionDateTimeUnixNano != nil { p.CollectionDateTimeUnixNano = wrapperspb.Int64(*r.CollectionDateTimeUnixNano) }
 	if r.BroadcastDateTime != nil {
 		p.BroadcastDateTime = wrapperspb.Int64(*r.BroadcastDateTime)
 	}
+	if r.BroadcastDateTimeUnixNano != nil { p.BroadcastDateTimeUnixNano = wrapperspb.Int64(*r.BroadcastDateTimeUnixNano) }
 	if r.ProposalDateTime != nil {
 		p.ProposalDateTime = wrapperspb.Int64(*r.ProposalDateTime)
 	}
+	if r.ProposalDateTimeUnixNano != nil { p.ProposalDateTimeUnixNano = wrapperspb.Int64(*r.ProposalDateTimeUnixNano) }
 	if r.AggregatorPosition != nil {
 		p.AggregatorPosition = wrapperspb.UInt64(*r.AggregatorPosition)
 	}

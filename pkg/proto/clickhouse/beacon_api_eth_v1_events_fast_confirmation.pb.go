@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains beacon API eventstream "fast_confirmation" data from each sentry client attached to a beacon node.
 type BeaconApiEthV1EventsFastConfirmation struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

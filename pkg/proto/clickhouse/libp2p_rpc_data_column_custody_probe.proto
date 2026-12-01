@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains custody probe events for data column availability verification
 
+// Contains custody probe events for data column availability verification
 message Libp2pRpcDataColumnCustodyProbe {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -179,7 +179,7 @@ message GetLibp2pRpcDataColumnCustodyProbeResponse {
 
 // Query libp2p_rpc_data_column_custody_probe data
 service Libp2pRpcDataColumnCustodyProbeService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains custody probe events for data column availability verification
   rpc List(ListLibp2pRpcDataColumnCustodyProbeRequest) returns (ListLibp2pRpcDataColumnCustodyProbeResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcDataColumnCustodyProbeRequest) returns (GetLibp2pRpcDataColumnCustodyProbeResponse);

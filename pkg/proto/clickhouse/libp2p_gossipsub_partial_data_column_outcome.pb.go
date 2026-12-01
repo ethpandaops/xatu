@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains validation verdicts for received gossipsub partial data column messages
 type Libp2PGossipsubPartialDataColumnOutcome struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

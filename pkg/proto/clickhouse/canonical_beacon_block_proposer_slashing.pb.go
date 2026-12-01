@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains proposer slashing from a beacon block.
 type CanonicalBeaconBlockProposerSlashing struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

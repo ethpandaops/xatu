@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution erc721 transfer data.
 type CanonicalExecutionErc721Transfers struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

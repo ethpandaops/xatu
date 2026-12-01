@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains MEV relay validator registrations data.
 type MevRelayValidatorRegistration struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

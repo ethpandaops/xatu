@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head events. Each row represents a `head` event from the Beacon API `/eth/v1/events?topics=head`, indicating the chain's canonical head has been updated. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.'
 
+// Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head events. Each row represents a `head` event from the Beacon API `/eth/v1/events?topics=head`, indicating the chain's canonical head has been updated. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.'
 message BeaconApiEthV1EventsHead {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -178,7 +178,7 @@ message GetBeaconApiEthV1EventsHeadResponse {
 
 // Query beacon_api_eth_v1_events_head data
 service BeaconApiEthV1EventsHeadService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head events. Each row represents a `head` event from the Beacon API `/eth/v1/events?topics=head`, indicating the chain's canonical head has been updated. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.'
   rpc List(ListBeaconApiEthV1EventsHeadRequest) returns (ListBeaconApiEthV1EventsHeadResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsHeadRequest) returns (GetBeaconApiEthV1EventsHeadResponse);

@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the proposer reward breakdown for a canonical phase0 beacon block, computed from beacon states.
 type CanonicalBeaconPhase0BlockReward struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains execution layer state size write/delete metrics (count and bytes for accounts, storage, contract code, and account/storage trie nodes) at specific block heights. Net deltas are MATERIALIZED columns derived as writes - deletes.
 
+// Contains execution layer state size write/delete metrics (count and bytes for accounts, storage, contract code, and account/storage trie nodes) at specific block heights. Net deltas are MATERIALIZED columns derived as writes - deletes.
 message ExecutionStateSizeDelta {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -277,7 +277,7 @@ message GetExecutionStateSizeDeltaResponse {
 
 // Query execution_state_size_delta data
 service ExecutionStateSizeDeltaService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains execution layer state size write/delete metrics (count and bytes for accounts, storage, contract code, and account/storage trie nodes) at specific block heights. Net deltas are MATERIALIZED columns derived as writes - deletes.
   rpc List(ListExecutionStateSizeDeltaRequest) returns (ListExecutionStateSizeDeltaResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetExecutionStateSizeDeltaRequest) returns (GetExecutionStateSizeDeltaResponse);

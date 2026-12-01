@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon block from a beacon node.
 
+// Contains beacon block from a beacon node.
 message CanonicalBeaconBlock {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -185,7 +185,7 @@ message GetCanonicalBeaconBlockResponse {
 
 // Query canonical_beacon_block data
 service CanonicalBeaconBlockService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon block from a beacon node.
   rpc List(ListCanonicalBeaconBlockRequest) returns (ListCanonicalBeaconBlockResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockRequest) returns (GetCanonicalBeaconBlockResponse);

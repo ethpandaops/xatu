@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains custody data column completions, one row per node per column whatever the path that completed it
 type Libp2PDataColumnCompleted struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

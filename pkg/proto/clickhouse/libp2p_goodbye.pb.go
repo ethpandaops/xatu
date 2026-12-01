@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains Goodbye req/resp messages received from remote peers, with the reason code they gave for disconnecting
 type Libp2PGoodbye struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains beacon API validator attestation data from each sentry client attached to a beacon node.
 type BeaconApiEthV1ValidatorAttestationData struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a proposer duty from a beacon block.
 
+// Contains a proposer duty from a beacon block.
 message CanonicalBeaconProposerDuty {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -84,7 +84,7 @@ message GetCanonicalBeaconProposerDutyResponse {
 
 // Query canonical_beacon_proposer_duty data
 service CanonicalBeaconProposerDutyService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a proposer duty from a beacon block.
   rpc List(ListCanonicalBeaconProposerDutyRequest) returns (ListCanonicalBeaconProposerDutyResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconProposerDutyRequest) returns (GetCanonicalBeaconProposerDutyResponse);

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Fork-choice payload status transitions (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
 
+// Fork-choice payload status transitions (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
 message BeaconSyntheticPayloadStatusResolved {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -214,7 +214,7 @@ message GetBeaconSyntheticPayloadStatusResolvedResponse {
 
 // Query beacon_synthetic_payload_status_resolved data
 service BeaconSyntheticPayloadStatusResolvedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Fork-choice payload status transitions (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
   rpc List(ListBeaconSyntheticPayloadStatusResolvedRequest) returns (ListBeaconSyntheticPayloadStatusResolvedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconSyntheticPayloadStatusResolvedRequest) returns (GetBeaconSyntheticPayloadStatusResolvedResponse);

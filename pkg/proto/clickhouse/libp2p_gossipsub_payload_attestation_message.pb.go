@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Individual PTC payload attestation messages from libp2p gossip (~512 per slot).
 type Libp2PGossipsubPayloadAttestationMessage struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

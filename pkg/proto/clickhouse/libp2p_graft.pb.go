@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the GRAFT events from the libp2p client.
 type Libp2PGraft struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

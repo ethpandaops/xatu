@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Builder bid gossip propagation from libp2p.
 type Libp2PGossipsubExecutionPayloadBid struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

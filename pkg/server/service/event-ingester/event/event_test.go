@@ -1,11 +1,17 @@
 package event_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
+	"github.com/ethpandaops/xatu/pkg/proto/telemetry"
+	pqproto "github.com/ethpandaops/xatu/pkg/proto/telemetry/pq"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 	"github.com/ethpandaops/xatu/pkg/server/service/event-ingester/event"
 )
@@ -44,4 +50,17 @@ func TestEventRouter_AllTypesHaveHandlers(t *testing.T) {
 
 		assert.True(t, exists, "Handler for event type %s does not exist", eventType)
 	}
+}
+
+func TestTelemetryEventValidate(t *testing.T) {
+	envelope := &telemetry.Envelope{ProcessId: "11111111-1111-4111-8111-111111111111", EventSeq: wrapperspb.UInt64(0)}
+	log := logrus.New()
+
+	valid := &xatu.DecoratedEvent{Data: &xatu.DecoratedEvent_OtelPqDutyScheduled{OtelPqDutyScheduled: &pqproto.DutyScheduled{Envelope: envelope}}}
+	require.NoError(t, event.NewTelemetryEvent(log, "OTEL_PQ_DUTY_SCHEDULED", valid).Validate(context.Background()))
+	require.Error(t, event.NewTelemetryEvent(log, "OTEL_PQ_DUTY_COMPLETED", valid).Validate(context.Background()), "payload of another event type")
+
+	noIdentity := &xatu.DecoratedEvent{Data: &xatu.DecoratedEvent_OtelPqContext{OtelPqContext: &pqproto.Context{Envelope: &telemetry.Envelope{}}}}
+	require.Error(t, event.NewTelemetryEvent(log, "OTEL_PQ_CONTEXT", noIdentity).Validate(context.Background()))
+	require.Error(t, event.NewTelemetryEvent(log, "OTEL_PQ_CONTEXT", &xatu.DecoratedEvent{}).Validate(context.Background()))
 }

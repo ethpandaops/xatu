@@ -39,6 +39,8 @@ import "pkg/proto/libp2p/peer.proto";
 import "pkg/proto/libp2p/trace.proto";
 import "pkg/proto/libp2p/gossipsub/eth.proto";
 
+import "pkg/proto/telemetry/pq/pq.proto";
+
 import "pkg/proto/noderecord/consensus.proto";
 import "pkg/proto/noderecord/execution.proto";
 
@@ -2904,6 +2906,19 @@ message Event {
     // unincluded, and per-peer blob transaction announcements seen by mimicry.
     MEMPOOL_TRANSACTION_REMOVED = 152;
     MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT = 153;
+
+    // Client telemetry events received over OTLP logs: OTEL_<FAMILY>_<NAME>
+    // for the registered event <family>.<name>.
+    OTEL_PQ_CONTEXT = 155;
+    OTEL_PQ_AGGREGATE_RECEIVED = 156;
+    OTEL_PQ_AGGREGATE_PROCESSED = 157;
+    OTEL_PQ_AGGREGATE_PUBLISHED = 158;
+    OTEL_PQ_VALIDATION_BATCH = 159;
+    OTEL_PQ_OPERATION_ADMITTED = 160;
+    OTEL_PQ_OPERATION_COMPLETED = 161;
+    OTEL_PQ_DUTY_SCHEDULED = 162;
+    OTEL_PQ_DUTY_COMPLETED = 163;
+    OTEL_PQ_AGGREGATE_TRAFFIC = 164;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3748,6 +3763,27 @@ message DecoratedEvent {
         [ json_name = "MEMPOOL_TRANSACTION_REMOVED" ];
     MempoolBlobTransactionAnnouncement mempool_blob_transaction_announcement = 274
         [ json_name = "MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT" ];
+
+    xatu.telemetry.pq.Context otel_pq_context = 276
+        [ json_name = "OTEL_PQ_CONTEXT" ];
+    xatu.telemetry.pq.AggregateReceived otel_pq_aggregate_received = 277
+        [ json_name = "OTEL_PQ_AGGREGATE_RECEIVED" ];
+    xatu.telemetry.pq.AggregateProcessed otel_pq_aggregate_processed = 278
+        [ json_name = "OTEL_PQ_AGGREGATE_PROCESSED" ];
+    xatu.telemetry.pq.AggregatePublished otel_pq_aggregate_published = 279
+        [ json_name = "OTEL_PQ_AGGREGATE_PUBLISHED" ];
+    xatu.telemetry.pq.ValidationBatch otel_pq_validation_batch = 280
+        [ json_name = "OTEL_PQ_VALIDATION_BATCH" ];
+    xatu.telemetry.pq.OperationAdmitted otel_pq_operation_admitted = 281
+        [ json_name = "OTEL_PQ_OPERATION_ADMITTED" ];
+    xatu.telemetry.pq.OperationCompleted otel_pq_operation_completed = 282
+        [ json_name = "OTEL_PQ_OPERATION_COMPLETED" ];
+    xatu.telemetry.pq.DutyScheduled otel_pq_duty_scheduled = 283
+        [ json_name = "OTEL_PQ_DUTY_SCHEDULED" ];
+    xatu.telemetry.pq.DutyCompleted otel_pq_duty_completed = 284
+        [ json_name = "OTEL_PQ_DUTY_COMPLETED" ];
+    xatu.telemetry.pq.AggregateTraffic otel_pq_aggregate_traffic = 285
+        [ json_name = "OTEL_PQ_AGGREGATE_TRAFFIC" ];
   };
 }
 

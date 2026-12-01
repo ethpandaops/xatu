@@ -108,6 +108,13 @@ validatorBlock:
 beaconBlob:
   enabled: false
 
+# Receive client telemetry events (OTLP logs, for example the pq.* events
+# clients emit with --telemetry-events=pq) and send each as a Xatu event.
+otlp:
+  enabled: false
+  grpcAddr: ":4317"
+  httpAddr: ":4318"
+
 outputs:
 - name: http-sink
   type: http

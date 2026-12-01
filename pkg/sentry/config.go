@@ -14,6 +14,7 @@ import (
 	"github.com/ethpandaops/xatu/pkg/processor"
 	"github.com/ethpandaops/xatu/pkg/sentry/ethereum"
 	"github.com/ethpandaops/xatu/pkg/sentry/execution"
+	"github.com/ethpandaops/xatu/pkg/sentry/otlp"
 )
 
 type Config struct {
@@ -59,6 +60,9 @@ type Config struct {
 
 	// BeaconBlob configuration
 	BeaconBlob *BeaconBlobConfig `yaml:"beaconBlob" default:"{\"enabled\": false}"`
+
+	// OTLP configures the OTLP logs receiver for client telemetry events
+	OTLP *otlp.Config `yaml:"otlp" default:"{\"enabled\": false}"`
 
 	// Tracing configuration
 	Tracing observability.TracingConfig `yaml:"tracing"`
@@ -130,6 +134,10 @@ func (c *Config) defaultNilSubConfigs() error {
 		c.BeaconBlob = d.BeaconBlob
 	}
 
+	if c.OTLP == nil {
+		c.OTLP = d.OTLP
+	}
+
 	return nil
 }
 
@@ -152,6 +160,10 @@ func (c *Config) Validate() error {
 		if err := c.Execution.Validate(); err != nil {
 			return fmt.Errorf("invalid execution config: %w", err)
 		}
+	}
+
+	if err := c.OTLP.Validate(); err != nil {
+		return fmt.Errorf("invalid otlp config: %w", err)
 	}
 
 	if err := c.Tracing.Validate(); err != nil {

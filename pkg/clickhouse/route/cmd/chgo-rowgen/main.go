@@ -723,13 +723,15 @@ func resolveArrayProtoGen(inner string) protoGen {
 	}
 
 	if nullableInner, ok := unwrapTypeOK(inner, chTypeNullable); ok {
-		base := resolveProtoGen(nullableInner)
-		goElemType := "proto.Nullable[" + base.protoGoType() + "]"
+		elem := resolveNullableProtoGen(nullableInner)
+		goElemType := "proto.Nullable[" + nullableInnerGoType(elem.fieldType) + "]"
 
 		return protoGen{
 			fieldType:   "*proto.ColArr[" + goElemType + "]",
 			isPtr:       true,
-			initExpr:    "proto.NewArray[" + goElemType + "](new(" + base.fieldType + ").Nullable())",
+			initExpr:    "proto.NewArray[" + goElemType + "](" + elem.initExpr + ")",
+			needsTime:   elem.needsTime,
+			needsUUID:   elem.needsUUID,
 			zeroVal:     "nil",
 			inputRef:    "ptr",
 			snapshotFmt: "route.NullableSliceToAny(%s)",

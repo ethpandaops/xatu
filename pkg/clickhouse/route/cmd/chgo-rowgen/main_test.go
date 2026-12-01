@@ -158,6 +158,8 @@ func TestResolveProtoGenInitExpr(t *testing.T) {
 		{"Nullable(FixedString(66))", true, "NewNullableFixedStr(66)"},
 		{"Nullable(DateTime64(9))", true, "WithPrecision(proto.Precision(9)).Nullable()"},
 		{"Array(Nullable(UInt64))", true, "proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable())"},
+		{"Array(Nullable(DateTime64(9)))", true, "proto.NewArray[proto.Nullable[time.Time]](new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable())"},
+		{"Array(Nullable(FixedString(66)))", true, "proto.NewArray[proto.Nullable[[]byte]](route.NewNullableFixedStr(66))"},
 		{"Array(UInt32)", true, "NewArray"},
 		{"Array(FixedString(10))", true, "SetSize(10)"},
 		{"Map(String, String)", true, "NewMap"},

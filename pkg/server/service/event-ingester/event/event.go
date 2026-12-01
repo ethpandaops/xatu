@@ -619,7 +619,7 @@ func NewEventRouter(log observability.ContextualLogger, cache store.Cache, geoip
 
 	for _, eventType := range pq.Types {
 		router.RegisterHandler(Type(eventType), func(event *xatu.DecoratedEvent, router *EventRouter) (Event, error) {
-			return pq.New(router.log, eventType, event), nil
+			return NewTelemetryEvent(router.log, eventType, event), nil
 		})
 	}
 

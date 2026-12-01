@@ -4,6 +4,7 @@ package libp2p
 
 import (
 	"net"
+	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
@@ -51,6 +52,14 @@ type libp2pGossipsubDataColumnSidecarBatch struct {
 	MetaClientGeoAutonomousSystemNumber       *proto.ColNullable[uint32]
 	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
 	MetaNetworkName                           proto.ColStr
+	MetaSourceDateTime                        *proto.ColNullable[time.Time]
+	MetaSourceCorrectedDateTime               *proto.ColNullable[time.Time]
+	MetaSourceTimeBasis                       *proto.ColNullable[string]
+	MetaSourceClockID                         *proto.ColNullable[string]
+	MetaSourceProcessID                       *proto.ColNullable[string]
+	MetaSourceHostID                          *proto.ColNullable[string]
+	MetaSourceTimePrecisionNs                 *proto.ColNullable[uint64]
+	MetaSourceTimeCapture                     *proto.ColNullable[string]
 	rows                                      int
 }
 
@@ -65,6 +74,14 @@ func newlibp2pGossipsubDataColumnSidecarBatch() *libp2pGossipsubDataColumnSideca
 		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
+		MetaSourceDateTime:                        new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		MetaSourceCorrectedDateTime:               new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		MetaSourceTimeBasis:                       new(proto.ColStr).Nullable(),
+		MetaSourceClockID:                         new(proto.ColStr).Nullable(),
+		MetaSourceProcessID:                       new(proto.ColStr).Nullable(),
+		MetaSourceHostID:                          new(proto.ColStr).Nullable(),
+		MetaSourceTimePrecisionNs:                 new(proto.ColUInt64).Nullable(),
+		MetaSourceTimeCapture:                     new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -73,6 +90,14 @@ func (b *libp2pGossipsubDataColumnSidecarBatch) Rows() int {
 }
 
 func (b *libp2pGossipsubDataColumnSidecarBatch) appendMetadata(event *xatu.DecoratedEvent) {
+	b.MetaSourceDateTime.Append(route.SourceOriginalTime(event))
+	b.MetaSourceCorrectedDateTime.Append(route.SourceCorrectedTime(event))
+	b.MetaSourceTimeBasis.Append(route.SourceTimeBasis(event))
+	b.MetaSourceClockID.Append(route.SourceIdentityString(event.GetEvent().GetSourceTime().GetClockId()))
+	b.MetaSourceProcessID.Append(route.SourceIdentityString(event.GetEvent().GetSourceTime().GetProcessId()))
+	b.MetaSourceHostID.Append(route.SourceIdentityString(event.GetEvent().GetSourceTime().GetHostId()))
+	b.MetaSourceTimePrecisionNs.Append(route.SourceTimePrecision(event))
+	b.MetaSourceTimeCapture.Append(route.SourceIdentityString(event.GetEvent().GetSourceTime().GetCapture()))
 	if event == nil || event.GetMeta() == nil {
 		b.MetaClientName.Append("")
 		b.MetaClientVersion.Append("")
@@ -147,6 +172,14 @@ func (b *libp2pGossipsubDataColumnSidecarBatch) Input() proto.Input {
 		{Name: "meta_client_geo_autonomous_system_number", Data: b.MetaClientGeoAutonomousSystemNumber},
 		{Name: "meta_client_geo_autonomous_system_organization", Data: b.MetaClientGeoAutonomousSystemOrganization},
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
+		{Name: "meta_source_date_time", Data: b.MetaSourceDateTime},
+		{Name: "meta_source_corrected_date_time", Data: b.MetaSourceCorrectedDateTime},
+		{Name: "meta_source_time_basis", Data: b.MetaSourceTimeBasis},
+		{Name: "meta_source_clock_id", Data: b.MetaSourceClockID},
+		{Name: "meta_source_process_id", Data: b.MetaSourceProcessID},
+		{Name: "meta_source_host_id", Data: b.MetaSourceHostID},
+		{Name: "meta_source_time_precision_ns", Data: b.MetaSourceTimePrecisionNs},
+		{Name: "meta_source_time_capture", Data: b.MetaSourceTimeCapture},
 	}
 }
 
@@ -189,6 +222,14 @@ func (b *libp2pGossipsubDataColumnSidecarBatch) Reset() {
 	b.MetaClientGeoAutonomousSystemNumber.Reset()
 	b.MetaClientGeoAutonomousSystemOrganization.Reset()
 	b.MetaNetworkName.Reset()
+	b.MetaSourceDateTime.Reset()
+	b.MetaSourceCorrectedDateTime.Reset()
+	b.MetaSourceTimeBasis.Reset()
+	b.MetaSourceClockID.Reset()
+	b.MetaSourceProcessID.Reset()
+	b.MetaSourceHostID.Reset()
+	b.MetaSourceTimePrecisionNs.Reset()
+	b.MetaSourceTimeCapture.Reset()
 	b.rows = 0
 }
 
@@ -197,7 +238,7 @@ func (b *libp2pGossipsubDataColumnSidecarBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 38)
+		row := make(map[string]any, 46)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -256,6 +297,46 @@ func (b *libp2pGossipsubDataColumnSidecarBatch) Snapshot() []map[string]any {
 			row["meta_client_geo_autonomous_system_organization"] = nil
 		}
 		row["meta_network_name"] = b.MetaNetworkName.Row(i)
+		if v := b.MetaSourceDateTime.Row(i); v.Set {
+			row["meta_source_date_time"] = v.Value.UnixNano()
+		} else {
+			row["meta_source_date_time"] = nil
+		}
+		if v := b.MetaSourceCorrectedDateTime.Row(i); v.Set {
+			row["meta_source_corrected_date_time"] = v.Value.UnixNano()
+		} else {
+			row["meta_source_corrected_date_time"] = nil
+		}
+		if v := b.MetaSourceTimeBasis.Row(i); v.Set {
+			row["meta_source_time_basis"] = v.Value
+		} else {
+			row["meta_source_time_basis"] = nil
+		}
+		if v := b.MetaSourceClockID.Row(i); v.Set {
+			row["meta_source_clock_id"] = v.Value
+		} else {
+			row["meta_source_clock_id"] = nil
+		}
+		if v := b.MetaSourceProcessID.Row(i); v.Set {
+			row["meta_source_process_id"] = v.Value
+		} else {
+			row["meta_source_process_id"] = nil
+		}
+		if v := b.MetaSourceHostID.Row(i); v.Set {
+			row["meta_source_host_id"] = v.Value
+		} else {
+			row["meta_source_host_id"] = nil
+		}
+		if v := b.MetaSourceTimePrecisionNs.Row(i); v.Set {
+			row["meta_source_time_precision_ns"] = v.Value
+		} else {
+			row["meta_source_time_precision_ns"] = nil
+		}
+		if v := b.MetaSourceTimeCapture.Row(i); v.Set {
+			row["meta_source_time_capture"] = v.Value
+		} else {
+			row["meta_source_time_capture"] = nil
+		}
 		out[i] = row
 	}
 

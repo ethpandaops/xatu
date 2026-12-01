@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Individual PTC payload attestation messages from beacon API SSE (payload_attestation_message event, ~512 per slot).
 
+// Individual PTC payload attestation messages from beacon API SSE (payload_attestation_message event, ~512 per slot).
 message BeaconApiEthV1EventsPayloadAttestation {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -75,6 +75,26 @@ message BeaconApiEthV1EventsPayloadAttestation {
   string meta_consensus_implementation = 42;
   // Labels associated with the event
   map<string, string> meta_labels = 43;
+  // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
+  google.protobuf.Int64Value meta_source_date_time = 44;
+  // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
+  google.protobuf.Int64Value meta_source_corrected_date_time = 45;
+  // system_wall, external_unknown, derived or unknown, NULL for old producers
+  google.protobuf.StringValue meta_source_time_basis = 46;
+  // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
+  google.protobuf.StringValue meta_source_clock_id = 47;
+  // Originating process-lifetime identity, not an OS PID
+  google.protobuf.StringValue meta_source_process_id = 48;
+  // Operator-supplied origin host identity, NULL when unavailable
+  google.protobuf.StringValue meta_source_host_id = 49;
+  // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 50;
+  // Original capture hook, not later collector receipt
+  google.protobuf.StringValue meta_source_time_capture = 51;
+  // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200034;
+  // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200035;
 }
 
 // Request for listing beacon_api_eth_v1_events_payload_attestation records
@@ -150,6 +170,22 @@ message ListBeaconApiEthV1EventsPayloadAttestationRequest {
   StringFilter meta_consensus_implementation = 32;
   // Filter by meta_labels - Labels associated with the event (optional)
   MapStringStringFilter meta_labels = 33;
+  // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
+  NullableInt64Filter meta_source_date_time = 37;
+  // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
+  NullableInt64Filter meta_source_corrected_date_time = 38;
+  // Filter by meta_source_time_basis - system_wall, external_unknown, derived or unknown, NULL for old producers (optional)
+  NullableStringFilter meta_source_time_basis = 39;
+  // Filter by meta_source_clock_id - Originating clock domain, resolves through a time-valid deployment mapping, not collector inference (optional)
+  NullableStringFilter meta_source_clock_id = 40;
+  // Filter by meta_source_process_id - Originating process-lifetime identity, not an OS PID (optional)
+  NullableStringFilter meta_source_process_id = 41;
+  // Filter by meta_source_host_id - Operator-supplied origin host identity, NULL when unavailable (optional)
+  NullableStringFilter meta_source_host_id = 42;
+  // Filter by meta_source_time_precision_ns - Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown (optional)
+  NullableUInt64Filter meta_source_time_precision_ns = 43;
+  // Filter by meta_source_time_capture - Original capture hook, not later collector receipt (optional)
+  NullableStringFilter meta_source_time_capture = 44;
 
   // The maximum number of beacon_api_eth_v1_events_payload_attestation to return.
   // If unspecified, at most 100 items will be returned.
@@ -162,6 +198,12 @@ message ListBeaconApiEthV1EventsPayloadAttestationRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 36;
+
+  // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_date_time_unix_nano = 200034;
+
+  // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200035;
 }
 
 // Response for listing beacon_api_eth_v1_events_payload_attestation records
@@ -186,7 +228,7 @@ message GetBeaconApiEthV1EventsPayloadAttestationResponse {
 
 // Query beacon_api_eth_v1_events_payload_attestation data
 service BeaconApiEthV1EventsPayloadAttestationService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Individual PTC payload attestation messages from beacon API SSE (payload_attestation_message event, ~512 per slot).
   rpc List(ListBeaconApiEthV1EventsPayloadAttestationRequest) returns (ListBeaconApiEthV1EventsPayloadAttestationResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsPayloadAttestationRequest) returns (GetBeaconApiEthV1EventsPayloadAttestationResponse);

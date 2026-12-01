@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head events. Each row represents a `head` event from the Beacon API `/eth/v1/events?topics=head`, indicating the chain's canonical head has been updated. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.'
 
+// Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head events. Each row represents a `head` event from the Beacon API `/eth/v1/events?topics=head`, indicating the chain's canonical head has been updated. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.'
 message BeaconApiEthV1EventsHead {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -70,6 +70,26 @@ message BeaconApiEthV1EventsHead {
   string meta_consensus_version_patch = 40;
   // Ethereum consensus client implementation that generated the event
   string meta_consensus_implementation = 41;
+  // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
+  google.protobuf.Int64Value meta_source_date_time = 42;
+  // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
+  google.protobuf.Int64Value meta_source_corrected_date_time = 43;
+  // system_wall, external_unknown, derived or unknown, NULL for old producers
+  google.protobuf.StringValue meta_source_time_basis = 44;
+  // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
+  google.protobuf.StringValue meta_source_clock_id = 45;
+  // Originating process-lifetime identity, not an OS PID
+  google.protobuf.StringValue meta_source_process_id = 46;
+  // Operator-supplied origin host identity, NULL when unavailable
+  google.protobuf.StringValue meta_source_host_id = 47;
+  // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 48;
+  // Original capture hook, not later collector receipt
+  google.protobuf.StringValue meta_source_time_capture = 49;
+  // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200032;
+  // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200033;
 }
 
 // Request for listing beacon_api_eth_v1_events_head records
@@ -142,6 +162,22 @@ message ListBeaconApiEthV1EventsHeadRequest {
   StringFilter meta_consensus_version_patch = 30;
   // Filter by meta_consensus_implementation - Ethereum consensus client implementation that generated the event (optional)
   StringFilter meta_consensus_implementation = 31;
+  // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
+  NullableInt64Filter meta_source_date_time = 35;
+  // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
+  NullableInt64Filter meta_source_corrected_date_time = 36;
+  // Filter by meta_source_time_basis - system_wall, external_unknown, derived or unknown, NULL for old producers (optional)
+  NullableStringFilter meta_source_time_basis = 37;
+  // Filter by meta_source_clock_id - Originating clock domain, resolves through a time-valid deployment mapping, not collector inference (optional)
+  NullableStringFilter meta_source_clock_id = 38;
+  // Filter by meta_source_process_id - Originating process-lifetime identity, not an OS PID (optional)
+  NullableStringFilter meta_source_process_id = 39;
+  // Filter by meta_source_host_id - Operator-supplied origin host identity, NULL when unavailable (optional)
+  NullableStringFilter meta_source_host_id = 40;
+  // Filter by meta_source_time_precision_ns - Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown (optional)
+  NullableUInt64Filter meta_source_time_precision_ns = 41;
+  // Filter by meta_source_time_capture - Original capture hook, not later collector receipt (optional)
+  NullableStringFilter meta_source_time_capture = 42;
 
   // The maximum number of beacon_api_eth_v1_events_head to return.
   // If unspecified, at most 100 items will be returned.
@@ -154,6 +190,12 @@ message ListBeaconApiEthV1EventsHeadRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 34;
+
+  // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_date_time_unix_nano = 200032;
+
+  // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200033;
 }
 
 // Response for listing beacon_api_eth_v1_events_head records
@@ -178,7 +220,7 @@ message GetBeaconApiEthV1EventsHeadResponse {
 
 // Query beacon_api_eth_v1_events_head data
 service BeaconApiEthV1EventsHeadService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head events. Each row represents a `head` event from the Beacon API `/eth/v1/events?topics=head`, indicating the chain's canonical head has been updated. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.'
   rpc List(ListBeaconApiEthV1EventsHeadRequest) returns (ListBeaconApiEthV1EventsHeadResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsHeadRequest) returns (GetBeaconApiEthV1EventsHeadResponse);

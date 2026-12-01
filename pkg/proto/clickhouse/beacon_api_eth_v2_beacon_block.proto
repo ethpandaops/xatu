@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API /eth/v2/beacon/blocks/{block_id} data from each sentry client attached to a beacon node.
 
+// Contains beacon API /eth/v2/beacon/blocks/{block_id} data from each sentry client attached to a beacon node.
 message BeaconApiEthV2BeaconBlock {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -115,6 +115,26 @@ message BeaconApiEthV2BeaconBlock {
   string meta_consensus_version_patch = 63;
   // Ethereum consensus client implementation that generated the event
   string meta_consensus_implementation = 64;
+  // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
+  google.protobuf.Int64Value meta_source_date_time = 65;
+  // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
+  google.protobuf.Int64Value meta_source_corrected_date_time = 66;
+  // system_wall, external_unknown, derived or unknown, NULL for old producers
+  google.protobuf.StringValue meta_source_time_basis = 67;
+  // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
+  google.protobuf.StringValue meta_source_clock_id = 68;
+  // Originating process-lifetime identity, not an OS PID
+  google.protobuf.StringValue meta_source_process_id = 69;
+  // Operator-supplied origin host identity, NULL when unavailable
+  google.protobuf.StringValue meta_source_host_id = 70;
+  // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 71;
+  // Original capture hook, not later collector receipt
+  google.protobuf.StringValue meta_source_time_capture = 72;
+  // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200055;
+  // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200056;
 }
 
 // Request for listing beacon_api_eth_v2_beacon_block records
@@ -233,6 +253,22 @@ message ListBeaconApiEthV2BeaconBlockRequest {
   StringFilter meta_consensus_version_patch = 53;
   // Filter by meta_consensus_implementation - Ethereum consensus client implementation that generated the event (optional)
   StringFilter meta_consensus_implementation = 54;
+  // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
+  NullableInt64Filter meta_source_date_time = 58;
+  // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
+  NullableInt64Filter meta_source_corrected_date_time = 59;
+  // Filter by meta_source_time_basis - system_wall, external_unknown, derived or unknown, NULL for old producers (optional)
+  NullableStringFilter meta_source_time_basis = 60;
+  // Filter by meta_source_clock_id - Originating clock domain, resolves through a time-valid deployment mapping, not collector inference (optional)
+  NullableStringFilter meta_source_clock_id = 61;
+  // Filter by meta_source_process_id - Originating process-lifetime identity, not an OS PID (optional)
+  NullableStringFilter meta_source_process_id = 62;
+  // Filter by meta_source_host_id - Operator-supplied origin host identity, NULL when unavailable (optional)
+  NullableStringFilter meta_source_host_id = 63;
+  // Filter by meta_source_time_precision_ns - Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown (optional)
+  NullableUInt64Filter meta_source_time_precision_ns = 64;
+  // Filter by meta_source_time_capture - Original capture hook, not later collector receipt (optional)
+  NullableStringFilter meta_source_time_capture = 65;
 
   // The maximum number of beacon_api_eth_v2_beacon_block to return.
   // If unspecified, at most 100 items will be returned.
@@ -245,6 +281,12 @@ message ListBeaconApiEthV2BeaconBlockRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 57;
+
+  // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_date_time_unix_nano = 200055;
+
+  // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200056;
 }
 
 // Response for listing beacon_api_eth_v2_beacon_block records
@@ -269,7 +311,7 @@ message GetBeaconApiEthV2BeaconBlockResponse {
 
 // Query beacon_api_eth_v2_beacon_block data
 service BeaconApiEthV2BeaconBlockService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API /eth/v2/beacon/blocks/{block_id} data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV2BeaconBlockRequest) returns (ListBeaconApiEthV2BeaconBlockResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV2BeaconBlockRequest) returns (GetBeaconApiEthV2BeaconBlockResponse);

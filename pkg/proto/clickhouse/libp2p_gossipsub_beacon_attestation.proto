@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Table for libp2p gossipsub beacon attestation data.
 
+// Table for libp2p gossipsub beacon attestation data.
 message Libp2pGossipsubBeaconAttestation {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -95,6 +95,26 @@ message Libp2pGossipsubBeaconAttestation {
   google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 52;
   // Name of the network associated with the client
   string meta_network_name = 53;
+  // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
+  google.protobuf.Int64Value meta_source_date_time = 54;
+  // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
+  google.protobuf.Int64Value meta_source_corrected_date_time = 55;
+  // system_wall, external_unknown, derived or unknown, NULL for old producers
+  google.protobuf.StringValue meta_source_time_basis = 56;
+  // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
+  google.protobuf.StringValue meta_source_clock_id = 57;
+  // Originating process-lifetime identity, not an OS PID
+  google.protobuf.StringValue meta_source_process_id = 58;
+  // Operator-supplied origin host identity, NULL when unavailable
+  google.protobuf.StringValue meta_source_host_id = 59;
+  // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 60;
+  // Original capture hook, not later collector receipt
+  google.protobuf.StringValue meta_source_time_capture = 61;
+  // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200044;
+  // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200045;
 }
 
 // Request for listing libp2p_gossipsub_beacon_attestation records
@@ -190,6 +210,22 @@ message ListLibp2pGossipsubBeaconAttestationRequest {
   NullableUInt32Filter meta_client_geo_autonomous_system_number = 42;
   // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
   NullableStringFilter meta_client_geo_autonomous_system_organization = 43;
+  // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
+  NullableInt64Filter meta_source_date_time = 47;
+  // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
+  NullableInt64Filter meta_source_corrected_date_time = 48;
+  // Filter by meta_source_time_basis - system_wall, external_unknown, derived or unknown, NULL for old producers (optional)
+  NullableStringFilter meta_source_time_basis = 49;
+  // Filter by meta_source_clock_id - Originating clock domain, resolves through a time-valid deployment mapping, not collector inference (optional)
+  NullableStringFilter meta_source_clock_id = 50;
+  // Filter by meta_source_process_id - Originating process-lifetime identity, not an OS PID (optional)
+  NullableStringFilter meta_source_process_id = 51;
+  // Filter by meta_source_host_id - Operator-supplied origin host identity, NULL when unavailable (optional)
+  NullableStringFilter meta_source_host_id = 52;
+  // Filter by meta_source_time_precision_ns - Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown (optional)
+  NullableUInt64Filter meta_source_time_precision_ns = 53;
+  // Filter by meta_source_time_capture - Original capture hook, not later collector receipt (optional)
+  NullableStringFilter meta_source_time_capture = 54;
 
   // The maximum number of libp2p_gossipsub_beacon_attestation to return.
   // If unspecified, at most 100 items will be returned.
@@ -202,6 +238,12 @@ message ListLibp2pGossipsubBeaconAttestationRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 46;
+
+  // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_date_time_unix_nano = 200044;
+
+  // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200045;
 }
 
 // Response for listing libp2p_gossipsub_beacon_attestation records
@@ -226,7 +268,7 @@ message GetLibp2pGossipsubBeaconAttestationResponse {
 
 // Query libp2p_gossipsub_beacon_attestation data
 service Libp2pGossipsubBeaconAttestationService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Table for libp2p gossipsub beacon attestation data.
   rpc List(ListLibp2pGossipsubBeaconAttestationRequest) returns (ListLibp2pGossipsubBeaconAttestationResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubBeaconAttestationRequest) returns (GetLibp2pGossipsubBeaconAttestationResponse);

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains gossipsub partial messages extension RPC parts on data column topics, one row per observation in either direction
 
+// Contains gossipsub partial messages extension RPC parts on data column topics, one row per observation in either direction
 message Libp2pGossipsubPartialDataColumn {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -111,6 +111,26 @@ message Libp2pGossipsubPartialDataColumn {
   google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 60;
   // Name of the network associated with the client
   string meta_network_name = 61;
+  // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
+  google.protobuf.Int64Value meta_source_date_time = 62;
+  // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
+  google.protobuf.Int64Value meta_source_corrected_date_time = 63;
+  // system_wall, external_unknown, derived or unknown, NULL for old producers
+  google.protobuf.StringValue meta_source_time_basis = 64;
+  // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
+  google.protobuf.StringValue meta_source_clock_id = 65;
+  // Originating process-lifetime identity, not an OS PID
+  google.protobuf.StringValue meta_source_process_id = 66;
+  // Operator-supplied origin host identity, NULL when unavailable
+  google.protobuf.StringValue meta_source_host_id = 67;
+  // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 68;
+  // Original capture hook, not later collector receipt
+  google.protobuf.StringValue meta_source_time_capture = 69;
+  // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200052;
+  // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200053;
 }
 
 // Request for listing libp2p_gossipsub_partial_data_column records
@@ -223,6 +243,22 @@ message ListLibp2pGossipsubPartialDataColumnRequest {
   NullableUInt32Filter meta_client_geo_autonomous_system_number = 50;
   // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
   NullableStringFilter meta_client_geo_autonomous_system_organization = 51;
+  // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
+  NullableInt64Filter meta_source_date_time = 55;
+  // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
+  NullableInt64Filter meta_source_corrected_date_time = 56;
+  // Filter by meta_source_time_basis - system_wall, external_unknown, derived or unknown, NULL for old producers (optional)
+  NullableStringFilter meta_source_time_basis = 57;
+  // Filter by meta_source_clock_id - Originating clock domain, resolves through a time-valid deployment mapping, not collector inference (optional)
+  NullableStringFilter meta_source_clock_id = 58;
+  // Filter by meta_source_process_id - Originating process-lifetime identity, not an OS PID (optional)
+  NullableStringFilter meta_source_process_id = 59;
+  // Filter by meta_source_host_id - Operator-supplied origin host identity, NULL when unavailable (optional)
+  NullableStringFilter meta_source_host_id = 60;
+  // Filter by meta_source_time_precision_ns - Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown (optional)
+  NullableUInt64Filter meta_source_time_precision_ns = 61;
+  // Filter by meta_source_time_capture - Original capture hook, not later collector receipt (optional)
+  NullableStringFilter meta_source_time_capture = 62;
 
   // The maximum number of libp2p_gossipsub_partial_data_column to return.
   // If unspecified, at most 100 items will be returned.
@@ -235,6 +271,12 @@ message ListLibp2pGossipsubPartialDataColumnRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 54;
+
+  // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_date_time_unix_nano = 200052;
+
+  // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200053;
 }
 
 // Response for listing libp2p_gossipsub_partial_data_column records
@@ -259,7 +301,7 @@ message GetLibp2pGossipsubPartialDataColumnResponse {
 
 // Query libp2p_gossipsub_partial_data_column data
 service Libp2pGossipsubPartialDataColumnService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains gossipsub partial messages extension RPC parts on data column topics, one row per observation in either direction
   rpc List(ListLibp2pGossipsubPartialDataColumnRequest) returns (ListLibp2pGossipsubPartialDataColumnResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubPartialDataColumnRequest) returns (GetLibp2pGossipsubPartialDataColumnResponse);

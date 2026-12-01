@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Fork-choice payload status transitions (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
 
+// Fork-choice payload status transitions (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
 message BeaconSyntheticPayloadStatusResolved {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -89,6 +89,26 @@ message BeaconSyntheticPayloadStatusResolved {
   string meta_consensus_implementation = 49;
   // Labels associated with the event
   map<string, string> meta_labels = 50;
+  // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
+  google.protobuf.Int64Value meta_source_date_time = 51;
+  // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
+  google.protobuf.Int64Value meta_source_corrected_date_time = 52;
+  // system_wall, external_unknown, derived or unknown, NULL for old producers
+  google.protobuf.StringValue meta_source_time_basis = 53;
+  // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
+  google.protobuf.StringValue meta_source_clock_id = 54;
+  // Originating process-lifetime identity, not an OS PID
+  google.protobuf.StringValue meta_source_process_id = 55;
+  // Operator-supplied origin host identity, NULL when unavailable
+  google.protobuf.StringValue meta_source_host_id = 56;
+  // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 57;
+  // Original capture hook, not later collector receipt
+  google.protobuf.StringValue meta_source_time_capture = 58;
+  // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200041;
+  // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200042;
 }
 
 // Request for listing beacon_synthetic_payload_status_resolved records
@@ -178,6 +198,22 @@ message ListBeaconSyntheticPayloadStatusResolvedRequest {
   StringFilter meta_consensus_implementation = 39;
   // Filter by meta_labels - Labels associated with the event (optional)
   MapStringStringFilter meta_labels = 40;
+  // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
+  NullableInt64Filter meta_source_date_time = 44;
+  // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
+  NullableInt64Filter meta_source_corrected_date_time = 45;
+  // Filter by meta_source_time_basis - system_wall, external_unknown, derived or unknown, NULL for old producers (optional)
+  NullableStringFilter meta_source_time_basis = 46;
+  // Filter by meta_source_clock_id - Originating clock domain, resolves through a time-valid deployment mapping, not collector inference (optional)
+  NullableStringFilter meta_source_clock_id = 47;
+  // Filter by meta_source_process_id - Originating process-lifetime identity, not an OS PID (optional)
+  NullableStringFilter meta_source_process_id = 48;
+  // Filter by meta_source_host_id - Operator-supplied origin host identity, NULL when unavailable (optional)
+  NullableStringFilter meta_source_host_id = 49;
+  // Filter by meta_source_time_precision_ns - Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown (optional)
+  NullableUInt64Filter meta_source_time_precision_ns = 50;
+  // Filter by meta_source_time_capture - Original capture hook, not later collector receipt (optional)
+  NullableStringFilter meta_source_time_capture = 51;
 
   // The maximum number of beacon_synthetic_payload_status_resolved to return.
   // If unspecified, at most 100 items will be returned.
@@ -190,6 +226,12 @@ message ListBeaconSyntheticPayloadStatusResolvedRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 43;
+
+  // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_date_time_unix_nano = 200041;
+
+  // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200042;
 }
 
 // Response for listing beacon_synthetic_payload_status_resolved records
@@ -214,7 +256,7 @@ message GetBeaconSyntheticPayloadStatusResolvedResponse {
 
 // Query beacon_synthetic_payload_status_resolved data
 service BeaconSyntheticPayloadStatusResolvedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Fork-choice payload status transitions (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
   rpc List(ListBeaconSyntheticPayloadStatusResolvedRequest) returns (ListBeaconSyntheticPayloadStatusResolvedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconSyntheticPayloadStatusResolvedRequest) returns (GetBeaconSyntheticPayloadStatusResolvedResponse);

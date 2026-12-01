@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the IDONTWANT control messages from the peer.
 
+// Contains the details of the IDONTWANT control messages from the peer.
 message Libp2pRpcMetaControlIdontwant {
   // Unique identifier for each IDONTWANT control record
   int64 unique_key = 11;
@@ -53,6 +53,26 @@ message Libp2pRpcMetaControlIdontwant {
   google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 31;
   // Ethereum network name
   string meta_network_name = 32;
+  // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
+  google.protobuf.Int64Value meta_source_date_time = 33;
+  // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
+  google.protobuf.Int64Value meta_source_corrected_date_time = 34;
+  // system_wall, external_unknown, derived or unknown, NULL for old producers
+  google.protobuf.StringValue meta_source_time_basis = 35;
+  // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
+  google.protobuf.StringValue meta_source_clock_id = 36;
+  // Originating process-lifetime identity, not an OS PID
+  google.protobuf.StringValue meta_source_process_id = 37;
+  // Operator-supplied origin host identity, NULL when unavailable
+  google.protobuf.StringValue meta_source_host_id = 38;
+  // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 39;
+  // Original capture hook, not later collector receipt
+  google.protobuf.StringValue meta_source_time_capture = 40;
+  // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200023;
+  // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200024;
 }
 
 // Request for listing libp2p_rpc_meta_control_idontwant records
@@ -109,6 +129,22 @@ message ListLibp2pRpcMetaControlIdontwantRequest {
   NullableUInt32Filter meta_client_geo_autonomous_system_number = 21;
   // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
   NullableStringFilter meta_client_geo_autonomous_system_organization = 22;
+  // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
+  NullableInt64Filter meta_source_date_time = 26;
+  // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
+  NullableInt64Filter meta_source_corrected_date_time = 27;
+  // Filter by meta_source_time_basis - system_wall, external_unknown, derived or unknown, NULL for old producers (optional)
+  NullableStringFilter meta_source_time_basis = 28;
+  // Filter by meta_source_clock_id - Originating clock domain, resolves through a time-valid deployment mapping, not collector inference (optional)
+  NullableStringFilter meta_source_clock_id = 29;
+  // Filter by meta_source_process_id - Originating process-lifetime identity, not an OS PID (optional)
+  NullableStringFilter meta_source_process_id = 30;
+  // Filter by meta_source_host_id - Operator-supplied origin host identity, NULL when unavailable (optional)
+  NullableStringFilter meta_source_host_id = 31;
+  // Filter by meta_source_time_precision_ns - Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown (optional)
+  NullableUInt64Filter meta_source_time_precision_ns = 32;
+  // Filter by meta_source_time_capture - Original capture hook, not later collector receipt (optional)
+  NullableStringFilter meta_source_time_capture = 33;
 
   // The maximum number of libp2p_rpc_meta_control_idontwant to return.
   // If unspecified, at most 100 items will be returned.
@@ -121,6 +157,12 @@ message ListLibp2pRpcMetaControlIdontwantRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 25;
+
+  // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_date_time_unix_nano = 200023;
+
+  // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200024;
 }
 
 // Response for listing libp2p_rpc_meta_control_idontwant records
@@ -145,7 +187,7 @@ message GetLibp2pRpcMetaControlIdontwantResponse {
 
 // Query libp2p_rpc_meta_control_idontwant data
 service Libp2pRpcMetaControlIdontwantService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the IDONTWANT control messages from the peer.
   rpc List(ListLibp2pRpcMetaControlIdontwantRequest) returns (ListLibp2pRpcMetaControlIdontwantResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaControlIdontwantRequest) returns (GetLibp2pRpcMetaControlIdontwantResponse);

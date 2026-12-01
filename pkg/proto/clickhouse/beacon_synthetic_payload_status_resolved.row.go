@@ -56,6 +56,16 @@ type BeaconSyntheticPayloadStatusResolvedRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaLabels map[string]string `ch:"meta_labels" json:"meta_labels"`
+	MetaSourceDateTime *int64 `ch:"meta_source_date_time" json:"meta_source_date_time"`
+	MetaSourceDateTimeUnixNano *int64 `ch:"meta_source_date_time_unix_nano" json:"meta_source_date_time_unix_nano"`
+	MetaSourceCorrectedDateTime *int64 `ch:"meta_source_corrected_date_time" json:"meta_source_corrected_date_time"`
+	MetaSourceCorrectedDateTimeUnixNano *int64 `ch:"meta_source_corrected_date_time_unix_nano" json:"meta_source_corrected_date_time_unix_nano"`
+	MetaSourceTimeBasis *string `ch:"meta_source_time_basis" json:"meta_source_time_basis"`
+	MetaSourceClockId *string `ch:"meta_source_clock_id" json:"meta_source_clock_id"`
+	MetaSourceProcessId *string `ch:"meta_source_process_id" json:"meta_source_process_id"`
+	MetaSourceHostId *string `ch:"meta_source_host_id" json:"meta_source_host_id"`
+	MetaSourceTimePrecisionNs *uint64 `ch:"meta_source_time_precision_ns" json:"meta_source_time_precision_ns"`
+	MetaSourceTimeCapture *string `ch:"meta_source_time_capture" json:"meta_source_time_capture"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -129,5 +139,31 @@ func (r *BeaconSyntheticPayloadStatusResolvedRow) ToProto() *BeaconSyntheticPayl
 	p.MetaConsensusVersionPatch = r.MetaConsensusVersionPatch
 	p.MetaConsensusImplementation = r.MetaConsensusImplementation
 	p.MetaLabels = r.MetaLabels
+	if r.MetaSourceDateTime != nil {
+		p.MetaSourceDateTime = wrapperspb.Int64(*r.MetaSourceDateTime)
+	}
+	if r.MetaSourceDateTimeUnixNano != nil { p.MetaSourceDateTimeUnixNano = wrapperspb.Int64(*r.MetaSourceDateTimeUnixNano) }
+	if r.MetaSourceCorrectedDateTime != nil {
+		p.MetaSourceCorrectedDateTime = wrapperspb.Int64(*r.MetaSourceCorrectedDateTime)
+	}
+	if r.MetaSourceCorrectedDateTimeUnixNano != nil { p.MetaSourceCorrectedDateTimeUnixNano = wrapperspb.Int64(*r.MetaSourceCorrectedDateTimeUnixNano) }
+	if r.MetaSourceTimeBasis != nil {
+		p.MetaSourceTimeBasis = wrapperspb.String(*r.MetaSourceTimeBasis)
+	}
+	if r.MetaSourceClockId != nil {
+		p.MetaSourceClockId = wrapperspb.String(*r.MetaSourceClockId)
+	}
+	if r.MetaSourceProcessId != nil {
+		p.MetaSourceProcessId = wrapperspb.String(*r.MetaSourceProcessId)
+	}
+	if r.MetaSourceHostId != nil {
+		p.MetaSourceHostId = wrapperspb.String(*r.MetaSourceHostId)
+	}
+	if r.MetaSourceTimePrecisionNs != nil {
+		p.MetaSourceTimePrecisionNs = wrapperspb.UInt64(*r.MetaSourceTimePrecisionNs)
+	}
+	if r.MetaSourceTimeCapture != nil {
+		p.MetaSourceTimeCapture = wrapperspb.String(*r.MetaSourceTimeCapture)
+	}
 	return p
 }

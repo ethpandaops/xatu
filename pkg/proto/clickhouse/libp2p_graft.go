@@ -618,6 +618,374 @@ func BuildListLibp2PGraftQuery(req *ListLibp2PGraftRequest, options ...QueryOpti
 		}
 	}
 
+	// Add filter for column: meta_source_date_time
+	if req.MetaSourceDateTime != nil {
+		switch filter := req.MetaSourceDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_source_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_source_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_source_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_source_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_source_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_source_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_source_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_source_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_source_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("meta_source_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("meta_source_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: meta_source_corrected_date_time
+	if req.MetaSourceCorrectedDateTime != nil {
+		switch filter := req.MetaSourceCorrectedDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_source_corrected_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_source_corrected_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_source_corrected_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_source_corrected_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_source_corrected_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_source_corrected_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_source_corrected_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_source_corrected_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_source_corrected_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("meta_source_corrected_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("meta_source_corrected_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: meta_source_time_basis
+	if req.MetaSourceTimeBasis != nil {
+		switch filter := req.MetaSourceTimeBasis.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("meta_source_time_basis", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("meta_source_time_basis", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("meta_source_time_basis", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("meta_source_time_basis", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("meta_source_time_basis", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("meta_source_time_basis", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("meta_source_time_basis", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_source_time_basis", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_source_time_basis", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("meta_source_time_basis")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_source_time_basis")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: meta_source_clock_id
+	if req.MetaSourceClockId != nil {
+		switch filter := req.MetaSourceClockId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("meta_source_clock_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("meta_source_clock_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("meta_source_clock_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("meta_source_clock_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("meta_source_clock_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("meta_source_clock_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("meta_source_clock_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_source_clock_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_source_clock_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("meta_source_clock_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_source_clock_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: meta_source_process_id
+	if req.MetaSourceProcessId != nil {
+		switch filter := req.MetaSourceProcessId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("meta_source_process_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("meta_source_process_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("meta_source_process_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("meta_source_process_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("meta_source_process_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("meta_source_process_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("meta_source_process_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_source_process_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_source_process_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("meta_source_process_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_source_process_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: meta_source_host_id
+	if req.MetaSourceHostId != nil {
+		switch filter := req.MetaSourceHostId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("meta_source_host_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("meta_source_host_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("meta_source_host_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("meta_source_host_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("meta_source_host_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("meta_source_host_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("meta_source_host_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_source_host_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_source_host_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("meta_source_host_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_source_host_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: meta_source_time_precision_ns
+	if req.MetaSourceTimePrecisionNs != nil {
+		switch filter := req.MetaSourceTimePrecisionNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("meta_source_time_precision_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("meta_source_time_precision_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("meta_source_time_precision_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("meta_source_time_precision_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("meta_source_time_precision_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("meta_source_time_precision_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("meta_source_time_precision_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_source_time_precision_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_source_time_precision_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_source_time_precision_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_source_time_precision_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: meta_source_time_capture
+	if req.MetaSourceTimeCapture != nil {
+		switch filter := req.MetaSourceTimeCapture.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("meta_source_time_capture", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("meta_source_time_capture", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("meta_source_time_capture", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("meta_source_time_capture", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("meta_source_time_capture", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("meta_source_time_capture", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("meta_source_time_capture", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_source_time_capture", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_source_time_capture", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("meta_source_time_capture")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_source_time_capture")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	if req.MetaSourceDateTimeUnixNano != nil {
+		if req.MetaSourceDateTime != nil { return SQLQuery{}, fmt.Errorf("use either meta_source_date_time or meta_source_date_time_unix_nano, not both") }
+		switch filter := req.MetaSourceDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_source_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_source_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_source_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_source_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_source_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_source_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("meta_source_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("meta_source_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("meta_source_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.meta_source_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.meta_source_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.MetaSourceCorrectedDateTimeUnixNano != nil {
+		if req.MetaSourceCorrectedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either meta_source_corrected_date_time or meta_source_corrected_date_time_unix_nano, not both") }
+		switch filter := req.MetaSourceCorrectedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_source_corrected_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_source_corrected_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_source_corrected_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_source_corrected_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_source_corrected_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_source_corrected_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("meta_source_corrected_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("meta_source_corrected_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("meta_source_corrected_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.meta_source_corrected_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.meta_source_corrected_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -643,11 +1011,13 @@ func BuildListLibp2PGraftQuery(req *ListLibp2PGraftRequest, options ...QueryOpti
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "peer_id_unique_key", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+		validFields := []string{"updated_date_time", "event_date_time", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "peer_id_unique_key", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_source_date_time", "meta_source_corrected_date_time", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
+		for i := range orderFields { if orderFields[i].Field == "meta_source_date_time" { orderFields[i].Field = "_t.meta_source_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "meta_source_corrected_date_time" { orderFields[i].Field = "_t.meta_source_corrected_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
@@ -655,7 +1025,7 @@ func BuildListLibp2PGraftQuery(req *ListLibp2PGraftRequest, options ...QueryOpti
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "peer_id_unique_key", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "peer_id_unique_key", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "toUnixTimestamp64Micro(`meta_source_date_time`) AS `meta_source_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_date_time`) AS `meta_source_date_time_unix_nano`", "toUnixTimestamp64Micro(`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time_unix_nano`", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
 
 	return BuildParameterizedQuery("libp2p_graft", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -675,7 +1045,7 @@ func BuildGetLibp2PGraftQuery(req *GetLibp2PGraftRequest, options ...QueryOption
 	orderByClause := " ORDER BY meta_network_name, event_date_time, meta_client_name, peer_id_unique_key, topic_fork_digest_value, topic_name"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "peer_id_unique_key", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "peer_id_unique_key", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "toUnixTimestamp64Micro(`meta_source_date_time`) AS `meta_source_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_date_time`) AS `meta_source_date_time_unix_nano`", "toUnixTimestamp64Micro(`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time_unix_nano`", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
 
 	// Return single record
 	return BuildParameterizedQuery("libp2p_graft", columns, qb, orderByClause, 1, 0, options...)

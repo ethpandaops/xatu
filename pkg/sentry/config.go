@@ -40,6 +40,10 @@ type Config struct {
 	// Labels configures the sentry with labels
 	Labels map[string]string `yaml:"labels"`
 
+	// SourceHostID is an optional operator host identity for source-clock mapping.
+	// It must identify the sentry host, not the remote beacon node or container.
+	SourceHostID string `yaml:"sourceHostId"`
+
 	// NTP Server to use for clock drift correction
 	NTPServer string `yaml:"ntpServer" default:"time.google.com"`
 

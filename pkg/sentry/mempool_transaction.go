@@ -104,7 +104,7 @@ func (s *Sentry) processMempoolTransaction(ctx context.Context, signer types.Sig
 	event := execEvent.NewMempoolTransaction(
 		s.log,
 		tx,
-		record.FirstSeen.Add(s.clockDrift),
+		record.FirstSeen.Add(s.currentClockDrift()),
 		s.duplicateCache.MempoolTransaction,
 		meta,
 		signer,
@@ -144,7 +144,7 @@ func (s *Sentry) processRemovedMempoolTransactions(ctx context.Context, removed 
 			return
 		}
 
-		if err := s.handleNewDecoratedEvent(ctx, newMempoolTransactionRemovedEvent(tx, meta, s.clockDrift)); err != nil {
+		if err := s.handleNewDecoratedEvent(ctx, newMempoolTransactionRemovedEvent(tx, meta, s.currentClockDrift())); err != nil {
 			s.log.WithError(err).WithField("tx_hash", tx.Hash).WithContext(ctx).Error("Failed to handle decorated event")
 
 			continue

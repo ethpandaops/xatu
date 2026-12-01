@@ -70,6 +70,8 @@ const (
 
 	protoIPv4 = "proto.IPv4"
 	protoIPv6 = "proto.IPv6"
+
+	colDateTime64 = "proto.ColDateTime64"
 )
 
 func main() {
@@ -570,25 +572,21 @@ func resolveProtoGen(chType string) protoGen {
 		}
 	case chTypeDateTime64:
 		precision := parseDateTime64Precision(chType)
-		initExpr := fmt.Sprintf("func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(%d)); return c }()", precision)
+		snapshotFmt := "%s.UnixMilli()"
 
 		switch precision {
 		case 6:
-			return protoGen{
-				fieldType:   "proto.ColDateTime64",
-				zeroVal:     "time.Time{}",
-				inputRef:    "ref",
-				snapshotFmt: "%s.UnixMicro()",
-				initExpr:    initExpr,
-			}
-		default: // 3 is the most common
-			return protoGen{
-				fieldType:   "proto.ColDateTime64",
-				zeroVal:     "time.Time{}",
-				inputRef:    "ref",
-				snapshotFmt: "%s.UnixMilli()",
-				initExpr:    initExpr,
-			}
+			snapshotFmt = "%s.UnixMicro()"
+		case 9:
+			snapshotFmt = "%s.UnixNano()"
+		}
+
+		return protoGen{
+			fieldType:   colDateTime64,
+			zeroVal:     "time.Time{}",
+			inputRef:    "ref",
+			snapshotFmt: snapshotFmt,
+			initExpr:    fmt.Sprintf("func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(%d)); return c }()", precision),
 		}
 
 	case chTypeUUID:
@@ -675,6 +673,11 @@ func resolveNullableProtoGen(inner string) protoGen {
 	base := resolveProtoGen(inner)
 	nullableGoType := base.protoGoType()
 
+	initExpr := "new(" + base.fieldType + ").Nullable()"
+	if strings.HasPrefix(inner, chTypeDateTime64+"(") {
+		initExpr = fmt.Sprintf("new(proto.ColDateTime64).WithPrecision(proto.Precision(%d)).Nullable()", parseDateTime64Precision(inner))
+	}
+
 	// Nullable struct field references the Go type directly (e.g. *proto.ColNullable[time.Time]),
 	// so we need the time import when the inner type resolves to time.Time.
 	needsTime := base.needsTime || nullableGoType == "time.Time"
@@ -682,7 +685,7 @@ func resolveNullableProtoGen(inner string) protoGen {
 	return protoGen{
 		fieldType: "*proto.ColNullable[" + nullableGoType + "]",
 		isPtr:     true,
-		initExpr:  "new(" + base.fieldType + ").Nullable()",
+		initExpr:  initExpr,
 		zeroVal:   "proto.Nullable[" + nullableGoType + "]{}",
 		inputRef:  "ptr",
 		needsTime: needsTime,
@@ -716,6 +719,20 @@ func resolveArrayProtoGen(inner string) protoGen {
 			zeroVal:     "nil",
 			inputRef:    "ptr",
 			snapshotFmt: "route.ByteSlicesToStrings(%s)",
+		}
+	}
+
+	if nullableInner, ok := unwrapTypeOK(inner, chTypeNullable); ok {
+		base := resolveProtoGen(nullableInner)
+		goElemType := "proto.Nullable[" + base.protoGoType() + "]"
+
+		return protoGen{
+			fieldType:   "*proto.ColArr[" + goElemType + "]",
+			isPtr:       true,
+			initExpr:    "proto.NewArray[" + goElemType + "](new(" + base.fieldType + ").Nullable())",
+			zeroVal:     "nil",
+			inputRef:    "ptr",
+			snapshotFmt: "route.NullableSliceToAny(%s)",
 		}
 	}
 
@@ -765,7 +782,7 @@ func (p *protoGen) protoGoType() string {
 		return "float64"
 	case "proto.ColStr":
 		return goTypeString
-	case "proto.ColDateTime", "proto.ColDateTime64":
+	case "proto.ColDateTime", colDateTime64:
 		return "time.Time"
 	case "proto.ColIPv4":
 		return protoIPv4

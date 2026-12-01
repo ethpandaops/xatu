@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the RPC subscriptions from the peer.
 
+// Contains the details of the RPC subscriptions from the peer.
 message Libp2pRpcMetaSubscription {
   // Unique identifier for each RPC subscription record
   int64 unique_key = 11;
@@ -162,7 +162,7 @@ message GetLibp2pRpcMetaSubscriptionResponse {
 
 // Query libp2p_rpc_meta_subscription data
 service Libp2pRpcMetaSubscriptionService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the RPC subscriptions from the peer.
   rpc List(ListLibp2pRpcMetaSubscriptionRequest) returns (ListLibp2pRpcMetaSubscriptionResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaSubscriptionRequest) returns (GetLibp2pRpcMetaSubscriptionResponse);

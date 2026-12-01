@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains a per-block summary of the EIP-7928 block access list from a beacon block (1 row per block).
 type CanonicalBeaconBlockAccessListSummary struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

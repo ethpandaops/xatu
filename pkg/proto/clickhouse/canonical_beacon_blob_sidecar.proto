@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a blob sidecar from a beacon block.
 
+// Contains a blob sidecar from a beacon block.
 message CanonicalBeaconBlobSidecar {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -113,7 +113,7 @@ message GetCanonicalBeaconBlobSidecarResponse {
 
 // Query canonical_beacon_blob_sidecar data
 service CanonicalBeaconBlobSidecarService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a blob sidecar from a beacon block.
   rpc List(ListCanonicalBeaconBlobSidecarRequest) returns (ListCanonicalBeaconBlobSidecarResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlobSidecarRequest) returns (GetCanonicalBeaconBlobSidecarResponse);

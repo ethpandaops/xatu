@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Fork-choice payload status transitions (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
 type BeaconSyntheticPayloadStatusResolved struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the metadata handling events for libp2p peers.
 
+// Contains the metadata handling events for libp2p peers.
 message Libp2pHandleMetadata {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -157,7 +157,7 @@ message GetLibp2pHandleMetadataResponse {
 
 // Query libp2p_handle_metadata data
 service Libp2pHandleMetadataService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the metadata handling events for libp2p peers.
   rpc List(ListLibp2pHandleMetadataRequest) returns (ListLibp2pHandleMetadataResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pHandleMetadataRequest) returns (GetLibp2pHandleMetadataResponse);

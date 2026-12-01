@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the REJECT_MESSAGE events from the libp2p client.
 type Libp2PRejectMessage struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

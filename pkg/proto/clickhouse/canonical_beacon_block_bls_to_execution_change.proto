@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains bls to execution change from a beacon block.
 
+// Contains bls to execution change from a beacon block.
 message CanonicalBeaconBlockBlsToExecutionChange {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -102,7 +102,7 @@ message GetCanonicalBeaconBlockBlsToExecutionChangeResponse {
 
 // Query canonical_beacon_block_bls_to_execution_change data
 service CanonicalBeaconBlockBlsToExecutionChangeService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains bls to execution change from a beacon block.
   rpc List(ListCanonicalBeaconBlockBlsToExecutionChangeRequest) returns (ListCanonicalBeaconBlockBlsToExecutionChangeResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockBlsToExecutionChangeRequest) returns (GetCanonicalBeaconBlockBlsToExecutionChangeResponse);

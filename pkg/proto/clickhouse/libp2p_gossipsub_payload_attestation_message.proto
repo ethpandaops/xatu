@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Individual PTC payload attestation messages from libp2p gossip (~512 per slot).
 
+// Individual PTC payload attestation messages from libp2p gossip (~512 per slot).
 message Libp2pGossipsubPayloadAttestationMessage {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -206,7 +206,7 @@ message GetLibp2pGossipsubPayloadAttestationMessageResponse {
 
 // Query libp2p_gossipsub_payload_attestation_message data
 service Libp2pGossipsubPayloadAttestationMessageService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Individual PTC payload attestation messages from libp2p gossip (~512 per slot).
   rpc List(ListLibp2pGossipsubPayloadAttestationMessageRequest) returns (ListLibp2pGossipsubPayloadAttestationMessageResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubPayloadAttestationMessageRequest) returns (GetLibp2pGossipsubPayloadAttestationMessageResponse);

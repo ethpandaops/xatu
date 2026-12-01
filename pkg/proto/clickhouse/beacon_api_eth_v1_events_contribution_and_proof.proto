@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API eventstream "contribution and proof" data from each sentry client attached to a beacon node.
 
+// Contains beacon API eventstream "contribution and proof" data from each sentry client attached to a beacon node.
 message BeaconApiEthV1EventsContributionAndProof {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -186,7 +186,7 @@ message GetBeaconApiEthV1EventsContributionAndProofResponse {
 
 // Query beacon_api_eth_v1_events_contribution_and_proof data
 service BeaconApiEthV1EventsContributionAndProofService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API eventstream "contribution and proof" data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV1EventsContributionAndProofRequest) returns (ListBeaconApiEthV1EventsContributionAndProofResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsContributionAndProofRequest) returns (GetBeaconApiEthV1EventsContributionAndProofResponse);

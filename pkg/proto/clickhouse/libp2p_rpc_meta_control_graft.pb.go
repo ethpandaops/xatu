@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the "Graft" control messages from the peer.
 type Libp2PRpcMetaControlGraft struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

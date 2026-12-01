@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the RPC messages received by the peer.
 type Libp2PRecvRpc struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

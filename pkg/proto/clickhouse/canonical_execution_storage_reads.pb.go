@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution storage reads data.
 type CanonicalExecutionStorageReads struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

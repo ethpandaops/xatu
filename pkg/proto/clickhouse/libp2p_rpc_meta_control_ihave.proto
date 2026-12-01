@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the "I have" control messages from the peer.
 
+// Contains the details of the "I have" control messages from the peer.
 message Libp2pRpcMetaControlIhave {
   // Unique identifier for each "I have" control record
   int64 unique_key = 11;
@@ -159,7 +159,7 @@ message GetLibp2pRpcMetaControlIhaveResponse {
 
 // Query libp2p_rpc_meta_control_ihave data
 service Libp2pRpcMetaControlIhaveService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the "I have" control messages from the peer.
   rpc List(ListLibp2pRpcMetaControlIhaveRequest) returns (ListLibp2pRpcMetaControlIhaveResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaControlIhaveRequest) returns (GetLibp2pRpcMetaControlIhaveResponse);

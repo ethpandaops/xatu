@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Aggregated PTC payload attestations from canonical beacon blocks (max 4 per block).
 
+// Aggregated PTC payload attestations from canonical beacon blocks (max 4 per block).
 message CanonicalBeaconBlockPayloadAttestation {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -193,7 +193,7 @@ message GetCanonicalBeaconBlockPayloadAttestationResponse {
 
 // Query canonical_beacon_block_payload_attestation data
 service CanonicalBeaconBlockPayloadAttestationService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Aggregated PTC payload attestations from canonical beacon blocks (max 4 per block).
   rpc List(ListCanonicalBeaconBlockPayloadAttestationRequest) returns (ListCanonicalBeaconBlockPayloadAttestationResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockPayloadAttestationRequest) returns (GetCanonicalBeaconBlockPayloadAttestationResponse);

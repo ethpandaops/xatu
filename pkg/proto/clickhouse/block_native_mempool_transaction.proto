@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains transactions from block native mempool dataset
 
+// Contains transactions from block native mempool dataset
 message BlockNativeMempoolTransaction {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -167,7 +167,7 @@ message GetBlockNativeMempoolTransactionResponse {
 
 // Query block_native_mempool_transaction data
 service BlockNativeMempoolTransactionService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains transactions from block native mempool dataset
   rpc List(ListBlockNativeMempoolTransactionRequest) returns (ListBlockNativeMempoolTransactionResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBlockNativeMempoolTransactionRequest) returns (GetBlockNativeMempoolTransactionResponse);

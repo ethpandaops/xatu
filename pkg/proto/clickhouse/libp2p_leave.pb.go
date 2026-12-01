@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the LEAVE events from the libp2p client.
 type Libp2PLeave struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

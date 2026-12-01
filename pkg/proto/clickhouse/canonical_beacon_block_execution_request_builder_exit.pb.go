@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains an EIP-8282 execution request builder exit from a beacon block.
 type CanonicalBeaconBlockExecutionRequestBuilderExit struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

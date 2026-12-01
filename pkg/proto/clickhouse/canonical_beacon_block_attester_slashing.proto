@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains attester slashing from a beacon block.
 
+// Contains attester slashing from a beacon block.
 message CanonicalBeaconBlockAttesterSlashing {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -161,7 +161,7 @@ message GetCanonicalBeaconBlockAttesterSlashingResponse {
 
 // Query canonical_beacon_block_attester_slashing data
 service CanonicalBeaconBlockAttesterSlashingService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains attester slashing from a beacon block.
   rpc List(ListCanonicalBeaconBlockAttesterSlashingRequest) returns (ListCanonicalBeaconBlockAttesterSlashingResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockAttesterSlashingRequest) returns (GetCanonicalBeaconBlockAttesterSlashingResponse);

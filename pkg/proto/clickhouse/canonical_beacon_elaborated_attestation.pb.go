@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains elaborated attestations from beacon blocks.
 type CanonicalBeaconElaboratedAttestation struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution native transfer data.
 type CanonicalExecutionNativeTransfers struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

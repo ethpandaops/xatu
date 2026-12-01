@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a per-block summary of the EIP-7928 block access list from a beacon block (1 row per block).
 
+// Contains a per-block summary of the EIP-7928 block access list from a beacon block (1 row per block).
 message CanonicalBeaconBlockAccessListSummary {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -216,7 +216,7 @@ message GetCanonicalBeaconBlockAccessListSummaryResponse {
 
 // Query canonical_beacon_block_access_list_summary data
 service CanonicalBeaconBlockAccessListSummaryService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a per-block summary of the EIP-7928 block access list from a beacon block (1 row per block).
   rpc List(ListCanonicalBeaconBlockAccessListSummaryRequest) returns (ListCanonicalBeaconBlockAccessListSummaryResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockAccessListSummaryRequest) returns (GetCanonicalBeaconBlockAccessListSummaryResponse);

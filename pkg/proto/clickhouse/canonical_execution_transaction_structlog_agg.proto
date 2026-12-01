@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Aggregated EVM execution data. Summary rows (operation="") contain frame metadata. Per-opcode rows contain aggregated gas/count per (frame, opcode).
 
+// Aggregated EVM execution data. Summary rows (operation="") contain frame metadata. Per-opcode rows contain aggregated gas/count per (frame, opcode).
 message CanonicalExecutionTransactionStructlogAgg {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -158,7 +158,7 @@ message GetCanonicalExecutionTransactionStructlogAggResponse {
 
 // Query canonical_execution_transaction_structlog_agg data
 service CanonicalExecutionTransactionStructlogAggService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Aggregated EVM execution data. Summary rows (operation="") contain frame metadata. Per-opcode rows contain aggregated gas/count per (frame, opcode).
   rpc List(ListCanonicalExecutionTransactionStructlogAggRequest) returns (ListCanonicalExecutionTransactionStructlogAggResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionTransactionStructlogAggRequest) returns (GetCanonicalExecutionTransactionStructlogAggResponse);

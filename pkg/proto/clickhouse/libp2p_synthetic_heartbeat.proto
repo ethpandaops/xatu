@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains heartbeat events from libp2p peers
 
+// Contains heartbeat events from libp2p peers
 message Libp2pSyntheticHeartbeat {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -206,7 +206,7 @@ message GetLibp2pSyntheticHeartbeatResponse {
 
 // Query libp2p_synthetic_heartbeat data
 service Libp2pSyntheticHeartbeatService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains heartbeat events from libp2p peers
   rpc List(ListLibp2pSyntheticHeartbeatRequest) returns (ListLibp2pSyntheticHeartbeatResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pSyntheticHeartbeatRequest) returns (GetLibp2pSyntheticHeartbeatResponse);

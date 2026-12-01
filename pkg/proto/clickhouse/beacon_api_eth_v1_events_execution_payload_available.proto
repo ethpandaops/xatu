@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Execution payload availability signals from beacon API SSE (execution_payload_available event, fires when payload+blobs are locally verified for PTC vote).
 
+// Execution payload availability signals from beacon API SSE (execution_payload_available event, fires when payload+blobs are locally verified for PTC vote).
 message BeaconApiEthV1EventsExecutionPayloadAvailable {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -173,7 +173,7 @@ message GetBeaconApiEthV1EventsExecutionPayloadAvailableResponse {
 
 // Query beacon_api_eth_v1_events_execution_payload_available data
 service BeaconApiEthV1EventsExecutionPayloadAvailableService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Execution payload availability signals from beacon API SSE (execution_payload_available event, fires when payload+blobs are locally verified for PTC vote).
   rpc List(ListBeaconApiEthV1EventsExecutionPayloadAvailableRequest) returns (ListBeaconApiEthV1EventsExecutionPayloadAvailableResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsExecutionPayloadAvailableRequest) returns (GetBeaconApiEthV1EventsExecutionPayloadAvailableResponse);

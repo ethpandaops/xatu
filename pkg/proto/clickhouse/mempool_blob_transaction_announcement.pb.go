@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Each row is one execution layer peer announcing a blob transaction hash to a mimicry client over devp2p. Peers are described only by client implementation and release version, not by node ID or address.
 type MempoolBlobTransactionAnnouncement struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

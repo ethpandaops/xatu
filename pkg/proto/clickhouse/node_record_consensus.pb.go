@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains consensus node records discovered by the Xatu discovery module.
 type NodeRecordConsensus struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

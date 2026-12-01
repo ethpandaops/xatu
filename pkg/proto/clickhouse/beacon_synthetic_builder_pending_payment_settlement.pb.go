@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Builder pending payment settle/drop decisions at epoch boundary (EIP-7732 ePBS) synthesized from TYSM-instrumented beacon node internals. Multi-witness (per-node).
 type BeaconSyntheticBuilderPendingPaymentSettlement struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

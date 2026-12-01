@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains a validator state for an epoch.
 type CanonicalBeaconValidators struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

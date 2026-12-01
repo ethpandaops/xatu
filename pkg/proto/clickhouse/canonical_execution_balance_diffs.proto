@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution balance diff data.
 
+// Contains canonical execution balance diff data.
 message CanonicalExecutionBalanceDiffs {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -88,7 +88,7 @@ message GetCanonicalExecutionBalanceDiffsResponse {
 
 // Query canonical_execution_balance_diffs data
 service CanonicalExecutionBalanceDiffsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution balance diff data.
   rpc List(ListCanonicalExecutionBalanceDiffsRequest) returns (ListCanonicalExecutionBalanceDiffsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionBalanceDiffsRequest) returns (GetCanonicalExecutionBalanceDiffsResponse);

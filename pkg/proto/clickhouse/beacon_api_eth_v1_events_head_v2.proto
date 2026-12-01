@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head_v2 events. Each row represents a `head_v2` event from the Beacon API `/eth/v1/events?topics=head_v2` (gloas), indicating the chain's canonical head has been updated. The event fires again for the same head when its payload_status transitions from empty to full, so a head can occupy two rows per client. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.
 
+// Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head_v2 events. Each row represents a `head_v2` event from the Beacon API `/eth/v1/events?topics=head_v2` (gloas), indicating the chain's canonical head has been updated. The event fires again for the same head when its payload_status transitions from empty to full, so a head can occupy two rows per client. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.
 message BeaconApiEthV1EventsHeadV2 {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -182,7 +182,7 @@ message GetBeaconApiEthV1EventsHeadV2Response {
 
 // Query beacon_api_eth_v1_events_head_v2 data
 service BeaconApiEthV1EventsHeadV2Service {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head_v2 events. Each row represents a `head_v2` event from the Beacon API `/eth/v1/events?topics=head_v2` (gloas), indicating the chain's canonical head has been updated. The event fires again for the same head when its payload_status transitions from empty to full, so a head can occupy two rows per client. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.
   rpc List(ListBeaconApiEthV1EventsHeadV2Request) returns (ListBeaconApiEthV1EventsHeadV2Response);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsHeadV2Request) returns (GetBeaconApiEthV1EventsHeadV2Response);

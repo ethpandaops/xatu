@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Execution payload envelope arrivals from beacon API SSE (execution_payload event, fires on import into fork-choice).
 type BeaconApiEthV1EventsExecutionPayload struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

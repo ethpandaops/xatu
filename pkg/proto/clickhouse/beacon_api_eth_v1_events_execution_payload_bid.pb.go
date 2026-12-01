@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Builder bids from beacon API SSE (execution_payload_bid event).
 type BeaconApiEthV1EventsExecutionPayloadBid struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

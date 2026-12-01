@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution four byte count data.
 type CanonicalExecutionFourByteCounts struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

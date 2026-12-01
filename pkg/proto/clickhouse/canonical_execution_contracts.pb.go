@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution contract data.
 type CanonicalExecutionContracts struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

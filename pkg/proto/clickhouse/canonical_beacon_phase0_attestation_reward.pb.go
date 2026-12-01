@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains per-validator phase0 attestation reward components for a canonical epoch, computed from beacon states with the consensus spec get_attestation_deltas.
 type CanonicalBeaconPhase0AttestationReward struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

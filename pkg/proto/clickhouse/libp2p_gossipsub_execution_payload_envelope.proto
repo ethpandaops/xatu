@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Execution payload envelope gossip propagation from libp2p.
 
+// Execution payload envelope gossip propagation from libp2p.
 message Libp2pGossipsubExecutionPayloadEnvelope {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -202,7 +202,7 @@ message GetLibp2pGossipsubExecutionPayloadEnvelopeResponse {
 
 // Query libp2p_gossipsub_execution_payload_envelope data
 service Libp2pGossipsubExecutionPayloadEnvelopeService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Execution payload envelope gossip propagation from libp2p.
   rpc List(ListLibp2pGossipsubExecutionPayloadEnvelopeRequest) returns (ListLibp2pGossipsubExecutionPayloadEnvelopeResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubExecutionPayloadEnvelopeRequest) returns (GetLibp2pGossipsubExecutionPayloadEnvelopeResponse);

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the DUPLICATE_MESSAGE events from the libp2p client.
 
+// Contains the details of the DUPLICATE_MESSAGE events from the libp2p client.
 message Libp2pDuplicateMessage {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -157,7 +157,7 @@ message GetLibp2pDuplicateMessageResponse {
 
 // Query libp2p_duplicate_message data
 service Libp2pDuplicateMessageService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the DUPLICATE_MESSAGE events from the libp2p client.
   rpc List(ListLibp2pDuplicateMessageRequest) returns (ListLibp2pDuplicateMessageResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pDuplicateMessageRequest) returns (GetLibp2pDuplicateMessageResponse);

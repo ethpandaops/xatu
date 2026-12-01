@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Table for libp2p gossipsub beacon attestation data.
 
+// Table for libp2p gossipsub beacon attestation data.
 message Libp2pGossipsubBeaconAttestation {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -226,7 +226,7 @@ message GetLibp2pGossipsubBeaconAttestationResponse {
 
 // Query libp2p_gossipsub_beacon_attestation data
 service Libp2pGossipsubBeaconAttestationService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Table for libp2p gossipsub beacon attestation data.
   rpc List(ListLibp2pGossipsubBeaconAttestationRequest) returns (ListLibp2pGossipsubBeaconAttestationResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubBeaconAttestationRequest) returns (GetLibp2pGossipsubBeaconAttestationResponse);

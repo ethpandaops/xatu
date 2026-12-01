@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution address appearance data.
 type CanonicalExecutionAddressAppearances struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

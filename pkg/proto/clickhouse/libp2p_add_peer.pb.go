@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the peers added to the libp2p client.
 type Libp2PAddPeer struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -19,76 +19,102 @@ func TestPQTrafficNullsRoundTrip(t *testing.T) {
 		BucketsTxMessageCopies: []uint64{0, 0, 1}, BucketsTxMessageCopiesNulls: []uint8{1, 0, 0},
 	}
 	message := row.ToProto()
+
 	wire, err := proto.Marshal(message)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	decoded := new(OtelPqAggregateTraffic)
-	if err := proto.Unmarshal(wire, decoded); err != nil {
+	if err = proto.Unmarshal(wire, decoded); err != nil {
 		t.Fatal(err)
 	}
+
 	jsonBytes, err := protojson.Marshal(decoded)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	jsonDecoded := new(OtelPqAggregateTraffic)
-	if err := protojson.Unmarshal(jsonBytes, jsonDecoded); err != nil {
+	if err = protojson.Unmarshal(jsonBytes, jsonDecoded); err != nil {
 		t.Fatal(err)
 	}
+
 	if !proto.Equal(message, jsonDecoded) {
 		t.Fatal("binary/JSON roundtrip changed values")
 	}
-	for _, bitmap := range [][]bool{decoded.BucketsRxPayloadBytesNulls, decoded.BucketsRxMessageCopiesNulls, decoded.BucketsTxPayloadBytesNulls, decoded.BucketsTxMessageCopiesNulls} {
+
+	for _, bitmap := range [][]bool{
+		decoded.GetBucketsRxPayloadBytesNulls(),
+		decoded.GetBucketsRxMessageCopiesNulls(),
+		decoded.GetBucketsTxPayloadBytesNulls(),
+		decoded.GetBucketsTxMessageCopiesNulls(),
+	} {
 		if !reflect.DeepEqual(bitmap, []bool{true, false, false}) {
 			t.Fatalf("NULL/zero distinction lost: %v", bitmap)
 		}
 	}
-	if !reflect.DeepEqual(decoded.BucketsRxPayloadBytes, []uint64{0, 0, 7}) {
+
+	if !reflect.DeepEqual(decoded.GetBucketsRxPayloadBytes(), []uint64{0, 0, 7}) {
 		t.Fatal("legacy values changed")
 	}
-	if decoded.GetEventDateTimeUnixNano() != 1796083200123456789 || decoded.EventDateTime != 1796083200123456 {
+
+	if decoded.GetEventDateTimeUnixNano() != 1796083200123456789 || decoded.GetEventDateTime() != 1796083200123456 {
 		t.Fatal("timestamp units changed")
 	}
-	// A producer using the old schema does not supply fidelity information.
+
 	old := &OtelPqAggregateTraffic{BucketsRxPayloadBytes: []uint64{0, 0, 7}}
-	if len(old.BucketsRxPayloadBytesNulls) != 0 || old.EventDateTimeUnixNano != nil {
+	if len(old.GetBucketsRxPayloadBytesNulls()) != 0 || old.EventDateTimeUnixNano != nil {
 		t.Fatal("old producer unexpectedly reports fidelity")
 	}
 }
 
 func TestPQNanosecondQueries(t *testing.T) {
-	const lower int64 = 1796083200123456789
-	const upper int64 = lower + 1
+	const (
+		network       = "pq-devnet-1"
+		lower   int64 = 1796083200123456789
+		upper   int64 = lower + 1
+	)
+
 	request := &ListOtelPqAggregateReceivedRequest{
-		MetaNetworkName:          &StringFilter{Filter: &StringFilter_Eq{Eq: "pq-devnet-1"}},
+		MetaNetworkName:          &StringFilter{Filter: &StringFilter_Eq{Eq: network}},
 		ReceivedDateTimeUnixNano: &Int64Filter{Filter: &Int64Filter_Between{Between: &Int64Range{Min: lower, Max: wrapperspb.Int64(upper)}}},
 	}
+
 	query, err := BuildListOtelPqAggregateReceivedQuery(request)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !strings.Contains(query.Query, "_t.received_date_time BETWEEN fromUnixTimestamp64Nano(toInt64(?)) AND fromUnixTimestamp64Nano(toInt64(?))") {
 		t.Fatal(query.Query)
 	}
-	if !reflect.DeepEqual(query.Args, []interface{}{"pq-devnet-1", lower, upper}) {
+
+	if !reflect.DeepEqual(query.Args, []interface{}{network, lower, upper}) {
 		t.Fatalf("wrong parameter units: %v", query.Args)
 	}
+
 	if !strings.Contains(query.Query, "toUnixTimestamp64Nano(`_t`.`received_date_time`) AS `received_date_time_unix_nano`") {
 		t.Fatal("nanosecond result missing")
 	}
+
 	request.ReceivedDateTime = &Int64Filter{Filter: &Int64Filter_Eq{Eq: lower / 1000}}
-	if _, err := BuildListOtelPqAggregateReceivedQuery(request); err == nil {
+	if _, err = BuildListOtelPqAggregateReceivedQuery(request); err == nil {
 		t.Fatal("mixed units allowed")
 	}
+
 	request.ReceivedDateTimeUnixNano = nil
+
 	query, err = BuildListOtelPqAggregateReceivedQuery(request)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !strings.Contains(query.Query, "_t.received_date_time = fromUnixTimestamp64Micro(toInt64(?))") {
 		t.Fatal("legacy filter unit changed")
 	}
-	if !reflect.DeepEqual(query.Args, []interface{}{"pq-devnet-1", uint64(lower / 1000)}) {
+
+	if !reflect.DeepEqual(query.Args, []interface{}{network, uint64(lower / 1000)}) {
 		t.Fatal("legacy args changed")
 	}
 }
@@ -98,9 +124,11 @@ func TestPQOriginalFieldNumbers(t *testing.T) {
 	if fields.ByName("buckets_rx_payload_bytes").Number() != 31 || fields.ByName("event_date_time").Number() != 12 {
 		t.Fatal("legacy wire fields renumbered")
 	}
+
 	if fields.ByName("buckets_rx_payload_bytes_nulls").Number() != 100021 || fields.ByName("event_date_time_unix_nano").Number() != 200002 {
 		t.Fatal("unstable companion numbers")
 	}
+
 	if new(OtelPqAggregateTraffic).ProtoReflect().Descriptor().FullName() != "clickhouse.v1.OtelPqAggregateTraffic" {
 		t.Fatal("protobuf package changed")
 	}

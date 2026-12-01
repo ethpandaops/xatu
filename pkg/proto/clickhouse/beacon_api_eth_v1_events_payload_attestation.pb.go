@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Individual PTC payload attestation messages from beacon API SSE (payload_attestation_message event, ~512 per slot).
 type BeaconApiEthV1EventsPayloadAttestation struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the RPC messages received by the peer.
 
+// Contains the details of the RPC messages received by the peer.
 message Libp2pRecvRpc {
   // Unique identifier for each record
   int64 unique_key = 11;
@@ -125,7 +125,7 @@ message GetLibp2pRecvRpcResponse {
 
 // Query libp2p_recv_rpc data
 service Libp2pRecvRpcService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the RPC messages received by the peer.
   rpc List(ListLibp2pRecvRpcRequest) returns (ListLibp2pRecvRpcResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRecvRpcRequest) returns (GetLibp2pRecvRpcResponse);

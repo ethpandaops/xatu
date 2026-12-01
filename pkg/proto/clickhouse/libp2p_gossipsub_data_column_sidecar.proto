@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Table for libp2p gossipsub data column sidecar data
 
+// Table for libp2p gossipsub data column sidecar data
 message Libp2pGossipsubDataColumnSidecar {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -205,7 +205,7 @@ message GetLibp2pGossipsubDataColumnSidecarResponse {
 
 // Query libp2p_gossipsub_data_column_sidecar data
 service Libp2pGossipsubDataColumnSidecarService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Table for libp2p gossipsub data column sidecar data
   rpc List(ListLibp2pGossipsubDataColumnSidecarRequest) returns (ListLibp2pGossipsubDataColumnSidecarResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubDataColumnSidecarRequest) returns (GetLibp2pGossipsubDataColumnSidecarResponse);

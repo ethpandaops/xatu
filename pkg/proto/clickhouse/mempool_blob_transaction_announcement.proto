@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is one execution layer peer announcing a blob transaction hash to a mimicry client over devp2p. Peers are described only by client implementation and release version, not by node ID or address.
 
+// Each row is one execution layer peer announcing a blob transaction hash to a mimicry client over devp2p. Peers are described only by client implementation and release version, not by node ID or address.
 message MempoolBlobTransactionAnnouncement {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -141,7 +141,7 @@ message GetMempoolBlobTransactionAnnouncementResponse {
 
 // Query mempool_blob_transaction_announcement data
 service MempoolBlobTransactionAnnouncementService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is one execution layer peer announcing a blob transaction hash to a mimicry client over devp2p. Peers are described only by client implementation and release version, not by node ID or address.
   rpc List(ListMempoolBlobTransactionAnnouncementRequest) returns (ListMempoolBlobTransactionAnnouncementResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetMempoolBlobTransactionAnnouncementRequest) returns (GetMempoolBlobTransactionAnnouncementResponse);

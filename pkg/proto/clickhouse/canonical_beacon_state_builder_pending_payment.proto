@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the non-empty Gloas builder pending payments of a canonical beacon state epoch.
 
+// Contains the non-empty Gloas builder pending payments of a canonical beacon state epoch.
 message CanonicalBeaconStateBuilderPendingPayment {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -104,7 +104,7 @@ message GetCanonicalBeaconStateBuilderPendingPaymentResponse {
 
 // Query canonical_beacon_state_builder_pending_payment data
 service CanonicalBeaconStateBuilderPendingPaymentService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the non-empty Gloas builder pending payments of a canonical beacon state epoch.
   rpc List(ListCanonicalBeaconStateBuilderPendingPaymentRequest) returns (ListCanonicalBeaconStateBuilderPendingPaymentResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconStateBuilderPendingPaymentRequest) returns (GetCanonicalBeaconStateBuilderPendingPaymentResponse);

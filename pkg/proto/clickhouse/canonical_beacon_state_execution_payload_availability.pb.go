@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the Gloas execution payload availability bit of each slot, as recorded by the canonical beacon state.
 type CanonicalBeaconStateExecutionPayloadAvailability struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

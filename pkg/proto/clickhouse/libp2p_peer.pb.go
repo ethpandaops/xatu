@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the original peer id of a seahashed peer_id + meta_network_name, commonly seen in other tables as the field peer_id_unique_key
 type Libp2PPeer struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

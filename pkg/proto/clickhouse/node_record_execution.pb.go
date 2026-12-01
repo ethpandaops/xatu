@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains execution node records discovered by the Xatu discovery module.
 type NodeRecordExecution struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

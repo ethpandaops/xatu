@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution nonce diff data.
 
+// Contains canonical execution nonce diff data.
 message CanonicalExecutionNonceDiffs {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -88,7 +88,7 @@ message GetCanonicalExecutionNonceDiffsResponse {
 
 // Query canonical_execution_nonce_diffs data
 service CanonicalExecutionNonceDiffsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution nonce diff data.
   rpc List(ListCanonicalExecutionNonceDiffsRequest) returns (ListCanonicalExecutionNonceDiffsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionNonceDiffsRequest) returns (GetCanonicalExecutionNonceDiffsResponse);

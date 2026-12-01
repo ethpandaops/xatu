@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains consensus node records discovered by the Xatu discovery module.
 
+// Contains consensus node records discovered by the Xatu discovery module.
 message NodeRecordConsensus {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -245,7 +245,7 @@ message GetNodeRecordConsensusResponse {
 
 // Query node_record_consensus data
 service NodeRecordConsensusService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains consensus node records discovered by the Xatu discovery module.
   rpc List(ListNodeRecordConsensusRequest) returns (ListNodeRecordConsensusResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetNodeRecordConsensusRequest) returns (GetNodeRecordConsensusResponse);

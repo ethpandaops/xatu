@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains timing and instrumentation data for engine_getBlobs calls from the execution layer perspective.
 type ExecutionEngineGetBlobs struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

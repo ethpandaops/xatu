@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains a validator withdrawal credentials for an epoch.
 type CanonicalBeaconValidatorsWithdrawalCredentials struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

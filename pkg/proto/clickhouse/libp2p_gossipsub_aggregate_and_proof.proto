@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Table for libp2p gossipsub aggregate and proof data.
 
+// Table for libp2p gossipsub aggregate and proof data.
 message Libp2pGossipsubAggregateAndProof {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -218,7 +218,7 @@ message GetLibp2pGossipsubAggregateAndProofResponse {
 
 // Query libp2p_gossipsub_aggregate_and_proof data
 service Libp2pGossipsubAggregateAndProofService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Table for libp2p gossipsub aggregate and proof data.
   rpc List(ListLibp2pGossipsubAggregateAndProofRequest) returns (ListLibp2pGossipsubAggregateAndProofResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubAggregateAndProofRequest) returns (GetLibp2pGossipsubAggregateAndProofResponse);

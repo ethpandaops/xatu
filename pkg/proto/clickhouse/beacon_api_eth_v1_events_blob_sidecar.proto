@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API eventstream "blob_sidecar" data from each sentry client attached to a beacon node.
 
+// Contains beacon API eventstream "blob_sidecar" data from each sentry client attached to a beacon node.
 message BeaconApiEthV1EventsBlobSidecar {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -174,7 +174,7 @@ message GetBeaconApiEthV1EventsBlobSidecarResponse {
 
 // Query beacon_api_eth_v1_events_blob_sidecar data
 service BeaconApiEthV1EventsBlobSidecarService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API eventstream "blob_sidecar" data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV1EventsBlobSidecarRequest) returns (ListBeaconApiEthV1EventsBlobSidecarResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsBlobSidecarRequest) returns (GetBeaconApiEthV1EventsBlobSidecarResponse);

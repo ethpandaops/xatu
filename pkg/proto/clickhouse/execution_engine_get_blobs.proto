@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains timing and instrumentation data for engine_getBlobs calls from the execution layer perspective.
 
+// Contains timing and instrumentation data for engine_getBlobs calls from the execution layer perspective.
 message ExecutionEngineGetBlobs {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -176,7 +176,7 @@ message GetExecutionEngineGetBlobsResponse {
 
 // Query execution_engine_get_blobs data
 service ExecutionEngineGetBlobsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains timing and instrumentation data for engine_getBlobs calls from the execution layer perspective.
   rpc List(ListExecutionEngineGetBlobsRequest) returns (ListExecutionEngineGetBlobsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetExecutionEngineGetBlobsRequest) returns (GetExecutionEngineGetBlobsResponse);

@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Proposer preferences gossip propagation from libp2p.
 type Libp2PGossipsubProposerPreferences struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

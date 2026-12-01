@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API /eth/v2/beacon/blocks/{block_id} data from each sentry client attached to a beacon node.
 
+// Contains beacon API /eth/v2/beacon/blocks/{block_id} data from each sentry client attached to a beacon node.
 message BeaconApiEthV2BeaconBlock {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -269,7 +269,7 @@ message GetBeaconApiEthV2BeaconBlockResponse {
 
 // Query beacon_api_eth_v2_beacon_block data
 service BeaconApiEthV2BeaconBlockService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API /eth/v2/beacon/blocks/{block_id} data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV2BeaconBlockRequest) returns (ListBeaconApiEthV2BeaconBlockResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV2BeaconBlockRequest) returns (GetBeaconApiEthV2BeaconBlockResponse);

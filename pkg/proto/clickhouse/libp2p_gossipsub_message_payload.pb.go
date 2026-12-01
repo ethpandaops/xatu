@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains raw gossipsub message payloads keyed by message ID. The sharding key is content-derived so duplicates from multiple capture clients land on the same shard and deduplicate.
 type Libp2PGossipsubMessagePayload struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

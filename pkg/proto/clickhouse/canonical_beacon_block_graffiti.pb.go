@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the graffiti from a beacon block (1 row per block).
 type CanonicalBeaconBlockGraffiti struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

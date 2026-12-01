@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains beacon API /eth/v1/beacon/states/{state_id}/committees data from each sentry client attached to a beacon node.
 type BeaconApiEthV1BeaconCommittee struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

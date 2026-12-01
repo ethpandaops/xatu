@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the non-empty Gloas builder pending payments of a canonical beacon state epoch.
 type CanonicalBeaconStateBuilderPendingPayment struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

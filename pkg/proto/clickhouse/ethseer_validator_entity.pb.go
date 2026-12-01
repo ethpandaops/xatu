@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains a mapping of validators to entities
 type EthseerValidatorEntity struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

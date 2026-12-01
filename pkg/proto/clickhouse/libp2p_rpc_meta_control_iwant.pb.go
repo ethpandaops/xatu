@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains IWANT control messages from gossipsub. Collected from deep instrumentation within forked consensus layer clients. Peers request specific message IDs. Partition: monthly by `event_date_time`
 type Libp2PRpcMetaControlIwant struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

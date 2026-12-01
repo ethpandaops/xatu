@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the PRUNE events from the libp2p client.
 type Libp2PPrune struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains per-member sync committee rewards for a canonical beacon block.
 type CanonicalBeaconSyncCommitteeReward struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

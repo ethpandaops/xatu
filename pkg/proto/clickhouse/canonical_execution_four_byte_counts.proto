@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution four byte count data.
 
+// Contains canonical execution four byte count data.
 message CanonicalExecutionFourByteCounts {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -85,7 +85,7 @@ message GetCanonicalExecutionFourByteCountsResponse {
 
 // Query canonical_execution_four_byte_counts data
 service CanonicalExecutionFourByteCountsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution four byte count data.
   rpc List(ListCanonicalExecutionFourByteCountsRequest) returns (ListCanonicalExecutionFourByteCountsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionFourByteCountsRequest) returns (GetCanonicalExecutionFourByteCountsResponse);

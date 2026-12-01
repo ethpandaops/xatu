@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains MEV relay block bids data.
 type MevRelayBidTrace struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

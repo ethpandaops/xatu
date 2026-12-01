@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution balance read data.
 
+// Contains canonical execution balance read data.
 message CanonicalExecutionBalanceReads {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -84,7 +84,7 @@ message GetCanonicalExecutionBalanceReadsResponse {
 
 // Query canonical_execution_balance_reads data
 service CanonicalExecutionBalanceReadsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution balance read data.
   rpc List(ListCanonicalExecutionBalanceReadsRequest) returns (ListCanonicalExecutionBalanceReadsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionBalanceReadsRequest) returns (GetCanonicalExecutionBalanceReadsResponse);

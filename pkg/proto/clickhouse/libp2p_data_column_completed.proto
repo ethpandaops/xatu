@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains custody data column completions, one row per node per column whatever the path that completed it
 
+// Contains custody data column completions, one row per node per column whatever the path that completed it
 message Libp2pDataColumnCompleted {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -206,7 +206,7 @@ message GetLibp2pDataColumnCompletedResponse {
 
 // Query libp2p_data_column_completed data
 service Libp2pDataColumnCompletedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains custody data column completions, one row per node per column whatever the path that completed it
   rpc List(ListLibp2pDataColumnCompletedRequest) returns (ListLibp2pDataColumnCompletedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pDataColumnCompletedRequest) returns (GetLibp2pDataColumnCompletedResponse);

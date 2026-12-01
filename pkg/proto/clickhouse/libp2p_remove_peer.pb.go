@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the details of the peers removed from the libp2p client.
 type Libp2PRemovePeer struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

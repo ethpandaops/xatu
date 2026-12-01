@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the Gloas execution payload availability bit of each slot, as recorded by the canonical beacon state.
 
+// Contains the Gloas execution payload availability bit of each slot, as recorded by the canonical beacon state.
 message CanonicalBeaconStateExecutionPayloadAvailability {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -83,7 +83,7 @@ message GetCanonicalBeaconStateExecutionPayloadAvailabilityResponse {
 
 // Query canonical_beacon_state_execution_payload_availability data
 service CanonicalBeaconStateExecutionPayloadAvailabilityService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the Gloas execution payload availability bit of each slot, as recorded by the canonical beacon state.
   rpc List(ListCanonicalBeaconStateExecutionPayloadAvailabilityRequest) returns (ListCanonicalBeaconStateExecutionPayloadAvailabilityResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconStateExecutionPayloadAvailabilityRequest) returns (GetCanonicalBeaconStateExecutionPayloadAvailabilityResponse);

@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains per-validator attestation reward components for a canonical epoch.
 type CanonicalBeaconAttestationReward struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

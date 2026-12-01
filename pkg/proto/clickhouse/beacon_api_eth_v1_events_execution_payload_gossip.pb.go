@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Execution payload envelope first-seen-on-gossip arrivals from beacon API SSE (execution_payload_gossip event, fires before import).
 type BeaconApiEthV1EventsExecutionPayloadGossip struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

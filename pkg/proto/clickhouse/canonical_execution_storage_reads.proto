@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution storage reads data.
 
+// Contains canonical execution storage reads data.
 message CanonicalExecutionStorageReads {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -88,7 +88,7 @@ message GetCanonicalExecutionStorageReadsResponse {
 
 // Query canonical_execution_storage_reads data
 service CanonicalExecutionStorageReadsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution storage reads data.
   rpc List(ListCanonicalExecutionStorageReadsRequest) returns (ListCanonicalExecutionStorageReadsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionStorageReadsRequest) returns (GetCanonicalExecutionStorageReadsResponse);

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains Goodbye req/resp messages received from remote peers, with the reason code they gave for disconnecting
 
+// Contains Goodbye req/resp messages received from remote peers, with the reason code they gave for disconnecting
 message Libp2pGoodbye {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -154,7 +154,7 @@ message GetLibp2pGoodbyeResponse {
 
 // Query libp2p_goodbye data
 service Libp2pGoodbyeService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains Goodbye req/resp messages received from remote peers, with the reason code they gave for disconnecting
   rpc List(ListLibp2pGoodbyeRequest) returns (ListLibp2pGoodbyeResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGoodbyeRequest) returns (GetLibp2pGoodbyeResponse);

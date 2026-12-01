@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains detailed performance metrics from execution client structured logging for block execution
 
+// Contains detailed performance metrics from execution client structured logging for block execution
 message ExecutionBlockMetrics {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -245,7 +245,7 @@ message GetExecutionBlockMetricsResponse {
 
 // Query execution_block_metrics data
 service ExecutionBlockMetricsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains detailed performance metrics from execution client structured logging for block execution
   rpc List(ListExecutionBlockMetricsRequest) returns (ListExecutionBlockMetricsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetExecutionBlockMetricsRequest) returns (GetExecutionBlockMetricsResponse);

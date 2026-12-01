@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the DISCONNECTED events from the libp2p client.
 
+// Contains the details of the DISCONNECTED events from the libp2p client.
 message Libp2pDisconnected {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -207,7 +207,7 @@ message GetLibp2pDisconnectedResponse {
 
 // Query libp2p_disconnected data
 service Libp2pDisconnectedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the DISCONNECTED events from the libp2p client.
   rpc List(ListLibp2pDisconnectedRequest) returns (ListLibp2pDisconnectedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pDisconnectedRequest) returns (GetLibp2pDisconnectedResponse);

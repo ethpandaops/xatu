@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the "Graft" control messages from the peer.
 
+// Contains the details of the "Graft" control messages from the peer.
 message Libp2pRpcMetaControlGraft {
   // Unique identifier for each "Graft" control record
   int64 unique_key = 11;
@@ -150,7 +150,7 @@ message GetLibp2pRpcMetaControlGraftResponse {
 
 // Query libp2p_rpc_meta_control_graft data
 service Libp2pRpcMetaControlGraftService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the "Graft" control messages from the peer.
   rpc List(ListLibp2pRpcMetaControlGraftRequest) returns (ListLibp2pRpcMetaControlGraftResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaControlGraftRequest) returns (GetLibp2pRpcMetaControlGraftResponse);

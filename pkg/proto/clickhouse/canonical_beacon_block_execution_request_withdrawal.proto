@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains an EIP-7002 execution request withdrawal from a beacon block.
 
+// Contains an EIP-7002 execution request withdrawal from a beacon block.
 message CanonicalBeaconBlockExecutionRequestWithdrawal {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -100,7 +100,7 @@ message GetCanonicalBeaconBlockExecutionRequestWithdrawalResponse {
 
 // Query canonical_beacon_block_execution_request_withdrawal data
 service CanonicalBeaconBlockExecutionRequestWithdrawalService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains an EIP-7002 execution request withdrawal from a beacon block.
   rpc List(ListCanonicalBeaconBlockExecutionRequestWithdrawalRequest) returns (ListCanonicalBeaconBlockExecutionRequestWithdrawalResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockExecutionRequestWithdrawalRequest) returns (GetCanonicalBeaconBlockExecutionRequestWithdrawalResponse);

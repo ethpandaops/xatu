@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the Gloas builder registry snapshot for a canonical beacon state epoch.
 
+// Contains the Gloas builder registry snapshot for a canonical beacon state epoch.
 message CanonicalBeaconStateBuilder {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -104,7 +104,7 @@ message GetCanonicalBeaconStateBuilderResponse {
 
 // Query canonical_beacon_state_builder data
 service CanonicalBeaconStateBuilderService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the Gloas builder registry snapshot for a canonical beacon state epoch.
   rpc List(ListCanonicalBeaconStateBuilderRequest) returns (ListCanonicalBeaconStateBuilderResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconStateBuilderRequest) returns (GetCanonicalBeaconStateBuilderResponse);

@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains blob submitter address to name mappings.
 type BlobSubmitter struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

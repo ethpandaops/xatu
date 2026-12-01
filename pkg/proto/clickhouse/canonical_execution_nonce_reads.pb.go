@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical execution nonce read data.
 type CanonicalExecutionNonceReads struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -1159,6 +1159,18 @@ func (s *Sentry) handleNewDecoratedEvent(ctx context.Context, event *xatu.Decora
 }
 
 func (s *Sentry) sendDecoratedEvent(ctx context.Context, event *xatu.DecoratedEvent) error {
+	s.recordDecoratedEvent(event)
+
+	for i, sink := range s.sinks {
+		if err := sink.HandleNewDecoratedEvent(ctx, event); err != nil {
+			s.logSinkError(ctx, i, event, err)
+		}
+	}
+
+	return nil
+}
+
+func (s *Sentry) recordDecoratedEvent(event *xatu.DecoratedEvent) {
 	network := event.GetMeta().GetClient().GetEthereum().GetNetwork().GetId()
 	networkStr := fmt.Sprintf("%d", network)
 
@@ -1174,28 +1186,21 @@ func (s *Sentry) sendDecoratedEvent(ctx context.Context, event *xatu.DecoratedEv
 	s.metrics.AddDecoratedEvent(1, eventType, networkStr)
 
 	s.summary.AddEventsExported(1)
+}
 
-	for i, sink := range s.sinks {
-		err := sink.HandleNewDecoratedEvent(ctx, event)
-		if err == nil {
-			continue
-		}
-
-		ok, suppressed := s.sinkSuppress[i].Allow(time.Now())
-		if !ok {
-			continue
-		}
-
-		s.log.
-			WithError(err).
-			WithField("sink", sink.Type()).
-			WithField("event_type", event.GetEvent().GetName()).
-			WithField("suppressed", suppressed).
-			WithContext(ctx).
-			Error("Failed to send event to sink")
+func (s *Sentry) logSinkError(ctx context.Context, i int, event *xatu.DecoratedEvent, err error) {
+	ok, suppressed := s.sinkSuppress[i].Allow(time.Now())
+	if !ok {
+		return
 	}
 
-	return nil
+	s.log.
+		WithError(err).
+		WithField("sink", s.sinks[i].Type()).
+		WithField("event_type", event.GetEvent().GetName()).
+		WithField("suppressed", suppressed).
+		WithContext(ctx).
+		Error("Failed to send event to sink")
 }
 
 // newFastConfirmationData converts a fast_confirmation SSE event. current_slot

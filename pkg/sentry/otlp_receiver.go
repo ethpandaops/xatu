@@ -2,10 +2,13 @@ package sentry
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	xatuoutput "github.com/ethpandaops/xatu/pkg/output/xatu"
+	"github.com/ethpandaops/xatu/pkg/processor"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp"
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp/pq"
@@ -21,7 +24,7 @@ func (s *Sentry) startOTLPReceiver(ctx context.Context) error {
 		return fmt.Errorf("failed to register otlp metrics: %w", err)
 	}
 
-	receiver, err := otlp.NewReceiver(s.log, s.Config.OTLP, s.otlpClientMeta, s.sendDecoratedEvent, metrics, pq.Converters()...)
+	receiver, err := otlp.NewReceiver(s.log, s.Config.OTLP, s.otlpClientMeta, s.admitOTLPEvent, metrics, pq.Converters()...)
 	if err != nil {
 		return err
 	}
@@ -41,4 +44,60 @@ func (s *Sentry) otlpClientMeta(ctx context.Context) (*xatu.ClientMeta, error) {
 	}
 
 	return s.createNewClientMeta(ctx)
+}
+
+func (s *Sentry) admitOTLPEvent(ctx context.Context, event *xatu.DecoratedEvent) otlp.Admission {
+	s.recordDecoratedEvent(event)
+
+	var admitted, unknown, rejected, retryable bool
+
+	for i, sink := range s.sinks {
+		if ctx.Err() != nil {
+			rejected, retryable = true, true
+
+			break
+		}
+
+		xatuSink, ok := sink.(*xatuoutput.Xatu)
+		if !ok {
+			unknown = true
+
+			if err := sink.HandleNewDecoratedEvent(ctx, event); err != nil {
+				s.logSinkError(ctx, i, event, err)
+			}
+
+			continue
+		}
+
+		outcome, err := xatuSink.AdmitDecoratedEvent(ctx, event)
+		if err != nil {
+			s.logSinkError(ctx, i, event, err)
+		}
+
+		switch outcome {
+		case xatuoutput.AdmissionAdmitted:
+			admitted = true
+		case xatuoutput.AdmissionFiltered:
+		case xatuoutput.AdmissionRejected:
+			rejected = true
+			retryable = retryable || errors.Is(err, processor.ErrQueueFull) || errors.Is(err, processor.ErrShuttingDown)
+		case xatuoutput.AdmissionUnknown:
+			unknown = true
+		}
+	}
+
+	switch {
+	case rejected && (admitted || unknown):
+		return otlp.AdmissionIncomplete
+	case retryable:
+		return otlp.AdmissionUnavailable
+	case rejected:
+		return otlp.AdmissionRejected
+	case unknown || len(s.sinks) == 0:
+		return otlp.AdmissionUnknown
+	case admitted:
+		return otlp.AdmissionAdmitted
+	default:
+		return otlp.AdmissionFiltered
+	}
 }

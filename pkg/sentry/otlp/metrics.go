@@ -21,7 +21,7 @@ func NewMetrics(namespace string, registerer prometheus.Registerer) (*Metrics, e
 			Namespace: namespace,
 			Name:      "otlp_log_records_total",
 			Help: "OTLP log records received, by event name and result: accepted (converted and sent), " +
-				"unsupported (no converter for the event name and schema version, discarded), " +
+				"unsupported (no converter for the event name and schema version, discarded, counted under event_name \"unsupported\"), " +
 				"rejected (failed conversion) or unavailable (client metadata not ready, the client retries)",
 		}, []string{"event_name", "result"}),
 	}
@@ -35,4 +35,10 @@ func NewMetrics(namespace string, registerer prometheus.Registerer) (*Metrics, e
 
 func (m *Metrics) addRecord(eventName, result string) {
 	m.records.WithLabelValues(eventName, result).Inc()
+}
+
+func (m *Metrics) addUnsupported(count int) {
+	if count > 0 {
+		m.records.WithLabelValues(resultUnsupported, resultUnsupported).Add(float64(count))
+	}
 }

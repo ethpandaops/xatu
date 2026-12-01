@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"time"
@@ -8,22 +8,22 @@ import (
 )
 
 func init() {
-	register(pqOperationCompletedTableName, xatu.Event_PQ_OPERATION_COMPLETED, func() route.ColumnarBatch { return newpqOperationCompletedBatch() })
+	register(otelPqOperationCompletedTableName, xatu.Event_OTEL_PQ_OPERATION_COMPLETED, func() route.ColumnarBatch { return newotelPqOperationCompletedBatch() })
 }
 
-func (b *pqOperationCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
-	p := event.GetPqOperationCompleted()
-	if err := validate(event, p); err != nil {
+func (b *otelPqOperationCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetOtelPqOperationCompleted()
+	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
 
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
-	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
-	appendRef(p.GetOperation(), &b.OperationProcessID, &b.OperationID)
-	appendRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
+	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	appendPQRef(p.GetOperation(), &b.OperationProcessID, &b.OperationID)
+	appendPQRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
 	b.DutyRevision.Append(nullUInt(p.GetDutyRevision()))
-	(&workloadColumns{
+	(&pqWorkloadColumns{
 		kind:              &b.WorkloadKind,
 		purpose:           &b.WorkloadPurpose,
 		committeeIndex:    b.WorkloadCommitteeIndex,
@@ -48,14 +48,14 @@ func (b *pqOperationCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error 
 		retainedProcess:   &b.WorkloadPreviousRetainedResultProcessID,
 		retainedID:        &b.WorkloadPreviousRetainedResultID,
 	}).append(p.GetWorkload())
-	appendTime(p.GetQueued(), &b.QueuedDateTime, &b.QueuedMonoNs, &b.QueuedProcessID)
-	appendPoint(p.GetStarted(), b.StartedDateTime, b.StartedMonoNs, &b.StartedProcessID, &b.StartedMissing)
-	appendPoint(p.GetBackendFinished(), b.BackendFinishedDateTime, b.BackendFinishedMonoNs, &b.BackendFinishedProcessID, &b.BackendFinishedMissing)
-	appendPoint(p.GetReady(), b.ReadyDateTime, b.ReadyMonoNs, &b.ReadyProcessID, &b.ReadyMissing)
-	appendTime(p.GetTerminal(), &b.TerminalDateTime, &b.TerminalMonoNs, &b.TerminalProcessID)
+	appendPQTime(p.GetQueued(), &b.QueuedDateTime, &b.QueuedMonoNs, &b.QueuedProcessID)
+	appendPQPoint(p.GetStarted(), b.StartedDateTime, b.StartedMonoNs, &b.StartedProcessID, &b.StartedMissing)
+	appendPQPoint(p.GetBackendFinished(), b.BackendFinishedDateTime, b.BackendFinishedMonoNs, &b.BackendFinishedProcessID, &b.BackendFinishedMissing)
+	appendPQPoint(p.GetReady(), b.ReadyDateTime, b.ReadyMonoNs, &b.ReadyProcessID, &b.ReadyMissing)
+	appendPQTime(p.GetTerminal(), &b.TerminalDateTime, &b.TerminalMonoNs, &b.TerminalProcessID)
 	b.TimingScope.Append(p.GetTimingScope())
-	appendPoint(p.GetRpcStarted(), b.RPCStartedDateTime, b.RPCStartedMonoNs, &b.RPCStartedProcessID, &b.RPCStartedMissing)
-	appendPoint(p.GetRpcFinished(), b.RPCFinishedDateTime, b.RPCFinishedMonoNs, &b.RPCFinishedProcessID, &b.RPCFinishedMissing)
+	appendPQPoint(p.GetRpcStarted(), b.RPCStartedDateTime, b.RPCStartedMonoNs, &b.RPCStartedProcessID, &b.RPCStartedMissing)
+	appendPQPoint(p.GetRpcFinished(), b.RPCFinishedDateTime, b.RPCFinishedMonoNs, &b.RPCFinishedProcessID, &b.RPCFinishedMissing)
 	b.Outcome.Append(p.GetOutcome())
 	b.Reason.Append(p.GetReason())
 	b.OutputProofBytes.Append(nullUInt(p.GetOutputProofBytes()))
@@ -79,12 +79,12 @@ func (b *pqOperationCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error 
 	b.ConcurrencyActiveJobsIncludingSelf.Append(nullUInt(p.GetConcurrency().GetActiveJobsIncludingSelf()))
 	b.ConcurrencyQueuedJobsExcludingSelf.Append(nullUInt(p.GetConcurrency().GetQueuedJobsExcludingSelf()))
 	b.ConcurrencyPool.Append(p.GetConcurrency().GetPool())
-	appendPoint(p.GetCallerStarted(), b.CallerStartedDateTime, b.CallerStartedMonoNs, &b.CallerStartedProcessID, &b.CallerStartedMissing)
-	appendPoint(p.GetCallerFinished(), b.CallerFinishedDateTime, b.CallerFinishedMonoNs, &b.CallerFinishedProcessID, &b.CallerFinishedMissing)
-	appendPoint(p.GetWorkerStarted(), b.WorkerStartedDateTime, b.WorkerStartedMonoNs, &b.WorkerStartedProcessID, &b.WorkerStartedMissing)
+	appendPQPoint(p.GetCallerStarted(), b.CallerStartedDateTime, b.CallerStartedMonoNs, &b.CallerStartedProcessID, &b.CallerStartedMissing)
+	appendPQPoint(p.GetCallerFinished(), b.CallerFinishedDateTime, b.CallerFinishedMonoNs, &b.CallerFinishedProcessID, &b.CallerFinishedMissing)
+	appendPQPoint(p.GetWorkerStarted(), b.WorkerStartedDateTime, b.WorkerStartedMonoNs, &b.WorkerStartedProcessID, &b.WorkerStartedMissing)
 	b.ReadyKind.Append(p.GetReadyKind())
-	appendPoint(p.GetPlanReady(), b.PlanReadyDateTime, b.PlanReadyMonoNs, &b.PlanReadyProcessID, &b.PlanReadyMissing)
-	(&submissionColumns{
+	appendPQPoint(p.GetPlanReady(), b.PlanReadyDateTime, b.PlanReadyMonoNs, &b.PlanReadyProcessID, &b.PlanReadyMissing)
+	(&pqSubmissionColumns{
 		sampledAt:      b.SubmissionConcurrencySampledDateTime,
 		sampledMono:    b.SubmissionConcurrencySampledMonoNs,
 		sampledProcess: &b.SubmissionConcurrencySampledProcessID,

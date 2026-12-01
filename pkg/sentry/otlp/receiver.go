@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"time"
@@ -187,7 +188,7 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if req.Header.Get("Content-Type") != protobufMediaType {
+	if mediaType, _, err := mime.ParseMediaType(req.Header.Get("Content-Type")); err != nil || mediaType != protobufMediaType {
 		writeHTTPStatus(w, http.StatusUnsupportedMediaType, codes.InvalidArgument, "only "+protobufMediaType+" is supported")
 
 		return
@@ -234,7 +235,7 @@ type pendingRecord struct {
 func (r *Receiver) export(ctx context.Context, req *collectorlogs.ExportLogsServiceRequest) (*collectorlogs.ExportLogsServiceResponse, error) {
 	var (
 		pending     []pendingRecord
-		unsupported []string
+		unsupported int
 	)
 
 	for _, resourceLogs := range req.GetResourceLogs() {
@@ -242,7 +243,9 @@ func (r *Receiver) export(ctx context.Context, req *collectorlogs.ExportLogsServ
 			for _, record := range scopeLogs.GetLogRecords() {
 				converter, ok := r.converters[converterKey{eventName: record.GetEventName(), schemaVersion: schemaVersion(record)}]
 				if !ok {
-					unsupported = append(unsupported, record.GetEventName())
+					unsupported++
+
+					r.log.WithField("event_name", record.GetEventName()).WithField("schema_version", schemaVersion(record)).WithContext(ctx).Debug("Discarded OTLP record without a converter")
 
 					continue
 				}
@@ -297,9 +300,7 @@ func (r *Receiver) export(ctx context.Context, req *collectorlogs.ExportLogsServ
 		}
 	}
 
-	for _, name := range unsupported {
-		r.metrics.addRecord(name, resultUnsupported)
-	}
+	r.metrics.addUnsupported(unsupported)
 
 	return resp, nil
 }

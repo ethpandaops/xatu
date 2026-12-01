@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"time"
@@ -10,21 +10,21 @@ import (
 )
 
 func init() {
-	register(pqContextTableName, xatu.Event_PQ_CONTEXT, func() route.ColumnarBatch { return newpqContextBatch() })
+	register(otelPqContextTableName, xatu.Event_OTEL_PQ_CONTEXT, func() route.ColumnarBatch { return newotelPqContextBatch() })
 }
 
-func (b *pqContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
-	p := event.GetPqContext()
-	if err := validate(event, p); err != nil {
+func (b *otelPqContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetOtelPqContext()
+	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
 
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
-	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
 	b.Network.Append(p.GetNetwork())
 	b.GenesisRoot.Append([]byte(p.GetGenesisRoot()))
-	b.GenesisDateTime.Append(nsTime(p.GetGenesisUnixNs()))
+	b.GenesisDateTime.Append(route.TelemetryTime(p.GetGenesisUnixNs()))
 	b.SlotNs.Append(p.GetSlotNs().GetValue())
 	b.ClientCommit.Append(p.GetClientCommit())
 	b.ProverRevision.Append(p.GetProverRevision())

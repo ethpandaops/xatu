@@ -254,6 +254,20 @@ func (o *Object) Decimal(key string, required bool) *wrapperspb.UInt64Value {
 	return wrapperspb.UInt64(n)
 }
 
+// UnixNano decodes the field key like Decimal, as UTC nanoseconds since the
+// Unix epoch, failing beyond 2262-04-11 (the int64 range of Go times and of
+// ClickHouse DateTime64(9)).
+func (o *Object) UnixNano(key string, required bool) *wrapperspb.UInt64Value {
+	n := o.Decimal(key, required)
+	if n != nil && n.GetValue() > math.MaxInt64 {
+		o.d.Fail(o.Path(key), "%d is beyond the nanosecond time range", n.GetValue())
+
+		return nil
+	}
+
+	return n
+}
+
 // Bool decodes the required field key as a boolean.
 func (o *Object) Bool(key string) bool {
 	v := o.Value(key, true)

@@ -18,7 +18,7 @@ import (
 	"github.com/ethpandaops/xatu/pkg/server/service/event-ingester/event/mempool"
 	"github.com/ethpandaops/xatu/pkg/server/service/event-ingester/event/mevrelay"
 	"github.com/ethpandaops/xatu/pkg/server/service/event-ingester/event/noderecord"
-	"github.com/ethpandaops/xatu/pkg/server/service/event-ingester/event/pq"
+	"github.com/ethpandaops/xatu/pkg/server/service/event-ingester/event/otel"
 	"github.com/ethpandaops/xatu/pkg/server/store"
 )
 
@@ -617,7 +617,7 @@ func NewEventRouter(log observability.ContextualLogger, cache store.Cache, geoip
 		return libp2p.NewDataColumnCustodyProbe(router.log, event), nil
 	})
 
-	for _, eventType := range pq.Types {
+	for _, eventType := range otel.Types {
 		router.RegisterHandler(Type(eventType), func(event *xatu.DecoratedEvent, router *EventRouter) (Event, error) {
 			return NewTelemetryEvent(router.log, eventType, event), nil
 		})

@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"time"
@@ -8,23 +8,23 @@ import (
 )
 
 func init() {
-	register(pqDutyScheduledTableName, xatu.Event_PQ_DUTY_SCHEDULED, func() route.ColumnarBatch { return newpqDutyScheduledBatch() })
+	register(otelPqDutyScheduledTableName, xatu.Event_OTEL_PQ_DUTY_SCHEDULED, func() route.ColumnarBatch { return newotelPqDutyScheduledBatch() })
 }
 
-func (b *pqDutyScheduledBatch) FlattenTo(event *xatu.DecoratedEvent) error {
-	p := event.GetPqDutyScheduled()
-	if err := validate(event, p); err != nil {
+func (b *otelPqDutyScheduledBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetOtelPqDutyScheduled()
+	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
 
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
-	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
-	appendRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
+	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	appendPQRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
 	b.Revision.Append(p.GetRevision().GetValue())
 	b.Kind.Append(p.GetKind())
 	b.Slot.Append(p.GetSlot().GetValue())
-	appendTime(p.GetKnown(), &b.KnownDateTime, &b.KnownMonoNs, &b.KnownProcessID)
+	appendPQTime(p.GetKnown(), &b.KnownDateTime, &b.KnownMonoNs, &b.KnownProcessID)
 	b.CollectionDateTime.Append(nullDateTime(p.GetCollectionUnixNs()))
 	b.BroadcastDateTime.Append(nullDateTime(p.GetBroadcastUnixNs()))
 	b.ProposalDateTime.Append(nullDateTime(p.GetProposalUnixNs()))

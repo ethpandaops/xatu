@@ -293,7 +293,9 @@ func TestFixturesRoundTrip(t *testing.T) {
 }
 
 func eventNameOf(r route.Route) string {
-	return "pq." + strings.TrimPrefix(r.TableName(), "pq_")
+	family, name, _ := strings.Cut(strings.TrimPrefix(r.TableName(), "otel_"), "_")
+
+	return family + "." + name
 }
 
 func TestUnsupportedEventsAreAcceptedAndCounted(t *testing.T) {
@@ -325,8 +327,8 @@ func TestUnsupportedEventsAreAcceptedAndCounted(t *testing.T) {
 	assert.Nil(t, httpResp.GetPartialSuccess())
 
 	assert.Empty(t, h.takeEvents())
-	assert.InDelta(t, 2, h.records("eth.cl.block.received", "unsupported"), 0)
-	assert.InDelta(t, 2, h.records("pq.context", "unsupported"), 0)
+	assert.InDelta(t, 4, h.records("unsupported", "unsupported"), 0, "client-supplied names never become label values")
+	assert.InDelta(t, 0, h.records("eth.cl.block.received", "unsupported"), 0)
 }
 
 func TestNotReadyFailsAsUnavailable(t *testing.T) {
@@ -364,11 +366,7 @@ func TestInvalidRecordsAreRejectedThroughPartialSuccess(t *testing.T) {
 	duplicateKey.Attributes = append(duplicateKey.Attributes, stringAttr("pq.network", "again"))
 
 	floatNs := logRecord(t, fixtures[0])
-	for _, kv := range floatNs.GetAttributes() {
-		if kv.GetKey() == "pq.slot_ns" {
-			kv.Value = &commonv1.AnyValue{Value: &commonv1.AnyValue_DoubleValue{DoubleValue: 1.2e10}}
-		}
-	}
+	setAttr(floatNs, "pq.slot_ns", &commonv1.AnyValue{Value: &commonv1.AnyValue_DoubleValue{DoubleValue: 1.2e10}})
 
 	req := &collectorlogs.ExportLogsServiceRequest{ResourceLogs: []*logsv1.ResourceLogs{{
 		Resource:  resource("node-a", "lighthouse-bn", "11111111-1111-4111-8111-111111111111"),
@@ -381,6 +379,42 @@ func TestInvalidRecordsAreRejectedThroughPartialSuccess(t *testing.T) {
 	assert.Contains(t, resp.GetPartialSuccess().GetErrorMessage(), "pq.not_in_schema: unknown field")
 	assert.Len(t, h.takeEvents(), 1)
 	assert.InDelta(t, 3, h.records("pq.context", "rejected"), 0)
+}
+
+func setAttr(record *logsv1.LogRecord, key string, value *commonv1.AnyValue) {
+	for _, kv := range record.GetAttributes() {
+		if kv.GetKey() == key {
+			kv.Value = value
+		}
+	}
+}
+
+func TestRejectionReasons(t *testing.T) {
+	h := startReceiver(t)
+	fixture := loadFixtures(t)[0]
+
+	cases := map[string]func(*logsv1.LogRecord){
+		"attributes.eth.telemetry.mode": func(r *logsv1.LogRecord) {
+			setAttr(r, "eth.telemetry.mode", &commonv1.AnyValue{Value: &commonv1.AnyValue_StringValue{StringValue: "staging"}})
+		},
+		"pq.genesis_unix_ns: 9300000000000000000 is beyond the nanosecond time range": func(r *logsv1.LogRecord) {
+			setAttr(r, "pq.genesis_unix_ns", &commonv1.AnyValue{Value: &commonv1.AnyValue_StringValue{StringValue: "9300000000000000000"}})
+		},
+	}
+
+	for want, mutate := range cases {
+		record := logRecord(t, fixture)
+		mutate(record)
+
+		resp, err := h.exportGRPC(t, &collectorlogs.ExportLogsServiceRequest{ResourceLogs: []*logsv1.ResourceLogs{{
+			Resource:  resource("node-a", "lighthouse-bn", "11111111-1111-4111-8111-111111111111"),
+			ScopeLogs: []*logsv1.ScopeLogs{{LogRecords: []*logsv1.LogRecord{record}}},
+		}}})
+		require.NoError(t, err)
+		assert.Contains(t, resp.GetPartialSuccess().GetErrorMessage(), want)
+	}
+
+	assert.Empty(t, h.takeEvents())
 }
 
 func TestDuplicateEventsPassThrough(t *testing.T) {

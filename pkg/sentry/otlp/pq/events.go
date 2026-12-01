@@ -14,7 +14,7 @@ func contextEvent(o *otlp.Object, r *otlp.Record) *pq.Context {
 		Envelope:                r.Envelope,
 		Network:                 o.String("network", true),
 		GenesisRoot:             o.Match("genesis_root", true, rootPattern),
-		GenesisUnixNs:           o.Decimal("genesis_unix_ns", true),
+		GenesisUnixNs:           o.UnixNano("genesis_unix_ns", true),
 		SlotNs:                  o.Decimal("slot_ns", true),
 		ClientCommit:            o.String("client_commit", true),
 		ProverRevision:          o.String("prover_revision", false),

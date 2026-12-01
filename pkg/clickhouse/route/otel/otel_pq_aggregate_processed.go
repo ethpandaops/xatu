@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"time"
@@ -8,23 +8,23 @@ import (
 )
 
 func init() {
-	register(pqAggregateProcessedTableName, xatu.Event_PQ_AGGREGATE_PROCESSED, func() route.ColumnarBatch { return newpqAggregateProcessedBatch() })
+	register(otelPqAggregateProcessedTableName, xatu.Event_OTEL_PQ_AGGREGATE_PROCESSED, func() route.ColumnarBatch { return newotelPqAggregateProcessedBatch() })
 }
 
-func (b *pqAggregateProcessedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
-	p := event.GetPqAggregateProcessed()
-	if err := validate(event, p); err != nil {
+func (b *otelPqAggregateProcessedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetOtelPqAggregateProcessed()
+	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
 
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
-	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
 	b.MessageTopic.Append(p.GetMessage().GetTopic())
 	b.MessageGossipID.Append(p.GetMessage().GetGossipId())
-	appendRef(p.GetAttempt(), &b.AttemptProcessID, &b.AttemptID)
-	appendRef(p.GetReceiptAttempt(), &b.ReceiptAttemptProcessID, &b.ReceiptAttemptID)
-	(&voteColumns{
+	appendPQRef(p.GetAttempt(), &b.AttemptProcessID, &b.AttemptID)
+	appendPQRef(p.GetReceiptAttempt(), &b.ReceiptAttemptProcessID, &b.ReceiptAttemptID)
+	(&pqVoteColumns{
 		metadataStatus:        &b.MetadataStatus,
 		slot:                  b.VoteSlot,
 		committeeIndex:        b.VoteCommitteeIndex,
@@ -41,14 +41,14 @@ func (b *pqAggregateProcessedBatch) FlattenTo(event *xatu.DecoratedEvent) error 
 		compressedBytes:       b.SizesCompressedPayloadBytes,
 		proofBytes:            b.SizesProofBytes,
 	}).append(p.GetMetadataStatus(), p.GetVote(), p.GetSizes())
-	appendPoint(p.GetQueued(), b.QueuedDateTime, b.QueuedMonoNs, &b.QueuedProcessID, &b.QueuedMissing)
-	appendPoint(p.GetStarted(), b.StartedDateTime, b.StartedMonoNs, &b.StartedProcessID, &b.StartedMissing)
-	appendPoint(p.GetFinished(), b.FinishedDateTime, b.FinishedMonoNs, &b.FinishedProcessID, &b.FinishedMissing)
-	appendPoint(p.GetUsable(), b.UsableDateTime, b.UsableMonoNs, &b.UsableProcessID, &b.UsableMissing)
+	appendPQPoint(p.GetQueued(), b.QueuedDateTime, b.QueuedMonoNs, &b.QueuedProcessID, &b.QueuedMissing)
+	appendPQPoint(p.GetStarted(), b.StartedDateTime, b.StartedMonoNs, &b.StartedProcessID, &b.StartedMissing)
+	appendPQPoint(p.GetFinished(), b.FinishedDateTime, b.FinishedMonoNs, &b.FinishedProcessID, &b.FinishedMissing)
+	appendPQPoint(p.GetUsable(), b.UsableDateTime, b.UsableMonoNs, &b.UsableProcessID, &b.UsableMissing)
 	b.ValidationOutcome.Append(p.GetValidationOutcome())
 	b.PoolOutcome.Append(p.GetPoolOutcome())
 	b.Reason.Append(p.GetReason())
-	appendRef(p.GetBatch(), &b.BatchProcessID, &b.BatchID)
+	appendPQRef(p.GetBatch(), &b.BatchProcessID, &b.BatchID)
 	b.ProofVerifyNs.Append(nullUInt(p.GetProofVerifyNs()))
 	b.TerminalStage.Append(p.GetTerminalStage())
 	b.ProofVerifyScope.Append(p.GetProofVerifyScope())

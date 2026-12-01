@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"math"
@@ -15,12 +15,12 @@ import (
 )
 
 func TestTimeBeyondDateTime64RejectsEventWithoutAppending(t *testing.T) {
-	batch := newpqDutyScheduledBatch()
+	batch := newotelPqDutyScheduledBatch()
 
 	err := batch.FlattenTo(&xatu.DecoratedEvent{
-		Event: &xatu.Event{Name: xatu.Event_PQ_DUTY_SCHEDULED, DateTime: testfixture.TS()},
+		Event: &xatu.Event{Name: xatu.Event_OTEL_PQ_DUTY_SCHEDULED, DateTime: testfixture.TS()},
 		Meta:  testfixture.BaseMeta(),
-		Data: &xatu.DecoratedEvent_PqDutyScheduled{PqDutyScheduled: &pq.DutyScheduled{
+		Data: &xatu.DecoratedEvent_OtelPqDutyScheduled{OtelPqDutyScheduled: &pq.DutyScheduled{
 			Envelope: &telemetry.Envelope{ProcessId: "11111111-1111-4111-8111-111111111111", EventSeq: wrapperspb.UInt64(3)},
 			Known: &pq.Time{
 				ProcessId: "11111111-1111-4111-8111-111111111111",

@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"time"
@@ -8,22 +8,22 @@ import (
 )
 
 func init() {
-	register(pqAggregateReceivedTableName, xatu.Event_PQ_AGGREGATE_RECEIVED, func() route.ColumnarBatch { return newpqAggregateReceivedBatch() })
+	register(otelPqAggregateReceivedTableName, xatu.Event_OTEL_PQ_AGGREGATE_RECEIVED, func() route.ColumnarBatch { return newotelPqAggregateReceivedBatch() })
 }
 
-func (b *pqAggregateReceivedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
-	p := event.GetPqAggregateReceived()
-	if err := validate(event, p); err != nil {
+func (b *otelPqAggregateReceivedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetOtelPqAggregateReceived()
+	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
 
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
-	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
 	b.MessageTopic.Append(p.GetMessage().GetTopic())
 	b.MessageGossipID.Append(p.GetMessage().GetGossipId())
-	appendRef(p.GetAttempt(), &b.AttemptProcessID, &b.AttemptID)
-	appendTime(p.GetReceived(), &b.ReceivedDateTime, &b.ReceivedMonoNs, &b.ReceivedProcessID)
+	appendPQRef(p.GetAttempt(), &b.AttemptProcessID, &b.AttemptID)
+	appendPQTime(p.GetReceived(), &b.ReceivedDateTime, &b.ReceivedMonoNs, &b.ReceivedProcessID)
 
 	b.appendMetadata(event)
 	b.rows++

@@ -79,7 +79,7 @@ func newRecord(resource *resourcev1.Resource, record *logsv1.LogRecord) (*Record
 	envelope.SchemaVersion = attrs.String(AttributeSchemaVersion, true)
 	envelope.EventSeq = attrs.UInt(AttributeEventSeq, true, 0)
 	envelope.ContextId = attrs.String(AttributeContextID, true)
-	envelope.Mode = attrs.String(AttributeMode, true)
+	envelope.Mode = attrs.Enum(AttributeMode, true, "production", "experiment", "replay")
 
 	payload := make([]*commonv1.KeyValue, 0, len(record.GetAttributes()))
 

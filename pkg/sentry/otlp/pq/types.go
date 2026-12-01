@@ -43,7 +43,7 @@ func processID(o *otlp.Object, key string) string {
 func timeFields(o *otlp.Object) *pq.Time {
 	t := &pq.Time{
 		ProcessId: processID(o, "process_id"),
-		UnixNs:    o.Decimal("unix_ns", true),
+		UnixNs:    o.UnixNano("unix_ns", true),
 		MonoNs:    o.Decimal("mono_ns", true),
 	}
 	o.Done()

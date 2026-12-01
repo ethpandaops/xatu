@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"time"
@@ -8,22 +8,22 @@ import (
 )
 
 func init() {
-	register(pqOperationAdmittedTableName, xatu.Event_PQ_OPERATION_ADMITTED, func() route.ColumnarBatch { return newpqOperationAdmittedBatch() })
+	register(otelPqOperationAdmittedTableName, xatu.Event_OTEL_PQ_OPERATION_ADMITTED, func() route.ColumnarBatch { return newotelPqOperationAdmittedBatch() })
 }
 
-func (b *pqOperationAdmittedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
-	p := event.GetPqOperationAdmitted()
-	if err := validate(event, p); err != nil {
+func (b *otelPqOperationAdmittedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetOtelPqOperationAdmitted()
+	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
 
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
-	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
-	appendRef(p.GetOperation(), &b.OperationProcessID, &b.OperationID)
-	appendRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
+	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	appendPQRef(p.GetOperation(), &b.OperationProcessID, &b.OperationID)
+	appendPQRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
 	b.DutyRevision.Append(nullUInt(p.GetDutyRevision()))
-	(&workloadColumns{
+	(&pqWorkloadColumns{
 		kind:              &b.WorkloadKind,
 		purpose:           &b.WorkloadPurpose,
 		committeeIndex:    b.WorkloadCommitteeIndex,
@@ -48,8 +48,8 @@ func (b *pqOperationAdmittedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 		retainedProcess:   &b.WorkloadPreviousRetainedResultProcessID,
 		retainedID:        &b.WorkloadPreviousRetainedResultID,
 	}).append(p.GetWorkload())
-	appendTime(p.GetQueued(), &b.QueuedDateTime, &b.QueuedMonoNs, &b.QueuedProcessID)
-	(&submissionColumns{
+	appendPQTime(p.GetQueued(), &b.QueuedDateTime, &b.QueuedMonoNs, &b.QueuedProcessID)
+	(&pqSubmissionColumns{
 		sampledAt:      b.SubmissionConcurrencySampledDateTime,
 		sampledMono:    b.SubmissionConcurrencySampledMonoNs,
 		sampledProcess: &b.SubmissionConcurrencySampledProcessID,

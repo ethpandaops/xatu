@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"time"
@@ -8,20 +8,20 @@ import (
 )
 
 func init() {
-	register(pqAggregateTrafficTableName, xatu.Event_PQ_AGGREGATE_TRAFFIC, func() route.ColumnarBatch { return newpqAggregateTrafficBatch() })
+	register(otelPqAggregateTrafficTableName, xatu.Event_OTEL_PQ_AGGREGATE_TRAFFIC, func() route.ColumnarBatch { return newotelPqAggregateTrafficBatch() })
 }
 
-func (b *pqAggregateTrafficBatch) FlattenTo(event *xatu.DecoratedEvent) error {
-	p := event.GetPqAggregateTraffic()
-	if err := validate(event, p); err != nil {
+func (b *otelPqAggregateTrafficBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetOtelPqAggregateTraffic()
+	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
 
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
-	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
 	b.Topic.Append(p.GetTopic())
-	appendTime(p.GetWindowStart(), &b.WindowStartDateTime, &b.WindowStartMonoNs, &b.WindowStartProcessID)
+	appendPQTime(p.GetWindowStart(), &b.WindowStartDateTime, &b.WindowStartMonoNs, &b.WindowStartProcessID)
 	b.BucketNs.Append(p.GetBucketNs().GetValue())
 	b.RxScopeCodeLocation.Append(p.GetRxScope().GetCodeLocation())
 	b.RxScopePayloadEncoding.Append(p.GetRxScope().GetPayloadEncoding())
@@ -31,8 +31,8 @@ func (b *pqAggregateTrafficBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.TxScopeCopyBasis.Append(p.GetTxScope().GetCopyBasis())
 
 	buckets := p.GetBuckets()
-	rx := newTrafficArrays(len(buckets))
-	tx := newTrafficArrays(len(buckets))
+	rx := newPQTrafficArrays(len(buckets))
+	tx := newPQTrafficArrays(len(buckets))
 
 	for i, bucket := range buckets {
 		rx.set(i, bucket.GetRx())

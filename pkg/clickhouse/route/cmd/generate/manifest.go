@@ -24,7 +24,7 @@ var prefixRoutes = []struct {
 	{"libp2p_", "libp2p"},
 	{"mev_", "mev"},
 	{"node_record_", "node"},
-	{"pq_", "pq"},
+	{"otel_", "otel"},
 }
 
 // resolvePackage returns the Go package for a logical table name.

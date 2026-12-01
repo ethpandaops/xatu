@@ -1,4 +1,4 @@
-package pq
+package otel
 
 import (
 	"time"
@@ -8,32 +8,32 @@ import (
 )
 
 func init() {
-	register(pqDutyCompletedTableName, xatu.Event_PQ_DUTY_COMPLETED, func() route.ColumnarBatch { return newpqDutyCompletedBatch() })
+	register(otelPqDutyCompletedTableName, xatu.Event_OTEL_PQ_DUTY_COMPLETED, func() route.ColumnarBatch { return newotelPqDutyCompletedBatch() })
 }
 
-func (b *pqDutyCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
-	p := event.GetPqDutyCompleted()
-	if err := validate(event, p); err != nil {
+func (b *otelPqDutyCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
+	p := event.GetOtelPqDutyCompleted()
+	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
 
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
-	appendEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
-	appendRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
+	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
+	appendPQRef(p.GetDuty(), &b.DutyProcessID, &b.DutyID)
 	b.Revision.Append(p.GetRevision().GetValue())
 	b.Kind.Append(p.GetKind())
 	b.Slot.Append(p.GetSlot().GetValue())
-	appendTime(p.GetTerminal(), &b.TerminalDateTime, &b.TerminalMonoNs, &b.TerminalProcessID)
+	appendPQTime(p.GetTerminal(), &b.TerminalDateTime, &b.TerminalMonoNs, &b.TerminalProcessID)
 	b.Outcome.Append(p.GetOutcome())
 	b.Reason.Append(p.GetReason())
 	b.Late.Append(p.GetLate())
-	appendPoint(p.GetCollectionClosed(), b.CollectionClosedDateTime, b.CollectionClosedMonoNs, &b.CollectionClosedProcessID, &b.CollectionClosedMissing)
+	appendPQPoint(p.GetCollectionClosed(), b.CollectionClosedDateTime, b.CollectionClosedMonoNs, &b.CollectionClosedProcessID, &b.CollectionClosedMissing)
 	b.AvailableSigners.Append(nullUInt(p.GetAvailableSigners()))
 	b.SelectedSigners.Append(nullUInt(p.GetSelectedSigners()))
-	appendPoint(p.GetSelectionTime(), b.SelectionTimeDateTime, b.SelectionTimeMonoNs, &b.SelectionTimeProcessID, &b.SelectionTimeMissing)
+	appendPQPoint(p.GetSelectionTime(), b.SelectionTimeDateTime, b.SelectionTimeMonoNs, &b.SelectionTimeProcessID, &b.SelectionTimeMissing)
 	b.ParentRoot.Append(nullFixed(p.GetParentRoot()))
-	appendRefs(p.GetSelectedOperations().GetRefs(), b.SelectedOperationsProcessID, b.SelectedOperationsID)
+	appendPQRefs(p.GetSelectedOperations().GetRefs(), b.SelectedOperationsProcessID, b.SelectedOperationsID)
 	b.SelectedOperationsPresent.Append(p.GetSelectedOperations() != nil)
 
 	messages := p.GetReusedMessages().GetMessages()
@@ -48,8 +48,8 @@ func (b *pqDutyCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.ReusedMessagesTopic.Append(topics)
 	b.ReusedMessagesGossipID.Append(gossipIDs)
 	b.ReusedMessagesPresent.Append(p.GetReusedMessages() != nil)
-	appendRef(p.GetPublication(), &b.PublicationProcessID, &b.PublicationID)
-	appendPoint(p.GetPublishedAt(), b.PublishedAtDateTime, b.PublishedAtMonoNs, &b.PublishedAtProcessID, &b.PublishedAtMissing)
+	appendPQRef(p.GetPublication(), &b.PublicationProcessID, &b.PublicationID)
+	appendPQPoint(p.GetPublishedAt(), b.PublishedAtDateTime, b.PublishedAtMonoNs, &b.PublishedAtProcessID, &b.PublishedAtMissing)
 	b.AttestationRecords.Append(nullUInt(p.GetAttestationRecords()))
 
 	claims := p.GetClaimsBySlot().GetSlotClaims()

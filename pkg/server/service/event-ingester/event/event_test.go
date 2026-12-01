@@ -57,10 +57,10 @@ func TestTelemetryEventValidate(t *testing.T) {
 	log := logrus.New()
 
 	valid := &xatu.DecoratedEvent{Data: &xatu.DecoratedEvent_OtelPqDutyScheduled{OtelPqDutyScheduled: &pqproto.DutyScheduled{Envelope: envelope}}}
-	require.NoError(t, event.NewTelemetryEvent(log, "PQ_DUTY_SCHEDULED", valid).Validate(context.Background()))
-	require.Error(t, event.NewTelemetryEvent(log, "PQ_DUTY_COMPLETED", valid).Validate(context.Background()), "payload of another event type")
+	require.NoError(t, event.NewTelemetryEvent(log, "OTEL_PQ_DUTY_SCHEDULED", valid).Validate(context.Background()))
+	require.Error(t, event.NewTelemetryEvent(log, "OTEL_PQ_DUTY_COMPLETED", valid).Validate(context.Background()), "payload of another event type")
 
 	noIdentity := &xatu.DecoratedEvent{Data: &xatu.DecoratedEvent_OtelPqContext{OtelPqContext: &pqproto.Context{Envelope: &telemetry.Envelope{}}}}
-	require.Error(t, event.NewTelemetryEvent(log, "PQ_CONTEXT", noIdentity).Validate(context.Background()))
-	require.Error(t, event.NewTelemetryEvent(log, "PQ_CONTEXT", &xatu.DecoratedEvent{}).Validate(context.Background()))
+	require.Error(t, event.NewTelemetryEvent(log, "OTEL_PQ_CONTEXT", noIdentity).Validate(context.Background()))
+	require.Error(t, event.NewTelemetryEvent(log, "OTEL_PQ_CONTEXT", &xatu.DecoratedEvent{}).Validate(context.Background()))
 }

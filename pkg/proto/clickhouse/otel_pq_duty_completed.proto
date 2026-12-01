@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a pq.duty_completed event: the terminal outcome of one duty revision. Slots come from the emitting client chain context, not from the sentry wallclock, so the table has no slot_start_date_time or epoch columns.
 
+// Each row is a pq.duty_completed event: the terminal outcome of one duty revision. Slots come from the emitting client chain context, not from the sentry wallclock, so the table has no slot_start_date_time or epoch columns.
 message OtelPqDutyCompleted {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -141,6 +141,16 @@ message OtelPqDutyCompleted {
   string meta_consensus_version_patch = 75;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 76;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; terminal_date_time retains its legacy microsecond units.
+  optional int64 terminal_date_time_unix_nano = 200015;
+  // Exact signed Unix nanoseconds; collection_closed_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value collection_closed_date_time_unix_nano = 200021;
+  // Exact signed Unix nanoseconds; selection_time_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value selection_time_date_time_unix_nano = 200027;
+  // Exact signed Unix nanoseconds; published_at_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value published_at_date_time_unix_nano = 200040;
 }
 
 // Request for listing otel_pq_duty_completed records
@@ -295,6 +305,21 @@ message ListOtelPqDutyCompletedRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 69;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for terminal_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter terminal_date_time_unix_nano = 200015;
+
+  // Exact signed Unix nanosecond filter for collection_closed_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter collection_closed_date_time_unix_nano = 200021;
+
+  // Exact signed Unix nanosecond filter for selection_time_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter selection_time_date_time_unix_nano = 200027;
+
+  // Exact signed Unix nanosecond filter for published_at_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter published_at_date_time_unix_nano = 200040;
 }
 
 // Response for listing otel_pq_duty_completed records
@@ -319,7 +344,7 @@ message GetOtelPqDutyCompletedResponse {
 
 // Query otel_pq_duty_completed data
 service OtelPqDutyCompletedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a pq.duty_completed event: the terminal outcome of one duty revision. Slots come from the emitting client chain context, not from the sentry wallclock, so the table has no slot_start_date_time or epoch columns.
   rpc List(ListOtelPqDutyCompletedRequest) returns (ListOtelPqDutyCompletedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelPqDutyCompletedRequest) returns (GetOtelPqDutyCompletedResponse);

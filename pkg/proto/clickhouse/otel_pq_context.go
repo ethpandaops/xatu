@@ -1686,6 +1686,78 @@ func BuildListOtelPqContextQuery(req *ListOtelPqContextRequest, options ...Query
 		}
 	}
 
+	if req.EventDateTimeUnixNano != nil {
+		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
+		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("event_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("event_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("event_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("event_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("event_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("event_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("event_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("event_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("event_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.GenesisDateTimeUnixNano != nil {
+		if req.GenesisDateTime != nil { return SQLQuery{}, fmt.Errorf("use either genesis_date_time or genesis_date_time_unix_nano, not both") }
+		switch filter := req.GenesisDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("genesis_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("genesis_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("genesis_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("genesis_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("genesis_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("genesis_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("genesis_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("genesis_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("genesis_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1716,14 +1788,16 @@ func BuildListOtelPqContextQuery(req *ListOtelPqContextRequest, options ...Query
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
+		for i := range orderFields { if orderFields[i].Field == "event_date_time" { orderFields[i].Field = "_t.event_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "genesis_date_time" { orderFields[i].Field = "_t.genesis_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	return BuildParameterizedQuery("otel_pq_context", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1740,10 +1814,10 @@ func BuildGetOtelPqContextQuery(req *GetOtelPqContextRequest, options ...QueryOp
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_context", columns, qb, orderByClause, 1, 0, options...)

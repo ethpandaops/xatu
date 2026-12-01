@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a pq.operation_completed event: the outcome and timing of one proof operation (one backend call).
 
+// Each row is a pq.operation_completed event: the outcome and timing of one proof operation (one backend call).
 message OtelPqOperationCompleted {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -257,6 +257,32 @@ message OtelPqOperationCompleted {
   string meta_consensus_version_patch = 133;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 134;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; queued_date_time retains its legacy microsecond units.
+  optional int64 queued_date_time_unix_nano = 200038;
+  // Exact signed Unix nanoseconds; started_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value started_date_time_unix_nano = 200041;
+  // Exact signed Unix nanoseconds; backend_finished_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value backend_finished_date_time_unix_nano = 200045;
+  // Exact signed Unix nanoseconds; ready_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value ready_date_time_unix_nano = 200049;
+  // Exact signed Unix nanoseconds; terminal_date_time retains its legacy microsecond units.
+  optional int64 terminal_date_time_unix_nano = 200053;
+  // Exact signed Unix nanoseconds; rpc_started_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value rpc_started_date_time_unix_nano = 200057;
+  // Exact signed Unix nanoseconds; rpc_finished_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value rpc_finished_date_time_unix_nano = 200061;
+  // Exact signed Unix nanoseconds; caller_started_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value caller_started_date_time_unix_nano = 200083;
+  // Exact signed Unix nanoseconds; caller_finished_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value caller_finished_date_time_unix_nano = 200087;
+  // Exact signed Unix nanoseconds; worker_started_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value worker_started_date_time_unix_nano = 200091;
+  // Exact signed Unix nanoseconds; plan_ready_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value plan_ready_date_time_unix_nano = 200096;
+  // Exact signed Unix nanoseconds; submission_concurrency_sampled_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value submission_concurrency_sampled_date_time_unix_nano = 200100;
 }
 
 // Request for listing otel_pq_operation_completed records
@@ -527,6 +553,45 @@ message ListOtelPqOperationCompletedRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 127;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for queued_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter queued_date_time_unix_nano = 200038;
+
+  // Exact signed Unix nanosecond filter for started_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter started_date_time_unix_nano = 200041;
+
+  // Exact signed Unix nanosecond filter for backend_finished_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter backend_finished_date_time_unix_nano = 200045;
+
+  // Exact signed Unix nanosecond filter for ready_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter ready_date_time_unix_nano = 200049;
+
+  // Exact signed Unix nanosecond filter for terminal_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter terminal_date_time_unix_nano = 200053;
+
+  // Exact signed Unix nanosecond filter for rpc_started_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter rpc_started_date_time_unix_nano = 200057;
+
+  // Exact signed Unix nanosecond filter for rpc_finished_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter rpc_finished_date_time_unix_nano = 200061;
+
+  // Exact signed Unix nanosecond filter for caller_started_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter caller_started_date_time_unix_nano = 200083;
+
+  // Exact signed Unix nanosecond filter for caller_finished_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter caller_finished_date_time_unix_nano = 200087;
+
+  // Exact signed Unix nanosecond filter for worker_started_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter worker_started_date_time_unix_nano = 200091;
+
+  // Exact signed Unix nanosecond filter for plan_ready_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter plan_ready_date_time_unix_nano = 200096;
+
+  // Exact signed Unix nanosecond filter for submission_concurrency_sampled_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter submission_concurrency_sampled_date_time_unix_nano = 200100;
 }
 
 // Response for listing otel_pq_operation_completed records
@@ -551,7 +616,7 @@ message GetOtelPqOperationCompletedResponse {
 
 // Query otel_pq_operation_completed data
 service OtelPqOperationCompletedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a pq.operation_completed event: the outcome and timing of one proof operation (one backend call).
   rpc List(ListOtelPqOperationCompletedRequest) returns (ListOtelPqOperationCompletedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelPqOperationCompletedRequest) returns (GetOtelPqOperationCompletedResponse);

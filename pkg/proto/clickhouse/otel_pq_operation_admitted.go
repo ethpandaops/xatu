@@ -2002,6 +2002,118 @@ func BuildListOtelPqOperationAdmittedQuery(req *ListOtelPqOperationAdmittedReque
 		}
 	}
 
+	if req.EventDateTimeUnixNano != nil {
+		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
+		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("event_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("event_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("event_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("event_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("event_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("event_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("event_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("event_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("event_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.QueuedDateTimeUnixNano != nil {
+		if req.QueuedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either queued_date_time or queued_date_time_unix_nano, not both") }
+		switch filter := req.QueuedDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("queued_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("queued_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("queued_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("queued_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("queued_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("queued_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("queued_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("queued_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("queued_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.SubmissionConcurrencySampledDateTimeUnixNano != nil {
+		if req.SubmissionConcurrencySampledDateTime != nil { return SQLQuery{}, fmt.Errorf("use either submission_concurrency_sampled_date_time or submission_concurrency_sampled_date_time_unix_nano, not both") }
+		switch filter := req.SubmissionConcurrencySampledDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("submission_concurrency_sampled_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("submission_concurrency_sampled_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("submission_concurrency_sampled_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("submission_concurrency_sampled_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("submission_concurrency_sampled_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("submission_concurrency_sampled_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("submission_concurrency_sampled_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("submission_concurrency_sampled_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("submission_concurrency_sampled_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.submission_concurrency_sampled_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.submission_concurrency_sampled_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -2032,14 +2144,17 @@ func BuildListOtelPqOperationAdmittedQuery(req *ListOtelPqOperationAdmittedReque
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
+		for i := range orderFields { if orderFields[i].Field == "event_date_time" { orderFields[i].Field = "_t.event_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "queued_date_time" { orderFields[i].Field = "_t.queued_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "submission_concurrency_sampled_date_time" { orderFields[i].Field = "_t.submission_concurrency_sampled_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "operation_process_id", "operation_id", "duty_process_id", "duty_id", "duty_revision", "workload_kind", "workload_purpose", "workload_committee_index", "workload_committees_per_slot", "workload_committee_members", "workload_signatures", "workload_proposal_slot", "workload_vote_slot", "workload_vote_slots", "workload_vote_slots_present", "workload_input_proofs", "workload_input_messages", "workload_raw_signatures", "workload_sequence_process_id", "workload_sequence_id", "workload_attempt_index", "workload_baseline_process_id", "workload_baseline_id", "workload_plan_process_id", "workload_plan_id", "workload_plan_call_index", "workload_previous_retained_result_process_id", "workload_previous_retained_result_id", "toUnixTimestamp64Micro(`queued_date_time`) AS `queued_date_time`", "queued_mono_ns", "queued_process_id", "toUnixTimestamp64Micro(`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time`", "submission_concurrency_sampled_mono_ns", "submission_concurrency_sampled_process_id", "submission_concurrency_pool", "submission_concurrency_active_jobs_excluding_self", "submission_concurrency_queued_jobs_excluding_self", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "operation_process_id", "operation_id", "duty_process_id", "duty_id", "duty_revision", "workload_kind", "workload_purpose", "workload_committee_index", "workload_committees_per_slot", "workload_committee_members", "workload_signatures", "workload_proposal_slot", "workload_vote_slot", "workload_vote_slots", "workload_vote_slots_present", "workload_input_proofs", "workload_input_messages", "workload_raw_signatures", "workload_sequence_process_id", "workload_sequence_id", "workload_attempt_index", "workload_baseline_process_id", "workload_baseline_id", "workload_plan_process_id", "workload_plan_id", "workload_plan_call_index", "workload_previous_retained_result_process_id", "workload_previous_retained_result_id", "toUnixTimestamp64Micro(`queued_date_time`) AS `queued_date_time`", "toUnixTimestamp64Nano(`_t`.`queued_date_time`) AS `queued_date_time_unix_nano`", "queued_mono_ns", "queued_process_id", "toUnixTimestamp64Micro(`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time`", "toUnixTimestamp64Nano(`_t`.`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time_unix_nano`", "submission_concurrency_sampled_mono_ns", "submission_concurrency_sampled_process_id", "submission_concurrency_pool", "submission_concurrency_active_jobs_excluding_self", "submission_concurrency_queued_jobs_excluding_self", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	return BuildParameterizedQuery("otel_pq_operation_admitted", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2056,10 +2171,10 @@ func BuildGetOtelPqOperationAdmittedQuery(req *GetOtelPqOperationAdmittedRequest
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "operation_process_id", "operation_id", "duty_process_id", "duty_id", "duty_revision", "workload_kind", "workload_purpose", "workload_committee_index", "workload_committees_per_slot", "workload_committee_members", "workload_signatures", "workload_proposal_slot", "workload_vote_slot", "workload_vote_slots", "workload_vote_slots_present", "workload_input_proofs", "workload_input_messages", "workload_raw_signatures", "workload_sequence_process_id", "workload_sequence_id", "workload_attempt_index", "workload_baseline_process_id", "workload_baseline_id", "workload_plan_process_id", "workload_plan_id", "workload_plan_call_index", "workload_previous_retained_result_process_id", "workload_previous_retained_result_id", "toUnixTimestamp64Micro(`queued_date_time`) AS `queued_date_time`", "queued_mono_ns", "queued_process_id", "toUnixTimestamp64Micro(`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time`", "submission_concurrency_sampled_mono_ns", "submission_concurrency_sampled_process_id", "submission_concurrency_pool", "submission_concurrency_active_jobs_excluding_self", "submission_concurrency_queued_jobs_excluding_self", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "operation_process_id", "operation_id", "duty_process_id", "duty_id", "duty_revision", "workload_kind", "workload_purpose", "workload_committee_index", "workload_committees_per_slot", "workload_committee_members", "workload_signatures", "workload_proposal_slot", "workload_vote_slot", "workload_vote_slots", "workload_vote_slots_present", "workload_input_proofs", "workload_input_messages", "workload_raw_signatures", "workload_sequence_process_id", "workload_sequence_id", "workload_attempt_index", "workload_baseline_process_id", "workload_baseline_id", "workload_plan_process_id", "workload_plan_id", "workload_plan_call_index", "workload_previous_retained_result_process_id", "workload_previous_retained_result_id", "toUnixTimestamp64Micro(`queued_date_time`) AS `queued_date_time`", "toUnixTimestamp64Nano(`_t`.`queued_date_time`) AS `queued_date_time_unix_nano`", "queued_mono_ns", "queued_process_id", "toUnixTimestamp64Micro(`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time`", "toUnixTimestamp64Nano(`_t`.`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time_unix_nano`", "submission_concurrency_sampled_mono_ns", "submission_concurrency_sampled_process_id", "submission_concurrency_pool", "submission_concurrency_active_jobs_excluding_self", "submission_concurrency_queued_jobs_excluding_self", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_operation_admitted", columns, qb, orderByClause, 1, 0, options...)

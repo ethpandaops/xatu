@@ -3954,6 +3954,514 @@ func BuildListOtelPqOperationCompletedQuery(req *ListOtelPqOperationCompletedReq
 		}
 	}
 
+	if req.EventDateTimeUnixNano != nil {
+		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
+		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("event_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("event_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("event_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("event_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("event_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("event_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("event_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("event_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("event_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.QueuedDateTimeUnixNano != nil {
+		if req.QueuedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either queued_date_time or queued_date_time_unix_nano, not both") }
+		switch filter := req.QueuedDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("queued_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("queued_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("queued_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("queued_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("queued_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("queued_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("queued_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("queued_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("queued_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.StartedDateTimeUnixNano != nil {
+		if req.StartedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either started_date_time or started_date_time_unix_nano, not both") }
+		switch filter := req.StartedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("started_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("started_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("started_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("started_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("started_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("started_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("started_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("started_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("started_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.started_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.started_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.BackendFinishedDateTimeUnixNano != nil {
+		if req.BackendFinishedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either backend_finished_date_time or backend_finished_date_time_unix_nano, not both") }
+		switch filter := req.BackendFinishedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("backend_finished_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("backend_finished_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("backend_finished_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("backend_finished_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("backend_finished_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("backend_finished_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("backend_finished_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("backend_finished_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("backend_finished_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.backend_finished_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.backend_finished_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.ReadyDateTimeUnixNano != nil {
+		if req.ReadyDateTime != nil { return SQLQuery{}, fmt.Errorf("use either ready_date_time or ready_date_time_unix_nano, not both") }
+		switch filter := req.ReadyDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("ready_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("ready_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("ready_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("ready_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("ready_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("ready_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("ready_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("ready_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("ready_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.ready_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.ready_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.TerminalDateTimeUnixNano != nil {
+		if req.TerminalDateTime != nil { return SQLQuery{}, fmt.Errorf("use either terminal_date_time or terminal_date_time_unix_nano, not both") }
+		switch filter := req.TerminalDateTimeUnixNano.Filter.(type) {
+		case *Int64Filter_Eq:
+			qb.AddCondition("terminal_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *Int64Filter_Ne:
+			qb.AddCondition("terminal_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *Int64Filter_Lt:
+			qb.AddCondition("terminal_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *Int64Filter_Lte:
+			qb.AddCondition("terminal_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *Int64Filter_Gt:
+			qb.AddCondition("terminal_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *Int64Filter_Gte:
+			qb.AddCondition("terminal_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *Int64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("terminal_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *Int64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("terminal_date_time", values)
+			}
+		case *Int64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("terminal_date_time", values)
+			}
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.RpcStartedDateTimeUnixNano != nil {
+		if req.RpcStartedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either rpc_started_date_time or rpc_started_date_time_unix_nano, not both") }
+		switch filter := req.RpcStartedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("rpc_started_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("rpc_started_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("rpc_started_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("rpc_started_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("rpc_started_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("rpc_started_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("rpc_started_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("rpc_started_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("rpc_started_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.rpc_started_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.rpc_started_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.RpcFinishedDateTimeUnixNano != nil {
+		if req.RpcFinishedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either rpc_finished_date_time or rpc_finished_date_time_unix_nano, not both") }
+		switch filter := req.RpcFinishedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("rpc_finished_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("rpc_finished_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("rpc_finished_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("rpc_finished_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("rpc_finished_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("rpc_finished_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("rpc_finished_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("rpc_finished_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("rpc_finished_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.rpc_finished_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.rpc_finished_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.CallerStartedDateTimeUnixNano != nil {
+		if req.CallerStartedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either caller_started_date_time or caller_started_date_time_unix_nano, not both") }
+		switch filter := req.CallerStartedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("caller_started_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("caller_started_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("caller_started_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("caller_started_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("caller_started_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("caller_started_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("caller_started_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("caller_started_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("caller_started_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.caller_started_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.caller_started_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.CallerFinishedDateTimeUnixNano != nil {
+		if req.CallerFinishedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either caller_finished_date_time or caller_finished_date_time_unix_nano, not both") }
+		switch filter := req.CallerFinishedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("caller_finished_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("caller_finished_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("caller_finished_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("caller_finished_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("caller_finished_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("caller_finished_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("caller_finished_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("caller_finished_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("caller_finished_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.caller_finished_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.caller_finished_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.WorkerStartedDateTimeUnixNano != nil {
+		if req.WorkerStartedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either worker_started_date_time or worker_started_date_time_unix_nano, not both") }
+		switch filter := req.WorkerStartedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("worker_started_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("worker_started_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("worker_started_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("worker_started_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("worker_started_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("worker_started_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("worker_started_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("worker_started_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("worker_started_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.worker_started_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.worker_started_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.PlanReadyDateTimeUnixNano != nil {
+		if req.PlanReadyDateTime != nil { return SQLQuery{}, fmt.Errorf("use either plan_ready_date_time or plan_ready_date_time_unix_nano, not both") }
+		switch filter := req.PlanReadyDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("plan_ready_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("plan_ready_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("plan_ready_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("plan_ready_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("plan_ready_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("plan_ready_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("plan_ready_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("plan_ready_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("plan_ready_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.plan_ready_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.plan_ready_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.SubmissionConcurrencySampledDateTimeUnixNano != nil {
+		if req.SubmissionConcurrencySampledDateTime != nil { return SQLQuery{}, fmt.Errorf("use either submission_concurrency_sampled_date_time or submission_concurrency_sampled_date_time_unix_nano, not both") }
+		switch filter := req.SubmissionConcurrencySampledDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("submission_concurrency_sampled_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("submission_concurrency_sampled_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("submission_concurrency_sampled_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("submission_concurrency_sampled_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("submission_concurrency_sampled_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("submission_concurrency_sampled_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("submission_concurrency_sampled_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("submission_concurrency_sampled_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("submission_concurrency_sampled_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.submission_concurrency_sampled_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.submission_concurrency_sampled_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -3984,14 +4492,27 @@ func BuildListOtelPqOperationCompletedQuery(req *ListOtelPqOperationCompletedReq
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
+		for i := range orderFields { if orderFields[i].Field == "event_date_time" { orderFields[i].Field = "_t.event_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "queued_date_time" { orderFields[i].Field = "_t.queued_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "started_date_time" { orderFields[i].Field = "_t.started_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "backend_finished_date_time" { orderFields[i].Field = "_t.backend_finished_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "ready_date_time" { orderFields[i].Field = "_t.ready_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "terminal_date_time" { orderFields[i].Field = "_t.terminal_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "rpc_started_date_time" { orderFields[i].Field = "_t.rpc_started_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "rpc_finished_date_time" { orderFields[i].Field = "_t.rpc_finished_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "caller_started_date_time" { orderFields[i].Field = "_t.caller_started_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "caller_finished_date_time" { orderFields[i].Field = "_t.caller_finished_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "worker_started_date_time" { orderFields[i].Field = "_t.worker_started_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "plan_ready_date_time" { orderFields[i].Field = "_t.plan_ready_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "submission_concurrency_sampled_date_time" { orderFields[i].Field = "_t.submission_concurrency_sampled_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "operation_process_id", "operation_id", "duty_process_id", "duty_id", "duty_revision", "workload_kind", "workload_purpose", "workload_committee_index", "workload_committees_per_slot", "workload_committee_members", "workload_signatures", "workload_proposal_slot", "workload_vote_slot", "workload_vote_slots", "workload_vote_slots_present", "workload_input_proofs", "workload_input_messages", "workload_raw_signatures", "workload_sequence_process_id", "workload_sequence_id", "workload_attempt_index", "workload_baseline_process_id", "workload_baseline_id", "workload_plan_process_id", "workload_plan_id", "workload_plan_call_index", "workload_previous_retained_result_process_id", "workload_previous_retained_result_id", "toUnixTimestamp64Micro(`queued_date_time`) AS `queued_date_time`", "queued_mono_ns", "queued_process_id", "toUnixTimestamp64Micro(`started_date_time`) AS `started_date_time`", "started_mono_ns", "started_process_id", "started_missing", "toUnixTimestamp64Micro(`backend_finished_date_time`) AS `backend_finished_date_time`", "backend_finished_mono_ns", "backend_finished_process_id", "backend_finished_missing", "toUnixTimestamp64Micro(`ready_date_time`) AS `ready_date_time`", "ready_mono_ns", "ready_process_id", "ready_missing", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "terminal_mono_ns", "terminal_process_id", "timing_scope", "toUnixTimestamp64Micro(`rpc_started_date_time`) AS `rpc_started_date_time`", "rpc_started_mono_ns", "rpc_started_process_id", "rpc_started_missing", "toUnixTimestamp64Micro(`rpc_finished_date_time`) AS `rpc_finished_date_time`", "rpc_finished_mono_ns", "rpc_finished_process_id", "rpc_finished_missing", "outcome", "reason", "output_proof_bytes", "claims_input_sum", "claims_input_unique", "claims_baseline_unique", "claims_output_unique", "claims_added_unique", "claims_present", "NULLIF(`credited_parent_root`, repeat('\x00', 66)) AS `credited_parent_root`", "NULLIF(`credited_state_root`, repeat('\x00', 66)) AS `credited_state_root`", "credited_definition", "credited_unit", "credited_baseline", "credited_output", "concurrency_active_jobs_including_self", "concurrency_queued_jobs_excluding_self", "concurrency_pool", "toUnixTimestamp64Micro(`caller_started_date_time`) AS `caller_started_date_time`", "caller_started_mono_ns", "caller_started_process_id", "caller_started_missing", "toUnixTimestamp64Micro(`caller_finished_date_time`) AS `caller_finished_date_time`", "caller_finished_mono_ns", "caller_finished_process_id", "caller_finished_missing", "toUnixTimestamp64Micro(`worker_started_date_time`) AS `worker_started_date_time`", "worker_started_mono_ns", "worker_started_process_id", "worker_started_missing", "ready_kind", "toUnixTimestamp64Micro(`plan_ready_date_time`) AS `plan_ready_date_time`", "plan_ready_mono_ns", "plan_ready_process_id", "plan_ready_missing", "toUnixTimestamp64Micro(`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time`", "submission_concurrency_sampled_mono_ns", "submission_concurrency_sampled_process_id", "submission_concurrency_pool", "submission_concurrency_active_jobs_excluding_self", "submission_concurrency_queued_jobs_excluding_self", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "operation_process_id", "operation_id", "duty_process_id", "duty_id", "duty_revision", "workload_kind", "workload_purpose", "workload_committee_index", "workload_committees_per_slot", "workload_committee_members", "workload_signatures", "workload_proposal_slot", "workload_vote_slot", "workload_vote_slots", "workload_vote_slots_present", "workload_input_proofs", "workload_input_messages", "workload_raw_signatures", "workload_sequence_process_id", "workload_sequence_id", "workload_attempt_index", "workload_baseline_process_id", "workload_baseline_id", "workload_plan_process_id", "workload_plan_id", "workload_plan_call_index", "workload_previous_retained_result_process_id", "workload_previous_retained_result_id", "toUnixTimestamp64Micro(`queued_date_time`) AS `queued_date_time`", "toUnixTimestamp64Nano(`_t`.`queued_date_time`) AS `queued_date_time_unix_nano`", "queued_mono_ns", "queued_process_id", "toUnixTimestamp64Micro(`started_date_time`) AS `started_date_time`", "toUnixTimestamp64Nano(`_t`.`started_date_time`) AS `started_date_time_unix_nano`", "started_mono_ns", "started_process_id", "started_missing", "toUnixTimestamp64Micro(`backend_finished_date_time`) AS `backend_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`backend_finished_date_time`) AS `backend_finished_date_time_unix_nano`", "backend_finished_mono_ns", "backend_finished_process_id", "backend_finished_missing", "toUnixTimestamp64Micro(`ready_date_time`) AS `ready_date_time`", "toUnixTimestamp64Nano(`_t`.`ready_date_time`) AS `ready_date_time_unix_nano`", "ready_mono_ns", "ready_process_id", "ready_missing", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "timing_scope", "toUnixTimestamp64Micro(`rpc_started_date_time`) AS `rpc_started_date_time`", "toUnixTimestamp64Nano(`_t`.`rpc_started_date_time`) AS `rpc_started_date_time_unix_nano`", "rpc_started_mono_ns", "rpc_started_process_id", "rpc_started_missing", "toUnixTimestamp64Micro(`rpc_finished_date_time`) AS `rpc_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`rpc_finished_date_time`) AS `rpc_finished_date_time_unix_nano`", "rpc_finished_mono_ns", "rpc_finished_process_id", "rpc_finished_missing", "outcome", "reason", "output_proof_bytes", "claims_input_sum", "claims_input_unique", "claims_baseline_unique", "claims_output_unique", "claims_added_unique", "claims_present", "NULLIF(`credited_parent_root`, repeat('\x00', 66)) AS `credited_parent_root`", "NULLIF(`credited_state_root`, repeat('\x00', 66)) AS `credited_state_root`", "credited_definition", "credited_unit", "credited_baseline", "credited_output", "concurrency_active_jobs_including_self", "concurrency_queued_jobs_excluding_self", "concurrency_pool", "toUnixTimestamp64Micro(`caller_started_date_time`) AS `caller_started_date_time`", "toUnixTimestamp64Nano(`_t`.`caller_started_date_time`) AS `caller_started_date_time_unix_nano`", "caller_started_mono_ns", "caller_started_process_id", "caller_started_missing", "toUnixTimestamp64Micro(`caller_finished_date_time`) AS `caller_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`caller_finished_date_time`) AS `caller_finished_date_time_unix_nano`", "caller_finished_mono_ns", "caller_finished_process_id", "caller_finished_missing", "toUnixTimestamp64Micro(`worker_started_date_time`) AS `worker_started_date_time`", "toUnixTimestamp64Nano(`_t`.`worker_started_date_time`) AS `worker_started_date_time_unix_nano`", "worker_started_mono_ns", "worker_started_process_id", "worker_started_missing", "ready_kind", "toUnixTimestamp64Micro(`plan_ready_date_time`) AS `plan_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`plan_ready_date_time`) AS `plan_ready_date_time_unix_nano`", "plan_ready_mono_ns", "plan_ready_process_id", "plan_ready_missing", "toUnixTimestamp64Micro(`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time`", "toUnixTimestamp64Nano(`_t`.`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time_unix_nano`", "submission_concurrency_sampled_mono_ns", "submission_concurrency_sampled_process_id", "submission_concurrency_pool", "submission_concurrency_active_jobs_excluding_self", "submission_concurrency_queued_jobs_excluding_self", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	return BuildParameterizedQuery("otel_pq_operation_completed", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -4008,10 +4529,10 @@ func BuildGetOtelPqOperationCompletedQuery(req *GetOtelPqOperationCompletedReque
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "operation_process_id", "operation_id", "duty_process_id", "duty_id", "duty_revision", "workload_kind", "workload_purpose", "workload_committee_index", "workload_committees_per_slot", "workload_committee_members", "workload_signatures", "workload_proposal_slot", "workload_vote_slot", "workload_vote_slots", "workload_vote_slots_present", "workload_input_proofs", "workload_input_messages", "workload_raw_signatures", "workload_sequence_process_id", "workload_sequence_id", "workload_attempt_index", "workload_baseline_process_id", "workload_baseline_id", "workload_plan_process_id", "workload_plan_id", "workload_plan_call_index", "workload_previous_retained_result_process_id", "workload_previous_retained_result_id", "toUnixTimestamp64Micro(`queued_date_time`) AS `queued_date_time`", "queued_mono_ns", "queued_process_id", "toUnixTimestamp64Micro(`started_date_time`) AS `started_date_time`", "started_mono_ns", "started_process_id", "started_missing", "toUnixTimestamp64Micro(`backend_finished_date_time`) AS `backend_finished_date_time`", "backend_finished_mono_ns", "backend_finished_process_id", "backend_finished_missing", "toUnixTimestamp64Micro(`ready_date_time`) AS `ready_date_time`", "ready_mono_ns", "ready_process_id", "ready_missing", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "terminal_mono_ns", "terminal_process_id", "timing_scope", "toUnixTimestamp64Micro(`rpc_started_date_time`) AS `rpc_started_date_time`", "rpc_started_mono_ns", "rpc_started_process_id", "rpc_started_missing", "toUnixTimestamp64Micro(`rpc_finished_date_time`) AS `rpc_finished_date_time`", "rpc_finished_mono_ns", "rpc_finished_process_id", "rpc_finished_missing", "outcome", "reason", "output_proof_bytes", "claims_input_sum", "claims_input_unique", "claims_baseline_unique", "claims_output_unique", "claims_added_unique", "claims_present", "NULLIF(`credited_parent_root`, repeat('\x00', 66)) AS `credited_parent_root`", "NULLIF(`credited_state_root`, repeat('\x00', 66)) AS `credited_state_root`", "credited_definition", "credited_unit", "credited_baseline", "credited_output", "concurrency_active_jobs_including_self", "concurrency_queued_jobs_excluding_self", "concurrency_pool", "toUnixTimestamp64Micro(`caller_started_date_time`) AS `caller_started_date_time`", "caller_started_mono_ns", "caller_started_process_id", "caller_started_missing", "toUnixTimestamp64Micro(`caller_finished_date_time`) AS `caller_finished_date_time`", "caller_finished_mono_ns", "caller_finished_process_id", "caller_finished_missing", "toUnixTimestamp64Micro(`worker_started_date_time`) AS `worker_started_date_time`", "worker_started_mono_ns", "worker_started_process_id", "worker_started_missing", "ready_kind", "toUnixTimestamp64Micro(`plan_ready_date_time`) AS `plan_ready_date_time`", "plan_ready_mono_ns", "plan_ready_process_id", "plan_ready_missing", "toUnixTimestamp64Micro(`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time`", "submission_concurrency_sampled_mono_ns", "submission_concurrency_sampled_process_id", "submission_concurrency_pool", "submission_concurrency_active_jobs_excluding_self", "submission_concurrency_queued_jobs_excluding_self", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "operation_process_id", "operation_id", "duty_process_id", "duty_id", "duty_revision", "workload_kind", "workload_purpose", "workload_committee_index", "workload_committees_per_slot", "workload_committee_members", "workload_signatures", "workload_proposal_slot", "workload_vote_slot", "workload_vote_slots", "workload_vote_slots_present", "workload_input_proofs", "workload_input_messages", "workload_raw_signatures", "workload_sequence_process_id", "workload_sequence_id", "workload_attempt_index", "workload_baseline_process_id", "workload_baseline_id", "workload_plan_process_id", "workload_plan_id", "workload_plan_call_index", "workload_previous_retained_result_process_id", "workload_previous_retained_result_id", "toUnixTimestamp64Micro(`queued_date_time`) AS `queued_date_time`", "toUnixTimestamp64Nano(`_t`.`queued_date_time`) AS `queued_date_time_unix_nano`", "queued_mono_ns", "queued_process_id", "toUnixTimestamp64Micro(`started_date_time`) AS `started_date_time`", "toUnixTimestamp64Nano(`_t`.`started_date_time`) AS `started_date_time_unix_nano`", "started_mono_ns", "started_process_id", "started_missing", "toUnixTimestamp64Micro(`backend_finished_date_time`) AS `backend_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`backend_finished_date_time`) AS `backend_finished_date_time_unix_nano`", "backend_finished_mono_ns", "backend_finished_process_id", "backend_finished_missing", "toUnixTimestamp64Micro(`ready_date_time`) AS `ready_date_time`", "toUnixTimestamp64Nano(`_t`.`ready_date_time`) AS `ready_date_time_unix_nano`", "ready_mono_ns", "ready_process_id", "ready_missing", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "timing_scope", "toUnixTimestamp64Micro(`rpc_started_date_time`) AS `rpc_started_date_time`", "toUnixTimestamp64Nano(`_t`.`rpc_started_date_time`) AS `rpc_started_date_time_unix_nano`", "rpc_started_mono_ns", "rpc_started_process_id", "rpc_started_missing", "toUnixTimestamp64Micro(`rpc_finished_date_time`) AS `rpc_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`rpc_finished_date_time`) AS `rpc_finished_date_time_unix_nano`", "rpc_finished_mono_ns", "rpc_finished_process_id", "rpc_finished_missing", "outcome", "reason", "output_proof_bytes", "claims_input_sum", "claims_input_unique", "claims_baseline_unique", "claims_output_unique", "claims_added_unique", "claims_present", "NULLIF(`credited_parent_root`, repeat('\x00', 66)) AS `credited_parent_root`", "NULLIF(`credited_state_root`, repeat('\x00', 66)) AS `credited_state_root`", "credited_definition", "credited_unit", "credited_baseline", "credited_output", "concurrency_active_jobs_including_self", "concurrency_queued_jobs_excluding_self", "concurrency_pool", "toUnixTimestamp64Micro(`caller_started_date_time`) AS `caller_started_date_time`", "toUnixTimestamp64Nano(`_t`.`caller_started_date_time`) AS `caller_started_date_time_unix_nano`", "caller_started_mono_ns", "caller_started_process_id", "caller_started_missing", "toUnixTimestamp64Micro(`caller_finished_date_time`) AS `caller_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`caller_finished_date_time`) AS `caller_finished_date_time_unix_nano`", "caller_finished_mono_ns", "caller_finished_process_id", "caller_finished_missing", "toUnixTimestamp64Micro(`worker_started_date_time`) AS `worker_started_date_time`", "toUnixTimestamp64Nano(`_t`.`worker_started_date_time`) AS `worker_started_date_time_unix_nano`", "worker_started_mono_ns", "worker_started_process_id", "worker_started_missing", "ready_kind", "toUnixTimestamp64Micro(`plan_ready_date_time`) AS `plan_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`plan_ready_date_time`) AS `plan_ready_date_time_unix_nano`", "plan_ready_mono_ns", "plan_ready_process_id", "plan_ready_missing", "toUnixTimestamp64Micro(`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time`", "toUnixTimestamp64Nano(`_t`.`submission_concurrency_sampled_date_time`) AS `submission_concurrency_sampled_date_time_unix_nano`", "submission_concurrency_sampled_mono_ns", "submission_concurrency_sampled_process_id", "submission_concurrency_pool", "submission_concurrency_active_jobs_excluding_self", "submission_concurrency_queued_jobs_excluding_self", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_operation_completed", columns, qb, orderByClause, 1, 0, options...)

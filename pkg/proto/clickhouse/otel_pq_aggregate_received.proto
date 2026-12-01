@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a pq.aggregate_received event: the first application delivery of an aggregate gossip message to a client, before validation is queued.
 
+// Each row is a pq.aggregate_received event: the first application delivery of an aggregate gossip message to a client, before validation is queued.
 message OtelPqAggregateReceived {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -79,6 +79,10 @@ message OtelPqAggregateReceived {
   string meta_consensus_version_patch = 44;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 45;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; received_date_time retains its legacy microsecond units.
+  optional int64 received_date_time_unix_nano = 200014;
 }
 
 // Request for listing otel_pq_aggregate_received records
@@ -171,6 +175,12 @@ message ListOtelPqAggregateReceivedRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 38;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for received_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter received_date_time_unix_nano = 200014;
 }
 
 // Response for listing otel_pq_aggregate_received records
@@ -195,7 +205,7 @@ message GetOtelPqAggregateReceivedResponse {
 
 // Query otel_pq_aggregate_received data
 service OtelPqAggregateReceivedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a pq.aggregate_received event: the first application delivery of an aggregate gossip message to a client, before validation is queued.
   rpc List(ListOtelPqAggregateReceivedRequest) returns (ListOtelPqAggregateReceivedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelPqAggregateReceivedRequest) returns (GetOtelPqAggregateReceivedResponse);

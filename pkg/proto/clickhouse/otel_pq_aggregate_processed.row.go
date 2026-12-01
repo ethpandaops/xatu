@@ -18,6 +18,7 @@ import (
 type OtelPqAggregateProcessedRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -47,18 +48,22 @@ type OtelPqAggregateProcessedRow struct {
 	SizesCompressedPayloadBytes *uint64 `ch:"sizes_compressed_payload_bytes" json:"sizes_compressed_payload_bytes"`
 	SizesProofBytes *uint64 `ch:"sizes_proof_bytes" json:"sizes_proof_bytes"`
 	QueuedDateTime *int64 `ch:"queued_date_time" json:"queued_date_time"`
+	QueuedDateTimeUnixNano *int64 `ch:"queued_date_time_unix_nano" json:"queued_date_time_unix_nano"`
 	QueuedMonoNs *uint64 `ch:"queued_mono_ns" json:"queued_mono_ns"`
 	QueuedProcessId string `ch:"queued_process_id" json:"queued_process_id"`
 	QueuedMissing string `ch:"queued_missing" json:"queued_missing"`
 	StartedDateTime *int64 `ch:"started_date_time" json:"started_date_time"`
+	StartedDateTimeUnixNano *int64 `ch:"started_date_time_unix_nano" json:"started_date_time_unix_nano"`
 	StartedMonoNs *uint64 `ch:"started_mono_ns" json:"started_mono_ns"`
 	StartedProcessId string `ch:"started_process_id" json:"started_process_id"`
 	StartedMissing string `ch:"started_missing" json:"started_missing"`
 	FinishedDateTime *int64 `ch:"finished_date_time" json:"finished_date_time"`
+	FinishedDateTimeUnixNano *int64 `ch:"finished_date_time_unix_nano" json:"finished_date_time_unix_nano"`
 	FinishedMonoNs *uint64 `ch:"finished_mono_ns" json:"finished_mono_ns"`
 	FinishedProcessId string `ch:"finished_process_id" json:"finished_process_id"`
 	FinishedMissing string `ch:"finished_missing" json:"finished_missing"`
 	UsableDateTime *int64 `ch:"usable_date_time" json:"usable_date_time"`
+	UsableDateTimeUnixNano *int64 `ch:"usable_date_time_unix_nano" json:"usable_date_time_unix_nano"`
 	UsableMonoNs *uint64 `ch:"usable_mono_ns" json:"usable_mono_ns"`
 	UsableProcessId string `ch:"usable_process_id" json:"usable_process_id"`
 	UsableMissing string `ch:"usable_missing" json:"usable_missing"`
@@ -102,6 +107,7 @@ func (r *OtelPqAggregateProcessedRow) ToProto() *OtelPqAggregateProcessed {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -155,6 +161,7 @@ func (r *OtelPqAggregateProcessedRow) ToProto() *OtelPqAggregateProcessed {
 	if r.QueuedDateTime != nil {
 		p.QueuedDateTime = wrapperspb.Int64(*r.QueuedDateTime)
 	}
+	if r.QueuedDateTimeUnixNano != nil { p.QueuedDateTimeUnixNano = wrapperspb.Int64(*r.QueuedDateTimeUnixNano) }
 	if r.QueuedMonoNs != nil {
 		p.QueuedMonoNs = wrapperspb.UInt64(*r.QueuedMonoNs)
 	}
@@ -163,6 +170,7 @@ func (r *OtelPqAggregateProcessedRow) ToProto() *OtelPqAggregateProcessed {
 	if r.StartedDateTime != nil {
 		p.StartedDateTime = wrapperspb.Int64(*r.StartedDateTime)
 	}
+	if r.StartedDateTimeUnixNano != nil { p.StartedDateTimeUnixNano = wrapperspb.Int64(*r.StartedDateTimeUnixNano) }
 	if r.StartedMonoNs != nil {
 		p.StartedMonoNs = wrapperspb.UInt64(*r.StartedMonoNs)
 	}
@@ -171,6 +179,7 @@ func (r *OtelPqAggregateProcessedRow) ToProto() *OtelPqAggregateProcessed {
 	if r.FinishedDateTime != nil {
 		p.FinishedDateTime = wrapperspb.Int64(*r.FinishedDateTime)
 	}
+	if r.FinishedDateTimeUnixNano != nil { p.FinishedDateTimeUnixNano = wrapperspb.Int64(*r.FinishedDateTimeUnixNano) }
 	if r.FinishedMonoNs != nil {
 		p.FinishedMonoNs = wrapperspb.UInt64(*r.FinishedMonoNs)
 	}
@@ -179,6 +188,7 @@ func (r *OtelPqAggregateProcessedRow) ToProto() *OtelPqAggregateProcessed {
 	if r.UsableDateTime != nil {
 		p.UsableDateTime = wrapperspb.Int64(*r.UsableDateTime)
 	}
+	if r.UsableDateTimeUnixNano != nil { p.UsableDateTimeUnixNano = wrapperspb.Int64(*r.UsableDateTimeUnixNano) }
 	if r.UsableMonoNs != nil {
 		p.UsableMonoNs = wrapperspb.UInt64(*r.UsableMonoNs)
 	}

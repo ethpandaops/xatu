@@ -18,6 +18,7 @@ import (
 type OtelPqAggregatePublishedRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -30,9 +31,11 @@ type OtelPqAggregatePublishedRow struct {
 	PublicationProcessId string `ch:"publication_process_id" json:"publication_process_id"`
 	PublicationId string `ch:"publication_id" json:"publication_id"`
 	RequestedDateTime int64 `ch:"requested_date_time" json:"requested_date_time"`
+	RequestedDateTimeUnixNano int64 `ch:"requested_date_time_unix_nano" json:"requested_date_time_unix_nano"`
 	RequestedMonoNs uint64 `ch:"requested_mono_ns" json:"requested_mono_ns"`
 	RequestedProcessId string `ch:"requested_process_id" json:"requested_process_id"`
 	ReturnedDateTime *int64 `ch:"returned_date_time" json:"returned_date_time"`
+	ReturnedDateTimeUnixNano *int64 `ch:"returned_date_time_unix_nano" json:"returned_date_time_unix_nano"`
 	ReturnedMonoNs *uint64 `ch:"returned_mono_ns" json:"returned_mono_ns"`
 	ReturnedProcessId string `ch:"returned_process_id" json:"returned_process_id"`
 	ReturnedMissing string `ch:"returned_missing" json:"returned_missing"`
@@ -59,6 +62,7 @@ type OtelPqAggregatePublishedRow struct {
 	SizesCompressedPayloadBytes *uint64 `ch:"sizes_compressed_payload_bytes" json:"sizes_compressed_payload_bytes"`
 	SizesProofBytes *uint64 `ch:"sizes_proof_bytes" json:"sizes_proof_bytes"`
 	HandoffDateTime *int64 `ch:"handoff_date_time" json:"handoff_date_time"`
+	HandoffDateTimeUnixNano *int64 `ch:"handoff_date_time_unix_nano" json:"handoff_date_time_unix_nano"`
 	HandoffMonoNs *uint64 `ch:"handoff_mono_ns" json:"handoff_mono_ns"`
 	HandoffProcessId string `ch:"handoff_process_id" json:"handoff_process_id"`
 	HandoffMissing string `ch:"handoff_missing" json:"handoff_missing"`
@@ -95,6 +99,7 @@ func (r *OtelPqAggregatePublishedRow) ToProto() *OtelPqAggregatePublished {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -109,11 +114,13 @@ func (r *OtelPqAggregatePublishedRow) ToProto() *OtelPqAggregatePublished {
 	p.PublicationProcessId = r.PublicationProcessId
 	p.PublicationId = r.PublicationId
 	p.RequestedDateTime = r.RequestedDateTime
+	{ value := r.RequestedDateTimeUnixNano; p.RequestedDateTimeUnixNano = &value }
 	p.RequestedMonoNs = r.RequestedMonoNs
 	p.RequestedProcessId = r.RequestedProcessId
 	if r.ReturnedDateTime != nil {
 		p.ReturnedDateTime = wrapperspb.Int64(*r.ReturnedDateTime)
 	}
+	if r.ReturnedDateTimeUnixNano != nil { p.ReturnedDateTimeUnixNano = wrapperspb.Int64(*r.ReturnedDateTimeUnixNano) }
 	if r.ReturnedMonoNs != nil {
 		p.ReturnedMonoNs = wrapperspb.UInt64(*r.ReturnedMonoNs)
 	}
@@ -168,6 +175,7 @@ func (r *OtelPqAggregatePublishedRow) ToProto() *OtelPqAggregatePublished {
 	if r.HandoffDateTime != nil {
 		p.HandoffDateTime = wrapperspb.Int64(*r.HandoffDateTime)
 	}
+	if r.HandoffDateTimeUnixNano != nil { p.HandoffDateTimeUnixNano = wrapperspb.Int64(*r.HandoffDateTimeUnixNano) }
 	if r.HandoffMonoNs != nil {
 		p.HandoffMonoNs = wrapperspb.UInt64(*r.HandoffMonoNs)
 	}

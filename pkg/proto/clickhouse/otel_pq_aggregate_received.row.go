@@ -18,6 +18,7 @@ import (
 type OtelPqAggregateReceivedRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -30,6 +31,7 @@ type OtelPqAggregateReceivedRow struct {
 	AttemptProcessId string `ch:"attempt_process_id" json:"attempt_process_id"`
 	AttemptId string `ch:"attempt_id" json:"attempt_id"`
 	ReceivedDateTime int64 `ch:"received_date_time" json:"received_date_time"`
+	ReceivedDateTimeUnixNano int64 `ch:"received_date_time_unix_nano" json:"received_date_time_unix_nano"`
 	ReceivedMonoNs uint64 `ch:"received_mono_ns" json:"received_mono_ns"`
 	ReceivedProcessId string `ch:"received_process_id" json:"received_process_id"`
 	MetaClientName string `ch:"meta_client_name" json:"meta_client_name"`
@@ -64,6 +66,7 @@ func (r *OtelPqAggregateReceivedRow) ToProto() *OtelPqAggregateReceived {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -76,6 +79,7 @@ func (r *OtelPqAggregateReceivedRow) ToProto() *OtelPqAggregateReceived {
 	p.AttemptProcessId = r.AttemptProcessId
 	p.AttemptId = r.AttemptId
 	p.ReceivedDateTime = r.ReceivedDateTime
+	{ value := r.ReceivedDateTimeUnixNano; p.ReceivedDateTimeUnixNano = &value }
 	p.ReceivedMonoNs = r.ReceivedMonoNs
 	p.ReceivedProcessId = r.ReceivedProcessId
 	p.MetaClientName = r.MetaClientName

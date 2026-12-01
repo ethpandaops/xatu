@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a pq.validation_batch event: one real validation batch whose execution cannot be separated per member.
 
+// Each row is a pq.validation_batch event: one real validation batch whose execution cannot be separated per member.
 message OtelPqValidationBatch {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -105,6 +105,14 @@ message OtelPqValidationBatch {
   string meta_consensus_version_patch = 57;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 58;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; queued_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value queued_date_time_unix_nano = 200012;
+  // Exact signed Unix nanoseconds; started_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value started_date_time_unix_nano = 200016;
+  // Exact signed Unix nanoseconds; finished_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value finished_date_time_unix_nano = 200020;
 }
 
 // Request for listing otel_pq_validation_batch records
@@ -223,6 +231,18 @@ message ListOtelPqValidationBatchRequest {
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
   string order_by = 51;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for queued_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter queued_date_time_unix_nano = 200012;
+
+  // Exact signed Unix nanosecond filter for started_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter started_date_time_unix_nano = 200016;
+
+  // Exact signed Unix nanosecond filter for finished_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter finished_date_time_unix_nano = 200020;
 }
 
 // Response for listing otel_pq_validation_batch records
@@ -247,7 +267,7 @@ message GetOtelPqValidationBatchResponse {
 
 // Query otel_pq_validation_batch data
 service OtelPqValidationBatchService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a pq.validation_batch event: one real validation batch whose execution cannot be separated per member.
   rpc List(ListOtelPqValidationBatchRequest) returns (ListOtelPqValidationBatchResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelPqValidationBatchRequest) returns (GetOtelPqValidationBatchResponse);

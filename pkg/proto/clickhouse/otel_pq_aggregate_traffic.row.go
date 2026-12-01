@@ -18,6 +18,7 @@ import (
 type OtelPqAggregateTrafficRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	EventDateTime int64 `ch:"event_date_time" json:"event_date_time"`
+	EventDateTimeUnixNano int64 `ch:"event_date_time_unix_nano" json:"event_date_time_unix_nano"`
 	NodeId string `ch:"node_id" json:"node_id"`
 	ServiceName string `ch:"service_name" json:"service_name"`
 	ProcessId string `ch:"process_id" json:"process_id"`
@@ -27,6 +28,7 @@ type OtelPqAggregateTrafficRow struct {
 	SchemaVersion string `ch:"schema_version" json:"schema_version"`
 	Topic string `ch:"topic" json:"topic"`
 	WindowStartDateTime int64 `ch:"window_start_date_time" json:"window_start_date_time"`
+	WindowStartDateTimeUnixNano int64 `ch:"window_start_date_time_unix_nano" json:"window_start_date_time_unix_nano"`
 	WindowStartMonoNs uint64 `ch:"window_start_mono_ns" json:"window_start_mono_ns"`
 	WindowStartProcessId string `ch:"window_start_process_id" json:"window_start_process_id"`
 	BucketNs uint64 `ch:"bucket_ns" json:"bucket_ns"`
@@ -37,10 +39,14 @@ type OtelPqAggregateTrafficRow struct {
 	TxScopePayloadEncoding string `ch:"tx_scope_payload_encoding" json:"tx_scope_payload_encoding"`
 	TxScopeCopyBasis string `ch:"tx_scope_copy_basis" json:"tx_scope_copy_basis"`
 	BucketsRxPayloadBytes []uint64 `ch:"buckets_rx_payload_bytes" json:"buckets_rx_payload_bytes"`
+	BucketsRxPayloadBytesNulls []uint8 `ch:"buckets_rx_payload_bytes_nulls" json:"buckets_rx_payload_bytes_nulls"`
 	BucketsRxMessageCopies []uint64 `ch:"buckets_rx_message_copies" json:"buckets_rx_message_copies"`
+	BucketsRxMessageCopiesNulls []uint8 `ch:"buckets_rx_message_copies_nulls" json:"buckets_rx_message_copies_nulls"`
 	BucketsRxMissing []string `ch:"buckets_rx_missing" json:"buckets_rx_missing"`
 	BucketsTxPayloadBytes []uint64 `ch:"buckets_tx_payload_bytes" json:"buckets_tx_payload_bytes"`
+	BucketsTxPayloadBytesNulls []uint8 `ch:"buckets_tx_payload_bytes_nulls" json:"buckets_tx_payload_bytes_nulls"`
 	BucketsTxMessageCopies []uint64 `ch:"buckets_tx_message_copies" json:"buckets_tx_message_copies"`
+	BucketsTxMessageCopiesNulls []uint8 `ch:"buckets_tx_message_copies_nulls" json:"buckets_tx_message_copies_nulls"`
 	BucketsTxMissing []string `ch:"buckets_tx_missing" json:"buckets_tx_missing"`
 	MetaClientName string `ch:"meta_client_name" json:"meta_client_name"`
 	MetaClientVersion string `ch:"meta_client_version" json:"meta_client_version"`
@@ -74,6 +80,7 @@ func (r *OtelPqAggregateTrafficRow) ToProto() *OtelPqAggregateTraffic {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.EventDateTime = r.EventDateTime
+	{ value := r.EventDateTimeUnixNano; p.EventDateTimeUnixNano = &value }
 	p.NodeId = r.NodeId
 	p.ServiceName = r.ServiceName
 	p.ProcessId = r.ProcessId
@@ -83,6 +90,7 @@ func (r *OtelPqAggregateTrafficRow) ToProto() *OtelPqAggregateTraffic {
 	p.SchemaVersion = r.SchemaVersion
 	p.Topic = r.Topic
 	p.WindowStartDateTime = r.WindowStartDateTime
+	{ value := r.WindowStartDateTimeUnixNano; p.WindowStartDateTimeUnixNano = &value }
 	p.WindowStartMonoNs = r.WindowStartMonoNs
 	p.WindowStartProcessId = r.WindowStartProcessId
 	p.BucketNs = r.BucketNs
@@ -93,10 +101,18 @@ func (r *OtelPqAggregateTrafficRow) ToProto() *OtelPqAggregateTraffic {
 	p.TxScopePayloadEncoding = r.TxScopePayloadEncoding
 	p.TxScopeCopyBasis = r.TxScopeCopyBasis
 	p.BucketsRxPayloadBytes = r.BucketsRxPayloadBytes
+	p.BucketsRxPayloadBytesNulls = make([]bool, len(r.BucketsRxPayloadBytesNulls))
+	for i, value := range r.BucketsRxPayloadBytesNulls { p.BucketsRxPayloadBytesNulls[i] = value != 0 }
 	p.BucketsRxMessageCopies = r.BucketsRxMessageCopies
+	p.BucketsRxMessageCopiesNulls = make([]bool, len(r.BucketsRxMessageCopiesNulls))
+	for i, value := range r.BucketsRxMessageCopiesNulls { p.BucketsRxMessageCopiesNulls[i] = value != 0 }
 	p.BucketsRxMissing = r.BucketsRxMissing
 	p.BucketsTxPayloadBytes = r.BucketsTxPayloadBytes
+	p.BucketsTxPayloadBytesNulls = make([]bool, len(r.BucketsTxPayloadBytesNulls))
+	for i, value := range r.BucketsTxPayloadBytesNulls { p.BucketsTxPayloadBytesNulls[i] = value != 0 }
 	p.BucketsTxMessageCopies = r.BucketsTxMessageCopies
+	p.BucketsTxMessageCopiesNulls = make([]bool, len(r.BucketsTxMessageCopiesNulls))
+	for i, value := range r.BucketsTxMessageCopiesNulls { p.BucketsTxMessageCopiesNulls[i] = value != 0 }
 	p.BucketsTxMissing = r.BucketsTxMissing
 	p.MetaClientName = r.MetaClientName
 	p.MetaClientVersion = r.MetaClientVersion

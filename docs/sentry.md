@@ -9,6 +9,7 @@ This sentry can output events to various sinks and it is **not** a hard requirem
 - [Usage](#usage)
 - [Requirements](#requirements)
 - [Configuration](#configuration)
+  - [OTLP log admission](#otlp-log-admission)
   - [`xatu` output](#output-xatu-configuration)
   - [`http` output](#output-http-configuration)
   - [Simple example](#simple-example)
@@ -71,13 +72,25 @@ Sentry requires a single `yaml` config file. An example file can be found [here]
 | execution.stateSize.enabled | bool | `false` | Poll the execution client's state size (`debug_stateSize`) |
 | execution.stateSize.triggerMode | string | `head` | When to poll the state size: `head`, `block` (needs `execution.websocketEnabled`) or `interval` |
 | execution.stateSize.intervalSeconds | int | `12` | Seconds between state size polls in `interval` mode |
-| otlp.enabled | bool | `false` | Receive client telemetry events as OTLP logs and send each one as its own Xatu event. Events are converted by `EventName` and the `eth.telemetry.schema_version` attribute; a registered event `<family>.<name>` becomes the Xatu event `OTEL_<FAMILY>_<NAME>` (table `otel_<family>_<name>`), so the `pq.*` events of `eth.telemetry/0.3` become `OTEL_PQ_*` (tables `otel_pq_*`). Records with an unknown event name or schema version are accepted and discarded. Until the beacon node metadata is ready, exports fail as `UNAVAILABLE` (gRPC) or `503` (HTTP) so clients retry them. These events do not wait for the beacon node to be synced. `xatu_sentry_otlp_log_records_total{event_name,result}` counts records as `accepted`, `unsupported`, `rejected` or `unavailable` |
+| otlp.enabled | bool | `false` | Receive client telemetry events as OTLP logs and send each one as its own Xatu event. See [OTLP log admission](#otlp-log-admission). |
 | otlp.grpcAddr | string | `:4317` | Listen address of the OTLP LogsService over gRPC; empty disables it |
 | otlp.httpAddr | string | `:4318` | Listen address of OTLP/HTTP protobuf logs at `/v1/logs`; empty disables it |
 | outputs | array<object> |  | List of outputs for the sentry to send data to                                                                                                |
 | outputs[].name | string |  | Name of the output                                                                                                                            |
 | outputs[].type | string |  | Type of output (`xatu`, `http`, `kafka`, stdout`)                                                                                             |
 | outputs[].config | object |  | Output type configuration [`xatu`](#output-xatu-configuration)/[`http`](#output-http-configuration)/[`kafka`](#output-kafka-configuration)                                                                                      |
+
+### OTLP log admission
+
+Sentry converts logs using `EventName` and `eth.telemetry.schema_version`. A registered event `<family>.<name>` becomes `OTEL_<FAMILY>_<NAME>`. For example, `pq.*` events of `eth.telemetry/0.3` go to the `otel_pq_*` tables after downstream export and ingestion. Sentry needs beacon node metadata to decorate these events and can receive them while the beacon node is syncing.
+
+For asynchronous `xatu` outputs, admission means a nonblocking handoff to the local output queue. All applicable outputs are required for confirmed admission. An output that deliberately filters a record is inapplicable. Full wire success also covers deliberately filtered and unsupported records. For synchronous `xatu` outputs and other output types, the admission result may be unknown. These outputs keep their existing delivery behavior, and an unknown result alone keeps its existing wire response.
+
+- If a transient failure occurs before any record could have reached an output, Sentry returns `UNAVAILABLE` over gRPC or `503` over HTTP. Examples include unavailable beacon metadata and full queues that refused the entire request. Clients that support OTLP retries may resend the request.
+- Otherwise, known per-record rejections produce OTLP `partial_success` with one rejection per input record, even if more than one required output refused it. An output may have received a record that another output refused. OTLP clients must avoid retrying a partial-success response. The response provides a count rather than individual record identities.
+- Queue admission precedes asynchronous export and storage. The receiver can lose its response after a handoff. Collect output processor drops and export failures together with receiver metrics.
+
+`xatu_sentry_otlp_log_records_total{event_name,result}` counts decoded input record attempts. `admitted` counts confirmed queue handoffs. Other results include `admission_rejected` for a known pre-handoff refusal, `admission_incomplete` if one required output refused while another may have acted, `admission_unknown` when admission cannot be established, `filtered` for intentional filtering at all outputs, `unsupported` for an unknown event/schema pair, `rejected` for conversion failures, `unavailable` for missing Sentry metadata, and `cancelled` for records skipped after the request was canceled. A request retry can repeat these counts.
 
 ### Output `xatu` configuration
 

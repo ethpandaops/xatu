@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains a voluntary exit from a beacon block.
 type CanonicalBeaconBlockVoluntaryExit struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

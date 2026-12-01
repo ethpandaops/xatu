@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains detailed performance metrics from execution client structured logging for block execution
 type ExecutionBlockMetrics struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains per-member sync committee rewards for a canonical beacon block.
 
+// Contains per-member sync committee rewards for a canonical beacon block.
 message CanonicalBeaconSyncCommitteeReward {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -89,7 +89,7 @@ message GetCanonicalBeaconSyncCommitteeRewardResponse {
 
 // Query canonical_beacon_sync_committee_reward data
 service CanonicalBeaconSyncCommitteeRewardService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains per-member sync committee rewards for a canonical beacon block.
   rpc List(ListCanonicalBeaconSyncCommitteeRewardRequest) returns (ListCanonicalBeaconSyncCommitteeRewardResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconSyncCommitteeRewardRequest) returns (GetCanonicalBeaconSyncCommitteeRewardResponse);

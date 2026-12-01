@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains transactions from mempool dumpster dataset. Following the parquet schema with some additions
 type MempoolDumpsterTransaction struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

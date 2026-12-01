@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains a proposer duty from a beacon block.
 type CanonicalBeaconProposerDuty struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

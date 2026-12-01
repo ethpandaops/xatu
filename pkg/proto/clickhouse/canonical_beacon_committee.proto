@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical beacon API /eth/v1/beacon/committees data.
 
+// Contains canonical beacon API /eth/v1/beacon/committees data.
 message CanonicalBeaconCommittee {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -83,7 +83,7 @@ message GetCanonicalBeaconCommitteeResponse {
 
 // Query canonical_beacon_committee data
 service CanonicalBeaconCommitteeService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical beacon API /eth/v1/beacon/committees data.
   rpc List(ListCanonicalBeaconCommitteeRequest) returns (ListCanonicalBeaconCommitteeResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconCommitteeRequest) returns (GetCanonicalBeaconCommitteeResponse);

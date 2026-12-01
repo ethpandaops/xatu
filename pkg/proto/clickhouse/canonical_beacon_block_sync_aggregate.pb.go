@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical beacon block sync aggregate data with expanded validator participation.
 type CanonicalBeaconBlockSyncAggregate struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

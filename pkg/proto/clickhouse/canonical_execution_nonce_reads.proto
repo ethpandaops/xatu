@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution nonce read data.
 
+// Contains canonical execution nonce read data.
 message CanonicalExecutionNonceReads {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -84,7 +84,7 @@ message GetCanonicalExecutionNonceReadsResponse {
 
 // Query canonical_execution_nonce_reads data
 service CanonicalExecutionNonceReadsService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution nonce read data.
   rpc List(ListCanonicalExecutionNonceReadsRequest) returns (ListCanonicalExecutionNonceReadsResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionNonceReadsRequest) returns (GetCanonicalExecutionNonceReadsResponse);

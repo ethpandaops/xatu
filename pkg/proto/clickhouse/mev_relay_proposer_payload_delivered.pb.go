@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains MEV relay proposer payload delivered data.
 type MevRelayProposerPayloadDelivered struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

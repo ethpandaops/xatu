@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains canonical beacon API /eth/v1/beacon/committees data.
 type CanonicalBeaconCommittee struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

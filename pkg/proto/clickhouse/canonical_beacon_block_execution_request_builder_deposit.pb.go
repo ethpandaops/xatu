@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains an EIP-8282 execution request builder deposit from a beacon block.
 type CanonicalBeaconBlockExecutionRequestBuilderDeposit struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

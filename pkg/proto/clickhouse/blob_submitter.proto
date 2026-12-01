@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains blob submitter address to name mappings.
 
+// Contains blob submitter address to name mappings.
 message BlobSubmitter {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -66,7 +66,7 @@ message GetBlobSubmitterResponse {
 
 // Query blob_submitter data
 service BlobSubmitterService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains blob submitter address to name mappings.
   rpc List(ListBlobSubmitterRequest) returns (ListBlobSubmitterResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBlobSubmitterRequest) returns (GetBlobSubmitterResponse);

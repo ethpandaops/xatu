@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Winning execution payload bid from canonical beacon blocks (1 per block).
 type CanonicalBeaconBlockExecutionPayloadBid struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains execution transaction data that may not be canonical.
 type ExecutionTransaction struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains per-validator phase0 attestation reward components for a canonical epoch, computed from beacon states with the consensus spec get_attestation_deltas.
 
+// Contains per-validator phase0 attestation reward components for a canonical epoch, computed from beacon states with the consensus spec get_attestation_deltas.
 message CanonicalBeaconPhase0AttestationReward {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -92,7 +92,7 @@ message GetCanonicalBeaconPhase0AttestationRewardResponse {
 
 // Query canonical_beacon_phase0_attestation_reward data
 service CanonicalBeaconPhase0AttestationRewardService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains per-validator phase0 attestation reward components for a canonical epoch, computed from beacon states with the consensus spec get_attestation_deltas.
   rpc List(ListCanonicalBeaconPhase0AttestationRewardRequest) returns (ListCanonicalBeaconPhase0AttestationRewardResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconPhase0AttestationRewardRequest) returns (GetCanonicalBeaconPhase0AttestationRewardResponse);

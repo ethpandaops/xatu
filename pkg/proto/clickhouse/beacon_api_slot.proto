@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Aggregated beacon API slot data. Each row represents a slot from each sentry client attached to a beacon node.
 
+// Aggregated beacon API slot data. Each row represents a slot from each sentry client attached to a beacon node.
 message BeaconApiSlot {
   // Slot number
   uint32 slot = 11;
@@ -108,7 +108,7 @@ message GetBeaconApiSlotResponse {
 
 // Query beacon_api_slot data
 service BeaconApiSlotService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Aggregated beacon API slot data. Each row represents a slot from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiSlotRequest) returns (ListBeaconApiSlotResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiSlotRequest) returns (GetBeaconApiSlotResponse);

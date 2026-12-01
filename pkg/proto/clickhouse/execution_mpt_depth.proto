@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains execution layer Merkle Patricia Trie depth metrics including nodes written and nodes deleted at specific block heights.
 
+// Contains execution layer Merkle Patricia Trie depth metrics including nodes written and nodes deleted at specific block heights.
 message ExecutionMptDepth {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -221,7 +221,7 @@ message GetExecutionMptDepthResponse {
 
 // Query execution_mpt_depth data
 service ExecutionMptDepthService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains execution layer Merkle Patricia Trie depth metrics including nodes written and nodes deleted at specific block heights.
   rpc List(ListExecutionMptDepthRequest) returns (ListExecutionMptDepthResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetExecutionMptDepthRequest) returns (GetExecutionMptDepthResponse);

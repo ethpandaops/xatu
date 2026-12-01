@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains attester slashing from a beacon block.
 type CanonicalBeaconBlockAttesterSlashing struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains bls to execution change from a beacon block.
 type CanonicalBeaconBlockBlsToExecutionChange struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

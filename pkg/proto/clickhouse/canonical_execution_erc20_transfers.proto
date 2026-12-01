@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution erc20 transfer data.
 
+// Contains canonical execution erc20 transfer data.
 message CanonicalExecutionErc20Transfers {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -96,7 +96,7 @@ message GetCanonicalExecutionErc20TransfersResponse {
 
 // Query canonical_execution_erc20_transfers data
 service CanonicalExecutionErc20TransfersService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution erc20 transfer data.
   rpc List(ListCanonicalExecutionErc20TransfersRequest) returns (ListCanonicalExecutionErc20TransfersResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionErc20TransfersRequest) returns (GetCanonicalExecutionErc20TransfersResponse);

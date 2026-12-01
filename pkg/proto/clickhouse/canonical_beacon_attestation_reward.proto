@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains per-validator attestation reward components for a canonical epoch.
 
+// Contains per-validator attestation reward components for a canonical epoch.
 message CanonicalBeaconAttestationReward {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -93,7 +93,7 @@ message GetCanonicalBeaconAttestationRewardResponse {
 
 // Query canonical_beacon_attestation_reward data
 service CanonicalBeaconAttestationRewardService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains per-validator attestation reward components for a canonical epoch.
   rpc List(ListCanonicalBeaconAttestationRewardRequest) returns (ListCanonicalBeaconAttestationRewardResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconAttestationRewardRequest) returns (GetCanonicalBeaconAttestationRewardResponse);

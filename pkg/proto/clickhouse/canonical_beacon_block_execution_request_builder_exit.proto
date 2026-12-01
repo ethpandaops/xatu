@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains an EIP-8282 execution request builder exit from a beacon block.
 
+// Contains an EIP-8282 execution request builder exit from a beacon block.
 message CanonicalBeaconBlockExecutionRequestBuilderExit {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -104,7 +104,7 @@ message GetCanonicalBeaconBlockExecutionRequestBuilderExitResponse {
 
 // Query canonical_beacon_block_execution_request_builder_exit data
 service CanonicalBeaconBlockExecutionRequestBuilderExitService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains an EIP-8282 execution request builder exit from a beacon block.
   rpc List(ListCanonicalBeaconBlockExecutionRequestBuilderExitRequest) returns (ListCanonicalBeaconBlockExecutionRequestBuilderExitResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockExecutionRequestBuilderExitRequest) returns (GetCanonicalBeaconBlockExecutionRequestBuilderExitResponse);

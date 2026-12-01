@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -72,6 +73,12 @@ func clientMeta() *xatu.ClientMeta {
 func startReceiver(t *testing.T) *harness {
 	t.Helper()
 
+	return startReceiverWithAdmission(t, nil)
+}
+
+func startReceiverWithAdmission(t *testing.T, admit otlp.EmitFunc) *harness {
+	t.Helper()
+
 	h := &harness{grpcAddr: freeAddr(t), registry: prometheus.NewRegistry(), ready: true}
 	httpAddr := freeAddr(t)
 	h.httpURL = "http://" + httpAddr + otlp.LogsPath
@@ -92,13 +99,17 @@ func startReceiver(t *testing.T) *harness {
 		return clientMeta(), nil
 	}
 
-	emit := func(_ context.Context, event *xatu.DecoratedEvent) error {
+	emit := func(ctx context.Context, event *xatu.DecoratedEvent) otlp.Admission {
+		if admit != nil {
+			return admit(ctx, event)
+		}
+
 		h.mu.Lock()
 		defer h.mu.Unlock()
 
 		h.events = append(h.events, event)
 
-		return nil
+		return otlp.AdmissionAdmitted
 	}
 
 	log := logrus.New()
@@ -289,7 +300,7 @@ func TestFixturesRoundTrip(t *testing.T) {
 		}
 	}
 
-	assert.InDelta(t, 2*contexts, h.records("pq.context", "accepted"), 0)
+	assert.InDelta(t, 2*contexts, h.records("pq.context", "admitted"), 0)
 }
 
 func eventNameOf(r route.Route) string {
@@ -336,6 +347,10 @@ func TestNotReadyFailsAsUnavailable(t *testing.T) {
 	h.setReady(false)
 
 	req, _ := exportRequest(t, loadFixtures(t)[:2])
+	scope := req.GetResourceLogs()[0].GetScopeLogs()[0]
+	unsupported := proto.CloneOf(scope.GetLogRecords()[0])
+	unsupported.EventName = "eth.cl.block.received"
+	scope.LogRecords = append(scope.GetLogRecords(), unsupported)
 
 	_, err := h.exportGRPC(t, req)
 	assert.Equal(t, codes.Unavailable, status.Code(err))
@@ -345,12 +360,133 @@ func TestNotReadyFailsAsUnavailable(t *testing.T) {
 
 	assert.Empty(t, h.takeEvents())
 	assert.InDelta(t, 4, h.records("pq.context", "unavailable"), 0)
+	assert.InDelta(t, 2, h.records("unsupported", "unsupported"), 0)
 
 	h.setReady(true)
 
 	_, err = h.exportGRPC(t, req)
 	require.NoError(t, err)
 	assert.Len(t, h.takeEvents(), 2, "the retried export is accepted once metadata is ready")
+}
+
+func TestOutputAdmissionResponses(t *testing.T) {
+	const (
+		admitted   = "admitted"
+		filtered   = "filtered"
+		rejected   = "admission_rejected"
+		incomplete = "admission_incomplete"
+		unknown    = "admission_unknown"
+	)
+
+	cases := []struct {
+		name          string
+		outcomes      []otlp.Admission
+		counts        map[string]float64
+		rejectedCount int64
+		retryable     bool
+		malformed     bool
+	}{
+		{name: "empty"},
+		{name: "admitted", outcomes: []otlp.Admission{otlp.AdmissionAdmitted}, counts: map[string]float64{admitted: 1}},
+		{name: "filtered", outcomes: []otlp.Admission{otlp.AdmissionFiltered}, counts: map[string]float64{filtered: 1}},
+		{name: "unknown", outcomes: []otlp.Admission{otlp.AdmissionUnknown}, counts: map[string]float64{unknown: 1}},
+		{
+			name: "zero_admission", outcomes: []otlp.Admission{otlp.AdmissionUnavailable, otlp.AdmissionUnavailable},
+			counts: map[string]float64{rejected: 2}, retryable: true,
+		},
+		{
+			name: "queue_recovers_mid_request", outcomes: []otlp.Admission{otlp.AdmissionUnavailable, otlp.AdmissionAdmitted, otlp.AdmissionUnavailable},
+			counts: map[string]float64{admitted: 1, rejected: 2, "rejected": 1}, rejectedCount: 3, malformed: true,
+		},
+		{
+			name: "permanent_refusal", outcomes: []otlp.Admission{otlp.AdmissionRejected},
+			counts: map[string]float64{rejected: 1}, rejectedCount: 1,
+		},
+		{
+			name: "incomplete_fanout", outcomes: []otlp.Admission{otlp.AdmissionIncomplete},
+			counts: map[string]float64{incomplete: 1}, rejectedCount: 1,
+		},
+		{
+			name: "opaque_side_effect", outcomes: []otlp.Admission{otlp.AdmissionUnknown, otlp.AdmissionUnavailable},
+			counts: map[string]float64{unknown: 1, rejected: 1}, rejectedCount: 1,
+		},
+	}
+	fixture := loadFixtures(t)[0]
+
+	for _, tc := range cases {
+		for _, transport := range []string{"grpc", "http"} {
+			t.Run(tc.name+"/"+transport, func(t *testing.T) {
+				var dispatched atomic.Int32
+
+				h := startReceiverWithAdmission(t, func(context.Context, *xatu.DecoratedEvent) otlp.Admission {
+					return tc.outcomes[dispatched.Add(1)-1]
+				})
+
+				records := make([]*logsv1.LogRecord, 0, len(tc.outcomes)+2)
+				if tc.malformed {
+					malformed := logRecord(t, fixture)
+					malformed.TimeUnixNano = 0
+					records = append(records, malformed)
+				}
+
+				for range tc.outcomes {
+					records = append(records, logRecord(t, fixture))
+				}
+
+				if tc.retryable {
+					unsupported := logRecord(t, fixture)
+					unsupported.EventName = "eth.cl.block.received"
+					records = append(records, unsupported)
+				}
+
+				req := &collectorlogs.ExportLogsServiceRequest{ResourceLogs: []*logsv1.ResourceLogs{{
+					Resource:  resource("node-a", "lighthouse-bn", "11111111-1111-4111-8111-111111111111"),
+					ScopeLogs: []*logsv1.ScopeLogs{{LogRecords: records}},
+				}}}
+
+				var resp *collectorlogs.ExportLogsServiceResponse
+
+				if transport == "grpc" {
+					var err error
+
+					resp, err = h.exportGRPC(t, req)
+					if tc.retryable {
+						require.Equal(t, codes.Unavailable, status.Code(err))
+					} else {
+						require.NoError(t, err)
+					}
+				} else {
+					var code int
+
+					code, resp = h.exportHTTP(t, req)
+					if tc.retryable {
+						require.Equal(t, http.StatusServiceUnavailable, code)
+					} else {
+						require.Equal(t, http.StatusOK, code)
+					}
+				}
+
+				if tc.rejectedCount == 0 {
+					assert.Nil(t, resp.GetPartialSuccess())
+				} else {
+					require.NotNil(t, resp.GetPartialSuccess())
+					assert.Equal(t, tc.rejectedCount, resp.GetPartialSuccess().GetRejectedLogRecords())
+				}
+
+				if tc.retryable {
+					assert.InDelta(t, 1, h.records("unsupported", "unsupported"), 0)
+				}
+
+				assert.EqualValues(t, len(tc.outcomes), dispatched.Load())
+
+				for result, count := range tc.counts {
+					assert.InDelta(t, count, h.records("pq.context", result), 0, result)
+				}
+
+				assert.Zero(t, h.records("pq.context", "accepted"))
+			})
+		}
+	}
 }
 
 func TestInvalidRecordsAreRejectedThroughPartialSuccess(t *testing.T) {

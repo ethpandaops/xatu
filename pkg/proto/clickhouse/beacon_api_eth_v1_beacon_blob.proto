@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API blob metadata derived from block blob_kzg_commitments from each sentry client attached to a beacon node.
 
+// Contains beacon API blob metadata derived from block blob_kzg_commitments from each sentry client attached to a beacon node.
 message BeaconApiEthV1BeaconBlob {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -178,7 +178,7 @@ message GetBeaconApiEthV1BeaconBlobResponse {
 
 // Query beacon_api_eth_v1_beacon_blob data
 service BeaconApiEthV1BeaconBlobService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API blob metadata derived from block blob_kzg_commitments from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV1BeaconBlobRequest) returns (ListBeaconApiEthV1BeaconBlobResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1BeaconBlobRequest) returns (GetBeaconApiEthV1BeaconBlobResponse);

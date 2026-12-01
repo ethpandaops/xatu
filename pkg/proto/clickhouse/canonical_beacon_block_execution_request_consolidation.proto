@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains an EIP-7251 execution request consolidation from a beacon block.
 
+// Contains an EIP-7251 execution request consolidation from a beacon block.
 message CanonicalBeaconBlockExecutionRequestConsolidation {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -100,7 +100,7 @@ message GetCanonicalBeaconBlockExecutionRequestConsolidationResponse {
 
 // Query canonical_beacon_block_execution_request_consolidation data
 service CanonicalBeaconBlockExecutionRequestConsolidationService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains an EIP-7251 execution request consolidation from a beacon block.
   rpc List(ListCanonicalBeaconBlockExecutionRequestConsolidationRequest) returns (ListCanonicalBeaconBlockExecutionRequestConsolidationResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockExecutionRequestConsolidationRequest) returns (GetCanonicalBeaconBlockExecutionRequestConsolidationResponse);

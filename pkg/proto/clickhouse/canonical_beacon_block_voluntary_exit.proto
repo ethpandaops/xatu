@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a voluntary exit from a beacon block.
 
+// Contains a voluntary exit from a beacon block.
 message CanonicalBeaconBlockVoluntaryExit {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -97,7 +97,7 @@ message GetCanonicalBeaconBlockVoluntaryExitResponse {
 
 // Query canonical_beacon_block_voluntary_exit data
 service CanonicalBeaconBlockVoluntaryExitService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a voluntary exit from a beacon block.
   rpc List(ListCanonicalBeaconBlockVoluntaryExitRequest) returns (ListCanonicalBeaconBlockVoluntaryExitResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockVoluntaryExitRequest) returns (GetCanonicalBeaconBlockVoluntaryExitResponse);

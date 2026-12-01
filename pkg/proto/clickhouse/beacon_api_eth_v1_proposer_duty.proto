@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a proposer duty from a beacon block.
 
+// Contains a proposer duty from a beacon block.
 message BeaconApiEthV1ProposerDuty {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -161,7 +161,7 @@ message GetBeaconApiEthV1ProposerDutyResponse {
 
 // Query beacon_api_eth_v1_proposer_duty data
 service BeaconApiEthV1ProposerDutyService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a proposer duty from a beacon block.
   rpc List(ListBeaconApiEthV1ProposerDutyRequest) returns (ListBeaconApiEthV1ProposerDutyResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1ProposerDutyRequest) returns (GetBeaconApiEthV1ProposerDutyResponse);

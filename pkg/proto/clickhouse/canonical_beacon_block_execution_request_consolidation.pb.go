@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains an EIP-7251 execution request consolidation from a beacon block.
 type CanonicalBeaconBlockExecutionRequestConsolidation struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

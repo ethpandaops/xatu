@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the ordered payload timeliness committee of each Gloas slot, one row per committee position.
 type CanonicalBeaconStatePtcMember struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

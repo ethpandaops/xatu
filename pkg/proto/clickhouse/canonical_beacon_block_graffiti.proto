@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the graffiti from a beacon block (1 row per block).
 
+// Contains the graffiti from a beacon block (1 row per block).
 message CanonicalBeaconBlockGraffiti {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -180,7 +180,7 @@ message GetCanonicalBeaconBlockGraffitiResponse {
 
 // Query canonical_beacon_block_graffiti data
 service CanonicalBeaconBlockGraffitiService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the graffiti from a beacon block (1 row per block).
   rpc List(ListCanonicalBeaconBlockGraffitiRequest) returns (ListCanonicalBeaconBlockGraffitiResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockGraffitiRequest) returns (GetCanonicalBeaconBlockGraffitiResponse);

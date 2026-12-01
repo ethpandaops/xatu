@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// This table contains the list of sources that have been imported into the database
 type ImportedSources struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

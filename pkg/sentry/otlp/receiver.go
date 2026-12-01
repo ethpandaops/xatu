@@ -51,8 +51,20 @@ type Converter struct {
 // not yet available.
 type MetaFunc func(ctx context.Context) (*xatu.ClientMeta, error)
 
-// EmitFunc hands a converted event to the sentry's sinks.
-type EmitFunc func(ctx context.Context, event *xatu.DecoratedEvent) error
+// Admission describes the result of handing a record to the Sentry outputs.
+type Admission uint8
+
+const (
+	AdmissionUnknown     Admission = iota // An output may have acted without reporting admission.
+	AdmissionAdmitted                     // All applicable outputs admitted the record.
+	AdmissionFiltered                     // All outputs intentionally ignored the record.
+	AdmissionRejected                     // The record failed before any output could act.
+	AdmissionUnavailable                  // Like AdmissionRejected, with a transient failure.
+	AdmissionIncomplete                   // An output rejected the record and another may have acted.
+)
+
+// EmitFunc hands a converted event to the Sentry outputs and reports its admission.
+type EmitFunc func(ctx context.Context, event *xatu.DecoratedEvent) Admission
 
 type converterKey struct {
 	eventName     string
@@ -62,9 +74,9 @@ type converterKey struct {
 // Receiver serves OTLP LogsService over gRPC and OTLP/HTTP protobuf logs.
 //
 // A record whose event name and schema version have no converter is accepted
-// and discarded. A record with a converter that fails to convert is rejected
-// through partial success. While MetaFunc fails, requests holding a
-// convertible record fail as unavailable so the client retries them.
+// and discarded. Conversion and output rejections are reported through partial
+// success. Transient failures can fail the whole request as unavailable if no
+// output can have acted on it.
 type Receiver struct {
 	collectorlogs.UnimplementedLogsServiceServer
 
@@ -255,54 +267,110 @@ func (r *Receiver) export(ctx context.Context, req *collectorlogs.ExportLogsServ
 		}
 	}
 
+	r.metrics.addUnsupported(unsupported)
+
+	if len(pending) == 0 {
+		return &collectorlogs.ExportLogsServiceResponse{}, nil
+	}
+
+	meta, err := r.meta(ctx)
+	if err == nil && meta == nil {
+		err = errors.New("empty client metadata")
+	}
+
+	if err != nil {
+		for _, p := range pending {
+			r.metrics.addRecord(p.converter.EventName, resultUnavailable)
+		}
+
+		return nil, fmt.Errorf("client metadata is not available yet: %w", err)
+	}
+
+	return r.admitRecords(ctx, pending, meta)
+}
+
+type requestAdmission struct {
+	rejected           int64
+	firstRejection     string
+	retryable          bool
+	mayHaveSideEffects bool
+}
+
+func (a *requestAdmission) reject(count int, message string) {
+	if a.rejected == 0 {
+		a.firstRejection = message
+	}
+
+	a.rejected += int64(count)
+}
+
+func (r *Receiver) admitRecords(ctx context.Context, pending []pendingRecord, meta *xatu.ClientMeta) (*collectorlogs.ExportLogsServiceResponse, error) {
+	var outcome requestAdmission
+
+	for i, p := range pending {
+		if ctx.Err() != nil {
+			for _, remaining := range pending[i:] {
+				r.metrics.addRecord(remaining.converter.EventName, resultCancelled)
+			}
+
+			outcome.reject(len(pending)-i, "request canceled before record admission")
+			outcome.retryable = true
+
+			break
+		}
+
+		event, err := convert(p, meta)
+		if err != nil {
+			r.metrics.addRecord(p.converter.EventName, resultRejected)
+			outcome.reject(1, fmt.Sprintf("%s: %.256s", p.converter.EventName, err))
+
+			continue
+		}
+
+		r.recordAdmission(p.converter.EventName, r.emit(ctx, event), &outcome)
+	}
+
+	if outcome.retryable && !outcome.mayHaveSideEffects {
+		return nil, errors.New("output admission is temporarily unavailable")
+	}
+
 	resp := &collectorlogs.ExportLogsServiceResponse{}
 
-	if len(pending) > 0 {
-		meta, err := r.meta(ctx)
-		if err != nil {
-			for _, p := range pending {
-				r.metrics.addRecord(p.converter.EventName, resultUnavailable)
-			}
+	if outcome.rejected > 0 {
+		r.log.WithField("rejected", outcome.rejected).WithField("first_error", outcome.firstRejection).WithContext(ctx).Debug("Rejected OTLP telemetry records")
 
-			return nil, fmt.Errorf("client metadata is not available yet: %w", err)
-		}
-
-		var (
-			rejected int64
-			message  string
-		)
-
-		for _, p := range pending {
-			event, err := convert(p, meta)
-			if err != nil {
-				r.metrics.addRecord(p.converter.EventName, resultRejected)
-
-				if rejected == 0 {
-					message = fmt.Sprintf("%s: %v", p.converter.EventName, err)
-				}
-
-				rejected++
-
-				continue
-			}
-
-			if err := r.emit(ctx, event); err != nil {
-				return nil, fmt.Errorf("failed to hand event to sinks: %w", err)
-			}
-
-			r.metrics.addRecord(p.converter.EventName, resultAccepted)
-		}
-
-		if rejected > 0 {
-			r.log.WithField("rejected", rejected).WithField("first_error", message).WithContext(ctx).Debug("Rejected OTLP telemetry records")
-
-			resp.PartialSuccess = &collectorlogs.ExportLogsPartialSuccess{RejectedLogRecords: rejected, ErrorMessage: message}
+		resp.PartialSuccess = &collectorlogs.ExportLogsPartialSuccess{
+			RejectedLogRecords: outcome.rejected,
+			ErrorMessage:       outcome.firstRejection,
 		}
 	}
 
-	r.metrics.addUnsupported(unsupported)
-
 	return resp, nil
+}
+
+func (r *Receiver) recordAdmission(eventName string, result Admission, outcome *requestAdmission) {
+	const rejectedMessage = "Sentry output admission failed"
+
+	switch result {
+	case AdmissionAdmitted:
+		r.metrics.addRecord(eventName, resultAdmitted)
+
+		outcome.mayHaveSideEffects = true
+	case AdmissionFiltered:
+		r.metrics.addRecord(eventName, resultFiltered)
+	case AdmissionRejected, AdmissionUnavailable:
+		r.metrics.addRecord(eventName, resultAdmissionRejected)
+		outcome.reject(1, rejectedMessage)
+		outcome.retryable = outcome.retryable || result == AdmissionUnavailable
+	case AdmissionIncomplete:
+		r.metrics.addRecord(eventName, resultAdmissionIncomplete)
+		outcome.reject(1, rejectedMessage)
+		outcome.mayHaveSideEffects = true
+	default:
+		r.metrics.addRecord(eventName, resultAdmissionUnknown)
+
+		outcome.mayHaveSideEffects = true
+	}
 }
 
 func convert(p pendingRecord, meta *xatu.ClientMeta) (*xatu.DecoratedEvent, error) {

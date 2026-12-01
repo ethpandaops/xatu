@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains execution transaction from a beacon block.
 type CanonicalBeaconBlockExecutionTransaction struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

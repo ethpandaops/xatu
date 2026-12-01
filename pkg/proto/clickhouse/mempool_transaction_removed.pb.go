@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Each row is a transaction that left a sentry execution client transaction pool without being included in a block, found by diffing successive txpool_content snapshots. Included transactions are not recorded.
 type MempoolTransactionRemoved struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

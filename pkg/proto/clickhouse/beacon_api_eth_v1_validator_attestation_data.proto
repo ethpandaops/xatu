@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API validator attestation data from each sentry client attached to a beacon node.
 
+// Contains beacon API validator attestation data from each sentry client attached to a beacon node.
 message BeaconApiEthV1ValidatorAttestationData {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -199,7 +199,7 @@ message GetBeaconApiEthV1ValidatorAttestationDataResponse {
 
 // Query beacon_api_eth_v1_validator_attestation_data data
 service BeaconApiEthV1ValidatorAttestationDataService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API validator attestation data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV1ValidatorAttestationDataRequest) returns (ListBeaconApiEthV1ValidatorAttestationDataResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1ValidatorAttestationDataRequest) returns (GetBeaconApiEthV1ValidatorAttestationDataResponse);

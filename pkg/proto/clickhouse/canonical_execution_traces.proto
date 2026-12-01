@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution traces data.
 
+// Contains canonical execution traces data.
 message CanonicalExecutionTraces {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -141,7 +141,7 @@ message GetCanonicalExecutionTracesResponse {
 
 // Query canonical_execution_traces data
 service CanonicalExecutionTracesService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution traces data.
   rpc List(ListCanonicalExecutionTracesRequest) returns (ListCanonicalExecutionTracesResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionTracesRequest) returns (GetCanonicalExecutionTracesResponse);

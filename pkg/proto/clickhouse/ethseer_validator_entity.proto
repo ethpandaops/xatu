@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a mapping of validators to entities
 
+// Contains a mapping of validators to entities
 message EthseerValidatorEntity {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -75,7 +75,7 @@ message GetEthseerValidatorEntityResponse {
 
 // Query ethseer_validator_entity data
 service EthseerValidatorEntityService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a mapping of validators to entities
   rpc List(ListEthseerValidatorEntityRequest) returns (ListEthseerValidatorEntityResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetEthseerValidatorEntityRequest) returns (GetEthseerValidatorEntityResponse);

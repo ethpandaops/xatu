@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains beacon API blob metadata derived from block blob_kzg_commitments from each sentry client attached to a beacon node.
 type BeaconApiEthV1BeaconBlob struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

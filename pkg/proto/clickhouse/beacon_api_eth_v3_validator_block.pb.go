@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains beacon API /eth/v3/validator/blocks/{slot} data from each sentry client attached to a beacon node.
 type BeaconApiEthV3ValidatorBlock struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains transactions from block native mempool dataset
 type BlockNativeMempoolTransaction struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

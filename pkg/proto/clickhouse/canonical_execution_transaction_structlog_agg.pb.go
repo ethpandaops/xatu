@@ -21,6 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Aggregated EVM execution data. Summary rows (operation="") contain frame metadata. Per-opcode rows contain aggregated gas/count per (frame, opcode).
 type CanonicalExecutionTransactionStructlogAgg struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

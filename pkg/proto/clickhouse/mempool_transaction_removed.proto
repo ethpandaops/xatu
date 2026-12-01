@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a transaction that left a sentry execution client transaction pool without being included in a block, found by diffing successive txpool_content snapshots. Included transactions are not recorded.
 
+// Each row is a transaction that left a sentry execution client transaction pool without being included in a block, found by diffing successive txpool_content snapshots. Included transactions are not recorded.
 message MempoolTransactionRemoved {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -185,7 +185,7 @@ message GetMempoolTransactionRemovedResponse {
 
 // Query mempool_transaction_removed data
 service MempoolTransactionRemovedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a transaction that left a sentry execution client transaction pool without being included in a block, found by diffing successive txpool_content snapshots. Included transactions are not recorded.
   rpc List(ListMempoolTransactionRemovedRequest) returns (ListMempoolTransactionRemovedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetMempoolTransactionRemovedRequest) returns (GetMempoolTransactionRemovedResponse);

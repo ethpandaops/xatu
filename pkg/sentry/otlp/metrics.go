@@ -3,10 +3,15 @@ package otlp
 import "github.com/prometheus/client_golang/prometheus"
 
 const (
-	resultAccepted    = "accepted"
-	resultUnsupported = "unsupported"
-	resultRejected    = "rejected"
-	resultUnavailable = "unavailable"
+	resultAdmitted            = "admitted"
+	resultAdmissionRejected   = "admission_rejected"
+	resultAdmissionIncomplete = "admission_incomplete"
+	resultAdmissionUnknown    = "admission_unknown"
+	resultFiltered            = "filtered"
+	resultUnsupported         = "unsupported"
+	resultRejected            = "rejected"
+	resultUnavailable         = "unavailable"
+	resultCancelled           = "cancelled"
 )
 
 // Metrics counts the receiver's OTLP log records.
@@ -20,9 +25,8 @@ func NewMetrics(namespace string, registerer prometheus.Registerer) (*Metrics, e
 		records: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace,
 			Name:      "otlp_log_records_total",
-			Help: "OTLP log records received, by event name and result: accepted (converted and sent), " +
-				"unsupported (no converter for the event name and schema version, discarded, counted under event_name \"unsupported\"), " +
-				"rejected (failed conversion) or unavailable (client metadata not ready, the client retries)",
+			Help: "Decoded OTLP log record attempts by event name and Sentry admission result. " +
+				"Admitted means handed off to all applicable output queues, before export or storage.",
 		}, []string{"event_name", "result"}),
 	}
 

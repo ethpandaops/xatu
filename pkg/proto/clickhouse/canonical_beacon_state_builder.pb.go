@@ -20,6 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Contains the Gloas builder registry snapshot for a canonical beacon state epoch.
 type CanonicalBeaconStateBuilder struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

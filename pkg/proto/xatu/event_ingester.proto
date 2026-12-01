@@ -2926,11 +2926,12 @@ message Event {
   google.protobuf.Timestamp date_time = 2 [ json_name = "date_time" ];
   // ID is the id of the event.
   string id = 3 [ json_name = "id" ];
+  // SourceTime preserves the timestamp before this producer's adjustment.
+  // Its basis and clock owner are independent of the collecting ClientMeta.
+  // date_time remains the existing, exact adjusted timestamp on the wire.
+  SourceTime source_time = 4 [ json_name = "source_time" ];
 }
 
-// ExecutionBlockMetrics contains detailed performance metrics from execution
-// client structured logging output for block execution. Captures timing
-// breakdowns, state read/write counts, and cache hit rates for each block.
 message ExecutionBlockMetrics {
   // Source identifies where this event was captured (e.g., "client-logs").
   string source = 1 [ json_name = "source" ];
@@ -3787,3 +3788,30 @@ message DecoratedEvent {
   };
 }
 
+// SourceTime is optional. Absence means legacy/unknown provenance, not zero
+// correction. OriginalDateTime is raw host time ONLY for SYSTEM_WALL basis.
+message SourceTime {
+  enum Basis {
+    BASIS_UNSPECIFIED = 0;
+    SYSTEM_WALL = 1;
+    EXTERNAL_UNKNOWN = 2;
+    DERIVED = 3;
+  }
+  google.protobuf.Timestamp original_date_time = 1 [ json_name = "original_date_time" ];
+  Basis basis = 2;
+  // ClockId resolves through a deployment mapping, including its validity interval.
+  string clock_id = 3 [ json_name = "clock_id" ];
+  // ProcessId is a process-lifetime identity, not an OS PID.
+  string process_id = 4 [ json_name = "process_id" ];
+  // HostId is operator supplied. Empty means unavailable, never collector-host inference.
+  string host_id = 5 [ json_name = "host_id" ];
+  // PrecisionNs is representation granularity, NOT hardware resolution or UTC accuracy.
+  // Missing means unknown. A millisecond FFI input has precision_ns=1000000.
+  google.protobuf.UInt64Value precision_ns = 6 [ json_name = "precision_ns" ];
+  // Capture identifies the original hook, not a later serialization/receipt boundary.
+  string capture = 7;
+}
+
+// ExecutionBlockMetrics contains detailed performance metrics from execution
+// client structured logging output for block execution. Captures timing
+// breakdowns, state read/write counts, and cache hit rates for each block.

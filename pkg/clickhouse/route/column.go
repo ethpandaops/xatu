@@ -411,3 +411,20 @@ func (c *TypedColInput) Reset() {
 		r.Reset()
 	}
 }
+
+// NullableSliceToAny converts the elements of an Array(Nullable(T)) row to
+// their values, with nil for NULL elements.
+func NullableSliceToAny[T any](vs []proto.Nullable[T]) []any {
+	if vs == nil {
+		return nil
+	}
+
+	out := make([]any, len(vs))
+	for i, v := range vs {
+		if v.Set {
+			out[i] = v.Value
+		}
+	}
+
+	return out
+}

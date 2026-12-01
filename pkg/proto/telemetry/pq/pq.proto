@@ -1,0 +1,388 @@
+syntax = "proto3";
+
+package xatu.telemetry.pq;
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/telemetry/pq";
+
+import "google/protobuf/wrappers.proto";
+
+import "pkg/proto/telemetry/telemetry.proto";
+
+// Time is a captured clock point. Nanosecond times and durations in this
+// package are exact unsigned integers.
+message Time {
+  // ProcessId is the clock's process identity; it can name a process other
+  // than the emitter.
+  string process_id = 1 [ json_name = "process_id" ];
+  google.protobuf.UInt64Value unix_ns = 2 [ json_name = "unix_ns" ];
+  // MonoNs is nanoseconds from a fixed origin within ProcessId.
+  google.protobuf.UInt64Value mono_ns = 3 [ json_name = "mono_ns" ];
+}
+
+// Point is a timing boundary: either a captured Time or the reason no time
+// exists (not_reached, not_exposed or not_applicable).
+message Point {
+  Time time = 1 [ json_name = "time" ];
+  string missing = 2 [ json_name = "missing" ];
+}
+
+// Ref references a process-local object by its process and ID.
+message Ref {
+  string process_id = 1 [ json_name = "process_id" ];
+  string id = 2 [ json_name = "id" ];
+}
+
+// RefList is a list of references whose presence is meaningful even when it
+// is empty.
+message RefList {
+  repeated Ref refs = 1 [ json_name = "refs" ];
+}
+
+// Message identifies a gossip message by its full topic and gossip ID. A
+// publication that failed before the ID existed has an empty GossipId and
+// Missing set to not_created.
+message Message {
+  string topic = 1 [ json_name = "topic" ];
+  string gossip_id = 2 [ json_name = "gossip_id" ];
+  string missing = 3 [ json_name = "missing" ];
+}
+
+// MessageList is a list of messages whose presence is meaningful even when it
+// is empty.
+message MessageList {
+  repeated Message messages = 1 [ json_name = "messages" ];
+}
+
+// AggregationBits is the aggregate's canonical SSZ bitlist. Ssz is set for up
+// to 2048 data bits; otherwise Missing is limit_exceeded (BitLength still
+// set) or not_exposed.
+message AggregationBits {
+  google.protobuf.UInt64Value bit_length = 1 [ json_name = "bit_length" ];
+  string ssz = 2 [ json_name = "ssz" ];
+  string missing = 3 [ json_name = "missing" ];
+}
+
+// Committee is the committee assignment an attempt consulted. Missing is set
+// (not_checked, missing_state or not_exposed) when it has none; an empty
+// StateRoot with Members set means the root is not exposed.
+message Committee {
+  google.protobuf.UInt64Value members = 1 [ json_name = "members" ];
+  string state_root = 2 [ json_name = "state_root" ];
+  string missing = 3 [ json_name = "missing" ];
+}
+
+// Vote is the decoded aggregate's claimed vote. A null or empty field without
+// its own missing reason means not_exposed.
+message Vote {
+  google.protobuf.UInt64Value slot = 1 [ json_name = "slot" ];
+  google.protobuf.UInt64Value committee_index = 2 [ json_name = "committee_index" ];
+  // CommitteeIndexMissing is not_exposed or invalid_committee_bits when
+  // CommitteeIndex is null.
+  string committee_index_missing = 3 [ json_name = "committee_index_missing" ];
+  string attestation_data_root = 4 [ json_name = "attestation_data_root" ];
+  google.protobuf.UInt64Value signers = 5 [ json_name = "signers" ];
+  AggregationBits aggregation_bits = 6 [ json_name = "aggregation_bits" ];
+  Committee committee = 7 [ json_name = "committee" ];
+}
+
+// Sizes are byte counts of the decoded aggregate; null means not_exposed.
+message Sizes {
+  google.protobuf.UInt64Value ssz_bytes = 1 [ json_name = "ssz_bytes" ];
+  google.protobuf.UInt64Value compressed_payload_bytes = 2 [ json_name = "compressed_payload_bytes" ];
+  google.protobuf.UInt64Value proof_bytes = 3 [ json_name = "proof_bytes" ];
+}
+
+// SlotList is a list of slots whose presence is meaningful even when it is
+// empty.
+message SlotList {
+  repeated uint64 slots = 1 [ json_name = "slots" ];
+}
+
+// Workload describes the computation of a proof operation.
+message Workload {
+  string kind = 1 [ json_name = "kind" ];
+  string purpose = 2 [ json_name = "purpose" ];
+  google.protobuf.UInt64Value committee_index = 3 [ json_name = "committee_index" ];
+  google.protobuf.UInt64Value committees_per_slot = 4 [ json_name = "committees_per_slot" ];
+  google.protobuf.UInt64Value committee_members = 5 [ json_name = "committee_members" ];
+  google.protobuf.UInt64Value signatures = 6 [ json_name = "signatures" ];
+  google.protobuf.UInt64Value proposal_slot = 7 [ json_name = "proposal_slot" ];
+  google.protobuf.UInt64Value vote_slot = 8 [ json_name = "vote_slot" ];
+  SlotList vote_slots = 9 [ json_name = "vote_slots" ];
+  google.protobuf.UInt64Value input_proofs = 10 [ json_name = "input_proofs" ];
+  google.protobuf.UInt64Value input_messages = 11 [ json_name = "input_messages" ];
+  google.protobuf.UInt64Value raw_signatures = 12 [ json_name = "raw_signatures" ];
+  Ref sequence = 13 [ json_name = "sequence" ];
+  google.protobuf.UInt64Value attempt_index = 14 [ json_name = "attempt_index" ];
+  Ref baseline = 15 [ json_name = "baseline" ];
+  Ref plan = 16 [ json_name = "plan" ];
+  google.protobuf.UInt64Value plan_call_index = 17 [ json_name = "plan_call_index" ];
+  Ref previous_retained_result = 18 [ json_name = "previous_retained_result" ];
+}
+
+// SubmissionConcurrency is a scheduler snapshot taken just before admission.
+message SubmissionConcurrency {
+  Time sampled = 1 [ json_name = "sampled" ];
+  string pool = 2 [ json_name = "pool" ];
+  google.protobuf.UInt64Value active_jobs_excluding_self = 3 [ json_name = "active_jobs_excluding_self" ];
+  google.protobuf.UInt64Value queued_jobs_excluding_self = 4 [ json_name = "queued_jobs_excluding_self" ];
+}
+
+// Concurrency is a scheduler snapshot taken at execution start.
+message Concurrency {
+  google.protobuf.UInt64Value active_jobs_including_self = 1 [ json_name = "active_jobs_including_self" ];
+  google.protobuf.UInt64Value queued_jobs_excluding_self = 2 [ json_name = "queued_jobs_excluding_self" ];
+  string pool = 3 [ json_name = "pool" ];
+}
+
+// Claims are claim counts of a merge operation; a null count is unavailable.
+message Claims {
+  google.protobuf.UInt64Value input_sum = 1 [ json_name = "input_sum" ];
+  google.protobuf.UInt64Value input_unique = 2 [ json_name = "input_unique" ];
+  google.protobuf.UInt64Value baseline_unique = 3 [ json_name = "baseline_unique" ];
+  google.protobuf.UInt64Value output_unique = 4 [ json_name = "output_unique" ];
+  google.protobuf.UInt64Value added_unique = 5 [ json_name = "added_unique" ];
+}
+
+// Credited is a credited-value comparison against a parent state.
+message Credited {
+  string parent_root = 1 [ json_name = "parent_root" ];
+  string state_root = 2 [ json_name = "state_root" ];
+  string definition = 3 [ json_name = "definition" ];
+  string unit = 4 [ json_name = "unit" ];
+  google.protobuf.UInt64Value baseline = 5 [ json_name = "baseline" ];
+  google.protobuf.UInt64Value output = 6 [ json_name = "output" ];
+}
+
+// SlotClaims is a claim count for one vote slot.
+message SlotClaims {
+  google.protobuf.UInt64Value slot = 1 [ json_name = "slot" ];
+  google.protobuf.UInt64Value claims = 2 [ json_name = "claims" ];
+}
+
+// SlotClaimsList is a list of slot claim counts whose presence is meaningful
+// even when it is empty.
+message SlotClaimsList {
+  repeated SlotClaims slot_claims = 1 [ json_name = "slot_claims" ];
+}
+
+// ReceiptHook describes the client's aggregate receipt hook.
+message ReceiptHook {
+  string code_location = 1 [ json_name = "code_location" ];
+  string decompression = 2 [ json_name = "decompression" ];
+  string deduplication = 3 [ json_name = "deduplication" ];
+}
+
+// Hooks describes the client's measurement hooks.
+message Hooks {
+  ReceiptHook receipt = 1 [ json_name = "receipt" ];
+  string validation_start = 2 [ json_name = "validation_start" ];
+  string validation_finish = 3 [ json_name = "validation_finish" ];
+  string usable = 4 [ json_name = "usable" ];
+  string publish = 5 [ json_name = "publish" ];
+  string backend_start = 6 [ json_name = "backend_start" ];
+  string backend_finish = 7 [ json_name = "backend_finish" ];
+  string backend_scope = 8 [ json_name = "backend_scope" ];
+  string caller_scope = 9 [ json_name = "caller_scope" ];
+  string proof_verify_scope = 10 [ json_name = "proof_verify_scope" ];
+  string validation_batching = 11 [ json_name = "validation_batching" ];
+  string validation_batch = 12 [ json_name = "validation_batch" ];
+}
+
+// TrafficScope declares how a traffic direction is counted.
+message TrafficScope {
+  string code_location = 1 [ json_name = "code_location" ];
+  string payload_encoding = 2 [ json_name = "payload_encoding" ];
+  string copy_basis = 3 [ json_name = "copy_basis" ];
+}
+
+// TrafficCounts are one bucket's counts in one direction, or the reason they
+// are unknown (not_exposed or not_observed).
+message TrafficCounts {
+  google.protobuf.UInt64Value payload_bytes = 1 [ json_name = "payload_bytes" ];
+  google.protobuf.UInt64Value message_copies = 2 [ json_name = "message_copies" ];
+  string missing = 3 [ json_name = "missing" ];
+}
+
+// TrafficBucket is one 100 ms traffic bucket.
+message TrafficBucket {
+  TrafficCounts rx = 1 [ json_name = "rx" ];
+  TrafficCounts tx = 2 [ json_name = "tx" ];
+}
+
+// Context is the pq.context event.
+message Context {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string network = 2 [ json_name = "network" ];
+  string genesis_root = 3 [ json_name = "genesis_root" ];
+  google.protobuf.UInt64Value genesis_unix_ns = 4 [ json_name = "genesis_unix_ns" ];
+  google.protobuf.UInt64Value slot_ns = 5 [ json_name = "slot_ns" ];
+  string client_commit = 6 [ json_name = "client_commit" ];
+  string prover_revision = 7 [ json_name = "prover_revision" ];
+  // ProofParameters is the free-form proof parameter object as JSON.
+  google.protobuf.StringValue proof_parameters = 8 [ json_name = "proof_parameters" ];
+  string hardware_ref = 9 [ json_name = "hardware_ref" ];
+  string metrics_node_ref = 10 [ json_name = "metrics_node_ref" ];
+  google.protobuf.UInt64Value effective_prover_threads = 11 [ json_name = "effective_prover_threads" ];
+  string schedule_ref = 12 [ json_name = "schedule_ref" ];
+  string gossip_id_algorithm = 13 [ json_name = "gossip_id_algorithm" ];
+  string instrumentation_revision = 14 [ json_name = "instrumentation_revision" ];
+  Hooks hooks = 15 [ json_name = "hooks" ];
+  repeated string unavailable = 16 [ json_name = "unavailable" ];
+}
+
+// AggregateReceived is the pq.aggregate_received event.
+message AggregateReceived {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Message message = 2 [ json_name = "message" ];
+  Ref attempt = 3 [ json_name = "attempt" ];
+  Time received = 4 [ json_name = "received" ];
+}
+
+// AggregateProcessed is the pq.aggregate_processed event.
+message AggregateProcessed {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Message message = 2 [ json_name = "message" ];
+  Ref attempt = 3 [ json_name = "attempt" ];
+  Ref receipt_attempt = 4 [ json_name = "receipt_attempt" ];
+  Vote vote = 5 [ json_name = "vote" ];
+  Sizes sizes = 6 [ json_name = "sizes" ];
+  Point queued = 7 [ json_name = "queued" ];
+  Point started = 8 [ json_name = "started" ];
+  Point finished = 9 [ json_name = "finished" ];
+  Point usable = 10 [ json_name = "usable" ];
+  string validation_outcome = 11 [ json_name = "validation_outcome" ];
+  string pool_outcome = 12 [ json_name = "pool_outcome" ];
+  string reason = 13 [ json_name = "reason" ];
+  Ref batch = 14 [ json_name = "batch" ];
+  google.protobuf.UInt64Value proof_verify_ns = 15 [ json_name = "proof_verify_ns" ];
+  string terminal_stage = 16 [ json_name = "terminal_stage" ];
+  string proof_verify_scope = 17 [ json_name = "proof_verify_scope" ];
+  string metadata_status = 18 [ json_name = "metadata_status" ];
+}
+
+// AggregatePublished is the pq.aggregate_published event.
+message AggregatePublished {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Message message = 2 [ json_name = "message" ];
+  Ref publication = 3 [ json_name = "publication" ];
+  Time requested = 4 [ json_name = "requested" ];
+  Point returned = 5 [ json_name = "returned" ];
+  string outcome = 6 [ json_name = "outcome" ];
+  string reason = 7 [ json_name = "reason" ];
+  Ref operation = 8 [ json_name = "operation" ];
+  Ref duty = 9 [ json_name = "duty" ];
+  google.protobuf.UInt64Value duty_revision = 10 [ json_name = "duty_revision" ];
+  Vote vote = 11 [ json_name = "vote" ];
+  Sizes sizes = 12 [ json_name = "sizes" ];
+  Point handoff = 13 [ json_name = "handoff" ];
+  google.protobuf.UInt64Value recipient_count = 14 [ json_name = "recipient_count" ];
+  string metadata_status = 15 [ json_name = "metadata_status" ];
+}
+
+// ValidationBatch is the pq.validation_batch event.
+message ValidationBatch {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref batch = 2 [ json_name = "batch" ];
+  Point queued = 3 [ json_name = "queued" ];
+  Point started = 4 [ json_name = "started" ];
+  Point finished = 5 [ json_name = "finished" ];
+  repeated Ref members = 6 [ json_name = "members" ];
+  google.protobuf.UInt64Value member_count = 7 [ json_name = "member_count" ];
+  string outcome = 8 [ json_name = "outcome" ];
+  google.protobuf.UInt64Value proof_verify_ns = 9 [ json_name = "proof_verify_ns" ];
+  string proof_verify_scope = 10 [ json_name = "proof_verify_scope" ];
+}
+
+// OperationAdmitted is the pq.operation_admitted event.
+message OperationAdmitted {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref operation = 2 [ json_name = "operation" ];
+  Ref duty = 3 [ json_name = "duty" ];
+  google.protobuf.UInt64Value duty_revision = 4 [ json_name = "duty_revision" ];
+  Workload workload = 5 [ json_name = "workload" ];
+  Time queued = 6 [ json_name = "queued" ];
+  SubmissionConcurrency submission_concurrency = 7 [ json_name = "submission_concurrency" ];
+}
+
+// OperationCompleted is the pq.operation_completed event.
+message OperationCompleted {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref operation = 2 [ json_name = "operation" ];
+  Ref duty = 3 [ json_name = "duty" ];
+  google.protobuf.UInt64Value duty_revision = 4 [ json_name = "duty_revision" ];
+  Workload workload = 5 [ json_name = "workload" ];
+  Time queued = 6 [ json_name = "queued" ];
+  Point started = 7 [ json_name = "started" ];
+  Point backend_finished = 8 [ json_name = "backend_finished" ];
+  Point ready = 9 [ json_name = "ready" ];
+  Time terminal = 10 [ json_name = "terminal" ];
+  string timing_scope = 11 [ json_name = "timing_scope" ];
+  Point rpc_started = 12 [ json_name = "rpc_started" ];
+  Point rpc_finished = 13 [ json_name = "rpc_finished" ];
+  string outcome = 14 [ json_name = "outcome" ];
+  string reason = 15 [ json_name = "reason" ];
+  google.protobuf.UInt64Value output_proof_bytes = 16 [ json_name = "output_proof_bytes" ];
+  Claims claims = 17 [ json_name = "claims" ];
+  Credited credited = 18 [ json_name = "credited" ];
+  Concurrency concurrency = 19 [ json_name = "concurrency" ];
+  Point caller_started = 20 [ json_name = "caller_started" ];
+  Point caller_finished = 21 [ json_name = "caller_finished" ];
+  Point worker_started = 22 [ json_name = "worker_started" ];
+  string ready_kind = 23 [ json_name = "ready_kind" ];
+  Point plan_ready = 24 [ json_name = "plan_ready" ];
+  SubmissionConcurrency submission_concurrency = 25 [ json_name = "submission_concurrency" ];
+}
+
+// DutyScheduled is the pq.duty_scheduled event.
+message DutyScheduled {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref duty = 2 [ json_name = "duty" ];
+  google.protobuf.UInt64Value revision = 3 [ json_name = "revision" ];
+  string kind = 4 [ json_name = "kind" ];
+  google.protobuf.UInt64Value slot = 5 [ json_name = "slot" ];
+  Time known = 6 [ json_name = "known" ];
+  google.protobuf.UInt64Value collection_unix_ns = 7 [ json_name = "collection_unix_ns" ];
+  google.protobuf.UInt64Value broadcast_unix_ns = 8 [ json_name = "broadcast_unix_ns" ];
+  google.protobuf.UInt64Value proposal_unix_ns = 9 [ json_name = "proposal_unix_ns" ];
+  google.protobuf.UInt64Value aggregator_position = 10 [ json_name = "aggregator_position" ];
+  google.protobuf.UInt64Value committee_index = 11 [ json_name = "committee_index" ];
+  google.protobuf.UInt64Value committee_members = 12 [ json_name = "committee_members" ];
+  google.protobuf.UInt64Value committees_per_slot = 13 [ json_name = "committees_per_slot" ];
+}
+
+// DutyCompleted is the pq.duty_completed event.
+message DutyCompleted {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref duty = 2 [ json_name = "duty" ];
+  google.protobuf.UInt64Value revision = 3 [ json_name = "revision" ];
+  string kind = 4 [ json_name = "kind" ];
+  google.protobuf.UInt64Value slot = 5 [ json_name = "slot" ];
+  Time terminal = 6 [ json_name = "terminal" ];
+  string outcome = 7 [ json_name = "outcome" ];
+  string reason = 8 [ json_name = "reason" ];
+  bool late = 9 [ json_name = "late" ];
+  Point collection_closed = 10 [ json_name = "collection_closed" ];
+  google.protobuf.UInt64Value available_signers = 11 [ json_name = "available_signers" ];
+  google.protobuf.UInt64Value selected_signers = 12 [ json_name = "selected_signers" ];
+  Point selection_time = 13 [ json_name = "selection_time" ];
+  string parent_root = 14 [ json_name = "parent_root" ];
+  RefList selected_operations = 15 [ json_name = "selected_operations" ];
+  MessageList reused_messages = 16 [ json_name = "reused_messages" ];
+  Ref publication = 17 [ json_name = "publication" ];
+  Point published_at = 18 [ json_name = "published_at" ];
+  google.protobuf.UInt64Value attestation_records = 19 [ json_name = "attestation_records" ];
+  SlotClaimsList claims_by_slot = 20 [ json_name = "claims_by_slot" ];
+}
+
+// AggregateTraffic is the pq.aggregate_traffic event: one second of one
+// topic's aggregate traffic in ten ordered buckets.
+message AggregateTraffic {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string topic = 2 [ json_name = "topic" ];
+  Time window_start = 3 [ json_name = "window_start" ];
+  google.protobuf.UInt64Value bucket_ns = 4 [ json_name = "bucket_ns" ];
+  TrafficScope rx_scope = 5 [ json_name = "rx_scope" ];
+  TrafficScope tx_scope = 6 [ json_name = "tx_scope" ];
+  repeated TrafficBucket buckets = 7 [ json_name = "buckets" ];
+}

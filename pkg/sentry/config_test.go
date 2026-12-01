@@ -83,6 +83,11 @@ func TestConfigDefaults(t *testing.T) {
 	assert.False(t, execution.StateSize.Enabled)
 	assert.Equal(t, "head", execution.StateSize.TriggerMode)
 	assert.Equal(t, 12, execution.StateSize.IntervalSeconds)
+
+	require.NotNil(t, config.OTLP)
+	assert.False(t, config.OTLP.Enabled)
+	assert.Equal(t, ":4317", config.OTLP.GRPCAddr)
+	assert.Equal(t, ":4318", config.OTLP.HTTPAddr)
 }
 
 func TestConfigFileOverridesDefaults(t *testing.T) {

@@ -1,0 +1,34 @@
+logging: "info" # panic,fatal,warn,info,debug,trace
+metricsAddr: ":9090"
+
+clickhouse:
+  dsn: clickhouse://default:${CLICKHOUSE_PASSWORD}@localhost:9000/mainnet
+  migrate: true
+
+services:
+  - name: server
+    type: server
+    config:
+      addr: ":8080"
+      # Forward everything to another Xatu server as well.
+      # services:
+      #   eventIngester:
+      #     outputs:
+      #       - name: upstream
+      #         type: xatu
+      #         config:
+      #           address: xatu.example.com:443
+      #           tls: true
+  - name: cannon
+    type: cannon
+    config:
+      ethereum:
+        beacon:
+          address: http://localhost:5052
+        # Execution layer derivers need an execution client and cryo.
+        # execution:
+        #   address: http://localhost:8545
+      # derivers:
+      #   execution:
+      #     block:
+      #       enabled: true

@@ -273,6 +273,10 @@ func (c *Cannon) Shutdown(ctx context.Context) error {
 }
 
 func (c *Cannon) ServeMetrics(ctx context.Context) error {
+	if c.Config.MetricsAddr == "" {
+		return nil
+	}
+
 	go func() {
 		sm := http.NewServeMux()
 		sm.Handle("/metrics", promhttp.Handler())

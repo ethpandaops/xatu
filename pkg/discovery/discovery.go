@@ -498,6 +498,10 @@ func (d *Discovery) createNewExecutionClientMeta(_ context.Context, networkID ui
 		}
 	)
 
+	if d.Config.P2P.Ethereum.NetworkOverride != "" {
+		networkMeta.Name = d.Config.P2P.Ethereum.NetworkOverride
+	}
+
 	return &xatu.ClientMeta{
 		Name:           "xatu-discovery", // Fixed client name
 		Version:        xatu.Short(),

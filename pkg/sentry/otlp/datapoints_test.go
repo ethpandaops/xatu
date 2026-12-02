@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	chproto "github.com/ClickHouse/ch-go/proto"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
@@ -225,6 +226,113 @@ func TestSDKMetricExportsBecomeRows(t *testing.T) {
 			require.Equal(t, []float64{0.1, 1}, hist["explicit_bounds"])
 		})
 	}
+}
+
+func TestCumulativeSumsKeepEachExport(t *testing.T) {
+	grpcAddr, _, s := startMetricsReceiver(t)
+	ctx := context.Background()
+
+	exporter, err := otlpmetricgrpc.New(ctx, otlpmetricgrpc.WithEndpoint(grpcAddr), otlpmetricgrpc.WithInsecure())
+	require.NoError(t, err)
+
+	provider := sdkmetric.NewMeterProvider(
+		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter)),
+		sdkmetric.WithResource(resource.NewSchemaless(attribute.String("service.instance.id", processID))),
+	)
+
+	bytes, err := provider.Meter("lighthouse.eth.telemetry").Int64Counter("eth.cl.gossip.io", metric.WithUnit("By"))
+	require.NoError(t, err)
+
+	rx := metric.WithAttributes(attribute.String("network.io.direction", "receive"))
+
+	bytes.Add(ctx, 1<<52, rx)
+	require.NoError(t, provider.ForceFlush(ctx))
+
+	bytes.Add(ctx, 9, rx)
+	require.NoError(t, provider.ForceFlush(ctx))
+	require.NoError(t, provider.Shutdown(ctx))
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	require.Len(t, s.events, 3, "two flushes and the final export on shutdown")
+
+	first, second := row(t, s.events[0]), row(t, s.events[1])
+
+	require.Equal(t, "cumulative", first["aggregation_temporality"])
+	require.Equal(t, float64(1<<52), first["value"])
+	require.Equal(t, float64(1<<52+9), second["value"])
+	require.Equal(t, first["start_date_time"], second["start_date_time"])
+	require.Less(t, first["event_date_time"], second["event_date_time"])
+}
+
+func TestAttributeOrderDoesNotChangeTheRow(t *testing.T) {
+	grpcAddr, _, s := startMetricsReceiver(t)
+
+	conn, err := grpc.NewClient(grpcAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+
+	t.Cleanup(func() { _ = conn.Close() })
+
+	str := func(k, v string) *commonv1.KeyValue {
+		return &commonv1.KeyValue{Key: k, Value: &commonv1.AnyValue{Value: &commonv1.AnyValue_StringValue{StringValue: v}}}
+	}
+
+	attrs := []*commonv1.KeyValue{
+		str("network.io.direction", "receive"),
+		str("eth.cl.gossip.category", "attestation"),
+		str("eth.cl.gossip.representation", "complete_payload"),
+	}
+
+	for _, order := range [][]*commonv1.KeyValue{attrs, {attrs[2], attrs[0], attrs[1]}} {
+		_, err := collectormetrics.NewMetricsServiceClient(conn).Export(context.Background(), &collectormetrics.ExportMetricsServiceRequest{
+			ResourceMetrics: []*metricsv1.ResourceMetrics{{
+				Resource: &resourcev1.Resource{Attributes: []*commonv1.KeyValue{str("service.instance.id", processID)}},
+				ScopeMetrics: []*metricsv1.ScopeMetrics{{Metrics: []*metricsv1.Metric{{Name: "eth.cl.gossip.io", Data: &metricsv1.Metric_Sum{Sum: &metricsv1.Sum{
+					AggregationTemporality: metricsv1.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE,
+					DataPoints:             []*metricsv1.NumberDataPoint{{Attributes: order, StartTimeUnixNano: 1, TimeUnixNano: 2, Value: &metricsv1.NumberDataPoint_AsInt{AsInt: 5}}},
+				}}}}}},
+			}},
+		})
+		require.NoError(t, err)
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	require.Len(t, s.events, 2)
+
+	var keys [2][]string
+
+	for i, event := range s.events {
+		routes, err := tabledefs.All()
+		require.NoError(t, err)
+
+		for _, r := range routes {
+			if r.EventNames()[0] != event.GetEvent().GetName() {
+				continue
+			}
+
+			batch := r.NewBatch()
+			require.NoError(t, batch.FlattenTo(event))
+
+			for _, col := range batch.Input() {
+				if col.Name != "attributes" {
+					continue
+				}
+
+				m, ok := col.Data.(*chproto.ColMap[string, string])
+				require.True(t, ok)
+
+				for _, kv := range m.RowKV(0) {
+					keys[i] = append(keys[i], kv.Key)
+				}
+			}
+		}
+	}
+
+	require.Equal(t, []string{"eth.cl.gossip.category", "eth.cl.gossip.representation", "network.io.direction"}, keys[0])
+	require.Equal(t, keys[0], keys[1])
 }
 
 func TestRejectedDataPoints(t *testing.T) {

@@ -571,6 +571,12 @@ message ClientMeta {
   string os = 5;
   // ClockDrift is the NTP calculated clock drift of the client.
   uint64 clock_drift = 6 [ json_name = "clock_drift" ];
+  // ClockDriftMs is the signed NTP clock offset, in milliseconds, that the
+  // client added to its local clock for this event's timestamps:
+  // corrected = local + clock_drift_ms. Unset when the client does not
+  // report it.
+  google.protobuf.Int64Value clock_drift_ms = 141
+      [ json_name = "clock_drift_ms" ];
 
   message Ethereum {
     message Network {

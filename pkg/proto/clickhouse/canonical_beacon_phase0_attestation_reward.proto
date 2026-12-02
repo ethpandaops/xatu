@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains per-validator phase0 attestation reward components for a canonical epoch, computed from beacon states with the consensus spec get_attestation_deltas.
 
+// Contains per-validator phase0 attestation reward components for a canonical epoch, computed from beacon states with the consensus spec get_attestation_deltas.
 message CanonicalBeaconPhase0AttestationReward {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -60,14 +60,14 @@ message ListCanonicalBeaconPhase0AttestationRewardRequest {
   // The maximum number of canonical_beacon_phase0_attestation_reward to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 11;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListCanonicalBeaconPhase0AttestationReward` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 12;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 13;
+  string order_by = 300003;
 }
 
 // Response for listing canonical_beacon_phase0_attestation_reward records
@@ -92,7 +92,7 @@ message GetCanonicalBeaconPhase0AttestationRewardResponse {
 
 // Query canonical_beacon_phase0_attestation_reward data
 service CanonicalBeaconPhase0AttestationRewardService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains per-validator phase0 attestation reward components for a canonical epoch, computed from beacon states with the consensus spec get_attestation_deltas.
   rpc List(ListCanonicalBeaconPhase0AttestationRewardRequest) returns (ListCanonicalBeaconPhase0AttestationRewardResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconPhase0AttestationRewardRequest) returns (GetCanonicalBeaconPhase0AttestationRewardResponse);

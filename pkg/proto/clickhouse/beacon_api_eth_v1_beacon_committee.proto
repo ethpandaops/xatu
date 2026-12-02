@@ -63,6 +63,8 @@ message BeaconApiEthV1BeaconCommittee {
   string meta_consensus_version_patch = 36;
   // Ethereum consensus client implementation that generated the event
   string meta_consensus_implementation = 37;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 38;
 }
 
 // Request for listing beacon_api_eth_v1_beacon_committee records
@@ -125,6 +127,8 @@ message ListBeaconApiEthV1BeaconCommitteeRequest {
   StringFilter meta_consensus_version_patch = 26;
   // Filter by meta_consensus_implementation - Ethereum consensus client implementation that generated the event (optional)
   StringFilter meta_consensus_implementation = 27;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 28;
 
   // The maximum number of beacon_api_eth_v1_beacon_committee to return.
   // If unspecified, at most 100 items will be returned.

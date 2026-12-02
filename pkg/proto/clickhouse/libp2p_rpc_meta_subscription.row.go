@@ -43,6 +43,7 @@ type Libp2PRpcMetaSubscriptionRow struct {
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 	RequestsPartial *bool `ch:"requests_partial" json:"requests_partial"`
 	SupportsSendingPartial *bool `ch:"supports_sending_partial" json:"supports_sending_partial"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -94,6 +95,9 @@ func (r *Libp2PRpcMetaSubscriptionRow) ToProto() *Libp2PRpcMetaSubscription {
 	}
 	if r.SupportsSendingPartial != nil {
 		p.SupportsSendingPartial = wrapperspb.Bool(*r.SupportsSendingPartial)
+	}
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	return p
 }

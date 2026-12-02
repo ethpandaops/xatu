@@ -40,7 +40,8 @@ func (s *Sentry) startExecutionStateSizeWatcher(ctx context.Context, client *exe
 
 // processStateSizeData processes state size data from the execution client.
 func (s *Sentry) processStateSizeData(ctx context.Context, client *execution.Client, data *execution.DebugStateSizeResponse) error {
-	now := time.Now().Add(s.clockDrift)
+	drift := s.clockDrift
+	now := time.Now().Add(drift)
 
 	// Get execution client metadata.
 	execMetadata := client.GetClientMetadata()
@@ -51,7 +52,7 @@ func (s *Sentry) processStateSizeData(ctx context.Context, client *execution.Cli
 	}
 
 	// Create client metadata.
-	meta, err := s.createNewClientMeta(ctx)
+	meta, err := s.createNewClientMeta(ctx, drift)
 	if err != nil {
 		s.log.WithError(err).WithContext(ctx).Error("Failed to create client meta for state size event")
 

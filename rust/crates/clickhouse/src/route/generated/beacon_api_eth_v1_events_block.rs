@@ -43,6 +43,7 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) builder_index: Nullable<Col<u64>>,
     pub(crate) block_hash: Nullable<FixedStr<66>>,
+    pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
     pub(crate) rows: usize,
 }
 
@@ -68,6 +69,7 @@ impl Batch {
             self.meta_consensus_version_minor.push_default();
             self.meta_consensus_version_patch.push_default();
             self.meta_consensus_implementation.push_default();
+            self.meta_client_clock_drift.push_default();
             return;
         };
         let cv = parse_consensus_version(m.consensus_version());
@@ -95,6 +97,7 @@ impl Batch {
         self.meta_consensus_version_patch.push(cv.3);
         self.meta_consensus_implementation
             .push(m.consensus_implementation());
+        self.meta_client_clock_drift.push(m.client_clock_drift_ms());
     }
 }
 
@@ -131,6 +134,7 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_implementation",
         "builder_index",
         "block_hash",
+        "meta_client_clock_drift",
     ];
 
     fn rows(&self) -> usize {
@@ -188,6 +192,8 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_consensus_implementation")?;
         self.builder_index.encode_into(&mut b, "builder_index")?;
         self.block_hash.encode_into(&mut b, "block_hash")?;
+        self.meta_client_clock_drift
+            .encode_into(&mut b, "meta_client_clock_drift")?;
         Ok(b.build()?)
     }
 
@@ -269,6 +275,10 @@ impl crate::route::GeneratedBatch for Batch {
                 );
                 r.insert("builder_index".into(), self.builder_index.snap(i));
                 r.insert("block_hash".into(), self.block_hash.snap(i));
+                r.insert(
+                    "meta_client_clock_drift".into(),
+                    self.meta_client_clock_drift.snap(i),
+                );
                 r
             })
             .collect()

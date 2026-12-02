@@ -35,6 +35,7 @@ pub(crate) struct Batch {
     pub(crate) meta_network_name: StrCol,
     pub(crate) meta_execution_fork_id_hash: StrCol,
     pub(crate) meta_execution_fork_id_next: StrCol,
+    pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
     pub(crate) rows: usize,
 }
 
@@ -57,6 +58,7 @@ impl Batch {
             self.meta_network_name.push_default();
             self.meta_execution_fork_id_hash.push_default();
             self.meta_execution_fork_id_next.push_default();
+            self.meta_client_clock_drift.push_default();
             return;
         };
         self.meta_client_name.push(m.client_name());
@@ -79,6 +81,7 @@ impl Batch {
         self.meta_network_name.push(m.network_name());
         self.meta_execution_fork_id_hash.push(m.execution_fork_id_hash());
         self.meta_execution_fork_id_next.push(m.execution_fork_id_next());
+        self.meta_client_clock_drift.push(m.client_clock_drift_ms());
     }
 }
 
@@ -107,6 +110,7 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_network_name",
         "meta_execution_fork_id_hash",
         "meta_execution_fork_id_next",
+        "meta_client_clock_drift",
     ];
 
     fn rows(&self) -> usize {
@@ -150,6 +154,8 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_execution_fork_id_hash")?;
         self.meta_execution_fork_id_next
             .encode_into(&mut b, "meta_execution_fork_id_next")?;
+        self.meta_client_clock_drift
+            .encode_into(&mut b, "meta_client_clock_drift")?;
         Ok(b.build()?)
     }
 
@@ -210,6 +216,10 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert(
                     "meta_execution_fork_id_next".into(),
                     self.meta_execution_fork_id_next.snap(i),
+                );
+                r.insert(
+                    "meta_client_clock_drift".into(),
+                    self.meta_client_clock_drift.snap(i),
                 );
                 r
             })

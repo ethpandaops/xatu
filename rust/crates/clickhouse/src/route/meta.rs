@@ -53,8 +53,10 @@ impl<'a> MetaView<'a> {
         self.client.map_or("", |c| c.os.as_str())
     }
 
-    pub fn client_clock_drift(&self) -> u64 {
-        self.client.map_or(0, |c| c.clock_drift)
+    pub fn client_clock_drift_ms(&self) -> Option<i64> {
+        self.client
+            .and_then(|c| c.clock_drift_ms.as_ref())
+            .map(|d| d.value)
     }
 
     pub fn client_module_name(&self) -> String {

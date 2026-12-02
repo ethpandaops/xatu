@@ -31,6 +31,7 @@ pub(crate) struct Batch {
     pub(crate) meta_client_geo_autonomous_system_number: Nullable<Col<u32>>,
     pub(crate) meta_client_geo_autonomous_system_organization: Nullable<StrCol>,
     pub(crate) meta_network_name: StrCol,
+    pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
     pub(crate) rows: usize,
 }
 
@@ -51,6 +52,7 @@ impl Batch {
             self.meta_client_geo_autonomous_system_number.push_default();
             self.meta_client_geo_autonomous_system_organization.push_default();
             self.meta_network_name.push_default();
+            self.meta_client_clock_drift.push_default();
             return;
         };
         self.meta_client_name.push(m.client_name());
@@ -71,6 +73,7 @@ impl Batch {
         self.meta_client_geo_autonomous_system_organization
             .push(Some(m.geo_aso()));
         self.meta_network_name.push(m.network_name());
+        self.meta_client_clock_drift.push(m.client_clock_drift_ms());
     }
 }
 
@@ -95,6 +98,7 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_client_geo_autonomous_system_number",
         "meta_client_geo_autonomous_system_organization",
         "meta_network_name",
+        "meta_client_clock_drift",
     ];
 
     fn rows(&self) -> usize {
@@ -132,6 +136,8 @@ impl crate::route::GeneratedBatch for Batch {
         self.meta_client_geo_autonomous_system_organization
             .encode_into(&mut b, "meta_client_geo_autonomous_system_organization")?;
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
+        self.meta_client_clock_drift
+            .encode_into(&mut b, "meta_client_clock_drift")?;
         Ok(b.build()?)
     }
 
@@ -183,6 +189,10 @@ impl crate::route::GeneratedBatch for Batch {
                     self.meta_client_geo_autonomous_system_organization.snap(i),
                 );
                 r.insert("meta_network_name".into(), self.meta_network_name.snap(i));
+                r.insert(
+                    "meta_client_clock_drift".into(),
+                    self.meta_client_clock_drift.snap(i),
+                );
                 r
             })
             .collect()

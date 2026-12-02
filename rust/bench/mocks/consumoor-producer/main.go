@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route/all"
@@ -249,6 +250,10 @@ func (f *filler) meta(t *template) *xatu.Meta {
 				ForkId:         &xatu.ForkID{Hash: "0x9f3d2254", Next: "0"},
 			},
 		},
+	}
+
+	if f.rng.Intn(5) > 0 {
+		client.ClockDriftMs = wrapperspb.Int64(int64(f.rng.Intn(4001) - 2000))
 	}
 
 	if t.additional != nil {

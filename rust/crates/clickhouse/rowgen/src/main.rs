@@ -309,6 +309,7 @@ enum Source {
     Num(&'static str),
     String(&'static str),
     NullableIp,
+    Opt(&'static str),
     Cv(usize),
     Labels,
 }
@@ -320,7 +321,7 @@ fn meta_source(column: &str) -> Option<Source> {
         "meta_client_version" => Source::Str("m.client_version()"),
         "meta_client_implementation" => Source::Str("m.client_implementation()"),
         "meta_client_os" => Source::Str("m.client_os()"),
-        "meta_client_clock_drift" => Source::Num("m.client_clock_drift()"),
+        "meta_client_clock_drift" => Source::Opt("m.client_clock_drift_ms()"),
         "meta_client_module_name" => Source::String("m.client_module_name()"),
         "meta_client_ip" => Source::NullableIp,
         "meta_client_geo_city" => Source::Str("m.geo_city()"),
@@ -482,6 +483,7 @@ fn generate(table: &str, cols: &[(String, String)], with_metadata: bool) -> Stri
                 Some(Source::Num(expr)) => {
                     format!("self.{f}.push({});", convert_num(kind, expr))
                 }
+                Some(Source::Opt(expr)) => format!("self.{f}.push({expr});"),
             };
             let _ = writeln!(s, "        {stmt}");
         }

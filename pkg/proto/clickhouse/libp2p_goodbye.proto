@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains Goodbye req/resp messages received from remote peers, with the reason code they gave for disconnecting
 
+// Contains Goodbye req/resp messages received from remote peers, with the reason code they gave for disconnecting
 message Libp2pGoodbye {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -59,6 +59,8 @@ message Libp2pGoodbye {
   google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 34;
   // Ethereum network name
   string meta_network_name = 35;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 36;
 }
 
 // Request for listing libp2p_goodbye records
@@ -118,18 +120,20 @@ message ListLibp2pGoodbyeRequest {
   NullableUInt32Filter meta_client_geo_autonomous_system_number = 24;
   // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
   NullableStringFilter meta_client_geo_autonomous_system_organization = 25;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 26;
 
   // The maximum number of libp2p_goodbye to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 26;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pGoodbye` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 27;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 28;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_goodbye records
@@ -154,7 +158,7 @@ message GetLibp2pGoodbyeResponse {
 
 // Query libp2p_goodbye data
 service Libp2pGoodbyeService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains Goodbye req/resp messages received from remote peers, with the reason code they gave for disconnecting
   rpc List(ListLibp2pGoodbyeRequest) returns (ListLibp2pGoodbyeResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGoodbyeRequest) returns (GetLibp2pGoodbyeResponse);

@@ -56,7 +56,7 @@ func (p *Peer) handleBlobAnnouncements(ctx context.Context, receivedAt time.Time
 		event := &xatu.DecoratedEvent{
 			Event: &xatu.Event{
 				Name:     xatu.Event_MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT,
-				DateTime: timestamppb.New(receivedAt.Add(time.Duration(meta.GetClockDrift()) * time.Millisecond)), //nolint:gosec // drift is milliseconds
+				DateTime: timestamppb.New(receivedAt.Add(time.Duration(meta.GetClockDriftMs().GetValue()) * time.Millisecond)),
 				Id:       uuid.New().String(),
 			},
 			Meta: &xatu.Meta{Client: meta},

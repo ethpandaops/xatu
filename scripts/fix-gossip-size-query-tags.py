@@ -21,4 +21,12 @@ for table, pagination in TABLES.items():
     numbers = SIZES | dict(zip(("page_size", "page_token", "order_by"), pagination))
     for field, number in numbers.items():
         source = re.sub(rf"(\b{field}\s*=\s*)\d+(;)", rf"\g<1>{number}\2", source)
+    # Parallel additions may have reused historical pagination tags. Do not
+    # silently produce an invalid schema; reconcile those other field tags first.
+    for message, body in re.findall(r"message (\w+) \{(.*?)^\}", source, re.M | re.S):
+        seen = {}
+        for field, number in re.findall(r"^  [\w.]+ (\w+) = (\d+);", body, re.M):
+            if number in seen:
+                raise SystemExit(f"{path.name}:{message}: tag {number} shared by {seen[number]} and {field}; reconcile parallel schema tags before generation")
+            seen[number] = field
     path.write_text(source)

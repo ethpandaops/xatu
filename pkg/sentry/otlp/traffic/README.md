@@ -17,6 +17,8 @@ HTTP/protobuf and gRPC share the converter and admission path. Shape/local consi
 
 Every row stores canonical source JSON plus typed columns. The JSON preserves the complete source graph, classifier/configuration provenance and poll summaries; typed arrays support common window, byte, counter and read-status queries. `source_resource_json` preserves the producer's resources separately from the Sentry's `meta_*` fields. In particular, the collector's host or software is not substituted for Brakebear's. Do not put secrets into producer resource attributes.
 
+Before exporting canonical records for analysis, also flag multiple `payload_hash` values for the same `(process_id, event_seq)`: the hash covers source resources as well as the normalized record. The JSON-only reconciliation helper cannot inspect resource attributes omitted from its input.
+
 Contexts may arrive after samples. Valid standalone samples are stored without waiting for context. ClickHouse keeps retries and conflicting records; it does not silently overwrite them. Analysis must deduplicate exact `(process_id, event_seq)` retries and check conflicts and references before using values. Include the referenced context records, even when they precede the analysis window.
 
 ### Bounded reconciliation

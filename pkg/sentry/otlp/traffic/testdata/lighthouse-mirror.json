@@ -1,0 +1,1678 @@
+[
+  {
+    "context_id": "test-context",
+    "data": {
+      "client_commit": "example-client-commit",
+      "effective_prover_threads": 8,
+      "genesis_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "genesis_unix_ns": "1799988000000000000",
+      "gossip_id_algorithm": "example-pinned-gossip-algorithm",
+      "hardware_ref": "deployment/node-a",
+      "hooks": {
+        "backend_finish": "example:backend_return",
+        "backend_scope": "One native lean_vm::aggregate invocation; includes internal lock wait, excludes wrapper conversion.",
+        "backend_start": "example:backend_call",
+        "caller_scope": "Async submit to resolution, including worker queue and conversion; absent when synchronous.",
+        "proof_verify_scope": "Native verifier call elapsed, including internal waiting; not CPU time.",
+        "publish": "example:gossip_publish_call",
+        "receipt": {
+          "code_location": "example:application_gossip_callback",
+          "decompression": "before",
+          "deduplication": "before"
+        },
+        "usable": "example:proposal_pool_insert",
+        "validation_batch": "Not applicable: illustrative individual validation path.",
+        "validation_batching": "individual",
+        "validation_finish": "example:validation_result",
+        "validation_start": "example:validation_worker_entry"
+      },
+      "instrumentation_revision": "example-instrumentation",
+      "metrics_node_ref": "node-a",
+      "network": "example-devnet",
+      "proof_parameters": {
+        "log_inverse_rate": 2
+      },
+      "prover_revision": "example-prover-revision",
+      "schedule_ref": "deployment/schedule",
+      "slot_ns": "12000000000",
+      "unavailable": []
+    },
+    "event_name": "pq.context",
+    "event_seq": 0,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796185763048601000"
+  },
+  {
+    "context_id": "test-context-traffic",
+    "data": {
+      "bucket_ns": "100000000",
+      "client_version": "test",
+      "clock_anchor": {
+        "mono_ns": "62875",
+        "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+        "unix_ns": "1796185763048663000"
+      },
+      "deployment_ref": "unknown",
+      "descriptors": [
+        {
+          "category": "attestation",
+          "encoding": "snappy",
+          "id": 0,
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "rx": {
+            "dispatch_before_hook": "connection handler to Behaviour dispatch",
+            "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+            "status": "observed"
+          },
+          "tx": {
+            "dispatch_before_hook": "none",
+            "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+            "status": "observed"
+          }
+        },
+        {
+          "category": "aggregate",
+          "encoding": "snappy",
+          "id": 1,
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "rx": {
+            "dispatch_before_hook": "connection handler to Behaviour dispatch",
+            "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+            "status": "observed"
+          },
+          "tx": {
+            "dispatch_before_hook": "none",
+            "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+            "status": "observed"
+          }
+        },
+        {
+          "category": "beacon_block",
+          "encoding": "snappy",
+          "id": 2,
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "rx": {
+            "dispatch_before_hook": "connection handler to Behaviour dispatch",
+            "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+            "status": "observed"
+          },
+          "tx": {
+            "dispatch_before_hook": "none",
+            "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+            "status": "observed"
+          }
+        },
+        {
+          "category": "execution_payload_envelope",
+          "encoding": "snappy",
+          "id": 3,
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "rx": {
+            "dispatch_before_hook": "connection handler to Behaviour dispatch",
+            "hook": "path absent from configured forks",
+            "status": "not_applicable"
+          },
+          "tx": {
+            "dispatch_before_hook": "none",
+            "hook": "path absent from configured forks",
+            "status": "not_applicable"
+          }
+        },
+        {
+          "category": "data_availability",
+          "encoding": "snappy",
+          "id": 4,
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "rx": {
+            "dispatch_before_hook": "connection handler to Behaviour dispatch",
+            "hook": "path absent from configured forks",
+            "status": "not_applicable"
+          },
+          "tx": {
+            "dispatch_before_hook": "none",
+            "hook": "path absent from configured forks",
+            "status": "not_applicable"
+          }
+        },
+        {
+          "category": "other_cl_gossip",
+          "encoding": "snappy",
+          "id": 5,
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "rx": {
+            "dispatch_before_hook": "connection handler to Behaviour dispatch",
+            "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+            "status": "observed"
+          },
+          "tx": {
+            "dispatch_before_hook": "none",
+            "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+            "status": "observed"
+          }
+        }
+      ],
+      "effective_from_mono_ns": "62875",
+      "genesis_time_unix_ns": "1799988000000000000",
+      "genesis_validators_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "instrumentation_revision": "bandwidth0.7.0",
+      "legacy_aggregate": {
+        "mode": "mirror",
+        "pq_context_id": "test-context",
+        "reason": "same capture, clock and loss state",
+        "topics": [
+          "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+        ]
+      },
+      "network": "example-devnet",
+      "network_library_revision": "e132621d",
+      "slot_duration_ns": "12000000000",
+      "subscription_config_ref": "unknown",
+      "window_ns": "1000000000",
+      "window_origin_mono_ns": "62875"
+    },
+    "event_name": "eth.cl.traffic_context",
+    "event_seq": 1,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796185763048773000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "bucket_ns": "100000000",
+      "buckets": [
+        {
+          "rx": {
+            "message_copies": 1,
+            "payload_bytes": 42
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 1,
+            "payload_bytes": 43
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        }
+      ],
+      "rx_scope": {
+        "code_location": "test prefilter",
+        "copy_basis": "all_received_copies",
+        "payload_encoding": "compressed"
+      },
+      "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy",
+      "tx_scope": {
+        "code_location": "test accepted queue",
+        "copy_basis": "per_recipient",
+        "payload_encoding": "compressed"
+      },
+      "window_start": {
+        "mono_ns": "62875",
+        "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+        "unix_ns": "1796185763048663000"
+      }
+    },
+    "event_name": "pq.aggregate_traffic",
+    "event_seq": 3,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796185764048663000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "bucket_ns": "100000000",
+      "buckets": [
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 1,
+            "payload_bytes": 44
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        },
+        {
+          "rx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          },
+          "tx": {
+            "message_copies": 0,
+            "payload_bytes": 0
+          }
+        }
+      ],
+      "rx_scope": {
+        "code_location": "test prefilter",
+        "copy_basis": "all_received_copies",
+        "payload_encoding": "compressed"
+      },
+      "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy",
+      "tx_scope": {
+        "code_location": "test accepted queue",
+        "copy_basis": "per_recipient",
+        "payload_encoding": "compressed"
+      },
+      "window_start": {
+        "mono_ns": "1000062875",
+        "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+        "unix_ns": "1796185764048663000"
+      }
+    },
+    "event_name": "pq.aggregate_traffic",
+    "event_seq": 5,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796185765048663000"
+  },
+  {
+    "context_id": "test-context-traffic",
+    "data": {
+      "bucket_ns": "100000000",
+      "series": [
+        {
+          "buckets": [
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            }
+          ],
+          "descriptor_id": 0
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "payload_bytes": "42",
+                "units": "1"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "43",
+                "units": "1"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            }
+          ],
+          "descriptor_id": 1
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            }
+          ],
+          "descriptor_id": 2
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            }
+          ],
+          "descriptor_id": 3
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            }
+          ],
+          "descriptor_id": 4
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            }
+          ],
+          "descriptor_id": 5
+        }
+      ],
+      "window_start": {
+        "mono_ns": "62875",
+        "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+        "unix_ns": "1796185763048663000"
+      }
+    },
+    "event_name": "eth.cl.traffic",
+    "event_seq": 2,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796185764048663000"
+  },
+  {
+    "context_id": "test-context-traffic",
+    "data": {
+      "bucket_ns": "100000000",
+      "series": [
+        {
+          "buckets": [
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            }
+          ],
+          "descriptor_id": 0
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "44",
+                "units": "1"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            }
+          ],
+          "descriptor_id": 1
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            }
+          ],
+          "descriptor_id": 2
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            }
+          ],
+          "descriptor_id": 3
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            },
+            {
+              "rx": {
+                "missing": "not_applicable"
+              },
+              "tx": {
+                "missing": "not_applicable"
+              }
+            }
+          ],
+          "descriptor_id": 4
+        },
+        {
+          "buckets": [
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            },
+            {
+              "rx": {
+                "payload_bytes": "0",
+                "units": "0"
+              },
+              "tx": {
+                "payload_bytes": "0",
+                "units": "0"
+              }
+            }
+          ],
+          "descriptor_id": 5
+        }
+      ],
+      "window_start": {
+        "mono_ns": "1000062875",
+        "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+        "unix_ns": "1796185764048663000"
+      }
+    },
+    "event_name": "eth.cl.traffic",
+    "event_seq": 4,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "271c340c-4814-4df4-a630-72334a37fffa",
+    "schema_version": "eth.telemetry/0.3",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796185765048663000"
+  }
+]

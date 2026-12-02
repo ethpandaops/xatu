@@ -40,6 +40,7 @@ import "pkg/proto/libp2p/trace.proto";
 import "pkg/proto/libp2p/gossipsub/eth.proto";
 
 import "pkg/proto/telemetry/pq/pq.proto";
+import "pkg/proto/telemetry/traffic/traffic.proto";
 
 import "pkg/proto/noderecord/consensus.proto";
 import "pkg/proto/noderecord/execution.proto";
@@ -2928,6 +2929,13 @@ message Event {
     OTEL_PQ_DUTY_SCHEDULED = 162;
     OTEL_PQ_DUTY_COMPLETED = 163;
     OTEL_PQ_AGGREGATE_TRAFFIC = 164;
+
+    // 165–169 are allocated by the independent CL lifecycle PR.
+    OTEL_CL_TRAFFIC_CONTEXT = 170;
+    OTEL_CL_TRAFFIC = 171;
+    OTEL_INFRA_NETWORK_CONTEXT = 172;
+    OTEL_INFRA_NETWORK_SAMPLES = 173;
+
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3793,6 +3801,17 @@ message DecoratedEvent {
         [ json_name = "OTEL_PQ_DUTY_COMPLETED" ];
     xatu.telemetry.pq.AggregateTraffic otel_pq_aggregate_traffic = 285
         [ json_name = "OTEL_PQ_AGGREGATE_TRAFFIC" ];
+
+    // 286–290 are allocated by the independent CL lifecycle PR.
+    xatu.telemetry.traffic.Record otel_cl_traffic_context = 291
+        [ json_name = "OTEL_CL_TRAFFIC_CONTEXT" ];
+    xatu.telemetry.traffic.Record otel_cl_traffic = 292
+        [ json_name = "OTEL_CL_TRAFFIC" ];
+    xatu.telemetry.traffic.Record otel_infra_network_context = 293
+        [ json_name = "OTEL_INFRA_NETWORK_CONTEXT" ];
+    xatu.telemetry.traffic.Record otel_infra_network_samples = 294
+        [ json_name = "OTEL_INFRA_NETWORK_SAMPLES" ];
+
   };
 }
 

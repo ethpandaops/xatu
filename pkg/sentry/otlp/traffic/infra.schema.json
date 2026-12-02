@@ -1,0 +1,1818 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Local Brakebear network observation contract 0.1; not a published client registry entry",
+  "$defs": {
+    "uint64": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$",
+      "$comment": "Semantic validation additionally requires <=18446744073709551615."
+    },
+    "ns": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,18})$",
+      "$comment": "Semantic validation additionally requires <=9223372036854775807."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "point": {
+      "type": "object",
+      "properties": {
+        "unix_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "mono_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "pair_span_ns": {
+          "$ref": "#/$defs/ns"
+        }
+      },
+      "required": [
+        "unix_ns",
+        "mono_ns",
+        "pair_span_ns"
+      ],
+      "additionalProperties": false
+    },
+    "value": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/uint64"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "missing": {
+              "type": "string",
+              "enum": [
+                "not_exposed",
+                "not_observed",
+                "read_error",
+                "partial_dump",
+                "source_unavailable"
+              ]
+            }
+          },
+          "required": [
+            "missing"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "requested_ref": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "image_config_digest": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "repo_digests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "reference": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "index",
+                  "manifest",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "reference",
+              "digest",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "repo_digests_status": {
+          "type": "string",
+          "enum": [
+            "observed",
+            "unavailable"
+          ]
+        },
+        "architecture": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "source_revision": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "requested_ref",
+        "image_config_digest",
+        "repo_digests",
+        "repo_digests_status",
+        "architecture",
+        "source_revision"
+      ],
+      "additionalProperties": false
+    },
+    "container": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "started_unix_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "network_mode": {
+          "type": "string",
+          "enum": [
+            "bridge",
+            "host",
+            "shared_container",
+            "none",
+            "other"
+          ]
+        },
+        "namespace_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "image": {
+          "$ref": "#/$defs/image"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "started_unix_ns",
+        "network_mode",
+        "namespace_id",
+        "image"
+      ],
+      "additionalProperties": false
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "service_id": {
+          "$ref": "#/$defs/id"
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "beacon",
+            "execution",
+            "validator",
+            "observer"
+          ]
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "exact_name",
+                "container_id",
+                "labels_all"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "resolved",
+            "absent",
+            "ambiguous",
+            "unavailable"
+          ]
+        },
+        "container_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "namespace_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "attribution": {
+          "type": "string",
+          "enum": [
+            "dedicated_namespace",
+            "shared_namespace",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "service_id",
+        "node_id",
+        "role",
+        "selection",
+        "resolution",
+        "container_ids",
+        "namespace_ids",
+        "attribution"
+      ],
+      "additionalProperties": false
+    },
+    "namespace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "inode": {
+          "$ref": "#/$defs/uint64"
+        },
+        "device": {
+          "$ref": "#/$defs/uint64"
+        },
+        "is_host": {
+          "type": "boolean"
+        },
+        "service_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "id",
+        "inode",
+        "device",
+        "is_host",
+        "service_ids"
+      ],
+      "additionalProperties": false
+    },
+    "interface": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "namespace_id": {
+          "$ref": "#/$defs/id"
+        },
+        "ifindex": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "container",
+            "host_uplink",
+            "ifb",
+            "bridge",
+            "tunnel",
+            "other"
+          ]
+        },
+        "master_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "not_applicable"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "peer_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "not_applicable"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "redirect_from_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "not_applicable"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "docker_network_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "discovery": {
+          "type": "string",
+          "enum": [
+            "route",
+            "configured",
+            "tc_redirect",
+            "link_relation"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "namespace_id",
+        "ifindex",
+        "name",
+        "kind",
+        "scope",
+        "master_id",
+        "peer_id",
+        "redirect_from_id",
+        "docker_network_ids",
+        "discovery"
+      ],
+      "additionalProperties": false
+    },
+    "metric": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "rx_bytes",
+            "tx_bytes",
+            "rx_packets",
+            "tx_packets",
+            "rx_dropped",
+            "tx_dropped",
+            "rx_errors",
+            "tx_errors",
+            "bytes",
+            "packets",
+            "drops",
+            "overlimits",
+            "requeues",
+            "backlog_bytes",
+            "qlen_packets"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "counter",
+            "gauge"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "bytes",
+            "packets",
+            "events"
+          ]
+        },
+        "width_bits": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            32,
+            64,
+            null
+          ]
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "available",
+            "not_exposed"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "unit",
+        "width_bits",
+        "availability"
+      ],
+      "additionalProperties": false
+    },
+    "parameter": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "rate_bps",
+            "ceil_bps",
+            "quantum_bytes",
+            "burst_bytes",
+            "cburst_bytes",
+            "queue_limit_packets",
+            "queue_limit_bytes",
+            "netem_delay_ns",
+            "netem_jitter_ns",
+            "netem_loss_ppm"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/uint64"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "kernel_netlink",
+            "tc_json"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "generation": {
+          "$ref": "#/$defs/uuid"
+        },
+        "interface_id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "link",
+            "class",
+            "qdisc"
+          ]
+        },
+        "tc_handle": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{1,4}:[0-9a-f]{0,4}$"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "not_applicable"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "tc_parent": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "not_applicable"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "tc_kind": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "not_applicable"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "traffic_scope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "restricted",
+            "exempt",
+            "unknown"
+          ]
+        },
+        "service_direction": {
+          "type": "string",
+          "enum": [
+            "upload",
+            "download",
+            "both",
+            "unknown"
+          ]
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/metric"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "complete",
+                "partial",
+                "unavailable",
+                "not_applicable"
+              ]
+            },
+            "observed_at": {
+              "$ref": "#/$defs/point"
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/parameter"
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "detail_gap": {
+              "type": "string",
+              "enum": [
+                "none",
+                "unsupported_kind",
+                "missing_attributes",
+                "read_failed",
+                "not_applicable"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "observed_at",
+            "parameters",
+            "detail_gap"
+          ],
+          "additionalProperties": false
+        },
+        "continuity_reason": {
+          "type": "string",
+          "enum": [
+            "first_observed",
+            "continued",
+            "object_replaced",
+            "counter_decreased",
+            "monitor_gap",
+            "process_restart",
+            "config_changed",
+            "read_gap_uncertain"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "generation",
+        "interface_id",
+        "kind",
+        "tc_handle",
+        "tc_parent",
+        "tc_kind",
+        "traffic_scope",
+        "service_direction",
+        "metrics",
+        "config",
+        "continuity_reason"
+      ],
+      "additionalProperties": false
+    },
+    "filter_rule": {
+      "type": "object",
+      "properties": {
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "ipv4",
+            "ipv6",
+            "all",
+            "other"
+          ]
+        },
+        "selector": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "prefix"
+                },
+                "address_field": {
+                  "type": "string",
+                  "enum": [
+                    "source",
+                    "destination"
+                  ]
+                },
+                "cidr": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "kind",
+                "address_field",
+                "cidr"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "unsupported"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "action": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "class"
+                },
+                "source_id": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "required": [
+                "kind",
+                "source_id"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "redirect"
+                },
+                "interface_id": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "required": [
+                "kind",
+                "interface_id"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "unsupported"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "priority",
+        "protocol",
+        "selector",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "classifier": {
+      "type": "object",
+      "properties": {
+        "interface_id": {
+          "$ref": "#/$defs/id"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "ingress",
+            "egress"
+          ]
+        },
+        "observed_at": {
+          "$ref": "#/$defs/point"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "default_class_source_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "not_applicable"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/filter_rule"
+          },
+          "minItems": 0,
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "interface_id",
+        "direction",
+        "observed_at",
+        "status",
+        "default_class_source_id",
+        "rules"
+      ],
+      "additionalProperties": false
+    },
+    "provider_cap": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "enum": [
+            "upload",
+            "download",
+            "combined"
+          ]
+        },
+        "bps": {
+          "$ref": "#/$defs/uint64"
+        },
+        "meaning": {
+          "type": "string",
+          "enum": [
+            "advertised_maximum",
+            "guaranteed_minimum",
+            "configured_limit",
+            "measured_path_capacity"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "instance",
+            "host",
+            "project",
+            "path",
+            "unknown"
+          ]
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "verified_unix_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "valid_from_unix_ns": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ns"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "valid_until_unix_ns": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ns"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "direction",
+        "bps",
+        "meaning",
+        "scope",
+        "source_ref",
+        "verified_unix_ns",
+        "valid_from_unix_ns",
+        "valid_until_unix_ns"
+      ],
+      "additionalProperties": false
+    },
+    "observation": {
+      "type": "object",
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/id"
+        },
+        "poll_seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "read_start_mono_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "read_end_mono_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "partial_dump",
+            "read_error",
+            "timeout",
+            "source_unavailable"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "source_id",
+        "poll_seq",
+        "read_start_mono_ns",
+        "read_end_mono_ns",
+        "status",
+        "values"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "eth.telemetry/0.3"
+        },
+        "event_name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "process_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "context_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "timestamp_unix_ns": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "production",
+            "experiment",
+            "replay"
+          ]
+        },
+        "data": {
+          "type": "object"
+        },
+        "service_name": {
+          "const": "brakebear-observer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_name",
+        "node_id",
+        "service_name",
+        "process_id",
+        "event_seq",
+        "context_id",
+        "timestamp_unix_ns",
+        "mode",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "oneOf": [
+        {
+          "properties": {
+            "event_name": {
+              "const": "eth.infra.network_context"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "contract_version": {
+                  "const": "brakebear.network/0.1"
+                },
+                "network": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "genesis_validators_root": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^0x[0-9a-f]{64}$"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "missing": {
+                              "type": "string",
+                              "enum": [
+                                "unknown"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "missing"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "genesis_validators_root"
+                  ],
+                  "additionalProperties": false
+                },
+                "host": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "boot_id": {
+                      "$ref": "#/$defs/uuid"
+                    },
+                    "provider": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "missing": {
+                              "type": "string",
+                              "enum": [
+                                "unknown"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "missing"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "region": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "missing": {
+                              "type": "string",
+                              "enum": [
+                                "unknown"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "missing"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "instance_id": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "missing": {
+                              "type": "string",
+                              "enum": [
+                                "unknown"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "missing"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "instance_type": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "missing": {
+                              "type": "string",
+                              "enum": [
+                                "unknown"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "missing"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "cap_status": {
+                      "type": "string",
+                      "enum": [
+                        "declared",
+                        "unknown"
+                      ]
+                    },
+                    "provider_caps": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/provider_cap"
+                      },
+                      "minItems": 0,
+                      "maxItems": 8
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "boot_id",
+                    "provider",
+                    "region",
+                    "instance_id",
+                    "instance_type",
+                    "cap_status",
+                    "provider_caps"
+                  ],
+                  "additionalProperties": false
+                },
+                "deployment_ref": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "missing": {
+                          "type": "string",
+                          "enum": [
+                            "unknown"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "instrumentation_revision": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "collect_only",
+                    "shape_and_collect"
+                  ]
+                },
+                "collector_container_id": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "missing": {
+                          "type": "string",
+                          "enum": [
+                            "unknown",
+                            "not_applicable"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "collector_image": {
+                  "$ref": "#/$defs/image"
+                },
+                "observed_at": {
+                  "$ref": "#/$defs/point"
+                },
+                "previous_context_id": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/id"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "missing": {
+                          "type": "string",
+                          "enum": [
+                            "not_applicable"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "clock": {
+                  "type": "object",
+                  "properties": {
+                    "source_process_id": {
+                      "$ref": "#/$defs/uuid"
+                    },
+                    "monotonic_origin": {
+                      "const": "process-start"
+                    },
+                    "monotonic_resolution_ns": {
+                      "$ref": "#/$defs/ns"
+                    },
+                    "wall_resolution_ns": {
+                      "$ref": "#/$defs/ns"
+                    },
+                    "step_tolerance_ns": {
+                      "const": "1000000"
+                    }
+                  },
+                  "required": [
+                    "source_process_id",
+                    "monotonic_origin",
+                    "monotonic_resolution_ns",
+                    "wall_resolution_ns",
+                    "step_tolerance_ns"
+                  ],
+                  "additionalProperties": false
+                },
+                "schedule": {
+                  "type": "object",
+                  "properties": {
+                    "interval_ns": {
+                      "const": "100000000"
+                    },
+                    "batch_interval_ns": {
+                      "const": "1000000000"
+                    },
+                    "reconcile_interval_ns": {
+                      "$ref": "#/$defs/ns"
+                    }
+                  },
+                  "required": [
+                    "interval_ns",
+                    "batch_interval_ns",
+                    "reconcile_interval_ns"
+                  ],
+                  "additionalProperties": false
+                },
+                "coverage": {
+                  "type": "object",
+                  "properties": {
+                    "namespace_discovery": {
+                      "type": "string",
+                      "enum": [
+                        "complete",
+                        "partial",
+                        "unavailable"
+                      ]
+                    },
+                    "host_uplink_discovery": {
+                      "type": "string",
+                      "enum": [
+                        "complete",
+                        "partial",
+                        "unavailable"
+                      ]
+                    },
+                    "tc_configuration": {
+                      "type": "string",
+                      "enum": [
+                        "complete",
+                        "partial",
+                        "unavailable"
+                      ]
+                    },
+                    "change_monitor": {
+                      "type": "string",
+                      "enum": [
+                        "available",
+                        "unavailable"
+                      ]
+                    },
+                    "excluded_sources": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "exclusion_reason": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "source_limit",
+                        "unsupported",
+                        "permission",
+                        "multiple"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "namespace_discovery",
+                    "host_uplink_discovery",
+                    "tc_configuration",
+                    "change_monitor",
+                    "excluded_sources",
+                    "exclusion_reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "containers": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/container"
+                  },
+                  "minItems": 0,
+                  "maxItems": 32
+                },
+                "services": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/service"
+                  },
+                  "minItems": 0,
+                  "maxItems": 16
+                },
+                "namespaces": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/namespace"
+                  },
+                  "minItems": 0,
+                  "maxItems": 16
+                },
+                "interfaces": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/interface"
+                  },
+                  "minItems": 0,
+                  "maxItems": 32
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  },
+                  "minItems": 0,
+                  "maxItems": 64
+                },
+                "classifiers": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/classifier"
+                  },
+                  "minItems": 0,
+                  "maxItems": 32
+                }
+              },
+              "required": [
+                "contract_version",
+                "network",
+                "host",
+                "deployment_ref",
+                "instrumentation_revision",
+                "mode",
+                "collector_container_id",
+                "collector_image",
+                "observed_at",
+                "previous_context_id",
+                "clock",
+                "schedule",
+                "coverage",
+                "containers",
+                "services",
+                "namespaces",
+                "interfaces",
+                "sources",
+                "classifiers"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "properties": {
+            "event_name": {
+              "const": "eth.infra.network_samples"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "contract_version": {
+                  "const": "brakebear.network/0.1"
+                },
+                "window_seq": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "window_start_mono_ns": {
+                  "$ref": "#/$defs/ns"
+                },
+                "window_end_mono_ns": {
+                  "$ref": "#/$defs/ns"
+                },
+                "start_anchor": {
+                  "$ref": "#/$defs/point"
+                },
+                "anchor": {
+                  "$ref": "#/$defs/point"
+                },
+                "clock_continuity": {
+                  "type": "string",
+                  "enum": [
+                    "within_tolerance",
+                    "discontinuity",
+                    "unknown"
+                  ]
+                },
+                "fragment_index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15
+                },
+                "fragment_count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16
+                },
+                "source_results": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source_id": {
+                        "$ref": "#/$defs/id"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "observed",
+                          "partially_observed",
+                          "not_observed",
+                          "not_applicable"
+                        ]
+                      },
+                      "expected_polls": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10
+                      },
+                      "attempted_polls": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10
+                      },
+                      "missed_polls": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "startup",
+                          "retired",
+                          "context_changed",
+                          "sampler_late",
+                          "source_unavailable",
+                          "read_failed",
+                          "multiple"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source_id",
+                      "status",
+                      "expected_polls",
+                      "attempted_polls",
+                      "missed_polls",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 64
+                },
+                "observations": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/observation"
+                  },
+                  "minItems": 0,
+                  "maxItems": 640
+                }
+              },
+              "required": [
+                "contract_version",
+                "window_seq",
+                "window_start_mono_ns",
+                "window_end_mono_ns",
+                "start_anchor",
+                "anchor",
+                "clock_continuity",
+                "fragment_index",
+                "fragment_count",
+                "source_results",
+                "observations"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

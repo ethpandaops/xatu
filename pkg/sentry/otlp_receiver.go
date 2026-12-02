@@ -12,6 +12,7 @@ import (
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp"
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp/pq"
+	"github.com/ethpandaops/xatu/pkg/sentry/otlp/traffic"
 )
 
 func (s *Sentry) startOTLPReceiver(ctx context.Context) error {
@@ -24,7 +25,7 @@ func (s *Sentry) startOTLPReceiver(ctx context.Context) error {
 		return fmt.Errorf("failed to register otlp metrics: %w", err)
 	}
 
-	receiver, err := otlp.NewReceiver(s.log, s.Config.OTLP, s.otlpClientMeta, s.admitOTLPEvent, metrics, pq.Converters()...)
+	receiver, err := otlp.NewReceiver(s.log, s.Config.OTLP, s.otlpClientMeta, s.admitOTLPEvent, metrics, append(pq.Converters(), traffic.Converters()...)...)
 	if err != nil {
 		return err
 	}

@@ -28,6 +28,8 @@ const (
 
 // Record is one OTLP log record carrying a client telemetry event.
 type Record struct {
+	// ResourceAttributes preserve source resource metadata for family-specific validation.
+	ResourceAttributes []*commonv1.KeyValue
 	// EventName is the LogRecord EventName.
 	EventName string
 	// Time is the LogRecord timestamp, the source event time.
@@ -96,9 +98,10 @@ func newRecord(resource *resourcev1.Resource, record *logsv1.LogRecord) (*Record
 	}
 
 	return &Record{
-		EventName:  record.GetEventName(),
-		Time:       time.Unix(0, int64(ns)).UTC(),
-		Envelope:   envelope,
-		Attributes: payload,
+		ResourceAttributes: resource.GetAttributes(),
+		EventName:          record.GetEventName(),
+		Time:               time.Unix(0, int64(ns)).UTC(),
+		Envelope:           envelope,
+		Attributes:         payload,
 	}, nil
 }

@@ -32,6 +32,7 @@ import (
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp"
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp/pq"
+	"github.com/ethpandaops/xatu/pkg/sentry/otlp/traffic"
 )
 
 type harness struct {
@@ -113,7 +114,7 @@ func startReceiverWithAdmission(t *testing.T, admit otlp.EmitFunc) *harness {
 	}
 
 	log := logrus.New()
-	receiver, err := otlp.NewReceiver(log, &otlp.Config{Enabled: true, GRPCAddr: h.grpcAddr, HTTPAddr: httpAddr}, meta, emit, metrics, pq.Converters()...)
+	receiver, err := otlp.NewReceiver(log, &otlp.Config{Enabled: true, GRPCAddr: h.grpcAddr, HTTPAddr: httpAddr}, meta, emit, metrics, append(pq.Converters(), traffic.Converters()...)...)
 	require.NoError(t, err)
 	require.NoError(t, receiver.Start(context.Background()))
 

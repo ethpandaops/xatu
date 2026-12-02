@@ -1,0 +1,447 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ethereum telemetry0.3 \u2014 optional bandwidth profile",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "eth.telemetry/0.3"
+    },
+    "event_name": {
+      "enum": [
+        "eth.cl.traffic_context",
+        "eth.cl.traffic"
+      ]
+    },
+    "node_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "process_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "context_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp_unix_ns": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,18})$"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "production",
+        "experiment",
+        "replay"
+      ]
+    },
+    "data": {
+      "type": "object"
+    },
+    "service_name": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_name",
+    "node_id",
+    "service_name",
+    "process_id",
+    "event_seq",
+    "context_id",
+    "timestamp_unix_ns",
+    "mode",
+    "data"
+  ],
+  "additionalProperties": false,
+  "$comment": "Family-specific validation is still required. This schema alone does not authorize or define future event families.",
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "ns": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,18})$"
+    },
+    "root": {
+      "type": "string",
+      "pattern": "^0x[0-9a-f]{64}$"
+    },
+    "point": {
+      "type": "object",
+      "properties": {
+        "process_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "unix_ns": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "mono_ns": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        }
+      },
+      "required": [
+        "process_id",
+        "unix_ns",
+        "mono_ns"
+      ],
+      "additionalProperties": false
+    },
+    "uint64": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$",
+      "description": "Canonical decimal unsigned64. Semantic validation enforces <=18446744073709551615."
+    },
+    "descriptor_id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 15
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "attestation",
+        "aggregate",
+        "beacon_block",
+        "execution_payload_envelope",
+        "data_availability",
+        "other_cl_gossip"
+      ]
+    },
+    "capability": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "observed",
+            "not_exposed",
+            "not_applicable"
+          ]
+        },
+        "hook": {
+          "$ref": "#/$defs/text"
+        },
+        "dispatch_before_hook": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "status",
+        "hook",
+        "dispatch_before_hook"
+      ],
+      "additionalProperties": false
+    },
+    "descriptor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/descriptor_id"
+        },
+        "category": {
+          "$ref": "#/$defs/category"
+        },
+        "protocol": {
+          "const": "gossipsub"
+        },
+        "representation": {
+          "type": "string",
+          "enum": [
+            "complete_payload",
+            "partial_body",
+            "partial_metadata"
+          ]
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "snappy",
+            "uncompressed",
+            "opaque"
+          ]
+        },
+        "rx": {
+          "$ref": "#/$defs/capability"
+        },
+        "tx": {
+          "$ref": "#/$defs/capability"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "protocol",
+        "representation",
+        "encoding",
+        "rx",
+        "tx"
+      ],
+      "additionalProperties": false
+    },
+    "legacy_aggregate": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "disabled",
+            "mirror",
+            "not_comparable"
+          ]
+        },
+        "pq_context_id": {
+          "$ref": "#/$defs/text"
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "mode",
+        "topics",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "traffic_context": {
+      "type": "object",
+      "properties": {
+        "network": {
+          "$ref": "#/$defs/text"
+        },
+        "genesis_validators_root": {
+          "$ref": "#/$defs/root"
+        },
+        "genesis_time_unix_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "slot_duration_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "client_version": {
+          "$ref": "#/$defs/text"
+        },
+        "network_library_revision": {
+          "$ref": "#/$defs/text"
+        },
+        "instrumentation_revision": {
+          "$ref": "#/$defs/text"
+        },
+        "deployment_ref": {
+          "$ref": "#/$defs/text"
+        },
+        "subscription_config_ref": {
+          "$ref": "#/$defs/text"
+        },
+        "clock_anchor": {
+          "$ref": "#/$defs/point"
+        },
+        "window_origin_mono_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "effective_from_mono_ns": {
+          "$ref": "#/$defs/ns"
+        },
+        "bucket_ns": {
+          "const": "100000000"
+        },
+        "window_ns": {
+          "const": "1000000000"
+        },
+        "descriptors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/descriptor"
+          },
+          "minItems": 6,
+          "maxItems": 16
+        },
+        "legacy_aggregate": {
+          "$ref": "#/$defs/legacy_aggregate"
+        }
+      },
+      "required": [
+        "network",
+        "genesis_validators_root",
+        "genesis_time_unix_ns",
+        "slot_duration_ns",
+        "client_version",
+        "network_library_revision",
+        "instrumentation_revision",
+        "deployment_ref",
+        "subscription_config_ref",
+        "clock_anchor",
+        "window_origin_mono_ns",
+        "effective_from_mono_ns",
+        "bucket_ns",
+        "window_ns",
+        "descriptors",
+        "legacy_aggregate"
+      ],
+      "additionalProperties": false
+    },
+    "observed": {
+      "type": "object",
+      "properties": {
+        "payload_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "units": {
+          "$ref": "#/$defs/uint64"
+        }
+      },
+      "required": [
+        "payload_bytes",
+        "units"
+      ],
+      "additionalProperties": false
+    },
+    "missing": {
+      "type": "object",
+      "properties": {
+        "missing": {
+          "type": "string",
+          "enum": [
+            "not_exposed",
+            "not_observed",
+            "not_applicable"
+          ]
+        }
+      },
+      "required": [
+        "missing"
+      ],
+      "additionalProperties": false
+    },
+    "direction": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/observed"
+        },
+        {
+          "$ref": "#/$defs/missing"
+        }
+      ]
+    },
+    "bucket": {
+      "type": "object",
+      "properties": {
+        "rx": {
+          "$ref": "#/$defs/direction"
+        },
+        "tx": {
+          "$ref": "#/$defs/direction"
+        }
+      },
+      "required": [
+        "rx",
+        "tx"
+      ],
+      "additionalProperties": false
+    },
+    "series": {
+      "type": "object",
+      "properties": {
+        "descriptor_id": {
+          "$ref": "#/$defs/descriptor_id"
+        },
+        "buckets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bucket"
+          },
+          "minItems": 10,
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "descriptor_id",
+        "buckets"
+      ],
+      "additionalProperties": false
+    },
+    "traffic": {
+      "type": "object",
+      "properties": {
+        "window_start": {
+          "$ref": "#/$defs/point"
+        },
+        "bucket_ns": {
+          "const": "100000000"
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/series"
+          },
+          "minItems": 6,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "window_start",
+        "bucket_ns",
+        "series"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event_name": {
+            "const": "eth.cl.traffic_context"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/traffic_context"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_name": {
+            "const": "eth.cl.traffic"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/traffic"
+          }
+        }
+      }
+    }
+  ]
+}

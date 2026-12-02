@@ -1,0 +1,198 @@
+[
+  {
+    "schema_version": "eth.telemetry/0.3",
+    "event_name": "eth.cl.traffic_context",
+    "node_id": "fixture-node",
+    "service_name": "fixture-bn",
+    "process_id": "55555555-5555-4555-8555-555555555555",
+    "event_seq": 0,
+    "context_id": "traffic-1",
+    "timestamp_unix_ns": "1800000000000000000",
+    "mode": "production",
+    "data": {
+      "network": "fixture-net",
+      "genesis_validators_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "genesis_time_unix_ns": "1700000000000000000",
+      "slot_duration_ns": "12000000000",
+      "client_version": "fixture",
+      "network_library_revision": "fixture-revision",
+      "instrumentation_revision": "registry0.7.0-fixture",
+      "deployment_ref": "fixture-deployment",
+      "subscription_config_ref": "fixture-subscriptions",
+      "clock_anchor": {"process_id": "55555555-5555-4555-8555-555555555555", "mono_ns": "1000000000", "unix_ns": "1800000000000000000"},
+      "window_origin_mono_ns": "1000000000",
+      "effective_from_mono_ns": "1000000000",
+      "bucket_ns": "100000000",
+      "window_ns": "1000000000",
+      "descriptors": [
+        {
+          "id": 0,
+          "category": "attestation",
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "encoding": "snappy",
+          "rx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"},
+          "tx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"}
+        },
+        {
+          "id": 1,
+          "category": "aggregate",
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "encoding": "snappy",
+          "rx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"},
+          "tx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"}
+        },
+        {
+          "id": 2,
+          "category": "beacon_block",
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "encoding": "snappy",
+          "rx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"},
+          "tx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"}
+        },
+        {
+          "id": 3,
+          "category": "execution_payload_envelope",
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "encoding": "snappy",
+          "rx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"},
+          "tx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"}
+        },
+        {
+          "id": 4,
+          "category": "data_availability",
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "encoding": "snappy",
+          "rx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"},
+          "tx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"}
+        },
+        {
+          "id": 5,
+          "category": "other_cl_gossip",
+          "protocol": "gossipsub",
+          "representation": "complete_payload",
+          "encoding": "snappy",
+          "rx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"},
+          "tx": {"status": "observed", "hook": "fixture decoder/accepted peer buffer", "dispatch_before_hook": "none"}
+        }
+      ],
+      "legacy_aggregate": {
+        "mode": "mirror",
+        "pq_context_id": "pq-fixture-context",
+        "topics": ["/eth2/abcdef01/beacon_aggregate_and_proof/ssz_snappy"],
+        "reason": "Same observer and anchor"
+      }
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.3",
+    "event_name": "eth.cl.traffic",
+    "node_id": "fixture-node",
+    "service_name": "fixture-bn",
+    "process_id": "55555555-5555-4555-8555-555555555555",
+    "event_seq": 1,
+    "context_id": "traffic-1",
+    "timestamp_unix_ns": "1800000001000000000",
+    "mode": "production",
+    "data": {
+      "window_start": {"process_id": "55555555-5555-4555-8555-555555555555", "mono_ns": "1000000000", "unix_ns": "1800000000000000000"},
+      "bucket_ns": "100000000",
+      "series": [
+        {
+          "descriptor_id": 0,
+          "buckets": [
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}}
+          ]
+        },
+        {
+          "descriptor_id": 1,
+          "buckets": [
+            {"rx": {"payload_bytes": "300", "units": "3"}, "tx": {"payload_bytes": "200", "units": "2"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}}
+          ]
+        },
+        {
+          "descriptor_id": 2,
+          "buckets": [
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}}
+          ]
+        },
+        {
+          "descriptor_id": 3,
+          "buckets": [
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}}
+          ]
+        },
+        {
+          "descriptor_id": 4,
+          "buckets": [
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}}
+          ]
+        },
+        {
+          "descriptor_id": 5,
+          "buckets": [
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}},
+            {"rx": {"payload_bytes": "0", "units": "0"}, "tx": {"payload_bytes": "0", "units": "0"}}
+          ]
+        }
+      ]
+    }
+  }
+]

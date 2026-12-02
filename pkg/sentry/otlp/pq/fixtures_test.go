@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -155,7 +156,7 @@ func orderedJSON(t *testing.T, raw json.RawMessage) any {
 
 				return values
 			}
-		case json.Number, string, bool:
+		case nil, json.Number, string, bool:
 			return tok
 		}
 
@@ -176,6 +177,8 @@ func anyValue(t *testing.T, v any) *commonv1.AnyValue {
 	t.Helper()
 
 	switch v := v.(type) {
+	case nil:
+		return &commonv1.AnyValue{}
 	case string:
 		return &commonv1.AnyValue{Value: &commonv1.AnyValue_StringValue{StringValue: v}}
 	case bool:
@@ -234,8 +237,17 @@ func logRecord(t *testing.T, f fixture) *logsv1.LogRecord {
 		},
 	}
 
+	prefix := "pq."
+	if strings.HasPrefix(record.GetEventName(), "eth.cl.traffic") {
+		prefix = "eth.cl.traffic."
+	}
+
+	if strings.HasPrefix(record.GetEventName(), "eth.infra.network_") {
+		prefix = "eth.infra.network."
+	}
+
 	for _, m := range f.data {
-		record.Attributes = append(record.Attributes, &commonv1.KeyValue{Key: "pq." + m.key, Value: anyValue(t, m.value)})
+		record.Attributes = append(record.Attributes, &commonv1.KeyValue{Key: prefix + m.key, Value: anyValue(t, m.value)})
 	}
 
 	if errorType := errorType(f.record); errorType != "" {
@@ -294,12 +306,17 @@ func errorType(record map[string]any) string {
 }
 
 func resource(nodeID, serviceName, processID string) *resourcev1.Resource {
-	return &resourcev1.Resource{Attributes: []*commonv1.KeyValue{
+	r := &resourcev1.Resource{Attributes: []*commonv1.KeyValue{
 		stringAttr("eth.node.id", nodeID),
 		stringAttr("service.name", serviceName),
 		stringAttr("service.instance.id", processID),
 		stringAttr("telemetry.sdk.language", "rust"),
 	}}
+	if strings.HasPrefix(nodeID, "infra/") {
+		r.Attributes = append(r.Attributes, stringAttr("host.id", strings.TrimPrefix(nodeID, "infra/")))
+	}
+
+	return r
 }
 
 func exportRequest(t *testing.T, fixtures []fixture) (*collectorlogs.ExportLogsServiceRequest, []fixture) {

@@ -1,0 +1,15 @@
+syntax = "proto3";
+package xatu.telemetry.traffic;
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/telemetry/traffic";
+import "pkg/proto/telemetry/telemetry.proto";
+// Canonical source JSON preserves uint64 strings, nanoseconds, missing markers,
+// immutable mapping graphs and bounded bucket/sample vectors without doubles.
+// Each registered event is validated against its own pinned schema before storage.
+message Record {
+  xatu.telemetry.Envelope envelope = 1;
+  string canonical_record_json = 2;
+  // Source resource identity, never the collector's host. Required for infra.
+  string host_id = 3;
+  // Exact sender resource attributes, kept separately from collector metadata.
+  string source_resource_json = 4;
+}

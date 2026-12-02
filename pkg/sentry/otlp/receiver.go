@@ -37,13 +37,17 @@ const (
 	protobufMediaType = "application/x-protobuf"
 )
 
+// ErrUnsupportedRecord lets a converter identify a supported envelope carrying
+// an unknown family contract version. It is counted separately from malformed data.
+var ErrUnsupportedRecord = errors.New("unsupported family contract version")
+
 // Converter turns telemetry events of one event name and schema version into
 // typed Xatu events.
 type Converter struct {
 	EventName     string
 	SchemaVersion string
 	// Convert sets event.Event.Name and event.Data from record. An error
-	// rejects the record.
+	// rejects the record, except ErrUnsupportedRecord which is counted and discarded.
 	Convert func(record *Record, event *xatu.DecoratedEvent) error
 }
 
@@ -320,6 +324,12 @@ func (r *Receiver) admitRecords(ctx context.Context, pending []pendingRecord, me
 		}
 
 		event, err := convert(p, meta)
+		if errors.Is(err, ErrUnsupportedRecord) {
+			r.metrics.addUnsupported(1)
+
+			continue
+		}
+
 		if err != nil {
 			r.metrics.addRecord(p.converter.EventName, resultRejected)
 			outcome.reject(1, fmt.Sprintf("%s: %.256s", p.converter.EventName, err))

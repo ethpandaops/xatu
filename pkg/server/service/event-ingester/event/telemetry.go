@@ -7,6 +7,7 @@ import (
 	"github.com/ethpandaops/xatu/pkg/observability"
 	"github.com/ethpandaops/xatu/pkg/proto/telemetry"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/pkg/sentry/otlp/traffic"
 )
 
 // TelemetryEvent is a client telemetry event a sentry received over OTLP. Its
@@ -46,6 +47,12 @@ func (e *TelemetryEvent) Validate(_ context.Context) error {
 
 	if payload.GetEnvelope().GetProcessId() == "" || payload.GetEnvelope().GetEventSeq() == nil {
 		return fmt.Errorf("%s telemetry envelope is missing process_id or event_seq", e.eventType)
+	}
+
+	if _, name := traffic.Payload(e.event); name != "" {
+		_, err := traffic.DecodeEvent(e.event)
+
+		return err
 	}
 
 	return nil

@@ -46,6 +46,7 @@ type beaconApiEthV1EventsPayloadAttestationBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaLabels                                *proto.ColMap[string, string]
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	rows                                      int
 }
 
@@ -59,6 +60,7 @@ func newbeaconApiEthV1EventsPayloadAttestationBatch() *beaconApiEthV1EventsPaylo
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaLabels:                                proto.NewMap[string, string](new(proto.ColStr), new(proto.ColStr)),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -90,6 +92,7 @@ func (b *beaconApiEthV1EventsPayloadAttestationBatch) appendMetadata(event *xatu
 		b.MetaConsensusVersionPatch.Append("")
 		b.MetaConsensusImplementation.Append("")
 		b.MetaLabels.Append(nil)
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -120,6 +123,7 @@ func (b *beaconApiEthV1EventsPayloadAttestationBatch) appendMetadata(event *xatu
 	} else {
 		b.MetaLabels.Append(map[string]string{})
 	}
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *beaconApiEthV1EventsPayloadAttestationBatch) Input() proto.Input {
@@ -157,6 +161,7 @@ func (b *beaconApiEthV1EventsPayloadAttestationBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_labels", Data: b.MetaLabels},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
 
@@ -194,6 +199,7 @@ func (b *beaconApiEthV1EventsPayloadAttestationBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaLabels.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
 
@@ -202,7 +208,7 @@ func (b *beaconApiEthV1EventsPayloadAttestationBatch) Snapshot() []map[string]an
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 33)
+		row := make(map[string]any, 34)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -256,6 +262,11 @@ func (b *beaconApiEthV1EventsPayloadAttestationBatch) Snapshot() []map[string]an
 		row["meta_consensus_version_patch"] = b.MetaConsensusVersionPatch.Row(i)
 		row["meta_consensus_implementation"] = b.MetaConsensusImplementation.Row(i)
 		row["meta_labels"] = b.MetaLabels.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		out[i] = row
 	}
 

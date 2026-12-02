@@ -56,6 +56,7 @@ type Libp2PGossipsubExecutionPayloadEnvelopeRow struct {
 	MessageSizeCompressed *uint32 `ch:"message_size_compressed" json:"message_size_compressed"`
 	MessageSizeUncompressed *uint32 `ch:"message_size_uncompressed" json:"message_size_uncompressed"`
 	MessageSizeSource *string `ch:"message_size_source" json:"message_size_source"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -128,6 +129,9 @@ func (r *Libp2PGossipsubExecutionPayloadEnvelopeRow) ToProto() *Libp2PGossipsubE
 	}
 	if r.MessageSizeSource != nil {
 		p.MessageSizeSource = wrapperspb.String(*r.MessageSizeSource)
+	}
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	return p
 }

@@ -155,6 +155,8 @@ message OtelPqAggregateProcessed {
   string meta_consensus_version_patch = 82;
   // Implementation of the consensus client the sentry is attached to
   string meta_consensus_implementation = 83;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 84;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; queued_date_time retains its legacy microsecond units.
@@ -321,6 +323,8 @@ message ListOtelPqAggregateProcessedRequest {
   StringFilter meta_consensus_version_patch = 72;
   // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
   StringFilter meta_consensus_implementation = 73;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 74;
 
   // The maximum number of otel_pq_aggregate_processed to return.
   // If unspecified, at most 100 items will be returned.

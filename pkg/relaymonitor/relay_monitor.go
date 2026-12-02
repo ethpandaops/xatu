@@ -296,7 +296,7 @@ func (r *RelayMonitor) ServeProbe(ctx context.Context) error {
 	return nil
 }
 
-func (r *RelayMonitor) createNewClientMeta(ctx context.Context) (*xatu.ClientMeta, error) {
+func (r *RelayMonitor) createNewClientMeta(ctx context.Context, clockDrift time.Duration) (*xatu.ClientMeta, error) {
 	return &xatu.ClientMeta{
 		Name:           r.Config.Name,
 		Version:        xatu.Short(),
@@ -305,6 +305,7 @@ func (r *RelayMonitor) createNewClientMeta(ctx context.Context) (*xatu.ClientMet
 		ModuleName:     xatu.ModuleName_RELAY_MONITOR,
 		Os:             runtime.GOOS,
 		ClockDrift:     uint64(r.clockDrift.Milliseconds()), //nolint:gosec // drift won't overflow
+		ClockDriftMs:   wrapperspb.Int64(clockDrift.Milliseconds()),
 		Ethereum: &xatu.ClientMeta_Ethereum{
 			Network: &xatu.ClientMeta_Ethereum_Network{
 				Name: r.Config.Ethereum.Network,
@@ -370,7 +371,7 @@ func (r *RelayMonitor) syncClockDrift(ctx context.Context) error {
 		return err
 	}
 
-	r.clockDrift = response.ClockOffset
+	r.clockDrift = response.ClockOffset.Round(time.Millisecond)
 	r.log.WithField("drift", r.clockDrift).WithContext(ctx).Info("Updated clock drift")
 
 	return err
@@ -500,8 +501,9 @@ func (r *RelayMonitor) createValidatorRegistrationEvent(
 	registration *mevrelay.ValidatorRegistration,
 ) (*xatu.DecoratedEvent, error) {
 	now := time.Now()
+	drift := r.clockDrift
 
-	clientMeta, err := r.createNewClientMeta(ctx)
+	clientMeta, err := r.createNewClientMeta(ctx, drift)
 	if err != nil {
 		return nil, err
 	}
@@ -523,7 +525,7 @@ func (r *RelayMonitor) createValidatorRegistrationEvent(
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
 			Name:     xatu.Event_MEV_RELAY_VALIDATOR_REGISTRATION,
-			DateTime: timestamppb.New(now.Add(r.clockDrift)),
+			DateTime: timestamppb.New(now.Add(drift)),
 			Id:       uuid.New().String(),
 		},
 		Meta: &xatu.Meta{

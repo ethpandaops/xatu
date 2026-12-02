@@ -8,8 +8,12 @@ import (
 type ServiceType string
 
 const (
-	ServiceTypeServer ServiceType = "server"
-	ServiceTypeCannon ServiceType = "cannon"
+	ServiceTypeServer       ServiceType = "server"
+	ServiceTypeCannon       ServiceType = "cannon"
+	ServiceTypeSentry       ServiceType = "sentry"
+	ServiceTypeMimicry      ServiceType = "mimicry"
+	ServiceTypeRelayMonitor ServiceType = "relay-monitor"
+	ServiceTypeDiscovery    ServiceType = "discovery"
 )
 
 type Config struct {
@@ -60,7 +64,8 @@ func (c *Config) Validate() error {
 		}
 
 		switch service.Type {
-		case ServiceTypeServer, ServiceTypeCannon:
+		case ServiceTypeServer, ServiceTypeCannon, ServiceTypeSentry,
+			ServiceTypeMimicry, ServiceTypeRelayMonitor, ServiceTypeDiscovery:
 		default:
 			return fmt.Errorf("service %q has unknown type %q", service.Name, service.Type)
 		}

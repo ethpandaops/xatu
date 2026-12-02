@@ -95,13 +95,13 @@ func (s *Static) Stop(ctx context.Context) error {
 }
 
 func (s *Static) GetNetworkIds() []uint64 {
-	return []uint64{}
+	return s.config.NetworkIds
 }
 
 func (s *Static) GetForkIdHashes() []string {
-	return []string{}
+	return s.config.ForkIDHashes
 }
 
 func (s *Static) GetForkDigests() []string {
-	return []string{}
+	return s.config.ForkDigests
 }

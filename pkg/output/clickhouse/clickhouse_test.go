@@ -16,6 +16,7 @@ import (
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
 	chrouter "github.com/ethpandaops/xatu/pkg/clickhouse/router"
 	"github.com/ethpandaops/xatu/pkg/clickhouse/telemetry"
+	"github.com/ethpandaops/xatu/pkg/processor"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 )
 
@@ -151,6 +152,7 @@ func TestNewSinkSatisfiesOutputSinkInterface(t *testing.T) {
 // without dialing a real ClickHouse instance.
 type stubWriter struct {
 	flushCalled atomic.Int32
+	flushedRows atomic.Int32
 	lastArgs    map[string][]*xatu.DecoratedEvent
 	result      *chwriter.FlushResult
 }
@@ -163,6 +165,10 @@ func (w *stubWriter) FlushTableEvents(
 ) *chwriter.FlushResult {
 	w.flushCalled.Add(1)
 	w.lastArgs = tableEvents
+
+	for _, events := range tableEvents {
+		w.flushedRows.Add(int32(len(events)))
+	}
 
 	if w.result != nil {
 		return w.result
@@ -394,4 +400,38 @@ func TestHandleNewDecoratedEvents_RoutesEventsToCorrectTables(t *testing.T) {
 	require.NotNil(t, w.lastArgs)
 	assert.Len(t, w.lastArgs["canonical_beacon_block"], 1)
 	assert.Len(t, w.lastArgs["canonical_beacon_block_withdrawal"], 2)
+}
+
+func TestHandleNewDecoratedEvent_AsyncBatchesSingleEvents(t *testing.T) {
+	w := &stubWriter{}
+	routes := []route.Route{
+		&fakeRoute{
+			table:  "beacon_api_eth_v1_events_head",
+			events: []xatu.Event_Name{xatu.Event_BEACON_API_ETH_V1_EVENTS_HEAD_V2},
+		},
+	}
+
+	sink := makeTestSink(t, w, routes, nil, nil)
+
+	proc, err := processor.NewBatchItemProcessor[xatu.DecoratedEvent](
+		batchExporter{sink: sink},
+		fmt.Sprintf("sink_test_async_%d", time.Now().UnixNano()),
+		sink.log,
+		processor.WithShippingMethod(processor.ShippingMethodAsync),
+	)
+	require.NoError(t, err)
+
+	sink.proc = proc
+
+	ctx := context.Background()
+	require.NoError(t, sink.Start(ctx))
+
+	for range 100 {
+		require.NoError(t, sink.HandleNewDecoratedEvent(ctx, makeTestEvent(xatu.Event_BEACON_API_ETH_V1_EVENTS_HEAD_V2)))
+	}
+
+	require.NoError(t, sink.Stop(ctx))
+
+	assert.Equal(t, int32(100), w.flushedRows.Load(), "every queued event must be flushed by Stop")
+	assert.Less(t, w.flushCalled.Load(), int32(100), "single events must be flushed in batches")
 }

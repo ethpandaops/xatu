@@ -5,6 +5,7 @@ on:
     paths:
       - 'rust/**'
       - 'pkg/proto/**'
+      - 'deploy/migrations/clickhouse/**'
       - 'Dockerfile'
       - 'sentry-logs/**'
       - 'docker-compose.yml'

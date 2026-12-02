@@ -5,6 +5,7 @@ on:
     paths:
       - 'rust/**'
       - 'pkg/proto/**'
+      - 'deploy/migrations/clickhouse/**'
       - '.github/workflows/rust.yaml'
   push:
     branches:
@@ -12,6 +13,7 @@ on:
     paths:
       - 'rust/**'
       - 'pkg/proto/**'
+      - 'deploy/migrations/clickhouse/**'
       - '.github/workflows/rust.yaml'
   workflow_dispatch:
 

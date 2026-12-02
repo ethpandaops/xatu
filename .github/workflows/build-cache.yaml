@@ -10,6 +10,7 @@ on:
     paths:
       - 'rust/**'
       - 'pkg/proto/**'
+      - 'deploy/migrations/clickhouse/**'
       - 'Dockerfile'
       - 'deploy/cryo/**'
       - '.github/workflows/build-cache.yaml'

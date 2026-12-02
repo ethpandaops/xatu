@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY pkg/proto pkg/proto
+COPY deploy/migrations/clickhouse deploy/migrations/clickhouse
 COPY rust rust
 ARG VERSION=dev
 ARG GIT_COMMIT=unknown

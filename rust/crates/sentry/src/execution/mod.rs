@@ -35,7 +35,7 @@ use self::{
     removals::RemovedTx,
     state_size::StateSizeWatcher,
 };
-use crate::{hexfmt::prefixed, networks::NETWORK_NAME_UNKNOWN, sentry::Sentry};
+use crate::{events::shift, hexfmt::prefixed, networks::NETWORK_NAME_UNKNOWN, sentry::Sentry};
 
 const WATCHER_MEMPOOL: &str = "mempool";
 const WATCHER_STATE_SIZE: &str = "state_size";
@@ -413,7 +413,8 @@ async fn process_mempool_transaction(
         }
     };
     let from = fields.get("from").and_then(Value::as_str).unwrap_or_default();
-    let mut meta = s.client_meta();
+    let drift = s.drift_ms();
+    let mut meta = s.client_meta(drift);
     let tx = match tx::parse_from_pool(fields, &record.hash) {
         Ok(tx) => tx,
         Err(e) => {
@@ -433,7 +434,7 @@ async fn process_mempool_transaction(
     meta.additional_data = Some(AdditionalData::MempoolTransactionV2(extra));
     let ev = event(
         Name::MempoolTransactionV2,
-        s.drifted(record.first_seen),
+        shift(record.first_seen, drift),
         meta,
         Data::MempoolTransactionV2(prefixed(&tx::raw(&tx))),
     );
@@ -447,7 +448,8 @@ async fn process_mempool_transaction(
 
 async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
     for r in removed {
-        let meta = s.client_meta();
+        let drift = s.drift_ms();
+        let meta = s.client_meta(drift);
         let tx = &r.tx;
         let mut data = MempoolTransactionRemoved {
             hash: tx.hash.clone(),
@@ -462,8 +464,8 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
             gas_fee_cap: tx.gas_fee_cap.to_string(),
             blob_gas_fee_cap: tx.blob_gas_fee_cap.map_or_default(|v| v.to_string()),
             reason: r.reason.to_string(),
-            first_seen: Some(Timestamp::from(s.drifted(tx.first_seen))),
-            last_seen: Some(Timestamp::from(s.drifted(tx.last_seen))),
+            first_seen: Some(Timestamp::from(shift(tx.first_seen, drift))),
+            last_seen: Some(Timestamp::from(shift(tx.last_seen, drift))),
             pool: tx.pool.to_string(),
             account_nonce: r.account_nonce.map(|value| UInt64Value { value }),
             ..Default::default()
@@ -475,7 +477,7 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
         }
         let ev = event(
             Name::MempoolTransactionRemoved,
-            s.drifted(r.detected_at),
+            shift(r.detected_at, drift),
             meta,
             Data::MempoolTransactionRemoved(data),
         );
@@ -488,7 +490,8 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
 }
 
 async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: StateSize) -> Result<()> {
-    let now = s.now();
+    let drift = s.drift_ms();
+    let now = shift(SystemTime::now(), drift);
     let exec = client.metadata();
     if !exec.initialized {
         tracing::debug!(
@@ -497,7 +500,7 @@ async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: StateSize) -
         );
         return Ok(());
     }
-    let mut meta = s.client_meta();
+    let mut meta = s.client_meta(drift);
     if let Some(e) = meta.ethereum.as_mut().and_then(|e| e.execution.as_mut()) {
         e.implementation = exec.implementation;
         e.version = exec.version;

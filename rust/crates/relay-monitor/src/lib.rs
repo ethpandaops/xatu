@@ -235,8 +235,7 @@ async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
     client.set_timeout(Duration::from_secs(5));
     let result = client.synchronize(server).await?;
     let offset = result.clock_offset();
-    let abs = offset.abs_as_std_duration()?;
-    let nanos = abs.as_nanos() as i64 * i64::from(offset.signum());
+    let nanos = (offset.as_secs_f64() * 1000.0).round() as i64 * 1_000_000;
     drift.store(nanos, Ordering::Relaxed);
     tracing::info!(drift = nanos, "Updated clock drift");
     Ok(())

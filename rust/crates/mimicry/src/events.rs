@@ -12,7 +12,7 @@ use anyhow::{Result, anyhow, bail};
 use regex::Regex;
 use xatu_proto::{
     Timestamp,
-    pbjson_types::{StringValue, UInt32Value, UInt64Value},
+    pbjson_types::{Int64Value, StringValue, UInt32Value, UInt64Value},
     xatu::{
         ClientMeta, DecoratedEvent, Event, ExecutionNodeStatus, MempoolBlobTransactionAnnouncement, Meta,
         client_meta::{AdditionalData, AdditionalMempoolTransactionV2Data},
@@ -80,13 +80,16 @@ pub(crate) fn decorated(name: Name, time: SystemTime, meta: ClientMeta, data: Da
     }
 }
 
+fn drift_ms(meta: &ClientMeta) -> i64 {
+    meta.clock_drift_ms.as_ref().map_or(0, |d| d.value)
+}
+
 pub(crate) fn transaction_event<T: MempoolTransaction>(
     tx: &T,
     mut meta: ClientMeta,
-    drift_ms: i64,
     chain_id: u64,
 ) -> (DecoratedEvent, Option<anyhow::Error>) {
-    let now = shift(SystemTime::now(), drift_ms);
+    let now = shift(SystemTime::now(), drift_ms(&meta));
     let raw = format!("0x{}", hex::encode(tx.encoded_2718()));
     let err = match transaction_data(tx, chain_id) {
         Ok(extra) => {
@@ -178,7 +181,8 @@ pub(crate) fn count_consecutive_empty_bytes(bytes: &[u8], threshold: usize) -> u
     count
 }
 
-pub(crate) fn node_record_event(status: &ExecutionNodeStatus, meta: ClientMeta) -> DecoratedEvent {
+pub(crate) fn node_record_event(status: &ExecutionNodeStatus, mut meta: ClientMeta) -> DecoratedEvent {
+    meta.clock_drift_ms = Some(Int64Value { value: 0 });
     let now = SystemTime::now();
     let s = |v: String| Some(StringValue { value: v });
     let capabilities = status
@@ -229,7 +233,7 @@ pub(crate) fn blob_announcement_event(
     received_at: SystemTime,
     meta: ClientMeta,
 ) -> DecoratedEvent {
-    let time = shift(received_at, meta.clock_drift as i64);
+    let time = shift(received_at, drift_ms(&meta));
     let data = MempoolBlobTransactionAnnouncement {
         hash: format!("{:#x}", a.hash),
         size: a.size.map(|value| UInt32Value { value }),
@@ -259,6 +263,46 @@ mod tests {
         assert_eq!(count_consecutive_empty_bytes(&[0, 0, 0, 0, 0, 1, 0, 0, 1], 4), 5);
         assert_eq!(count_consecutive_empty_bytes(&[1, 0, 0, 0, 0, 0, 0], 4), 6);
         assert_eq!(count_consecutive_empty_bytes(&[0, 0, 0, 0], 4), 0);
+    }
+
+    #[test]
+    fn blob_announcement_applies_signed_clock_drift() {
+        let received_at = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let meta = ClientMeta {
+            clock_drift_ms: Some(Int64Value { value: -250 }),
+            ..ClientMeta::default()
+        };
+        let announcement = BlobAnnouncement {
+            hash: B256::ZERO,
+            size: Some(131_072),
+            implementation: "geth",
+            version: "v1.16.0",
+        };
+        let event = blob_announcement_event(&announcement, received_at, meta);
+        let date_time = event.event.and_then(|e| e.date_time);
+        assert_eq!(
+            date_time.map(SystemTime::from),
+            Some(received_at - Duration::from_millis(250))
+        );
+        let drift = event
+            .meta
+            .and_then(|m| m.client)
+            .and_then(|c| c.clock_drift_ms);
+        assert_eq!(drift, Some(Int64Value { value: -250 }));
+    }
+
+    #[test]
+    fn node_record_event_records_zero_clock_drift() {
+        let meta = ClientMeta {
+            clock_drift_ms: Some(Int64Value { value: 40 }),
+            ..ClientMeta::default()
+        };
+        let event = node_record_event(&ExecutionNodeStatus::default(), meta);
+        let drift = event
+            .meta
+            .and_then(|m| m.client)
+            .and_then(|c| c.clock_drift_ms);
+        assert_eq!(drift, Some(Int64Value { value: 0 }));
     }
 
     #[test]

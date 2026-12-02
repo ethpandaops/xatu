@@ -28,7 +28,10 @@ use anyhow::{Context, Result};
 use tokio::task::JoinSet;
 use uuid::Uuid;
 use xatu_common::{output as sinks, version};
-use xatu_proto::xatu::{CannonType, ClientMeta, ModuleName, client_meta};
+use xatu_proto::{
+    pbjson_types::Int64Value,
+    xatu::{CannonType, ClientMeta, ModuleName, client_meta},
+};
 
 pub use config::Config;
 
@@ -289,8 +292,9 @@ fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {
             match client.synchronize(server.as_str()).await {
                 Ok(res) => {
                     let offset = res.clock_offset().as_secs_f64();
-                    drift.store((offset * 1000.0) as i64, Ordering::Relaxed);
-                    tracing::info!(drift = (offset * 1e9) as i64, "Updated clock drift");
+                    let ms = (offset * 1000.0).round() as i64;
+                    drift.store(ms, Ordering::Relaxed);
+                    tracing::info!(drift = ms * 1_000_000, "Updated clock drift");
                 }
                 Err(e) => tracing::error!(error = %e, "Failed to sync clock drift"),
             }
@@ -309,6 +313,7 @@ fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) ->
         implementation: version::IMPLEMENTATION.to_string(),
         os: version::os().to_string(),
         clock_drift: drift_ms as u64,
+        clock_drift_ms: Some(Int64Value { value: 0 }),
         module_name: ModuleName::Cannon as i32,
         ethereum: Some(client_meta::Ethereum {
             network: Some(client_meta::ethereum::Network {

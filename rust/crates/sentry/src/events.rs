@@ -42,6 +42,32 @@ use crate::{
     wallclock::Wallclock,
 };
 
+/// When an event was observed, already shifted by the NTP correction, and that
+/// correction in milliseconds (0 when the time was not corrected).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Stamp {
+    pub(crate) at: SystemTime,
+    pub(crate) drift_ms: i64,
+}
+
+impl Stamp {
+    pub(crate) fn corrected(local: SystemTime, drift_ms: i64) -> Self {
+        Self {
+            at: shift(local, drift_ms),
+            drift_ms,
+        }
+    }
+
+    pub(crate) const fn uncorrected(at: SystemTime) -> Self {
+        Self { at, drift_ms: 0 }
+    }
+}
+
+pub(crate) fn shift(t: SystemTime, drift_ms: i64) -> SystemTime {
+    let by = std::time::Duration::from_millis(drift_ms.unsigned_abs());
+    if drift_ms >= 0 { t + by } else { t - by }
+}
+
 pub(crate) struct Converted {
     pub(crate) name: Name,
     pub(crate) data: Data,

@@ -26,7 +26,7 @@ use xatu_proto::{
 
 use crate::{
     beacon::lh,
-    events::{ChainReorg, Converted, decorate, root},
+    events::{ChainReorg, Converted, Stamp, decorate, root},
     forkchoice::{Snapshot, reorg_converted},
     godur::go_duration,
     hexfmt::prefixed,
@@ -256,7 +256,7 @@ impl Sentry {
             data: Data::EthV3ValidatorBlock(data.event),
             extra: Some(AdditionalData::EthV3ValidatorBlock(extra)),
         };
-        self.handle(decorate(c, request_at, self.client_meta())).await
+        self.handle(decorate(c, request_at, self.client_meta(0))).await
     }
 
     async fn fetch_fork_choice_snapshot(&self) -> Result<Arc<Snapshot>> {
@@ -288,11 +288,11 @@ impl Sentry {
             .wallclock()
             .ok_or_else(|| anyhow!("wallclock is not available"))?;
         let c = snap.converted(w);
-        self.handle(decorate(c, snap.request_at, self.client_meta()))
+        self.handle(decorate(c, snap.request_at, self.client_meta(0)))
             .await
     }
 
-    pub(crate) async fn on_reorg_fork_choice(&self, reorg: &ChainReorg, at: SystemTime) -> Result<()> {
+    pub(crate) async fn on_reorg_fork_choice(&self, reorg: &ChainReorg, at: Stamp) -> Result<()> {
         let before = self.fork_choice.latest();
         let after = self.fetch_fork_choice_snapshot().await?;
         self.beacon.synced()?;
@@ -301,7 +301,8 @@ impl Sentry {
             .wallclock()
             .ok_or_else(|| anyhow!("wallclock is not available"))?;
         let c = reorg_converted(w, before.as_deref(), &after, reorg.to_proto_raw());
-        self.handle(decorate(c, at, self.client_meta())).await
+        self.handle(decorate(c, at.at, self.client_meta(at.drift_ms)))
+            .await
     }
 
     pub(crate) async fn fetch_decorated_attestation_data(self: Arc<Self>) -> Result<()> {
@@ -378,7 +379,7 @@ impl Sentry {
                     },
                 )),
             };
-            self.handle(decorate(c, request_at, self.client_meta())).await?;
+            self.handle(decorate(c, request_at, self.client_meta(0))).await?;
         }
         Ok(())
     }

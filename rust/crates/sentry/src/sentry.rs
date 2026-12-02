@@ -19,7 +19,7 @@ use types::{
 };
 use xatu_common::output::Sink;
 use xatu_proto::{
-    pbjson_types::UInt64Value,
+    pbjson_types::{Int64Value, UInt64Value},
     xatu::{
         ClientMeta, DecoratedEvent, ModuleName,
         client_meta::{
@@ -37,7 +37,7 @@ use crate::{
     block,
     cache::{DuplicateCache, hash_bytes},
     config::Config,
-    events::{self, Converted, decorate, root},
+    events::{self, Converted, Stamp, decorate, root},
     forkchoice::ForkChoice,
     godur::go_duration,
     hexfmt::prefixed,
@@ -123,17 +123,12 @@ impl Sentry {
         &self.id
     }
 
-    pub(crate) fn now(&self) -> SystemTime {
-        self.drifted(SystemTime::now())
+    pub(crate) fn stamp(&self) -> Stamp {
+        Stamp::corrected(SystemTime::now(), self.clock_drift_ms.load(Ordering::Relaxed))
     }
 
-    pub(crate) fn drifted(&self, now: SystemTime) -> SystemTime {
-        let drift = self.clock_drift_ms.load(Ordering::Relaxed);
-        if drift >= 0 {
-            now + Duration::from_millis(drift as u64)
-        } else {
-            now - Duration::from_millis(drift.unsigned_abs())
-        }
+    pub(crate) fn drift_ms(&self) -> i64 {
+        self.clock_drift_ms.load(Ordering::Relaxed)
     }
 
     fn refresh_meta(&self) -> Result<()> {
@@ -155,7 +150,8 @@ impl Sentry {
             implementation: xatu_common::version::IMPLEMENTATION.to_string(),
             module_name: ModuleName::Sentry as i32,
             os: xatu_common::version::os().to_string(),
-            clock_drift: self.clock_drift_ms.load(Ordering::Relaxed) as u64,
+            clock_drift: 0,
+            clock_drift_ms: None,
             ethereum: Some(client_meta::Ethereum {
                 network: Some(client_meta::ethereum::Network {
                     name: network_name,
@@ -178,7 +174,9 @@ impl Sentry {
         Ok(())
     }
 
-    pub(crate) fn client_meta(&self) -> ClientMeta {
+    /// The client meta for an event whose timestamps were shifted by
+    /// `drift_ms`, the NTP correction read once for that event.
+    pub(crate) fn client_meta(&self, drift_ms: i64) -> ClientMeta {
         let base = self
             .base_meta
             .read()
@@ -189,11 +187,14 @@ impl Sentry {
         {
             tracing::error!(module = "sentry", error = %e, "Failed to create client meta");
         }
-        (**self
+        let mut meta = (**self
             .base_meta
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner))
-        .clone()
+        .clone();
+        meta.clock_drift = self.clock_drift_ms.load(Ordering::Relaxed) as u64;
+        meta.clock_drift_ms = Some(Int64Value { value: drift_ms });
+        meta
     }
 
     pub(crate) async fn handle(&self, event: DecoratedEvent) -> Result<()> {
@@ -238,8 +239,9 @@ impl Sentry {
         Ok(())
     }
 
-    async fn emit(&self, c: Converted, now: SystemTime) -> Result<()> {
-        self.handle(decorate(c, now, self.client_meta())).await
+    async fn emit(&self, c: Converted, stamp: Stamp) -> Result<()> {
+        self.handle(decorate(c, stamp.at, self.client_meta(stamp.drift_ms)))
+            .await
     }
 
     pub(crate) fn add_event_stream_events(&self, topic: &str, n: u64) {
@@ -320,11 +322,11 @@ impl Sentry {
                 Ok(mut stream) => {
                     let mut last_err: Option<Instant> = None;
                     while let Some(item) = stream.next().await {
-                        let now = self.now();
+                        let stamp = self.stamp();
                         match item {
                             Ok(ev) => {
                                 counter.fetch_add(1, Ordering::Relaxed);
-                                if let Err(e) = self.on_typed(ev, now).await {
+                                if let Err(e) = self.on_typed(ev, stamp).await {
                                     subscriber_error(&e, &topic.to_string());
                                 }
                             }
@@ -373,9 +375,9 @@ impl Sentry {
                     Some(Ok(chunk)) => {
                         decoder.push(&chunk);
                         while let Some(m) = decoder.next_message() {
-                            let now = self.now();
+                            let stamp = self.stamp();
                             counter.fetch_add(1, Ordering::Relaxed);
-                            if let Err(e) = self.on_raw(&m.event, &m.data, now).await {
+                            if let Err(e) = self.on_raw(&m.event, &m.data, stamp).await {
                                 subscriber_error(&e, topic.as_ref());
                             }
                         }
@@ -396,7 +398,8 @@ impl Sentry {
         Ok(cache.seen(hash_bytes(&serde_json::to_vec(ev)?)))
     }
 
-    async fn on_typed(self: &Arc<Self>, ev: EventKind<Spec>, now: SystemTime) -> Result<()> {
+    async fn on_typed(self: &Arc<Self>, ev: EventKind<Spec>, stamp: Stamp) -> Result<()> {
+        let now = stamp.at;
         if let EventKind::Block(b) = &ev
             && self.config.beacon_blob_enabled()
         {
@@ -419,7 +422,7 @@ impl Sentry {
                 if Self::dedupe_typed(&c.head, h)? {
                     return Ok(());
                 }
-                self.emit(events::head(&w, now, h), now).await?;
+                self.emit(events::head(&w, now, h), stamp).await?;
                 if let Err(e) = self.execution.on_head_event().await {
                     tracing::debug!(module = "sentry", error = %e, "Failed to trigger state size polling on head event");
                 }
@@ -430,12 +433,12 @@ impl Sentry {
                     return Ok(());
                 }
                 let converted = events::block(&w, now, b);
-                self.emit(converted, now).await?;
+                self.emit(converted, stamp).await?;
                 let me = self.clone();
                 let root = b.block;
                 tokio::spawn(async move {
                     tokio::time::sleep(Duration::from_secs(1)).await;
-                    me.fetch_and_emit_block(root, now).await;
+                    me.fetch_and_emit_block(root, stamp).await;
                 });
                 return Ok(());
             }
@@ -489,10 +492,11 @@ impl Sentry {
             }
             other => return Err(anyhow!("unknown event topic {}", other.topic_name())),
         };
-        self.emit(converted, now).await
+        self.emit(converted, stamp).await
     }
 
-    async fn on_raw(self: &Arc<Self>, topic: &str, data: &str, now: SystemTime) -> Result<()> {
+    async fn on_raw(self: &Arc<Self>, topic: &str, data: &str, stamp: Stamp) -> Result<()> {
+        let now = stamp.at;
         self.beacon.synced()?;
         let w = self
             .beacon
@@ -520,13 +524,13 @@ impl Sentry {
                 if c.chain_reorg.seen_bytes(data.as_bytes()) {
                     return Ok(());
                 }
-                self.emit(events::chain_reorg(&w, now, &r), now).await?;
+                self.emit(events::chain_reorg(&w, now, &r), stamp).await?;
                 let me = self.clone();
                 tokio::spawn(async move { me.beacon.on_chain_reorg().await });
                 if self.config.fork_choice().enabled && self.config.fork_choice().on_re_org_event.enabled {
                     let me = self.clone();
                     tokio::spawn(async move {
-                        if let Err(e) = me.on_reorg_fork_choice(&r, now).await {
+                        if let Err(e) = me.on_reorg_fork_choice(&r, stamp).await {
                             tracing::error!(module = "sentry", error = %e, "Failed to fetch fork choice after re-org event");
                         }
                     });
@@ -552,7 +556,7 @@ impl Sentry {
                 if c.head_v3.seen_bytes(data.as_bytes()) {
                     return Ok(());
                 }
-                self.emit(events::head_v2(&w, now, &h), now).await?;
+                self.emit(events::head_v2(&w, now, &h), stamp).await?;
                 if let Err(e) = self.execution.on_head_event().await {
                     tracing::debug!(module = "sentry", error = %e, "Failed to trigger state size polling on head_v2 event");
                 }
@@ -581,10 +585,10 @@ impl Sentry {
             }
             other => return Err(anyhow!("unknown event topic {other}")),
         };
-        self.emit(converted, now).await
+        self.emit(converted, stamp).await
     }
 
-    async fn fetch_and_emit_block(&self, block_root: Hash256, now: SystemTime) {
+    async fn fetch_and_emit_block(&self, block_root: Hash256, stamp: Stamp) {
         let mut attempts = 0;
         let rsp = loop {
             match self
@@ -671,7 +675,7 @@ impl Sentry {
             data: Data::EthV2BeaconBlockV2(data.event),
             extra: Some(AdditionalData::EthV2BeaconBlockV2(extra)),
         };
-        if let Err(e) = self.emit(c, now).await {
+        if let Err(e) = self.emit(c, stamp).await {
             tracing::error!(module = "sentry", error = %e, "Failed to handle new decorated event");
         }
     }
@@ -715,7 +719,7 @@ impl Sentry {
         }
         let proposer = signed.message().proposer_index();
         let parent = signed.message().parent_root();
-        let now = self.now();
+        let stamp = self.stamp();
         let Some(w) = self.beacon.wallclock() else {
             return;
         };
@@ -745,14 +749,14 @@ impl Sentry {
                     epoch: Some(w.epoch_v2(w.epoch_of_slot(slot))),
                 })),
             };
-            if let Err(e) = self.emit(c, now).await {
+            if let Err(e) = self.emit(c, stamp).await {
                 tracing::error!(module = "sentry", error = %e, slot, index = i, "Failed to handle beacon blob event");
             }
         }
     }
 
     async fn emit_committees(&self, epoch: u64, committees: &EpochCommittees) {
-        let now = SystemTime::now();
+        let stamp = Stamp::uncorrected(SystemTime::now());
         let Some(w) = self.beacon.wallclock() else {
             return;
         };
@@ -779,14 +783,14 @@ impl Sentry {
                     },
                 )),
             };
-            if let Err(e) = self.emit(c, now).await {
+            if let Err(e) = self.emit(c, stamp).await {
                 tracing::error!(module = "sentry", error = %e, "Failed to handle decorated beacon committee event");
             }
         }
     }
 
     async fn emit_proposer_duties(&self, duties: &[eth2::types::ProposerData]) {
-        let now = SystemTime::now();
+        let stamp = Stamp::uncorrected(SystemTime::now());
         let Some(w) = self.beacon.wallclock() else {
             return;
         };
@@ -809,7 +813,7 @@ impl Sentry {
                     },
                 )),
             };
-            if let Err(e) = self.emit(c, now).await {
+            if let Err(e) = self.emit(c, stamp).await {
                 tracing::error!(module = "sentry", error = %e, "Failed to handle decorated beacon committee event");
             }
         }
@@ -893,8 +897,8 @@ impl Sentry {
         let client = rsntp::AsyncSntpClient::new();
         let result = client.synchronize(self.config.ntp_server.as_str()).await?;
         let offset = result.clock_offset();
-        let ms = (offset.as_secs_f64() * 1000.0) as i64;
-        let drift = (offset.as_secs_f64() * 1e9) as i64;
+        let ms = (offset.as_secs_f64() * 1000.0).round() as i64;
+        let drift = ms * 1_000_000;
         self.clock_drift_ms.store(ms, Ordering::Relaxed);
         tracing::debug!(module = "sentry", drift, "Updated clock drift");
         if ms.abs() > 2000 {

@@ -221,7 +221,7 @@ impl PeerInner {
 
     async fn handle_transaction<T: MempoolTransaction>(&self, tx: &T) {
         let chain_id = self.lock().network_id;
-        let (event, err) = events::transaction_event(tx, self.client_meta(), self.ctx.drift_ms(), chain_id);
+        let (event, err) = events::transaction_event(tx, self.client_meta(), chain_id);
         if let Some(e) = err {
             tracing::error!(error = %e, node_record = %self.node_record, "Failed to get extra transaction data");
         }

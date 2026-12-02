@@ -245,8 +245,9 @@ fn spawn_clock_drift(ctx: Arc<Context>, server: String) {
             match client.synchronize(server.as_str()).await {
                 Ok(res) => match res.clock_offset().as_secs_f64() {
                     offset if offset.is_finite() => {
-                        let nanos = (offset * 1e9) as i64;
-                        ctx.set_drift_ms(nanos / 1_000_000);
+                        let ms = (offset * 1000.0).round() as i64;
+                        let nanos = ms * 1_000_000;
+                        ctx.set_drift_ms(ms);
                         tracing::info!(drift = %go_duration(nanos), "Updated clock drift");
                     }
                     _ => tracing::error!("Failed to sync clock drift: invalid offset"),

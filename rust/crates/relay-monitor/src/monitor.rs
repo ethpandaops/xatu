@@ -13,6 +13,7 @@ use tokio::sync::{mpsc, watch};
 use xatu_common::{metrics::counter_vec, output::Sink, version};
 use xatu_proto::{
     Timestamp,
+    pbjson_types::Int64Value,
     xatu::{
         ClientMeta, DecoratedEvent, Event, Meta, ModuleName,
         client_meta::{
@@ -230,10 +231,9 @@ impl Monitor {
         self.clock_drift_nanos.load(Ordering::Relaxed)
     }
 
-    fn with_drift(&self, t: SystemTime) -> SystemTime {
-        let drift = self.drift_nanos();
-        let abs = Duration::from_nanos(drift.unsigned_abs());
-        if drift >= 0 { t + abs } else { t - abs }
+    fn with_drift(t: SystemTime, drift_nanos: i64) -> SystemTime {
+        let abs = Duration::from_nanos(drift_nanos.unsigned_abs());
+        if drift_nanos >= 0 { t + abs } else { t - abs }
     }
 
     fn is_new(&self, relay: &str, slot: u64, block_hash: &str) -> bool {
@@ -242,7 +242,7 @@ impl Monitor {
             .is_none_or(|cache| cache.insert((slot, BlockHash::new(block_hash))))
     }
 
-    fn client_meta(&self, additional_data: AdditionalData) -> ClientMeta {
+    fn client_meta(&self, drift_nanos: i64, additional_data: AdditionalData) -> ClientMeta {
         ClientMeta {
             name: self.config.name.clone(),
             version: version::short(),
@@ -251,6 +251,9 @@ impl Monitor {
             module_name: ModuleName::RelayMonitor as i32,
             os: version::os().to_string(),
             clock_drift: (self.drift_nanos() / 1_000_000) as u64,
+            clock_drift_ms: Some(Int64Value {
+                value: drift_nanos / 1_000_000,
+            }),
             ethereum: Some(Ethereum {
                 network: Some(Network {
                     name: self.config.ethereum.network.clone(),
@@ -272,14 +275,15 @@ impl Monitor {
         additional: AdditionalData,
         data: Data,
     ) -> DecoratedEvent {
+        let drift = self.drift_nanos();
         DecoratedEvent {
             event: Some(Event {
                 name: name as i32,
-                date_time: Some(Timestamp::from(self.with_drift(at))),
+                date_time: Some(Timestamp::from(Self::with_drift(at, drift))),
                 id: uuid::Uuid::new_v4().to_string(),
             }),
             meta: Some(Meta {
-                client: Some(self.client_meta(additional)),
+                client: Some(self.client_meta(drift, additional)),
                 server: None,
             }),
             data: Some(data),

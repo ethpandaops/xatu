@@ -19,6 +19,7 @@ use xatu_common::{
     output::{Event, Sink},
     processor::BatchItemProcessor,
 };
+use xatu_proto::pbjson_types::Int64Value;
 use xatu_proto::xatu::{
     ClientMeta, CoordinateExecutionNodeRecordsRequest, CoordinateExecutionNodeRecordsResponse,
     CoordinatedNodeRecord, CreateExecutionNodeRecordStatusRequest, DecoratedEvent, ExecutionNodeStatus,
@@ -114,7 +115,9 @@ impl Context {
 
     pub(crate) fn client_meta(&self) -> ClientMeta {
         let mut meta = self.base_meta.clone();
-        meta.clock_drift = self.drift_ms() as u64;
+        let drift = self.drift_ms();
+        meta.clock_drift = drift as u64;
+        meta.clock_drift_ms = Some(Int64Value { value: drift });
         meta
     }
 

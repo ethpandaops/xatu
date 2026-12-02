@@ -116,9 +116,10 @@ func TestSourceTimeClickHouseRoundTrip(t *testing.T) {
 
 		id := fmt.Sprint(i)
 
-		event := &xatu.DecoratedEvent{Event: &xatu.Event{Name: xatu.Event_LIBP2P_TRACE_PUBLISH_MESSAGE, DateTime: timestamppb.New(raw.Add(delta)), SourceTime: timestamp.Source(raw, timestamp.Identity{Basis: xatu.SourceTime_SYSTEM_WALL, ClockID: "source-clock", ProcessID: "source-process", PrecisionNs: precision})}, Meta: &xatu.Meta{Client: &xatu.ClientMeta{Id: "different-collector", Ethereum: &xatu.ClientMeta_Ethereum{Network: &xatu.ClientMeta_Ethereum_Network{Name: db}}}}, Data: &xatu.DecoratedEvent_Libp2PTracePublishMessage{Libp2PTracePublishMessage: &libp2ppb.PublishMessage{MsgId: wrapperspb.String(id)}}}
+		event := &xatu.DecoratedEvent{Event: &xatu.Event{Name: xatu.Event_LIBP2P_TRACE_PUBLISH_MESSAGE, DateTime: timestamppb.New(raw.Add(delta)), SourceTime: timestamp.Source(raw, timestamp.Identity{Basis: xatu.SourceTime_SYSTEM_WALL, ClockID: "source-clock", ProcessID: "source-process", PrecisionNs: precision})}, Meta: &xatu.Meta{Client: &xatu.ClientMeta{Id: "different-collector", ClockDriftMs: wrapperspb.Int64(delta.Milliseconds()), Ethereum: &xatu.ClientMeta_Ethereum{Network: &xatu.ClientMeta_Ethereum_Network{Name: db}}}}, Data: &xatu.DecoratedEvent_Libp2PTracePublishMessage{Libp2PTracePublishMessage: &libp2ppb.PublishMessage{MsgId: wrapperspb.String(id)}}}
 		if i == 3 {
 			event.Event.SourceTime = nil
+			event.Meta.Client.ClockDriftMs = nil
 		}
 
 		if err = timestamp.Validate(event.GetEvent()); err != nil {
@@ -174,6 +175,14 @@ func TestSourceTimeClickHouseRoundTrip(t *testing.T) {
 			if value.GetMetaSourceTimePrecisionNs().GetValue() != expected.precision || value.GetMetaSourceTimeBasis().GetValue() != expected.basis || value.GetMetaSourceProcessId().GetValue() != "source-process" || value.GetMetaSourceHostId() != nil {
 				t.Fatal("identity, precision or unknown host changed")
 			}
+		}
+
+		if expected.absent {
+			if value.GetMetaClientClockDrift() != nil {
+				t.Fatal("missing signed correction did not remain NULL")
+			}
+		} else if value.GetMetaClientClockDrift() == nil || value.GetMetaClientClockDrift().GetValue() != (expected.corrected-expected.raw)/int64(time.Millisecond) {
+			t.Fatal("signed client correction changed")
 		}
 		// Existing query timestamp remains microseconds of millisecond storage.
 		if value.GetEventDateTime() != expected.corrected/int64(time.Millisecond)*1000 {

@@ -61,7 +61,7 @@ func (s *Sentry) createNewBeaconCommitteeEvent(ctx context.Context, epoch phase0
 
 	// Create an event for every committee.
 	for _, committee := range committees {
-		meta, err := s.createNewClientMeta(ctx)
+		meta, err := s.createNewClientMeta(ctx, 0)
 		if err != nil {
 			s.log.WithError(err).WithContext(ctx).Error("Failed to create client meta when handling beacon committee event")
 

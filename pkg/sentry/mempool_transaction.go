@@ -74,7 +74,9 @@ func (s *Sentry) processMempoolTransaction(ctx context.Context, signer types.Sig
 	}
 
 	// Build out the client meta for the event.
-	meta, err := s.createNewClientMeta(ctx)
+	drift := s.currentClockDrift()
+
+	meta, err := s.createNewClientMeta(ctx, drift)
 	if err != nil {
 		s.log.WithError(err).WithField("tx_hash", record.Hash).WithContext(ctx).Error("Failed to create client meta")
 
@@ -104,7 +106,7 @@ func (s *Sentry) processMempoolTransaction(ctx context.Context, signer types.Sig
 	event := execEvent.NewMempoolTransaction(
 		s.log,
 		tx,
-		record.FirstSeen.Add(s.currentClockDrift()),
+		record.FirstSeen.Add(drift),
 		s.duplicateCache.MempoolTransaction,
 		meta,
 		signer,
@@ -137,14 +139,16 @@ func (s *Sentry) processMempoolTransaction(ctx context.Context, signer types.Sig
 // txpool without being included.
 func (s *Sentry) processRemovedMempoolTransactions(ctx context.Context, removed []*execution.RemovedTx) {
 	for _, tx := range removed {
-		meta, err := s.createNewClientMeta(ctx)
+		drift := s.currentClockDrift()
+
+		meta, err := s.createNewClientMeta(ctx, drift)
 		if err != nil {
 			s.log.WithError(err).WithContext(ctx).Error("Failed to create client meta")
 
 			return
 		}
 
-		if err := s.handleNewDecoratedEvent(ctx, newMempoolTransactionRemovedEvent(tx, meta, s.currentClockDrift())); err != nil {
+		if err := s.handleNewDecoratedEvent(ctx, newMempoolTransactionRemovedEvent(tx, meta, drift)); err != nil {
 			s.log.WithError(err).WithField("tx_hash", tx.Hash).WithContext(ctx).Error("Failed to handle decorated event")
 
 			continue

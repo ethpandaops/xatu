@@ -1024,7 +1024,7 @@ var metaColumnDefs = map[string]metaColumnDef{
 	"meta_client_version":        {expr: "event.GetMeta().GetClient().GetVersion()"},
 	"meta_client_implementation": {expr: "event.GetMeta().GetClient().GetImplementation()"},
 	"meta_client_os":             {expr: "event.GetMeta().GetClient().GetOs()"},
-	"meta_client_clock_drift":    {expr: "event.GetMeta().GetClient().GetClockDrift()", goType: goTypeUint64},
+	"meta_client_clock_drift":    {expr: "event.GetMeta().GetClient().GetClockDriftMs()", special: "nullable_int64"},
 	"meta_client_module_name":    {expr: "event.GetMeta().GetClient().GetModuleName().String()"},
 
 	// Client IP (nullable – NULL when empty/unparseable, matching Vector behavior)
@@ -1148,6 +1148,12 @@ func writeAppendMetadata(b *bytes.Buffer, batchName string, cols []column, gens 
 		// Special handling for nullable IP (NULL when empty/unparseable).
 		if def.special == "nullable_ip" {
 			fmt.Fprintf(b, "\tb.%s.Append(route.NormalizeIPToIPv6Nullable(event.GetMeta().GetServer().GetClient().GetIP()))\n", col.Field)
+
+			continue
+		}
+
+		if def.special == "nullable_int64" {
+			fmt.Fprintf(b, "\tb.%s.Append(route.NullableInt64(%s))\n", col.Field, def.expr)
 
 			continue
 		}

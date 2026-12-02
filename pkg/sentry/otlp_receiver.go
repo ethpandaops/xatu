@@ -43,7 +43,7 @@ func (s *Sentry) otlpClientMeta(ctx context.Context) (*xatu.ClientMeta, error) {
 		return nil, err
 	}
 
-	return s.createNewClientMeta(ctx)
+	return s.createNewClientMeta(ctx, 0)
 }
 
 func (s *Sentry) admitOTLPEvent(ctx context.Context, event *xatu.DecoratedEvent) otlp.Admission {

@@ -49,6 +49,7 @@ type BeaconApiEthV1EventsPayloadAttestationRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaLabels map[string]string `ch:"meta_labels" json:"meta_labels"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	MetaSourceDateTime *int64 `ch:"meta_source_date_time" json:"meta_source_date_time"`
 	MetaSourceDateTimeUnixNano *int64 `ch:"meta_source_date_time_unix_nano" json:"meta_source_date_time_unix_nano"`
 	MetaSourceCorrectedDateTime *int64 `ch:"meta_source_corrected_date_time" json:"meta_source_corrected_date_time"`
@@ -115,6 +116,9 @@ func (r *BeaconApiEthV1EventsPayloadAttestationRow) ToProto() *BeaconApiEthV1Eve
 	p.MetaConsensusVersionPatch = r.MetaConsensusVersionPatch
 	p.MetaConsensusImplementation = r.MetaConsensusImplementation
 	p.MetaLabels = r.MetaLabels
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
 	if r.MetaSourceDateTime != nil {
 		p.MetaSourceDateTime = wrapperspb.Int64(*r.MetaSourceDateTime)
 	}

@@ -47,6 +47,7 @@ type beaconApiEthV1EventsContributionAndProofBatch struct {
 	MetaConsensusVersionMinor                 proto.ColStr
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	MetaSourceDateTime                        *proto.ColNullable[time.Time]
 	MetaSourceCorrectedDateTime               *proto.ColNullable[time.Time]
 	MetaSourceTimeBasis                       *proto.ColNullable[string]
@@ -67,6 +68,7 @@ func newbeaconApiEthV1EventsContributionAndProofBatch() *beaconApiEthV1EventsCon
 		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 		MetaSourceDateTime:                        new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		MetaSourceCorrectedDateTime:               new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		MetaSourceTimeBasis:                       new(proto.ColStr).Nullable(),
@@ -111,6 +113,7 @@ func (b *beaconApiEthV1EventsContributionAndProofBatch) appendMetadata(event *xa
 		b.MetaConsensusVersionMinor.Append("")
 		b.MetaConsensusVersionPatch.Append("")
 		b.MetaConsensusImplementation.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -134,6 +137,7 @@ func (b *beaconApiEthV1EventsContributionAndProofBatch) appendMetadata(event *xa
 	b.MetaConsensusVersionMinor.Append(cvMinor)
 	b.MetaConsensusVersionPatch.Append(cvPatch)
 	b.MetaConsensusImplementation.Append(event.GetMeta().GetClient().GetEthereum().GetConsensus().GetImplementation())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *beaconApiEthV1EventsContributionAndProofBatch) Input() proto.Input {
@@ -171,6 +175,7 @@ func (b *beaconApiEthV1EventsContributionAndProofBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_minor", Data: &b.MetaConsensusVersionMinor},
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 		{Name: "meta_source_date_time", Data: b.MetaSourceDateTime},
 		{Name: "meta_source_corrected_date_time", Data: b.MetaSourceCorrectedDateTime},
 		{Name: "meta_source_time_basis", Data: b.MetaSourceTimeBasis},
@@ -216,6 +221,7 @@ func (b *beaconApiEthV1EventsContributionAndProofBatch) Reset() {
 	b.MetaConsensusVersionMinor.Reset()
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.MetaSourceDateTime.Reset()
 	b.MetaSourceCorrectedDateTime.Reset()
 	b.MetaSourceTimeBasis.Reset()
@@ -232,7 +238,7 @@ func (b *beaconApiEthV1EventsContributionAndProofBatch) Snapshot() []map[string]
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 41)
+		row := make(map[string]any, 42)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["aggregator_index"] = b.AggregatorIndex.Row(i)
@@ -286,6 +292,11 @@ func (b *beaconApiEthV1EventsContributionAndProofBatch) Snapshot() []map[string]
 		row["meta_consensus_version_minor"] = b.MetaConsensusVersionMinor.Row(i)
 		row["meta_consensus_version_patch"] = b.MetaConsensusVersionPatch.Row(i)
 		row["meta_consensus_implementation"] = b.MetaConsensusImplementation.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		if v := b.MetaSourceDateTime.Row(i); v.Set {
 			row["meta_source_date_time"] = v.Value.UnixNano()
 		} else {

@@ -1338,6 +1338,40 @@ func BuildListOtelPqDutyScheduledQuery(req *ListOtelPqDutyScheduledRequest, opti
 		}
 	}
 
+	// Add filter for column: meta_client_clock_drift
+	if req.MetaClientClockDrift != nil {
+		switch filter := req.MetaClientClockDrift.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_client_clock_drift", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_client_clock_drift", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_client_clock_drift", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_client_clock_drift", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_client_clock_drift", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_client_clock_drift", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_client_clock_drift", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_client_clock_drift")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_client_clock_drift")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -1555,7 +1589,7 @@ func BuildListOtelPqDutyScheduledQuery(req *ListOtelPqDutyScheduledRequest, opti
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "known_date_time", "known_mono_ns", "known_process_id", "collection_date_time", "broadcast_date_time", "proposal_date_time", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "known_date_time", "known_mono_ns", "known_process_id", "collection_date_time", "broadcast_date_time", "proposal_date_time", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1572,7 +1606,7 @@ func BuildListOtelPqDutyScheduledQuery(req *ListOtelPqDutyScheduledRequest, opti
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`known_date_time`) AS `known_date_time`", "toUnixTimestamp64Nano(`_t`.`known_date_time`) AS `known_date_time_unix_nano`", "known_mono_ns", "known_process_id", "toUnixTimestamp64Micro(`collection_date_time`) AS `collection_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_date_time`) AS `collection_date_time_unix_nano`", "toUnixTimestamp64Micro(`broadcast_date_time`) AS `broadcast_date_time`", "toUnixTimestamp64Nano(`_t`.`broadcast_date_time`) AS `broadcast_date_time_unix_nano`", "toUnixTimestamp64Micro(`proposal_date_time`) AS `proposal_date_time`", "toUnixTimestamp64Nano(`_t`.`proposal_date_time`) AS `proposal_date_time_unix_nano`", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`known_date_time`) AS `known_date_time`", "toUnixTimestamp64Nano(`_t`.`known_date_time`) AS `known_date_time_unix_nano`", "known_mono_ns", "known_process_id", "toUnixTimestamp64Micro(`collection_date_time`) AS `collection_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_date_time`) AS `collection_date_time_unix_nano`", "toUnixTimestamp64Micro(`broadcast_date_time`) AS `broadcast_date_time`", "toUnixTimestamp64Nano(`_t`.`broadcast_date_time`) AS `broadcast_date_time_unix_nano`", "toUnixTimestamp64Micro(`proposal_date_time`) AS `proposal_date_time`", "toUnixTimestamp64Nano(`_t`.`proposal_date_time`) AS `proposal_date_time_unix_nano`", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
 
 	return BuildParameterizedQuery("otel_pq_duty_scheduled", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1592,7 +1626,7 @@ func BuildGetOtelPqDutyScheduledQuery(req *GetOtelPqDutyScheduledRequest, option
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`known_date_time`) AS `known_date_time`", "toUnixTimestamp64Nano(`_t`.`known_date_time`) AS `known_date_time_unix_nano`", "known_mono_ns", "known_process_id", "toUnixTimestamp64Micro(`collection_date_time`) AS `collection_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_date_time`) AS `collection_date_time_unix_nano`", "toUnixTimestamp64Micro(`broadcast_date_time`) AS `broadcast_date_time`", "toUnixTimestamp64Nano(`_t`.`broadcast_date_time`) AS `broadcast_date_time_unix_nano`", "toUnixTimestamp64Micro(`proposal_date_time`) AS `proposal_date_time`", "toUnixTimestamp64Nano(`_t`.`proposal_date_time`) AS `proposal_date_time_unix_nano`", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`known_date_time`) AS `known_date_time`", "toUnixTimestamp64Nano(`_t`.`known_date_time`) AS `known_date_time_unix_nano`", "known_mono_ns", "known_process_id", "toUnixTimestamp64Micro(`collection_date_time`) AS `collection_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_date_time`) AS `collection_date_time_unix_nano`", "toUnixTimestamp64Micro(`broadcast_date_time`) AS `broadcast_date_time`", "toUnixTimestamp64Nano(`_t`.`broadcast_date_time`) AS `broadcast_date_time_unix_nano`", "toUnixTimestamp64Micro(`proposal_date_time`) AS `proposal_date_time`", "toUnixTimestamp64Nano(`_t`.`proposal_date_time`) AS `proposal_date_time_unix_nano`", "aggregator_position", "committee_index", "committee_members", "committees_per_slot", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_duty_scheduled", columns, qb, orderByClause, 1, 0, options...)

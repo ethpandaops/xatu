@@ -43,6 +43,7 @@ type Libp2PRpcMetaSubscriptionRow struct {
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 	RequestsPartial *bool `ch:"requests_partial" json:"requests_partial"`
 	SupportsSendingPartial *bool `ch:"supports_sending_partial" json:"supports_sending_partial"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	MetaSourceDateTime *int64 `ch:"meta_source_date_time" json:"meta_source_date_time"`
 	MetaSourceDateTimeUnixNano *int64 `ch:"meta_source_date_time_unix_nano" json:"meta_source_date_time_unix_nano"`
 	MetaSourceCorrectedDateTime *int64 `ch:"meta_source_corrected_date_time" json:"meta_source_corrected_date_time"`
@@ -104,6 +105,9 @@ func (r *Libp2PRpcMetaSubscriptionRow) ToProto() *Libp2PRpcMetaSubscription {
 	}
 	if r.SupportsSendingPartial != nil {
 		p.SupportsSendingPartial = wrapperspb.Bool(*r.SupportsSendingPartial)
+	}
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	if r.MetaSourceDateTime != nil {
 		p.MetaSourceDateTime = wrapperspb.Int64(*r.MetaSourceDateTime)

@@ -54,7 +54,7 @@ that is the existing correction algorithm's behavior.
 
 ## Storage and queries
 
-Migration 034 appends eight nullable columns to local and Distributed tables:
+Migration 038 appends eight nullable columns to local and Distributed tables:
 
 | Column | Meaning |
 |---|---|
@@ -76,7 +76,7 @@ The typed query API retains its established microsecond fields and adds the
 existing generator #51 `*_unix_nano` companions. Use those companions for exact
 comparison, including filters; protobuf JSON encodes int64 values as strings.
 No float conversions occur. Existing API names, field numbers, types and presence
-are checked against a reflection snapshot of release/pq-devnet-1 at `b3eccd6a`
+are checked against a reflection snapshot of release/pq-devnet-1 at `8c57cf1b`
 (the merged size-provenance #1007 API). Canonical regeneration uses released
 `ethpandaops/clickhouse-proto-gen:0.0.32`, including query fidelity #51 and
 stable pagination allocation #52. No local field-renumbering adapter is needed.
@@ -122,14 +122,16 @@ Sentry/CL capture; sidecar plus Dimhouse; optional typed query API regeneration.
 The query-fidelity and size-provenance prerequisites are merged upstream. A
 minimal deployment can use raw SQL and omit the typed-query unit.
 
-Migration 032 is already occupied by merged size provenance. This pending
-timestamp migration is 034; coordinate it with pending CL migrations 033/035
-and traffic 036 before advancing the production migration version. Do not
-rename applied migrations or apply a higher version and assume a later merge
-will automatically run a skipped lower version. The previously proposed
-032_source_time must not be applied alongside 032_message_size_provenance.
-Operators who manually applied the old timestamp draft need an explicit
-migration-ledger reconciliation before applying this stack.
+Migration 032 is occupied by merged size provenance and migration 037 by
+signed client clock correction (#1010). Source-time preservation is migration
+038, so it also applies when a deployment has already advanced through 037.
+Master and all current release branches were checked before allocating 038.
+Pending CL and traffic migrations must independently use later unused numbers;
+their earlier 033–036 reservations cannot be applied after 037.
+
+Do not apply earlier draft source-time migrations numbered 032 or 034 alongside
+this version. If a private installation applied one, reconcile its ledger and
+schema explicitly before upgrade. No previously merged migration is rewritten.
 
 Tests include protocol/JSON round trips, signed/zero correction, unknown/epoch
 zero presence, distinct collector/source identity, source precision, immutable

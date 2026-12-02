@@ -54,6 +54,7 @@ type Libp2PGossipsubPayloadAttestationMessageRow struct {
 	MetaClientGeoAutonomousSystemOrganization *string `ch:"meta_client_geo_autonomous_system_organization" json:"meta_client_geo_autonomous_system_organization"`
 	MetaNetworkId int32 `ch:"meta_network_id" json:"meta_network_id"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	MetaSourceDateTime *int64 `ch:"meta_source_date_time" json:"meta_source_date_time"`
 	MetaSourceDateTimeUnixNano *int64 `ch:"meta_source_date_time_unix_nano" json:"meta_source_date_time_unix_nano"`
 	MetaSourceCorrectedDateTime *int64 `ch:"meta_source_corrected_date_time" json:"meta_source_corrected_date_time"`
@@ -125,6 +126,9 @@ func (r *Libp2PGossipsubPayloadAttestationMessageRow) ToProto() *Libp2PGossipsub
 	}
 	p.MetaNetworkId = r.MetaNetworkId
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
 	if r.MetaSourceDateTime != nil {
 		p.MetaSourceDateTime = wrapperspb.Int64(*r.MetaSourceDateTime)
 	}

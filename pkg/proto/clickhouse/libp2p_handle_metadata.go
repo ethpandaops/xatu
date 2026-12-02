@@ -746,6 +746,40 @@ func BuildListLibp2PHandleMetadataQuery(req *ListLibp2PHandleMetadataRequest, op
 		}
 	}
 
+	// Add filter for column: meta_client_clock_drift
+	if req.MetaClientClockDrift != nil {
+		switch filter := req.MetaClientClockDrift.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_client_clock_drift", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_client_clock_drift", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_client_clock_drift", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_client_clock_drift", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_client_clock_drift", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_client_clock_drift", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_client_clock_drift", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_client_clock_drift")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_client_clock_drift")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: meta_source_date_time
 	if req.MetaSourceDateTime != nil {
 		switch filter := req.MetaSourceDateTime.Filter.(type) {
@@ -1139,7 +1173,7 @@ func BuildListLibp2PHandleMetadataQuery(req *ListLibp2PHandleMetadataRequest, op
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "peer_id_unique_key", "error", "protocol", "direction", "attnets", "seq_number", "syncnets", "custody_group_count", "latency_milliseconds", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_source_date_time", "meta_source_corrected_date_time", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
+		validFields := []string{"updated_date_time", "event_date_time", "peer_id_unique_key", "error", "protocol", "direction", "attnets", "seq_number", "syncnets", "custody_group_count", "latency_milliseconds", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift", "meta_source_date_time", "meta_source_corrected_date_time", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1153,7 +1187,7 @@ func BuildListLibp2PHandleMetadataQuery(req *ListLibp2PHandleMetadataRequest, op
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "peer_id_unique_key", "error", "protocol", "direction", "attnets", "seq_number", "syncnets", "toUInt32(`custody_group_count`) AS `custody_group_count`", "toString(`latency_milliseconds`) AS `latency_milliseconds`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "toUnixTimestamp64Micro(`meta_source_date_time`) AS `meta_source_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_date_time`) AS `meta_source_date_time_unix_nano`", "toUnixTimestamp64Micro(`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time_unix_nano`", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "peer_id_unique_key", "error", "protocol", "direction", "attnets", "seq_number", "syncnets", "toUInt32(`custody_group_count`) AS `custody_group_count`", "toString(`latency_milliseconds`) AS `latency_milliseconds`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift", "toUnixTimestamp64Micro(`meta_source_date_time`) AS `meta_source_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_date_time`) AS `meta_source_date_time_unix_nano`", "toUnixTimestamp64Micro(`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time_unix_nano`", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
 
 	return BuildParameterizedQuery("libp2p_handle_metadata", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1173,7 +1207,7 @@ func BuildGetLibp2PHandleMetadataQuery(req *GetLibp2PHandleMetadataRequest, opti
 	orderByClause := " ORDER BY meta_network_name, event_date_time, meta_client_name, peer_id_unique_key, attnets, seq_number, syncnets, latency_milliseconds"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "peer_id_unique_key", "error", "protocol", "direction", "attnets", "seq_number", "syncnets", "toUInt32(`custody_group_count`) AS `custody_group_count`", "toString(`latency_milliseconds`) AS `latency_milliseconds`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "toUnixTimestamp64Micro(`meta_source_date_time`) AS `meta_source_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_date_time`) AS `meta_source_date_time_unix_nano`", "toUnixTimestamp64Micro(`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time_unix_nano`", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "peer_id_unique_key", "error", "protocol", "direction", "attnets", "seq_number", "syncnets", "toUInt32(`custody_group_count`) AS `custody_group_count`", "toString(`latency_milliseconds`) AS `latency_milliseconds`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift", "toUnixTimestamp64Micro(`meta_source_date_time`) AS `meta_source_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_date_time`) AS `meta_source_date_time_unix_nano`", "toUnixTimestamp64Micro(`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time`", "toUnixTimestamp64Nano(`_t`.`meta_source_corrected_date_time`) AS `meta_source_corrected_date_time_unix_nano`", "meta_source_time_basis", "meta_source_clock_id", "meta_source_process_id", "meta_source_host_id", "meta_source_time_precision_ns", "meta_source_time_capture"}
 
 	// Return single record
 	return BuildParameterizedQuery("libp2p_handle_metadata", columns, qb, orderByClause, 1, 0, options...)

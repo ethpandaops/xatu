@@ -50,6 +50,7 @@ type beaconSyntheticPayloadAttestationProcessedBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaLabels                                *proto.ColMap[string, string]
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	MetaSourceDateTime                        *proto.ColNullable[time.Time]
 	MetaSourceCorrectedDateTime               *proto.ColNullable[time.Time]
 	MetaSourceTimeBasis                       *proto.ColNullable[string]
@@ -63,23 +64,24 @@ type beaconSyntheticPayloadAttestationProcessedBatch struct {
 
 func newbeaconSyntheticPayloadAttestationProcessedBatch() *beaconSyntheticPayloadAttestationProcessedBatch {
 	return &beaconSyntheticPayloadAttestationProcessedBatch{
-		EventDateTime:                       func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(3)); return c }(),
-		BeaconBlockRoot:                     func() route.SafeColFixedStr { var c route.SafeColFixedStr; c.SetSize(66); return c }(),
-		ReceivedAt:                          func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(3)); return c }(),
-		MetaClientIP:                        new(proto.ColIPv6).Nullable(),
-		MetaClientGeoLongitude:              new(proto.ColFloat64).Nullable(),
-		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
-		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
+		EventDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(3)); return c }(),
+		BeaconBlockRoot:                           func() route.SafeColFixedStr { var c route.SafeColFixedStr; c.SetSize(66); return c }(),
+		ReceivedAt:                                func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(3)); return c }(),
+		MetaClientIP:                              new(proto.ColIPv6).Nullable(),
+		MetaClientGeoLongitude:                    new(proto.ColFloat64).Nullable(),
+		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
+		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
-		MetaLabels:                  proto.NewMap[string, string](new(proto.ColStr), new(proto.ColStr)),
-		MetaSourceDateTime:          new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		MetaSourceCorrectedDateTime: new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		MetaSourceTimeBasis:         new(proto.ColStr).Nullable(),
-		MetaSourceClockID:           new(proto.ColStr).Nullable(),
-		MetaSourceProcessID:         new(proto.ColStr).Nullable(),
-		MetaSourceHostID:            new(proto.ColStr).Nullable(),
-		MetaSourceTimePrecisionNs:   new(proto.ColUInt64).Nullable(),
-		MetaSourceTimeCapture:       new(proto.ColStr).Nullable(),
+		MetaLabels:                                proto.NewMap[string, string](new(proto.ColStr), new(proto.ColStr)),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		MetaSourceDateTime:                        new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		MetaSourceCorrectedDateTime:               new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		MetaSourceTimeBasis:                       new(proto.ColStr).Nullable(),
+		MetaSourceClockID:                         new(proto.ColStr).Nullable(),
+		MetaSourceProcessID:                       new(proto.ColStr).Nullable(),
+		MetaSourceHostID:                          new(proto.ColStr).Nullable(),
+		MetaSourceTimePrecisionNs:                 new(proto.ColUInt64).Nullable(),
+		MetaSourceTimeCapture:                     new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -119,6 +121,7 @@ func (b *beaconSyntheticPayloadAttestationProcessedBatch) appendMetadata(event *
 		b.MetaConsensusVersionPatch.Append("")
 		b.MetaConsensusImplementation.Append("")
 		b.MetaLabels.Append(nil)
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -149,6 +152,7 @@ func (b *beaconSyntheticPayloadAttestationProcessedBatch) appendMetadata(event *
 	} else {
 		b.MetaLabels.Append(map[string]string{})
 	}
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *beaconSyntheticPayloadAttestationProcessedBatch) Input() proto.Input {
@@ -189,6 +193,7 @@ func (b *beaconSyntheticPayloadAttestationProcessedBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_labels", Data: b.MetaLabels},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 		{Name: "meta_source_date_time", Data: b.MetaSourceDateTime},
 		{Name: "meta_source_corrected_date_time", Data: b.MetaSourceCorrectedDateTime},
 		{Name: "meta_source_time_basis", Data: b.MetaSourceTimeBasis},
@@ -237,6 +242,7 @@ func (b *beaconSyntheticPayloadAttestationProcessedBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaLabels.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.MetaSourceDateTime.Reset()
 	b.MetaSourceCorrectedDateTime.Reset()
 	b.MetaSourceTimeBasis.Reset()
@@ -253,7 +259,7 @@ func (b *beaconSyntheticPayloadAttestationProcessedBatch) Snapshot() []map[strin
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 44)
+		row := make(map[string]any, 45)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -310,6 +316,11 @@ func (b *beaconSyntheticPayloadAttestationProcessedBatch) Snapshot() []map[strin
 		row["meta_consensus_version_patch"] = b.MetaConsensusVersionPatch.Row(i)
 		row["meta_consensus_implementation"] = b.MetaConsensusImplementation.Row(i)
 		row["meta_labels"] = b.MetaLabels.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		if v := b.MetaSourceDateTime.Row(i); v.Set {
 			row["meta_source_date_time"] = v.Value.UnixNano()
 		} else {

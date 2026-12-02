@@ -60,6 +60,7 @@ type Libp2PGossipsubAggregateAndProofRow struct {
 	MessageSizeCompressed *uint32 `ch:"message_size_compressed" json:"message_size_compressed"`
 	MessageSizeUncompressed *uint32 `ch:"message_size_uncompressed" json:"message_size_uncompressed"`
 	MessageSizeSource *string `ch:"message_size_source" json:"message_size_source"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	MetaSourceDateTime *int64 `ch:"meta_source_date_time" json:"meta_source_date_time"`
 	MetaSourceDateTimeUnixNano *int64 `ch:"meta_source_date_time_unix_nano" json:"meta_source_date_time_unix_nano"`
 	MetaSourceCorrectedDateTime *int64 `ch:"meta_source_corrected_date_time" json:"meta_source_corrected_date_time"`
@@ -148,6 +149,9 @@ func (r *Libp2PGossipsubAggregateAndProofRow) ToProto() *Libp2PGossipsubAggregat
 	}
 	if r.MessageSizeSource != nil {
 		p.MessageSizeSource = wrapperspb.String(*r.MessageSizeSource)
+	}
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	if r.MetaSourceDateTime != nil {
 		p.MetaSourceDateTime = wrapperspb.Int64(*r.MetaSourceDateTime)

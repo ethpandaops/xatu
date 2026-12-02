@@ -107,7 +107,7 @@ func (s *Sentry) fetchValidatorBlock(ctx context.Context, slot phase0.Slot) (*v3
 		return nil, err
 	}
 
-	meta, err := s.createNewClientMeta(ctx)
+	meta, err := s.createNewClientMeta(ctx, 0)
 	if err != nil {
 		return nil, err
 	}

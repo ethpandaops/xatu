@@ -50,10 +50,12 @@ func TestSourceTimeAndMessageSizeColumns(t *testing.T) {
 	for table, tb := range messageSizeEvents(fields) {
 		t.Run(table, func(t *testing.T) {
 			tb.event.Event.DateTime = timestamppb.New(corrected)
+			tb.event.Meta.Client.ClockDriftMs = wrapperspb.Int64(-1)
 			tb.event.Event.SourceTime = timestamp.Source(raw, timestamp.Identity{Basis: xatu.SourceTime_SYSTEM_WALL, ClockID: sourceTimeTestClock, PrecisionNs: 1})
 			testfixture.AssertSnapshot(t, tb.batch, tb.event, 1, map[string]any{
 				colMessageSize: uint32(0), colMessageSizeCompressed: uint32(0), colMessageSizeUncompressed: uint32(84), colMessageSizeSource: "snappy_cache",
-				"meta_source_date_time": raw.UnixNano(), "meta_source_corrected_date_time": corrected.UnixNano(),
+				"meta_client_clock_drift": int64(-1),
+				"meta_source_date_time":   raw.UnixNano(), "meta_source_corrected_date_time": corrected.UnixNano(),
 				"meta_source_time_basis": "system_wall", "meta_source_clock_id": sourceTimeTestClock, "meta_source_time_precision_ns": uint64(1),
 			})
 		})

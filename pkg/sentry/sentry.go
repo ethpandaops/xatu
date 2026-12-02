@@ -28,6 +28,7 @@ import (
 	"github.com/go-co-op/gocron/v2"
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 	"gopkg.in/yaml.v3"
 
 	"github.com/ethpandaops/xatu/pkg/networks"
@@ -276,9 +277,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnSingleAttestation(ctx, func(ctx context.Context, ev *electra.SingleAttestation) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -307,9 +309,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnAttestation(ctx, func(ctx context.Context, ev *spec.VersionedAttestation) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -338,9 +341,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnBlock(ctx, func(ctx context.Context, block *eth2v1.BlockEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -376,7 +380,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 				if err != nil {
 					s.log.WithError(err).WithContext(ctx).Error("Failed to fetch block")
 				} else {
-					beaconBlockMeta, err := s.createNewClientMeta(ctx)
+					beaconBlockMeta, err := s.createNewClientMeta(ctx, drift)
 					if err != nil {
 						s.log.WithError(err).WithContext(ctx).Error("Failed to create client meta")
 
@@ -419,9 +423,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnBlockGossip(ctx, func(ctx context.Context, block *eth2v1.BlockGossipEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -447,9 +452,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnChainReOrg(ctx, func(ctx context.Context, chainReorg *eth2v1.ChainReorgEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -475,9 +481,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnHead(ctx, func(ctx context.Context, head *eth2v1.HeadEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -512,9 +519,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnHeadV2(ctx, func(ctx context.Context, head *eth2v1.HeadEventV2) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -549,9 +557,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnVoluntaryExit(ctx, func(ctx context.Context, voluntaryExit *phase0.SignedVoluntaryExit) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -577,9 +586,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnContributionAndProof(ctx, func(ctx context.Context, contributionAndProof *altair.SignedContributionAndProof) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -605,9 +615,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnFinalizedCheckpoint(ctx, func(ctx context.Context, finalizedCheckpoint *eth2v1.FinalizedCheckpointEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -633,9 +644,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnBlobSidecar(ctx, func(ctx context.Context, blobSidecar *eth2v1.BlobSidecarEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -661,9 +673,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnDataColumnSidecar(ctx, func(ctx context.Context, dataColumnSidecar *eth2v1.DataColumnSidecarEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -692,9 +705,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 		// events on these topics so the handlers are no-ops.
 		s.beacon.Node().OnExecutionPayload(ctx, func(ctx context.Context, ev *eth2v1.ExecutionPayloadEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -720,9 +734,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnExecutionPayloadGossip(ctx, func(ctx context.Context, ev *eth2v1.ExecutionPayloadEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -748,9 +763,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnExecutionPayloadAvailable(ctx, func(ctx context.Context, ev *eth2v1.ExecutionPayloadAvailableEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -776,9 +792,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnExecutionPayloadBid(ctx, func(ctx context.Context, bid *gloas.SignedExecutionPayloadBid) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -804,9 +821,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnPayloadAttestationMessage(ctx, func(ctx context.Context, msg *gloas.PayloadAttestationMessage) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -832,9 +850,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnProposerPreferences(ctx, func(ctx context.Context, prefs *gloas.SignedProposerPreferences) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -860,9 +879,10 @@ func (s *Sentry) Start(ctx context.Context) error {
 
 		s.beacon.Node().OnFastConfirmation(ctx, func(ctx context.Context, ev *eth2v1.FastConfirmationEvent) error {
 			raw := time.Now()
-			now := raw.Add(s.currentClockDrift())
+			drift := s.currentClockDrift()
+			now := raw.Add(drift)
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, drift)
 			if err != nil {
 				return err
 			}
@@ -1074,7 +1094,7 @@ func (s *Sentry) ServePProf(ctx context.Context) error {
 	return nil
 }
 
-func (s *Sentry) createNewClientMeta(ctx context.Context) (*xatu.ClientMeta, error) {
+func (s *Sentry) createNewClientMeta(ctx context.Context, clockDrift time.Duration) (*xatu.ClientMeta, error) {
 	var networkMeta *xatu.ClientMeta_Ethereum_Network
 
 	network := s.beacon.Metadata().Network
@@ -1112,6 +1132,7 @@ func (s *Sentry) createNewClientMeta(ctx context.Context) (*xatu.ClientMeta, err
 		ModuleName:     xatu.ModuleName_SENTRY,
 		Os:             runtime.GOOS,
 		ClockDrift:     uint64(s.currentClockDrift().Milliseconds()), //nolint:gosec // Preserve legacy unsigned metadata; paired timestamps retain the exact signed adjustment.
+		ClockDriftMs:   wrapperspb.Int64(clockDrift.Milliseconds()),
 		Ethereum: &xatu.ClientMeta_Ethereum{
 			Network:   networkMeta,
 			Execution: &xatu.ClientMeta_Ethereum_Execution{},
@@ -1157,7 +1178,7 @@ func (s *Sentry) syncClockDrift(_ context.Context) error {
 		return err
 	}
 
-	s.clockDrift.Store(int64(response.ClockOffset))
+	s.clockDrift.Store(int64(response.ClockOffset.Round(time.Millisecond)))
 
 	s.log.WithField("drift", s.currentClockDrift()).Debug("Updated clock drift")
 

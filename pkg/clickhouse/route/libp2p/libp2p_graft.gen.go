@@ -35,6 +35,7 @@ type libp2pGraftBatch struct {
 	MetaClientGeoAutonomousSystemNumber       *proto.ColNullable[uint32]
 	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
 	MetaNetworkName                           proto.ColStr
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	MetaSourceDateTime                        *proto.ColNullable[time.Time]
 	MetaSourceCorrectedDateTime               *proto.ColNullable[time.Time]
 	MetaSourceTimeBasis                       *proto.ColNullable[string]
@@ -54,6 +55,7 @@ func newlibp2pGraftBatch() *libp2pGraftBatch {
 		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 		MetaSourceDateTime:                        new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		MetaSourceCorrectedDateTime:               new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		MetaSourceTimeBasis:                       new(proto.ColStr).Nullable(),
@@ -93,6 +95,7 @@ func (b *libp2pGraftBatch) appendMetadata(event *xatu.DecoratedEvent) {
 		b.MetaClientGeoAutonomousSystemNumber.Append(proto.Nullable[uint32]{})
 		b.MetaClientGeoAutonomousSystemOrganization.Append(proto.Nullable[string]{})
 		b.MetaNetworkName.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -110,6 +113,7 @@ func (b *libp2pGraftBatch) appendMetadata(event *xatu.DecoratedEvent) {
 	b.MetaClientGeoAutonomousSystemNumber.Append(proto.NewNullable[uint32](event.GetMeta().GetServer().GetClient().GetGeo().GetAutonomousSystemNumber()))
 	b.MetaClientGeoAutonomousSystemOrganization.Append(proto.NewNullable[string](event.GetMeta().GetServer().GetClient().GetGeo().GetAutonomousSystemOrganization()))
 	b.MetaNetworkName.Append(event.GetMeta().GetClient().GetEthereum().GetNetwork().GetName())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *libp2pGraftBatch) Input() proto.Input {
@@ -135,6 +139,7 @@ func (b *libp2pGraftBatch) Input() proto.Input {
 		{Name: "meta_client_geo_autonomous_system_number", Data: b.MetaClientGeoAutonomousSystemNumber},
 		{Name: "meta_client_geo_autonomous_system_organization", Data: b.MetaClientGeoAutonomousSystemOrganization},
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 		{Name: "meta_source_date_time", Data: b.MetaSourceDateTime},
 		{Name: "meta_source_corrected_date_time", Data: b.MetaSourceCorrectedDateTime},
 		{Name: "meta_source_time_basis", Data: b.MetaSourceTimeBasis},
@@ -168,6 +173,7 @@ func (b *libp2pGraftBatch) Reset() {
 	b.MetaClientGeoAutonomousSystemNumber.Reset()
 	b.MetaClientGeoAutonomousSystemOrganization.Reset()
 	b.MetaNetworkName.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.MetaSourceDateTime.Reset()
 	b.MetaSourceCorrectedDateTime.Reset()
 	b.MetaSourceTimeBasis.Reset()
@@ -184,7 +190,7 @@ func (b *libp2pGraftBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 29)
+		row := make(map[string]any, 30)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["topic_layer"] = b.TopicLayer.Row(i)
@@ -226,6 +232,11 @@ func (b *libp2pGraftBatch) Snapshot() []map[string]any {
 			row["meta_client_geo_autonomous_system_organization"] = nil
 		}
 		row["meta_network_name"] = b.MetaNetworkName.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		if v := b.MetaSourceDateTime.Row(i); v.Set {
 			row["meta_source_date_time"] = v.Value.UnixNano()
 		} else {

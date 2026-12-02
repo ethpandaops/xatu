@@ -46,6 +46,7 @@ type BeaconApiEthV1EventsBlockRow struct {
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	BuilderIndex *uint64 `ch:"builder_index" json:"builder_index"`
 	BlockHash *string `ch:"block_hash" json:"block_hash"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	MetaSourceDateTime *int64 `ch:"meta_source_date_time" json:"meta_source_date_time"`
 	MetaSourceDateTimeUnixNano *int64 `ch:"meta_source_date_time_unix_nano" json:"meta_source_date_time_unix_nano"`
 	MetaSourceCorrectedDateTime *int64 `ch:"meta_source_corrected_date_time" json:"meta_source_corrected_date_time"`
@@ -112,6 +113,9 @@ func (r *BeaconApiEthV1EventsBlockRow) ToProto() *BeaconApiEthV1EventsBlock {
 	}
 	if r.BlockHash != nil {
 		p.BlockHash = wrapperspb.String(*r.BlockHash)
+	}
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	if r.MetaSourceDateTime != nil {
 		p.MetaSourceDateTime = wrapperspb.Int64(*r.MetaSourceDateTime)

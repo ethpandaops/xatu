@@ -41,6 +41,7 @@ type libp2pRpcMetaSubscriptionBatch struct {
 	MetaNetworkName                           proto.ColStr
 	RequestsPartial                           *proto.ColNullable[bool]
 	SupportsSendingPartial                    *proto.ColNullable[bool]
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	MetaSourceDateTime                        *proto.ColNullable[time.Time]
 	MetaSourceCorrectedDateTime               *proto.ColNullable[time.Time]
 	MetaSourceTimeBasis                       *proto.ColNullable[string]
@@ -62,6 +63,7 @@ func newlibp2pRpcMetaSubscriptionBatch() *libp2pRpcMetaSubscriptionBatch {
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		RequestsPartial:                           new(proto.ColBool).Nullable(),
 		SupportsSendingPartial:                    new(proto.ColBool).Nullable(),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 		MetaSourceDateTime:                        new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		MetaSourceCorrectedDateTime:               new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		MetaSourceTimeBasis:                       new(proto.ColStr).Nullable(),
@@ -101,6 +103,7 @@ func (b *libp2pRpcMetaSubscriptionBatch) appendMetadata(event *xatu.DecoratedEve
 		b.MetaClientGeoAutonomousSystemNumber.Append(proto.Nullable[uint32]{})
 		b.MetaClientGeoAutonomousSystemOrganization.Append(proto.Nullable[string]{})
 		b.MetaNetworkName.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -118,6 +121,7 @@ func (b *libp2pRpcMetaSubscriptionBatch) appendMetadata(event *xatu.DecoratedEve
 	b.MetaClientGeoAutonomousSystemNumber.Append(proto.NewNullable[uint32](event.GetMeta().GetServer().GetClient().GetGeo().GetAutonomousSystemNumber()))
 	b.MetaClientGeoAutonomousSystemOrganization.Append(proto.NewNullable[string](event.GetMeta().GetServer().GetClient().GetGeo().GetAutonomousSystemOrganization()))
 	b.MetaNetworkName.Append(event.GetMeta().GetClient().GetEthereum().GetNetwork().GetName())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *libp2pRpcMetaSubscriptionBatch) Input() proto.Input {
@@ -149,6 +153,7 @@ func (b *libp2pRpcMetaSubscriptionBatch) Input() proto.Input {
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
 		{Name: "requests_partial", Data: b.RequestsPartial},
 		{Name: "supports_sending_partial", Data: b.SupportsSendingPartial},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 		{Name: "meta_source_date_time", Data: b.MetaSourceDateTime},
 		{Name: "meta_source_corrected_date_time", Data: b.MetaSourceCorrectedDateTime},
 		{Name: "meta_source_time_basis", Data: b.MetaSourceTimeBasis},
@@ -188,6 +193,7 @@ func (b *libp2pRpcMetaSubscriptionBatch) Reset() {
 	b.MetaNetworkName.Reset()
 	b.RequestsPartial.Reset()
 	b.SupportsSendingPartial.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.MetaSourceDateTime.Reset()
 	b.MetaSourceCorrectedDateTime.Reset()
 	b.MetaSourceTimeBasis.Reset()
@@ -204,7 +210,7 @@ func (b *libp2pRpcMetaSubscriptionBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 35)
+		row := make(map[string]any, 36)
 		row["unique_key"] = b.UniqueKey.Row(i)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
@@ -259,6 +265,11 @@ func (b *libp2pRpcMetaSubscriptionBatch) Snapshot() []map[string]any {
 			row["supports_sending_partial"] = v.Value
 		} else {
 			row["supports_sending_partial"] = nil
+		}
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
 		}
 		if v := b.MetaSourceDateTime.Row(i); v.Set {
 			row["meta_source_date_time"] = v.Value.UnixNano()

@@ -87,6 +87,7 @@ type OtelPqDutyCompletedRow struct {
 	MetaConsensusVersionMinor string `ch:"meta_consensus_version_minor" json:"meta_consensus_version_minor"`
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -199,5 +200,8 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 	p.MetaConsensusVersionMinor = r.MetaConsensusVersionMinor
 	p.MetaConsensusVersionPatch = r.MetaConsensusVersionPatch
 	p.MetaConsensusImplementation = r.MetaConsensusImplementation
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
 	return p
 }

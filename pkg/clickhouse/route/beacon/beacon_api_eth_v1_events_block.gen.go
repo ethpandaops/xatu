@@ -43,6 +43,7 @@ type beaconApiEthV1EventsBlockBatch struct {
 	MetaConsensusImplementation               proto.ColStr
 	BuilderIndex                              *proto.ColNullable[uint64]
 	BlockHash                                 *proto.ColNullable[[]byte]
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	rows                                      int
 }
 
@@ -55,8 +56,9 @@ func newbeaconApiEthV1EventsBlockBatch() *beaconApiEthV1EventsBlockBatch {
 		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
-		BuilderIndex: new(proto.ColUInt64).Nullable(),
-		BlockHash:    route.NewNullableFixedStr(66),
+		BuilderIndex:         new(proto.ColUInt64).Nullable(),
+		BlockHash:            route.NewNullableFixedStr(66),
+		MetaClientClockDrift: new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -85,6 +87,7 @@ func (b *beaconApiEthV1EventsBlockBatch) appendMetadata(event *xatu.DecoratedEve
 		b.MetaConsensusVersionMinor.Append("")
 		b.MetaConsensusVersionPatch.Append("")
 		b.MetaConsensusImplementation.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -108,6 +111,7 @@ func (b *beaconApiEthV1EventsBlockBatch) appendMetadata(event *xatu.DecoratedEve
 	b.MetaConsensusVersionMinor.Append(cvMinor)
 	b.MetaConsensusVersionPatch.Append(cvPatch)
 	b.MetaConsensusImplementation.Append(event.GetMeta().GetClient().GetEthereum().GetConsensus().GetImplementation())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *beaconApiEthV1EventsBlockBatch) Input() proto.Input {
@@ -142,6 +146,7 @@ func (b *beaconApiEthV1EventsBlockBatch) Input() proto.Input {
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "builder_index", Data: b.BuilderIndex},
 		{Name: "block_hash", Data: b.BlockHash},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
 
@@ -176,6 +181,7 @@ func (b *beaconApiEthV1EventsBlockBatch) Reset() {
 	b.MetaConsensusImplementation.Reset()
 	b.BuilderIndex.Reset()
 	b.BlockHash.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
 
@@ -184,7 +190,7 @@ func (b *beaconApiEthV1EventsBlockBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 30)
+		row := make(map[string]any, 31)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -242,6 +248,11 @@ func (b *beaconApiEthV1EventsBlockBatch) Snapshot() []map[string]any {
 			row["block_hash"] = string(v.Value)
 		} else {
 			row["block_hash"] = nil
+		}
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
 		}
 		out[i] = row
 	}

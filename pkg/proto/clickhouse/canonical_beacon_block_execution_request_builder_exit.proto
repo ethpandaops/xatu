@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains an EIP-8282 execution request builder exit from a beacon block.
 
+// Contains an EIP-8282 execution request builder exit from a beacon block.
 message CanonicalBeaconBlockExecutionRequestBuilderExit {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -72,14 +72,14 @@ message ListCanonicalBeaconBlockExecutionRequestBuilderExitRequest {
   // The maximum number of canonical_beacon_block_execution_request_builder_exit to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 14;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListCanonicalBeaconBlockExecutionRequestBuilderExit` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 15;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 16;
+  string order_by = 300003;
 }
 
 // Response for listing canonical_beacon_block_execution_request_builder_exit records
@@ -104,7 +104,7 @@ message GetCanonicalBeaconBlockExecutionRequestBuilderExitResponse {
 
 // Query canonical_beacon_block_execution_request_builder_exit data
 service CanonicalBeaconBlockExecutionRequestBuilderExitService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains an EIP-8282 execution request builder exit from a beacon block.
   rpc List(ListCanonicalBeaconBlockExecutionRequestBuilderExitRequest) returns (ListCanonicalBeaconBlockExecutionRequestBuilderExitResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockExecutionRequestBuilderExitRequest) returns (GetCanonicalBeaconBlockExecutionRequestBuilderExitResponse);

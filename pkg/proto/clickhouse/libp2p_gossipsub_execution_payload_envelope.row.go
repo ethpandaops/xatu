@@ -53,6 +53,7 @@ type Libp2PGossipsubExecutionPayloadEnvelopeRow struct {
 	MetaClientGeoAutonomousSystemOrganization *string `ch:"meta_client_geo_autonomous_system_organization" json:"meta_client_geo_autonomous_system_organization"`
 	MetaNetworkId int32 `ch:"meta_network_id" json:"meta_network_id"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -117,5 +118,8 @@ func (r *Libp2PGossipsubExecutionPayloadEnvelopeRow) ToProto() *Libp2PGossipsubE
 	}
 	p.MetaNetworkId = r.MetaNetworkId
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
 	return p
 }

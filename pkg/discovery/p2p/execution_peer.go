@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync/atomic"
 
+	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethpandaops/ethcore/pkg/execution/mimicry"
 
 	"github.com/ethpandaops/xatu/pkg/internal/rpcbootstrap"
@@ -28,7 +29,12 @@ type ExecutionPeer struct {
 }
 
 func NewExecutionPeer(ctx context.Context, log observability.ContextualLogger, nodeRecord, bootstrapRPCURL string, handlerFunc func(ctx context.Context, status *xatu.ExecutionNodeStatus)) (*ExecutionPeer, error) {
-	opts := []mimicry.Option{}
+	privateKey, err := crypto.GenerateKey()
+	if err != nil {
+		return nil, fmt.Errorf("generate execution peer key: %w", err)
+	}
+
+	opts := []mimicry.Option{mimicry.WithPrivateKey(privateKey)}
 
 	if bootstrapRPCURL != "" {
 		bootstrap, berr := rpcbootstrap.New(ctx, log, bootstrapRPCURL)

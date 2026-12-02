@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is a transaction that left a sentry execution client transaction pool without being included in a block, found by diffing successive txpool_content snapshots. Included transactions are not recorded.
 
+// Each row is a transaction that left a sentry execution client transaction pool without being included in a block, found by diffing successive txpool_content snapshots. Included transactions are not recorded.
 message MempoolTransactionRemoved {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -75,6 +75,8 @@ message MempoolTransactionRemoved {
   google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 42;
   // Ethereum network name
   string meta_network_name = 43;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 44;
 }
 
 // Request for listing mempool_transaction_removed records
@@ -149,18 +151,20 @@ message ListMempoolTransactionRemovedRequest {
   NullableUInt32Filter meta_client_geo_autonomous_system_number = 32;
   // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
   NullableStringFilter meta_client_geo_autonomous_system_organization = 33;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 34;
 
   // The maximum number of mempool_transaction_removed to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 34;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListMempoolTransactionRemoved` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 35;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 36;
+  string order_by = 300003;
 }
 
 // Response for listing mempool_transaction_removed records
@@ -185,7 +189,7 @@ message GetMempoolTransactionRemovedResponse {
 
 // Query mempool_transaction_removed data
 service MempoolTransactionRemovedService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is a transaction that left a sentry execution client transaction pool without being included in a block, found by diffing successive txpool_content snapshots. Included transactions are not recorded.
   rpc List(ListMempoolTransactionRemovedRequest) returns (ListMempoolTransactionRemovedResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetMempoolTransactionRemovedRequest) returns (GetMempoolTransactionRemovedResponse);

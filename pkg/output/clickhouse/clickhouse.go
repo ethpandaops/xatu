@@ -2,8 +2,8 @@
 // directly to ClickHouse using the shared writer + router stack from
 // pkg/clickhouse.
 //
-// Unlike the other sinks (xatu, kafka, http, stdout), this sink does NOT
-// use processor.BatchItemProcessor. Each call to HandleNewDecoratedEvents
+// With the default sync shipping method this sink does NOT use
+// processor.BatchItemProcessor. Each call to HandleNewDecoratedEvents
 // flushes the entire input slice as one columnar INSERT per affected
 // table. For most derivers one callback delivers one iterator step: one
 // epoch on the head, and up to iterator.backfill.epochsPerBatch epochs
@@ -14,8 +14,10 @@
 // checkpoint after every call has returned nil — so checkpoint progress is
 // gated on CH ack, not on a queued-for-batching ack.
 //
-// As a consequence, the output.Config.ShippingMethod field is ignored
-// for this sink type. A non-Sync setting logs a warning at construction.
+// With shippingMethod async, events are queued and flushed in batches by a
+// processor.BatchItemProcessor instead, for producers that hand over one
+// event at a time (sentry, mimicry, relay monitor, discovery). A call then
+// returns once its events are queued, not once ClickHouse has them.
 package clickhouse
 
 import (
@@ -76,10 +78,11 @@ type Sink struct {
 	router           *chrouter.Engine
 	filter           xatu.EventFilter
 	restrictPrefixes []string
+	proc             *processor.BatchItemProcessor[xatu.DecoratedEvent]
 }
 
-// New constructs a clickhouse sink. shippingMethod is accepted for
-// interface uniformity but ignored — see the package-level godoc.
+// New constructs a clickhouse sink. See the package-level godoc for how
+// shippingMethod changes when events are written.
 func New(
 	name string,
 	config *Config,
@@ -97,11 +100,6 @@ func New(
 	sLog := log.
 		WithField("output_name", name).
 		WithField("output_type", SinkType)
-
-	if shippingMethod != "" && shippingMethod != processor.ShippingMethodSync {
-		sLog.WithField("shipping_method", shippingMethod).
-			Warn("clickhouse sink ignores shippingMethod — flushes are inline per call to preserve per-batch atomicity")
-	}
 
 	metrics := telemetry.NewMetrics("xatu", config.MetricsSubsystem)
 
@@ -138,14 +136,28 @@ func New(
 		return nil, err
 	}
 
-	return &Sink{
+	sink := &Sink{
 		name:             name,
 		log:              sLog,
 		writer:           writer,
 		router:           router,
 		filter:           filter,
 		restrictPrefixes: append([]string(nil), config.RestrictToTablePrefixes...),
-	}, nil
+	}
+
+	if shippingMethod == processor.ShippingMethodAsync {
+		sink.proc, err = processor.NewBatchItemProcessor[xatu.DecoratedEvent](
+			batchExporter{sink: sink},
+			xatu.ImplementationLower()+"_output_"+SinkType+"_"+name,
+			sLog,
+			processor.WithShippingMethod(processor.ShippingMethodAsync),
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return sink, nil
 }
 
 // Name returns the sink instance's user-supplied name.
@@ -160,11 +172,25 @@ func (s *Sink) Type() string {
 
 // Start dials the underlying ClickHouse pool and validates table presence.
 func (s *Sink) Start(ctx context.Context) error {
-	return s.writer.Start(ctx)
+	if err := s.writer.Start(ctx); err != nil {
+		return err
+	}
+
+	if s.proc != nil {
+		s.proc.Start(ctx)
+	}
+
+	return nil
 }
 
-// Stop closes the ClickHouse pool.
+// Stop flushes queued events and closes the ClickHouse pool.
 func (s *Sink) Stop(ctx context.Context) error {
+	if s.proc != nil {
+		if err := s.proc.Shutdown(ctx); err != nil {
+			s.log.WithError(err).WithContext(ctx).Warn("Failed to flush queued events")
+		}
+	}
+
 	return s.writer.Stop(ctx)
 }
 
@@ -176,12 +202,32 @@ func (s *Sink) HandleNewDecoratedEvent(ctx context.Context, event *xatu.Decorate
 // HandleNewDecoratedEvents routes the entire input slice and flushes one
 // columnar INSERT per affected table. Returns the first table-flush error
 // encountered (joined) so the caller's checkpoint does not advance on
-// partial failure.
+// partial failure. With shippingMethod async it queues the events instead.
 func (s *Sink) HandleNewDecoratedEvents(ctx context.Context, events []*xatu.DecoratedEvent) error {
 	if len(events) == 0 {
 		return nil
 	}
 
+	if s.proc != nil {
+		return s.proc.Write(ctx, events)
+	}
+
+	return s.flush(ctx, events)
+}
+
+type batchExporter struct {
+	sink *Sink
+}
+
+func (e batchExporter) ExportItems(ctx context.Context, items []*xatu.DecoratedEvent) error {
+	return e.sink.flush(ctx, items)
+}
+
+func (e batchExporter) Shutdown(context.Context) error {
+	return nil
+}
+
+func (s *Sink) flush(ctx context.Context, events []*xatu.DecoratedEvent) error {
 	ctx, span := observability.Tracer().Start(ctx, "ClickHouseSink.HandleNewDecoratedEvents",
 		trace.WithSpanKind(trace.SpanKindProducer),
 		trace.WithAttributes(attribute.Int("num_events", len(events))),

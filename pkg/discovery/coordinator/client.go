@@ -28,7 +28,19 @@ type Client struct {
 	pb   xatu.CoordinatorClient
 }
 
-func New(config *Config, log observability.ContextualLogger) (*Client, error) {
+// Coordinator keeps discovered node records and chooses which to dial.
+type Coordinator interface {
+	Start(ctx context.Context) error
+	Stop(ctx context.Context) error
+	HandleNewNodeRecord(ctx context.Context, record *string) error
+	ListStaleExecutionNodeRecords(ctx context.Context) ([]string, error)
+	ListStaleConsensusNodeRecords(ctx context.Context) ([]string, error)
+	HandleExecutionNodeRecordStatus(ctx context.Context, status *xatu.ExecutionNodeStatus) error
+	HandleConsensusNodeRecordStatus(ctx context.Context, status *xatu.ConsensusNodeStatus) error
+}
+
+// New returns the coordinator selected by config.Type.
+func New(ctx context.Context, config *Config, log observability.ContextualLogger) (Coordinator, error) {
 	if config == nil {
 		return nil, errors.New("config is required")
 	}
@@ -37,6 +49,14 @@ func New(config *Config, log observability.ContextualLogger) (*Client, error) {
 		return nil, err
 	}
 
+	if config.Type == TypeClickHouse {
+		return newClickHouseStore(ctx, config)
+	}
+
+	return newClient(config, log)
+}
+
+func newClient(config *Config, log observability.ContextualLogger) (*Client, error) {
 	opts := []grpc.DialOption{
 		observability.GRPCClientOption(),
 	}

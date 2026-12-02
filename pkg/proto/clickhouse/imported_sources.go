@@ -173,8 +173,7 @@ func BuildGetImportedSourcesQuery(req *GetImportedSourcesRequest, options ...Que
 
 	// Build query with primary key condition
 	qb := NewQueryBuilder()
-	qb.AddCondition("create_date_time", "=", req.CreateDateTime)
-
+	qb.AddCondition("create_date_time", "=", DateTime64Value{uint64(req.CreateDateTime)})
 	// Build ORDER BY clause
 	orderByClause := " ORDER BY create_date_time, source"
 

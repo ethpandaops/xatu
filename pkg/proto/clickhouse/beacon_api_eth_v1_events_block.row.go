@@ -46,6 +46,7 @@ type BeaconApiEthV1EventsBlockRow struct {
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	BuilderIndex *uint64 `ch:"builder_index" json:"builder_index"`
 	BlockHash *string `ch:"block_hash" json:"block_hash"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -102,6 +103,9 @@ func (r *BeaconApiEthV1EventsBlockRow) ToProto() *BeaconApiEthV1EventsBlock {
 	}
 	if r.BlockHash != nil {
 		p.BlockHash = wrapperspb.String(*r.BlockHash)
+	}
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	return p
 }

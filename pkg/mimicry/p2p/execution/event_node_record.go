@@ -23,6 +23,8 @@ func (p *Peer) createNodeRecordEvent(ctx context.Context, status *xatu.Execution
 		return nil, err
 	}
 
+	meta.ClockDriftMs = wrapperspb.Int64(0)
+
 	now := time.Now()
 
 	capabilities := make([]string, 0, len(status.GetCapabilities()))

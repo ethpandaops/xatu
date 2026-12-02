@@ -235,6 +235,10 @@ func (r *RelayMonitor) Start(ctx context.Context) error {
 }
 
 func (r *RelayMonitor) ServeMetrics(ctx context.Context) error {
+	if r.Config.MetricsAddr == "" {
+		return nil
+	}
+
 	go func() {
 		sm := http.NewServeMux()
 		sm.Handle("/metrics", promhttp.Handler())

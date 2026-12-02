@@ -15,6 +15,12 @@ import (
 
 const schemeClickHouseSecure = "clickhouses"
 
+// ClientOptions returns ch-go options for dsn, parsed the same way as the
+// writer's DSN.
+func ClientOptions(dsn string) (ch.Options, error) {
+	return parseChGoOptions(dsn, 5*time.Second, 30*time.Second, nil)
+}
+
 func parseChGoOptions(
 	dsn string,
 	dialTimeout, readTimeout time.Duration,

@@ -10246,6 +10246,7 @@ dependencies = [
  "axum",
  "bls",
  "clap",
+ "clickhouse",
  "eth2",
  "ethereum_ssz",
  "futures",

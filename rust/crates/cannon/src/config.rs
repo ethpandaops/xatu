@@ -191,12 +191,59 @@ impl CryoConfig {
     }
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub(crate) const COORDINATOR_TYPE_GRPC: &str = "grpc";
+pub(crate) const COORDINATOR_TYPE_CLICKHOUSE: &str = "clickhouse";
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CoordinatorConfig {
+    /// Where cannon locations are kept: `grpc` (a xatu server coordinator) or
+    /// `clickhouse` (a `cannon_location` table in `ClickHouse`).
+    #[serde(rename = "type")]
+    pub r#type: String,
     pub address: String,
     pub headers: HashMap<String, String>,
     pub tls: bool,
+    pub clickhouse: CoordinatorClickHouseConfig,
+}
+
+impl Default for CoordinatorConfig {
+    fn default() -> Self {
+        Self {
+            r#type: COORDINATOR_TYPE_GRPC.into(),
+            address: String::new(),
+            headers: HashMap::new(),
+            tls: false,
+            clickhouse: CoordinatorClickHouseConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CoordinatorClickHouseConfig {
+    /// DSN of the database that holds the `cannon_location` table, such as
+    /// `clickhouse://default:password@localhost:9000/mainnet`.
+    pub dsn: String,
+}
+
+impl CoordinatorConfig {
+    fn validate(&self) -> Result<()> {
+        match self.r#type.as_str() {
+            COORDINATOR_TYPE_GRPC | "" => {
+                if self.address.is_empty() {
+                    bail!("address is required");
+                }
+            }
+            COORDINATOR_TYPE_CLICKHOUSE => {
+                if self.clickhouse.dsn.is_empty() {
+                    bail!("clickhouse.dsn is required");
+                }
+            }
+            other => bail!("unknown coordinator type {other:?}"),
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -642,9 +689,9 @@ impl Config {
                 );
             }
         }
-        if self.coordinator.address.is_empty() {
-            bail!("invalid coordinator config: address is required");
-        }
+        self.coordinator
+            .validate()
+            .map_err(|e| anyhow!("invalid coordinator config: {e}"))?;
         self.tracing
             .validate()
             .map_err(|e| anyhow!("invalid tracing config: {e}"))?;

@@ -14,3 +14,5 @@ Build the Go dumpers first:
 A Rust crate supports the config check by exposing `parity_config(path) -> Result<(serde_json::Value, Vec<String>)>` (effective config with `Serialize`, plus `xatu_common::parity::ignored_keys`) and an `examples/parity_config.rs` that prints it with `xatu_common::parity::print`.
 
 `migrate.sh <go-binary> <rust-binary>` runs `xatu migrate clickhouse` from each implementation into its own fresh database on the docker-compose ClickHouse cluster, then compares every table's `SHOW CREATE TABLE` (database name normalised), the `schema_migrations_xatu` history, and a rerun of each binary on the other's database, which must apply nothing.
+
+`cannon-coordinator.sh <go-binary> <rust-binary>` runs each implementation's cannon with `coordinator.type: clickhouse` against the cannon scenario's synthetic beacon node, each from an empty database, then compares the events delivered, the `cannon_location` table and every decoded location, and runs each implementation on the other's database, which must deliver nothing and leave the positions unchanged.

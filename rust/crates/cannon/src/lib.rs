@@ -135,7 +135,9 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         &config.ethereum.beacon,
         &config.ethereum.override_network_name,
     )?;
-    let coordinator = Coordinator::new(&config.coordinator).context("invalid coordinator config")?;
+    let coordinator = Coordinator::new(&config.coordinator)
+        .await
+        .context("invalid coordinator config")?;
     serve_metrics(&config.metrics_addr);
 
     let id = Uuid::new_v4();

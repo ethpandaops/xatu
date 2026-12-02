@@ -14,7 +14,12 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
-const legacyMessageSize = 777
+const (
+	legacyMessageSize  = 777
+	sizeBlock          = "block"
+	sizeEnvelope       = "envelope"
+	sizeAggregateTopic = "/eth2/9ab4e0f1/beacon_aggregate_and_proof/ssz_snappy"
+)
 
 type sizeFields interface {
 	GetMessageSize() *wrapperspb.UInt32Value
@@ -92,14 +97,14 @@ func TestGossipMessageSizes(t *testing.T) {
 	require.NoError(t, err)
 
 	for name, base := range sizeCases() {
-		for _, kind := range []string{"block", "phase0", "electra", "gloas", "pq", "envelope"} {
+		for _, kind := range []string{sizeBlock, "phase0", "electra", "gloas", "pq", sizeEnvelope} {
 			t.Run(name+"/"+kind, func(t *testing.T) {
 				mimicry, sink := newPartialTestMimicry(t, EventConfig{GossipSubBeaconBlockEnabled: true, GossipSubAggregateAndProofEnabled: true, GossipSubExecutionPayloadEnvelopeEnabled: true})
 				mimicry.processor.metaProvider = staticMetaProvider{}
 				captured := expectSingleEvent(sink)
 				meta := base
 				meta.PeerID, meta.MsgID = peerID.String(), "sizes"
-				meta.Topic = "/eth2/9ab4e0f1/beacon_aggregate_and_proof/ssz_snappy"
+				meta.Topic = sizeAggregateTopic
 				data := pqTestAttestationData(301)
 				bits, committees := bitfield.NewBitlist(2), bitfield.NewBitvector64()
 				committees.SetBitAt(1, true)
@@ -107,7 +112,7 @@ func TestGossipMessageSizes(t *testing.T) {
 				var payload any
 
 				switch kind {
-				case "block":
+				case sizeBlock:
 					meta.Topic = "/eth2/9ab4e0f1/beacon_block/ssz_snappy"
 					payload = NewPQBlockPayload([32]byte{1}, 301, 1, &meta)
 				case "phase0":
@@ -118,7 +123,7 @@ func TestGossipMessageSizes(t *testing.T) {
 					payload = NewSignedAggregateAttestationAndProofGloasPayload(&ethtypes.SignedAggregateAttestationAndProofGloas{Message: &ethtypes.AggregateAttestationAndProofGloas{Aggregate: &ethtypes.AttestationGloas{Data: data, AggregationBits: bits, CommitteeBits: committees}}}, &meta)
 				case "pq":
 					payload = NewSignedAggregateAttestationAndProofPQPayload(1, bits, committees, data, &meta)
-				case "envelope":
+				case sizeEnvelope:
 					meta.Topic = "/eth2/9ab4e0f1/execution_payload/ssz_snappy"
 					payload = NewExecutionPayloadEnvelopePayload(&ethtypes.SignedExecutionPayloadEnvelope{Message: &ethtypes.ExecutionPayloadEnvelope{BuilderIndex: 1, BeaconBlockRoot: make([]byte, 32), Payload: &enginev1.ExecutionPayloadGloas{SlotNumber: 301, BlockHash: make([]byte, 32), StateRoot: make([]byte, 32)}}}, &meta)
 				}
@@ -128,9 +133,9 @@ func TestGossipMessageSizes(t *testing.T) {
 				client := captured.GetMeta().GetClient()
 
 				switch kind {
-				case "block":
+				case sizeBlock:
 					assertSizeFields(t, meta, client.GetLibp2PTraceGossipsubBeaconBlock())
-				case "envelope":
+				case sizeEnvelope:
 					assertSizeFields(t, meta, client.GetLibp2PTraceGossipsubExecutionPayloadEnvelope())
 				default:
 					assertSizeFields(t, meta, client.GetLibp2PTraceGossipsubAggregateAndProof())

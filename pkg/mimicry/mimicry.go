@@ -153,6 +153,10 @@ func (m *Mimicry) Start(ctx context.Context) error {
 }
 
 func (m *Mimicry) ServeMetrics(ctx context.Context) error {
+	if m.Config.MetricsAddr == "" {
+		return nil
+	}
+
 	go func() {
 		sm := http.NewServeMux()
 		sm.Handle("/metrics", promhttp.Handler())

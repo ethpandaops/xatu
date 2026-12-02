@@ -12,13 +12,18 @@ import (
 	"github.com/creasty/defaults"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/sirupsen/logrus"
-	"golang.org/x/sync/errgroup"
 	"gopkg.in/yaml.v3"
 
 	"github.com/ethpandaops/xatu/pkg/cannon"
-	"github.com/ethpandaops/xatu/pkg/cannon/coordinator"
+	cannoncoordinator "github.com/ethpandaops/xatu/pkg/cannon/coordinator"
 	"github.com/ethpandaops/xatu/pkg/clickhouse/migration"
+	"github.com/ethpandaops/xatu/pkg/discovery"
+	discoverycoordinator "github.com/ethpandaops/xatu/pkg/discovery/coordinator"
+	"github.com/ethpandaops/xatu/pkg/mimicry"
 	"github.com/ethpandaops/xatu/pkg/output"
+	"github.com/ethpandaops/xatu/pkg/processor"
+	"github.com/ethpandaops/xatu/pkg/relaymonitor"
+	"github.com/ethpandaops/xatu/pkg/sentry"
 	"github.com/ethpandaops/xatu/pkg/server"
 )
 
@@ -27,7 +32,8 @@ type service interface {
 }
 
 // Run applies the ClickHouse schema when configured, then starts every
-// service and blocks until they have all stopped.
+// service. It returns the first error a service returns, or nil once every
+// service has stopped.
 func Run(ctx context.Context, log *logrus.Logger, config *Config) error {
 	if err := config.Validate(); err != nil {
 		return err
@@ -67,15 +73,21 @@ func Run(ctx context.Context, log *logrus.Logger, config *Config) error {
 		}
 	}()
 
-	g, gctx := errgroup.WithContext(ctx)
+	errs := make(chan error, len(services))
 
 	for _, svc := range services {
-		g.Go(func() error {
-			return svc.Start(gctx)
-		})
+		go func() {
+			errs <- svc.Start(ctx)
+		}()
 	}
 
-	return g.Wait()
+	for range services {
+		if err := <-errs; err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func newService(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
@@ -84,6 +96,14 @@ func newService(ctx context.Context, log *logrus.Entry, dsn string, config *Serv
 		return newServer(ctx, log, dsn, config)
 	case ServiceTypeCannon:
 		return newCannon(ctx, log, dsn, config)
+	case ServiceTypeSentry:
+		return newSentry(ctx, log, dsn, config)
+	case ServiceTypeMimicry:
+		return newMimicry(ctx, log, dsn, config)
+	case ServiceTypeRelayMonitor:
+		return newRelayMonitor(ctx, log, dsn, config)
+	case ServiceTypeDiscovery:
+		return newDiscovery(ctx, log, dsn, config)
 	default:
 		return nil, fmt.Errorf("unknown service type %q", config.Type)
 	}
@@ -102,12 +122,12 @@ func newServer(ctx context.Context, log *logrus.Entry, dsn string, config *Servi
 		return nil, err
 	}
 
-	out, err := clickHouseOutput(dsn, "server")
+	outputs, err := withClickHouseOutput(dsn, "server", processor.ShippingMethodSync, conf.Services.EventIngester.Outputs)
 	if err != nil {
 		return nil, err
 	}
 
-	conf.Services.EventIngester.Outputs = append([]output.Config{out}, conf.Services.EventIngester.Outputs...)
+	conf.Services.EventIngester.Outputs = outputs
 	conf.MetricsAddr = ""
 
 	return server.NewXatu(ctx, log, conf, nil)
@@ -120,42 +140,140 @@ func newCannon(ctx context.Context, log *logrus.Entry, dsn string, config *Servi
 	}
 
 	conf.Name = config.Name
-	conf.Coordinator.Type = coordinator.TypeClickHouse
+	conf.Coordinator.Type = cannoncoordinator.TypeClickHouse
 	conf.Coordinator.ClickHouse.DSN = dsn
 
 	if err := config.Config.Unmarshal(conf); err != nil {
 		return nil, err
 	}
 
-	out, err := clickHouseOutput(dsn, "")
+	outputs, err := withClickHouseOutput(dsn, "", processor.ShippingMethodSync, conf.Outputs)
 	if err != nil {
 		return nil, err
 	}
 
-	conf.Outputs = append([]output.Config{out}, conf.Outputs...)
+	conf.Outputs = outputs
 	conf.MetricsAddr = ""
 
 	return cannon.New(ctx, log, conf, nil)
 }
 
-func clickHouseOutput(dsn, metricsSubsystem string) (output.Config, error) {
+func newSentry(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+	raw, err := config.Config.Bytes()
+	if err != nil {
+		return nil, err
+	}
+
+	conf, err := sentry.ParseConfig(raw)
+	if err != nil {
+		return nil, err
+	}
+
+	if conf.Name == "" {
+		conf.Name = config.Name
+	}
+
+	outputs, err := withClickHouseOutput(dsn, "sentry", processor.ShippingMethodAsync, conf.Outputs)
+	if err != nil {
+		return nil, err
+	}
+
+	conf.Outputs = outputs
+	conf.MetricsAddr = ""
+
+	return sentry.New(ctx, log, conf, &sentry.Override{})
+}
+
+func newMimicry(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+	conf := &mimicry.Config{}
+	if err := defaults.Set(conf); err != nil {
+		return nil, err
+	}
+
+	conf.Name = config.Name
+
+	if err := config.Config.Unmarshal(conf); err != nil {
+		return nil, err
+	}
+
+	outputs, err := withClickHouseOutput(dsn, "mimicry", processor.ShippingMethodAsync, conf.Outputs)
+	if err != nil {
+		return nil, err
+	}
+
+	conf.Outputs = outputs
+	conf.MetricsAddr = ""
+
+	return mimicry.New(ctx, log, conf, nil)
+}
+
+func newRelayMonitor(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+	conf := &relaymonitor.Config{Name: config.Name}
+
+	if err := config.Config.Unmarshal(conf); err != nil {
+		return nil, err
+	}
+
+	if err := defaults.Set(conf); err != nil {
+		return nil, err
+	}
+
+	outputs, err := withClickHouseOutput(dsn, "relay_monitor", processor.ShippingMethodAsync, conf.Outputs)
+	if err != nil {
+		return nil, err
+	}
+
+	conf.Outputs = outputs
+	conf.MetricsAddr = ""
+
+	return relaymonitor.New(ctx, log, conf, nil)
+}
+
+func newDiscovery(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+	conf := &discovery.Config{}
+	if err := defaults.Set(conf); err != nil {
+		return nil, err
+	}
+
+	conf.Coordinator.Type = discoverycoordinator.TypeClickHouse
+	conf.Coordinator.ClickHouse.DSN = dsn
+
+	if err := config.Config.Unmarshal(conf); err != nil {
+		return nil, err
+	}
+
+	outputs, err := withClickHouseOutput(dsn, "discovery", processor.ShippingMethodAsync, conf.Outputs)
+	if err != nil {
+		return nil, err
+	}
+
+	conf.Outputs = outputs
+	conf.MetricsAddr = ""
+
+	return discovery.New(ctx, log, conf, nil)
+}
+
+// withClickHouseOutput puts a ClickHouse output to dsn ahead of outputs.
+// Services that hand over one event at a time ship asynchronously, so their
+// events reach ClickHouse in batches.
+func withClickHouseOutput(dsn, metricsSubsystem string, shippingMethod processor.ShippingMethod, outputs []output.Config) ([]output.Config, error) {
 	raw, err := yaml.Marshal(map[string]any{
 		"name":           "clickhouse",
 		"type":           "clickhouse",
-		"shippingMethod": "sync",
+		"shippingMethod": string(shippingMethod),
 		"config": map[string]any{
 			"dsn":              dsn,
 			"metricsSubsystem": metricsSubsystem,
 		},
 	})
 	if err != nil {
-		return output.Config{}, err
+		return nil, err
 	}
 
 	var out output.Config
 	if err := yaml.Unmarshal(raw, &out); err != nil {
-		return output.Config{}, err
+		return nil, err
 	}
 
-	return out, nil
+	return append([]output.Config{out}, outputs...), nil
 }

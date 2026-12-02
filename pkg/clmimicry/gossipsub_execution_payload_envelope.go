@@ -86,6 +86,8 @@ func (p *Processor) createAdditionalGossipSubExecutionPayloadEnvelopeData(
 	epoch := p.wallclock.Epochs().FromSlot(slotNumber)
 	timestampAdjusted := timestamp.Add(p.clockDrift)
 
+	compressed, uncompressed, source := payload.protoMessageSizes()
+
 	return &xatu.ClientMeta_AdditionalLibP2PTraceGossipSubExecutionPayloadEnvelopeData{
 		WallclockSlot: &xatu.SlotV2{
 			Number:        wrapperspb.UInt64(wallclockSlot.Number()),
@@ -108,9 +110,12 @@ func (p *Processor) createAdditionalGossipSubExecutionPayloadEnvelopeData(
 				Value: uint64(timestampAdjusted.Sub(slot.TimeWindow().Start()).Milliseconds()),
 			},
 		},
-		Metadata:    &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(payload.PeerID)},
-		Topic:       wrapperspb.String(payload.Topic),
-		MessageSize: wrapperspb.UInt32(uint32(payload.MsgSize)),
-		MessageId:   wrapperspb.String(payload.MsgID),
+		Metadata:                &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(payload.PeerID)},
+		Topic:                   wrapperspb.String(payload.Topic),
+		MessageSize:             wrapperspb.UInt32(uint32(payload.MsgSize)),
+		MessageId:               wrapperspb.String(payload.MsgID),
+		MessageSizeCompressed:   compressed,
+		MessageSizeUncompressed: uncompressed,
+		MessageSizeSource:       source,
 	}, nil
 }

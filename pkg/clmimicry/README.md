@@ -166,3 +166,19 @@ topics:
   ".*":                            # Everything else
     activeShards: ["0-127"]        # 25% sampling
 ```
+
+## Decoded gossip message sizes
+
+Block, aggregate-and-proof and execution-payload-envelope payloads take three
+optional fields in `TraceEventPayloadMetaData`, which fill the matching
+`message_size_*` columns:
+
+| Field | Meaning |
+| --- | --- |
+| `MsgSizeCompressed` (`*uint32`) | Snappy-compressed gossip payload length |
+| `MsgSizeUncompressed` (`*uint32`) | Decompressed SSZ length of the signed object |
+| `MsgSizeSource` (`*string`) | Which length `MsgSize` holds: `snappy_cache` (compressed) or `decompressed_fallback` (decompressed) |
+
+Lengths exclude pubsub, RPC and transport framing. Nil means unknown and is
+stored as NULL; a pointer to zero is stored as 0. Leave a length nil when it
+does not fit a uint32. Nothing is derived from `MsgSize`, which is unchanged.

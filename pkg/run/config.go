@@ -33,6 +33,11 @@ type ClickHouseConfig struct {
 	// Migrate applies the embedded schema to the DSN's database before any
 	// service starts.
 	Migrate bool `yaml:"migrate" default:"true"`
+	// InsertSettings are ClickHouse settings added to every service's
+	// INSERTs. Canonical tables default to insert_quorum=auto, which a
+	// single replica never satisfies, so a single-node ClickHouse needs
+	// insert_quorum: 0 here.
+	InsertSettings map[string]any `yaml:"insertSettings"`
 }
 
 type ServiceConfig struct {

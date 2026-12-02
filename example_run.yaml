@@ -4,6 +4,9 @@ metricsAddr: ":9090"
 clickhouse:
   dsn: clickhouse://default:${CLICKHOUSE_PASSWORD}@localhost:9000/mainnet
   migrate: true
+  # A single-node ClickHouse can't satisfy the insert quorum canonical tables use by default.
+  # insertSettings:
+  #   insert_quorum: 0
 
 services:
   - name: server

@@ -1,7 +1,7 @@
 use std::{
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use crate::metrics;
 use prometheus::{CounterVec, GaugeVec, HistogramVec, exponential_buckets};
 use serde::{Deserialize, Serialize};
-use tokio::sync::{Mutex, mpsc, oneshot};
+use tokio::sync::{Mutex, Notify, mpsc, oneshot};
 use tracing::Instrument;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
@@ -154,11 +154,14 @@ struct Item<T> {
 }
 
 /// Queue-backed batcher with the same contract as the Go `BatchItemProcessor`:
-/// writes never block (a full queue drops and errors), batches flush on size or
-/// timeout, `workers` exports run concurrently, and `Sync` shipping waits for
-/// the export result of every written item. A `Sync` write's batch also flushes
-/// as soon as the write has queued its last item, since nothing else it writes
-/// can arrive before that batch is exported.
+/// writes never block (a full queue drops the rest of the write, counts all of
+/// it in `items_dropped_total` and errors), batches flush on size or
+/// when the batch timer fires, `workers` exports run concurrently, and `Sync`
+/// shipping waits for the export result of every written item. As in Go, the
+/// timer is re-armed only when a worker picks up a batch, so batches keep
+/// growing while every worker is busy. A `Sync` write's batch also flushes as
+/// soon as the write has queued its last item while no export is in progress,
+/// since nothing else it writes can arrive before that batch is exported.
 pub struct BatchItemProcessor<T: Send + Sync + 'static> {
     name: String,
     opts: Options,
@@ -166,7 +169,41 @@ pub struct BatchItemProcessor<T: Send + Sync + 'static> {
     tx: std::sync::RwLock<Option<mpsc::Sender<Item<T>>>>,
     rx: Mutex<Option<mpsc::Receiver<Item<T>>>>,
     stopping: AtomicBool,
+    pending: AtomicUsize,
     task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+
+struct Abandoned<'a, T: Send + Sync + 'static> {
+    processor: &'a BatchItemProcessor<T>,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl<T: Send + Sync + 'static> Drop for Abandoned<'_, T> {
+    fn drop(&mut self) {
+        let Some(task) = self.task.take() else {
+            return;
+        };
+        task.abort();
+        let items = self.processor.pending.swap(0, Ordering::AcqRel);
+        if items > 0 {
+            METRICS
+                .dropped
+                .with_label_values(&[&self.processor.name])
+                .inc_by(items as f64);
+            tracing::error!(
+                processor = %self.processor.name,
+                items,
+                "Processor shutdown abandoned items that were not exported"
+            );
+        }
+    }
+}
+
+async fn sleep_until_some(deadline: Option<tokio::time::Instant>) {
+    match deadline {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
+    }
 }
 
 impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
@@ -195,6 +232,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             tx: std::sync::RwLock::new(Some(tx)),
             rx: Mutex::new(Some(rx)),
             stopping: AtomicBool::new(false),
+            pending: AtomicUsize::new(0),
             task: Mutex::new(None),
         }))
     }
@@ -209,44 +247,75 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             .set(self.opts.workers as f64);
         tracing::info!("Starting {} workers for {}", self.opts.workers, self.name);
         let (batches, ready) = async_channel::bounded::<Vec<Item<T>>>(self.opts.workers);
+        let idle = Arc::new(AtomicUsize::new(self.opts.workers));
+        let picked_up = Arc::new(Notify::new());
+        let freed = Arc::new(Notify::new());
         let mut tasks = tokio::task::JoinSet::new();
         for number in 0..self.opts.workers {
             let this = self.clone();
             let ready = ready.clone();
+            let (idle, picked_up, freed) = (idle.clone(), picked_up.clone(), freed.clone());
             tasks.spawn(
                 async move {
                     while let Ok(batch) = ready.recv().await {
+                        idle.fetch_sub(1, Ordering::AcqRel);
+                        picked_up.notify_one();
                         this.export_batch(batch).await;
+                        idle.fetch_add(1, Ordering::AcqRel);
+                        freed.notify_one();
                     }
                     tracing::info!("Stopping worker {number}");
                 }
                 .in_current_span(),
             );
         }
-        let (max, timeout) = (self.opts.max_export_batch_size, self.opts.batch_timeout);
+        let (max, timeout, workers) = (
+            self.opts.max_export_batch_size,
+            self.opts.batch_timeout,
+            self.opts.workers,
+        );
         tasks.spawn(
             async move {
+                let mut batch = Vec::with_capacity(max);
+                let mut flush = false;
+                let mut deadline = Some(tokio::time::Instant::now() + timeout);
                 loop {
-                    let mut batch = Vec::with_capacity(max);
-                    let mut open = rx.recv_many(&mut batch, max).await > 0;
-                    let deadline = tokio::time::Instant::now() + timeout;
-                    let mut flush = batch.iter().any(|i| i.flush);
-                    while open && !flush && batch.len() < max {
-                        let (room, seen) = (max - batch.len(), batch.len());
-                        match tokio::time::timeout_at(deadline, rx.recv_many(&mut batch, room)).await {
-                            Ok(0) => open = false,
-                            Ok(_) => flush = batch[seen..].iter().any(|i| i.flush),
-                            Err(_) => break,
+                    let full = batch.len() >= max;
+                    let idle_now = batches.is_empty() && idle.load(Ordering::Acquire) == workers;
+                    if full || (flush && idle_now) {
+                        flush = false;
+                        let ready = std::mem::replace(&mut batch, Vec::with_capacity(max));
+                        if batches.send(ready).await.is_err() {
+                            break;
                         }
+                        continue;
                     }
-                    if !open {
-                        tracing::info!(module = "batch_builder", "Stopping batch builder");
-                    }
-                    if !batch.is_empty() && batches.send(batch).await.is_err() {
-                        break;
-                    }
-                    if !open {
-                        break;
+                    let seen = batch.len();
+                    tokio::select! {
+                        received = rx.recv_many(&mut batch, max - seen) => {
+                            if received == 0 {
+                                tracing::info!(module = "batch_builder", "Stopping batch builder");
+                                if !batch.is_empty() {
+                                    let _ = batches.send(batch).await;
+                                }
+                                break;
+                            }
+                            flush |= batch[seen..].iter().any(|i| i.flush);
+                        }
+                        () = sleep_until_some(deadline) => {
+                            if batch.is_empty() {
+                                deadline = Some(tokio::time::Instant::now() + timeout);
+                            } else {
+                                deadline = None;
+                                flush = false;
+                                let ready = std::mem::replace(&mut batch, Vec::with_capacity(max));
+                                if batches.send(ready).await.is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                        () = picked_up.notified() => deadline = Some(tokio::time::Instant::now() + timeout),
+                        () = freed.notified(), if flush => {}
                     }
                 }
                 drop(batches);
@@ -307,6 +376,9 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                 let _ = tx.send(res.as_ref().copied().map_err(ToString::to_string));
             }
         }
+        let _ = self.pending.try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+            Some(n.saturating_sub(items.len()))
+        });
         in_progress.dec();
         m.queued
             .with_label_values(&[&self.name])
@@ -352,6 +424,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                 } else {
                     (None, None)
                 };
+                self.pending.fetch_add(1, Ordering::AcqRel);
                 match tx.try_send(Item {
                     value: item,
                     cx: cx.clone(),
@@ -363,13 +436,17 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                         waiters.extend(waiter);
                     }
                     Err(mpsc::error::TrySendError::Full(_)) => {
+                        self.pending.fetch_sub(1, Ordering::AcqRel);
                         METRICS
                             .dropped
                             .with_label_values(&[&self.name])
                             .inc_by(unqueued as f64);
                         bail!("queue is full");
                     }
-                    Err(mpsc::error::TrySendError::Closed(_)) => bail!("processor is shutting down"),
+                    Err(mpsc::error::TrySendError::Closed(_)) => {
+                        self.pending.fetch_sub(1, Ordering::AcqRel);
+                        bail!("processor is shutting down");
+                    }
                 }
             }
             METRICS
@@ -387,6 +464,11 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
         Ok(())
     }
 
+    /// Rejects new writes, waits until every queued item has been exported, then
+    /// shuts the exporter down, like Go's `Shutdown(ctx)`. There is no deadline of
+    /// its own: a caller bounds it by dropping the future (for example with
+    /// `tokio::time::timeout`), which stops the workers and counts every item not
+    /// yet exported in `xatu_processor_items_dropped_total`.
     pub async fn shutdown(&self) -> Result<()> {
         if self.stopping.swap(true, Ordering::AcqRel) {
             return Ok(());
@@ -396,9 +478,14 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
-        if let Some(task) = self.task.lock().await.take() {
+        let mut abandoned = Abandoned {
+            processor: self,
+            task: self.task.lock().await.take(),
+        };
+        if let Some(task) = abandoned.task.as_mut() {
             let _ = task.await;
         }
+        abandoned.task = None;
         self.exporter.shutdown().await
     }
 }

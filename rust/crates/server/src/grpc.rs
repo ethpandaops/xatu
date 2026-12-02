@@ -144,6 +144,38 @@ pub fn descriptor_methods(service: &str) -> Result<Vec<(String, &'static str)>> 
         .collect())
 }
 
+/// Records a unary RPC the client gave up on (deadline or cancellation) before it finished. Go's handler
+/// sees its context end and fails the call with `Internal`, so the call is counted and logged that way.
+struct Abandoned<'a> {
+    service: &'a str,
+    method: &'a str,
+    start: Instant,
+    finished: bool,
+}
+
+impl Drop for Abandoned<'_> {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+        let elapsed = self.start.elapsed();
+        tracing::error!(
+            component = "server",
+            method = %format!("/{}/{}", self.service, self.method),
+            duration = elapsed.as_nanos() as u64,
+            error = "rpc error: code = Internal desc = context canceled",
+            "RPC Error"
+        );
+        let m = &*METRICS;
+        m.handled
+            .with_label_values(&["unary", self.service, self.method, code_name(Code::Internal)])
+            .inc();
+        m.seconds
+            .with_label_values(&["unary", self.service, self.method])
+            .observe(elapsed.as_secs_f64());
+    }
+}
+
 /// Records grpc-prometheus style metrics for a unary RPC and logs failures like the Go interceptor.
 pub async fn observe<T, F>(service: &str, method: &str, fut: F) -> Result<Response<T>, Status>
 where
@@ -154,7 +186,14 @@ where
     m.started.with_label_values(&labels).inc();
     m.received.with_label_values(&labels).inc();
     let start = Instant::now();
+    let mut abandoned = Abandoned {
+        service,
+        method,
+        start,
+        finished: false,
+    };
     let res = fut.await;
+    abandoned.finished = true;
     let elapsed = start.elapsed();
     let code = match &res {
         Ok(_) => {

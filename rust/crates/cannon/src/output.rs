@@ -87,11 +87,23 @@ impl Output {
         Ok(())
     }
 
-    pub(crate) async fn stop(&self) {
+    pub(crate) async fn stop(&self, timeout: std::time::Duration) -> Result<()> {
+        let deadline = tokio::time::Instant::now() + timeout;
+        let mut errors = Vec::new();
         for s in &self.sinks {
-            if let Err(e) = s.stop().await {
-                tracing::error!(sink = s.name(), error = %e, "Shutdown step failed");
+            let stopped = tokio::time::timeout_at(deadline, s.stop())
+                .await
+                .unwrap_or_else(|_| Err(anyhow!("context deadline exceeded")));
+            if let Err(e) = stopped {
+                let e = format!("sink {}: {e}", s.name());
+                tracing::error!(error = %e, "Shutdown step failed");
+                errors.push(e);
             }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(anyhow!(errors.join("\n")))
         }
     }
 }

@@ -23,6 +23,11 @@ use tonic::{
 
 const DEFAULT_KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(20);
 
+// grpc-go follows its heads-up GOAWAY with the final one after the client acks the ping or after 5 seconds,
+// then closes the connection once its last RPC ends. h2 waits for the ack indefinitely, so a client that has
+// stopped reading would otherwise hold the connection, and the server's shutdown, open forever.
+const GOAWAY_PING_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Per-connection limits from the `keepalive` config, applied like grpc-go's
 /// `keepalive.ServerParameters`.
 #[derive(Debug, Clone, Copy, Default)]
@@ -84,6 +89,16 @@ fn with_jitter(age: Duration) -> Duration {
     Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
 }
 
+async fn close_when_drained(after: Option<Duration>, activity: &Activity) {
+    match after {
+        Some(after) => {
+            tokio::time::sleep(after).await;
+            idle_for(activity, Duration::ZERO).await;
+        }
+        None => std::future::pending().await,
+    }
+}
+
 async fn sleep_or_pending(d: Option<Duration>) {
     match d {
         Some(d) => tokio::time::sleep(d).await,
@@ -125,6 +140,8 @@ fn serve_connection(
                 None => std::future::pending().await,
             }
         });
+        let mut drained = pin!(close_when_drained(None, &activity));
+        let mut draining = false;
         let mut idle_done = false;
         let mut stopping = false;
         loop {
@@ -136,19 +153,22 @@ fn serve_connection(
                     break;
                 }
                 () = &mut age => {
-                    conn.as_mut().graceful_shutdown();
                     age.set(sleep_or_pending(None));
                     grace.set(sleep_or_pending(limits.max_connection_age_grace));
                 }
                 () = &mut grace => break,
+                () = &mut drained => break,
                 () = &mut idle, if !idle_done => {
                     idle_done = true;
-                    conn.as_mut().graceful_shutdown();
                 }
                 _ = stop.changed(), if !stopping => {
                     stopping = true;
-                    conn.as_mut().graceful_shutdown();
                 }
+            }
+            conn.as_mut().graceful_shutdown();
+            if !draining {
+                draining = true;
+                drained.set(close_when_drained(Some(GOAWAY_PING_TIMEOUT), &activity));
             }
         }
     });

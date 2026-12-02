@@ -59,7 +59,7 @@ async fn next_batch_fills_while_the_only_worker_exports() {
 #[tokio::test(start_paused = true)]
 async fn shutdown_exports_everything_already_written() {
     let exporter = Arc::new(SlowExporter {
-        delay: Duration::from_secs(10),
+        delay: Duration::from_millis(50),
         exported: Mutex::default(),
     });
     let opts = Options {
@@ -133,6 +133,78 @@ async fn sync_write_does_not_wait_for_the_batch_timeout() {
     assert!(
         elapsed < Duration::from_secs(1),
         "a sync write ending in a partial batch took {elapsed:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn sync_writes_share_batches_while_every_worker_is_busy() {
+    let exporter = Arc::new(SlowExporter {
+        delay: Duration::from_secs(1),
+        exported: Mutex::default(),
+    });
+    let opts = Options {
+        max_queue_size: 100_000,
+        batch_timeout: Duration::from_millis(50),
+        export_timeout: Duration::ZERO,
+        max_export_batch_size: 512,
+        shipping_method: ShippingMethod::Sync,
+        workers: 8,
+    };
+    let proc = BatchItemProcessor::new(exporter.clone(), "test-sync-busy", opts).unwrap();
+    proc.start().await;
+    let completed = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let end = Instant::now() + Duration::from_secs(10);
+    for writer in 0..32u64 {
+        let (proc, completed) = (proc.clone(), completed.clone());
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(writer * 31)).await;
+            while Instant::now() < end {
+                proc.write((0..50).map(Arc::new).collect()).await.unwrap();
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        });
+    }
+    tokio::time::sleep_until(end).await;
+    let completed = completed.load(std::sync::atomic::Ordering::Relaxed);
+    let exports = exporter.exported.lock().unwrap().len();
+    assert!(
+        completed >= 200,
+        "32 writers against 8 one-second exports completed {completed} writes in {exports} exports"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_cut_short_by_the_callers_deadline_counts_what_it_abandons() {
+    let exporter = Arc::new(SlowExporter {
+        delay: Duration::from_secs(3600),
+        exported: Mutex::default(),
+    });
+    let opts = Options {
+        max_queue_size: 1_000,
+        batch_timeout: Duration::from_millis(50),
+        export_timeout: Duration::ZERO,
+        max_export_batch_size: 10,
+        shipping_method: ShippingMethod::Async,
+        workers: 2,
+    };
+    let proc = BatchItemProcessor::new(exporter.clone(), "test-abandoned", opts).unwrap();
+    proc.start().await;
+    proc.write((0..100).map(Arc::new).collect()).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(
+        tokio::time::timeout(Duration::from_secs(5), proc.shutdown())
+            .await
+            .is_err()
+    );
+    assert!(exporter.exported.lock().unwrap().is_empty());
+    let text = xatu_common::metrics::gather_text();
+    let dropped: Vec<&str> = text
+        .lines()
+        .filter(|l| l.starts_with("xatu_processor_items_dropped_total{processor=\"test-abandoned\"}"))
+        .collect();
+    assert_eq!(
+        dropped,
+        ["xatu_processor_items_dropped_total{processor=\"test-abandoned\"} 100"]
     );
 }
 

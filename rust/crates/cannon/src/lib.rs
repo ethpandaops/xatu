@@ -187,7 +187,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         res = startup => res?,
         () = shutdown_signal() => {
             tracing::info!("Shutting down");
-            stop_sinks(&sinks).await;
+            stop_sinks(&sinks).await?;
             tracing::info!("Xatu cannon exited - cya!");
             return Ok(());
         }
@@ -217,9 +217,11 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     };
     tracing::info!("Shutting down");
     tasks.abort_all();
-    stop_sinks(&sinks).await;
+    let stopped = stop_sinks(&sinks).await;
+    result?;
+    stopped?;
     tracing::info!("Xatu cannon exited - cya!");
-    result
+    Ok(())
 }
 
 async fn join_failure(tasks: &mut JoinSet<Result<()>>) -> Option<Result<()>> {
@@ -234,8 +236,12 @@ async fn join_failure(tasks: &mut JoinSet<Result<()>>) -> Option<Result<()>> {
     std::future::pending().await
 }
 
-async fn stop_sinks(sinks: &[Arc<dyn sinks::Sink>]) {
-    Output::new(sinks.to_vec(), String::new()).stop().await;
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(75);
+
+async fn stop_sinks(sinks: &[Arc<dyn sinks::Sink>]) -> Result<()> {
+    Output::new(sinks.to_vec(), String::new())
+        .stop(SHUTDOWN_TIMEOUT)
+        .await
 }
 
 async fn shutdown_signal() {

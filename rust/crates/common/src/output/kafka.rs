@@ -335,6 +335,12 @@ impl ItemExporter<DecoratedEvent> for Exporter {
     }
 }
 
+// librdkafka keeps an undelivered message queued until `message.timeout.ms` (5 minutes by default) and
+// delivers it once a broker is back, so a batch the processor had already failed at its export timeout
+// would still land in Kafka next to the caller's retry. Timing out deliveries before the export does
+// keeps every reported failure definitive, as sarama's synchronous producer does.
+const DELIVERY_TIMEOUT_MARGIN: Duration = Duration::from_secs(5);
+
 pub fn new(
     name: &str,
     config: Config,
@@ -348,14 +354,20 @@ pub fn new(
     if !config.topic.is_empty() && !config.topic_pattern.is_empty() {
         bail!("topic and topicPattern are mutually exclusive");
     }
+    let export_timeout = Options::default().export_timeout;
+    let linger = config.producer.flush_frequency.min(Duration::from_mins(15));
+    let delivery_timeout = export_timeout
+        .saturating_sub(DELIVERY_TIMEOUT_MARGIN)
+        .max(linger + Duration::from_millis(1));
     let producer: FutureProducer = config
         .producer
         .client_config(config.max_export_batch_size)?
+        .set("message.timeout.ms", delivery_timeout.as_millis().to_string())
         .create()?;
     let o = opts(
         config.max_queue_size,
         config.batch_timeout,
-        Options::default().export_timeout,
+        export_timeout,
         config.max_export_batch_size,
         config.workers,
         shipping,

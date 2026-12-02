@@ -30,6 +30,36 @@ Events are recorded only when the sink answers 200 to a client that is still wai
 - `-identity scrubbed`: the whole event minus the fields that differ between two deliveries of the same message (event id and `date_time`, client id, `clock_drift`, and timing fields such as `slot_start_diff`). Use it when identifying fields live in `meta`, such as attestations.
 - Control API: `GET /stats` (events, unique, duplicates, rejected, aborted, per event name), `GET /keys`, `POST /reset`, `POST /mode {"mode": "ok"|"error"|"hang"|"down", "status": 503, "delay_ms": 0}`. `down` closes the data listener so clients get connection refused, `hang` never answers, `error` answers with `status`, and `delay_ms` delays every answer. A request whose client gave up first is not counted.
 
+## server
+
+`server/faulttool` (Go, built on first use into `$FAULT_WORK`, default `/tmp/faults/server`) has four parts:
+
+- `load`: CreateEvents over gRPC (or the HTTP ingester with `LOAD_VIA=http HTTP_INGESTER=true`) at a fixed offered rate. Every event gets a unique id (`<run>-<sequence>`), and every request is logged with its status, so acknowledged, failed and offered events are exact. Requests are retried like the `xatu` output does by default (3 attempts on Unavailable, Internal, ResourceExhausted, Unknown and Canceled, 0.5s exponential backoff, within a 30s deadline); `ATTEMPTS` and `REQUEST_TIMEOUT` change that.
+- `sink`: an HTTP output destination that records every event id it accepts. `/mode?status=500`, `?delay=2s` and `?down=1` make it fail, slow or unreachable.
+- `kafka-ids`: reads every message key (the event id) from a topic.
+- `coord`: a coordinator client that upserts a cannon location with a strictly increasing epoch and creates fresh node records.
+
+Each run writes to its own topic and directory, and `tally` compares the delivered ids with the request log. The result line reports, per sink: `delivered_unique`, `duplicated`, `lost_acked` (acknowledged to the caller but never delivered), `lost_offered` minus `lost_acked` (refused to the caller and not delivered), `delivered_unacked` (delivered although the caller saw a failure); plus the summed `xatu_processor_items_{dropped,failed,exported}_total`, the server's `grpc_server_handled_total` codes for CreateEvents, peak RSS, exit code and shutdown time.
+
+| Script | Scenario |
+| --- | --- |
+| `sigterm.sh <impl> [sinks]` | SIGTERM after `TERM_AFTER` seconds while load continues. `FREEZE_CLIENT=1` freezes the load generator (SIGSTOP) during the shutdown, so its connections stay open without being read. |
+| `sigkill.sh <impl> [sinks]` | SIGKILL, restart after `RESTART_AFTER` seconds, load continues. |
+| `outage.sh <impl> <kafka\|http\|xatu> [sinks]` | Destination stopped (`OUTAGE_MODE=stop`) or frozen (`pause`) for `OUTAGE` seconds: the Kafka broker, the HTTP sink, or the downstream Go server behind the `xatu` output. `TERM_DURING_OUTAGE=1` sends SIGTERM halfway through the outage instead. |
+| `slow.sh <impl> [sinks]` | HTTP sink slower than the offered load (`SINK_DELAY`), small output queue. |
+| `partial.sh <impl> [sinks]` | HTTP sink answers `FAIL_STATUS` for `FAIL_SECONDS` while Kafka stays healthy. |
+| `conn-age.sh <impl> [sinks]` | `keepAlive.maxConnectionAge` recycling connections with requests in flight. |
+| `clickhouse.sh <impl> <sigterm\|sigkill\|outage\|pause>` | The `clickhouse` output (HEAD_V2 rows matched back to event ids through the block root) under restarts and a stopped or frozen ClickHouse node. Needs the compose ClickHouse cluster and its migrations. |
+| `coordinator.sh <impl> <sigterm\|sigkill\|pg-stop\|pg-pause>` | Coordinator persistence: cannon location and node records under server restarts and Postgres outages. |
+
+`sinks` is `kafka`, `http`, or both in write order (`kafka,http`). `SHIPPING=async` switches the outputs from the server's default sync shipping. `RATE`, `BATCH`, `WORKERS` and `LOAD_SECONDS` shape the load.
+
+```sh
+./server/sigterm.sh go kafka,http
+./server/sigterm.sh rust kafka,http
+LOAD_SECONDS=80 OUTAGE=45 REQUEST_TIMEOUT=60s ./server/outage.sh rust kafka
+```
+
 ## mimicry
 
 `mimicry/fault.py <binary> <scenario>` runs mimicry against four `el-peer` mock peers announcing unique transactions at `--rate` per second for `--secs`, with the fault at `--at`. The mock reports which transactions it put on the wire (`GET /txs?set=wire`) and which bodies it sent (`set=served`); keysink keys events by transaction hash. `announced` is every transaction on the wire, `fetched` the ones whose body mimicry received, `lost` the announced ones that never reached the sink and `lost_after_fetch` the fetched ones that never reached it. Scenarios: `baseline`, `disconnect`, `disconnect-all`, `disconnect-request` (the peer drops the connection when mimicry next asks for transactions), `sink-refuse`, `sink-fail`, `sink-hang`, `sink-slow`, `sigterm`, `sigkill`, `coordinator-down` and `coordinator-hang` (xatu coordinator mode against the Go server and the compose Postgres, with every peer connection dropped during the outage). `--overlap 1` makes each transaction announced by one peer only, so a peer's queued hashes cannot be fetched from another peer. The fault fires at `--at` plus a random 0 to `--jitter` seconds, so it does not always hit the same phase of mimicry's 1 s fetch batches.

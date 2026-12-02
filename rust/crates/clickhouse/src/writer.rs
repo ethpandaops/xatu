@@ -67,6 +67,7 @@ pub struct Writer {
     stop: watch::Sender<bool>,
     stopped: AtomicBool,
     metrics_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    abandoned: Arc<Abandoned>,
 }
 
 const COMPONENT: &str = "chgo_writer";
@@ -177,6 +178,68 @@ impl Pool {
     }
 }
 
+const KILL_TIMEOUT: Duration = Duration::from_secs(5);
+
+// ClickHouse keeps executing an HTTP INSERT whose body it has received after the client goes away, so an attempt
+// abandoned on timeout or shutdown would still commit and its retry would write the rows a second time. ch-go
+// cancels the query on the server instead, which this does with `KILL QUERY`. A server that stops reading its
+// sockets runs every request it has buffered once it resumes, so after an abandoned insert the next one waits for
+// a `SELECT 1` answer before sending its rows.
+#[derive(Default)]
+struct Abandoned {
+    kills: Mutex<tokio::task::JoinSet<()>>,
+    probe_first: AtomicBool,
+}
+
+struct KillOnDrop {
+    client: Client,
+    query_id: Option<String>,
+    abandoned: Arc<Abandoned>,
+}
+
+impl KillOnDrop {
+    fn disarm(mut self) {
+        self.query_id = None;
+    }
+}
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        let Some(query_id) = self.query_id.take() else {
+            return;
+        };
+        self.abandoned.probe_first.store(true, Ordering::Relaxed);
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let mut kills = self
+            .abandoned
+            .kills
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while kills.try_join_next().is_some() {}
+        kills.spawn_on(kill_query(self.client.clone(), query_id), &runtime);
+    }
+}
+
+async fn kill_query(client: Client, query_id: String) {
+    let kill = client
+        .query("KILL QUERY WHERE query_id = ? SYNC")
+        .bind(query_id.as_str())
+        .execute();
+    match tokio::time::timeout(KILL_TIMEOUT, kill).await {
+        Ok(Ok(())) => tracing::debug!(component = COMPONENT, query_id, "Cancelled abandoned insert"),
+        Ok(Err(e)) => {
+            tracing::debug!(component = COMPONENT, query_id, error = %e, "Failed to cancel abandoned insert");
+        }
+        Err(_) => tracing::debug!(
+            component = COMPONENT,
+            query_id,
+            "Timed out cancelling abandoned insert"
+        ),
+    }
+}
+
 struct TableWriter {
     table: String,
     base_table: &'static str,
@@ -241,6 +304,7 @@ impl Writer {
             stop: watch::channel(false).0,
             stopped: AtomicBool::new(false),
             metrics_task: Mutex::new(None),
+            abandoned: Arc::default(),
         })
     }
 
@@ -290,6 +354,14 @@ impl Writer {
         }
         tracing::info!(component = COMPONENT, "Stopping ch-go writer");
         self.stop_pool_metrics().await;
+        let mut kills = std::mem::take(
+            &mut *self
+                .abandoned
+                .kills
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        while kills.join_next().await.is_some() {}
     }
 
     fn start_pool_metrics(self: &Arc<Self>) {
@@ -544,21 +616,21 @@ impl Writer {
     }
 
     pub async fn flush_table_events(self: &Arc<Self>, table_events: TableEvents) -> FlushResult {
-        let mut handles = Vec::with_capacity(table_events.len());
+        let mut tasks = tokio::task::JoinSet::new();
         for (base, events) in table_events {
             if events.is_empty() {
                 continue;
             }
             let tw = self.table_writer(base);
             let writer = self.clone();
-            handles.push(tokio::spawn(async move {
+            tasks.spawn(async move {
                 let out = writer.flush_table(&tw, &events).await;
                 (tw.base_table, out)
-            }));
+            });
         }
         let mut result = FlushResult::default();
-        for h in handles {
-            match h.await {
+        while let Some(joined) = tasks.join_next().await {
+            match joined {
                 Ok((base, (invalid, err))) => {
                     result.invalid_events.extend(invalid);
                     if let Err(e) = err {
@@ -759,15 +831,35 @@ impl Writer {
 
     async fn insert(&self, tw: &TableWriter, block: &Block) -> Result<(), WriteError> {
         let _conn = self.pool.acquire().await?;
+        if self.abandoned.probe_first.load(Ordering::Relaxed) {
+            self.client
+                .query("SELECT 1")
+                .execute()
+                .await
+                .map_err(|e| WriteError::from_client(&e))?;
+            self.abandoned.probe_first.store(false, Ordering::Relaxed);
+        }
+        let query_id = uuid::Uuid::new_v4().to_string();
         let mut insert = self.client.insert_native_unescaped(&tw.insert_target);
         for (k, v) in &tw.config.insert_settings {
             insert = insert.with_setting(k.clone(), setting_value(v));
         }
-        insert
-            .write(block)
-            .await
-            .map_err(|e| WriteError::from_client(&e))?;
-        insert.end().await.map_err(|e| WriteError::from_client(&e))
+        insert = insert.with_setting("query_id", query_id.clone());
+        let in_flight = KillOnDrop {
+            client: self.client.clone(),
+            query_id: Some(query_id),
+            abandoned: self.abandoned.clone(),
+        };
+        let res = async {
+            insert
+                .write(block)
+                .await
+                .map_err(|e| WriteError::from_client(&e))?;
+            insert.end().await.map_err(|e| WriteError::from_client(&e))
+        }
+        .await;
+        in_flight.disarm();
+        res
     }
 
     async fn do_with_retry<T, F, Fut>(&self, operation: &str, mut f: F) -> Result<T, WriteError>

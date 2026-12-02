@@ -9,6 +9,7 @@ use rdkafka::Message as _;
 use rdkafka::consumer::{CommitMode, Consumer, StreamConsumer};
 use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
 use tokio::sync::{Semaphore, watch};
+use tokio::task::JoinSet;
 use tokio::time::Instant;
 
 use super::dlq::KafkaMeta;
@@ -82,6 +83,9 @@ impl TopicStream {
         let (mut c, context) = base_client_config(&cfg)?;
         let session_timeout_ms = u128::try_from(cfg.session_timeout_ms).unwrap_or(0);
         c.set("group.id", &group)
+            // franz-go, which Go consumoor uses, only offers cooperative-sticky; a member offering librdkafka's
+            // default range,roundrobin cannot join a group that still has Go members.
+            .set("partition.assignment.strategy", "cooperative-sticky")
             .set("enable.auto.commit", "true")
             .set("enable.auto.offset.store", "false")
             .set(
@@ -202,6 +206,21 @@ impl TopicStream {
         Ok(Some(batch))
     }
 
+    // librdkafka restarts a partition from its committed offset whenever it is assigned again, so messages of a
+    // partition revoked since they were fetched are consumed again by whichever member owns it now.
+    fn retain_assigned(&self, mut batch: Vec<Message>) -> Vec<Message> {
+        let Ok(assignment) = self.consumer.assignment() else {
+            return batch;
+        };
+        let assigned: BTreeSet<i32> = assignment
+            .elements_for_topic(&self.topic)
+            .iter()
+            .map(rdkafka::topic_partition_list::TopicPartitionListElem::partition)
+            .collect();
+        batch.retain(|m| assigned.contains(&m.kafka.partition));
+        batch
+    }
+
     fn store(&self, offsets: &[(i32, i64)]) {
         if offsets.is_empty() {
             return;
@@ -222,6 +241,7 @@ impl TopicStream {
         let sem = Arc::new(Semaphore::new(max_in_flight));
         let checkpoint = Arc::new(Mutex::new(Checkpointer::default()));
         let mut stash = Vec::new();
+        let mut in_flight = JoinSet::new();
         loop {
             if *shutdown.borrow() {
                 break;
@@ -237,6 +257,10 @@ impl TopicStream {
                     _ = shutdown.changed() => break,
                 }
             };
+            let batch = self.retain_assigned(batch);
+            if batch.is_empty() {
+                continue;
+            }
             checkpoint
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -244,7 +268,8 @@ impl TopicStream {
             let this = self.clone();
             let checkpoint = checkpoint.clone();
             let shutdown_rx = shutdown.clone();
-            tokio::spawn(async move {
+            while in_flight.try_join_next().is_some() {}
+            in_flight.spawn(async move {
                 let _permit = permit;
                 if this.process_with_replay(&batch, shutdown_rx).await {
                     let offsets = checkpoint
@@ -256,7 +281,7 @@ impl TopicStream {
             });
         }
         let drained = tokio::time::timeout(
-            self.cfg.shutdown_timeout.get(),
+            self.cfg.shutdown_timeout.get() / 2,
             self.polled_while(
                 sem.acquire_many(u32::try_from(max_in_flight).unwrap_or(u32::MAX)),
                 &mut stash,
@@ -265,6 +290,8 @@ impl TopicStream {
         .await;
         if drained.is_err() {
             tracing::warn!(topic = %self.topic, "Timed out waiting for in-flight batches during shutdown");
+            in_flight.abort_all();
+            while in_flight.join_next().await.is_some() {}
         }
         let consumer = self.consumer.clone();
         let _ = tokio::task::spawn_blocking(move || {

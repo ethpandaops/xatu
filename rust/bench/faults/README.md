@@ -105,6 +105,38 @@ Mock controls added for these scenarios (`POST /mock/mode`, all default off): `t
 (relay index, slot, block hash, `load`/`slot`/`cursor`, first-served unix ms), `POST /mock/served/reset` clears
 it, and `/mock/stats` adds `unique_bids_served` and `unique_bid_hashes_served`.
 
+## consumoor
+
+`consumoor/run.py <scenario> <binary> [--to <binary>]` drives consumoor (Kafka to ClickHouse) and counts every event exactly:
+
+- `consumoor/tool` (`cd rust/bench && go build -o /tmp/bin/consumoor-faults ./faults/consumoor/tool`) produces numbered `BEACON_API_ETH_V1_EVENTS_HEAD_V2` events (the id is the slot and the block root) into a 4-partition topic at a fixed rate, records each event's partition and offset, reads committed offsets and decodes the DLQ topic.
+- Rows go to `faults.beacon_api_eth_v1_events_head`, a plain `MergeTree` copy of the head table, so ClickHouse neither replicates nor deduplicates and every inserted row is counted by id (`failOnMissingTables: false` lets consumoor start with only that table in the database).
+- After a stop, `committed_snapshots` checks that every event below the committed offsets is in ClickHouse or the DLQ (`committed_not_durable` must be 0).
+- The result has produced, delivered, `dlq_valid` (valid events that ended in the DLQ), `lost` (valid events in neither), `dup_rows`, the consumoor counters summed over every instance, each instance's exit code, shutdown time and peak RSS, and a timeline. `duplicates.tsv` and `lost.tsv` in the run directory list the ids.
+
+Requirements: Kafka on `localhost:9092` (`docker compose -f docker-compose.yml -f rust/bench/scenarios/consumoor/kafka.yaml up -d xatu-kafka`), ClickHouse from `rust/bench/scenarios/consumoor/up.sh` (or the compose ClickHouse services plus the migrator), and the faults table:
+
+```sh
+docker exec -i xatu-clickhouse-01 clickhouse client -q "CREATE DATABASE IF NOT EXISTS faults"
+docker exec -i xatu-clickhouse-01 clickhouse client -q "CREATE TABLE IF NOT EXISTS faults.beacon_api_eth_v1_events_head AS default.beacon_api_eth_v1_events_head_local ENGINE = MergeTree ORDER BY tuple()"
+```
+
+`consumoor/sweep.sh [scenario...]` runs every scenario `RUNS` times (default 3) against `GO_BIN` and `RS_BIN`, appending to `results.jsonl`; `consumoor/summarize.py results.jsonl` prints the comparison table. Scenarios share the ClickHouse table, so run them one at a time.
+
+| Scenario | Fault |
+| --- | --- |
+| `sigterm`, `sigkill` | Stop the only instance 12 s into a 4,000 events/s stream, check committed offsets, restart it and drain. |
+| `rebalance-term`, `rebalance-kill` | A second member joins the group at 8 s and is stopped (SIGTERM or SIGKILL) at 20 s while batches are in flight. |
+| `rebalance-slow` | As `rebalance-term`, with inserts slowed to about 1 s each so revoked partitions always have batches in flight. |
+| `rollout` | Rolling update: a second pod (`--to`, default the same binary) joins at 8 s and the first pod gets SIGTERM at 20 s. `--to` with the other implementation checks a mixed Go/Rust group. |
+| `ch-down`, `ch-hang` | ClickHouse stopped (connection refused) or paused (connections hang) for 30 s. |
+| `ch-slow` | Every insert sleeps about 3 s for 30 s (a `sleepEachRow` materialized column). |
+| `ch-schema` | Column `epoch` renamed away for 20 s, so inserts fail with a schema error. |
+| `ch-reject`, `ch-reject-nodlq` | ClickHouse rejects every block that contains an event with slot ≥ 4e9 (`CANNOT_PARSE_TEXT`, a permanent error); with a DLQ, and without one (the column is dropped after the run to unblock it). |
+| `sigterm-ch-down`, `sigterm-ch-hang` | SIGTERM while ClickHouse is stopped or paused, with the default 30 s `queryTimeout` for the hang. |
+| `kafka-restart` | `docker restart xatu-kafka` mid-run. |
+| `poison-*` | Every n-th message is undecodable (`garbage`), a head event without a slot (`invalid`), or an event name without a route (`unrouted`); with and without a DLQ. |
+
 ## cannon
 
 `cannon/` drives the consensus derivers (beacon API) and execution derivers (cryo), checkpointing through the server coordinator; see `cannon/README.md`.

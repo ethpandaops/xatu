@@ -1,0 +1,30 @@
+logging: "info"
+metricsAddr: ":__PORT__"
+
+kafka:
+  brokers:
+    - localhost:9092
+  topics:
+    - "^__TOPIC__$"
+  consumerGroup: __GROUP__
+  encoding: json
+  offsetDefault: earliest
+  commitInterval: 1s
+  topicRefreshInterval: 0s
+  lagPollInterval: 0s
+  rejectedTopic: "__DLQ__"
+  outputBatchCount: 2000
+  outputBatchPeriod: 1s
+  maxInFlight: 8
+  sessionTimeoutMs: 10000
+
+clickhouse:
+  dsn: "clickhouse://default@localhost:9000/faults"
+  failOnMissingTables: false
+  defaults:
+    insertSettings:
+      insert_quorum: 0
+  chgo:
+    queryTimeout: 10s
+    groupRetryBaseDelay: 200ms
+    groupRetryMaxDelay: 2s

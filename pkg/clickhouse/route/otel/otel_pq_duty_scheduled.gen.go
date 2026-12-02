@@ -58,6 +58,7 @@ type otelPqDutyScheduledBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	ScheduledPublishDateTime                  *proto.ColNullable[time.Time]
 	rows                                      int
 }
 
@@ -78,6 +79,7 @@ func newotelPqDutyScheduledBatch() *otelPqDutyScheduledBatch {
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		ScheduledPublishDateTime:                  new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 	}
 }
 
@@ -179,6 +181,7 @@ func (b *otelPqDutyScheduledBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "scheduled_publish_date_time", Data: b.ScheduledPublishDateTime},
 	}
 }
 
@@ -227,6 +230,7 @@ func (b *otelPqDutyScheduledBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.ScheduledPublishDateTime.Reset()
 	b.rows = 0
 }
 
@@ -235,7 +239,7 @@ func (b *otelPqDutyScheduledBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 44)
+		row := make(map[string]any, 45)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -331,6 +335,11 @@ func (b *otelPqDutyScheduledBatch) Snapshot() []map[string]any {
 			row["meta_client_clock_drift"] = v.Value
 		} else {
 			row["meta_client_clock_drift"] = nil
+		}
+		if v := b.ScheduledPublishDateTime.Row(i); v.Set {
+			row["scheduled_publish_date_time"] = v.Value.UnixNano()
+		} else {
+			row["scheduled_publish_date_time"] = nil
 		}
 		out[i] = row
 	}

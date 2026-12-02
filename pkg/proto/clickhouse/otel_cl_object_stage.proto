@@ -1,0 +1,271 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Immutable CL object_stage observations; retains exact retries and conflicts for explicit reconciliation
+message OtelClObjectStage {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_cl_context on (process_id, context_id)
+  string context_id = 17;
+  // production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // Lossless canonical CL record; decimal nanoseconds and uint64 strings retain exact source values
+  string canonical_record_json = 20;
+  // SHA256 of canonical record for exact retry/conflict diagnostics; never a payload or consensus hash
+  string payload_hash = 21;
+  // beacon_block or execution_payload_envelope; empty for context
+  string object_kind = 22;
+  // Decoded object slot; NULL until decoded
+  google.protobuf.UInt64Value slot = 23;
+  // Decoded builder index including UINT64_MAX self-build sentinel; NULL for blocks/undecoded
+  google.protobuf.UInt64Value builder_index = 24;
+  // Decoded block proposer index
+  google.protobuf.UInt64Value proposer_index = 25;
+  // Unsigned beacon message root or envelope-associated beacon root
+  google.protobuf.StringValue beacon_block_root = 26;
+  // Signed envelope root if exposed; see canonical record missing reason
+  google.protobuf.StringValue signed_envelope_root = 27;
+  // Execution block hash if exposed
+  google.protobuf.StringValue execution_block_hash = 28;
+  // Full networking topic; NULL if unavailable
+  google.protobuf.StringValue message_topic = 29;
+  // Full canonical gossip ID; NULL if unavailable
+  google.protobuf.StringValue message_gossip_id = 30;
+  // Explicit not_exposed/not_applicable marker; empty when identity known
+  string message_missing = 31;
+  // Recorded attempt disposition, never inferred from absence
+  string outcome = 32;
+  // Bounded disposition reason
+  string reason = 33;
+  // Native stage result ID; qualify with source process_id
+  string stage_id = 34;
+  // import, data_availability or execution; raw logical newPayload outcome is retained
+  string stage = 35;
+  // Actual carried local receipt reference; NULL is not a fabricated association
+  google.protobuf.StringValue related_receipt_id = 36;
+  // Missing reference reason; empty when known
+  string related_receipt_missing = 37;
+  // Actual carried local processing attempt reference
+  google.protobuf.StringValue related_attempt_id = 38;
+  // Missing reference reason; empty when known
+  string related_attempt_missing = 39;
+  // Exact native result UTC; may follow closed processing summary by more than two slots
+  int64 observed_date_time = 40;
+  // Exact source process monotonic native result time; zero is measured
+  uint64 observed_mono_ns = 41;
+  // Name of the sentry that received the event
+  string meta_client_name = 42;
+  // Version of the sentry that received the event
+  string meta_client_version = 43;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 44;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 45;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 46;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 47;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 48;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 49;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 50;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 51;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 52;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 53;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 54;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 55;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 56;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 57;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 58;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 59;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 60;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; observed_date_time retains its legacy microsecond units.
+  optional int64 observed_date_time_unix_nano = 200030;
+}
+
+// Request for listing otel_cl_object_stage records
+message ListOtelClObjectStageRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID (ORDER BY column 3 - optional)
+  StringFilter process_id = 3;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 4 - optional)
+  UInt64Filter event_seq = 4;
+
+  // Filter by payload_hash - SHA256 of canonical record for exact retry/conflict diagnostics; never a payload or consensus hash (ORDER BY column 5 - optional)
+  StringFilter payload_hash = 5;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 6;
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client (optional)
+  StringFilter node_id = 7;
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (optional)
+  StringFilter service_name = 8;
+  // Filter by context_id - Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_cl_context on (process_id, context_id) (optional)
+  StringFilter context_id = 9;
+  // Filter by mode - production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 10;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 11;
+  // Filter by canonical_record_json - Lossless canonical CL record; decimal nanoseconds and uint64 strings retain exact source values (optional)
+  StringFilter canonical_record_json = 12;
+  // Filter by object_kind - beacon_block or execution_payload_envelope; empty for context (optional)
+  StringFilter object_kind = 13;
+  // Filter by slot - Decoded object slot; NULL until decoded (optional)
+  NullableUInt64Filter slot = 14;
+  // Filter by builder_index - Decoded builder index including UINT64_MAX self-build sentinel; NULL for blocks/undecoded (optional)
+  NullableUInt64Filter builder_index = 15;
+  // Filter by proposer_index - Decoded block proposer index (optional)
+  NullableUInt64Filter proposer_index = 16;
+  // Filter by beacon_block_root - Unsigned beacon message root or envelope-associated beacon root (optional)
+  NullableStringFilter beacon_block_root = 17;
+  // Filter by signed_envelope_root - Signed envelope root if exposed; see canonical record missing reason (optional)
+  NullableStringFilter signed_envelope_root = 18;
+  // Filter by execution_block_hash - Execution block hash if exposed (optional)
+  NullableStringFilter execution_block_hash = 19;
+  // Filter by message_topic - Full networking topic; NULL if unavailable (optional)
+  NullableStringFilter message_topic = 20;
+  // Filter by message_gossip_id - Full canonical gossip ID; NULL if unavailable (optional)
+  NullableStringFilter message_gossip_id = 21;
+  // Filter by message_missing - Explicit not_exposed/not_applicable marker; empty when identity known (optional)
+  StringFilter message_missing = 22;
+  // Filter by outcome - Recorded attempt disposition, never inferred from absence (optional)
+  StringFilter outcome = 23;
+  // Filter by reason - Bounded disposition reason (optional)
+  StringFilter reason = 24;
+  // Filter by stage_id - Native stage result ID; qualify with source process_id (optional)
+  StringFilter stage_id = 25;
+  // Filter by stage - import, data_availability or execution; raw logical newPayload outcome is retained (optional)
+  StringFilter stage = 26;
+  // Filter by related_receipt_id - Actual carried local receipt reference; NULL is not a fabricated association (optional)
+  NullableStringFilter related_receipt_id = 27;
+  // Filter by related_receipt_missing - Missing reference reason; empty when known (optional)
+  StringFilter related_receipt_missing = 28;
+  // Filter by related_attempt_id - Actual carried local processing attempt reference (optional)
+  NullableStringFilter related_attempt_id = 29;
+  // Filter by related_attempt_missing - Missing reference reason; empty when known (optional)
+  StringFilter related_attempt_missing = 30;
+  // Filter by observed_date_time - Exact native result UTC; may follow closed processing summary by more than two slots (optional)
+  Int64Filter observed_date_time = 31;
+  // Filter by observed_mono_ns - Exact source process monotonic native result time; zero is measured (optional)
+  UInt64Filter observed_mono_ns = 32;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 33;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 34;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 35;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 36;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 37;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 38;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 39;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 40;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 41;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 42;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 43;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 44;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 45;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 46;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 47;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 48;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 49;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 50;
+
+  // The maximum number of otel_cl_object_stage to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 51;
+  // A page token, received from a previous `ListOtelClObjectStage` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 52;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 53;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for observed_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter observed_date_time_unix_nano = 200030;
+}
+
+// Response for listing otel_cl_object_stage records
+message ListOtelClObjectStageResponse {
+  // The list of otel_cl_object_stage.
+  repeated OtelClObjectStage otel_cl_object_stage = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_cl_object_stage record by primary key
+message GetOtelClObjectStageRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_cl_object_stage record
+message GetOtelClObjectStageResponse {
+  OtelClObjectStage item = 1;
+}
+
+// Query otel_cl_object_stage data
+service OtelClObjectStageService {
+  // List records | Immutable CL object_stage observations; retains exact retries and conflicts for explicit reconciliation
+  rpc List(ListOtelClObjectStageRequest) returns (ListOtelClObjectStageResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelClObjectStageRequest) returns (GetOtelClObjectStageResponse);
+}

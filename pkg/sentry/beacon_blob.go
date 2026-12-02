@@ -101,7 +101,7 @@ func (s *Sentry) fetchAndEmitBeaconBlobs(ctx context.Context, blockRoot string, 
 		return
 	}
 
-	drift := s.clockDrift
+	drift := time.Duration(s.clockDrift.Load())
 	now := time.Now().Add(drift)
 
 	blockRootParsed, err := xatuethv1.StringToRoot(blockRoot)

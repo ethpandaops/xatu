@@ -28,7 +28,7 @@ func (s *Sentry) startForkChoiceSchedule(ctx context.Context) error {
 		logCtx := s.log.WithField("proccer", "fork_choice_event")
 
 		s.beacon.Node().OnChainReOrg(ctx, func(ctx context.Context, chainReorg *eth2v1.ChainReorgEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)

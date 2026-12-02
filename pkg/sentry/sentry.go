@@ -63,7 +63,9 @@ type Sentry struct {
 	executionStopped bool
 	stateSizeWatcher atomic.Pointer[execution.StateSizeWatcher]
 
-	clockDrift time.Duration
+	// clockDrift stores the current correction in nanoseconds. Event callbacks load it
+	// once and reuse that snapshot for timestamps and metadata.
+	clockDrift atomic.Int64
 
 	log observability.ContextualLogger
 
@@ -206,7 +208,6 @@ func New(ctx context.Context, log observability.ContextualLogger, config *Config
 		sinkSuppress:       observability.NewSuppressors(len(sinks), 10*time.Second),
 		beacon:             b,
 		execution:          nil,
-		clockDrift:         time.Duration(0),
 		log:                log,
 		duplicateCache:     duplicateCache,
 		id:                 uuid.New(),
@@ -277,7 +278,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		}
 
 		s.beacon.Node().OnSingleAttestation(ctx, func(ctx context.Context, ev *electra.SingleAttestation) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -308,7 +309,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnAttestation(ctx, func(ctx context.Context, ev *spec.VersionedAttestation) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -339,7 +340,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnBlock(ctx, func(ctx context.Context, block *eth2v1.BlockEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -420,7 +421,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnBlockGossip(ctx, func(ctx context.Context, block *eth2v1.BlockGossipEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -448,7 +449,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnChainReOrg(ctx, func(ctx context.Context, chainReorg *eth2v1.ChainReorgEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -476,7 +477,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnHead(ctx, func(ctx context.Context, head *eth2v1.HeadEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -513,7 +514,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnHeadV2(ctx, func(ctx context.Context, head *eth2v1.HeadEventV2) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -550,7 +551,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnVoluntaryExit(ctx, func(ctx context.Context, voluntaryExit *phase0.SignedVoluntaryExit) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -578,7 +579,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnContributionAndProof(ctx, func(ctx context.Context, contributionAndProof *altair.SignedContributionAndProof) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -606,7 +607,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnFinalizedCheckpoint(ctx, func(ctx context.Context, finalizedCheckpoint *eth2v1.FinalizedCheckpointEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -634,7 +635,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnBlobSidecar(ctx, func(ctx context.Context, blobSidecar *eth2v1.BlobSidecarEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -662,7 +663,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnDataColumnSidecar(ctx, func(ctx context.Context, dataColumnSidecar *eth2v1.DataColumnSidecarEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -693,7 +694,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		// these on Gloas+ networks; pre-Gloas the broker simply receives no
 		// events on these topics so the handlers are no-ops.
 		s.beacon.Node().OnExecutionPayload(ctx, func(ctx context.Context, ev *eth2v1.ExecutionPayloadEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -721,7 +722,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnExecutionPayloadGossip(ctx, func(ctx context.Context, ev *eth2v1.ExecutionPayloadEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -749,7 +750,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnExecutionPayloadAvailable(ctx, func(ctx context.Context, ev *eth2v1.ExecutionPayloadAvailableEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -777,7 +778,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnExecutionPayloadBid(ctx, func(ctx context.Context, bid *gloas.SignedExecutionPayloadBid) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -805,7 +806,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnPayloadAttestationMessage(ctx, func(ctx context.Context, msg *gloas.PayloadAttestationMessage) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -833,7 +834,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnProposerPreferences(ctx, func(ctx context.Context, prefs *gloas.SignedProposerPreferences) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -861,7 +862,7 @@ func (s *Sentry) Start(ctx context.Context) error {
 		})
 
 		s.beacon.Node().OnFastConfirmation(ctx, func(ctx context.Context, ev *eth2v1.FastConfirmationEvent) error {
-			drift := s.clockDrift
+			drift := time.Duration(s.clockDrift.Load())
 			now := time.Now().Add(drift)
 
 			meta, err := s.createNewClientMeta(ctx, drift)
@@ -1117,7 +1118,7 @@ func (s *Sentry) createNewClientMeta(ctx context.Context, clockDrift time.Durati
 		Implementation: xatu.Implementation,
 		ModuleName:     xatu.ModuleName_SENTRY,
 		Os:             runtime.GOOS,
-		ClockDrift:     uint64(s.clockDrift.Milliseconds()),
+		ClockDrift:     uint64(clockDrift.Milliseconds()), //nolint:gosec // Preserve the legacy unsigned encoding; ClockDriftMs carries the signed correction.
 		ClockDriftMs:   wrapperspb.Int64(clockDrift.Milliseconds()),
 		Ethereum: &xatu.ClientMeta_Ethereum{
 			Network:   networkMeta,
@@ -1164,12 +1165,13 @@ func (s *Sentry) syncClockDrift(_ context.Context) error {
 		return err
 	}
 
-	s.clockDrift = response.ClockOffset.Round(time.Millisecond)
+	drift := response.ClockOffset.Round(time.Millisecond)
+	s.clockDrift.Store(int64(drift))
 
-	s.log.WithField("drift", s.clockDrift).Debug("Updated clock drift")
+	s.log.WithField("drift", drift).Debug("Updated clock drift")
 
-	if s.clockDrift > 2*time.Second || s.clockDrift < -2*time.Second {
-		s.log.WithField("drift", s.clockDrift).Warn("Large clock drift detected, consider configuring an NTP server on your instance")
+	if drift > 2*time.Second || drift < -2*time.Second {
+		s.log.WithField("drift", drift).Warn("Large clock drift detected, consider configuring an NTP server on your instance")
 	}
 
 	return err

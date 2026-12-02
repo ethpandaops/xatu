@@ -114,6 +114,8 @@ otlp:
   enabled: false
   grpcAddr: ":4317"
   httpAddr: ":4318"
+  # metricNamePrefixes:
+  #   - eth.cl.gossip.
 
 outputs:
 - name: http-sink

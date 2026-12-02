@@ -6,12 +6,13 @@ import (
 
 	"github.com/ethpandaops/xatu/pkg/observability"
 	"github.com/ethpandaops/xatu/pkg/proto/telemetry"
+	"github.com/ethpandaops/xatu/pkg/proto/telemetry/metrics"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 )
 
-// TelemetryEvent is a client telemetry event a sentry received over OTLP. Its
-// payload is the data oneof field named after its type and carries the shared
-// telemetry envelope.
+// TelemetryEvent is a client telemetry event or metric data point a sentry
+// received over OTLP. Its payload is the data oneof field named after its type
+// and carries the shared telemetry envelope or the metric identity.
 type TelemetryEvent struct {
 	log       observability.ContextualLogger
 	eventType string
@@ -39,13 +40,17 @@ func (e *TelemetryEvent) Validate(_ context.Context) error {
 		return fmt.Errorf("event data is not %s", e.eventType)
 	}
 
-	payload, ok := m.Get(field).Message().Interface().(interface{ GetEnvelope() *telemetry.Envelope })
-	if !ok {
-		return fmt.Errorf("%s data has no telemetry envelope", e.eventType)
-	}
-
-	if payload.GetEnvelope().GetProcessId() == "" || payload.GetEnvelope().GetEventSeq() == nil {
-		return fmt.Errorf("%s telemetry envelope is missing process_id or event_seq", e.eventType)
+	switch payload := m.Get(field).Message().Interface().(type) {
+	case interface{ GetEnvelope() *telemetry.Envelope }:
+		if payload.GetEnvelope().GetProcessId() == "" || payload.GetEnvelope().GetEventSeq() == nil {
+			return fmt.Errorf("%s telemetry envelope is missing process_id or event_seq", e.eventType)
+		}
+	case interface{ GetMetric() *metrics.Metric }:
+		if payload.GetMetric().GetProcessId() == "" || payload.GetMetric().GetTimeUnixNs() == nil {
+			return fmt.Errorf("%s metric is missing process_id or time", e.eventType)
+		}
+	default:
+		return fmt.Errorf("%s data has no telemetry envelope or metric", e.eventType)
 	}
 
 	return nil

@@ -1,6 +1,7 @@
 // Package otel lists the client telemetry event types that sentries receive
-// over OTLP logs. A registered event <family>.<name> has the type
-// OTEL_<FAMILY>_<NAME>.
+// over OTLP. A registered log event <family>.<name> has the type
+// OTEL_<FAMILY>_<NAME>, and a metric data point the type
+// OTEL_METRICS_<METRIC TYPE>.
 package otel
 
 // Types lists every OTLP telemetry event type.
@@ -21,4 +22,7 @@ var Types = []string{
 	"OTEL_CL_OBJECT_PROCESSED",
 	"OTEL_CL_OBJECT_STAGE",
 	"OTEL_CL_TRAFFIC_CONTEXT",
+	"OTEL_METRICS_SUM",
+	"OTEL_METRICS_GAUGE",
+	"OTEL_METRICS_HISTOGRAM",
 }

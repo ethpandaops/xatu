@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/ethpandaops/xatu/pkg/proto/telemetry"
+	metricsproto "github.com/ethpandaops/xatu/pkg/proto/telemetry/metrics"
 	pqproto "github.com/ethpandaops/xatu/pkg/proto/telemetry/pq"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 	"github.com/ethpandaops/xatu/pkg/server/service/event-ingester/event"
@@ -63,4 +64,11 @@ func TestTelemetryEventValidate(t *testing.T) {
 	noIdentity := &xatu.DecoratedEvent{Data: &xatu.DecoratedEvent_OtelPqContext{OtelPqContext: &pqproto.Context{Envelope: &telemetry.Envelope{}}}}
 	require.Error(t, event.NewTelemetryEvent(log, "OTEL_PQ_CONTEXT", noIdentity).Validate(context.Background()))
 	require.Error(t, event.NewTelemetryEvent(log, "OTEL_PQ_CONTEXT", &xatu.DecoratedEvent{}).Validate(context.Background()))
+
+	point := &xatu.DecoratedEvent{Data: &xatu.DecoratedEvent_OtelMetricsSum{OtelMetricsSum: &metricsproto.Sum{Metric: &metricsproto.Metric{ProcessId: envelope.GetProcessId(), TimeUnixNs: wrapperspb.UInt64(1)}}}}
+	require.NoError(t, event.NewTelemetryEvent(log, "OTEL_METRICS_SUM", point).Validate(context.Background()))
+	require.Error(t, event.NewTelemetryEvent(log, "OTEL_METRICS_GAUGE", point).Validate(context.Background()), "payload of another event type")
+
+	noProcess := &xatu.DecoratedEvent{Data: &xatu.DecoratedEvent_OtelMetricsGauge{OtelMetricsGauge: &metricsproto.Gauge{Metric: &metricsproto.Metric{TimeUnixNs: wrapperspb.UInt64(1)}}}}
+	require.Error(t, event.NewTelemetryEvent(log, "OTEL_METRICS_GAUGE", noProcess).Validate(context.Background()))
 }

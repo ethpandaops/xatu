@@ -1,6 +1,7 @@
 // Package otlp receives client telemetry events as OTLP logs and turns each
 // event into its own typed Xatu event through converters registered by event
-// name and schema version.
+// name and schema version. It also receives OTLP metrics and turns each data
+// point of an allowlisted metric into a Xatu event.
 package otlp
 
 import (
@@ -16,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 	collectorlogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
+	collectormetrics "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	logsv1 "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcev1 "go.opentelemetry.io/proto/otlp/resource/v1"
 	"google.golang.org/grpc"
@@ -32,6 +34,8 @@ import (
 const (
 	// LogsPath is the OTLP/HTTP logs path.
 	LogsPath = "/v1/logs"
+	// MetricsPath is the OTLP/HTTP metrics path.
+	MetricsPath = "/v1/metrics"
 
 	maxRequestBytes   = 16 << 20
 	protobufMediaType = "application/x-protobuf"
@@ -71,7 +75,8 @@ type converterKey struct {
 	schemaVersion string
 }
 
-// Receiver serves OTLP LogsService over gRPC and OTLP/HTTP protobuf logs.
+// Receiver serves OTLP LogsService and MetricsService over gRPC and their
+// OTLP/HTTP protobuf equivalents.
 //
 // A record whose event name and schema version have no converter is accepted
 // and discarded. Conversion and output rejections are reported through partial
@@ -125,6 +130,7 @@ func (r *Receiver) Start(ctx context.Context) error {
 
 		r.grpcServer = grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes))
 		collectorlogs.RegisterLogsServiceServer(r.grpcServer, r)
+		collectormetrics.RegisterMetricsServiceServer(r.grpcServer, metricsService{r: r})
 
 		go func() {
 			if err := r.grpcServer.Serve(lis); err != nil {
@@ -132,7 +138,7 @@ func (r *Receiver) Start(ctx context.Context) error {
 			}
 		}()
 
-		r.log.WithField("address", lis.Addr().String()).WithContext(ctx).Info("Receiving OTLP logs over gRPC")
+		r.log.WithField("address", lis.Addr().String()).WithContext(ctx).Info("Receiving OTLP logs and metrics over gRPC")
 	}
 
 	if r.config.HTTPAddr != "" {
@@ -143,6 +149,9 @@ func (r *Receiver) Start(ctx context.Context) error {
 
 		mux := http.NewServeMux()
 		mux.Handle(LogsPath, r)
+		mux.HandleFunc(MetricsPath, func(w http.ResponseWriter, req *http.Request) {
+			serveHTTP(w, req, &collectormetrics.ExportMetricsServiceRequest{}, r.exportMetrics)
+		})
 
 		r.httpServer = &http.Server{Handler: mux, ReadHeaderTimeout: 15 * time.Second}
 
@@ -152,7 +161,7 @@ func (r *Receiver) Start(ctx context.Context) error {
 			}
 		}()
 
-		r.log.WithField("address", lis.Addr().String()).WithContext(ctx).Info("Receiving OTLP logs over HTTP")
+		r.log.WithField("address", lis.Addr().String()).WithContext(ctx).Info("Receiving OTLP logs and metrics over HTTP")
 	}
 
 	return nil
@@ -194,6 +203,10 @@ func (r *Receiver) Export(ctx context.Context, req *collectorlogs.ExportLogsServ
 
 // ServeHTTP implements OTLP/HTTP protobuf logs.
 func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	serveHTTP(w, req, &collectorlogs.ExportLogsServiceRequest{}, r.export)
+}
+
+func serveHTTP[Req, Resp proto.Message](w http.ResponseWriter, req *http.Request, exportReq Req, export func(context.Context, Req) (Resp, error)) {
 	if req.Method != http.MethodPost {
 		writeHTTPStatus(w, http.StatusMethodNotAllowed, codes.Unimplemented, "only POST is supported")
 
@@ -213,14 +226,13 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	exportReq := &collectorlogs.ExportLogsServiceRequest{}
 	if err = proto.Unmarshal(body, exportReq); err != nil {
-		writeHTTPStatus(w, http.StatusBadRequest, codes.InvalidArgument, "invalid ExportLogsServiceRequest")
+		writeHTTPStatus(w, http.StatusBadRequest, codes.InvalidArgument, "invalid "+string(exportReq.ProtoReflect().Descriptor().Name()))
 
 		return
 	}
 
-	resp, err := r.export(req.Context(), exportReq)
+	resp, err := export(req.Context(), exportReq)
 	if err != nil {
 		writeHTTPStatus(w, http.StatusServiceUnavailable, codes.Unavailable, err.Error())
 
@@ -246,7 +258,7 @@ type pendingRecord struct {
 
 func (r *Receiver) export(ctx context.Context, req *collectorlogs.ExportLogsServiceRequest) (*collectorlogs.ExportLogsServiceResponse, error) {
 	var (
-		pending     []pendingRecord
+		pending     []pendingEvent
 		unsupported int
 	)
 
@@ -262,31 +274,32 @@ func (r *Receiver) export(ctx context.Context, req *collectorlogs.ExportLogsServ
 					continue
 				}
 
-				pending = append(pending, pendingRecord{resource: resourceLogs.GetResource(), record: record, converter: converter})
+				p := pendingRecord{resource: resourceLogs.GetResource(), record: record, converter: converter}
+				pending = append(pending, pendingEvent{label: converter.EventName, convert: func(meta *xatu.ClientMeta) (*xatu.DecoratedEvent, error) {
+					return convert(p, meta)
+				}})
 			}
 		}
 	}
 
 	r.metrics.addUnsupported(unsupported)
 
-	if len(pending) == 0 {
-		return &collectorlogs.ExportLogsServiceResponse{}, nil
-	}
-
-	meta, err := r.meta(ctx)
-	if err == nil && meta == nil {
-		err = errors.New("empty client metadata")
-	}
-
+	rejected, message, err := r.admit(ctx, pending, r.metrics.addRecord)
 	if err != nil {
-		for _, p := range pending {
-			r.metrics.addRecord(p.converter.EventName, resultUnavailable)
-		}
-
-		return nil, fmt.Errorf("client metadata is not available yet: %w", err)
+		return nil, err
 	}
 
-	return r.admitRecords(ctx, pending, meta)
+	resp := &collectorlogs.ExportLogsServiceResponse{}
+	if rejected > 0 {
+		resp.PartialSuccess = &collectorlogs.ExportLogsPartialSuccess{RejectedLogRecords: rejected, ErrorMessage: message}
+	}
+
+	return resp, nil
+}
+
+type pendingEvent struct {
+	label   string
+	convert func(meta *xatu.ClientMeta) (*xatu.DecoratedEvent, error)
 }
 
 type requestAdmission struct {
@@ -304,70 +317,80 @@ func (a *requestAdmission) reject(count int, message string) {
 	a.rejected += int64(count)
 }
 
-func (r *Receiver) admitRecords(ctx context.Context, pending []pendingRecord, meta *xatu.ClientMeta) (*collectorlogs.ExportLogsServiceResponse, error) {
+func (r *Receiver) admit(ctx context.Context, pending []pendingEvent, count func(label, result string)) (rejected int64, message string, err error) {
+	if len(pending) == 0 {
+		return 0, "", nil
+	}
+
+	meta, err := r.meta(ctx)
+	if err == nil && meta == nil {
+		err = errors.New("empty client metadata")
+	}
+
+	if err != nil {
+		for _, p := range pending {
+			count(p.label, resultUnavailable)
+		}
+
+		return 0, "", fmt.Errorf("client metadata is not available yet: %w", err)
+	}
+
 	var outcome requestAdmission
 
 	for i, p := range pending {
 		if ctx.Err() != nil {
 			for _, remaining := range pending[i:] {
-				r.metrics.addRecord(remaining.converter.EventName, resultCancelled)
+				count(remaining.label, resultCancelled)
 			}
 
-			outcome.reject(len(pending)-i, "request canceled before record admission")
+			outcome.reject(len(pending)-i, "request canceled before admission")
 			outcome.retryable = true
 
 			break
 		}
 
-		event, err := convert(p, meta)
+		event, err := p.convert(meta)
 		if err != nil {
-			r.metrics.addRecord(p.converter.EventName, resultRejected)
-			outcome.reject(1, fmt.Sprintf("%s: %.256s", p.converter.EventName, err))
+			count(p.label, resultRejected)
+			outcome.reject(1, fmt.Sprintf("%s: %.256s", p.label, err))
 
 			continue
 		}
 
-		r.recordAdmission(p.converter.EventName, r.emit(ctx, event), &outcome)
+		recordAdmission(p.label, r.emit(ctx, event), &outcome, count)
 	}
 
 	if outcome.retryable && !outcome.mayHaveSideEffects {
-		return nil, errors.New("output admission is temporarily unavailable")
+		return 0, "", errors.New("output admission is temporarily unavailable")
 	}
-
-	resp := &collectorlogs.ExportLogsServiceResponse{}
 
 	if outcome.rejected > 0 {
-		r.log.WithField("rejected", outcome.rejected).WithField("first_error", outcome.firstRejection).WithContext(ctx).Debug("Rejected OTLP telemetry records")
-
-		resp.PartialSuccess = &collectorlogs.ExportLogsPartialSuccess{
-			RejectedLogRecords: outcome.rejected,
-			ErrorMessage:       outcome.firstRejection,
-		}
+		r.log.WithField("rejected", outcome.rejected).WithField("first_error", outcome.firstRejection).WithContext(ctx).Debug("Rejected OTLP telemetry")
 	}
 
-	return resp, nil
+	return outcome.rejected, outcome.firstRejection, nil
 }
 
-func (r *Receiver) recordAdmission(eventName string, result Admission, outcome *requestAdmission) {
+func recordAdmission(label string, result Admission, outcome *requestAdmission, count func(label, result string)) {
 	const rejectedMessage = "Sentry output admission failed"
 
 	switch result {
 	case AdmissionAdmitted:
-		r.metrics.addRecord(eventName, resultAdmitted)
+		count(label, resultAdmitted)
 
 		outcome.mayHaveSideEffects = true
 	case AdmissionFiltered:
-		r.metrics.addRecord(eventName, resultFiltered)
+		count(label, resultFiltered)
 	case AdmissionRejected, AdmissionUnavailable:
-		r.metrics.addRecord(eventName, resultAdmissionRejected)
+		count(label, resultAdmissionRejected)
 		outcome.reject(1, rejectedMessage)
 		outcome.retryable = outcome.retryable || result == AdmissionUnavailable
 	case AdmissionIncomplete:
-		r.metrics.addRecord(eventName, resultAdmissionIncomplete)
+		count(label, resultAdmissionIncomplete)
 		outcome.reject(1, rejectedMessage)
 		outcome.mayHaveSideEffects = true
 	default:
-		r.metrics.addRecord(eventName, resultAdmissionUnknown)
+		count(label, resultAdmissionUnknown)
 
 		outcome.mayHaveSideEffects = true
 	}
@@ -379,17 +402,9 @@ func convert(p pendingRecord, meta *xatu.ClientMeta) (*xatu.DecoratedEvent, erro
 		return nil, err
 	}
 
-	clientMeta, ok := proto.Clone(meta).(*xatu.ClientMeta)
-	if !ok {
-		return nil, errors.New("failed to copy client metadata")
-	}
-
-	event := &xatu.DecoratedEvent{
-		Event: &xatu.Event{
-			DateTime: timestamppb.New(record.Time),
-			Id:       uuid.New().String(),
-		},
-		Meta: &xatu.Meta{Client: clientMeta},
+	event, err := newEvent(meta, record.Time)
+	if err != nil {
+		return nil, err
 	}
 
 	if err := p.converter.Convert(record, event); err != nil {
@@ -397,6 +412,21 @@ func convert(p pendingRecord, meta *xatu.ClientMeta) (*xatu.DecoratedEvent, erro
 	}
 
 	return event, nil
+}
+
+func newEvent(meta *xatu.ClientMeta, at time.Time) (*xatu.DecoratedEvent, error) {
+	clientMeta, ok := proto.Clone(meta).(*xatu.ClientMeta)
+	if !ok {
+		return nil, errors.New("failed to copy client metadata")
+	}
+
+	return &xatu.DecoratedEvent{
+		Event: &xatu.Event{
+			DateTime: timestamppb.New(at),
+			Id:       uuid.New().String(),
+		},
+		Meta: &xatu.Meta{Client: clientMeta},
+	}, nil
 }
 
 func readBody(w http.ResponseWriter, req *http.Request) ([]byte, error) {

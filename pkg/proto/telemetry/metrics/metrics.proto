@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package xatu.telemetry.metrics;
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/telemetry/metrics";
+
+import "google/protobuf/wrappers.proto";
+
+// Metric identifies one OTLP metric data point: its source, metric and
+// series.
+message Metric {
+  // NodeId is the resource attribute eth.node.id.
+  string node_id = 1 [ json_name = "node_id" ];
+  // ServiceName is the resource attribute service.name.
+  string service_name = 2 [ json_name = "service_name" ];
+  // ProcessId is the resource attribute service.instance.id.
+  string process_id = 3 [ json_name = "process_id" ];
+  string scope_name = 4 [ json_name = "scope_name" ];
+  string name = 5 [ json_name = "name" ];
+  string unit = 6 [ json_name = "unit" ];
+  // Attributes are the data point attributes, with non-string values in
+  // their decimal or boolean string form.
+  map<string, string> attributes = 7 [ json_name = "attributes" ];
+  google.protobuf.UInt64Value start_time_unix_ns = 8 [ json_name = "start_time_unix_ns" ];
+  google.protobuf.UInt64Value time_unix_ns = 9 [ json_name = "time_unix_ns" ];
+  uint32 flags = 10 [ json_name = "flags" ];
+}
+
+// Sum is one data point of an OTLP Sum metric.
+message Sum {
+  Metric metric = 1 [ json_name = "metric" ];
+  oneof value {
+    int64 as_int = 2 [ json_name = "as_int" ];
+    double as_double = 3 [ json_name = "as_double" ];
+  }
+  // AggregationTemporality is delta or cumulative.
+  string aggregation_temporality = 4 [ json_name = "aggregation_temporality" ];
+  bool is_monotonic = 5 [ json_name = "is_monotonic" ];
+}
+
+// Gauge is one data point of an OTLP Gauge metric.
+message Gauge {
+  Metric metric = 1 [ json_name = "metric" ];
+  oneof value {
+    int64 as_int = 2 [ json_name = "as_int" ];
+    double as_double = 3 [ json_name = "as_double" ];
+  }
+}
+
+// Histogram is one data point of an OTLP explicit-bucket Histogram metric.
+message Histogram {
+  Metric metric = 1 [ json_name = "metric" ];
+  uint64 count = 2 [ json_name = "count" ];
+  google.protobuf.DoubleValue sum = 3 [ json_name = "sum" ];
+  google.protobuf.DoubleValue min = 4 [ json_name = "min" ];
+  google.protobuf.DoubleValue max = 5 [ json_name = "max" ];
+  repeated uint64 bucket_counts = 6 [ json_name = "bucket_counts" ];
+  repeated double explicit_bounds = 7 [ json_name = "explicit_bounds" ];
+  // AggregationTemporality is delta or cumulative.
+  string aggregation_temporality = 8 [ json_name = "aggregation_temporality" ];
+}

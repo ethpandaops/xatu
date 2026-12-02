@@ -73,8 +73,9 @@ Sentry requires a single `yaml` config file. An example file can be found [here]
 | execution.stateSize.triggerMode | string | `head` | When to poll the state size: `head`, `block` (needs `execution.websocketEnabled`) or `interval` |
 | execution.stateSize.intervalSeconds | int | `12` | Seconds between state size polls in `interval` mode |
 | otlp.enabled | bool | `false` | Receive client telemetry events as OTLP logs and send each one as its own Xatu event. See [OTLP log admission](#otlp-log-admission). |
-| otlp.grpcAddr | string | `:4317` | Listen address of the OTLP LogsService over gRPC; empty disables it |
-| otlp.httpAddr | string | `:4318` | Listen address of OTLP/HTTP protobuf logs at `/v1/logs`; empty disables it |
+| otlp.grpcAddr | string | `:4317` | Listen address of the OTLP LogsService and MetricsService over gRPC; empty disables it |
+| otlp.httpAddr | string | `:4318` | Listen address of OTLP/HTTP protobuf logs at `/v1/logs` and metrics at `/v1/metrics`; empty disables it |
+| otlp.metricNamePrefixes | array<string> | `[]` | Metric name prefixes to store. Each data point of a matching Sum, Gauge or Histogram metric becomes an `OTEL_METRICS_SUM`, `OTEL_METRICS_GAUGE` or `OTEL_METRICS_HISTOGRAM` event. Other metrics are accepted and discarded, and exponential histograms and summaries are rejected. |
 | outputs | array<object> |  | List of outputs for the sentry to send data to                                                                                                |
 | outputs[].name | string |  | Name of the output                                                                                                                            |
 | outputs[].type | string |  | Type of output (`xatu`, `http`, `kafka`, stdout`)                                                                                             |

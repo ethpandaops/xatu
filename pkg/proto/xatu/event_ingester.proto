@@ -40,6 +40,7 @@ import "pkg/proto/libp2p/trace.proto";
 import "pkg/proto/libp2p/gossipsub/eth.proto";
 
 import "pkg/proto/telemetry/cl/cl.proto";
+import "pkg/proto/telemetry/metrics/metrics.proto";
 import "pkg/proto/telemetry/pq/pq.proto";
 
 import "pkg/proto/noderecord/consensus.proto";
@@ -2941,6 +2942,12 @@ message Event {
     OTEL_CL_OBJECT_PROCESSED = 177;
     OTEL_CL_OBJECT_STAGE = 178;
     OTEL_CL_TRAFFIC_CONTEXT = 179;
+
+    // Client metric data points received over OTLP metrics, one event per
+    // data point of an allowlisted metric.
+    OTEL_METRICS_SUM = 180;
+    OTEL_METRICS_GAUGE = 181;
+    OTEL_METRICS_HISTOGRAM = 182;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3818,6 +3825,13 @@ message DecoratedEvent {
         [ json_name = "OTEL_CL_OBJECT_STAGE" ];
     xatu.telemetry.cl.TrafficContext otel_cl_traffic_context = 300
         [ json_name = "OTEL_CL_TRAFFIC_CONTEXT" ];
+
+    xatu.telemetry.metrics.Sum otel_metrics_sum = 301
+        [ json_name = "OTEL_METRICS_SUM" ];
+    xatu.telemetry.metrics.Gauge otel_metrics_gauge = 302
+        [ json_name = "OTEL_METRICS_GAUGE" ];
+    xatu.telemetry.metrics.Histogram otel_metrics_histogram = 303
+        [ json_name = "OTEL_METRICS_HISTOGRAM" ];
   };
 }
 

@@ -1,0 +1,203 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Each row is one data point of an allowlisted OTLP Gauge metric received by a sentry over OTLP metrics.
+message OtelMetricsGauge {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // End of the data point window (OTLP TimeUnixNano) set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Start of the data point window (OTLP StartTimeUnixNano), nanosecond precision, 1970-01-01 when the point has none
+  int64 start_date_time = 13;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), empty when absent
+  string node_id = 14;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 15;
+  // Instance of the emitting service (resource attribute service.instance.id), the same process UUID as its OTLP log records
+  string process_id = 16;
+  // Instrumentation scope name of the metric
+  string scope_name = 17;
+  // Metric name, for example eth.cl.gossip.io
+  string metric_name = 18;
+  // Metric unit in UCUM, for example By
+  string metric_unit = 19;
+  // Data point attributes, non-string values as their decimal or boolean string
+  map<string, string> attributes = 20;
+  // Data point value. Integer points are stored exactly, the sentry rejects integers beyond 2^53
+  double value = 21;
+  // OTLP data point flags, 1 when the point has no recorded value
+  uint32 flags = 22;
+  // Name of the sentry that received the event
+  string meta_client_name = 23;
+  // Version of the sentry that received the event
+  string meta_client_version = 24;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 25;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 26;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 27;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 28;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 29;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 30;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 31;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 32;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 33;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 34;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 35;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 36;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 37;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 38;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 39;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 40;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 41;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 42;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; start_date_time retains its legacy microsecond units.
+  optional int64 start_date_time_unix_nano = 200003;
+}
+
+// Request for listing otel_metrics_gauge records
+message ListOtelMetricsGaugeRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by metric_name - Metric name, for example eth.cl.gossip.io (ORDER BY column 2 - optional)
+  StringFilter metric_name = 2;
+
+  // Filter by event_date_time - End of the data point window (OTLP TimeUnixNano) set by the emitting client, nanosecond precision (ORDER BY column 3 - optional)
+  Int64Filter event_date_time = 3;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), empty when absent (ORDER BY column 4 - optional)
+  StringFilter node_id = 4;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 5 - optional)
+  StringFilter service_name = 5;
+
+  // Filter by process_id - Instance of the emitting service (resource attribute service.instance.id), the same process UUID as its OTLP log records (ORDER BY column 6 - optional)
+  StringFilter process_id = 6;
+
+  // Filter by scope_name - Instrumentation scope name of the metric (ORDER BY column 7 - optional)
+  StringFilter scope_name = 7;
+
+  // Filter by attributes - Data point attributes, non-string values as their decimal or boolean string (ORDER BY column 8 - optional)
+  map<string, string> attributes = 8;
+
+  // Filter by start_date_time - Start of the data point window (OTLP StartTimeUnixNano), nanosecond precision, 1970-01-01 when the point has none (ORDER BY column 9 - optional)
+  Int64Filter start_date_time = 9;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 10;
+  // Filter by metric_unit - Metric unit in UCUM, for example By (optional)
+  StringFilter metric_unit = 11;
+  // Filter by value - Data point value. Integer points are stored exactly, the sentry rejects integers beyond 2^53 (optional)
+  google.protobuf.DoubleValue value = 12;
+  // Filter by flags - OTLP data point flags, 1 when the point has no recorded value (optional)
+  UInt32Filter flags = 13;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 14;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 15;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 16;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 17;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 18;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 19;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 20;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 21;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 22;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 23;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 24;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 25;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 26;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 27;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 28;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 29;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 30;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 31;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 32;
+
+  // The maximum number of otel_metrics_gauge to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListOtelMetricsGauge` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for start_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter start_date_time_unix_nano = 200003;
+}
+
+// Response for listing otel_metrics_gauge records
+message ListOtelMetricsGaugeResponse {
+  // The list of otel_metrics_gauge.
+  repeated OtelMetricsGauge otel_metrics_gauge = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_metrics_gauge record by primary key
+message GetOtelMetricsGaugeRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_metrics_gauge record
+message GetOtelMetricsGaugeResponse {
+  OtelMetricsGauge item = 1;
+}
+
+// Query otel_metrics_gauge data
+service OtelMetricsGaugeService {
+  // List records | Each row is one data point of an allowlisted OTLP Gauge metric received by a sentry over OTLP metrics.
+  rpc List(ListOtelMetricsGaugeRequest) returns (ListOtelMetricsGaugeResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelMetricsGaugeRequest) returns (GetOtelMetricsGaugeResponse);
+}

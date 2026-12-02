@@ -1,0 +1,232 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Immutable source observations; duplicates/conflicts and unresolved references retained for explicit reconciliation
+message OtelClTraffic {
+  // Storage ingestion time
+  uint32 updated_date_time = 11;
+  // Exact raw source event timestamp, never collector-corrected
+  int64 event_date_time = 12;
+  // Source logical node; infra/<host> for Brakebear
+  string node_id = 13;
+  // Source service identity
+  string service_name = 14;
+  // Source process UUID, distinct from collector
+  string process_id = 15;
+  // Source logical event sequence; exact retries/conflicts retained
+  uint64 event_seq = 16;
+  // Family-local immutable source context reference
+  string context_id = 17;
+  // production, experiment or replay
+  string mode = 18;
+  // Shared wire envelope version
+  string schema_version = 19;
+  // Exact original OTLP resource attributes separate from collector
+  string source_resource_json = 20;
+  // Source host.id resource, mandatory for infrastructure; empty if absent on client
+  string source_host_id = 21;
+  // Validated exact canonical source record; missing reasons, UInt64 strings and nanoseconds preserved
+  string canonical_record_json = 22;
+  // SHA256 canonical source plus source host identity for retry/conflict diagnostics
+  string payload_hash = 23;
+  // Exact nominal source UTC start
+  uint64 window_start_unix_ns = 24;
+  // Exact nominal source monotonic start
+  uint64 window_start_mono_ns = 25;
+  // Flattened descriptor, bucket, direction rows
+  repeated uint64 descriptor_ids = 26;
+  // Zero-based 100ms bucket index
+  repeated uint64 bucket_indices = 27;
+  // rx or tx
+  repeated string directions = 28;
+  // Exact encoded payload-copy bytes; NULL is missing, not zero
+  repeated uint64 payload_bytes = 29;
+  // Exact copy/partial units; NULL is missing
+  repeated uint64 units = 30;
+  // Missing marker aligned with each value; empty when observed
+  repeated string missing_reasons = 31;
+  // Name of the sentry that received the event
+  string meta_client_name = 32;
+  // Version of the sentry that received the event
+  string meta_client_version = 33;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 34;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 35;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 36;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 37;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 38;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 39;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 40;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 41;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 42;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 43;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 44;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 45;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 46;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 47;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 48;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 49;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 50;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Element-aligned NULL bitmap for payload_bytes: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool payload_bytes_nulls = 100019;
+  // Element-aligned NULL bitmap for units: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool units_nulls = 100020;
+}
+
+// Request for listing otel_cl_traffic records
+message ListOtelClTrafficRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Exact raw source event timestamp, never collector-corrected (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by process_id - Source process UUID, distinct from collector (ORDER BY column 3 - optional)
+  StringFilter process_id = 3;
+
+  // Filter by event_seq - Source logical event sequence; exact retries/conflicts retained (ORDER BY column 4 - optional)
+  UInt64Filter event_seq = 4;
+
+  // Filter by payload_hash - SHA256 canonical source plus source host identity for retry/conflict diagnostics (ORDER BY column 5 - optional)
+  StringFilter payload_hash = 5;
+
+  // Filter by updated_date_time - Storage ingestion time (optional)
+  UInt32Filter updated_date_time = 6;
+  // Filter by node_id - Source logical node; infra/<host> for Brakebear (optional)
+  StringFilter node_id = 7;
+  // Filter by service_name - Source service identity (optional)
+  StringFilter service_name = 8;
+  // Filter by context_id - Family-local immutable source context reference (optional)
+  StringFilter context_id = 9;
+  // Filter by mode - production, experiment or replay (optional)
+  StringFilter mode = 10;
+  // Filter by schema_version - Shared wire envelope version (optional)
+  StringFilter schema_version = 11;
+  // Filter by source_resource_json - Exact original OTLP resource attributes separate from collector (optional)
+  StringFilter source_resource_json = 12;
+  // Filter by source_host_id - Source host.id resource, mandatory for infrastructure; empty if absent on client (optional)
+  StringFilter source_host_id = 13;
+  // Filter by canonical_record_json - Validated exact canonical source record; missing reasons, UInt64 strings and nanoseconds preserved (optional)
+  StringFilter canonical_record_json = 14;
+  // Filter by window_start_unix_ns - Exact nominal source UTC start (optional)
+  UInt64Filter window_start_unix_ns = 15;
+  // Filter by window_start_mono_ns - Exact nominal source monotonic start (optional)
+  UInt64Filter window_start_mono_ns = 16;
+  // Filter by descriptor_ids - Flattened descriptor, bucket, direction rows (optional)
+  ArrayUInt64Filter descriptor_ids = 17;
+  // Filter by bucket_indices - Zero-based 100ms bucket index (optional)
+  ArrayUInt64Filter bucket_indices = 18;
+  // Filter by directions - rx or tx (optional)
+  ArrayStringFilter directions = 19;
+  // Filter by payload_bytes - Exact encoded payload-copy bytes; NULL is missing, not zero (optional)
+  ArrayUInt64Filter payload_bytes = 20;
+  // Filter by units - Exact copy/partial units; NULL is missing (optional)
+  ArrayUInt64Filter units = 21;
+  // Filter by missing_reasons - Missing marker aligned with each value; empty when observed (optional)
+  ArrayStringFilter missing_reasons = 22;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 23;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 24;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 25;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 26;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 27;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 28;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 29;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 30;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 31;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 32;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 33;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 34;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 35;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 36;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 37;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 38;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 39;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 40;
+
+  // The maximum number of otel_cl_traffic to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListOtelClTraffic` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+}
+
+// Response for listing otel_cl_traffic records
+message ListOtelClTrafficResponse {
+  // The list of otel_cl_traffic.
+  repeated OtelClTraffic otel_cl_traffic = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_cl_traffic record by primary key
+message GetOtelClTrafficRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_cl_traffic record
+message GetOtelClTrafficResponse {
+  OtelClTraffic item = 1;
+}
+
+// Query otel_cl_traffic data
+service OtelClTrafficService {
+  // List records | Immutable source observations; duplicates/conflicts and unresolved references retained for explicit reconciliation
+  rpc List(ListOtelClTrafficRequest) returns (ListOtelClTrafficResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelClTrafficRequest) returns (GetOtelClTrafficResponse);
+}

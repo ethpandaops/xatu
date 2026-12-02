@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains heartbeat events from libp2p peers
 
+// Contains heartbeat events from libp2p peers
 message Libp2pSyntheticHeartbeat {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -174,14 +174,14 @@ message ListLibp2pSyntheticHeartbeatRequest {
   // The maximum number of libp2p_synthetic_heartbeat to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 39;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pSyntheticHeartbeat` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 40;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 41;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_synthetic_heartbeat records
@@ -206,7 +206,7 @@ message GetLibp2pSyntheticHeartbeatResponse {
 
 // Query libp2p_synthetic_heartbeat data
 service Libp2pSyntheticHeartbeatService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains heartbeat events from libp2p peers
   rpc List(ListLibp2pSyntheticHeartbeatRequest) returns (ListLibp2pSyntheticHeartbeatResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pSyntheticHeartbeatRequest) returns (GetLibp2pSyntheticHeartbeatResponse);

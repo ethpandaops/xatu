@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Table for libp2p gossipsub aggregate and proof data.
 
+// Table for libp2p gossipsub aggregate and proof data.
 message Libp2pGossipsubAggregateAndProof {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -182,14 +182,14 @@ message ListLibp2pGossipsubAggregateAndProofRequest {
   // The maximum number of libp2p_gossipsub_aggregate_and_proof to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 41;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pGossipsubAggregateAndProof` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 42;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 43;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_gossipsub_aggregate_and_proof records
@@ -214,7 +214,7 @@ message GetLibp2pGossipsubAggregateAndProofResponse {
 
 // Query libp2p_gossipsub_aggregate_and_proof data
 service Libp2pGossipsubAggregateAndProofService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Table for libp2p gossipsub aggregate and proof data.
   rpc List(ListLibp2pGossipsubAggregateAndProofRequest) returns (ListLibp2pGossipsubAggregateAndProofResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubAggregateAndProofRequest) returns (GetLibp2pGossipsubAggregateAndProofResponse);

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row represents a transaction that was seen in the mempool by a sentry client. Sentries can report the same transaction multiple times if it has been long enough since the last report.
 
+// Each row represents a transaction that was seen in the mempool by a sentry client. Sentries can report the same transaction multiple times if it has been long enough since the last report.
 message MempoolTransaction {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -164,14 +164,14 @@ message ListMempoolTransactionRequest {
   // The maximum number of mempool_transaction to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 36;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListMempoolTransaction` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 37;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 38;
+  string order_by = 300003;
 }
 
 // Response for listing mempool_transaction records
@@ -196,7 +196,7 @@ message GetMempoolTransactionResponse {
 
 // Query mempool_transaction data
 service MempoolTransactionService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row represents a transaction that was seen in the mempool by a sentry client. Sentries can report the same transaction multiple times if it has been long enough since the last report.
   rpc List(ListMempoolTransactionRequest) returns (ListMempoolTransactionResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetMempoolTransactionRequest) returns (GetMempoolTransactionResponse);

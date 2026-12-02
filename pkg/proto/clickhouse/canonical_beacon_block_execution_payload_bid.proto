@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Winning execution payload bid from canonical beacon blocks (1 per block).
 
+// Winning execution payload bid from canonical beacon blocks (1 per block).
 message CanonicalBeaconBlockExecutionPayloadBid {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -176,14 +176,14 @@ message ListCanonicalBeaconBlockExecutionPayloadBidRequest {
   // The maximum number of canonical_beacon_block_execution_payload_bid to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 40;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListCanonicalBeaconBlockExecutionPayloadBid` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 41;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 42;
+  string order_by = 300003;
 }
 
 // Response for listing canonical_beacon_block_execution_payload_bid records
@@ -208,7 +208,7 @@ message GetCanonicalBeaconBlockExecutionPayloadBidResponse {
 
 // Query canonical_beacon_block_execution_payload_bid data
 service CanonicalBeaconBlockExecutionPayloadBidService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Winning execution payload bid from canonical beacon blocks (1 per block).
   rpc List(ListCanonicalBeaconBlockExecutionPayloadBidRequest) returns (ListCanonicalBeaconBlockExecutionPayloadBidResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockExecutionPayloadBidRequest) returns (GetCanonicalBeaconBlockExecutionPayloadBidResponse);

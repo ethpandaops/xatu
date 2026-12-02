@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API eventstream "finalized checkpoint" data from each sentry client attached to a beacon node.
 
+// Contains beacon API eventstream "finalized checkpoint" data from each sentry client attached to a beacon node.
 message BeaconApiEthV1EventsFinalizedCheckpoint {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -126,14 +126,14 @@ message ListBeaconApiEthV1EventsFinalizedCheckpointRequest {
   // The maximum number of beacon_api_eth_v1_events_finalized_checkpoint to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 27;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListBeaconApiEthV1EventsFinalizedCheckpoint` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 28;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 29;
+  string order_by = 300003;
 }
 
 // Response for listing beacon_api_eth_v1_events_finalized_checkpoint records
@@ -158,7 +158,7 @@ message GetBeaconApiEthV1EventsFinalizedCheckpointResponse {
 
 // Query beacon_api_eth_v1_events_finalized_checkpoint data
 service BeaconApiEthV1EventsFinalizedCheckpointService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API eventstream "finalized checkpoint" data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV1EventsFinalizedCheckpointRequest) returns (ListBeaconApiEthV1EventsFinalizedCheckpointResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsFinalizedCheckpointRequest) returns (GetBeaconApiEthV1EventsFinalizedCheckpointResponse);

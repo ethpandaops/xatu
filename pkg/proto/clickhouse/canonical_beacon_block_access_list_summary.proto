@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a per-block summary of the EIP-7928 block access list from a beacon block (1 row per block).
 
+// Contains a per-block summary of the EIP-7928 block access list from a beacon block (1 row per block).
 message CanonicalBeaconBlockAccessListSummary {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -184,14 +184,14 @@ message ListCanonicalBeaconBlockAccessListSummaryRequest {
   // The maximum number of canonical_beacon_block_access_list_summary to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 42;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListCanonicalBeaconBlockAccessListSummary` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 43;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 44;
+  string order_by = 300003;
 }
 
 // Response for listing canonical_beacon_block_access_list_summary records
@@ -216,7 +216,7 @@ message GetCanonicalBeaconBlockAccessListSummaryResponse {
 
 // Query canonical_beacon_block_access_list_summary data
 service CanonicalBeaconBlockAccessListSummaryService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a per-block summary of the EIP-7928 block access list from a beacon block (1 row per block).
   rpc List(ListCanonicalBeaconBlockAccessListSummaryRequest) returns (ListCanonicalBeaconBlockAccessListSummaryResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockAccessListSummaryRequest) returns (GetCanonicalBeaconBlockAccessListSummaryResponse);

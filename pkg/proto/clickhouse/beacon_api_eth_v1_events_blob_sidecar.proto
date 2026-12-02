@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API eventstream "blob_sidecar" data from each sentry client attached to a beacon node.
 
+// Contains beacon API eventstream "blob_sidecar" data from each sentry client attached to a beacon node.
 message BeaconApiEthV1EventsBlobSidecar {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -142,14 +142,14 @@ message ListBeaconApiEthV1EventsBlobSidecarRequest {
   // The maximum number of beacon_api_eth_v1_events_blob_sidecar to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 31;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListBeaconApiEthV1EventsBlobSidecar` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 32;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 33;
+  string order_by = 300003;
 }
 
 // Response for listing beacon_api_eth_v1_events_blob_sidecar records
@@ -174,7 +174,7 @@ message GetBeaconApiEthV1EventsBlobSidecarResponse {
 
 // Query beacon_api_eth_v1_events_blob_sidecar data
 service BeaconApiEthV1EventsBlobSidecarService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API eventstream "blob_sidecar" data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV1EventsBlobSidecarRequest) returns (ListBeaconApiEthV1EventsBlobSidecarResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsBlobSidecarRequest) returns (GetBeaconApiEthV1EventsBlobSidecarResponse);

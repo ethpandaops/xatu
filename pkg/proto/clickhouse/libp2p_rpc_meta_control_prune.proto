@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the "Prune" control messages from the peer.
 
+// Contains the details of the "Prune" control messages from the peer.
 message Libp2pRpcMetaControlPrune {
   // Unique identifier for each "Prune" control record
   int64 unique_key = 11;
@@ -125,14 +125,14 @@ message ListLibp2pRpcMetaControlPruneRequest {
   // The maximum number of libp2p_rpc_meta_control_prune to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 27;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pRpcMetaControlPrune` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 28;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 29;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_rpc_meta_control_prune records
@@ -157,7 +157,7 @@ message GetLibp2pRpcMetaControlPruneResponse {
 
 // Query libp2p_rpc_meta_control_prune data
 service Libp2pRpcMetaControlPruneService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the "Prune" control messages from the peer.
   rpc List(ListLibp2pRpcMetaControlPruneRequest) returns (ListLibp2pRpcMetaControlPruneResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaControlPruneRequest) returns (GetLibp2pRpcMetaControlPruneResponse);

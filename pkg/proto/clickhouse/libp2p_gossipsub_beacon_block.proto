@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Table for libp2p gossipsub beacon block data.
 
+// Table for libp2p gossipsub beacon block data.
 message Libp2pGossipsubBeaconBlock {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -158,14 +158,14 @@ message ListLibp2pGossipsubBeaconBlockRequest {
   // The maximum number of libp2p_gossipsub_beacon_block to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 35;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pGossipsubBeaconBlock` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 36;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 37;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_gossipsub_beacon_block records
@@ -190,7 +190,7 @@ message GetLibp2pGossipsubBeaconBlockResponse {
 
 // Query libp2p_gossipsub_beacon_block data
 service Libp2pGossipsubBeaconBlockService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Table for libp2p gossipsub beacon block data.
   rpc List(ListLibp2pGossipsubBeaconBlockRequest) returns (ListLibp2pGossipsubBeaconBlockResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubBeaconBlockRequest) returns (GetLibp2pGossipsubBeaconBlockResponse);

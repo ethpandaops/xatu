@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains attester slashing from a beacon block.
 
+// Contains attester slashing from a beacon block.
 message CanonicalBeaconBlockAttesterSlashing {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -129,14 +129,14 @@ message ListCanonicalBeaconBlockAttesterSlashingRequest {
   // The maximum number of canonical_beacon_block_attester_slashing to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 27;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListCanonicalBeaconBlockAttesterSlashing` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 28;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 29;
+  string order_by = 300003;
 }
 
 // Response for listing canonical_beacon_block_attester_slashing records
@@ -161,7 +161,7 @@ message GetCanonicalBeaconBlockAttesterSlashingResponse {
 
 // Query canonical_beacon_block_attester_slashing data
 service CanonicalBeaconBlockAttesterSlashingService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains attester slashing from a beacon block.
   rpc List(ListCanonicalBeaconBlockAttesterSlashingRequest) returns (ListCanonicalBeaconBlockAttesterSlashingResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlockAttesterSlashingRequest) returns (GetCanonicalBeaconBlockAttesterSlashingResponse);

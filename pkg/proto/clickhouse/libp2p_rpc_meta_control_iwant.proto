@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains IWANT control messages from gossipsub. Collected from deep instrumentation within forked consensus layer clients. Peers request specific message IDs. Partition: monthly by `event_date_time`
 
+// Contains IWANT control messages from gossipsub. Collected from deep instrumentation within forked consensus layer clients. Peers request specific message IDs. Partition: monthly by `event_date_time`
 message Libp2pRpcMetaControlIwant {
   // Unique identifier for each "I want" control record
   int64 unique_key = 11;
@@ -111,14 +111,14 @@ message ListLibp2pRpcMetaControlIwantRequest {
   // The maximum number of libp2p_rpc_meta_control_iwant to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 23;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pRpcMetaControlIwant` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 24;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 25;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_rpc_meta_control_iwant records
@@ -143,7 +143,7 @@ message GetLibp2pRpcMetaControlIwantResponse {
 
 // Query libp2p_rpc_meta_control_iwant data
 service Libp2pRpcMetaControlIwantService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains IWANT control messages from gossipsub. Collected from deep instrumentation within forked consensus layer clients. Peers request specific message IDs. Partition: monthly by `event_date_time`
   rpc List(ListLibp2pRpcMetaControlIwantRequest) returns (ListLibp2pRpcMetaControlIwantResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaControlIwantRequest) returns (GetLibp2pRpcMetaControlIwantResponse);

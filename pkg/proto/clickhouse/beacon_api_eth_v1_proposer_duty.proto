@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a proposer duty from a beacon block.
 
+// Contains a proposer duty from a beacon block.
 message BeaconApiEthV1ProposerDuty {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -129,14 +129,14 @@ message ListBeaconApiEthV1ProposerDutyRequest {
   // The maximum number of beacon_api_eth_v1_proposer_duty to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 28;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListBeaconApiEthV1ProposerDuty` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 29;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 30;
+  string order_by = 300003;
 }
 
 // Response for listing beacon_api_eth_v1_proposer_duty records
@@ -161,7 +161,7 @@ message GetBeaconApiEthV1ProposerDutyResponse {
 
 // Query beacon_api_eth_v1_proposer_duty data
 service BeaconApiEthV1ProposerDutyService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a proposer duty from a beacon block.
   rpc List(ListBeaconApiEthV1ProposerDutyRequest) returns (ListBeaconApiEthV1ProposerDutyResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1ProposerDutyRequest) returns (GetBeaconApiEthV1ProposerDutyResponse);

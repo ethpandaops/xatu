@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the details of the RPC subscriptions from the peer.
 
+// Contains the details of the RPC subscriptions from the peer.
 message Libp2pRpcMetaSubscription {
   // Unique identifier for each RPC subscription record
   int64 unique_key = 11;
@@ -130,14 +130,14 @@ message ListLibp2pRpcMetaSubscriptionRequest {
   // The maximum number of libp2p_rpc_meta_subscription to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 28;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pRpcMetaSubscription` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 29;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 30;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_rpc_meta_subscription records
@@ -162,7 +162,7 @@ message GetLibp2pRpcMetaSubscriptionResponse {
 
 // Query libp2p_rpc_meta_subscription data
 service Libp2pRpcMetaSubscriptionService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the details of the RPC subscriptions from the peer.
   rpc List(ListLibp2pRpcMetaSubscriptionRequest) returns (ListLibp2pRpcMetaSubscriptionResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pRpcMetaSubscriptionRequest) returns (GetLibp2pRpcMetaSubscriptionResponse);

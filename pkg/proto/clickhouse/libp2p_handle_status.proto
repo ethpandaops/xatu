@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the status handling events for libp2p peers.
 
+// Contains the status handling events for libp2p peers.
 message Libp2pHandleStatus {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -154,14 +154,14 @@ message ListLibp2pHandleStatusRequest {
   // The maximum number of libp2p_handle_status to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 34;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pHandleStatus` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 35;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 36;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_handle_status records
@@ -186,7 +186,7 @@ message GetLibp2pHandleStatusResponse {
 
 // Query libp2p_handle_status data
 service Libp2pHandleStatusService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the status handling events for libp2p peers.
   rpc List(ListLibp2pHandleStatusRequest) returns (ListLibp2pHandleStatusResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pHandleStatusRequest) returns (GetLibp2pHandleStatusResponse);

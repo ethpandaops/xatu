@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains raw gossipsub message payloads keyed by message ID. The sharding key is content-derived so duplicates from multiple capture clients land on the same shard and deduplicate.
 
+// Contains raw gossipsub message payloads keyed by message ID. The sharding key is content-derived so duplicates from multiple capture clients land on the same shard and deduplicate.
 message Libp2pGossipsubMessagePayload {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -130,14 +130,14 @@ message ListLibp2pGossipsubMessagePayloadRequest {
   // The maximum number of libp2p_gossipsub_message_payload to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 28;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pGossipsubMessagePayload` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 29;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 30;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_gossipsub_message_payload records
@@ -162,7 +162,7 @@ message GetLibp2pGossipsubMessagePayloadResponse {
 
 // Query libp2p_gossipsub_message_payload data
 service Libp2pGossipsubMessagePayloadService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains raw gossipsub message payloads keyed by message ID. The sharding key is content-derived so duplicates from multiple capture clients land on the same shard and deduplicate.
   rpc List(ListLibp2pGossipsubMessagePayloadRequest) returns (ListLibp2pGossipsubMessagePayloadResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubMessagePayloadRequest) returns (GetLibp2pGossipsubMessagePayloadResponse);

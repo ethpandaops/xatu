@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains the metadata handling events for libp2p peers.
 
+// Contains the metadata handling events for libp2p peers.
 message Libp2pHandleMetadata {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -125,14 +125,14 @@ message ListLibp2pHandleMetadataRequest {
   // The maximum number of libp2p_handle_metadata to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 26;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pHandleMetadata` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 27;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 28;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_handle_metadata records
@@ -157,7 +157,7 @@ message GetLibp2pHandleMetadataResponse {
 
 // Query libp2p_handle_metadata data
 service Libp2pHandleMetadataService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains the metadata handling events for libp2p peers.
   rpc List(ListLibp2pHandleMetadataRequest) returns (ListLibp2pHandleMetadataResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pHandleMetadataRequest) returns (GetLibp2pHandleMetadataResponse);

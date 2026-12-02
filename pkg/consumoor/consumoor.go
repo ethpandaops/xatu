@@ -124,6 +124,11 @@ func New(
 			Info("Discovered Kafka topics for per-topic streams")
 	}
 
+	startOffsets, err := source.StartOffsets(ctx, &config.Kafka, topics, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("choosing start offsets: %w", err)
+	}
+
 	streams := make([]topicStream, 0, len(topics))
 	consumerGroups := make([]string, 0, len(topics))
 
@@ -131,6 +136,13 @@ func New(
 		topicKafkaCfg := config.Kafka.ApplyTopicOverride(topic)
 		topicKafkaCfg.Topics = []string{"^" + regexp.QuoteMeta(topic) + "$"}
 		topicKafkaCfg.ConsumerGroup = config.Kafka.ConsumerGroup + "-" + topic
+		topicKafkaCfg.OffsetDefault = startOffsets[topic]
+
+		if topicKafkaCfg.OffsetDefault != config.Kafka.OffsetDefault {
+			cLog.WithField("topic", topic).
+				WithField("start_offset", topicKafkaCfg.OffsetDefault).
+				Info("Topic is newer than newTopicMaxAge, reading it from the earliest offset when its group has no committed offset")
+		}
 
 		consumerGroups = append(consumerGroups, topicKafkaCfg.ConsumerGroup)
 
@@ -457,13 +469,26 @@ func (c *Consumoor) discoverAndDiff(
 
 	c.metrics.ActiveTopics().Set(float64(len(current)))
 
-	// Find newly appeared topics and start streams for them.
+	newTopics := make([]string, 0)
+
 	for _, t := range topics {
 		if _, ok := previous[t]; !ok {
-			c.log.WithField("topic", t).WithContext(ctx).
-				Info("Discovered new topic matching pattern")
-			c.startTopicStream(ctx, g, t)
+			newTopics = append(newTopics, t)
 		}
+	}
+
+	startOffsets, err := source.StartOffsets(ctx, &c.config.Kafka, newTopics, time.Now())
+	if err != nil {
+		c.log.WithError(err).WithContext(ctx).Warn("Choosing start offsets for new topics failed")
+
+		return previous
+	}
+
+	for _, t := range newTopics {
+		c.log.WithField("topic", t).
+			WithField("start_offset", startOffsets[t]).WithContext(ctx).
+			Info("Discovered new topic matching pattern")
+		c.startTopicStream(ctx, g, t, startOffsets[t])
 	}
 
 	// Find disappeared topics.
@@ -484,6 +509,7 @@ func (c *Consumoor) startTopicStream(
 	ctx context.Context,
 	g *errgroup.Group,
 	topic string,
+	startOffset string,
 ) {
 	c.mu.Lock()
 
@@ -499,6 +525,7 @@ func (c *Consumoor) startTopicStream(
 	topicKafkaCfg := c.config.Kafka.ApplyTopicOverride(topic)
 	topicKafkaCfg.Topics = []string{"^" + regexp.QuoteMeta(topic) + "$"}
 	topicKafkaCfg.ConsumerGroup = c.config.Kafka.ConsumerGroup + "-" + topic
+	topicKafkaCfg.OffsetDefault = startOffset
 
 	if _, hasOverride := c.config.Kafka.TopicOverrides[topic]; hasOverride {
 		c.log.WithField("topic", topic).

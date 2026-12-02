@@ -20,6 +20,12 @@ const (
 	SASLMechanismOAUTHBEARER = "OAUTHBEARER"
 )
 
+// Start offsets a consumer group without a committed offset can use.
+const (
+	OffsetEarliest = "earliest"
+	OffsetLatest   = "latest"
+)
+
 // supportedSASLMechanisms is the set of SASL mechanisms accepted by Validate.
 // An empty mechanism string is also valid and defaults to PLAIN.
 var supportedSASLMechanisms = map[string]struct{}{
@@ -97,6 +103,13 @@ type KafkaConfig struct {
 	// OffsetDefault controls where to start consuming when no offset exists.
 	// Valid values: "earliest" or "latest".
 	OffsetDefault string `yaml:"offsetDefault" default:"earliest"`
+	// NewTopicMaxAge applies when OffsetDefault is "latest": a topic whose
+	// retained records are all younger than this, such as one created by
+	// its first produce, is read from the earliest offset, so its first
+	// records are not skipped. Older topics still start at the latest offset,
+	// so a renamed consumer group does not replay their retention.
+	// Set to 0 to always use OffsetDefault. Default: 24h.
+	NewTopicMaxAge time.Duration `yaml:"newTopicMaxAge" default:"24h"`
 
 	// CommitInterval controls Kafka offset commit cadence for kafka_franz.
 	CommitInterval time.Duration `yaml:"commitInterval" default:"5s"`
@@ -183,8 +196,12 @@ func (c *KafkaConfig) Validate() error {
 		return errors.New("kafka: encoding must be 'json' or 'protobuf'")
 	}
 
-	if c.OffsetDefault != "earliest" && c.OffsetDefault != "latest" {
+	if c.OffsetDefault != OffsetEarliest && c.OffsetDefault != OffsetLatest {
 		return errors.New("kafka: offsetDefault must be 'earliest' or 'latest'")
+	}
+
+	if c.NewTopicMaxAge < 0 {
+		return errors.New("kafka: newTopicMaxAge must be >= 0")
 	}
 
 	if c.SessionTimeoutMs <= 0 {

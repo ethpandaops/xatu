@@ -77,6 +77,9 @@ message Libp2pGossipsubBeaconBlock {
   google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 43;
   // Name of the network associated with the client
   string meta_network_name = 44;
+  google.protobuf.UInt32Value message_size_compressed = 1001;
+  google.protobuf.UInt32Value message_size_uncompressed = 1002;
+  string message_size_source = 1003;
 }
 
 // Request for listing libp2p_gossipsub_beacon_block records
@@ -154,6 +157,12 @@ message ListLibp2pGossipsubBeaconBlockRequest {
   NullableUInt32Filter meta_client_geo_autonomous_system_number = 33;
   // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
   NullableStringFilter meta_client_geo_autonomous_system_organization = 34;
+  // Filter by message_size_compressed (optional)
+  NullableUInt32Filter message_size_compressed = 1001;
+  // Filter by message_size_uncompressed (optional)
+  NullableUInt32Filter message_size_uncompressed = 1002;
+  // Filter by message_size_source (optional)
+  StringFilter message_size_source = 1003;
 
   // The maximum number of libp2p_gossipsub_beacon_block to return.
   // If unspecified, at most 100 items will be returned.

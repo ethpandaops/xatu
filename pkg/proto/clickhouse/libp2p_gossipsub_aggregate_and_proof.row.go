@@ -57,6 +57,9 @@ type Libp2PGossipsubAggregateAndProofRow struct {
 	MetaClientGeoAutonomousSystemOrganization *string `ch:"meta_client_geo_autonomous_system_organization" json:"meta_client_geo_autonomous_system_organization"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 	AttestationDataIndex *uint64 `ch:"attestation_data_index" json:"attestation_data_index"`
+	MessageSizeCompressed *uint32 `ch:"message_size_compressed" json:"message_size_compressed"`
+	MessageSizeUncompressed *uint32 `ch:"message_size_uncompressed" json:"message_size_uncompressed"`
+	MessageSizeSource string `ch:"message_size_source" json:"message_size_source"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -127,5 +130,12 @@ func (r *Libp2PGossipsubAggregateAndProofRow) ToProto() *Libp2PGossipsubAggregat
 	if r.AttestationDataIndex != nil {
 		p.AttestationDataIndex = wrapperspb.UInt64(*r.AttestationDataIndex)
 	}
+	if r.MessageSizeCompressed != nil {
+		p.MessageSizeCompressed = wrapperspb.UInt32(*r.MessageSizeCompressed)
+	}
+	if r.MessageSizeUncompressed != nil {
+		p.MessageSizeUncompressed = wrapperspb.UInt32(*r.MessageSizeUncompressed)
+	}
+	p.MessageSizeSource = r.MessageSizeSource
 	return p
 }

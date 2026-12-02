@@ -83,6 +83,9 @@ message Libp2pGossipsubExecutionPayloadEnvelope {
   int32 meta_network_id = 46;
   // Ethereum network name
   string meta_network_name = 47;
+  google.protobuf.UInt32Value message_size_compressed = 1001;
+  google.protobuf.UInt32Value message_size_uncompressed = 1002;
+  string message_size_source = 1003;
 }
 
 // Request for listing libp2p_gossipsub_execution_payload_envelope records
@@ -166,6 +169,12 @@ message ListLibp2pGossipsubExecutionPayloadEnvelopeRequest {
   NullableStringFilter meta_client_geo_autonomous_system_organization = 36;
   // Filter by meta_network_id - Ethereum network ID (optional)
   Int32Filter meta_network_id = 37;
+  // Filter by message_size_compressed (optional)
+  NullableUInt32Filter message_size_compressed = 1001;
+  // Filter by message_size_uncompressed (optional)
+  NullableUInt32Filter message_size_uncompressed = 1002;
+  // Filter by message_size_source (optional)
+  StringFilter message_size_source = 1003;
 
   // The maximum number of libp2p_gossipsub_execution_payload_envelope to return.
   // If unspecified, at most 100 items will be returned.

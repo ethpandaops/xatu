@@ -1254,6 +1254,104 @@ func BuildListLibp2PGossipsubAggregateAndProofQuery(req *ListLibp2PGossipsubAggr
 		}
 	}
 
+	// Add filter for column: message_size_compressed
+	if req.MessageSizeCompressed != nil {
+		switch filter := req.MessageSizeCompressed.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("message_size_compressed", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("message_size_compressed", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("message_size_compressed", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("message_size_compressed", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("message_size_compressed", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("message_size_compressed", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("message_size_compressed", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("message_size_compressed", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("message_size_compressed", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("message_size_compressed")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("message_size_compressed")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: message_size_uncompressed
+	if req.MessageSizeUncompressed != nil {
+		switch filter := req.MessageSizeUncompressed.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("message_size_uncompressed", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("message_size_uncompressed", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("message_size_uncompressed", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("message_size_uncompressed", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("message_size_uncompressed", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("message_size_uncompressed", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("message_size_uncompressed", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("message_size_uncompressed", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("message_size_uncompressed", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("message_size_uncompressed")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("message_size_uncompressed")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: message_size_source
+	if req.MessageSizeSource != nil {
+		switch filter := req.MessageSizeSource.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("message_size_source", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("message_size_source", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("message_size_source", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("message_size_source", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("message_size_source", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("message_size_source", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("message_size_source", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("message_size_source", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("message_size_source", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1279,7 +1377,7 @@ func BuildListLibp2PGossipsubAggregateAndProofQuery(req *ListLibp2PGossipsubAggr
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "wallclock_slot", "wallclock_slot_start_date_time", "wallclock_epoch", "wallclock_epoch_start_date_time", "propagation_slot_start_diff", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "aggregator_index", "committee_index", "aggregation_bits", "beacon_block_root", "source_epoch", "source_root", "target_epoch", "target_root", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "attestation_data_index"}
+		validFields := []string{"updated_date_time", "event_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "wallclock_slot", "wallclock_slot_start_date_time", "wallclock_epoch", "wallclock_epoch_start_date_time", "propagation_slot_start_diff", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "aggregator_index", "committee_index", "aggregation_bits", "beacon_block_root", "source_epoch", "source_root", "target_epoch", "target_root", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "attestation_data_index", "message_size_compressed", "message_size_uncompressed", "message_size_source"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1291,7 +1389,7 @@ func BuildListLibp2PGossipsubAggregateAndProofQuery(req *ListLibp2PGossipsubAggr
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "propagation_slot_start_diff", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "aggregator_index", "committee_index", "aggregation_bits", "NULLIF(`beacon_block_root`, repeat('\x00', 66)) AS `beacon_block_root`", "source_epoch", "NULLIF(`source_root`, repeat('\x00', 66)) AS `source_root`", "target_epoch", "NULLIF(`target_root`, repeat('\x00', 66)) AS `target_root`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "attestation_data_index"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "propagation_slot_start_diff", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "aggregator_index", "committee_index", "aggregation_bits", "NULLIF(`beacon_block_root`, repeat('\x00', 66)) AS `beacon_block_root`", "source_epoch", "NULLIF(`source_root`, repeat('\x00', 66)) AS `source_root`", "target_epoch", "NULLIF(`target_root`, repeat('\x00', 66)) AS `target_root`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "attestation_data_index", "message_size_compressed", "message_size_uncompressed", "message_size_source"}
 
 	return BuildParameterizedQuery("libp2p_gossipsub_aggregate_and_proof", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1311,7 +1409,7 @@ func BuildGetLibp2PGossipsubAggregateAndProofQuery(req *GetLibp2PGossipsubAggreg
 	orderByClause := " ORDER BY meta_network_name, slot_start_date_time, meta_client_name, peer_id_unique_key, message_id"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "propagation_slot_start_diff", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "aggregator_index", "committee_index", "aggregation_bits", "NULLIF(`beacon_block_root`, repeat('\x00', 66)) AS `beacon_block_root`", "source_epoch", "NULLIF(`source_root`, repeat('\x00', 66)) AS `source_root`", "target_epoch", "NULLIF(`target_root`, repeat('\x00', 66)) AS `target_root`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "attestation_data_index"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "propagation_slot_start_diff", "peer_id_unique_key", "message_id", "message_size", "topic_layer", "topic_fork_digest_value", "topic_name", "topic_encoding", "aggregator_index", "committee_index", "aggregation_bits", "NULLIF(`beacon_block_root`, repeat('\x00', 66)) AS `beacon_block_root`", "source_epoch", "NULLIF(`source_root`, repeat('\x00', 66)) AS `source_root`", "target_epoch", "NULLIF(`target_root`, repeat('\x00', 66)) AS `target_root`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "attestation_data_index", "message_size_compressed", "message_size_uncompressed", "message_size_source"}
 
 	// Return single record
 	return BuildParameterizedQuery("libp2p_gossipsub_aggregate_and_proof", columns, qb, orderByClause, 1, 0, options...)

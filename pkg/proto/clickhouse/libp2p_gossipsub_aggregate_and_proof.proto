@@ -91,6 +91,9 @@ message Libp2pGossipsubAggregateAndProof {
   string meta_network_name = 50;
   // Original Gloas/PQ AttestationData.index before committee projection (0 or 1 for valid payload votes), NULL for pre-Gloas or unavailable data
   google.protobuf.UInt64Value attestation_data_index = 51;
+  google.protobuf.UInt32Value message_size_compressed = 1001;
+  google.protobuf.UInt32Value message_size_uncompressed = 1002;
+  string message_size_source = 1003;
 }
 
 // Request for listing libp2p_gossipsub_aggregate_and_proof records
@@ -182,6 +185,12 @@ message ListLibp2pGossipsubAggregateAndProofRequest {
   NullableStringFilter meta_client_geo_autonomous_system_organization = 40;
   // Filter by attestation_data_index - Original Gloas/PQ AttestationData.index before committee projection (0 or 1 for valid payload votes), NULL for pre-Gloas or unavailable data (optional)
   NullableUInt64Filter attestation_data_index = 41;
+  // Filter by message_size_compressed (optional)
+  NullableUInt32Filter message_size_compressed = 1001;
+  // Filter by message_size_uncompressed (optional)
+  NullableUInt32Filter message_size_uncompressed = 1002;
+  // Filter by message_size_source (optional)
+  StringFilter message_size_source = 1003;
 
   // The maximum number of libp2p_gossipsub_aggregate_and_proof to return.
   // If unspecified, at most 100 items will be returned.

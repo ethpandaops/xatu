@@ -2,6 +2,7 @@ FROM rust:1.100-bookworm AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends \
   cmake \
   protobuf-compiler \
+  libprotobuf-dev \
   libssl-dev \
   libzstd-dev \
   zlib1g-dev \

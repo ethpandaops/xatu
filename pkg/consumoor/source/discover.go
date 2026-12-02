@@ -45,8 +45,10 @@ func DiscoverTopics(
 
 // StartOffsets returns the start offset (earliest or latest) each topic's
 // consumer group uses when it has no committed offset. With OffsetDefault
-// latest and a positive NewTopicMaxAge, a topic whose retained records are all
-// younger than NewTopicMaxAge, or that has none, starts at earliest.
+// latest and a positive NewTopicMaxAge, a topic starts at earliest when every
+// partition is either empty or has never had records deleted and holds no
+// record older than NewTopicMaxAge, so its first record was produced within
+// NewTopicMaxAge. A topic that retention has trimmed is never treated as new.
 func StartOffsets(
 	ctx context.Context,
 	cfg *KafkaConfig,
@@ -79,6 +81,15 @@ func StartOffsets(
 		return nil, fmt.Errorf("listing start offsets: %w", err)
 	}
 
+	ends, err := adm.ListEndOffsets(ctx, topics...)
+	if err == nil {
+		err = ends.Error()
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("listing end offsets: %w", err)
+	}
+
 	cutoff := now.Add(-cfg.NewTopicMaxAge).UnixMilli()
 
 	afterCutoff, err := adm.ListOffsetsAfterMilli(ctx, cutoff, topics...)
@@ -93,7 +104,13 @@ func StartOffsets(
 	old := make(map[string]bool, len(topics))
 
 	starts.Each(func(start kadm.ListedOffset) {
-		if after, ok := afterCutoff.Lookup(start.Topic, start.Partition); !ok || after.Offset != start.Offset {
+		end, ok := ends.Lookup(start.Topic, start.Partition)
+		if ok && end.Offset == start.Offset {
+			return
+		}
+
+		after, ok := afterCutoff.Lookup(start.Topic, start.Partition)
+		if !ok || start.Offset != 0 || after.Offset != 0 {
 			old[start.Topic] = true
 		}
 	})

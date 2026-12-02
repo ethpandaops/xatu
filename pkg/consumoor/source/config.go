@@ -104,10 +104,11 @@ type KafkaConfig struct {
 	// Valid values: "earliest" or "latest".
 	OffsetDefault string `yaml:"offsetDefault" default:"earliest"`
 	// NewTopicMaxAge applies when OffsetDefault is "latest": a topic whose
-	// retained records are all younger than this, such as one created by
-	// its first produce, is read from the earliest offset, so its first
-	// records are not skipped. Older topics still start at the latest offset,
-	// so a renamed consumer group does not replay their retention.
+	// first record was produced less than this long ago, such as one created
+	// by its first produce, or that is empty, is read from the earliest
+	// offset, so its first records are not skipped. A topic that retention
+	// has trimmed still starts at the latest offset, so a renamed consumer
+	// group does not replay its retention.
 	// Set to 0 to always use OffsetDefault. Default: 24h.
 	NewTopicMaxAge time.Duration `yaml:"newTopicMaxAge" default:"24h"`
 

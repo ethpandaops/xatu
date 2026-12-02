@@ -17,6 +17,12 @@ import (
 func clFixtures(t *testing.T) []fixture {
 	t.Helper()
 
+	return timingFixtures(t, false)
+}
+
+func timingFixtures(t *testing.T, includePQ bool) []fixture {
+	t.Helper()
+
 	out := []fixture{}
 	add := func(name string, raw json.RawMessage) {
 		var record map[string]any
@@ -35,12 +41,45 @@ func clFixtures(t *testing.T) []fixture {
 		out = append(out, fixture{name: name, raw: raw, record: record, data: members})
 	}
 
-	for _, file := range []string{"examples.json", "lighthouse-recorder.json"} {
+	files := []string{"examples.json", "lighthouse-recorder.json", "readiness.json"}
+	if includePQ {
+		files = append(files, "lighthouse-pq-recorder.json")
+	}
+
+	for _, file := range files {
 		var records []json.RawMessage
 		readJSON(t, "../cl/testdata/"+file, &records)
 
 		for i, raw := range records {
 			add(fmt.Sprintf("%s/%d", file, i), raw)
+		}
+
+		if file == "readiness.json" {
+			var record map[string]any
+
+			decoder := json.NewDecoder(bytes.NewReader(records[len(records)-1]))
+			decoder.UseNumber()
+			require.NoError(t, decoder.Decode(&record))
+			data, ok := record["data"].(map[string]any)
+			require.True(t, ok)
+			object, ok := data["object"].(map[string]any)
+			require.True(t, ok)
+
+			object["builder_index"] = "18446744073709551615"
+			observed, ok := data["observed"].(map[string]any)
+			require.True(t, ok)
+
+			observed["mono_ns"] = "0"
+			observed["unix_ns"] = "1796083200123456789"
+			record["timestamp_unix_ns"] = observed["unix_ns"]
+			record["event_seq"] = json.Number("100001")
+			id, ok := data["stage_id"].(map[string]any)
+			require.True(t, ok)
+
+			id["id"] = "stage-exact-sentinel"
+			raw, err := json.Marshal(record)
+			require.NoError(t, err)
+			add("stage-sentinel-nanosecond-zero", raw)
 		}
 	}
 
@@ -59,7 +98,7 @@ func clFixtures(t *testing.T) []fixture {
 	return out
 }
 func TestCLMixedFamilyPipeline(t *testing.T) {
-	fixtures := append(clFixtures(t), loadFixtures(t)[:1]...)
+	fixtures := append(timingFixtures(t, true), loadFixtures(t)[:1]...)
 	h := startReceiver(t)
 
 	request, ordered := exportRequest(t, fixtures)

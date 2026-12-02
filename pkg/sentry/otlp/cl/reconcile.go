@@ -10,8 +10,10 @@ import (
 // Reconciliation is an offline bounded-window result, not an ingestion filter.
 // Missing references are retained; export order never determines validity.
 type Reconciliation struct {
-	UnresolvedContexts int `json:"unresolved_contexts"` //nolint:tagliatelle // Exact published contract fixture/diagnostic key.
-	UnresolvedReceipts int `json:"unresolved_receipts"` //nolint:tagliatelle // Exact published contract fixture/diagnostic key.
+	UnresolvedStageReceipts int `json:"unresolved_stage_receipts"` //nolint:tagliatelle // Published contract diagnostic key.
+	UnresolvedStageAttempts int `json:"unresolved_stage_attempts"` //nolint:tagliatelle // Published contract diagnostic key.
+	UnresolvedContexts      int `json:"unresolved_contexts"`       //nolint:tagliatelle // Exact published contract fixture/diagnostic key.
+	UnresolvedReceipts      int `json:"unresolved_receipts"`       //nolint:tagliatelle // Exact published contract fixture/diagnostic key.
 }
 
 // CheckSequence validates a caller-bounded analysis window, accepting exact
@@ -22,6 +24,7 @@ func CheckSequence(records []map[string]any) (Reconciliation, error) {
 	seen := map[string]string{}
 	contexts := map[string]map[string]any{}
 	receipts := map[string]map[string]any{}
+	attempts := map[string]map[string]any{}
 	ids := map[string]bool{}
 	unique := []map[string]any{}
 
@@ -64,7 +67,9 @@ func CheckSequence(records []map[string]any) (Reconciliation, error) {
 		case eventReceived:
 			field = receiptField
 		case eventProcessed:
-			field = "attempt"
+			field = attemptField
+		case eventStage:
+			field = "stage_id"
 		}
 
 		ref := object(d, field)
@@ -76,6 +81,9 @@ func CheckSequence(records []map[string]any) (Reconciliation, error) {
 
 		ids[key] = true
 
+		if field == attemptField {
+			attempts[text(ref, "process_id")+"/"+text(ref, "id")] = r
+		}
 		if field == receiptField {
 			receipts[text(ref, "process_id")+"/"+text(ref, "id")] = r
 		}
@@ -104,6 +112,11 @@ func CheckSequence(records []map[string]any) (Reconciliation, error) {
 			return result, err
 		}
 
+		if name == eventStage {
+			if err := reconcileStage(r, ctx, contexts, receipts, attempts, &result); err != nil {
+				return result, err
+			}
+		}
 		if name != eventProcessed {
 			continue
 		}
@@ -138,7 +151,7 @@ func CheckSequence(records []map[string]any) (Reconciliation, error) {
 		}
 
 		received := number(object(rd, "received"), "mono_ns")
-		for _, key := range []string{"admitted", "decode_started", "decode_finished", "validation_started", "validation_finished", terminalField} {
+		for _, key := range []string{admittedField, "decode_started", "decode_finished", "validation_started", "validation_finished", terminalField} {
 			p := object(d, key)
 			if observed(p) && number(p, "mono_ns") < received {
 				return result, errors.New("processing before receipt")

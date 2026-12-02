@@ -263,6 +263,9 @@ func (f fixture) str(t *testing.T, key string) string {
 var failureOutcomes = map[string]bool{
 	"eth.cl.object_published/failed":       true,
 	"eth.cl.object_published/not_observed": true,
+	"eth.cl.object_stage/invalid":          true,
+	"eth.cl.object_stage/error":            true,
+	"eth.cl.object_stage/cancelled":        true,
 	"eth.cl.object_processed/rejected":     true,
 	"eth.cl.object_processed/decode_error": true,
 	"eth.cl.object_processed/error":        true,

@@ -2924,6 +2924,7 @@ message Event {
     OTEL_CL_OBJECT_PUBLISHED = 166;
     OTEL_CL_OBJECT_RECEIVED = 167;
     OTEL_CL_OBJECT_PROCESSED = 168;
+    OTEL_CL_OBJECT_STAGE = 169;
 
   }
   // Name is the name of the event.
@@ -3798,6 +3799,8 @@ message DecoratedEvent {
         [ json_name = "OTEL_CL_OBJECT_RECEIVED" ];
     xatu.telemetry.cl.Record otel_cl_object_processed = 289
         [ json_name = "OTEL_CL_OBJECT_PROCESSED" ];
+    xatu.telemetry.cl.Record otel_cl_object_stage = 290
+        [ json_name = "OTEL_CL_OBJECT_STAGE" ];
   };
 }
 

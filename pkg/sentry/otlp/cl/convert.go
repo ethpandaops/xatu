@@ -1,5 +1,5 @@
 // Package cl receives the opt-in eth.cl.* object timing family. The pinned
-// schema is from ethDreamer/pq-measurement-spec commit 90c99625547d6d0d411662acff952350d48068a4.
+// schema is from ethDreamer/pq-measurement-spec commit 31f70ac344840700cafdb9560f91296078236a90.
 package cl
 
 import (
@@ -29,7 +29,7 @@ var compiledSchema *jsonschema.Schema
 var errSchema error
 
 // Names are exact registered names, not prefix-based acceptance.
-var Names = []string{eventContext, eventPublished, eventReceived, eventProcessed}
+var Names = []string{eventContext, eventPublished, eventReceived, eventProcessed, eventStage}
 
 func schema() (*jsonschema.Schema, error) {
 	schemaOnce.Do(func() {
@@ -122,6 +122,9 @@ func Converters() []otlp.Converter {
 			case Names[3]:
 				e.Event.Name = xatu.Event_OTEL_CL_OBJECT_PROCESSED
 				e.Data = &xatu.DecoratedEvent_OtelClObjectProcessed{OtelClObjectProcessed: payload}
+			case eventStage:
+				e.Event.Name = xatu.Event_OTEL_CL_OBJECT_STAGE
+				e.Data = &xatu.DecoratedEvent_OtelClObjectStage{OtelClObjectStage: payload}
 			default:
 				return errors.New("unknown CL event")
 			}
@@ -191,8 +194,10 @@ func failureType(r map[string]any) string {
 	switch text(r, "event_name") {
 	case eventPublished:
 		failures = map[string]bool{"failed": true, "not_observed": true}
+	case eventStage:
+		failures = map[string]bool{invalidOutcome: true, errorOutcome: true, cancelledOutcome: true}
 	case eventProcessed:
-		for _, v := range []string{"rejected", "decode_error", "error", "dropped", "expired", "cancelled"} {
+		for _, v := range []string{"rejected", "decode_error", errorOutcome, "dropped", "expired", cancelledOutcome} {
 			failures[v] = true
 		}
 	}

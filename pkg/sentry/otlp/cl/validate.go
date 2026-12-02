@@ -60,8 +60,8 @@ func Validate(r map[string]any) error {
 		return validateContext(d, pid)
 	}
 
-	for _, key := range []string{"publication", "attempt", receiptField} {
-		if ref := object(d, key); ref != nil && text(ref, "process_id") != pid {
+	for _, key := range []string{"publication", attemptField, receiptField, "stage_id", "related_receipt", relatedAttemptField} {
+		if ref := object(d, key); ref != nil && text(ref, "process_id") != "" && text(ref, "process_id") != pid {
 			return errors.New("cross-process local CL reference")
 		}
 	}
@@ -114,6 +114,8 @@ func Payload(event *xatu.DecoratedEvent) (payload *clproto.Record, name string) 
 		return event.GetOtelClObjectReceived(), Names[2]
 	case xatu.Event_OTEL_CL_OBJECT_PROCESSED:
 		return event.GetOtelClObjectProcessed(), Names[3]
+	case xatu.Event_OTEL_CL_OBJECT_STAGE:
+		return event.GetOtelClObjectStage(), eventStage
 	default:
 		return nil, ""
 	}
@@ -199,6 +201,9 @@ func validateTiming(r, d map[string]any, pid, name string) error {
 		terminal = object(d, "received")
 	}
 
+	if terminal == nil {
+		terminal = object(d, "observed")
+	}
 	if text(r, "timestamp_unix_ns") != text(terminal, "unix_ns") {
 		return errors.New("CL event timestamp differs from occurrence")
 	}
@@ -231,7 +236,7 @@ func validateTiming(r, d map[string]any, pid, name string) error {
 		}
 	}
 
-	order := []string{"admitted", "decode_started", "decode_finished", "validation_started", "validation_finished", terminalField}
+	order := []string{admittedField, "decode_started", "decode_finished", "validation_started", "validation_finished", terminalField}
 	if name == eventPublished {
 		order = []string{"handoff", "invoked", "returned", terminalField}
 	}
@@ -261,7 +266,7 @@ func validateReadiness(d, obj map[string]any) error {
 
 	status := text(ready, "execution_status")
 
-	hasStatus := status == "valid" || status == "invalid" || status == "syncing" || status == "accepted"
+	hasStatus := status == validOutcome || status == invalidOutcome || status == "syncing" || status == "accepted"
 	if hasStatus != observed(object(ready, "execution_validated")) {
 		return errors.New("EL status/response timestamp mismatch")
 	}

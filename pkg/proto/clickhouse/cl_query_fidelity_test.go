@@ -47,3 +47,32 @@ func TestCLQueryFidelity(t *testing.T) {
 	_, err = BuildListOtelClObjectProcessedQuery(request)
 	require.Error(t, err)
 }
+
+func TestCLStageQueryFidelity(t *testing.T) {
+	const ns int64 = 1796083200123456789
+
+	builder := uint64(math.MaxUint64)
+	row := OtelClObjectStageRow{EventDateTime: ns / 1000, EventDateTimeUnixNano: ns, ObservedDateTime: ns / 1000, ObservedDateTimeUnixNano: ns, ObservedMonoNs: 0, BuilderIndex: &builder, RelatedReceiptMissing: "not_exposed", StageId: "stage-1", Stage: "execution", Outcome: "syncing"}
+	message := row.ToProto()
+	raw, err := protojson.Marshal(message)
+	require.NoError(t, err)
+
+	var back OtelClObjectStage
+	require.NoError(t, protojson.Unmarshal(raw, &back))
+	require.True(t, proto.Equal(message, &back))
+	require.Equal(t, ns, back.GetObservedDateTimeUnixNano())
+	require.Equal(t, uint64(math.MaxUint64), back.GetBuilderIndex().GetValue())
+	require.Nil(t, back.GetRelatedReceiptId())
+	require.Zero(t, back.GetObservedMonoNs())
+	require.Equal(t, "syncing", back.GetOutcome())
+
+	req := &ListOtelClObjectStageRequest{MetaNetworkName: &StringFilter{Filter: &StringFilter_Eq{Eq: "stage-test"}}, ObservedDateTimeUnixNano: &Int64Filter{Filter: &Int64Filter_Between{Between: &Int64Range{Min: ns, Max: wrapperspb.Int64(ns + 1)}}}}
+	q, err := BuildListOtelClObjectStageQuery(req)
+	require.NoError(t, err)
+	require.Contains(t, q.Query, "fromUnixTimestamp64Nano(toInt64(?))")
+	require.Contains(t, q.Query, "observed_date_time_unix_nano")
+	require.Equal(t, []any{"stage-test", ns, ns + 1}, q.Args)
+	req.ObservedDateTime = &Int64Filter{Filter: &Int64Filter_Eq{Eq: ns / 1000}}
+	_, err = BuildListOtelClObjectStageQuery(req)
+	require.Error(t, err)
+}

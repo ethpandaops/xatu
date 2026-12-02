@@ -127,6 +127,9 @@ jobs:
           mkdir -p digests
           created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           for target in distroless debian; do
+            docker buildx build context --file release.Dockerfile --target "$target" \
+              --platform "linux/${ARCH}" --load --tag "xatu-check:${target}"
+            docker run --rm "xatu-check:${target}" --version
             if [[ $PUSH == true ]]; then
               output="type=image,name=${IMAGE},push-by-digest=true,name-canonical=true,push=true"
             else

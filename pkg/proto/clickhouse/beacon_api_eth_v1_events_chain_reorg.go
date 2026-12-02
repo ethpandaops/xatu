@@ -946,6 +946,40 @@ func BuildListBeaconApiEthV1EventsChainReorgQuery(req *ListBeaconApiEthV1EventsC
 		}
 	}
 
+	// Add filter for column: meta_client_clock_drift
+	if req.MetaClientClockDrift != nil {
+		switch filter := req.MetaClientClockDrift.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_client_clock_drift", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_client_clock_drift", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_client_clock_drift", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_client_clock_drift", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_client_clock_drift", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_client_clock_drift", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_client_clock_drift", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_client_clock_drift")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_client_clock_drift")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -971,7 +1005,7 @@ func BuildListBeaconApiEthV1EventsChainReorgQuery(req *ListBeaconApiEthV1EventsC
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "slot", "slot_start_date_time", "propagation_slot_start_diff", "depth", "old_head_block", "new_head_block", "old_head_state", "new_head_state", "epoch", "epoch_start_date_time", "execution_optimistic", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+		validFields := []string{"updated_date_time", "event_date_time", "slot", "slot_start_date_time", "propagation_slot_start_diff", "depth", "old_head_block", "new_head_block", "old_head_state", "new_head_state", "epoch", "epoch_start_date_time", "execution_optimistic", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -983,7 +1017,7 @@ func BuildListBeaconApiEthV1EventsChainReorgQuery(req *ListBeaconApiEthV1EventsC
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "propagation_slot_start_diff", "toUInt32(`depth`) AS `depth`", "NULLIF(`old_head_block`, repeat('\x00', 66)) AS `old_head_block`", "NULLIF(`new_head_block`, repeat('\x00', 66)) AS `new_head_block`", "NULLIF(`old_head_state`, repeat('\x00', 66)) AS `old_head_state`", "NULLIF(`new_head_state`, repeat('\x00', 66)) AS `new_head_state`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "execution_optimistic", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "propagation_slot_start_diff", "toUInt32(`depth`) AS `depth`", "NULLIF(`old_head_block`, repeat('\x00', 66)) AS `old_head_block`", "NULLIF(`new_head_block`, repeat('\x00', 66)) AS `new_head_block`", "NULLIF(`old_head_state`, repeat('\x00', 66)) AS `old_head_state`", "NULLIF(`new_head_state`, repeat('\x00', 66)) AS `new_head_state`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "execution_optimistic", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
 
 	return BuildParameterizedQuery("beacon_api_eth_v1_events_chain_reorg", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1003,7 +1037,7 @@ func BuildGetBeaconApiEthV1EventsChainReorgQuery(req *GetBeaconApiEthV1EventsCha
 	orderByClause := " ORDER BY meta_network_name, slot_start_date_time, meta_client_name, old_head_block, new_head_block"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "propagation_slot_start_diff", "toUInt32(`depth`) AS `depth`", "NULLIF(`old_head_block`, repeat('\x00', 66)) AS `old_head_block`", "NULLIF(`new_head_block`, repeat('\x00', 66)) AS `new_head_block`", "NULLIF(`old_head_state`, repeat('\x00', 66)) AS `old_head_state`", "NULLIF(`new_head_state`, repeat('\x00', 66)) AS `new_head_state`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "execution_optimistic", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "propagation_slot_start_diff", "toUInt32(`depth`) AS `depth`", "NULLIF(`old_head_block`, repeat('\x00', 66)) AS `old_head_block`", "NULLIF(`new_head_block`, repeat('\x00', 66)) AS `new_head_block`", "NULLIF(`old_head_state`, repeat('\x00', 66)) AS `old_head_state`", "NULLIF(`new_head_state`, repeat('\x00', 66)) AS `new_head_state`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "execution_optimistic", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
 
 	// Return single record
 	return BuildParameterizedQuery("beacon_api_eth_v1_events_chain_reorg", columns, qb, orderByClause, 1, 0, options...)

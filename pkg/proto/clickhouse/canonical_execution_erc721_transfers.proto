@@ -5,8 +5,8 @@ package clickhouse.v1;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains canonical execution erc721 transfer data.
 
+// Contains canonical execution erc721 transfer data.
 message CanonicalExecutionErc721Transfers {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -64,14 +64,14 @@ message ListCanonicalExecutionErc721TransfersRequest {
   // The maximum number of canonical_execution_erc721_transfers to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 12;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListCanonicalExecutionErc721Transfers` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 13;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 14;
+  string order_by = 300003;
 }
 
 // Response for listing canonical_execution_erc721_transfers records
@@ -96,7 +96,7 @@ message GetCanonicalExecutionErc721TransfersResponse {
 
 // Query canonical_execution_erc721_transfers data
 service CanonicalExecutionErc721TransfersService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains canonical execution erc721 transfer data.
   rpc List(ListCanonicalExecutionErc721TransfersRequest) returns (ListCanonicalExecutionErc721TransfersResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionErc721TransfersRequest) returns (GetCanonicalExecutionErc721TransfersResponse);

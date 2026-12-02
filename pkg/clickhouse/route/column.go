@@ -10,6 +10,7 @@ import (
 
 	"github.com/ClickHouse/ch-go/proto"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 // NormalizeIPToIPv6 parses an IP string and returns proto.IPv6.
@@ -65,6 +66,15 @@ func NullableBuilderIndex(raw uint64) proto.Nullable[uint64] {
 	}
 
 	return proto.NewNullable[uint64](raw)
+}
+
+// NullableInt64 maps an optional protobuf int64 to a Nullable, NULL when unset.
+func NullableInt64(v *wrapperspb.Int64Value) proto.Nullable[int64] {
+	if v == nil {
+		return proto.Nullable[int64]{}
+	}
+
+	return proto.NewNullable[int64](v.GetValue())
 }
 
 // NormalizeConsensusVersion strips the implementation prefix from a

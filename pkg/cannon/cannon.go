@@ -23,6 +23,7 @@ import (
 	"github.com/google/uuid"
 	perrors "github.com/pkg/errors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/ethpandaops/xatu/pkg/cannon/coordinator"
 	"github.com/ethpandaops/xatu/pkg/cannon/deriver"
@@ -332,6 +333,7 @@ func (c *Cannon) createNewClientMeta(ctx context.Context) (*xatu.ClientMeta, err
 		Os:             runtime.GOOS,
 		ModuleName:     xatu.ModuleName_CANNON,
 		ClockDrift:     uint64(c.clockDrift.Milliseconds()),
+		ClockDriftMs:   wrapperspb.Int64(0),
 		Ethereum: &xatu.ClientMeta_Ethereum{
 			Network:   networkMeta,
 			Execution: &xatu.ClientMeta_Ethereum_Execution{},
@@ -376,7 +378,7 @@ func (c *Cannon) syncClockDrift(ctx context.Context) error {
 		return err
 	}
 
-	c.clockDrift = response.ClockOffset
+	c.clockDrift = response.ClockOffset.Round(time.Millisecond)
 	c.log.WithField("drift", c.clockDrift).WithContext(ctx).Info("Updated clock drift")
 
 	return err

@@ -10428,6 +10428,7 @@ dependencies = [
  "async-trait",
  "axum",
  "clap",
+ "clickhouse",
  "crc32fast",
  "discv5",
  "enr",
@@ -10456,6 +10457,7 @@ dependencies = [
  "tonic",
  "tracing",
  "uuid",
+ "xatu-clickhouse",
  "xatu-common",
  "xatu-proto",
 ]

@@ -44,9 +44,9 @@ pub(crate) struct EventBuilder {
 }
 
 impl EventBuilder {
-    fn meta(&self, network_id: u64, network_override: bool) -> ClientMeta {
+    fn meta(&self, network_id: u64) -> ClientMeta {
         let mut name = network_name(network_id);
-        if network_override && !self.network_override.is_empty() {
+        if !self.network_override.is_empty() {
             name.clone_from(&self.network_override);
         }
         ClientMeta {
@@ -96,7 +96,7 @@ impl EventBuilder {
                 id: uuid::Uuid::new_v4().to_string(),
             }),
             meta: Some(Meta {
-                client: Some(self.meta(status.network_id, false)),
+                client: Some(self.meta(status.network_id)),
                 server: None,
             }),
             data: Some(Data::NodeRecordExecution(data)),
@@ -134,7 +134,7 @@ impl EventBuilder {
                 id: uuid::Uuid::new_v4().to_string(),
             }),
             meta: Some(Meta {
-                client: Some(self.meta(status.network_id, true)),
+                client: Some(self.meta(status.network_id)),
                 server: None,
             }),
             data: Some(Data::NodeRecordConsensus(data)),

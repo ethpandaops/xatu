@@ -90,7 +90,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         })
         .collect::<Result<Vec<_>>>()?;
     let seen = SeenRecords::default();
-    let coordinator = Arc::new(Client::new(&config.coordinator, seen.clone())?);
+    let coordinator = Arc::new(Client::new(&config.coordinator, seen.clone()).await?);
     tracing::info!(module = MODULE_CACHE, "Duplicate cache started");
     let id = uuid::Uuid::new_v4().to_string();
     let cancel = CancellationToken::new();
@@ -483,7 +483,7 @@ fn execution_handler(
 ) -> status::ExecutionHandler {
     let network_ids = kind.network_ids().to_vec();
     let fork_id_hashes = kind.fork_id_hashes().to_vec();
-    let emit_events = kind.is_xatu();
+    let emit_events = kind.is_xatu() || !kind.network_ids().is_empty();
     Arc::new(move |status: ExecutionNodeStatus| {
         let (coordinator, sinks, suppressors, builder) = (
             coordinator.clone(),
@@ -520,7 +520,7 @@ fn execution_handler(
             if emit_events {
                 send_to_sinks(&sinks, &suppressors, builder.execution(&status)).await;
             }
-            if let Err(e) = coordinator.rpc.create_execution_status(status).await {
+            if let Err(e) = coordinator.handle_execution_status(status).await {
                 tracing::error!(error = %e, topic = "execution_status", module = MODULE_P2P, "Subscriber error");
             }
         }
@@ -551,7 +551,7 @@ fn consensus_handler(
                 ])
                 .inc();
             send_to_sinks(&sinks, &suppressors, builder.consensus(&status)).await;
-            if let Err(e) = coordinator.rpc.create_consensus_status(status).await {
+            if let Err(e) = coordinator.handle_consensus_status(status).await {
                 tracing::error!(error = %e, topic = "consensus_status", module = MODULE_P2P, "Subscriber error");
             }
         }

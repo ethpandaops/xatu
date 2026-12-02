@@ -53,9 +53,14 @@ pub(crate) struct EthereumConfig {
     pub(crate) network_override: String,
 }
 
+pub(crate) const COORDINATOR_TYPE_XATU: &str = "xatu";
+pub(crate) const COORDINATOR_TYPE_CLICKHOUSE: &str = "clickhouse";
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct CoordinatorConfig {
+    #[serde(rename = "type")]
+    pub(crate) r#type: String,
     pub(crate) address: String,
     pub(crate) headers: HashMap<String, String>,
     pub(crate) tls: bool,
@@ -67,11 +72,38 @@ pub(crate) struct CoordinatorConfig {
     pub(crate) max_export_batch_size: usize,
     pub(crate) concurrent_execution_peers: i32,
     pub(crate) concurrent_consensus_peers: i32,
+    pub(crate) clickhouse: CoordinatorClickHouseConfig,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct CoordinatorClickHouseConfig {
+    pub(crate) dsn: String,
+}
+
+impl CoordinatorConfig {
+    fn validate(&self) -> Result<()> {
+        match self.r#type.as_str() {
+            COORDINATOR_TYPE_XATU | "" => {
+                if self.address.is_empty() {
+                    bail!("address is required");
+                }
+            }
+            COORDINATOR_TYPE_CLICKHOUSE => {
+                if self.clickhouse.dsn.is_empty() {
+                    bail!("clickhouse.dsn is required");
+                }
+            }
+            other => bail!("unknown coordinator type {other:?}"),
+        }
+        Ok(())
+    }
 }
 
 impl Default for CoordinatorConfig {
     fn default() -> Self {
         Self {
+            r#type: COORDINATOR_TYPE_XATU.into(),
             address: String::new(),
             headers: HashMap::new(),
             tls: false,
@@ -81,6 +113,7 @@ impl Default for CoordinatorConfig {
             max_export_batch_size: 512,
             concurrent_execution_peers: 100,
             concurrent_consensus_peers: 100,
+            clickhouse: CoordinatorClickHouseConfig::default(),
         }
     }
 }
@@ -177,6 +210,13 @@ pub(crate) struct StaticConfig {
     pub(crate) restart: Duration,
     pub(crate) execution: ExecutionConfig,
     pub(crate) consensus: ConsensusConfig,
+    /// Keeps execution statuses from these networks only. When set, execution
+    /// statuses are also sent to the outputs.
+    pub(crate) network_ids: Vec<u64>,
+    #[serde(deserialize_with = "hex_strings")]
+    pub(crate) fork_id_hashes: Vec<String>,
+    #[serde(deserialize_with = "hex_strings")]
+    pub(crate) fork_digests: Vec<String>,
 }
 
 impl Default for StaticConfig {
@@ -188,6 +228,9 @@ impl Default for StaticConfig {
             restart: Duration::from_secs(120),
             execution: ExecutionConfig::default(),
             consensus: ConsensusConfig::default(),
+            network_ids: Vec::new(),
+            fork_id_hashes: Vec::new(),
+            fork_digests: Vec::new(),
         }
     }
 }
@@ -314,14 +357,14 @@ impl P2pKind {
 
     pub(crate) fn network_ids(&self) -> &[u64] {
         match self {
-            Self::Static(_) => &[],
+            Self::Static(c) => &c.network_ids,
             Self::Xatu(c) => &c.network_ids,
         }
     }
 
     pub(crate) fn fork_id_hashes(&self) -> &[String] {
         match self {
-            Self::Static(_) => &[],
+            Self::Static(c) => &c.fork_id_hashes,
             Self::Xatu(c) => &c.fork_id_hashes,
         }
     }
@@ -334,9 +377,7 @@ impl P2pKind {
 impl Config {
     pub(crate) fn validate(&self) -> Result<()> {
         self.p2p.validate().context("p2p config error")?;
-        if self.coordinator.address.is_empty() {
-            bail!("coordinator config error: address is required");
-        }
+        self.coordinator.validate().context("coordinator config error")?;
         for out in &self.outputs {
             if out.sink_type == "unknown" {
                 bail!("output {}: sink type is required", out.name);

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/IBM/sarama"
+	"github.com/eapache/go-resiliency/breaker"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -14,6 +16,12 @@ import (
 	"github.com/ethpandaops/xatu/pkg/observability"
 	"github.com/ethpandaops/xatu/pkg/processor"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+)
+
+var (
+	topicNotReadyTimeout    = 30 * time.Second
+	topicNotReadyBackoff    = 250 * time.Millisecond
+	topicNotReadyMaxBackoff = 5 * time.Second
 )
 
 // ItemExporter sends batches of events to Kafka topics. It supports both
@@ -132,7 +140,7 @@ func (e *ItemExporter) sendUpstream(ctx context.Context, items []*xatu.Decorated
 
 	errorCount := 0
 
-	err := e.client.SendMessages(msgs)
+	err := e.sendMessages(ctx, msgs)
 	if err != nil {
 		var errs sarama.ProducerErrors
 		if errors.As(err, &errs) {
@@ -154,6 +162,62 @@ func (e *ItemExporter) sendUpstream(ctx context.Context, items []*xatu.Decorated
 	e.log.WithField("count", len(msgs)-errorCount).WithContext(ctx).Debug("Items written to Kafka")
 
 	return nil
+}
+
+func (e *ItemExporter) sendMessages(ctx context.Context, msgs []*sarama.ProducerMessage) error {
+	ctx, cancel := context.WithTimeout(ctx, topicNotReadyTimeout)
+	defer cancel()
+
+	backoff := topicNotReadyBackoff
+
+	for {
+		err := e.client.SendMessages(msgs)
+
+		retry := topicNotReadyMessages(err)
+		if len(retry) == 0 {
+			return err
+		}
+
+		e.log.
+			WithError(err).
+			WithField("events", len(retry)).
+			WithField("backoff", backoff).WithContext(ctx).
+			Warn("Kafka topic not ready, retrying")
+
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(backoff):
+		}
+
+		backoff = min(backoff*2, topicNotReadyMaxBackoff)
+		msgs = retry
+	}
+}
+
+// topicNotReadyMessages returns the failed messages of err when every failure
+// is one sarama reports while a topic has no partition leader yet, as while
+// the broker auto-creates it. Sarama gives up on such a topic after its
+// metadata retries and then opens a per-topic breaker for 10s.
+func topicNotReadyMessages(err error) []*sarama.ProducerMessage {
+	var errs sarama.ProducerErrors
+	if !errors.As(err, &errs) {
+		return nil
+	}
+
+	msgs := make([]*sarama.ProducerMessage, 0, len(errs))
+
+	for _, producerError := range errs {
+		if !errors.Is(producerError.Err, sarama.ErrLeaderNotAvailable) &&
+			!errors.Is(producerError.Err, sarama.ErrUnknownTopicOrPartition) &&
+			!errors.Is(producerError.Err, breaker.ErrBreakerOpen) {
+			return nil
+		}
+
+		msgs = append(msgs, producerError.Msg)
+	}
+
+	return msgs
 }
 
 func propagationContexts(ctx context.Context, count int) []context.Context {

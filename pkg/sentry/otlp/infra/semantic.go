@@ -322,6 +322,10 @@ func infraSources(ix graphIndex) error {
 				return err
 			}
 
+			if Text(p, "name") == "tx_queue_len_packets" && !link {
+				return errors.New("tx_queue_len_packets is a link setting, not a leaf queue limit")
+			}
+
 			if Text(p, "name") == "netem_loss_ppm" && n > 1000000 {
 				return errors.New("netem loss range")
 			}

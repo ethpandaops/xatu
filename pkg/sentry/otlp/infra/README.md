@@ -52,7 +52,7 @@ DateTime64(9), other clock points are exact UInt64 nanosecond columns.
 
 ## Deployment order
 
-1. Apply migration `041_otel_infra_network` on the target database/cluster.
+1. Confirm `043` is still newer than the target database and deployed release migrations, then apply migration `043_otel_infra_network` on the target database/cluster.
 2. Deploy this version to Xatu servers and query consumers so they know both
    event types and tables. Regenerate dependent consumers if they embed protos.
 3. Deploy this version to pilot sentries with their existing OTLP logs receiver
@@ -65,8 +65,53 @@ DateTime64(9), other clock points are exact UInt64 nanosecond columns.
    processor drops, and Brakebear exporter failures. Receiver admission does not
    imply durable ClickHouse storage.
 
+Do not enable **any** Brakebear sender until the server, storage writer, query
+consumers, and pilot sentries have been upgraded. An older server can reject an
+entire batch containing an unknown infra event, including otherwise supported
+PQ/CL events. A successful local OTLP acknowledgement alone is not a readiness
+check. Verify both tables and an end-to-end canary before enabling the pilot.
+
+Migration 043 follows the already released 042. The earlier PR draft used 041,
+which a database at version 42 would skip. The upgrade test starts from version
+42 and checks that both tables exist before starting the writer. Never force a
+production migration version backwards to compensate for the old draft.
+
 No client traffic event is mirrored or reconciled here. No client CLI changes
 are required by this PR. The pilot remains independently opt-in.
+
+`burst_bytes`, `cburst_bytes` and explicit leaf `queue_limit_packets` /
+`queue_limit_bytes` use the existing configuration arrays. The coordinated
+Brakebear readback fix also permits `tx_queue_len_packets` for a **link** source:
+this is Linux IFLA_TXQLEN, not evidence of an implicit leaf qdisc's queue limit.
+It requires updated pilot sentries before the updated sender is enabled. No
+new event, protobuf field or table column is needed.
+
+## Compression and retention
+
+Payload numeric/array columns use ZSTD(1), and repeated identifiers/statuses use
+LowCardinality, in addition to the envelope/metadata codecs. Keep queue and
+counter values exact. The review estimate of 0.5–0.8 GB **uncompressed** per host
+per day is not a measured compressed storage or export rate.
+
+Current sibling PQ, CL and OTel metrics migrations do not establish a TTL.
+This migration therefore does not invent a destructive retention period.
+Before enabling the pilot, operators should set an explicit retention/storage
+budget for these tables and measure `system.parts` compressed/uncompressed
+bytes. Context retention must cover every retained sample referring to it,
+including contexts emitted long before a sample window. Do not expire contexts
+on the same short event-time TTL as samples without checking this dependency.
+
+## Protobuf missing values
+
+The typed protobuf preserves each nullable uint64 list as a value array plus an
+equally sized `*_missing` reason array. A nonempty reason means missing and the
+corresponding numeric slot is a zero placeholder, **not an observed zero**.
+An empty reason means observed, including a real zero. This information already
+survives protobuf serialization, independently of ClickHouse's NULL conversion.
+Consumers must read both arrays. `infra.NullableUInt64At` provides checked Go
+access, and `infra.ValidateNumericPresence` rejects mismatched arrays or nonzero
+placeholders before a ClickHouse batch is mutated. Other-language consumers
+must enforce the same rule. No existing protobuf field type/number is changed.
 
 ## Validation
 
@@ -85,6 +130,15 @@ Against an **already migrated disposable database**:
 
 ```sh
 XATU_INFRA_TEST_CLICKHOUSE=127.0.0.1:9000 go test ./pkg/sentry/otlp/infra -run TestClickHouseBrakebearRoundTrip -count=1
+```
+
+The isolated upgrade regression creates and removes its own database on a
+**disposable** cluster, applies the real migrations through 042, demonstrates
+writer startup rejection before the infra migration, then verifies upgrade,
+writer startup, rollback/reapply and idempotency:
+
+```sh
+XATU_INFRA_TEST_CLICKHOUSE=127.0.0.1:9000 go test ./pkg/clickhouse/migration -run TestInfraUpgradeFrom42 -count=1
 ```
 
 Generated code uses `buf generate`, `make clickhouse-routes` and

@@ -76,6 +76,11 @@ linters:
       - legacy
       - std-error-handling
     rules:
+      # Infra decoding/validation uses the fixed external contract's field names
+      # repeatedly. Constants would obscure the correspondence with its schema.
+      - linters:
+          - goconst
+        path: sentry/otlp/infra/
       - linters:
           - gocritic
           - gosec

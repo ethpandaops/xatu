@@ -24,16 +24,21 @@ import (
 
 func load(t *testing.T, name string) []map[string]any {
 	t.Helper()
+
 	raw, err := os.ReadFile("testdata/" + name)
 	require.NoError(t, err)
+
 	var out []map[string]any
+
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
 	require.NoError(t, d.Decode(&out))
+
 	return out
 }
 func av(v any) *commonv1.AnyValue {
 	a := &commonv1.AnyValue{}
+
 	switch x := v.(type) {
 	case string:
 		a.Value = &commonv1.AnyValue_StringValue{StringValue: x}
@@ -43,18 +48,21 @@ func av(v any) *commonv1.AnyValue {
 		n, _ := x.Int64()
 		a.Value = &commonv1.AnyValue_IntValue{IntValue: n}
 	case []any:
-		values := []*commonv1.AnyValue{}
+		values := make([]*commonv1.AnyValue, 0, len(x))
 		for _, v := range x {
 			values = append(values, av(v))
 		}
+
 		a.Value = &commonv1.AnyValue_ArrayValue{ArrayValue: &commonv1.ArrayValue{Values: values}}
 	case map[string]any:
-		values := []*commonv1.KeyValue{}
+		values := make([]*commonv1.KeyValue, 0, len(x))
 		for k, v := range x {
 			values = append(values, &commonv1.KeyValue{Key: k, Value: av(v)})
 		}
+
 		a.Value = &commonv1.AnyValue_KvlistValue{KvlistValue: &commonv1.KeyValueList{Values: values}}
 	}
+
 	return a
 }
 func record(f map[string]any) *otlp.Record {
@@ -62,11 +70,14 @@ func record(f map[string]any) *otlp.Record {
 	for k, v := range Obj(f, "data") {
 		r.Attributes = append(r.Attributes, &commonv1.KeyValue{Key: "eth.infra.network." + k, Value: av(v)})
 	}
-	r.ResourceAttributes = []*commonv1.KeyValue{{Key: "host.id", Value: av(strings.TrimPrefix(r.Envelope.NodeId, "infra/"))}}
+
+	r.ResourceAttributes = []*commonv1.KeyValue{{Key: "host.id", Value: av(strings.TrimPrefix(r.Envelope.GetNodeId(), "infra/"))}}
+
 	return r
 }
 func converted(r *otlp.Record) (*xatu.DecoratedEvent, error) {
 	e := &xatu.DecoratedEvent{Event: &xatu.Event{DateTime: timestamppb.New(r.Time)}}
+
 	return e, convert(r, e)
 }
 func TestContractExamplesAndActualCapture(t *testing.T) {
@@ -77,6 +88,7 @@ func TestContractExamplesAndActualCapture(t *testing.T) {
 				require.NoError(t, err)
 				wire, err := proto.Marshal(e)
 				require.NoError(t, err)
+
 				var round xatu.DecoratedEvent
 				require.NoError(t, proto.Unmarshal(wire, &round))
 				require.True(t, proto.Equal(e, &round))
@@ -88,29 +100,38 @@ func TestActualOTLPWireCaptures(t *testing.T) {
 	for _, file := range []string{"brakebear-request-0.pb", "brakebear-request-1.pb"} {
 		b, err := os.ReadFile("testdata/" + file)
 		require.NoError(t, err)
+
 		var req collectorv1.ExportLogsServiceRequest
 		require.NoError(t, proto.Unmarshal(b, &req))
+
 		count := 0
-		for _, resource := range req.ResourceLogs {
-			for _, scope := range resource.ScopeLogs {
-				for _, log := range scope.LogRecords {
+
+		for _, resource := range req.GetResourceLogs() {
+			for _, scope := range resource.GetScopeLogs() {
+				for _, log := range scope.GetLogRecords() {
 					// Exercise the exact nested AnyValue payload captured from Brakebear's exporter.
 					var d otlp.Decoder
-					res := d.Object("resource", resource.Resource.Attributes)
-					attrs := d.Object("attrs", log.Attributes)
-					r := &otlp.Record{EventName: log.EventName, Time: time.Unix(0, int64(log.TimeUnixNano)), ResourceAttributes: resource.Resource.Attributes, Envelope: &telemetry.Envelope{NodeId: res.String("eth.node.id", true), ServiceName: res.String("service.name", true), ProcessId: res.String("service.instance.id", true), SchemaVersion: attrs.String("eth.telemetry.schema_version", true), ContextId: attrs.String("eth.telemetry.context_id", true), Mode: attrs.String("eth.telemetry.mode", true), EventSeq: attrs.UInt("eth.telemetry.event_seq", true, 0)}}
-					for _, kv := range log.Attributes {
-						if !strings.HasPrefix(kv.Key, "eth.telemetry.") {
+
+					res := d.Object("resource", resource.GetResource().GetAttributes())
+					attrs := d.Object("attrs", log.GetAttributes())
+
+					r := &otlp.Record{EventName: log.GetEventName(), Time: time.Unix(0, int64(log.GetTimeUnixNano())), ResourceAttributes: resource.GetResource().GetAttributes(), Envelope: &telemetry.Envelope{NodeId: res.String("eth.node.id", true), ServiceName: res.String("service.name", true), ProcessId: res.String("service.instance.id", true), SchemaVersion: attrs.String("eth.telemetry.schema_version", true), ContextId: attrs.String("eth.telemetry.context_id", true), Mode: attrs.String("eth.telemetry.mode", true), EventSeq: attrs.UInt("eth.telemetry.event_seq", true, 0)}}
+					for _, kv := range log.GetAttributes() {
+						if !strings.HasPrefix(kv.GetKey(), "eth.telemetry.") {
 							r.Attributes = append(r.Attributes, kv)
 						}
 					}
+
 					require.NoError(t, d.Err())
+
 					_, err := converted(r)
 					require.NoError(t, err)
+
 					count++
 				}
 			}
 		}
+
 		require.Positive(t, count)
 	}
 }
@@ -125,11 +146,14 @@ func TestExactUnsignedAndMissingValues(t *testing.T) {
 	values[2] = map[string]any{"missing": "not_observed"}
 	e, err := converted(record(f))
 	require.NoError(t, err)
+
 	p := e.GetOtelInfraNetworkSamples()
-	require.Equal(t, []uint64{0, math.MaxUint64, 0}, p.ObservationsValues[:3])
-	require.Equal(t, []string{"", "", "not_observed"}, p.ObservationsValuesMissing[:3])
+	require.Equal(t, []uint64{0, math.MaxUint64, 0}, p.GetObservationsValues()[:3])
+	require.Equal(t, []string{"", "", "not_observed"}, p.GetObservationsValuesMissing()[:3])
+
 	wire, err := proto.Marshal(e)
 	require.NoError(t, err)
+
 	var round xatu.DecoratedEvent
 	require.NoError(t, proto.Unmarshal(wire, &round))
 	require.True(t, proto.Equal(e, &round))
@@ -139,6 +163,23 @@ func TestRejectMalformedWithoutContextLookup(t *testing.T) {
 		name   string
 		mutate func(map[string]any)
 	}{
+		{"missing observations", func(f map[string]any) { delete(Obj(f, "data"), "observations") }},
+		{"missing window start", func(f map[string]any) { delete(Obj(f, "data"), "window_start_mono_ns") }},
+		{"invalid missing reason", func(f map[string]any) {
+			Map(List(Obj(f, "data"), "observations")[0])["values"] = []any{map[string]any{"missing": "invented"}}
+		}},
+		{"duplicate poll", func(f map[string]any) {
+			d := Obj(f, "data")
+			d["observations"] = append(List(d, "observations"), List(d, "observations")[0])
+		}},
+		{"fabricated timeout value", func(f map[string]any) {
+			o := Map(List(Obj(f, "data"), "observations")[0])
+			o["status"] = "timeout"
+			o["values"] = []any{"0"}
+		}},
+		{"missed poll accounting", func(f map[string]any) {
+			Map(List(Obj(f, "data"), "source_results")[0])["missed_polls"] = json.Number("10")
+		}},
 		{"unknown field", func(f map[string]any) { Obj(f, "data")["secret"] = "no" }},
 		{"overflow", func(f map[string]any) {
 			Map(List(Obj(f, "data"), "observations")[0])["values"] = []any{"18446744073709551616"}
@@ -166,6 +207,7 @@ func TestRejectMalformedWithoutContextLookup(t *testing.T) {
 func TestLocalContractConformance(t *testing.T) {
 	raw, err := os.ReadFile("testdata/infra.conformance.json")
 	require.NoError(t, err)
+
 	var fixture struct {
 		Cases []struct {
 			Name   string           `json:"name"`
@@ -173,6 +215,7 @@ func TestLocalContractConformance(t *testing.T) {
 			Events []map[string]any `json:"events"`
 		} `json:"cases"`
 	}
+
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
 	require.NoError(t, d.Decode(&fixture))
@@ -183,14 +226,17 @@ func TestLocalContractConformance(t *testing.T) {
 		if !tc.Valid && !localFailures[tc.Name] {
 			continue
 		}
+
 		t.Run(tc.Name, func(t *testing.T) {
 			failures := 0
+
 			for _, f := range tc.Events {
 				_, err := converted(record(f))
 				if err != nil {
 					failures++
 				}
 			}
+
 			if tc.Valid {
 				require.Zero(t, failures)
 			} else {
@@ -198,4 +244,62 @@ func TestLocalContractConformance(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Synthetic readback values on a real captured context, coordinated with
+// Brakebear's review fixes. Link txqueuelen is not a proven leaf qdisc limit.
+func readbackContext(t *testing.T) map[string]any {
+	t.Helper()
+	f := load(t, "brakebear-capture.json")[0]
+	f["context_id"] = "readback-context"
+
+	f["event_seq"] = json.Number("900")
+	for _, raw := range List(Obj(f, "data"), "sources") {
+		source := Map(raw)
+		config := Obj(source, "config")
+		config["status"] = "partial"
+
+		config["detail_gap"] = "unsupported_kind"
+		if Text(source, "kind") == "link" {
+			config["parameters"] = []any{map[string]any{"name": "tx_queue_len_packets", "value": "32", "source": "kernel_netlink"}}
+		} else {
+			config["parameters"] = []any{
+				map[string]any{"name": "burst_bytes", "value": "1500", "source": "kernel_netlink"},
+				map[string]any{"name": "cburst_bytes", "value": "3000", "source": "kernel_netlink"},
+				map[string]any{"name": "queue_limit_packets", "value": "32", "source": "kernel_netlink"},
+			}
+		}
+	}
+
+	return f
+}
+
+func TestReadbackParameters(t *testing.T) {
+	f := readbackContext(t)
+	event, err := converted(record(f))
+	require.NoError(t, err)
+
+	names := event.GetOtelInfraNetworkContext().GetSourcesConfigParametersName()
+	require.Contains(t, names, "tx_queue_len_packets")
+	require.Contains(t, names, "burst_bytes")
+	require.Contains(t, names, "queue_limit_packets")
+
+	wire, err := proto.Marshal(event)
+	require.NoError(t, err)
+
+	var round xatu.DecoratedEvent
+	require.NoError(t, proto.Unmarshal(wire, &round))
+	require.True(t, proto.Equal(event, &round))
+
+	for _, raw := range List(Obj(f, "data"), "sources") {
+		source := Map(raw)
+		if Text(source, "kind") != "link" {
+			Obj(source, "config")["parameters"] = []any{map[string]any{"name": "tx_queue_len_packets", "value": "32", "source": "kernel_netlink"}}
+
+			break
+		}
+	}
+
+	_, err = converted(record(f))
+	require.ErrorContains(t, err, "link setting")
 }

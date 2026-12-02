@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
+	"github.com/ethpandaops/xatu/pkg/proto/telemetry/infra"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 )
 
@@ -15,6 +16,11 @@ func (b *otelInfraNetworkSamplesBatch) FlattenTo(event *xatu.DecoratedEvent) err
 	if err := route.ValidateTelemetry(event, p); err != nil {
 		return err
 	}
+
+	if err := infra.ValidateNumericPresence(p); err != nil {
+		return err
+	}
+
 	b.UpdatedDateTime.Append(time.Now())
 	b.EventDateTime.Append(event.GetEvent().GetDateTime().AsTime())
 	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
@@ -51,5 +57,6 @@ func (b *otelInfraNetworkSamplesBatch) FlattenTo(event *xatu.DecoratedEvent) err
 	b.ServiceVersion.Append(p.GetServiceVersion())
 	b.appendMetadata(event)
 	b.rows++
+
 	return nil
 }

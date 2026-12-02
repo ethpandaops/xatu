@@ -4,6 +4,7 @@
 pub mod config;
 pub mod dsn;
 pub mod limiter;
+pub mod migration;
 pub mod route;
 pub mod router;
 pub mod sink;

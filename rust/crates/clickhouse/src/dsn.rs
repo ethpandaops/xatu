@@ -1,6 +1,11 @@
+use std::time::Duration;
+
 use anyhow::{Result, bail};
+use clickhouse::Client;
 
 use crate::config::TlsConfig;
+
+const HTTP_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Endpoint {
@@ -8,6 +13,34 @@ pub struct Endpoint {
     pub database: String,
     pub user: String,
     pub password: String,
+}
+
+impl Endpoint {
+    /// A client for this endpoint with its database selected.
+    pub fn client(&self, tls: &TlsConfig) -> Result<Client> {
+        let client = if self.url.starts_with("https://") {
+            Client::with_http_client(
+                hyper_util::client::legacy::Client::builder(hyper_util::rt::TokioExecutor::new())
+                    .pool_idle_timeout(HTTP_POOL_IDLE_TIMEOUT)
+                    .build(crate::tls::connector(tls)?),
+            )
+        } else {
+            Client::default()
+        };
+        Ok(client
+            .with_url(&self.url)
+            .with_user(&self.user)
+            .with_password(&self.password)
+            .with_database(&self.database)
+            .with_validation(false))
+    }
+}
+
+/// A client for `dsn`, parsed and connected the same way as the writer's DSN
+/// (Go's `clickhouse.ClientOptions`).
+pub fn client(dsn: &str) -> Result<Client> {
+    let tls = TlsConfig::default();
+    parse(dsn, &tls)?.client(&tls)
 }
 
 fn is_true(v: &str) -> bool {

@@ -16,11 +16,9 @@ use crate::limiter::AdaptiveLimiter;
 use crate::route::{FlattenError, Route};
 use crate::router::event_name_str;
 use crate::telemetry::{LogSampler, Metrics};
-use crate::{TableWriteError, WriteError, dsn, tls};
+use crate::{TableWriteError, WriteError, dsn};
 
 pub type TableEvents = HashMap<&'static str, Vec<Arc<DecoratedEvent>>>;
-
-const HTTP_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Default)]
 pub struct FlushResult {
@@ -272,24 +270,9 @@ impl Writer {
         cfg.chgo
             .validate()
             .map_err(|e| anyhow::anyhow!("validating clickhouse ch-go config: {e}"))?;
-        let client = if endpoint.url.starts_with("https://") {
-            let connector = tls::connector(&cfg.tls).map_err(|e| {
-                anyhow::anyhow!("parsing clickhouse DSN for ch-go backend: resolving TLS config: {e}")
-            })?;
-            Client::with_http_client(
-                hyper_util::client::legacy::Client::builder(hyper_util::rt::TokioExecutor::new())
-                    .pool_idle_timeout(HTTP_POOL_IDLE_TIMEOUT)
-                    .build(connector),
-            )
-        } else {
-            Client::default()
-        };
-        let client = client
-            .with_url(&endpoint.url)
-            .with_user(&endpoint.user)
-            .with_password(&endpoint.password)
-            .with_database(&endpoint.database)
-            .with_validation(false);
+        let client = endpoint.client(&cfg.tls).map_err(|e| {
+            anyhow::anyhow!("parsing clickhouse DSN for ch-go backend: resolving TLS config: {e}")
+        })?;
         let max_conns = usize::try_from(cfg.chgo.max_conns).unwrap_or(64).max(1);
         let min_conns = usize::try_from(cfg.chgo.min_conns).unwrap_or(0);
         Ok(Self {

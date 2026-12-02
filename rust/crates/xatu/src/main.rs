@@ -47,8 +47,26 @@ enum Command {
     /// Runs the consensus layer mimicry processor over Hermes trace events.
     #[cfg(feature = "cl-mimicry")]
     ClMimicry(xatu_cl_mimicry::Args),
+    /// Applies database migrations.
+    Migrate {
+        #[command(subcommand)]
+        target: MigrateTarget,
+    },
     /// Prints the version of Xatu.
     Version,
+}
+
+#[derive(Debug, Subcommand)]
+enum MigrateTarget {
+    #[command(about = "Applies the embedded xatu ClickHouse schema to the database named in --dsn.")]
+    Clickhouse {
+        #[arg(
+            long,
+            required = true,
+            help = "ClickHouse DSN, such as clickhouse://default:password@localhost:9000/mainnet"
+        )]
+        dsn: String,
+    },
 }
 
 #[tokio::main]
@@ -73,6 +91,12 @@ async fn main() {
         Command::Consumoor(args) => xatu_consumoor::run(args, log).await,
         #[cfg(feature = "cl-mimicry")]
         Command::ClMimicry(args) => xatu_cl_mimicry::run(args, log).await,
+        Command::Migrate {
+            target: MigrateTarget::Clickhouse { dsn },
+        } => {
+            logging::init(&log, "", "");
+            xatu_clickhouse::migration::up(&dsn).await
+        }
         Command::Version => {
             tracing::info!("{}", version::full_with_platform());
             Ok(())

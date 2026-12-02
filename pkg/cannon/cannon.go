@@ -61,7 +61,7 @@ type Cannon struct {
 	eventDerivers []deriver.EventDeriver
 	stopping      bool
 
-	coordinatorClient *coordinator.Client
+	coordinatorClient coordinator.Coordinator
 
 	shutdownFuncs []func(ctx context.Context) error
 
@@ -93,7 +93,7 @@ func New(ctx context.Context, log observability.ContextualLogger, config *Config
 		return nil, err
 	}
 
-	coordinatorClient, err := coordinator.New(&config.Coordinator, log)
+	coordinatorClient, err := coordinator.New(ctx, &config.Coordinator, log)
 	if err != nil {
 		return nil, err
 	}

@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains beacon API eventstream "attestation" data from each sentry client attached to a beacon node.
 
+// Contains beacon API eventstream "attestation" data from each sentry client attached to a beacon node.
 message BeaconApiEthV1EventsAttestation {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -83,6 +83,8 @@ message BeaconApiEthV1EventsAttestation {
   string meta_consensus_version_patch = 46;
   // Ethereum consensus client implementation that generated the event
   string meta_consensus_implementation = 47;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 48;
 }
 
 // Request for listing beacon_api_eth_v1_events_attestation records
@@ -168,18 +170,20 @@ message ListBeaconApiEthV1EventsAttestationRequest {
   StringFilter meta_consensus_version_patch = 36;
   // Filter by meta_consensus_implementation - Ethereum consensus client implementation that generated the event (optional)
   StringFilter meta_consensus_implementation = 37;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 38;
 
   // The maximum number of beacon_api_eth_v1_events_attestation to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 38;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListBeaconApiEthV1EventsAttestation` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 39;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 40;
+  string order_by = 300003;
 }
 
 // Response for listing beacon_api_eth_v1_events_attestation records
@@ -204,7 +208,7 @@ message GetBeaconApiEthV1EventsAttestationResponse {
 
 // Query beacon_api_eth_v1_events_attestation data
 service BeaconApiEthV1EventsAttestationService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains beacon API eventstream "attestation" data from each sentry client attached to a beacon node.
   rpc List(ListBeaconApiEthV1EventsAttestationRequest) returns (ListBeaconApiEthV1EventsAttestationResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetBeaconApiEthV1EventsAttestationRequest) returns (GetBeaconApiEthV1EventsAttestationResponse);

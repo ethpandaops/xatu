@@ -10,6 +10,7 @@ import (
 	"github.com/ethpandaops/ethcore/pkg/execution/mimicry"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/ethpandaops/xatu/pkg/mimicry/ethereum"
 	"github.com/ethpandaops/xatu/pkg/mimicry/p2p/handler"
@@ -23,7 +24,7 @@ func TestHandleBlobAnnouncements(t *testing.T) {
 	p := &Peer{
 		handlers: &handler.Peer{
 			CreateNewClientMeta: func(_ context.Context) (*xatu.ClientMeta, error) {
-				return &xatu.ClientMeta{Name: "test-mimicry", ClockDrift: 250}, nil
+				return &xatu.ClientMeta{Name: "test-mimicry", ClockDriftMs: wrapperspb.Int64(-250)}, nil
 			},
 			DecoratedEvent: func(_ context.Context, event *xatu.DecoratedEvent) error {
 				events = append(events, event)
@@ -64,7 +65,7 @@ func TestHandleBlobAnnouncements(t *testing.T) {
 		assert.Equal(t, want.size, got.GetSize().GetValue())
 		assert.Equal(t, "geth", got.GetPeerImplementation())
 		assert.Equal(t, "1.16.0", got.GetPeerVersion(), "only the release version, not the operator's identity or build")
-		assert.Equal(t, receivedAt.Add(250*time.Millisecond), event.GetEvent().GetDateTime().AsTime())
+		assert.Equal(t, receivedAt.Add(-250*time.Millisecond), event.GetEvent().GetDateTime().AsTime())
 	}
 
 	// eth/67 and older peers announce hashes without types, so nothing in them is known to be a blob transaction.

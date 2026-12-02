@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Each row is one execution layer peer announcing a blob transaction hash to a mimicry client over devp2p. Peers are described only by client implementation and release version, not by node ID or address.
 
+// Each row is one execution layer peer announcing a blob transaction hash to a mimicry client over devp2p. Peers are described only by client implementation and release version, not by node ID or address.
 message MempoolBlobTransactionAnnouncement {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -53,6 +53,8 @@ message MempoolBlobTransactionAnnouncement {
   string meta_execution_fork_id_hash = 31;
   // The fork ID of the next planned Ethereum network upgrade
   string meta_execution_fork_id_next = 32;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 33;
 }
 
 // Request for listing mempool_blob_transaction_announcement records
@@ -105,18 +107,20 @@ message ListMempoolBlobTransactionAnnouncementRequest {
   StringFilter meta_execution_fork_id_hash = 21;
   // Filter by meta_execution_fork_id_next - The fork ID of the next planned Ethereum network upgrade (optional)
   StringFilter meta_execution_fork_id_next = 22;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 23;
 
   // The maximum number of mempool_blob_transaction_announcement to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 23;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListMempoolBlobTransactionAnnouncement` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 24;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 25;
+  string order_by = 300003;
 }
 
 // Response for listing mempool_blob_transaction_announcement records
@@ -141,7 +145,7 @@ message GetMempoolBlobTransactionAnnouncementResponse {
 
 // Query mempool_blob_transaction_announcement data
 service MempoolBlobTransactionAnnouncementService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Each row is one execution layer peer announcing a blob transaction hash to a mimicry client over devp2p. Peers are described only by client implementation and release version, not by node ID or address.
   rpc List(ListMempoolBlobTransactionAnnouncementRequest) returns (ListMempoolBlobTransactionAnnouncementResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetMempoolBlobTransactionAnnouncementRequest) returns (GetMempoolBlobTransactionAnnouncementResponse);

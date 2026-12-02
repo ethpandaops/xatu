@@ -33,7 +33,7 @@ Flags:
 ## Requirements
 
 - [Ethereum consensus client](https://ethereum.org/en/developers/docs/nodes-and-clients/#consensus-clients) with exposed [http server](https://ethereum.github.io/beacon-APIs/).
-- [Server](./server.md) running with the [Coordinator](./server.md#coordinator) service enabled.
+- Somewhere to keep each deriver's position: a [Server](./server.md) running with the [Coordinator](./server.md#coordinator) service enabled (`coordinator.type: grpc`, the default), or a ClickHouse database (`coordinator.type: clickhouse`).
 
 ## Configuration
 
@@ -62,9 +62,11 @@ Cannon requires a single `yaml` config file. An example file can be found [here]
 | ethereum.blockArchive.listingTtl | string | `5m` | How long the listing, archive failures, and files or windows that failed to verify are trusted |
 | ethereum.blockArchive.maxConcurrentFetches | int | `2` | The maximum number of parallel archive fetches |
 | ethereum.blockArchive.rangeSlots | int | `256` | Fetch aligned windows of this many slots (at most 8192) with HTTP Range requests; `0` reads each era's whole block section in one request. On mainnet a 256-slot window is about 25MB to download and 70MB decoded, while `0` downloads about 600MB per era, peaks near 3GiB of memory per in-flight fetch (up to `maxConcurrentFetches` at once) and keeps about 1.4GiB of decoded blocks, since the block cache grows to hold one fetch |
+| coordinator.type | string | `grpc` | Where deriver positions are kept: `grpc` (a [Xatu server](./server.md) coordinator) or `clickhouse` (a `cannon_location` table, created if missing) |
 | coordinator.address | string |  | The address of the [Xatu server](./server.md)                                                                                              |
 | coordinator.tls | bool |  | Server requires TLS                                                                                                                        |
 | coordinator.headers | object |  | A key value map of headers to append to requests                                                                                           |
+| coordinator.clickhouse.dsn | string |  | `clickhouse` type only. DSN of the database holding `cannon_location`, such as `clickhouse://default:password@localhost:9000/mainnet` |
 | derivers.attesterSlashing.enabled | bool | `true` | Enable the attester slashing deriver                                                                                                       |
 | derivers.attesterSlashing.headSlotLag | int | `5` | The number of slots to lag behind the head                                                                                                 |
 | derivers.blsToExecutionChange.enabled | bool | `true` | Enable the BLS to execution change deriver                                                                                                 |

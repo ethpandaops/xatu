@@ -1668,6 +1668,40 @@ func BuildListExecutionStateSizeDeltaQuery(req *ListExecutionStateSizeDeltaReque
 		}
 	}
 
+	// Add filter for column: meta_client_clock_drift
+	if req.MetaClientClockDrift != nil {
+		switch filter := req.MetaClientClockDrift.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_client_clock_drift", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_client_clock_drift", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_client_clock_drift", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_client_clock_drift", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_client_clock_drift", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_client_clock_drift", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_client_clock_drift", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_client_clock_drift")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_client_clock_drift")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1693,7 +1727,7 @@ func BuildListExecutionStateSizeDeltaQuery(req *ListExecutionStateSizeDeltaReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "state_root", "parent_state_root", "account_writes", "account_write_bytes", "account_trienode_writes", "account_trienode_write_bytes", "contract_code_writes", "contract_code_write_bytes", "storage_writes", "storage_write_bytes", "storage_trienode_writes", "storage_trienode_write_bytes", "account_deletes", "account_delete_bytes", "account_trienode_deletes", "account_trienode_delete_bytes", "contract_code_deletes", "contract_code_delete_bytes", "storage_deletes", "storage_delete_bytes", "storage_trienode_deletes", "storage_trienode_delete_bytes", "account_delta", "account_bytes_delta", "account_trienode_delta", "account_trienode_bytes_delta", "contract_code_delta", "contract_code_bytes_delta", "storage_delta", "storage_bytes_delta", "storage_trienode_delta", "storage_trienode_bytes_delta", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels"}
+		validFields := []string{"updated_date_time", "block_number", "state_root", "parent_state_root", "account_writes", "account_write_bytes", "account_trienode_writes", "account_trienode_write_bytes", "contract_code_writes", "contract_code_write_bytes", "storage_writes", "storage_write_bytes", "storage_trienode_writes", "storage_trienode_write_bytes", "account_deletes", "account_delete_bytes", "account_trienode_deletes", "account_trienode_delete_bytes", "contract_code_deletes", "contract_code_delete_bytes", "storage_deletes", "storage_delete_bytes", "storage_trienode_deletes", "storage_trienode_delete_bytes", "account_delta", "account_bytes_delta", "account_trienode_delta", "account_trienode_bytes_delta", "contract_code_delta", "contract_code_bytes_delta", "storage_delta", "storage_bytes_delta", "storage_trienode_delta", "storage_trienode_bytes_delta", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels", "meta_client_clock_drift"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1705,7 +1739,7 @@ func BuildListExecutionStateSizeDeltaQuery(req *ListExecutionStateSizeDeltaReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "NULLIF(`parent_state_root`, repeat('\x00', 66)) AS `parent_state_root`", "account_writes", "account_write_bytes", "account_trienode_writes", "account_trienode_write_bytes", "contract_code_writes", "contract_code_write_bytes", "storage_writes", "storage_write_bytes", "storage_trienode_writes", "storage_trienode_write_bytes", "account_deletes", "account_delete_bytes", "account_trienode_deletes", "account_trienode_delete_bytes", "contract_code_deletes", "contract_code_delete_bytes", "storage_deletes", "storage_delete_bytes", "storage_trienode_deletes", "storage_trienode_delete_bytes", "account_delta", "account_bytes_delta", "account_trienode_delta", "account_trienode_bytes_delta", "contract_code_delta", "contract_code_bytes_delta", "storage_delta", "storage_bytes_delta", "storage_trienode_delta", "storage_trienode_bytes_delta", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "NULLIF(`parent_state_root`, repeat('\x00', 66)) AS `parent_state_root`", "account_writes", "account_write_bytes", "account_trienode_writes", "account_trienode_write_bytes", "contract_code_writes", "contract_code_write_bytes", "storage_writes", "storage_write_bytes", "storage_trienode_writes", "storage_trienode_write_bytes", "account_deletes", "account_delete_bytes", "account_trienode_deletes", "account_trienode_delete_bytes", "contract_code_deletes", "contract_code_delete_bytes", "storage_deletes", "storage_delete_bytes", "storage_trienode_deletes", "storage_trienode_delete_bytes", "account_delta", "account_bytes_delta", "account_trienode_delta", "account_trienode_bytes_delta", "contract_code_delta", "contract_code_bytes_delta", "storage_delta", "storage_bytes_delta", "storage_trienode_delta", "storage_trienode_bytes_delta", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels", "meta_client_clock_drift"}
 
 	return BuildParameterizedQuery("execution_state_size_delta", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1725,7 +1759,7 @@ func BuildGetExecutionStateSizeDeltaQuery(req *GetExecutionStateSizeDeltaRequest
 	orderByClause := " ORDER BY meta_network_name, block_number, meta_client_name, state_root"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "NULLIF(`parent_state_root`, repeat('\x00', 66)) AS `parent_state_root`", "account_writes", "account_write_bytes", "account_trienode_writes", "account_trienode_write_bytes", "contract_code_writes", "contract_code_write_bytes", "storage_writes", "storage_write_bytes", "storage_trienode_writes", "storage_trienode_write_bytes", "account_deletes", "account_delete_bytes", "account_trienode_deletes", "account_trienode_delete_bytes", "contract_code_deletes", "contract_code_delete_bytes", "storage_deletes", "storage_delete_bytes", "storage_trienode_deletes", "storage_trienode_delete_bytes", "account_delta", "account_bytes_delta", "account_trienode_delta", "account_trienode_bytes_delta", "contract_code_delta", "contract_code_bytes_delta", "storage_delta", "storage_bytes_delta", "storage_trienode_delta", "storage_trienode_bytes_delta", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "NULLIF(`parent_state_root`, repeat('\x00', 66)) AS `parent_state_root`", "account_writes", "account_write_bytes", "account_trienode_writes", "account_trienode_write_bytes", "contract_code_writes", "contract_code_write_bytes", "storage_writes", "storage_write_bytes", "storage_trienode_writes", "storage_trienode_write_bytes", "account_deletes", "account_delete_bytes", "account_trienode_deletes", "account_trienode_delete_bytes", "contract_code_deletes", "contract_code_delete_bytes", "storage_deletes", "storage_delete_bytes", "storage_trienode_deletes", "storage_trienode_delete_bytes", "account_delta", "account_bytes_delta", "account_trienode_delta", "account_trienode_bytes_delta", "contract_code_delta", "contract_code_bytes_delta", "storage_delta", "storage_bytes_delta", "storage_trienode_delta", "storage_trienode_bytes_delta", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels", "meta_client_clock_drift"}
 
 	// Return single record
 	return BuildParameterizedQuery("execution_state_size_delta", columns, qb, orderByClause, 1, 0, options...)

@@ -51,6 +51,7 @@ type MempoolTransactionRow struct {
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 	MetaExecutionForkIdHash string `ch:"meta_execution_fork_id_hash" json:"meta_execution_fork_id_hash"`
 	MetaExecutionForkIdNext string `ch:"meta_execution_fork_id_next" json:"meta_execution_fork_id_next"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -127,5 +128,8 @@ func (r *MempoolTransactionRow) ToProto() *MempoolTransaction {
 	p.MetaNetworkName = r.MetaNetworkName
 	p.MetaExecutionForkIdHash = r.MetaExecutionForkIdHash
 	p.MetaExecutionForkIdNext = r.MetaExecutionForkIdNext
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
 	return p
 }

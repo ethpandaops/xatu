@@ -52,6 +52,7 @@ type beaconApiEthV3ValidatorBlockBatch struct {
 	MetaConsensusVersionMinor                        proto.ColStr
 	MetaConsensusVersionPatch                        proto.ColStr
 	MetaConsensusImplementation                      proto.ColStr
+	MetaClientClockDrift                             *proto.ColNullable[int64]
 	rows                                             int
 }
 
@@ -75,6 +76,7 @@ func newbeaconApiEthV3ValidatorBlockBatch() *beaconApiEthV3ValidatorBlockBatch {
 		MetaClientGeoLatitude:                            new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber:              new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization:        new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                             new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -103,6 +105,7 @@ func (b *beaconApiEthV3ValidatorBlockBatch) appendMetadata(event *xatu.Decorated
 		b.MetaConsensusVersionMinor.Append("")
 		b.MetaConsensusVersionPatch.Append("")
 		b.MetaConsensusImplementation.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -126,6 +129,7 @@ func (b *beaconApiEthV3ValidatorBlockBatch) appendMetadata(event *xatu.Decorated
 	b.MetaConsensusVersionMinor.Append(cvMinor)
 	b.MetaConsensusVersionPatch.Append(cvPatch)
 	b.MetaConsensusImplementation.Append(event.GetMeta().GetClient().GetEthereum().GetConsensus().GetImplementation())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *beaconApiEthV3ValidatorBlockBatch) Input() proto.Input {
@@ -169,6 +173,7 @@ func (b *beaconApiEthV3ValidatorBlockBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_minor", Data: &b.MetaConsensusVersionMinor},
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
 
@@ -212,6 +217,7 @@ func (b *beaconApiEthV3ValidatorBlockBatch) Reset() {
 	b.MetaConsensusVersionMinor.Reset()
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
 
@@ -220,7 +226,7 @@ func (b *beaconApiEthV3ValidatorBlockBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 39)
+		row := make(map[string]any, 40)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -328,6 +334,11 @@ func (b *beaconApiEthV3ValidatorBlockBatch) Snapshot() []map[string]any {
 		row["meta_consensus_version_minor"] = b.MetaConsensusVersionMinor.Row(i)
 		row["meta_consensus_version_patch"] = b.MetaConsensusVersionPatch.Row(i)
 		row["meta_consensus_implementation"] = b.MetaConsensusImplementation.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		out[i] = row
 	}
 

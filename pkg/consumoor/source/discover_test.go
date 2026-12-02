@@ -177,10 +177,17 @@ func TestStartOffsetsReadsNewTopicsFromEarliest(t *testing.T) {
 	produce("new-topic", now, 5)
 	produce("old-topic", now.Add(-48*time.Hour), 1)
 	produce("old-topic", now, 5)
+	produce("trimmed-topic", now, 5)
 
 	admin := kadm.NewClient(producer)
 	_, err = admin.CreateTopic(ctx, 1, 1, nil, "empty-topic")
 	require.NoError(t, err)
+
+	var trim kadm.Offsets
+	trim.AddOffset("trimmed-topic", 0, 2, -1)
+	trimmed, err := admin.DeleteRecords(ctx, trim)
+	require.NoError(t, err)
+	require.NoError(t, trimmed.Error())
 
 	cfg := &KafkaConfig{
 		Brokers:        brokers,
@@ -188,12 +195,13 @@ func TestStartOffsetsReadsNewTopicsFromEarliest(t *testing.T) {
 		NewTopicMaxAge: 24 * time.Hour,
 	}
 
-	offsets, err := StartOffsets(ctx, cfg, []string{"new-topic", "old-topic", "empty-topic"}, now)
+	offsets, err := StartOffsets(ctx, cfg, []string{"new-topic", "old-topic", "trimmed-topic", "empty-topic"}, now)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
-		"new-topic":   OffsetEarliest,
-		"old-topic":   OffsetLatest,
-		"empty-topic": OffsetEarliest,
+		"new-topic":     OffsetEarliest,
+		"old-topic":     OffsetLatest,
+		"trimmed-topic": OffsetLatest,
+		"empty-topic":   OffsetEarliest,
 	}, offsets)
 
 	streamCfg := &KafkaConfig{}

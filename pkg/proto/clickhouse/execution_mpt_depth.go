@@ -1024,6 +1024,40 @@ func BuildListExecutionMptDepthQuery(req *ListExecutionMptDepthRequest, options 
 		}
 	}
 
+	// Add filter for column: meta_client_clock_drift
+	if req.MetaClientClockDrift != nil {
+		switch filter := req.MetaClientClockDrift.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_client_clock_drift", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_client_clock_drift", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_client_clock_drift", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_client_clock_drift", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_client_clock_drift", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_client_clock_drift", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_client_clock_drift", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_client_clock_drift")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_client_clock_drift")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1049,7 +1083,7 @@ func BuildListExecutionMptDepthQuery(req *ListExecutionMptDepthRequest, options 
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "state_root", "parent_state_root", "total_account_written_nodes", "total_account_written_bytes", "total_account_deleted_nodes", "total_account_deleted_bytes", "total_storage_written_nodes", "total_storage_written_bytes", "total_storage_deleted_nodes", "total_storage_deleted_bytes", "account_written_nodes", "account_written_bytes", "account_deleted_nodes", "account_deleted_bytes", "storage_written_nodes", "storage_written_bytes", "storage_deleted_nodes", "storage_deleted_bytes", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels"}
+		validFields := []string{"updated_date_time", "block_number", "state_root", "parent_state_root", "total_account_written_nodes", "total_account_written_bytes", "total_account_deleted_nodes", "total_account_deleted_bytes", "total_storage_written_nodes", "total_storage_written_bytes", "total_storage_deleted_nodes", "total_storage_deleted_bytes", "account_written_nodes", "account_written_bytes", "account_deleted_nodes", "account_deleted_bytes", "storage_written_nodes", "storage_written_bytes", "storage_deleted_nodes", "storage_deleted_bytes", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels", "meta_client_clock_drift"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1061,7 +1095,7 @@ func BuildListExecutionMptDepthQuery(req *ListExecutionMptDepthRequest, options 
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "NULLIF(`parent_state_root`, repeat('\x00', 66)) AS `parent_state_root`", "total_account_written_nodes", "total_account_written_bytes", "total_account_deleted_nodes", "total_account_deleted_bytes", "total_storage_written_nodes", "total_storage_written_bytes", "total_storage_deleted_nodes", "total_storage_deleted_bytes", "account_written_nodes", "account_written_bytes", "account_deleted_nodes", "account_deleted_bytes", "storage_written_nodes", "storage_written_bytes", "storage_deleted_nodes", "storage_deleted_bytes", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "NULLIF(`parent_state_root`, repeat('\x00', 66)) AS `parent_state_root`", "total_account_written_nodes", "total_account_written_bytes", "total_account_deleted_nodes", "total_account_deleted_bytes", "total_storage_written_nodes", "total_storage_written_bytes", "total_storage_deleted_nodes", "total_storage_deleted_bytes", "account_written_nodes", "account_written_bytes", "account_deleted_nodes", "account_deleted_bytes", "storage_written_nodes", "storage_written_bytes", "storage_deleted_nodes", "storage_deleted_bytes", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels", "meta_client_clock_drift"}
 
 	return BuildParameterizedQuery("execution_mpt_depth", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1081,7 +1115,7 @@ func BuildGetExecutionMptDepthQuery(req *GetExecutionMptDepthRequest, options ..
 	orderByClause := " ORDER BY meta_network_name, block_number, meta_client_name, state_root"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "NULLIF(`parent_state_root`, repeat('\x00', 66)) AS `parent_state_root`", "total_account_written_nodes", "total_account_written_bytes", "total_account_deleted_nodes", "total_account_deleted_bytes", "total_storage_written_nodes", "total_storage_written_bytes", "total_storage_deleted_nodes", "total_storage_deleted_bytes", "account_written_nodes", "account_written_bytes", "account_deleted_nodes", "account_deleted_bytes", "storage_written_nodes", "storage_written_bytes", "storage_deleted_nodes", "storage_deleted_bytes", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "NULLIF(`parent_state_root`, repeat('\x00', 66)) AS `parent_state_root`", "total_account_written_nodes", "total_account_written_bytes", "total_account_deleted_nodes", "total_account_deleted_bytes", "total_storage_written_nodes", "total_storage_written_bytes", "total_storage_deleted_nodes", "total_storage_deleted_bytes", "account_written_nodes", "account_written_bytes", "account_deleted_nodes", "account_deleted_bytes", "storage_written_nodes", "storage_written_bytes", "storage_deleted_nodes", "storage_deleted_bytes", "meta_client_name", "meta_client_id", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_id", "meta_network_name", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_execution_implementation", "meta_labels", "meta_client_clock_drift"}
 
 	// Return single record
 	return BuildParameterizedQuery("execution_mpt_depth", columns, qb, orderByClause, 1, 0, options...)

@@ -46,6 +46,7 @@ type executionStateSizeBatch struct {
 	MetaExecutionVersionMinor                 proto.ColStr
 	MetaExecutionVersionPatch                 proto.ColStr
 	MetaExecutionImplementation               proto.ColStr
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	rows                                      int
 }
 
@@ -58,6 +59,7 @@ func newexecutionStateSizeBatch() *executionStateSizeBatch {
 		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -86,6 +88,7 @@ func (b *executionStateSizeBatch) appendMetadata(event *xatu.DecoratedEvent) {
 		b.MetaExecutionVersionMinor.Append("")
 		b.MetaExecutionVersionPatch.Append("")
 		b.MetaExecutionImplementation.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -108,6 +111,7 @@ func (b *executionStateSizeBatch) appendMetadata(event *xatu.DecoratedEvent) {
 	b.MetaExecutionVersionMinor.Append(event.GetMeta().GetClient().GetEthereum().GetExecution().GetVersionMinor())
 	b.MetaExecutionVersionPatch.Append(event.GetMeta().GetClient().GetEthereum().GetExecution().GetVersionPatch())
 	b.MetaExecutionImplementation.Append(event.GetMeta().GetClient().GetEthereum().GetExecution().GetImplementation())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *executionStateSizeBatch) Input() proto.Input {
@@ -145,6 +149,7 @@ func (b *executionStateSizeBatch) Input() proto.Input {
 		{Name: "meta_execution_version_minor", Data: &b.MetaExecutionVersionMinor},
 		{Name: "meta_execution_version_patch", Data: &b.MetaExecutionVersionPatch},
 		{Name: "meta_execution_implementation", Data: &b.MetaExecutionImplementation},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
 
@@ -182,6 +187,7 @@ func (b *executionStateSizeBatch) Reset() {
 	b.MetaExecutionVersionMinor.Reset()
 	b.MetaExecutionVersionPatch.Reset()
 	b.MetaExecutionImplementation.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
 
@@ -190,7 +196,7 @@ func (b *executionStateSizeBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 33)
+		row := make(map[string]any, 34)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["block_number"] = b.BlockNumber.Row(i)
@@ -244,6 +250,11 @@ func (b *executionStateSizeBatch) Snapshot() []map[string]any {
 		row["meta_execution_version_minor"] = b.MetaExecutionVersionMinor.Row(i)
 		row["meta_execution_version_patch"] = b.MetaExecutionVersionPatch.Row(i)
 		row["meta_execution_implementation"] = b.MetaExecutionImplementation.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		out[i] = row
 	}
 

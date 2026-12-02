@@ -55,7 +55,7 @@ func (s *Sentry) createNewProposerDutyEvent(ctx context.Context, epoch phase0.Ep
 
 	// Create an event for every duty.
 	for _, duty := range duties {
-		meta, err := s.createNewClientMeta(ctx)
+		meta, err := s.createNewClientMeta(ctx, 0)
 		if err != nil {
 			s.log.WithError(err).WithContext(ctx).Error("Failed to create client meta when handling beacon committee event")
 

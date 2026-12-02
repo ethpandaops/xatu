@@ -46,6 +46,7 @@ type beaconApiEthV1EventsFastConfirmationBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	CurrentSlot                               *proto.ColNullable[uint32]
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	rows                                      int
 }
 
@@ -65,7 +66,8 @@ func newbeaconApiEthV1EventsFastConfirmationBatch() *beaconApiEthV1EventsFastCon
 		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
-		CurrentSlot: new(proto.ColUInt32).Nullable(),
+		CurrentSlot:          new(proto.ColUInt32).Nullable(),
+		MetaClientClockDrift: new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -94,6 +96,7 @@ func (b *beaconApiEthV1EventsFastConfirmationBatch) appendMetadata(event *xatu.D
 		b.MetaConsensusVersionMinor.Append("")
 		b.MetaConsensusVersionPatch.Append("")
 		b.MetaConsensusImplementation.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -117,6 +120,7 @@ func (b *beaconApiEthV1EventsFastConfirmationBatch) appendMetadata(event *xatu.D
 	b.MetaConsensusVersionMinor.Append(cvMinor)
 	b.MetaConsensusVersionPatch.Append(cvPatch)
 	b.MetaConsensusImplementation.Append(event.GetMeta().GetClient().GetEthereum().GetConsensus().GetImplementation())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *beaconApiEthV1EventsFastConfirmationBatch) Input() proto.Input {
@@ -153,6 +157,7 @@ func (b *beaconApiEthV1EventsFastConfirmationBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "current_slot", Data: b.CurrentSlot},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
 
@@ -189,6 +194,7 @@ func (b *beaconApiEthV1EventsFastConfirmationBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.CurrentSlot.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
 
@@ -197,7 +203,7 @@ func (b *beaconApiEthV1EventsFastConfirmationBatch) Snapshot() []map[string]any 
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 32)
+		row := make(map[string]any, 33)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -281,6 +287,11 @@ func (b *beaconApiEthV1EventsFastConfirmationBatch) Snapshot() []map[string]any 
 			row["current_slot"] = v.Value
 		} else {
 			row["current_slot"] = nil
+		}
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
 		}
 		out[i] = row
 	}

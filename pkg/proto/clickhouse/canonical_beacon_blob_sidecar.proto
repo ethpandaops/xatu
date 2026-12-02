@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains a blob sidecar from a beacon block.
 
+// Contains a blob sidecar from a beacon block.
 message CanonicalBeaconBlobSidecar {
   // When this row was last updated
   uint32 updated_date_time = 11;
@@ -81,14 +81,14 @@ message ListCanonicalBeaconBlobSidecarRequest {
   // The maximum number of canonical_beacon_blob_sidecar to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 16;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListCanonicalBeaconBlobSidecar` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 17;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 18;
+  string order_by = 300003;
 }
 
 // Response for listing canonical_beacon_blob_sidecar records
@@ -113,7 +113,7 @@ message GetCanonicalBeaconBlobSidecarResponse {
 
 // Query canonical_beacon_blob_sidecar data
 service CanonicalBeaconBlobSidecarService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains a blob sidecar from a beacon block.
   rpc List(ListCanonicalBeaconBlobSidecarRequest) returns (ListCanonicalBeaconBlobSidecarResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalBeaconBlobSidecarRequest) returns (GetCanonicalBeaconBlobSidecarResponse);

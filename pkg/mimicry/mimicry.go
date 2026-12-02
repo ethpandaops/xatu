@@ -18,6 +18,7 @@ import (
 	"github.com/go-co-op/gocron/v2"
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/ethpandaops/xatu/pkg/internal/rpcbootstrap"
 	"github.com/ethpandaops/xatu/pkg/mimicry/coordinator"
@@ -152,6 +153,10 @@ func (m *Mimicry) Start(ctx context.Context) error {
 }
 
 func (m *Mimicry) ServeMetrics(ctx context.Context) error {
+	if m.Config.MetricsAddr == "" {
+		return nil
+	}
+
 	go func() {
 		sm := http.NewServeMux()
 		sm.Handle("/metrics", promhttp.Handler())
@@ -230,6 +235,7 @@ func (m *Mimicry) createNewClientMeta(ctx context.Context) (*xatu.ClientMeta, er
 		ModuleName:     xatu.ModuleName_EL_MIMICRY,
 		Os:             runtime.GOOS,
 		ClockDrift:     uint64(m.clockDrift.Milliseconds()),
+		ClockDriftMs:   wrapperspb.Int64(m.clockDrift.Milliseconds()),
 		Labels:         m.Config.Labels,
 	}, nil
 }
@@ -271,7 +277,7 @@ func (m *Mimicry) syncClockDrift(ctx context.Context) error {
 		return err
 	}
 
-	m.clockDrift = response.ClockOffset
+	m.clockDrift = response.ClockOffset.Round(time.Millisecond)
 	m.log.WithField("drift", m.clockDrift).WithContext(ctx).Info("Updated clock drift")
 
 	return err

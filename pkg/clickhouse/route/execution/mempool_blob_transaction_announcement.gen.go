@@ -35,6 +35,7 @@ type mempoolBlobTransactionAnnouncementBatch struct {
 	MetaNetworkName                           proto.ColStr
 	MetaExecutionForkIDHash                   proto.ColStr
 	MetaExecutionForkIDNext                   proto.ColStr
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	rows                                      int
 }
 
@@ -47,6 +48,7 @@ func newmempoolBlobTransactionAnnouncementBatch() *mempoolBlobTransactionAnnounc
 		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -72,6 +74,7 @@ func (b *mempoolBlobTransactionAnnouncementBatch) appendMetadata(event *xatu.Dec
 		b.MetaNetworkName.Append("")
 		b.MetaExecutionForkIDHash.Append("")
 		b.MetaExecutionForkIDNext.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -91,6 +94,7 @@ func (b *mempoolBlobTransactionAnnouncementBatch) appendMetadata(event *xatu.Dec
 	b.MetaNetworkName.Append(event.GetMeta().GetClient().GetEthereum().GetNetwork().GetName())
 	b.MetaExecutionForkIDHash.Append(event.GetMeta().GetClient().GetEthereum().GetExecution().GetForkId().GetHash())
 	b.MetaExecutionForkIDNext.Append(event.GetMeta().GetClient().GetEthereum().GetExecution().GetForkId().GetNext())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *mempoolBlobTransactionAnnouncementBatch) Input() proto.Input {
@@ -117,6 +121,7 @@ func (b *mempoolBlobTransactionAnnouncementBatch) Input() proto.Input {
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
 		{Name: "meta_execution_fork_id_hash", Data: &b.MetaExecutionForkIDHash},
 		{Name: "meta_execution_fork_id_next", Data: &b.MetaExecutionForkIDNext},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
 
@@ -143,6 +148,7 @@ func (b *mempoolBlobTransactionAnnouncementBatch) Reset() {
 	b.MetaNetworkName.Reset()
 	b.MetaExecutionForkIDHash.Reset()
 	b.MetaExecutionForkIDNext.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
 
@@ -151,7 +157,7 @@ func (b *mempoolBlobTransactionAnnouncementBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 22)
+		row := make(map[string]any, 23)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["hash"] = string(b.Hash.Row(i))
@@ -194,6 +200,11 @@ func (b *mempoolBlobTransactionAnnouncementBatch) Snapshot() []map[string]any {
 		row["meta_network_name"] = b.MetaNetworkName.Row(i)
 		row["meta_execution_fork_id_hash"] = b.MetaExecutionForkIDHash.Row(i)
 		row["meta_execution_fork_id_next"] = b.MetaExecutionForkIDNext.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		out[i] = row
 	}
 

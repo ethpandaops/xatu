@@ -48,6 +48,7 @@ type BeaconApiEthV1EventsFastConfirmationRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	CurrentSlot *uint32 `ch:"current_slot" json:"current_slot"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -118,6 +119,9 @@ func (r *BeaconApiEthV1EventsFastConfirmationRow) ToProto() *BeaconApiEthV1Event
 	p.MetaConsensusImplementation = r.MetaConsensusImplementation
 	if r.CurrentSlot != nil {
 		p.CurrentSlot = wrapperspb.UInt32(*r.CurrentSlot)
+	}
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	return p
 }

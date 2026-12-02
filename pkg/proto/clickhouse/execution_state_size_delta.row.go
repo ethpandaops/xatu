@@ -72,6 +72,7 @@ type ExecutionStateSizeDeltaRow struct {
 	MetaExecutionVersionPatch string `ch:"meta_execution_version_patch" json:"meta_execution_version_patch"`
 	MetaExecutionImplementation string `ch:"meta_execution_implementation" json:"meta_execution_implementation"`
 	MetaLabels map[string]string `ch:"meta_labels" json:"meta_labels"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -153,5 +154,8 @@ func (r *ExecutionStateSizeDeltaRow) ToProto() *ExecutionStateSizeDelta {
 	p.MetaExecutionVersionPatch = r.MetaExecutionVersionPatch
 	p.MetaExecutionImplementation = r.MetaExecutionImplementation
 	p.MetaLabels = r.MetaLabels
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
 	return p
 }

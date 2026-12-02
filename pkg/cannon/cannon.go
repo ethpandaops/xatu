@@ -23,6 +23,7 @@ import (
 	"github.com/google/uuid"
 	perrors "github.com/pkg/errors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/ethpandaops/xatu/pkg/cannon/coordinator"
 	"github.com/ethpandaops/xatu/pkg/cannon/deriver"
@@ -60,7 +61,7 @@ type Cannon struct {
 	eventDerivers []deriver.EventDeriver
 	stopping      bool
 
-	coordinatorClient *coordinator.Client
+	coordinatorClient coordinator.Coordinator
 
 	shutdownFuncs []func(ctx context.Context) error
 
@@ -92,7 +93,7 @@ func New(ctx context.Context, log observability.ContextualLogger, config *Config
 		return nil, err
 	}
 
-	coordinatorClient, err := coordinator.New(&config.Coordinator, log)
+	coordinatorClient, err := coordinator.New(ctx, &config.Coordinator, log)
 	if err != nil {
 		return nil, err
 	}
@@ -272,6 +273,10 @@ func (c *Cannon) Shutdown(ctx context.Context) error {
 }
 
 func (c *Cannon) ServeMetrics(ctx context.Context) error {
+	if c.Config.MetricsAddr == "" {
+		return nil
+	}
+
 	go func() {
 		sm := http.NewServeMux()
 		sm.Handle("/metrics", promhttp.Handler())
@@ -332,6 +337,7 @@ func (c *Cannon) createNewClientMeta(ctx context.Context) (*xatu.ClientMeta, err
 		Os:             runtime.GOOS,
 		ModuleName:     xatu.ModuleName_CANNON,
 		ClockDrift:     uint64(c.clockDrift.Milliseconds()),
+		ClockDriftMs:   wrapperspb.Int64(0),
 		Ethereum: &xatu.ClientMeta_Ethereum{
 			Network:   networkMeta,
 			Execution: &xatu.ClientMeta_Ethereum_Execution{},
@@ -376,7 +382,7 @@ func (c *Cannon) syncClockDrift(ctx context.Context) error {
 		return err
 	}
 
-	c.clockDrift = response.ClockOffset
+	c.clockDrift = response.ClockOffset.Round(time.Millisecond)
 	c.log.WithField("drift", c.clockDrift).WithContext(ctx).Info("Updated clock drift")
 
 	return err

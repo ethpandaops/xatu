@@ -39,7 +39,7 @@ type OtelInfraNetworkSamples struct {
 	ProcessId string `protobuf:"bytes,15,opt,name=process_id,json=processId,proto3" json:"process_id,omitempty"`
 	// Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
 	EventSeq uint64 `protobuf:"varint,16,opt,name=event_seq,json=eventSeq,proto3" json:"event_seq,omitempty"`
-	// Immutable context ID within process_id (eth.telemetry.context_id), the otel_cl_object_* tables reference this row on (process_id, context_id)
+	// Immutable context ID within process_id (eth.telemetry.context_id), the infra sample table references its context on (process_id, context_id)
 	ContextId string `protobuf:"bytes,17,opt,name=context_id,json=contextId,proto3" json:"context_id,omitempty"`
 	// production for live traffic, experiment or replay for records from separate tooling (eth.telemetry.mode)
 	Mode string `protobuf:"bytes,18,opt,name=mode,proto3" json:"mode,omitempty"`
@@ -640,7 +640,7 @@ type ListOtelInfraNetworkSamplesRequest struct {
 	EventSeq *UInt64Filter `protobuf:"bytes,6,opt,name=event_seq,json=eventSeq,proto3" json:"event_seq,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,7,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Filter by context_id - Immutable context ID within process_id (eth.telemetry.context_id), the otel_cl_object_* tables reference this row on (process_id, context_id) (optional)
+	// Filter by context_id - Immutable context ID within process_id (eth.telemetry.context_id), the infra sample table references its context on (process_id, context_id) (optional)
 	ContextId *StringFilter `protobuf:"bytes,8,opt,name=context_id,json=contextId,proto3" json:"context_id,omitempty"`
 	// Filter by mode - production for live traffic, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
 	Mode *StringFilter `protobuf:"bytes,9,opt,name=mode,proto3" json:"mode,omitempty"`

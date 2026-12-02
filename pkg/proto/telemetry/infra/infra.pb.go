@@ -25,6 +25,9 @@ const (
 // Brakebear contract brakebear.network/0.1. Ordered child arrays are flattened in
 // parent order. Every repeated object/list has a count column, preserving empty
 // children and offsets without JSON. Missing scalar values have explicit reasons.
+// Every uint64 array with a parallel *_missing array MUST have equal lengths.
+// Empty reason means observed (including zero), nonempty means missing with a
+// zero placeholder. Consumers must read both arrays, never the numbers alone.
 type NetworkContext struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

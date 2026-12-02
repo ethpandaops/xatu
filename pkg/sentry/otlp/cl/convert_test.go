@@ -432,3 +432,12 @@ func TestRejectsInvalidRecords(t *testing.T) {
 		require.ErrorContains(t, err, "namespace")
 	})
 }
+
+func TestWire04CLAndTrafficContext(t *testing.T) {
+	for _, f := range append(captures(t), load(t, "testdata/lighthouse-04.json")...) {
+		f.Schema = cl.SchemaVersion04
+		event, err := convert(t, record(t, f))
+		require.NoError(t, err)
+		require.NotNil(t, event)
+	}
+}

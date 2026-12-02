@@ -3,6 +3,8 @@ package otel
 import (
 	"time"
 
+	chproto "github.com/ClickHouse/ch-go/proto"
+
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 )
@@ -27,7 +29,14 @@ func (b *otelPqDutyCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	appendPQTime(p.GetTerminal(), &b.TerminalDateTime, &b.TerminalMonoNs, &b.TerminalProcessID)
 	b.Outcome.Append(p.GetOutcome())
 	b.Reason.Append(p.GetReason())
-	b.Late.Append(p.GetLate())
+
+	if p.GetEnvelope().GetSchemaVersion() == "eth.telemetry/0.3" {
+		b.Late.Append(chproto.NewNullable(p.GetLate()))
+	} else {
+		b.Late.Append(chproto.Nullable[bool]{})
+	}
+
+	b.DeadlineDateTime.Append(nullDateTime(p.GetDeadlineUnixNs()))
 	appendPQPoint(p.GetCollectionClosed(), b.CollectionClosedDateTime, b.CollectionClosedMonoNs, &b.CollectionClosedProcessID, &b.CollectionClosedMissing)
 	b.AvailableSigners.Append(nullUInt(p.GetAvailableSigners()))
 	b.SelectedSigners.Append(nullUInt(p.GetSelectedSigners()))

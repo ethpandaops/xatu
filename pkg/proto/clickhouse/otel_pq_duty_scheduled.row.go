@@ -65,6 +65,8 @@ type OtelPqDutyScheduledRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	ScheduledPublishDateTime *int64 `ch:"scheduled_publish_date_time" json:"scheduled_publish_date_time"`
+	ScheduledPublishDateTimeUnixNano *int64 `ch:"scheduled_publish_date_time_unix_nano" json:"scheduled_publish_date_time_unix_nano"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -151,5 +153,9 @@ func (r *OtelPqDutyScheduledRow) ToProto() *OtelPqDutyScheduled {
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
+	if r.ScheduledPublishDateTime != nil {
+		p.ScheduledPublishDateTime = wrapperspb.Int64(*r.ScheduledPublishDateTime)
+	}
+	if r.ScheduledPublishDateTimeUnixNano != nil { p.ScheduledPublishDateTimeUnixNano = wrapperspb.Int64(*r.ScheduledPublishDateTimeUnixNano) }
 	return p
 }

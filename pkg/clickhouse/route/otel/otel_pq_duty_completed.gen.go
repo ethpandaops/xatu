@@ -33,7 +33,7 @@ type otelPqDutyCompletedBatch struct {
 	TerminalProcessID                         proto.ColStr
 	Outcome                                   proto.ColStr
 	Reason                                    proto.ColStr
-	Late                                      proto.ColBool
+	Late                                      *proto.ColNullable[bool]
 	CollectionClosedDateTime                  *proto.ColNullable[time.Time]
 	CollectionClosedMonoNs                    *proto.ColNullable[uint64]
 	CollectionClosedProcessID                 proto.ColStr
@@ -81,6 +81,7 @@ type otelPqDutyCompletedBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	DeadlineDateTime                          *proto.ColNullable[time.Time]
 	rows                                      int
 }
 
@@ -88,6 +89,7 @@ func newotelPqDutyCompletedBatch() *otelPqDutyCompletedBatch {
 	return &otelPqDutyCompletedBatch{
 		EventDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
 		TerminalDateTime:                          func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		Late:                                      new(proto.ColBool).Nullable(),
 		CollectionClosedDateTime:                  new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		CollectionClosedMonoNs:                    new(proto.ColUInt64).Nullable(),
 		AvailableSigners:                          new(proto.ColUInt64).Nullable(),
@@ -110,6 +112,7 @@ func newotelPqDutyCompletedBatch() *otelPqDutyCompletedBatch {
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		DeadlineDateTime:                          new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 	}
 }
 
@@ -186,7 +189,7 @@ func (b *otelPqDutyCompletedBatch) Input() proto.Input {
 		{Name: "terminal_process_id", Data: &b.TerminalProcessID},
 		{Name: "outcome", Data: &b.Outcome},
 		{Name: "reason", Data: &b.Reason},
-		{Name: "late", Data: &b.Late},
+		{Name: "late", Data: b.Late},
 		{Name: "collection_closed_date_time", Data: b.CollectionClosedDateTime},
 		{Name: "collection_closed_mono_ns", Data: b.CollectionClosedMonoNs},
 		{Name: "collection_closed_process_id", Data: &b.CollectionClosedProcessID},
@@ -234,6 +237,7 @@ func (b *otelPqDutyCompletedBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "deadline_date_time", Data: b.DeadlineDateTime},
 	}
 }
 
@@ -305,6 +309,7 @@ func (b *otelPqDutyCompletedBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.DeadlineDateTime.Reset()
 	b.rows = 0
 }
 
@@ -313,7 +318,7 @@ func (b *otelPqDutyCompletedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 67)
+		row := make(map[string]any, 68)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -333,7 +338,11 @@ func (b *otelPqDutyCompletedBatch) Snapshot() []map[string]any {
 		row["terminal_process_id"] = b.TerminalProcessID.Row(i)
 		row["outcome"] = b.Outcome.Row(i)
 		row["reason"] = b.Reason.Row(i)
-		row["late"] = b.Late.Row(i)
+		if v := b.Late.Row(i); v.Set {
+			row["late"] = v.Value
+		} else {
+			row["late"] = nil
+		}
 		if v := b.CollectionClosedDateTime.Row(i); v.Set {
 			row["collection_closed_date_time"] = v.Value.UnixNano()
 		} else {
@@ -444,6 +453,11 @@ func (b *otelPqDutyCompletedBatch) Snapshot() []map[string]any {
 			row["meta_client_clock_drift"] = v.Value
 		} else {
 			row["meta_client_clock_drift"] = nil
+		}
+		if v := b.DeadlineDateTime.Row(i); v.Set {
+			row["deadline_date_time"] = v.Value.UnixNano()
+		} else {
+			row["deadline_date_time"] = nil
 		}
 		out[i] = row
 	}

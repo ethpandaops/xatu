@@ -28,6 +28,7 @@ func (b *otelPqDutyScheduledBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.CollectionDateTime.Append(nullDateTime(p.GetCollectionUnixNs()))
 	b.BroadcastDateTime.Append(nullDateTime(p.GetBroadcastUnixNs()))
 	b.ProposalDateTime.Append(nullDateTime(p.GetProposalUnixNs()))
+	b.ScheduledPublishDateTime.Append(nullDateTime(p.GetScheduledPublishUnixNs()))
 	b.AggregatorPosition.Append(nullUInt(p.GetAggregatorPosition()))
 	b.CommitteeIndex.Append(nullUInt(p.GetCommitteeIndex()))
 	b.CommitteeMembers.Append(nullUInt(p.GetCommitteeMembers()))

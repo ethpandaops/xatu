@@ -1,0 +1,691 @@
+use std::{collections::HashMap, time::Duration};
+
+use anyhow::{Result, anyhow, bail};
+use serde::{Deserialize, Serialize};
+use xatu_common::output;
+
+pub(crate) const MAX_EPOCHS_PER_BATCH: u64 = 64;
+pub(crate) const MAX_REWARD_WORKERS: i64 = 16;
+const LOOK_AHEAD_SLOTS_PER_EPOCH: u64 = 32;
+const MAINNET_SLOTS_PER_ERA: u64 = 8192;
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Config {
+    #[serde(rename = "logging")]
+    pub logging_level: String,
+    pub metrics_addr: String,
+    pub pprof_addr: Option<String>,
+    pub name: String,
+    pub ethereum: EthereumConfig,
+    pub outputs: Vec<output::Config>,
+    pub labels: HashMap<String, String>,
+    #[serde(rename = "ntpServer")]
+    pub ntp_server: String,
+    pub derivers: DeriversConfig,
+    pub cryo: CryoConfig,
+    pub coordinator: CoordinatorConfig,
+    pub tracing: xatu_common::observability::TracingConfig,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            logging_level: "info".into(),
+            metrics_addr: ":9090".into(),
+            pprof_addr: None,
+            name: String::new(),
+            ethereum: EthereumConfig::default(),
+            outputs: Vec::new(),
+            labels: HashMap::new(),
+            ntp_server: "time.google.com".into(),
+            derivers: DeriversConfig::default(),
+            cryo: CryoConfig::default(),
+            coordinator: CoordinatorConfig::default(),
+            tracing: xatu_common::observability::TracingConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct EthereumConfig {
+    pub override_network_name: String,
+    pub beacon: BeaconConfig,
+    pub execution: ExecutionConfig,
+    pub block_archive: BlockArchiveConfig,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BeaconConfig {
+    pub address: String,
+    pub headers: HashMap<String, String>,
+    pub block_cache_size: u64,
+    #[serde(with = "xatu_common::duration")]
+    pub block_cache_ttl: Duration,
+    pub block_preload_workers: u64,
+    pub block_preload_queue_size: u64,
+}
+
+impl Default for BeaconConfig {
+    fn default() -> Self {
+        Self {
+            address: String::new(),
+            headers: HashMap::new(),
+            block_cache_size: 1000,
+            block_cache_ttl: Duration::from_secs(3600),
+            block_preload_workers: 5,
+            block_preload_queue_size: 5000,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ExecutionConfig {
+    pub address: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BlockArchiveConfig {
+    pub enabled: bool,
+    pub url: String,
+    pub listing_url: String,
+    pub network: String,
+    pub headers: HashMap<String, String>,
+    #[serde(with = "xatu_common::duration")]
+    pub timeout: Duration,
+    #[serde(with = "xatu_common::duration")]
+    pub listing_ttl: Duration,
+    pub max_concurrent_fetches: i64,
+    pub range_slots: u64,
+}
+
+impl Default for BlockArchiveConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            url: String::new(),
+            listing_url: String::new(),
+            network: String::new(),
+            headers: HashMap::new(),
+            timeout: Duration::from_secs(300),
+            listing_ttl: Duration::from_secs(300),
+            max_concurrent_fetches: 2,
+            range_slots: 256,
+        }
+    }
+}
+
+impl BlockArchiveConfig {
+    fn validate(&self) -> Result<()> {
+        if !self.enabled {
+            return Ok(());
+        }
+        if self.url.is_empty() {
+            bail!("blockArchive.url is required when blockArchive is enabled");
+        }
+        for (name, raw) in [("url", &self.url), ("listingUrl", &self.listing_url)] {
+            if raw.is_empty() {
+                continue;
+            }
+            let ok = reqwest::Url::parse(raw).is_ok_and(|u| {
+                matches!(u.scheme(), "http" | "https") && u.host_str().is_some_and(|h| !h.is_empty())
+            });
+            if !ok {
+                bail!("blockArchive.{name} must be an http(s) URL");
+            }
+        }
+        if self.max_concurrent_fetches < 1 {
+            bail!("blockArchive.maxConcurrentFetches must be at least 1");
+        }
+        if self.range_slots > MAINNET_SLOTS_PER_ERA {
+            bail!(
+                "blockArchive.rangeSlots must be at most {MAINNET_SLOTS_PER_ERA}, the slots of a mainnet-preset era"
+            );
+        }
+        if self.timeout.is_zero() || self.listing_ttl.is_zero() {
+            bail!("blockArchive.timeout and blockArchive.listingTtl must be positive");
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CryoConfig {
+    pub binary_path: String,
+    pub output_dir: String,
+    pub max_range_size: u64,
+    pub compression: String,
+    pub requests_per_second: u64,
+    pub max_concurrent_chunks: u64,
+    pub max_concurrent_requests: u64,
+}
+
+impl Default for CryoConfig {
+    fn default() -> Self {
+        Self {
+            binary_path: "cryo".into(),
+            output_dir: "/tmp/xatu-cannon-cryo".into(),
+            max_range_size: 50,
+            compression: "zstd 1".into(),
+            requests_per_second: 0,
+            max_concurrent_chunks: 0,
+            max_concurrent_requests: 0,
+        }
+    }
+}
+
+impl CryoConfig {
+    fn validate(&self) -> Result<()> {
+        if self.binary_path.is_empty() {
+            bail!("cryo binaryPath is required");
+        }
+        if self.max_range_size == 0 {
+            bail!("cryo maxRangeSize must be greater than 0");
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CoordinatorConfig {
+    pub address: String,
+    pub headers: HashMap<String, String>,
+    pub tls: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BackfillConfig {
+    pub enabled: bool,
+    pub to_epoch: u64,
+    pub epochs_per_batch: u64,
+}
+
+impl Default for BackfillConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            to_epoch: 0,
+            epochs_per_batch: 1,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct IteratorConfig {
+    pub backfill: BackfillConfig,
+}
+
+impl IteratorConfig {
+    pub fn epochs_per_batch(&self) -> u64 {
+        self.backfill.epochs_per_batch.max(1)
+    }
+
+    fn validate(&self) -> Result<()> {
+        let per_batch = self.backfill.epochs_per_batch;
+        if per_batch > MAX_EPOCHS_PER_BATCH {
+            bail!("iterator.backfill.epochsPerBatch must be at most {MAX_EPOCHS_PER_BATCH}, got {per_batch}");
+        }
+        Ok(())
+    }
+}
+
+/// What a consensus deriver runs with, whichever of the Go config shapes it was read from.
+#[derive(Debug, Clone)]
+pub struct DeriverConfig {
+    pub enabled: bool,
+    pub workers: usize,
+    pub chunk_size: usize,
+    /// The most events blockAccessList hands to the outputs in one call.
+    pub max_rows_per_batch: usize,
+    pub iterator: IteratorConfig,
+}
+
+fn positive(v: i64, fallback: usize) -> usize {
+    usize::try_from(v).ok().filter(|v| *v > 0).unwrap_or(fallback)
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BlockDeriverConfig {
+    pub enabled: bool,
+    pub iterator: IteratorConfig,
+}
+
+impl Default for BlockDeriverConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            iterator: IteratorConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RewardDeriverConfig {
+    pub enabled: bool,
+    pub workers: i64,
+    pub iterator: IteratorConfig,
+}
+
+impl Default for RewardDeriverConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            workers: 1,
+            iterator: IteratorConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(transparent)]
+pub struct Phase0RewardDeriverConfig(pub RewardDeriverConfig);
+
+impl Default for Phase0RewardDeriverConfig {
+    fn default() -> Self {
+        Self(RewardDeriverConfig {
+            enabled: false,
+            ..RewardDeriverConfig::default()
+        })
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ValidatorsDeriverConfig {
+    pub enabled: bool,
+    pub chunk_size: i64,
+    pub iterator: IteratorConfig,
+}
+
+impl Default for ValidatorsDeriverConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            chunk_size: 100,
+            iterator: IteratorConfig::default(),
+        }
+    }
+}
+
+const DEFAULT_MAX_ROWS_PER_BATCH: usize = 50_000;
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BlockAccessListDeriverConfig {
+    pub enabled: bool,
+    pub iterator: IteratorConfig,
+    pub max_rows_per_batch: i64,
+}
+
+impl Default for BlockAccessListDeriverConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            iterator: IteratorConfig::default(),
+            max_rows_per_batch: DEFAULT_MAX_ROWS_PER_BATCH as i64,
+        }
+    }
+}
+
+impl BlockAccessListDeriverConfig {
+    fn validate(&self) -> Result<()> {
+        if self.enabled && self.max_rows_per_batch < 1 {
+            bail!("maxRowsPerBatch must be greater than zero");
+        }
+        Ok(())
+    }
+}
+
+trait ConsensusDeriver {
+    fn runtime(&self) -> DeriverConfig;
+}
+
+impl ConsensusDeriver for BlockDeriverConfig {
+    fn runtime(&self) -> DeriverConfig {
+        DeriverConfig {
+            enabled: self.enabled,
+            workers: 1,
+            chunk_size: 100,
+            max_rows_per_batch: DEFAULT_MAX_ROWS_PER_BATCH,
+            iterator: self.iterator.clone(),
+        }
+    }
+}
+
+impl ConsensusDeriver for RewardDeriverConfig {
+    fn runtime(&self) -> DeriverConfig {
+        DeriverConfig {
+            workers: positive(self.workers, 1),
+            ..BlockDeriverConfig {
+                enabled: self.enabled,
+                iterator: self.iterator.clone(),
+            }
+            .runtime()
+        }
+    }
+}
+
+impl ConsensusDeriver for Phase0RewardDeriverConfig {
+    fn runtime(&self) -> DeriverConfig {
+        self.0.runtime()
+    }
+}
+
+impl ConsensusDeriver for ValidatorsDeriverConfig {
+    fn runtime(&self) -> DeriverConfig {
+        DeriverConfig {
+            chunk_size: positive(self.chunk_size, 1),
+            ..BlockDeriverConfig {
+                enabled: self.enabled,
+                iterator: self.iterator.clone(),
+            }
+            .runtime()
+        }
+    }
+}
+
+impl ConsensusDeriver for BlockAccessListDeriverConfig {
+    fn runtime(&self) -> DeriverConfig {
+        DeriverConfig {
+            max_rows_per_batch: positive(self.max_rows_per_batch, DEFAULT_MAX_ROWS_PER_BATCH),
+            ..BlockDeriverConfig {
+                enabled: self.enabled,
+                iterator: self.iterator.clone(),
+            }
+            .runtime()
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct DeriversConfig {
+    pub consensus: ConsensusConfig,
+    pub execution: ExecutionDeriversConfig,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BlockIteratorBackfillConfig {
+    pub enabled: bool,
+    pub to_block: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BlockIteratorConfig {
+    pub max_range_size: u64,
+    pub backfill: BlockIteratorBackfillConfig,
+}
+
+impl Default for BlockIteratorConfig {
+    fn default() -> Self {
+        Self {
+            max_range_size: 50,
+            backfill: BlockIteratorBackfillConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ExecutionDeriverConfig {
+    pub enabled: bool,
+    pub chunk_size: i64,
+    pub iterator: BlockIteratorConfig,
+}
+
+impl Default for ExecutionDeriverConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            chunk_size: 100,
+            iterator: BlockIteratorConfig::default(),
+        }
+    }
+}
+
+macro_rules! execution_config {
+    ($($field:ident => $yaml:literal),* $(,)?) => {
+        #[derive(Debug, Clone, Default, Deserialize, Serialize)]
+        #[serde(default)]
+        pub struct ExecutionDeriversConfig {
+            $(#[serde(rename = $yaml)] pub $field: ExecutionDeriverConfig,)*
+        }
+
+        impl ExecutionDeriversConfig {
+            pub fn any_enabled(&self) -> bool {
+                false $(|| self.$field.enabled)*
+            }
+        }
+    };
+}
+
+execution_config! {
+    block => "block",
+    transaction => "transaction",
+    logs => "logs",
+    traces => "traces",
+    native_transfers => "nativeTransfers",
+    erc20_transfers => "erc20Transfers",
+    erc721_transfers => "erc721Transfers",
+    contracts => "contracts",
+    balance_diffs => "balanceDiffs",
+    storage_diffs => "storageDiffs",
+    nonce_diffs => "nonceDiffs",
+    balance_reads => "balanceReads",
+    storage_reads => "storageReads",
+    nonce_reads => "nonceReads",
+    four_byte_counts => "fourByteCounts",
+    address_appearances => "addressAppearances",
+}
+
+macro_rules! consensus_config {
+    ($($field:ident: $ty:ty => $yaml:literal),* $(,)?) => {
+        #[derive(Debug, Clone, Default, Deserialize, Serialize)]
+        #[serde(default)]
+        pub struct ConsensusConfig {
+            $(#[serde(rename = $yaml)] pub $field: $ty,)*
+        }
+
+        impl ConsensusConfig {
+            pub fn all(&self) -> Vec<(&'static str, DeriverConfig)> {
+                vec![$(($yaml, self.$field.runtime()),)*]
+            }
+        }
+    };
+}
+
+consensus_config! {
+    attester_slashing: BlockDeriverConfig => "attesterSlashing",
+    bls_to_execution_change: BlockDeriverConfig => "blsToExecutionChange",
+    deposit: BlockDeriverConfig => "deposit",
+    execution_transaction: BlockDeriverConfig => "executionTransaction",
+    proposer_slashing: BlockDeriverConfig => "proposerSlashing",
+    voluntary_exit: BlockDeriverConfig => "voluntaryExit",
+    withdrawal: BlockDeriverConfig => "withdrawal",
+    beacon_block: BlockDeriverConfig => "beaconBlock",
+    beacon_blob_sidecar: BlockDeriverConfig => "beaconBlobSidecar",
+    proposer_duty: BlockDeriverConfig => "proposerDuty",
+    elaborated_attestation: BlockDeriverConfig => "elaboratedAttestation",
+    beacon_validators: ValidatorsDeriverConfig => "beaconValidators",
+    beacon_committee: BlockDeriverConfig => "beaconCommittee",
+    beacon_sync_committee: BlockDeriverConfig => "beaconSyncCommittee",
+    beacon_block_sync_aggregate: BlockDeriverConfig => "beaconBlockSyncAggregate",
+    beacon_block_graffiti: BlockDeriverConfig => "beaconBlockGraffiti",
+    execution_request_deposit: BlockDeriverConfig => "executionRequestDeposit",
+    execution_request_withdrawal: BlockDeriverConfig => "executionRequestWithdrawal",
+    execution_request_consolidation: BlockDeriverConfig => "executionRequestConsolidation",
+    block_reward: RewardDeriverConfig => "blockReward",
+    attestation_reward: RewardDeriverConfig => "attestationReward",
+    phase0_reward: Phase0RewardDeriverConfig => "phase0Reward",
+    sync_committee_reward: RewardDeriverConfig => "syncCommitteeReward",
+    randao: BlockDeriverConfig => "randao",
+    finality_checkpoint: BlockDeriverConfig => "finalityCheckpoint",
+    beacon_state_pending_deposit: BlockDeriverConfig => "beaconStatePendingDeposit",
+    beacon_state_pending_partial_withdrawal: BlockDeriverConfig => "beaconStatePendingPartialWithdrawal",
+    beacon_state_pending_consolidation: BlockDeriverConfig => "beaconStatePendingConsolidation",
+    beacon_state_ptc_member: BlockDeriverConfig => "beaconStatePtcMember",
+    beacon_state_builder: BlockDeriverConfig => "beaconStateBuilder",
+    beacon_state_builder_pending_payment: BlockDeriverConfig => "beaconStateBuilderPendingPayment",
+    beacon_state_builder_pending_withdrawal: BlockDeriverConfig => "beaconStateBuilderPendingWithdrawal",
+    beacon_state_execution_payload_availability: BlockDeriverConfig => "beaconStateExecutionPayloadAvailability",
+    block_access_list: BlockAccessListDeriverConfig => "blockAccessList",
+    payload_attestation: BlockDeriverConfig => "payloadAttestation",
+    execution_payload_bid: BlockDeriverConfig => "executionPayloadBid",
+    execution_request_builder_deposit: BlockDeriverConfig => "executionRequestBuilderDeposit",
+    execution_request_builder_exit: BlockDeriverConfig => "executionRequestBuilderExit",
+    block_access_list_summary: BlockDeriverConfig => "blockAccessListSummary",
+}
+
+const SINGLE_EPOCH: [&str; 8] = [
+    "beaconSyncCommittee",
+    "beaconValidators",
+    "blockAccessList",
+    "beaconStatePtcMember",
+    "beaconStateBuilder",
+    "beaconStateBuilderPendingPayment",
+    "beaconStateBuilderPendingWithdrawal",
+    "beaconStateExecutionPayloadAvailability",
+];
+
+impl DeriversConfig {
+    pub fn validate(&self) -> Result<()> {
+        let c = &self.consensus;
+        c.block_access_list
+            .validate()
+            .map_err(|e| anyhow!("consensus.blockAccessList: {e}"))?;
+        for (name, workers) in [
+            ("phase0Reward", c.phase0_reward.0.workers),
+            ("attestationReward", c.attestation_reward.workers),
+            ("syncCommitteeReward", c.sync_committee_reward.workers),
+            ("blockReward", c.block_reward.workers),
+        ] {
+            if workers > MAX_REWARD_WORKERS {
+                bail!("consensus.{name}: workers must be at most {MAX_REWARD_WORKERS}, got {workers}");
+            }
+        }
+        for (name, d) in c.all() {
+            d.iterator
+                .validate()
+                .map_err(|e| anyhow!("consensus.{name}: {e}"))?;
+            let per_batch = d.iterator.backfill.epochs_per_batch;
+            if SINGLE_EPOCH.contains(&name) && per_batch > 1 {
+                bail!("consensus.{name}: iterator.backfill.epochsPerBatch is not supported, got {per_batch}");
+            }
+        }
+        Ok(())
+    }
+
+    pub fn batch_look_ahead_slots(&self) -> u64 {
+        self.consensus
+            .all()
+            .into_iter()
+            .filter(|(_, d)| {
+                d.enabled && d.iterator.backfill.enabled && d.iterator.backfill.epochs_per_batch > 1
+            })
+            .map(|(_, d)| 2 * d.iterator.backfill.epochs_per_batch * LOOK_AHEAD_SLOTS_PER_EPOCH)
+            .sum()
+    }
+}
+
+impl Config {
+    pub fn validate(&self) -> Result<()> {
+        if self.name.is_empty() {
+            bail!("name is required");
+        }
+        if self.ethereum.beacon.address.is_empty() {
+            bail!("ethereum.beacon.address is required");
+        }
+        self.ethereum
+            .block_archive
+            .validate()
+            .map_err(|e| anyhow!("ethereum: {e}"))?;
+        for out in &self.outputs {
+            if out.sink_type == "unknown" {
+                bail!("invalid output config {}: sink type is required", out.name);
+            }
+        }
+        self.derivers
+            .validate()
+            .map_err(|e| anyhow!("invalid derivers config: {e}"))?;
+        let slots = self.derivers.batch_look_ahead_slots();
+        if slots > self.ethereum.beacon.block_cache_size {
+            bail!(
+                "invalid derivers config: batched backfills preload {slots} blocks (2 x epochsPerBatch x 32 per deriver), more than ethereum.beacon.blockCacheSize {}",
+                self.ethereum.beacon.block_cache_size
+            );
+        }
+        if self.derivers.execution.any_enabled() {
+            if self.ethereum.execution.address.is_empty() {
+                bail!("ethereum.execution.address is required when any execution deriver is enabled");
+            }
+            self.cryo
+                .validate()
+                .map_err(|e| anyhow!("invalid cryo config: {e}"))?;
+        }
+        for out in &self.outputs {
+            if out.sink_type == "xatu" {
+                bail!(
+                    "the xatu-server output (type \"xatu\") is no longer supported by cannon: output \"{}\" must use a clickhouse output instead",
+                    out.name
+                );
+            }
+        }
+        if self.coordinator.address.is_empty() {
+            bail!("invalid coordinator config: address is required");
+        }
+        self.tracing
+            .validate()
+            .map_err(|e| anyhow!("invalid tracing config: {e}"))?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Overrides {
+    pub metrics_addr: Option<String>,
+    pub beacon_node_url: Option<String>,
+    pub beacon_node_authorization_header: Option<String>,
+    pub xatu_output_authorization: Option<String>,
+    pub xatu_coordinator_authorization: Option<String>,
+    pub network_name: Option<String>,
+}
+
+impl Config {
+    pub fn apply_overrides(&mut self, o: &Overrides) {
+        if let Some(v) = &o.beacon_node_url {
+            tracing::info!("Overriding beacon node URL");
+            self.ethereum.beacon.address.clone_from(v);
+        }
+        if let Some(v) = &o.beacon_node_authorization_header {
+            tracing::info!("Overriding beacon node authorization header");
+            self.ethereum
+                .beacon
+                .headers
+                .insert("Authorization".into(), v.clone());
+        }
+        if let Some(v) = &o.xatu_coordinator_authorization {
+            tracing::info!("Overriding xatu coordinator authorization");
+            self.coordinator.headers.insert("Authorization".into(), v.clone());
+        }
+        if let Some(v) = &o.network_name {
+            tracing::info!(network = %v, "Overriding network name");
+            self.ethereum.override_network_name.clone_from(v);
+        }
+        if let Some(v) = &o.metrics_addr {
+            tracing::info!(address = %v, "Overriding metrics address");
+            self.metrics_addr.clone_from(v);
+        }
+    }
+}

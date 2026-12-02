@@ -1,0 +1,504 @@
+use std::{
+    collections::HashMap,
+    future::poll_fn,
+    net::SocketAddr,
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
+
+use alloy_primitives::{
+    B256,
+    bytes::{BufMut, Bytes, BytesMut},
+};
+use alloy_rlp::{Decodable, Encodable, Header};
+use anyhow::{Result, anyhow, bail};
+use futures::{SinkExt, StreamExt};
+use reth_ecies::stream::ECIESStream;
+use reth_eth_wire::{
+    BlockBodies, BlockHeaders, DisconnectReason, EthVersion, GetBlockBodies, GetBlockHeaders,
+    GetPooledTransactions, GetReceipts, GetReceipts70, HelloMessage, HelloMessageWithProtocols,
+    NewPooledTransactionHashes68, P2PStream, PooledTransactions, Receipts69, Receipts70, Status, StatusEth69,
+    StatusMessage, Transactions, UnauthedP2PStream, errors::P2PHandshakeError, errors::P2PStreamError,
+    message::RequestPair, protocol::Protocol,
+};
+use reth_network_peers::{NodeRecord, pk2id};
+use secp256k1::SecretKey;
+use tokio::{
+    net::TcpStream,
+    sync::{mpsc, oneshot},
+    time::{Instant, sleep_until, timeout},
+};
+
+use crate::{
+    bootstrap::{Bootstrap, WireReceipt},
+    events::{BroadcastTransaction, PooledTransaction},
+};
+
+const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
+const READ_TIMEOUT: Duration = Duration::from_secs(30);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+const STATUS: u8 = 0x00;
+const TRANSACTIONS: u8 = 0x02;
+const GET_BLOCK_HEADERS: u8 = 0x03;
+const BLOCK_HEADERS: u8 = 0x04;
+const GET_BLOCK_BODIES: u8 = 0x05;
+const BLOCK_BODIES: u8 = 0x06;
+const NEW_POOLED_TRANSACTION_HASHES: u8 = 0x08;
+const GET_POOLED_TRANSACTIONS: u8 = 0x09;
+const POOLED_TRANSACTIONS: u8 = 0x0a;
+const GET_RECEIPTS: u8 = 0x0f;
+const RECEIPTS: u8 = 0x10;
+const BLOCK_RANGE_UPDATE: u8 = 0x11;
+
+type Stream = P2PStream<ECIESStream<TcpStream>>;
+type PooledResult = std::result::Result<Vec<PooledTransaction>, String>;
+type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<PooledResult>>>>;
+
+pub(crate) trait SessionHandler: Send + Sync {
+    fn on_hello(&self, hello: &HelloMessage);
+    fn on_status(&self, status: &StatusMessage) -> impl Future<Output = ()> + Send;
+    fn on_announcement(&self, hashes: NewPooledTransactionHashes68) -> impl Future<Output = ()> + Send;
+    fn on_transactions(&self, txs: Vec<BroadcastTransaction>) -> impl Future<Output = ()> + Send;
+}
+
+#[derive(Debug)]
+pub(crate) struct DecodeError(String);
+
+impl std::fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for DecodeError {}
+
+#[derive(Clone)]
+pub(crate) struct ClientHandle {
+    outbound: mpsc::Sender<Bytes>,
+    pending: Pending,
+}
+
+impl ClientHandle {
+    pub(crate) async fn request_pooled_transactions(&self, hashes: Vec<B256>) -> PooledRequest {
+        let request_id: u64 = rand::random();
+        let (tx, rx) = oneshot::channel();
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(request_id, tx);
+        let msg = encode(
+            GET_POOLED_TRANSACTIONS,
+            &RequestPair {
+                request_id,
+                message: GetPooledTransactions(hashes),
+            },
+        );
+        let sent = self.outbound.send(msg).await.is_ok();
+        PooledRequest {
+            request_id,
+            pending: self.pending.clone(),
+            response: sent.then_some(rx),
+        }
+    }
+}
+
+pub(crate) struct PooledRequest {
+    request_id: u64,
+    pending: Pending,
+    response: Option<oneshot::Receiver<PooledResult>>,
+}
+
+impl PooledRequest {
+    pub(crate) async fn response(mut self) -> Result<Vec<PooledTransaction>> {
+        let Some(rx) = self.response.take() else {
+            return Err(anyhow!("connection closed"));
+        };
+        match timeout(REQUEST_TIMEOUT, rx).await {
+            Ok(Ok(Ok(txs))) => Ok(txs),
+            Ok(Ok(Err(e))) => Err(DecodeError(e).into()),
+            Ok(Err(_)) => Err(anyhow!("connection closed")),
+            Err(_) => Err(anyhow!("timeout")),
+        }
+    }
+}
+
+impl Drop for PooledRequest {
+    fn drop(&mut self) {
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.request_id);
+    }
+}
+
+pub(crate) struct Connection {
+    stream: ECIESStream<TcpStream>,
+    outbound_rx: mpsc::Receiver<Bytes>,
+    pending: Pending,
+}
+
+pub(crate) async fn dial(node: &NodeRecord, key: &SecretKey) -> Result<(Connection, ClientHandle)> {
+    let addr = SocketAddr::new(node.address, node.tcp_port);
+    let tcp = timeout(DIAL_TIMEOUT, TcpStream::connect(addr))
+        .await
+        .map_err(|_| anyhow!("dial tcp {addr}: i/o timeout"))??;
+    tcp.set_nodelay(true)?;
+    let stream = ECIESStream::connect_with_timeout(tcp, *key, node.id, DIAL_TIMEOUT).await?;
+    let (outbound, outbound_rx) = mpsc::channel(1024);
+    let pending = Pending::default();
+    Ok((
+        Connection {
+            stream,
+            outbound_rx,
+            pending: pending.clone(),
+        },
+        ClientHandle { outbound, pending },
+    ))
+}
+
+pub(crate) fn hello(key: &SecretKey, client_name: &str) -> HelloMessageWithProtocols {
+    HelloMessageWithProtocols::builder(pk2id(&key.public_key()))
+        .client_version(client_name)
+        .protocols([
+            Protocol::eth(EthVersion::Eth70),
+            Protocol::eth(EthVersion::Eth69),
+            Protocol::eth(EthVersion::Eth68),
+        ])
+        .port(0)
+        .build()
+}
+
+pub(crate) fn reason_string(reason: DisconnectReason) -> String {
+    match reason {
+        DisconnectReason::DisconnectRequested => "disconnect requested",
+        DisconnectReason::TcpSubsystemError => "network error",
+        DisconnectReason::ProtocolBreach => "breach of protocol",
+        DisconnectReason::UselessPeer => "useless peer",
+        DisconnectReason::TooManyPeers => "too many peers",
+        DisconnectReason::AlreadyConnected => "already connected",
+        DisconnectReason::IncompatibleP2PProtocolVersion => "incompatible p2p protocol version",
+        DisconnectReason::NullNodeIdentity => "invalid node identity",
+        DisconnectReason::ClientQuitting => "client quitting",
+        DisconnectReason::UnexpectedHandshakeIdentity => "unexpected identity",
+        DisconnectReason::ConnectedToSelf => "connected to self",
+        DisconnectReason::PingTimeout => "read timeout",
+        DisconnectReason::SubprotocolSpecific => "subprotocol error",
+    }
+    .to_string()
+}
+
+fn encode<T: Encodable>(id: u8, msg: &T) -> Bytes {
+    let mut buf = BytesMut::with_capacity(1 + msg.length());
+    buf.put_u8(id);
+    msg.encode(&mut buf);
+    buf.freeze()
+}
+
+fn encode_status(status: &StatusMessage) -> Bytes {
+    match status {
+        StatusMessage::Legacy(s) => encode(STATUS, s),
+        StatusMessage::Eth69(s) => encode(STATUS, s),
+    }
+}
+
+enum Ended {
+    Disconnected(String),
+    Error(anyhow::Error),
+}
+
+impl From<anyhow::Error> for Ended {
+    fn from(e: anyhow::Error) -> Self {
+        Self::Error(e)
+    }
+}
+
+impl From<P2PStreamError> for Ended {
+    fn from(e: P2PStreamError) -> Self {
+        match e {
+            P2PStreamError::Disconnected(reason)
+            | P2PStreamError::HandshakeError(P2PHandshakeError::Disconnected(reason)) => {
+                Self::Disconnected(reason_string(reason))
+            }
+            other => Self::Error(other.into()),
+        }
+    }
+}
+
+impl Connection {
+    pub(crate) async fn run<H: SessionHandler>(
+        self,
+        hello: HelloMessageWithProtocols,
+        handler: &H,
+        bootstrap: Option<Arc<Bootstrap>>,
+    ) -> Option<String> {
+        let pending = self.pending.clone();
+        let res = self.session(hello, handler, bootstrap).await;
+        pending.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        match res {
+            Ok(()) => None,
+            Err(Ended::Disconnected(reason)) => Some(reason),
+            Err(Ended::Error(e)) => {
+                tracing::debug!(error = %e, "error handling session");
+                None
+            }
+        }
+    }
+
+    async fn session<H: SessionHandler>(
+        self,
+        hello: HelloMessageWithProtocols,
+        handler: &H,
+        bootstrap: Option<Arc<Bootstrap>>,
+    ) -> std::result::Result<(), Ended> {
+        let Self {
+            stream,
+            mut outbound_rx,
+            pending,
+        } = self;
+        let (mut stream, their_hello) = UnauthedP2PStream::new(stream).handshake(hello).await?;
+        let version = stream.shared_capabilities().eth_version()?;
+        handler.on_hello(&their_hello);
+        let mut session = Session {
+            version,
+            status_sent: false,
+            pending,
+            bootstrap,
+        };
+        if let Some(bootstrap) = &session.bootstrap {
+            let status = bootstrap
+                .status(version, None)
+                .await
+                .map_err(|e| anyhow!("failed to build initial provided Status: {e:#}"))?;
+            stream.send(encode_status(&status)).await?;
+            session.status_sent = true;
+        }
+        let mut deadline = Instant::now() + READ_TIMEOUT;
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            tokio::select! {
+                msg = stream.next() => {
+                    let Some(msg) = msg else {
+                        return Err(anyhow!("connection closed").into());
+                    };
+                    let msg = msg?;
+                    deadline = Instant::now() + READ_TIMEOUT;
+                    session.handle(&mut stream, &msg, handler).await?;
+                    drive(&mut stream).await?;
+                }
+                Some(out) = outbound_rx.recv() => {
+                    stream.send(out).await?;
+                }
+                _ = tick.tick() => {
+                    drive(&mut stream).await?;
+                }
+                () = sleep_until(deadline) => {
+                    return Err(anyhow!("error reading rlpx connection: i/o timeout").into());
+                }
+            }
+        }
+    }
+}
+
+async fn drive(stream: &mut Stream) -> std::result::Result<(), P2PStreamError> {
+    poll_fn(|cx| stream.poll_ready_unpin(cx)).await?;
+    stream.flush().await
+}
+
+struct Session {
+    version: EthVersion,
+    status_sent: bool,
+    pending: Pending,
+    bootstrap: Option<Arc<Bootstrap>>,
+}
+
+impl Session {
+    async fn handle<H: SessionHandler>(
+        &mut self,
+        stream: &mut Stream,
+        msg: &[u8],
+        handler: &H,
+    ) -> std::result::Result<(), Ended> {
+        let Some((&id, mut body)) = msg.split_first() else {
+            return Ok(());
+        };
+        let buf = &mut body;
+        match id {
+            STATUS => {
+                let status = if self.version < EthVersion::Eth69 {
+                    StatusMessage::Legacy(
+                        Status::decode(buf).map_err(|e| anyhow!("error decoding status: {e}"))?,
+                    )
+                } else {
+                    StatusMessage::Eth69(
+                        StatusEth69::decode(buf).map_err(|e| anyhow!("error decoding status: {e}"))?,
+                    )
+                };
+                let response = match &self.bootstrap {
+                    Some(bootstrap) => bootstrap
+                        .status(self.version, Some(&status))
+                        .await
+                        .map_err(|e| anyhow!("failed to build provided Status: {e:#}"))?,
+                    None => status,
+                };
+                handler.on_status(&status).await;
+                if !self.status_sent {
+                    stream.send(encode_status(&response)).await?;
+                    self.status_sent = true;
+                }
+            }
+            TRANSACTIONS => match Transactions::<BroadcastTransaction>::decode(buf) {
+                Ok(txs) => handler.on_transactions(txs.0).await,
+                Err(e) => tracing::error!(error = %e, "failed to decode transactions"),
+            },
+            NEW_POOLED_TRANSACTION_HASHES => {
+                let hashes = NewPooledTransactionHashes68::decode(buf)
+                    .map_err(|e| anyhow!("error decoding new pooled transaction hashes: {e}"))?;
+                handler.on_announcement(hashes).await;
+            }
+            GET_POOLED_TRANSACTIONS => {
+                let req = RequestPair::<GetPooledTransactions>::decode(buf)
+                    .map_err(|e| anyhow!("error decoding get pooled transactions: {e}"))?;
+                let res = RequestPair {
+                    request_id: req.request_id,
+                    message: PooledTransactions::<PooledTransaction>(Vec::new()),
+                };
+                stream.send(encode(POOLED_TRANSACTIONS, &res)).await?;
+            }
+            POOLED_TRANSACTIONS => self.pooled_transactions(body),
+            GET_BLOCK_HEADERS => {
+                let req = RequestPair::<GetBlockHeaders>::decode(buf)
+                    .map_err(|e| anyhow!("error decoding get block headers: {e}"))?;
+                let headers = match &self.bootstrap {
+                    Some(bootstrap) => bootstrap.headers(&req.message).await.unwrap_or_else(|e| {
+                        tracing::debug!(error = %format!("{e:#}"), "failed to provide block headers");
+                        Vec::new()
+                    }),
+                    None => Vec::new(),
+                };
+                let res = RequestPair {
+                    request_id: req.request_id,
+                    message: BlockHeaders::<alloy_consensus::Header>(headers),
+                };
+                stream.send(encode(BLOCK_HEADERS, &res)).await?;
+            }
+            GET_BLOCK_BODIES => {
+                let req = RequestPair::<GetBlockBodies>::decode(buf)
+                    .map_err(|e| anyhow!("error decoding get block bodies: {e}"))?;
+                let bodies = match &self.bootstrap {
+                    Some(bootstrap) => bootstrap
+                        .bodies(&req.message.0)
+                        .await
+                        .map_err(|e| anyhow!("fetch block bodies: {e:#}"))?,
+                    None => Vec::new(),
+                };
+                let res = RequestPair {
+                    request_id: req.request_id,
+                    message: BlockBodies::<alloy_consensus::BlockBody<BroadcastTransaction>>(bodies),
+                };
+                stream.send(encode(BLOCK_BODIES, &res)).await?;
+            }
+            GET_RECEIPTS => {
+                let out = if self.version >= EthVersion::Eth70 {
+                    let req = RequestPair::<GetReceipts70>::decode(buf)
+                        .map_err(|e| anyhow!("error decoding eth/70 get block receipts: {e}"))?;
+                    let receipts = self
+                        .receipts(&req.message.block_hashes, req.message.first_block_receipt_index)
+                        .await?;
+                    encode(
+                        RECEIPTS,
+                        &RequestPair {
+                            request_id: req.request_id,
+                            message: Receipts70::<WireReceipt> {
+                                last_block_incomplete: false,
+                                receipts,
+                            },
+                        },
+                    )
+                } else {
+                    let req = RequestPair::<GetReceipts>::decode(buf)
+                        .map_err(|e| anyhow!("error decoding get block receipts: {e}"))?;
+                    let receipts = self.receipts(&req.message.0, 0).await?;
+                    encode(
+                        RECEIPTS,
+                        &RequestPair {
+                            request_id: req.request_id,
+                            message: Receipts69::<WireReceipt>(receipts),
+                        },
+                    )
+                };
+                stream.send(out).await?;
+            }
+            BLOCK_HEADERS | BLOCK_RANGE_UPDATE => {
+                tracing::trace!(code = u64::from(id) + 0x10, "received message");
+            }
+            other => tracing::debug!(code = u64::from(other) + 0x10, "received unhandled message code"),
+        }
+        Ok(())
+    }
+
+    async fn receipts(
+        &self,
+        hashes: &[B256],
+        first_block_receipt_index: u64,
+    ) -> Result<Vec<Vec<WireReceipt>>> {
+        match &self.bootstrap {
+            Some(bootstrap) => bootstrap
+                .receipts(hashes, first_block_receipt_index)
+                .await
+                .map_err(|e| anyhow!("fetch receipts: {e:#}")),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    fn pooled_transactions(&self, body: &[u8]) {
+        let decoded = RequestPair::decode_with(&mut &body[..], Vec::<PooledTransaction>::decode);
+        let (request_id, result) = match decoded {
+            Ok(pair) => (pair.request_id, Ok(pair.message)),
+            Err(e) => {
+                let Ok(id) = request_id(body) else {
+                    tracing::warn!(error = %e, "failed to decode pooled transactions");
+                    return;
+                };
+                (id, Err(e.to_string()))
+            }
+        };
+        let waiter = self
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&request_id);
+        if let Some(waiter) = waiter {
+            let _ = waiter.send(result);
+        }
+    }
+}
+
+fn request_id(mut body: &[u8]) -> Result<u64> {
+    let header = Header::decode(&mut body)?;
+    if !header.list {
+        bail!("expected list");
+    }
+    Ok(u64::decode(&mut body)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hello_advertises_eth_68_to_70_without_listen_port() {
+        let key = SecretKey::from_secret_bytes([7; 32]).unwrap_or_else(|_| unreachable!());
+        let hello = hello(&key, "xatu/test");
+        let msg = hello.message();
+        assert_eq!(msg.port, 0);
+        let versions: Vec<u8> = msg.capabilities.iter().map(|c| c.version as u8).collect();
+        assert_eq!(versions, vec![70, 69, 68]);
+    }
+
+    #[test]
+    fn reasons_use_geth_wording() {
+        assert_eq!(reason_string(DisconnectReason::TooManyPeers), "too many peers");
+        assert_eq!(reason_string(DisconnectReason::ClientQuitting), "client quitting");
+    }
+}

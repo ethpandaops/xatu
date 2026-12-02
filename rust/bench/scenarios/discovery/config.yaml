@@ -1,0 +1,43 @@
+logging: info
+metricsAddr: "127.0.0.1:27191"
+
+coordinator:
+  address: 127.0.0.1:27180
+  tls: false
+  maxQueueSize: 51200
+  batchTimeout: 1s
+  exportTimeout: 30s
+  maxExportBatchSize: 512
+  concurrentExecutionPeers: 500
+  concurrentConsensusPeers: 200
+
+outputs:
+  - name: bench-sink
+    type: http
+    config:
+      address: http://127.0.0.1:27154/v1/events
+      batchTimeout: 1s
+      maxExportBatchSize: 512
+
+p2p:
+  type: static
+  ethereum:
+    beaconNodeAddress: http://127.0.0.1:27152
+  config:
+    discV4: true
+    discV5: true
+    restart: 2m
+    execution:
+      retryAttempts: 1
+      dialTimeout: 5s
+    consensus:
+      retryAttempts: 1
+      dialTimeout: 5s
+      dialConcurrency: 50
+      cooloffDuration: 10s
+      connectionTimeout: 15s
+    bootNodes:
+      - enr:-Ju4QMLAw-zYfRQe4g0Zm1meVnifDXm8pSF5_YPPJeg1T-CpHtILwIKcSiRp8z-2227SV9Hwh0Y3YbhEmv7IfHoAlVkBg2V0aMvKhMN2z4uEaTCwV4JpZIJ2NIJpcIR_TQABiXNlY3AyNTZrMaEDzhNegyc_-MJ3hR1OgyB24XPbiBv7JAM2xWf3-80ju72DdGNwgnZfg3VkcIJ2Xw
+      - enr:-Ju4QFhTR3P6RpBoS-NWCBpLDxonPM6EW10eFmt9zXxmP5oRJxoZ2W2Fiq0C1PKGynCLXiXHMegaFmUYsp-aJs53I6oBg2V0aMvKhMN2z4uEaTCwV4JpZIJ2NIJpcIR_TQBMiXNlY3AyNTZrMaECk0HufANz65aKB9Pw8lVXSzTRwpWH17WUhnXLyVqlAmeDdGNwgnZfg3VkcIJ2Xw
+      - enr:-Ly4QD1_UX8Ck-Zd712vSUwfW3kCaX907efI8kEYr2JahxIfDzQaZJ_xr0Guyo7PjbT-Mw_nJW7opaHXrl75Pw_jotoBh2F0dG5ldHOI_wAAAAAAAACEZXRoMpCtUyzrBgAAAP__________gmlkgnY0gmlwhH9NAJeJc2VjcDI1NmsxoQLbmWiMx87jpuIobnHJfU6I9HuCZAw2RZh2WN9OHYEalIhzeW5jbmV0cw-DdGNwgnZfg3VkcIJ2Xw
+      - enr:-Ly4QCHYxqjevFXrz20thvdfOeKoxXo22zMH-7G6bC8B4gJEQUx_F_cuEtRNjFkyZCQYhfFrn6oKXN5tUyObwGfaZpsBh2F0dG5ldHOI_wAAAAAAAACEZXRoMpCtUyzrBgAAAP__________gmlkgnY0gmlwhH9NAOKJc2VjcDI1NmsxoQKRzWuCWKvsLq4ogjM8S58hlxDqcETaIYnYNQpTwC8n0IhzeW5jbmV0cw-DdGNwgnZfg3VkcIJ2Xw

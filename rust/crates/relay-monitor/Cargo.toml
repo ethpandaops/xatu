@@ -1,0 +1,39 @@
+[package]
+name = "xatu-relay-monitor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xatu-common.workspace = true
+xatu-proto.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+chrono.workspace = true
+clap.workspace = true
+eth2.workspace = true
+foldhash.workspace = true
+governor.workspace = true
+hex.workspace = true
+prometheus.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+rsntp.workspace = true
+sensitive_url.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+slot_clock.workspace = true
+tokio.workspace = true
+tonic.workspace = true
+tracing.workspace = true
+types.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde_yaml.workspace = true

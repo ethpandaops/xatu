@@ -1,0 +1,371 @@
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
+
+use anyhow::{Result, bail};
+use async_trait::async_trait;
+use opentelemetry::Context;
+use prometheus::CounterVec;
+use serde::{Deserialize, Serialize};
+use tonic::{
+    Code, Request, Status,
+    codec::CompressionEncoding,
+    metadata::{MetadataKey, MetadataValue},
+    transport::{Channel, ClientTlsConfig, Endpoint},
+};
+use xatu_proto::xatu::{CreateEventsRequest, DecoratedEvent, event_ingester_client::EventIngesterClient};
+
+use super::{BatchSink, Headers, opts};
+use crate::{
+    filter::EventFilterConfig,
+    metrics,
+    observability::{self, ExportSpan},
+    processor::{ItemExporter, ShippingMethod},
+};
+
+pub const SINK_TYPE: &str = "xatu";
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RetryConfig {
+    pub enabled: bool,
+    #[serde(with = "crate::duration")]
+    pub scalar: Duration,
+    pub max_attempts: u32,
+}
+
+impl Default for RetryConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            scalar: Duration::from_millis(500),
+            max_attempts: 3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct KeepAliveConfig {
+    pub enabled: Option<bool>,
+    #[serde(with = "crate::duration")]
+    pub time: Duration,
+    #[serde(with = "crate::duration")]
+    pub timeout: Duration,
+}
+
+impl Default for KeepAliveConfig {
+    fn default() -> Self {
+        Self {
+            enabled: Some(true),
+            time: Duration::from_secs(150),
+            timeout: Duration::from_secs(30),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Config {
+    pub address: String,
+    pub headers: Headers,
+    pub tls: bool,
+    pub max_queue_size: usize,
+    #[serde(with = "crate::duration")]
+    pub batch_timeout: Duration,
+    #[serde(with = "crate::duration")]
+    pub export_timeout: Duration,
+    pub max_export_batch_size: usize,
+    pub workers: usize,
+    pub retry: RetryConfig,
+    pub keep_alive: KeepAliveConfig,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            address: String::new(),
+            headers: Headers::new(),
+            tls: false,
+            max_queue_size: 51200,
+            batch_timeout: Duration::from_secs(5),
+            export_timeout: Duration::from_secs(30),
+            max_export_batch_size: 512,
+            workers: 1,
+            retry: RetryConfig::default(),
+            keep_alive: KeepAliveConfig::default(),
+        }
+    }
+}
+
+pub fn endpoint(address: &str, tls: bool, keep_alive: &KeepAliveConfig) -> Result<Endpoint> {
+    let scheme = if tls { "https" } else { "http" };
+    let mut ep = Endpoint::from_shared(format!("{scheme}://{address}"))?;
+    if tls {
+        ep = ep.tls_config(ClientTlsConfig::new().with_native_roots())?;
+    }
+    if keep_alive.enabled == Some(true) {
+        ep = ep
+            .http2_keep_alive_interval(keep_alive.time)
+            .keep_alive_timeout(keep_alive.timeout)
+            .keep_alive_while_idle(true);
+    }
+    Ok(ep)
+}
+
+struct Exporter {
+    config: Config,
+    headers: Vec<(
+        MetadataKey<tonic::metadata::Ascii>,
+        MetadataValue<tonic::metadata::Ascii>,
+    )>,
+    client: EventIngesterClient<Channel>,
+    peer: tokio::sync::OnceCell<Option<(String, u16)>>,
+}
+
+const GRPC_SERVICE: &str = "xatu.EventIngester";
+const GRPC_METHOD: &str = "CreateEvents";
+const GRPC_FULL_METHOD: &str = "xatu.EventIngester/CreateEvents";
+
+struct ClientMetrics {
+    started: CounterVec,
+    handled: CounterVec,
+    received: CounterVec,
+    sent: CounterVec,
+}
+
+static CLIENT_METRICS: LazyLock<ClientMetrics> = LazyLock::new(|| {
+    let labels = &["grpc_type", "grpc_service", "grpc_method"];
+    ClientMetrics {
+        started: metrics::counter_vec(
+            "grpc_client_started_total",
+            "Total number of RPCs started on the client.",
+            labels,
+        ),
+        handled: metrics::counter_vec(
+            "grpc_client_handled_total",
+            "Total number of RPCs completed by the client, regardless of success or failure.",
+            &["grpc_type", "grpc_service", "grpc_method", "grpc_code"],
+        ),
+        received: metrics::counter_vec(
+            "grpc_client_msg_received_total",
+            "Total number of RPC stream messages received by the client.",
+            labels,
+        ),
+        sent: metrics::counter_vec(
+            "grpc_client_msg_sent_total",
+            "Total number of gRPC stream messages sent by the client.",
+            labels,
+        ),
+    }
+});
+
+const UNARY: [&str; 3] = ["unary", GRPC_SERVICE, GRPC_METHOD];
+
+// Dropping an unfinished call (the batch processor's export timeout) reports `DeadlineExceeded`, as the
+// cancelled Go call would.
+struct MonitoredCall(bool);
+
+impl MonitoredCall {
+    fn start() -> Self {
+        let m = &*CLIENT_METRICS;
+        m.started.with_label_values(&UNARY).inc();
+        m.sent.with_label_values(&UNARY).inc();
+        Self(false)
+    }
+
+    fn handled(&mut self, code: Code) {
+        self.0 = true;
+        let m = &*CLIENT_METRICS;
+        if code != Code::Ok {
+            m.received.with_label_values(&UNARY).inc();
+        }
+        m.handled
+            .with_label_values(&["unary", GRPC_SERVICE, GRPC_METHOD, go_code(code)])
+            .inc();
+    }
+}
+
+impl Drop for MonitoredCall {
+    fn drop(&mut self) {
+        if !self.0 {
+            self.handled(Code::DeadlineExceeded);
+        }
+    }
+}
+
+fn go_code(code: Code) -> &'static str {
+    match code {
+        Code::Ok => "OK",
+        Code::Cancelled => "Canceled",
+        Code::Unknown => "Unknown",
+        Code::InvalidArgument => "InvalidArgument",
+        Code::DeadlineExceeded => "DeadlineExceeded",
+        Code::NotFound => "NotFound",
+        Code::AlreadyExists => "AlreadyExists",
+        Code::PermissionDenied => "PermissionDenied",
+        Code::ResourceExhausted => "ResourceExhausted",
+        Code::FailedPrecondition => "FailedPrecondition",
+        Code::Aborted => "Aborted",
+        Code::OutOfRange => "OutOfRange",
+        Code::Unimplemented => "Unimplemented",
+        Code::Internal => "Internal",
+        Code::Unavailable => "Unavailable",
+        Code::DataLoss => "DataLoss",
+        Code::Unauthenticated => "Unauthenticated",
+    }
+}
+
+const RETRY_CODES: [Code; 5] = [
+    Code::Unavailable,
+    Code::Internal,
+    Code::ResourceExhausted,
+    Code::Unknown,
+    Code::Cancelled,
+];
+
+impl Exporter {
+    async fn export_group(&self, items: &[Arc<DecoratedEvent>], propagation: Option<&Context>) -> Result<()> {
+        let span = ExportSpan::start("XatuItemExporter.ExportItems", items.len());
+        let mut call = MonitoredCall::start();
+        let res = self.send(items, propagation).await;
+        call.handled(res.as_ref().err().map_or(Code::Ok, Status::code));
+        let res = res.map_err(anyhow::Error::from);
+        span.record(&res);
+        res
+    }
+
+    async fn peer(&self) -> Option<&(String, u16)> {
+        self.peer
+            .get_or_init(|| async {
+                let (host, port) = self.config.address.rsplit_once(':')?;
+                let port: u16 = port.parse().ok()?;
+                let addrs: Vec<_> = tokio::net::lookup_host(&self.config.address)
+                    .await
+                    .map_or_default(Iterator::collect);
+                let ip = addrs
+                    .iter()
+                    .find(|a| a.is_ipv4())
+                    .or(addrs.first())
+                    .map_or_else(|| host.to_string(), |a| a.ip().to_string());
+                Some((ip, port))
+            })
+            .await
+            .as_ref()
+    }
+
+    async fn send(&self, items: &[Arc<DecoratedEvent>], propagation: Option<&Context>) -> Result<(), Status> {
+        let events: Vec<DecoratedEvent> = items.iter().map(|e| (**e).clone()).collect();
+        let max = if self.config.retry.enabled {
+            self.config.retry.max_attempts.max(1)
+        } else {
+            1
+        };
+        let mut attempt = 0;
+        loop {
+            attempt += 1;
+            let mut req = Request::new(CreateEventsRequest {
+                events: events.clone(),
+            });
+            for (k, v) in &self.headers {
+                req.metadata_mut().insert(k.clone(), v.clone());
+            }
+            let client_span = observability::grpc_client_context(propagation, GRPC_FULL_METHOD);
+            if let Some(cx) = &client_span {
+                for (k, v) in observability::injected(cx) {
+                    if let (Ok(k), Ok(v)) = (MetadataKey::from_bytes(k.as_bytes()), v.parse()) {
+                        req.metadata_mut().insert(k, v);
+                    }
+                }
+            }
+            let res = self.client.clone().create_events(req).await;
+            if client_span.is_some() {
+                let (code, message) = res
+                    .as_ref()
+                    .err()
+                    .map_or((Code::Ok, ""), |s| (s.code(), s.message()));
+                let peer = if code == Code::Unavailable {
+                    None
+                } else {
+                    self.peer().await
+                };
+                observability::grpc_client_end(client_span.as_ref(), peer, code, message);
+            }
+            match res {
+                Ok(_) => return Ok(()),
+                Err(status) if attempt < max && RETRY_CODES.contains(&status.code()) => {
+                    tracing::warn!(attempt, error = %status, "Failed to export events. Retrying...");
+                    let backoff = self.config.retry.scalar.mul_f64(2f64.powi(attempt as i32 - 1));
+                    tokio::time::sleep(backoff).await;
+                }
+                Err(status) => return Err(status),
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl ItemExporter<DecoratedEvent> for Exporter {
+    async fn export_items(&self, items: &[Arc<DecoratedEvent>]) -> Result<()> {
+        self.export_group(items, None).await
+    }
+
+    async fn export_traceable_items(
+        &self,
+        items: &[Arc<DecoratedEvent>],
+        contexts: &[Context],
+    ) -> Result<()> {
+        if contexts.is_empty() {
+            return self.export_group(items, None).await;
+        }
+        let mut errors = Vec::new();
+        for (cx, group) in observability::group_by_propagation(items, contexts) {
+            if let Err(e) = self.export_group(&group, Some(&cx)).await {
+                errors.push(e);
+            }
+        }
+        observability::join_errors(&errors)
+    }
+}
+
+pub fn new(
+    name: &str,
+    config: Config,
+    filter: &EventFilterConfig,
+    shipping: ShippingMethod,
+) -> Result<BatchSink> {
+    if config.address.is_empty() {
+        bail!("address is required");
+    }
+    let channel = endpoint(&config.address, config.tls, &config.keep_alive)?.connect_lazy();
+    let client = EventIngesterClient::new(channel)
+        .send_compressed(CompressionEncoding::Gzip)
+        .accept_compressed(CompressionEncoding::Gzip)
+        .max_decoding_message_size(usize::MAX)
+        .max_encoding_message_size(usize::MAX);
+    let mut headers = Vec::new();
+    for (k, v) in &config.headers {
+        headers.push((MetadataKey::from_bytes(k.to_lowercase().as_bytes())?, v.parse()?));
+    }
+    let o = opts(
+        config.max_queue_size,
+        config.batch_timeout,
+        config.export_timeout,
+        config.max_export_batch_size,
+        config.workers,
+        shipping,
+    );
+    BatchSink::new(
+        name,
+        SINK_TYPE,
+        filter,
+        Arc::new(Exporter {
+            config,
+            headers,
+            client,
+            peer: tokio::sync::OnceCell::new(),
+        }),
+        o,
+    )
+}

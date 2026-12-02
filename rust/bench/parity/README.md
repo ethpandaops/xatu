@@ -1,0 +1,14 @@
+# Go versus Rust parity checks
+
+`config.py <component> <config.yaml>...` compares the effective config each implementation builds from the same file: Go through `goconfig` (defaults applied and nested `RawMessage` blocks resolved to their typed configs, as the Go constructors do), Rust through the crate's `parity_config` example. It also expands the first config to every key Go knows and feeds that back to both, so a key Rust ignores shows up as `IGNORED by Rust`. Durations are compared in seconds, and `null`, `[]`, `{}` and `""` count as equal.
+
+`runtime.py <component>` runs the component's benchmark scenario under both implementations, then compares the HTTP endpoints (status per path on `metricsAddr`, `probeAddr`, `pprofAddr`), the shutdown exit code, every metric family after load (type, help, label names, histogram buckets, and label values Go has that Rust lacks), and the log lines (messages only one side logs, and differing field sets per message). Go and Prometheus runtime families (`go_*`, `process_*`, `promhttp_*`) are listed separately.
+
+Build the Go dumpers first:
+
+```sh
+(cd rust/bench && go build -o /tmp/bin/goconfig ./parity/goconfig)
+(cd rust/bench && go build -o /tmp/bin/goconfig-clmimicry ./parity/goconfig/clmimicry)
+```
+
+A Rust crate supports the config check by exposing `parity_config(path) -> Result<(serde_json::Value, Vec<String>)>` (effective config with `Serialize`, plus `xatu_common::parity::ignored_keys`) and an `examples/parity_config.rs` that prints it with `xatu_common::parity::print`.

@@ -1,0 +1,168 @@
+logging: info
+metricsAddr: "127.0.0.1:${FAULT_CANNON_METRICS_PORT:-19234}"
+name: xatu-faults-cannon-el
+ntpServer: time.google.com
+labels:
+  bench: faults-cannon-el
+coordinator:
+  address: 127.0.0.1:${FAULT_COORD_PORT:-19230}
+ethereum:
+  overrideNetworkName: xatu-faults-cannon
+  beacon:
+    address: http://127.0.0.1:${FAULT_PROXY_PORT:-19233}
+  execution:
+    address: http://127.0.0.1:${FAULT_EL_PROXY_PORT:-19237}
+cryo:
+  binaryPath: ${FAULT_CRYO_BIN:-/tmp/bin/cryo}
+  outputDir: ${FAULT_CRYO_DIR}
+derivers:
+  consensus:
+    attesterSlashing: {enabled: false}
+    proposerSlashing: {enabled: false}
+    voluntaryExit: {enabled: false}
+    deposit: {enabled: false}
+    blsToExecutionChange: {enabled: false}
+    executionTransaction: {enabled: false}
+    withdrawal: {enabled: false}
+    beaconBlock: {enabled: false}
+    beaconBlobSidecar: {enabled: false}
+    proposerDuty: {enabled: false}
+    elaboratedAttestation: {enabled: false}
+    beaconValidators: {enabled: false}
+    beaconCommittee: {enabled: false}
+    beaconSyncCommittee: {enabled: false}
+    beaconBlockSyncAggregate: {enabled: false}
+    beaconBlockGraffiti: {enabled: false}
+    executionRequestDeposit: {enabled: false}
+    executionRequestWithdrawal: {enabled: false}
+    executionRequestConsolidation: {enabled: false}
+    blockReward: {enabled: false}
+    attestationReward: {enabled: false}
+    phase0Reward: {enabled: false}
+    syncCommitteeReward: {enabled: false}
+    randao: {enabled: false}
+    finalityCheckpoint: {enabled: false}
+    beaconStatePendingDeposit: {enabled: false}
+    beaconStatePendingPartialWithdrawal: {enabled: false}
+    beaconStatePendingConsolidation: {enabled: false}
+    beaconStatePtcMember: {enabled: false}
+    beaconStateBuilder: {enabled: false}
+    beaconStateBuilderPendingPayment: {enabled: false}
+    beaconStateBuilderPendingWithdrawal: {enabled: false}
+    beaconStateExecutionPayloadAvailability: {enabled: false}
+    blockAccessList: {enabled: false}
+    payloadAttestation: {enabled: false}
+    executionPayloadBid: {enabled: false}
+    executionRequestBuilderDeposit: {enabled: false}
+    executionRequestBuilderExit: {enabled: false}
+    blockAccessListSummary: {enabled: false}
+  execution:
+    block:
+      enabled: true
+      chunkSize: 0
+      iterator:
+        maxRangeSize: 64
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    transaction:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    logs:
+      enabled: true
+      chunkSize: 37
+      iterator:
+        maxRangeSize: 20
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    traces:
+      enabled: true
+      chunkSize: 250
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    nativeTransfers:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    erc20Transfers:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    erc721Transfers:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    contracts:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    balanceDiffs:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    storageDiffs:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    nonceDiffs:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    balanceReads:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    storageReads:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    nonceReads:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    fourByteCounts:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+    addressAppearances:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: true
+          toBlock: ${FAULT_TO_BLOCK}
+outputs:
+  - name: capture
+    type: http
+    config:
+      address: http://127.0.0.1:${FAULT_SINK_PORT:-19235}/
+      batchTimeout: 1s
+      maxExportBatchSize: 512
+      exportTimeout: ${FAULT_EXPORT_TIMEOUT:-30s}

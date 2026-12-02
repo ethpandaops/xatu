@@ -1,0 +1,84 @@
+use clap::{Parser, Subcommand};
+use xatu_common::{logging, version};
+
+#[global_allocator]
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
+#[cfg(feature = "heap-profiling")]
+#[expect(
+    unsafe_code,
+    reason = "jemalloc reads its startup options from this exported C symbol; heap profiling stays inactive until pprofAddr activates it"
+)]
+#[unsafe(export_name = "_rjem_malloc_conf")]
+static MALLOC_CONF: &[u8; 28] = b"prof:true,prof_active:false\0";
+
+#[derive(Debug, Parser)]
+#[command(name = "xatu", version = version::RELEASE)]
+struct Cli {
+    #[command(flatten)]
+    log: logging::Flags,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Runs Xatu in Server mode.
+    #[cfg(feature = "server")]
+    Server(xatu_server::Args),
+    /// Runs Xatu in Sentry mode.
+    #[cfg(feature = "sentry")]
+    Sentry(xatu_sentry::Args),
+    /// Runs Xatu in cannon mode.
+    #[cfg(feature = "cannon")]
+    Cannon(xatu_cannon::Args),
+    /// Runs Xatu in Mimicry mode.
+    #[cfg(feature = "mimicry")]
+    Mimicry(xatu_mimicry::Args),
+    /// Runs Xatu in Discovery mode.
+    #[cfg(feature = "discovery")]
+    Discovery(xatu_discovery::Args),
+    /// Runs Xatu in Relay Monitor mode.
+    #[cfg(feature = "relay-monitor")]
+    RelayMonitor(xatu_relay_monitor::Args),
+    /// Runs Xatu in consumoor mode.
+    #[cfg(feature = "consumoor")]
+    Consumoor(xatu_consumoor::Args),
+    /// Runs the consensus layer mimicry processor over Hermes trace events.
+    #[cfg(feature = "cl-mimicry")]
+    ClMimicry(xatu_cl_mimicry::Args),
+    /// Prints the version of Xatu.
+    Version,
+}
+
+#[tokio::main]
+async fn main() {
+    let cli = Cli::parse();
+    xatu_clickhouse::sink::register();
+    let log = cli.log;
+    let result = match cli.command {
+        #[cfg(feature = "server")]
+        Command::Server(args) => xatu_server::run(args, log).await,
+        #[cfg(feature = "sentry")]
+        Command::Sentry(args) => xatu_sentry::run(args, log).await,
+        #[cfg(feature = "cannon")]
+        Command::Cannon(args) => xatu_cannon::run(args, log).await,
+        #[cfg(feature = "mimicry")]
+        Command::Mimicry(args) => xatu_mimicry::run(args, log).await,
+        #[cfg(feature = "discovery")]
+        Command::Discovery(args) => xatu_discovery::run(args, log).await,
+        #[cfg(feature = "relay-monitor")]
+        Command::RelayMonitor(args) => xatu_relay_monitor::run(args, log).await,
+        #[cfg(feature = "consumoor")]
+        Command::Consumoor(args) => xatu_consumoor::run(args, log).await,
+        #[cfg(feature = "cl-mimicry")]
+        Command::ClMimicry(args) => xatu_cl_mimicry::run(args, log).await,
+        Command::Version => {
+            tracing::info!("{}", version::full_with_platform());
+            Ok(())
+        }
+    };
+    if let Err(err) = result {
+        logging::fatal(&format!("{err:#}"));
+    }
+}

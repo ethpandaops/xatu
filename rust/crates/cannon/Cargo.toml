@@ -1,0 +1,48 @@
+[package]
+name = "xatu-cannon"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xatu-clickhouse.workspace = true
+xatu-common.workspace = true
+xatu-proto.workspace = true
+alloy-consensus.workspace = true
+alloy-eips = { workspace = true, features = ["k256"] }
+alloy-primitives.workspace = true
+alloy-rlp.workspace = true
+anyhow.workspace = true
+arrow.workspace = true
+axum.workspace = true
+# Keeps BLS signatures and keys as their compressed bytes: the blst backend decompresses every
+# point on SSZ decode, and cannon only re-encodes them, never verifies them.
+bls = { workspace = true, features = ["fake_crypto"] }
+clap.workspace = true
+eth2.workspace = true
+ethereum_ssz.workspace = true
+futures.workspace = true
+moka.workspace = true
+parquet.workspace = true
+prometheus.workspace = true
+reqwest.workspace = true
+rsntp.workspace = true
+sensitive_url.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+sha2.workspace = true
+slot_clock.workspace = true
+snap.workspace = true
+state_processing.workspace = true
+tokio.workspace = true
+tonic.workspace = true
+tracing.workspace = true
+tree_hash.workspace = true
+types.workspace = true
+uuid.workspace = true

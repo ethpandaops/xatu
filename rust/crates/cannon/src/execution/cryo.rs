@@ -1,0 +1,313 @@
+use std::{
+    path::{Path, PathBuf},
+    process::{ExitStatus, Stdio},
+};
+
+use anyhow::{Context, Result, anyhow, bail};
+use tokio::process::Command;
+
+use crate::config::CryoConfig;
+
+pub(crate) struct Runner {
+    cfg: CryoConfig,
+    rpc: String,
+}
+
+pub(crate) struct Collection {
+    dir: OutputDir,
+    pub(crate) files: Vec<PathBuf>,
+}
+
+impl Collection {
+    pub(crate) fn close(mut self) -> std::io::Result<()> {
+        std::fs::remove_dir_all(std::mem::take(&mut self.dir.0))
+    }
+}
+
+struct OutputDir(PathBuf);
+
+impl Drop for OutputDir {
+    fn drop(&mut self) {
+        if !self.0.as_os_str().is_empty() {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}
+
+impl Runner {
+    pub(crate) fn new(cfg: CryoConfig, rpc: String) -> Self {
+        Self { cfg, rpc }
+    }
+
+    pub(crate) async fn collect(
+        &self,
+        dataset: &str,
+        from: u64,
+        to: u64,
+        columns: &[&str],
+    ) -> Result<Collection> {
+        if to < from {
+            bail!("invalid range: to ({to}) < from ({from})");
+        }
+        create_output_dir(Path::new(&self.cfg.output_dir)).context("failed to create cryo output dir")?;
+        let dir = OutputDir(
+            temp_dir(
+                Path::new(&self.cfg.output_dir),
+                &format!("{dataset}-{from}-{to}-"),
+            )
+            .context("failed to create cryo temp dir")?,
+        );
+
+        let mut args: Vec<String> = vec![
+            dataset.to_string(),
+            "--blocks".into(),
+            format!("{from}:{}", to + 1),
+            "--output-dir".into(),
+            dir.0.to_string_lossy().into_owned(),
+            "--no-report".into(),
+            "--overwrite".into(),
+            "--hex".into(),
+        ];
+        let compression: Vec<&str> = self.cfg.compression.split_whitespace().collect();
+        if !compression.is_empty() {
+            args.push("--compression".into());
+            args.extend(compression.iter().map(|s| (*s).to_string()));
+        }
+        for (flag, value) in [
+            ("--requests-per-second", self.cfg.requests_per_second),
+            ("--max-concurrent-chunks", self.cfg.max_concurrent_chunks),
+            ("--max-concurrent-requests", self.cfg.max_concurrent_requests),
+        ] {
+            if value > 0 {
+                args.push(flag.into());
+                args.push(value.to_string());
+            }
+        }
+        if !columns.is_empty() {
+            args.push("--columns".into());
+            args.extend(columns.iter().map(|c| (*c).to_string()));
+        }
+
+        tracing::debug!(module = "cryo", dataset, from, to, "Running cryo");
+        let output = Command::new(&self.cfg.binary_path)
+            .args(&args)
+            .env("ETH_RPC_URL", &self.rpc)
+            .env("MESC_MODE", "DISABLED")
+            .stdin(Stdio::null())
+            .kill_on_drop(true)
+            .output()
+            .await;
+        let failure = match &output {
+            Ok(out) if out.status.success() => None,
+            Ok(out) => Some((
+                go_exit_status(out.status),
+                combined_output(&out.stdout, &out.stderr),
+            )),
+            Err(e) => Some((go_exec_error(&self.cfg.binary_path, e), String::new())),
+        };
+        if let Some((status, out)) = failure {
+            bail!(
+                "cryo {dataset} [{from}:{to}] failed: {status}: {}",
+                redact_rpc(&out, &self.rpc)
+            );
+        }
+
+        let files = parquet_files(&dir.0)?;
+        Ok(Collection { dir, files })
+    }
+}
+
+fn create_output_dir(dir: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o750);
+    builder.create(dir)
+}
+
+fn temp_dir(parent: &Path, prefix: &str) -> std::io::Result<PathBuf> {
+    loop {
+        let suffix = uuid::Uuid::new_v4().as_u128() % 10_000_000_000;
+        let dir = parent.join(format!("{prefix}{suffix}"));
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        match builder.create(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn parquet_files(dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(dir).map_err(|e| anyhow!("failed to glob cryo output: {e}"))? {
+        let path = entry
+            .map_err(|e| anyhow!("failed to glob cryo output: {e}"))?
+            .path();
+        if path.extension().is_some_and(|ext| ext == "parquet") {
+            files.push(path);
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+// cryo reports failures on stdout, so stdout comes first.
+fn combined_output(stdout: &[u8], stderr: &[u8]) -> String {
+    let out = String::from_utf8_lossy(stdout).trim().to_string();
+    let err = String::from_utf8_lossy(stderr).trim().to_string();
+    match (out.is_empty(), err.is_empty()) {
+        (false, false) => format!("{out}; stderr: {err}"),
+        (_, false) => err,
+        _ => out,
+    }
+}
+
+fn go_exit_status(status: ExitStatus) -> String {
+    if let Some(code) = status.code() {
+        return format!("exit status {code}");
+    }
+    #[cfg(unix)]
+    if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
+        let name = match signal {
+            1 => "hangup".to_string(),
+            2 => "interrupt".to_string(),
+            6 => "aborted".to_string(),
+            9 => "killed".to_string(),
+            11 => "segmentation fault".to_string(),
+            15 => "terminated".to_string(),
+            n => format!("signal {n}"),
+        };
+        return format!("signal: {name}");
+    }
+    status.to_string()
+}
+
+fn go_exec_error(binary: &str, e: &std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::NotFound {
+        if binary.contains('/') {
+            return format!("fork/exec {binary}: no such file or directory");
+        }
+        return format!("exec: \"{binary}\": executable file not found in $PATH");
+    }
+    let text = e.to_string();
+    let text = text.split(" (os error").next().unwrap_or(&text).to_lowercase();
+    format!("fork/exec {binary}: {text}")
+}
+
+// cryo echoes its RPC URL, basic-auth password included.
+fn redact_rpc(s: &str, rpc: &str) -> String {
+    let Ok(url) = reqwest::Url::parse(rpc) else {
+        return s.to_string();
+    };
+    let Some(password) = url.password().filter(|p| !p.is_empty()) else {
+        return s.to_string();
+    };
+    let redacted = rpc.replacen(&format!(":{password}@"), ":xxxxx@", 1);
+    let decoded = percent_decode(password);
+    s.replace(rpc, &redacted).replace(&decoded, "xxxxx")
+}
+
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(b) = u8::from_str_radix(s.get(i + 1..i + 3).unwrap_or_default(), 16)
+        {
+            out.push(b);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redacts_basic_auth_password() {
+        let rpc = "https://user:s3cr%21t@rpc.example.com";
+        let out = redact_rpc(&format!("- source: {rpc}\nfailed s3cr!t"), rpc);
+        assert_eq!(out, "- source: https://user:xxxxx@rpc.example.com\nfailed xxxxx");
+        assert_eq!(redact_rpc("plain", "http://127.0.0.1:8545"), "plain");
+    }
+
+    #[test]
+    fn combines_stdout_then_stderr() {
+        assert_eq!(combined_output(b" out \n", b""), "out");
+        assert_eq!(combined_output(b"", b" err "), "err");
+        assert_eq!(combined_output(b"out", b"err"), "out; stderr: err");
+    }
+
+    #[tokio::test]
+    async fn reports_missing_binary_like_go() {
+        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
+        let runner = Runner::new(
+            CryoConfig {
+                binary_path: "xatu-no-such-cryo".into(),
+                output_dir: dir.to_string_lossy().into_owned(),
+                ..CryoConfig::default()
+            },
+            "http://127.0.0.1:1".into(),
+        );
+        let err = runner
+            .collect("blocks", 5, 6, &["block_number"])
+            .await
+            .err()
+            .map(|e| e.to_string());
+        assert_eq!(
+            err.as_deref(),
+            Some(
+                "cryo blocks [5:6] failed: exec: \"xatu-no-such-cryo\": executable file not found in $PATH: "
+            )
+        );
+        let left = std::fs::read_dir(&dir).map_or(0, Iterator::count);
+        assert_eq!(left, 0);
+        let _ = std::fs::remove_dir_all(&dir);
+        let err = runner
+            .collect("blocks", 6, 5, &[])
+            .await
+            .err()
+            .map(|e| e.to_string());
+        assert_eq!(err.as_deref(), Some("invalid range: to (5) < from (6)"));
+    }
+
+    #[tokio::test]
+    async fn cancelled_collection_removes_its_output() {
+        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cryo = dir.join("cryo");
+        std::fs::write(&cryo, "#!/bin/sh\nexec sleep 30\n").unwrap();
+        std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let out = dir.join("out");
+        let runner = Runner::new(
+            CryoConfig {
+                binary_path: cryo.to_string_lossy().into_owned(),
+                output_dir: out.to_string_lossy().into_owned(),
+                ..CryoConfig::default()
+            },
+            "http://127.0.0.1:1".into(),
+        );
+        let task = tokio::spawn(async move { runner.collect("blocks", 5, 6, &[]).await.map(|_| ()) });
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while std::fs::read_dir(&out).map_or(0, Iterator::count) == 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

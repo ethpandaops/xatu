@@ -1,0 +1,635 @@
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock, Mutex, PoisonError},
+    time::{Duration, Instant},
+};
+
+use alloy_consensus::{BlockBody, EMPTY_OMMER_ROOT_HASH, EMPTY_ROOT_HASH, Header};
+use alloy_eips::{
+    BlockHashOrNumber,
+    eip4895::{Withdrawal, Withdrawals},
+};
+use alloy_primitives::{Address, B256, Bytes, Log, LogData, U64, U256, b256, hex};
+use alloy_rlp::{BufMut, Encodable};
+use anyhow::{Result, anyhow, bail};
+use reth_chainspec::{Chain, ForkFilter, ForkFilterKey, ForkHash, ForkId, Head, ValidationError};
+use reth_eth_wire::{EthVersion, GetBlockHeaders, Status, StatusEth69, StatusMessage};
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+
+/// The transaction encoding of block bodies on the eth wire protocol.
+pub type BroadcastTransaction = alloy_consensus::EthereumTxEnvelope<alloy_consensus::TxEip4844>;
+
+const MAX_HEADERS: u64 = 192;
+const MAX_BODIES: usize = 64;
+const MAX_RECEIPTS: usize = 64;
+const STATUS_TTL: Duration = Duration::from_secs(10);
+const STATUS_TIMEOUT: Duration = Duration::from_secs(5);
+const HEADERS_TIMEOUT: Duration = Duration::from_secs(10);
+const BODIES_TIMEOUT: Duration = Duration::from_secs(15);
+
+// go-ethereum v1.17.6's genesis, terminal total difficulty and EIP-2124 fork schedule; Hoodi has Amsterdam at
+// 1793036568, as Go's `rpcbootstrap` schedules it.
+struct Network {
+    id: u64,
+    genesis: B256,
+    genesis_time: u64,
+    terminal_total_difficulty: u128,
+    blocks: &'static [u64],
+    times: &'static [u64],
+}
+
+const NETWORKS: [Network; 3] = [
+    Network {
+        id: 1,
+        genesis: b256!("0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3"),
+        genesis_time: 0,
+        terminal_total_difficulty: 58_750_000_000_000_000_000_000,
+        blocks: &[
+            1_150_000, 1_920_000, 2_463_000, 2_675_000, 4_370_000, 7_280_000, 9_069_000, 9_200_000,
+            12_244_000, 12_965_000, 13_773_000, 15_050_000,
+        ],
+        times: &[
+            1_681_338_455,
+            1_710_338_135,
+            1_746_612_311,
+            1_764_798_551,
+            1_765_290_071,
+            1_767_747_671,
+        ],
+    },
+    Network {
+        id: 11_155_111,
+        genesis: b256!("0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9"),
+        genesis_time: 1_633_267_481,
+        terminal_total_difficulty: 17_000_000_000_000_000,
+        blocks: &[1_735_371],
+        times: &[
+            1_677_557_088,
+            1_706_655_072,
+            1_741_159_776,
+            1_760_427_360,
+            1_761_017_184,
+            1_761_607_008,
+            1_791_294_816,
+        ],
+    },
+    Network {
+        id: 560_048,
+        genesis: b256!("0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b"),
+        genesis_time: 1_742_212_800,
+        terminal_total_difficulty: 0,
+        blocks: &[],
+        times: &[
+            1_742_999_832,
+            1_761_677_592,
+            1_762_365_720,
+            1_762_955_544,
+            1_793_036_568,
+        ],
+    },
+];
+
+impl Network {
+    fn find(id: u64) -> Option<&'static Self> {
+        NETWORKS.iter().find(|n| n.id == id)
+    }
+
+    // go-ethereum's `forkid.NewID`: block forks first, and time forks only once every block fork has passed.
+    fn fork_id(&self, number: u64, timestamp: u64) -> ForkId {
+        let mut hash = ForkHash::from(self.genesis);
+        for (fork, head) in self
+            .blocks
+            .iter()
+            .map(|b| (*b, number))
+            .chain(self.times.iter().map(|t| (*t, timestamp)))
+        {
+            if fork > head {
+                return ForkId { hash, next: fork };
+            }
+            hash += fork;
+        }
+        ForkId { hash, next: 0 }
+    }
+
+    fn fork_filter(&self, number: u64, timestamp: u64) -> ForkFilter {
+        let forks = self
+            .blocks
+            .iter()
+            .map(|b| ForkFilterKey::Block(*b))
+            .chain(self.times.iter().map(|t| ForkFilterKey::Time(*t)));
+        ForkFilter::new(
+            Head {
+                number,
+                timestamp,
+                ..Head::default()
+            },
+            self.genesis,
+            self.genesis_time,
+            forks,
+        )
+    }
+}
+
+#[derive(Clone)]
+pub struct Snapshot {
+    network_id: u64,
+    genesis: B256,
+    terminal_total_difficulty: U256,
+    head_number: u64,
+    head_hash: B256,
+    fork_id: ForkId,
+    filter: ForkFilter,
+    expires_at: Instant,
+}
+
+/// Serves devp2p Status, headers, bodies and receipts to an eth peer from an
+/// execution JSON-RPC endpoint, like Go's `pkg/internal/rpcbootstrap`.
+pub struct Bootstrap {
+    url: String,
+    http: reqwest::Client,
+    status: tokio::sync::Mutex<Option<Snapshot>>,
+}
+
+static SHARED: LazyLock<Mutex<HashMap<String, Arc<Bootstrap>>>> = LazyLock::new(Mutex::default);
+
+impl Bootstrap {
+    /// Returns the bootstrap for `url`; callers with the same URL share one client and Status cache.
+    pub fn shared(url: &str) -> Result<Arc<Self>> {
+        let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(existing) = shared.get(url) {
+            return Ok(existing.clone());
+        }
+        let scheme = url.split_once("://").map_or("", |(scheme, _)| scheme);
+        match scheme {
+            "http" | "https" => {}
+            "ws" | "wss" => bail!("websocket JSON-RPC endpoints are not supported by this implementation"),
+            "" => bail!("IPC JSON-RPC endpoints are not supported by this implementation"),
+            other => bail!("no known transport for URL scheme \"{other}\""),
+        }
+        let bootstrap = Arc::new(Self {
+            url: url.to_string(),
+            http: reqwest::Client::builder().build()?,
+            status: tokio::sync::Mutex::new(None),
+        });
+        shared.insert(url.to_string(), bootstrap.clone());
+        Ok(bootstrap)
+    }
+
+    async fn call<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+    ) -> Result<Option<T>> {
+        #[derive(Deserialize)]
+        struct Response {
+            result: Option<Value>,
+            error: Option<RpcError>,
+        }
+        #[derive(Deserialize)]
+        struct RpcError {
+            message: String,
+        }
+        let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+        let res = self
+            .http
+            .post(&self.url)
+            .timeout(timeout)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| anyhow!(go_http_error(&self.url, &e)))?;
+        let status = res.status();
+        let text = res.bytes().await?;
+        if !status.is_success() {
+            bail!("{status}: {}", String::from_utf8_lossy(&text));
+        }
+        let res: Response = serde_json::from_slice(&text)?;
+        if let Some(e) = res.error {
+            bail!(e.message);
+        }
+        match res.result {
+            None | Some(Value::Null) => Ok(None),
+            Some(v) => Ok(Some(serde_json::from_value(v)?)),
+        }
+    }
+
+    async fn header(&self, block: BlockHashOrNumber, timeout: Duration) -> Result<Option<Header>> {
+        match block {
+            BlockHashOrNumber::Hash(hash) => {
+                self.call("eth_getBlockByHash", json!([hash, false]), timeout)
+                    .await
+            }
+            BlockHashOrNumber::Number(number) => {
+                self.call("eth_getBlockByNumber", json!([U64::from(number), false]), timeout)
+                    .await
+            }
+        }
+    }
+
+    /// Returns the cached chain-head snapshot, refreshing it when stale.
+    pub async fn current_status(&self) -> Result<Snapshot> {
+        let mut cache = self.status.lock().await;
+        if let Some(snapshot) = cache.as_ref()
+            && Instant::now() < snapshot.expires_at
+        {
+            return Ok(snapshot.clone());
+        }
+        let version: Option<String> = self
+            .call("net_version", json!([]), STATUS_TIMEOUT)
+            .await
+            .map_err(|e| anyhow!("fetch network id: {e:#}"))?;
+        let version = version.unwrap_or_default();
+        let network_id: u64 = version
+            .parse()
+            .map_err(|_| anyhow!("fetch network id: invalid net_version result {version:?}"))?;
+        let network = Network::find(network_id)
+            .ok_or_else(|| anyhow!("unsupported bootstrap RPC network id: {network_id}"))?;
+        let head: Header = self
+            .call("eth_getBlockByNumber", json!(["latest", false]), STATUS_TIMEOUT)
+            .await
+            .map_err(|e| anyhow!("fetch latest header: {e:#}"))?
+            .ok_or_else(|| anyhow!("fetch latest header: not found"))?;
+        let filter = network.fork_filter(head.number, head.timestamp);
+        let snapshot = Snapshot {
+            network_id,
+            genesis: network.genesis,
+            terminal_total_difficulty: U256::from(network.terminal_total_difficulty),
+            head_number: head.number,
+            head_hash: head.hash_slow(),
+            fork_id: network.fork_id(head.number, head.timestamp),
+            filter,
+            expires_at: Instant::now() + STATUS_TTL,
+        };
+        *cache = Some(snapshot.clone());
+        Ok(snapshot)
+    }
+
+    /// Builds our Status for `version` from the chain head, rejecting a peer
+    /// whose Status is incompatible with the bootstrap chain.
+    pub async fn status(&self, version: EthVersion, peer: Option<&StatusMessage>) -> Result<StatusMessage> {
+        let snapshot = self.current_status().await?;
+        if let Some(peer) = peer {
+            validate_peer_status(peer, &snapshot)?;
+        }
+        let chain = Chain::from_id(snapshot.network_id);
+        Ok(match version {
+            EthVersion::Eth68 => StatusMessage::Legacy(Status {
+                version,
+                chain,
+                total_difficulty: snapshot.terminal_total_difficulty,
+                blockhash: snapshot.head_hash,
+                genesis: snapshot.genesis,
+                forkid: snapshot.fork_id,
+            }),
+            EthVersion::Eth69 | EthVersion::Eth70 => StatusMessage::Eth69(StatusEth69 {
+                version,
+                chain,
+                genesis: snapshot.genesis,
+                forkid: snapshot.fork_id,
+                earliest: 0,
+                latest: snapshot.head_number,
+                blockhash: snapshot.head_hash,
+            }),
+            other => bail!("unsupported eth protocol version: {}", other as u8),
+        })
+    }
+
+    pub async fn headers(&self, request: &GetBlockHeaders) -> Result<Vec<Header>> {
+        if request.limit == 0 {
+            return Ok(Vec::new());
+        }
+        let amount = request.limit.min(MAX_HEADERS);
+        let deadline = tokio::time::Instant::now() + HEADERS_TIMEOUT;
+        let remaining = || deadline.saturating_duration_since(tokio::time::Instant::now());
+        let Some(origin) = self.header(request.start_block, remaining()).await? else {
+            return Ok(Vec::new());
+        };
+        let step = u64::from(request.skip) + 1;
+        let mut headers = vec![origin];
+        while (headers.len() as u64) < amount {
+            let current = headers.last().map_or(0, |h| h.number);
+            let next = if request.direction.is_falling() {
+                let Some(next) = current.checked_sub(step) else {
+                    break;
+                };
+                next
+            } else {
+                let Some(next) = current.checked_add(step) else {
+                    break;
+                };
+                next
+            };
+            match self.header(BlockHashOrNumber::Number(next), remaining()).await? {
+                Some(header) => headers.push(header),
+                None => break,
+            }
+        }
+        Ok(headers)
+    }
+
+    pub async fn bodies(&self, hashes: &[B256]) -> Result<Vec<BlockBody<BroadcastTransaction>>> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct RpcBlock {
+            #[serde(rename = "sha3Uncles")]
+            ommers_hash: B256,
+            transactions_root: B256,
+            withdrawals_root: Option<B256>,
+            transactions: Vec<BroadcastTransaction>,
+            #[serde(default)]
+            uncles: Vec<B256>,
+            withdrawals: Option<Vec<Withdrawal>>,
+        }
+        let deadline = tokio::time::Instant::now() + BODIES_TIMEOUT;
+        let remaining = || deadline.saturating_duration_since(tokio::time::Instant::now());
+        let mut bodies = Vec::new();
+        for hash in hashes.iter().take(MAX_BODIES) {
+            let block: Option<RpcBlock> = self
+                .call("eth_getBlockByHash", json!([hash, true]), remaining())
+                .await?;
+            let Some(block) = block else {
+                continue;
+            };
+            check_body_matches_header(
+                block.ommers_hash,
+                block.uncles.len(),
+                block.transactions_root,
+                block.transactions.len(),
+                block.withdrawals_root,
+                block.withdrawals.as_ref().map_or(0, Vec::len),
+            )?;
+            let mut ommers = Vec::with_capacity(block.uncles.len());
+            for index in 0..block.uncles.len() {
+                let uncle: Option<Header> = self
+                    .call(
+                        "eth_getUncleByBlockHashAndIndex",
+                        json!([hash, U64::from(index)]),
+                        remaining(),
+                    )
+                    .await?;
+                ommers.push(
+                    uncle.ok_or_else(|| anyhow!("got null header for uncle {index} of block {hash:x}"))?,
+                );
+            }
+            bodies.push(BlockBody {
+                transactions: block.transactions,
+                ommers,
+                withdrawals: block.withdrawals.map(Withdrawals::new),
+            });
+        }
+        Ok(bodies)
+    }
+
+    pub async fn receipts(
+        &self,
+        hashes: &[B256],
+        first_block_receipt_index: u64,
+    ) -> Result<Vec<Vec<WireReceipt>>> {
+        let deadline = tokio::time::Instant::now() + BODIES_TIMEOUT;
+        let remaining = || deadline.saturating_duration_since(tokio::time::Instant::now());
+        let mut receipts = Vec::new();
+        for (index, hash) in hashes.iter().take(MAX_RECEIPTS).enumerate() {
+            let block: Option<Vec<RpcReceipt>> = self
+                .call("eth_getBlockReceipts", json!([{"blockHash": hash}]), remaining())
+                .await?;
+            let Some(mut block) = block else {
+                continue;
+            };
+            if index == 0 && first_block_receipt_index > 0 {
+                let skip = usize::try_from(first_block_receipt_index).unwrap_or(usize::MAX);
+                block = block.split_off(skip.min(block.len()));
+            }
+            receipts.push(block.into_iter().map(WireReceipt::from).collect());
+        }
+        Ok(receipts)
+    }
+}
+
+fn go_http_error(url: &str, e: &reqwest::Error) -> String {
+    if e.is_timeout() {
+        return format!("Post \"{url}\": context deadline exceeded");
+    }
+    let mut source = std::error::Error::source(e);
+    while let Some(err) = source {
+        if let Some(io) = err.downcast_ref::<std::io::Error>()
+            && e.is_connect()
+            && let Some(target) = e.url()
+        {
+            let host = target.host_str().unwrap_or_default();
+            let port = target.port_or_known_default().unwrap_or_default();
+            let text = io.to_string();
+            let text = text.split(" (os error").next().unwrap_or(&text).to_lowercase();
+            return format!("Post \"{url}\": dial tcp {host}:{port}: connect: {text}");
+        }
+        source = err.source();
+    }
+    format!("Post \"{url}\": {e}")
+}
+
+fn check_body_matches_header(
+    ommers_hash: B256,
+    ommers: usize,
+    transactions_root: B256,
+    transactions: usize,
+    withdrawals_root: Option<B256>,
+    withdrawals: usize,
+) -> Result<()> {
+    if ommers_hash == EMPTY_OMMER_ROOT_HASH && ommers > 0 {
+        bail!("server returned non-empty uncle list but block header indicates no uncles");
+    }
+    if ommers_hash != EMPTY_OMMER_ROOT_HASH && ommers == 0 {
+        bail!("server returned empty uncle list but block header indicates uncles");
+    }
+    if transactions_root == EMPTY_ROOT_HASH && transactions > 0 {
+        bail!("server returned non-empty transaction list but block header indicates no transactions");
+    }
+    if transactions_root != EMPTY_ROOT_HASH && transactions == 0 {
+        bail!("server returned empty transaction list but block header indicates transactions");
+    }
+    let empty_withdrawals = withdrawals_root.is_none_or(|root| root == EMPTY_ROOT_HASH);
+    if empty_withdrawals && withdrawals > 0 {
+        bail!("server returned non-empty withdrawal list but block header indicates no withdrawals");
+    }
+    if !empty_withdrawals && withdrawals == 0 {
+        bail!("server returned empty withdrawal list but block header indicates withdrawals");
+    }
+    Ok(())
+}
+
+fn validate_peer_status(peer: &StatusMessage, snapshot: &Snapshot) -> Result<()> {
+    let network_id = match peer {
+        StatusMessage::Legacy(s) => s.chain.id(),
+        StatusMessage::Eth69(s) => s.chain.id(),
+    };
+    if network_id != snapshot.network_id {
+        bail!(
+            "peer network id {network_id} does not match bootstrap RPC network id {}",
+            snapshot.network_id
+        );
+    }
+    let genesis = peer.genesis();
+    if genesis != snapshot.genesis {
+        bail!(
+            "peer genesis {} does not match bootstrap genesis {}",
+            hex::encode(genesis),
+            hex::encode(snapshot.genesis)
+        );
+    }
+    let fork = peer.forkid();
+    snapshot.filter.validate(fork).map_err(|e| {
+        let reason = match e {
+            ValidationError::RemoteStale { .. } => "remote needs update",
+            ValidationError::LocalIncompatibleOrStale { .. } => "local incompatible or needs update",
+        };
+        anyhow!(
+            "peer fork id 0x{}/{} is incompatible with bootstrap fork id 0x{}/{}: {reason}",
+            hex::encode(fork.hash.0),
+            fork.next,
+            hex::encode(snapshot.fork_id.hash.0),
+            snapshot.fork_id.next
+        )
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RpcReceipt {
+    #[serde(rename = "type", default)]
+    ty: U64,
+    #[serde(default)]
+    root: Option<Bytes>,
+    #[serde(default)]
+    status: Option<U64>,
+    cumulative_gas_used: U64,
+    logs: Vec<RpcLog>,
+}
+
+#[derive(Deserialize)]
+struct RpcLog {
+    address: Address,
+    topics: Vec<B256>,
+    data: Bytes,
+}
+
+/// A receipt in the eth/69 wire format go-ethereum sends: `[tx-type,
+/// post-state-or-status, cumulative-gas-used, logs]`.
+pub struct WireReceipt {
+    ty: u8,
+    post_state_or_status: Bytes,
+    cumulative_gas_used: u64,
+    logs: Vec<Log>,
+}
+
+impl From<RpcReceipt> for WireReceipt {
+    fn from(r: RpcReceipt) -> Self {
+        let post_state_or_status = r.root.unwrap_or_else(|| {
+            let status = r.status.unwrap_or_default().to::<u64>();
+            if status == 0 {
+                Bytes::new()
+            } else {
+                Bytes::copy_from_slice(&status.to_be_bytes()[status.leading_zeros() as usize / 8..])
+            }
+        });
+        Self {
+            ty: r.ty.to::<u8>(),
+            post_state_or_status,
+            cumulative_gas_used: r.cumulative_gas_used.to(),
+            logs: r
+                .logs
+                .into_iter()
+                .map(|l| Log {
+                    address: l.address,
+                    data: LogData::new_unchecked(l.topics, l.data),
+                })
+                .collect(),
+        }
+    }
+}
+
+impl WireReceipt {
+    fn payload_length(&self) -> usize {
+        self.ty.length()
+            + self.post_state_or_status.length()
+            + self.cumulative_gas_used.length()
+            + self.logs.length()
+    }
+}
+
+impl Encodable for WireReceipt {
+    fn encode(&self, out: &mut dyn BufMut) {
+        alloy_rlp::Header {
+            list: true,
+            payload_length: self.payload_length(),
+        }
+        .encode(out);
+        self.ty.encode(out);
+        self.post_state_or_status.encode(out);
+        self.cumulative_gas_used.encode(out);
+        self.logs.encode(out);
+    }
+
+    fn length(&self) -> usize {
+        let payload = self.payload_length();
+        payload + alloy_rlp::length_of_length(payload)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fork_ids_match_go_ethereum() {
+        let cases = [
+            (1, 0, 0, "fc64ec04", 1_150_000),
+            (1, 15_537_394, 1_663_224_179, "f0afd0e3", 1_681_338_455),
+            (1, 23_000_000, 1_760_000_000, "c376cf8b", 1_764_798_551),
+            (1, 24_000_000, 1_765_000_000, "5167e2a6", 1_765_290_071),
+            (1, 24_000_000, 1_800_000_000, "07c9462e", 0),
+            (1, 9_500_000, 1_765_000_000, "e029e991", 12_244_000),
+            (11_155_111, 0, 0, "fe3366e7", 1_735_371),
+            (11_155_111, 24_000_000, 1_765_000_000, "268956b6", 1_791_294_816),
+            (11_155_111, 24_000_000, 1_800_000_000, "6c1d9423", 0),
+            (560_048, 0, 0, "bef71d30", 1_742_999_832),
+            (560_048, 23_000_000, 1_760_000_000, "0929e24e", 1_761_677_592),
+            (560_048, 24_000_000, 1_765_000_000, "23aa1351", 1_793_036_568),
+            (560_048, 2_000_000, 1_797_361_944, "3d068b59", 0),
+        ];
+        for (id, number, time, hash, next) in cases {
+            let network = Network::find(id).unwrap_or_else(|| unreachable!());
+            let fork = network.fork_id(number, time);
+            assert_eq!(
+                (hex::encode(fork.hash.0), fork.next),
+                (hash.to_string(), next),
+                "{id} {number} {time}"
+            );
+        }
+    }
+
+    #[test]
+    fn receipts_use_the_eth69_wire_format() {
+        let json = r#"[{"type":"0x2","status":"0x1","cumulativeGasUsed":"0x5208","logs":[{"address":"0x0000000000000000000000000000000000000001","topics":["0x0000000000000000000000000000000000000000000000000000000000000002"],"data":"0x03","blockHash":"0x00"}],"logsBloom":"0x00"},{"type":"0x0","status":"0x0","cumulativeGasUsed":"0x1","logs":[]}]"#;
+        let receipts: Vec<RpcReceipt> = serde_json::from_str(json).unwrap_or_else(|e| unreachable!("{e}"));
+        let wire: Vec<WireReceipt> = receipts.into_iter().map(WireReceipt::from).collect();
+        let mut out = Vec::new();
+        wire.encode(&mut out);
+        assert_eq!(
+            hex::encode(&out),
+            "f848f8410201825208f83af838940000000000000000000000000000000000000001e1a0000000000000000000000000000000000000000000000000000000000000000203c4808001c0"
+        );
+    }
+
+    #[test]
+    fn block_transactions_decode_from_rpc_json() {
+        let json = r#"{"blockHash":"0x1","blockNumber":"0x1","from":"0x8a8eafb1cf62bfbeb1741769dae1a9dd47996192","gas":"0x5208","gasPrice":"0x4a817c800","hash":"0x33469b22e9f636356c4160a87eb19df52b7412e8eac32a4a55ffe88ea8350788","input":"0x","nonce":"0x9","to":"0x3535353535353535353535353535353535353535","transactionIndex":"0x0","value":"0xde0b6b3a7640000","type":"0x0","chainId":"0x1","v":"0x25","r":"0x28ef61340bd939bc2195fe537567866003e1a15d3c71ff63e1590620aa636276","s":"0x67cbe9d8997f761aecb703304b3800ccf555c9f3dc64214b297fb1966a3b6d83"}"#;
+        let tx: BroadcastTransaction = serde_json::from_str(json).unwrap_or_else(|e| unreachable!("{e}"));
+        let mut out = Vec::new();
+        tx.encode(&mut out);
+        assert_eq!(
+            hex::encode(&out),
+            "f86c098504a817c800825208943535353535353535353535353535353535353535880de0b6b3a76400008025a028ef61340bd939bc2195fe537567866003e1a15d3c71ff63e1590620aa636276a067cbe9d8997f761aecb703304b3800ccf555c9f3dc64214b297fb1966a3b6d83"
+        );
+    }
+}

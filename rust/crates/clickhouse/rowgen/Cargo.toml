@@ -1,0 +1,26 @@
+[package]
+name = "xatu-clickhouse-rowgen"
+description = "Generates the ClickHouse column batches and routes from the schema, proto descriptors and routes.yaml"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "clickhouse-rowgen"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+xatu-proto.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+clickhouse.workspace = true
+prost-reflect.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+tokio.workspace = true

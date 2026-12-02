@@ -1,0 +1,730 @@
+use std::collections::BTreeMap;
+use std::net::{Ipv4Addr, Ipv6Addr};
+
+use clickhouse::native::DataTypeNode;
+use clickhouse::native::builder::BlockBuilder;
+use clickhouse::native::encode::{Encode, ValueWriter};
+use clickhouse_types::data_types::{DateTimePrecision, DecimalType};
+use ruint::aliases::U256;
+use xatu_proto::Timestamp;
+
+type BoxedError = Box<dyn std::error::Error + Send + Sync>;
+
+pub trait Column: Default + Send {
+    type Item<'a>: Encode
+    where
+        Self: 'a;
+
+    fn len(&self) -> usize;
+    fn item(&self, i: usize) -> Self::Item<'_>;
+    fn push_default(&mut self);
+
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn encode_into(&self, block: &mut BlockBuilder, name: &str) -> anyhow::Result<()> {
+        block
+            .upsert_column::<Self::Item<'_>>(name)?
+            .add_all((0..self.len()).map(|i| self.item(i)))
+            .map_err(|e| anyhow::anyhow!("encoding column {name}: {e}"))?;
+        Ok(())
+    }
+}
+
+pub trait Push<V> {
+    fn push(&mut self, value: V);
+}
+
+#[derive(Debug, Clone)]
+pub struct Col<T>(pub Vec<T>);
+
+impl<T> Default for Col<T> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<T> Col<T> {
+    pub fn values(&self) -> &[T] {
+        &self.0
+    }
+}
+
+macro_rules! scalar_column {
+    ($($ty:ty),*) => {
+        $(
+            impl Column for Col<$ty> {
+                type Item<'a> = $ty;
+
+                fn len(&self) -> usize {
+                    self.0.len()
+                }
+
+                fn item(&self, i: usize) -> $ty {
+                    self.0[i]
+                }
+
+                fn push_default(&mut self) {
+                    self.0.push(<$ty>::default());
+                }
+            }
+
+            impl Push<$ty> for Col<$ty> {
+                fn push(&mut self, value: $ty) {
+                    self.0.push(value);
+                }
+            }
+        )*
+    };
+}
+
+scalar_column!(bool, u8, u16, u32, u64, u128, i8, i16, i32, i64, f32, f64);
+
+impl Column for Col<Ipv6Addr> {
+    type Item<'a> = Ipv6Addr;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> Ipv6Addr {
+        self.0[i]
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(Ipv6Addr::UNSPECIFIED);
+    }
+}
+
+impl Push<Ipv6Addr> for Col<Ipv6Addr> {
+    fn push(&mut self, value: Ipv6Addr) {
+        self.0.push(value);
+    }
+}
+
+impl Column for Col<Ipv4Addr> {
+    type Item<'a> = Ipv4Addr;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> Ipv4Addr {
+        self.0[i]
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(Ipv4Addr::UNSPECIFIED);
+    }
+}
+
+impl Push<Ipv4Addr> for Col<Ipv4Addr> {
+    fn push(&mut self, value: Ipv4Addr) {
+        self.0.push(value);
+    }
+}
+
+impl Column for Col<uuid::Uuid> {
+    type Item<'a> = uuid::Uuid;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> uuid::Uuid {
+        self.0[i]
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(uuid::Uuid::nil());
+    }
+}
+
+impl Push<uuid::Uuid> for Col<uuid::Uuid> {
+    fn push(&mut self, value: uuid::Uuid) {
+        self.0.push(value);
+    }
+}
+
+pub struct StrRef<'a>(pub &'a [u8]);
+
+impl Encode for StrRef<'_> {
+    fn produces() -> DataTypeNode {
+        DataTypeNode::String
+    }
+
+    fn encode(&self, writer: &mut ValueWriter<'_>) -> Result<(), BoxedError> {
+        writer.write_string(self.0)?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct StrCol {
+    data: Vec<u8>,
+    ends: Vec<usize>,
+}
+
+impl StrCol {
+    pub fn push_bytes(&mut self, value: &[u8]) {
+        self.data.extend_from_slice(value);
+        self.ends.push(self.data.len());
+    }
+
+    pub fn get(&self, i: usize) -> &[u8] {
+        let start = if i == 0 { 0 } else { self.ends[i - 1] };
+        &self.data[start..self.ends[i]]
+    }
+}
+
+impl Column for StrCol {
+    type Item<'a> = StrRef<'a>;
+
+    fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    fn item(&self, i: usize) -> StrRef<'_> {
+        StrRef(self.get(i))
+    }
+
+    fn push_default(&mut self) {
+        self.ends.push(self.data.len());
+    }
+}
+
+impl Push<&[u8]> for StrCol {
+    fn push(&mut self, value: &[u8]) {
+        self.push_bytes(value);
+    }
+}
+
+impl Push<&str> for StrCol {
+    fn push(&mut self, value: &str) {
+        self.push_bytes(value.as_bytes());
+    }
+}
+
+impl Push<&String> for StrCol {
+    fn push(&mut self, value: &String) {
+        self.push_bytes(value.as_bytes());
+    }
+}
+
+impl Push<String> for StrCol {
+    fn push(&mut self, value: String) {
+        self.push_bytes(value.as_bytes());
+    }
+}
+
+pub struct FixedRef<'a, const N: usize>(pub &'a [u8]);
+
+impl<const N: usize> Encode for FixedRef<'_, N> {
+    fn produces() -> DataTypeNode {
+        DataTypeNode::FixedString(N)
+    }
+
+    fn encode(&self, writer: &mut ValueWriter<'_>) -> Result<(), BoxedError> {
+        writer.write_fixed(self.0)?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FixedStr<const N: usize> {
+    data: Vec<u8>,
+}
+
+impl<const N: usize> Default for FixedStr<N> {
+    fn default() -> Self {
+        Self { data: Vec::new() }
+    }
+}
+
+impl<const N: usize> FixedStr<N> {
+    pub fn push_bytes(&mut self, value: &[u8]) {
+        let n = value.len().min(N);
+        self.data.extend_from_slice(&value[..n]);
+        self.data.resize(self.data.len() + (N - n), 0);
+    }
+
+    pub fn get(&self, i: usize) -> &[u8] {
+        &self.data[i * N..(i + 1) * N]
+    }
+}
+
+impl<const N: usize> Column for FixedStr<N> {
+    type Item<'a> = FixedRef<'a, N>;
+
+    fn len(&self) -> usize {
+        self.data.len() / N
+    }
+
+    fn item(&self, i: usize) -> FixedRef<'_, N> {
+        FixedRef(self.get(i))
+    }
+
+    fn push_default(&mut self) {
+        self.data.resize(self.data.len() + N, 0);
+    }
+}
+
+impl<const N: usize> Push<&str> for FixedStr<N> {
+    fn push(&mut self, value: &str) {
+        self.push_bytes(value.as_bytes());
+    }
+}
+
+impl<const N: usize> Push<&String> for FixedStr<N> {
+    fn push(&mut self, value: &String) {
+        self.push_bytes(value.as_bytes());
+    }
+}
+
+impl<const N: usize> Push<String> for FixedStr<N> {
+    fn push(&mut self, value: String) {
+        self.push_bytes(value.as_bytes());
+    }
+}
+
+impl<const N: usize> Push<&[u8]> for FixedStr<N> {
+    fn push(&mut self, value: &[u8]) {
+        self.push_bytes(value);
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Dt(pub u32);
+
+impl Encode for Dt {
+    fn produces() -> DataTypeNode {
+        DataTypeNode::DateTime(None)
+    }
+
+    fn encode(&self, writer: &mut ValueWriter<'_>) -> Result<(), BoxedError> {
+        writer.write_fixed(&self.0.to_le_bytes())?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct DateTime(pub Vec<u32>);
+
+impl Column for DateTime {
+    type Item<'a> = Dt;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> Dt {
+        Dt(self.0[i])
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(0);
+    }
+}
+
+pub fn ts_unix(ts: &Timestamp) -> i64 {
+    ts.seconds
+}
+
+pub fn ts_millis(ts: &Timestamp) -> i64 {
+    ts.seconds
+        .wrapping_mul(1_000_000_000)
+        .wrapping_add(i64::from(ts.nanos))
+        / 1_000_000
+}
+
+impl Push<i64> for DateTime {
+    fn push(&mut self, secs: i64) {
+        self.0.push(secs as u32);
+    }
+}
+
+impl Push<Option<&Timestamp>> for DateTime {
+    fn push(&mut self, ts: Option<&Timestamp>) {
+        self.0.push(ts.map_or(0, |t| ts_unix(t) as u32));
+    }
+}
+
+impl Push<&Option<Timestamp>> for DateTime {
+    fn push(&mut self, ts: &Option<Timestamp>) {
+        self.push(ts.as_ref());
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Dt64<const P: u8>(pub i64);
+
+fn precision(p: u8) -> DateTimePrecision {
+    match p {
+        0 => DateTimePrecision::Precision0,
+        1 => DateTimePrecision::Precision1,
+        2 => DateTimePrecision::Precision2,
+        4 => DateTimePrecision::Precision4,
+        5 => DateTimePrecision::Precision5,
+        6 => DateTimePrecision::Precision6,
+        7 => DateTimePrecision::Precision7,
+        8 => DateTimePrecision::Precision8,
+        9 => DateTimePrecision::Precision9,
+        _ => DateTimePrecision::Precision3,
+    }
+}
+
+impl<const P: u8> Encode for Dt64<P> {
+    fn produces() -> DataTypeNode {
+        DataTypeNode::DateTime64(precision(P), None)
+    }
+
+    fn encode(&self, writer: &mut ValueWriter<'_>) -> Result<(), BoxedError> {
+        writer.write_fixed(&self.0.to_le_bytes())?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct DateTime64<const P: u8>(pub Vec<i64>);
+
+impl<const P: u8> Default for DateTime64<P> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<const P: u8> DateTime64<P> {
+    fn scale_from_nanos(nanos: i64) -> i64 {
+        nanos / 10_i64.pow(9 - u32::from(P.min(9)))
+    }
+
+    pub fn push_millis(&mut self, millis: i64) {
+        self.0
+            .push(Self::scale_from_nanos(millis.wrapping_mul(1_000_000)));
+    }
+}
+
+impl<const P: u8> Column for DateTime64<P> {
+    type Item<'a> = Dt64<P>;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> Dt64<P> {
+        Dt64(self.0[i])
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(0);
+    }
+}
+
+impl<const P: u8> Push<Option<&Timestamp>> for DateTime64<P> {
+    fn push(&mut self, ts: Option<&Timestamp>) {
+        self.0.push(ts.map_or(0, |t| {
+            Self::scale_from_nanos(
+                t.seconds
+                    .wrapping_mul(1_000_000_000)
+                    .wrapping_add(i64::from(t.nanos)),
+            )
+        }));
+    }
+}
+
+impl<const P: u8> Push<&Option<Timestamp>> for DateTime64<P> {
+    fn push(&mut self, ts: &Option<Timestamp>) {
+        self.push(ts.as_ref());
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct U256Le(pub [u8; 32]);
+
+impl Encode for U256Le {
+    fn produces() -> DataTypeNode {
+        DataTypeNode::UInt256
+    }
+
+    fn encode(&self, writer: &mut ValueWriter<'_>) -> Result<(), BoxedError> {
+        writer.write_fixed(&self.0)?;
+        Ok(())
+    }
+}
+
+impl From<U256> for U256Le {
+    fn from(v: U256) -> Self {
+        Self(v.to_le_bytes())
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct UInt256(pub Vec<U256Le>);
+
+impl Column for UInt256 {
+    type Item<'a> = U256Le;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> U256Le {
+        self.0[i]
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(U256Le([0; 32]));
+    }
+}
+
+impl Push<U256> for UInt256 {
+    fn push(&mut self, value: U256) {
+        self.0.push(value.into());
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Dec<const P: u8, const S: u8>(pub i64);
+
+impl<const P: u8, const S: u8> Encode for Dec<P, S> {
+    fn produces() -> DataTypeNode {
+        DataTypeNode::Decimal(P, S, DecimalType::Decimal64)
+    }
+
+    fn encode(&self, writer: &mut ValueWriter<'_>) -> Result<(), BoxedError> {
+        writer.write_fixed(&self.0.to_le_bytes())?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Decimal<const P: u8, const S: u8>(pub Vec<i64>);
+
+impl<const P: u8, const S: u8> Default for Decimal<P, S> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<const P: u8, const S: u8> Column for Decimal<P, S> {
+    type Item<'a> = Dec<P, S>;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> Dec<P, S> {
+        Dec(self.0[i])
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(0);
+    }
+}
+
+impl<const P: u8, const S: u8> Push<i64> for Decimal<P, S> {
+    fn push(&mut self, value: i64) {
+        self.0.push(value);
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Nullable<C> {
+    inner: C,
+    nulls: Vec<bool>,
+}
+
+impl<C: Default> Default for Nullable<C> {
+    fn default() -> Self {
+        Self {
+            inner: C::default(),
+            nulls: Vec::new(),
+        }
+    }
+}
+
+impl<C: Column> Nullable<C> {
+    pub fn push_null(&mut self) {
+        self.inner.push_default();
+        self.nulls.push(true);
+    }
+
+    pub fn is_null(&self, i: usize) -> bool {
+        self.nulls[i]
+    }
+
+    pub fn inner(&self) -> &C {
+        &self.inner
+    }
+}
+
+impl<C: Column> Column for Nullable<C> {
+    type Item<'a>
+        = Option<C::Item<'a>>
+    where
+        C: 'a;
+
+    fn len(&self) -> usize {
+        self.nulls.len()
+    }
+
+    fn item(&self, i: usize) -> Self::Item<'_> {
+        if self.nulls[i] {
+            None
+        } else {
+            Some(self.inner.item(i))
+        }
+    }
+
+    fn push_default(&mut self) {
+        self.push_null();
+    }
+}
+
+impl<C: Column + Push<V>, V> Push<Option<V>> for Nullable<C> {
+    fn push(&mut self, value: Option<V>) {
+        match value {
+            Some(v) => {
+                self.inner.push(v);
+                self.nulls.push(false);
+            }
+            None => self.push_null(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FixedOwned<const N: usize>(pub Vec<u8>);
+
+impl<const N: usize> FixedOwned<N> {
+    pub fn new(value: &[u8]) -> Self {
+        let mut v = value[..value.len().min(N)].to_vec();
+        v.resize(N, 0);
+        Self(v)
+    }
+}
+
+impl<const N: usize> Encode for FixedOwned<N> {
+    fn produces() -> DataTypeNode {
+        DataTypeNode::FixedString(N)
+    }
+
+    fn encode(&self, writer: &mut ValueWriter<'_>) -> Result<(), BoxedError> {
+        writer.write_fixed(&self.0)?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Arr<T>(pub Vec<Vec<T>>);
+
+impl<T> Default for Arr<T> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<T: Encode + Send> Column for Arr<T> {
+    type Item<'a>
+        = &'a Vec<T>
+    where
+        T: 'a;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> &Vec<T> {
+        &self.0[i]
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(Vec::new());
+    }
+}
+
+impl<T> Push<Vec<T>> for Arr<T> {
+    fn push(&mut self, value: Vec<T>) {
+        self.0.push(value);
+    }
+}
+
+impl<T: Clone> Push<&[T]> for Arr<T> {
+    fn push(&mut self, value: &[T]) {
+        self.0.push(value.to_vec());
+    }
+}
+
+impl<T: Clone> Push<&Vec<T>> for Arr<T> {
+    fn push(&mut self, value: &Vec<T>) {
+        self.0.push(value.clone());
+    }
+}
+
+impl<const N: usize> Push<&[String]> for Arr<FixedOwned<N>> {
+    fn push(&mut self, value: &[String]) {
+        self.0
+            .push(value.iter().map(|s| FixedOwned::new(s.as_bytes())).collect());
+    }
+}
+
+impl<const N: usize> Push<&Vec<String>> for Arr<FixedOwned<N>> {
+    fn push(&mut self, value: &Vec<String>) {
+        self.push(value.as_slice());
+    }
+}
+
+impl<const N: usize> Push<Vec<String>> for Arr<FixedOwned<N>> {
+    fn push(&mut self, value: Vec<String>) {
+        self.push(value.as_slice());
+    }
+}
+
+impl Push<Vec<U256>> for Arr<U256Le> {
+    fn push(&mut self, value: Vec<U256>) {
+        self.0.push(value.into_iter().map(U256Le::from).collect());
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct MapCol<K, V>(pub Vec<BTreeMap<K, V>>);
+
+impl<K, V> Default for MapCol<K, V> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<K: Encode + Ord + Send, V: Encode + Send> Column for MapCol<K, V> {
+    type Item<'a>
+        = &'a BTreeMap<K, V>
+    where
+        K: 'a,
+        V: 'a;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> &BTreeMap<K, V> {
+        &self.0[i]
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(BTreeMap::new());
+    }
+}
+
+impl<K, V> Push<BTreeMap<K, V>> for MapCol<K, V> {
+    fn push(&mut self, value: BTreeMap<K, V>) {
+        self.0.push(value);
+    }
+}
+
+impl Push<&std::collections::HashMap<String, String>> for MapCol<String, String> {
+    fn push(&mut self, value: &std::collections::HashMap<String, String>) {
+        self.0
+            .push(value.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    }
+}

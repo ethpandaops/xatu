@@ -1,0 +1,48 @@
+[package]
+name = "xatu-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xatu-common.workspace = true
+xatu-proto.workspace = true
+alloy-rlp.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+bs58.workspace = true
+clap.workspace = true
+deadpool-postgres.workspace = true
+enr.workspace = true
+flate2.workspace = true
+futures.workspace = true
+hex.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+maxminddb.workspace = true
+pbjson-types.workspace = true
+prometheus.workspace = true
+prost.workspace = true
+prost-reflect.workspace = true
+rand.workspace = true
+redis.workspace = true
+rsntp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-postgres.workspace = true
+tonic.workspace = true
+tonic-health.workspace = true
+tonic-prost.workspace = true
+tonic-reflection.workspace = true
+tracing.workspace = true

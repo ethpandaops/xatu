@@ -1,0 +1,156 @@
+use std::{path::Path, sync::LazyLock};
+
+use anyhow::{Context, Result, anyhow, bail};
+use regex::Regex;
+use serde::de::DeserializeOwned;
+
+static ENV_VAR: LazyLock<Regex> = LazyLock::new(|| {
+    #[expect(clippy::expect_used, reason = "constant pattern")]
+    Regex::new(r"\$\{([^}:]+)(?::-([^}]*))?\}").expect("valid regex")
+});
+
+const KAFKA_TOPIC_VARIABLES: [&str; 2] = ["${EVENT_NAME}", "${event-name}"];
+
+/// Expands `${VAR}` and `${VAR:-default}` references outside comment lines,
+/// leaving the Kafka topic pattern variables untouched.
+pub fn expand_env(data: &str) -> Result<String> {
+    if !data.contains("${") {
+        return Ok(data.to_string());
+    }
+    let mut missing: Vec<String> = Vec::new();
+    let mut out = String::with_capacity(data.len());
+    for line in data.split_inclusive('\n') {
+        if line.trim_start().starts_with('#') {
+            out.push_str(line);
+            continue;
+        }
+        let expanded = ENV_VAR.replace_all(line, |caps: &regex::Captures<'_>| {
+            let whole = &caps[0];
+            if KAFKA_TOPIC_VARIABLES.contains(&whole) {
+                return whole.to_string();
+            }
+            let name = &caps[1];
+            match std::env::var(name) {
+                Ok(v) if !v.is_empty() => v,
+                _ => {
+                    if let Some(default) = caps.get(2) {
+                        default.as_str().to_string()
+                    } else {
+                        if !missing.iter().any(|m| m == name) {
+                            missing.push(name.to_string());
+                        }
+                        String::new()
+                    }
+                }
+            }
+        });
+        out.push_str(&expanded);
+    }
+    if !missing.is_empty() {
+        bail!(
+            "config references unset or empty environment variables: {}",
+            missing.join(", ")
+        );
+    }
+    Ok(out)
+}
+
+/// Reads a config file, reporting I/O errors the way Go's `os.ReadFile` does
+/// (`open <path>: <errno text>`).
+pub fn read(path: &Path) -> Result<String> {
+    std::fs::read_to_string(path).map_err(|e| open_error(path, &e))
+}
+
+pub fn open_error(path: &Path, e: &std::io::Error) -> anyhow::Error {
+    anyhow!("open {}: {}", path.display(), go_io_error(e))
+}
+
+fn go_io_error(e: &std::io::Error) -> String {
+    let text = e.to_string();
+    let text = text.split(" (os error").next().unwrap_or(&text);
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
+}
+
+/// Drops mapping entries whose value is `null`, so they decode to the field's
+/// default. Go's YAML decoder accepts `null` for any field; serde rejects it for
+/// non-`Option` fields.
+pub fn strip_nulls(v: &mut serde_yaml::Value) {
+    match v {
+        serde_yaml::Value::Mapping(m) => {
+            m.retain(|_, v| !v.is_null());
+            for (_, v) in m.iter_mut() {
+                strip_nulls(v);
+            }
+        }
+        serde_yaml::Value::Sequence(s) => s.iter_mut().for_each(strip_nulls),
+        serde_yaml::Value::Tagged(t) => strip_nulls(&mut t.value),
+        _ => {}
+    }
+}
+
+/// Parses YAML the way Go's config loader accepts it (see [`strip_nulls`]).
+pub fn parse_yaml(text: &str) -> Result<serde_yaml::Value> {
+    let mut v: serde_yaml::Value = serde_yaml::from_str(text)?;
+    if v.is_null() {
+        v = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
+    }
+    strip_nulls(&mut v);
+    Ok(v)
+}
+
+pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
+    let raw = read(path)?;
+    let expanded = expand_env(&raw)?;
+    let value = parse_yaml(&expanded).with_context(|| format!("parsing config {}", path.display()))?;
+    serde_yaml::from_value(value).with_context(|| format!("parsing config {}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expands_defaults_and_keeps_topic_variables() {
+        let out =
+            expand_env("a: ${XATU_TEST_UNSET:-fallback}\nt: xatu-${event-name}\n# ${IGNORED}\n").unwrap();
+        assert_eq!(out, "a: fallback\nt: xatu-${event-name}\n# ${IGNORED}\n");
+    }
+
+    #[test]
+    fn null_fields_take_their_default() {
+        #[derive(serde::Deserialize)]
+        #[serde(default)]
+        struct C {
+            names: Vec<String>,
+            level: String,
+            inner: Inner,
+        }
+        #[derive(serde::Deserialize)]
+        struct Inner {
+            n: u32,
+        }
+        impl Default for C {
+            fn default() -> Self {
+                Self {
+                    names: vec![],
+                    level: "info".into(),
+                    inner: Inner { n: 7 },
+                }
+            }
+        }
+        let v = parse_yaml("names:\nlevel: ~\ninner:\n").unwrap();
+        let c: C = serde_yaml::from_value(v).unwrap();
+        assert_eq!(c.names, Vec::<String>::new());
+        assert_eq!(c.level, "info");
+        assert_eq!(c.inner.n, 7);
+    }
+
+    #[test]
+    fn reports_missing_variables() {
+        let err = expand_env("a: ${XATU_TEST_MISSING}\n").unwrap_err();
+        assert!(err.to_string().contains("XATU_TEST_MISSING"));
+    }
+}

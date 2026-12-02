@@ -1,0 +1,597 @@
+use std::{net::IpAddr, str::FromStr, time::SystemTime};
+
+use anyhow::{Result, anyhow, bail};
+use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
+use serde::{Deserialize, Serialize};
+use tokio_postgres::{NoTls, types::ToSql};
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Config {
+    pub enabled: bool,
+    pub connection_string: String,
+    pub driver_name: String,
+    pub max_idle_conns: i64,
+    pub max_open_conns: i64,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            connection_string: String::new(),
+            driver_name: String::new(),
+            max_idle_conns: 2,
+            max_open_conns: 0,
+        }
+    }
+}
+
+impl Config {
+    pub fn validate(&self) -> Result<()> {
+        if self.enabled && self.connection_string.is_empty() {
+            bail!("connectionString is required");
+        }
+        Ok(())
+    }
+}
+
+/// A row of the `node_record` table as written by the coordinator.
+#[derive(Debug, Clone, Default)]
+pub struct NodeRecord {
+    pub enr: String,
+    pub signature: Option<Vec<u8>>,
+    pub seq: Option<i64>,
+    pub id: Option<String>,
+    pub secp256k1: Option<Vec<u8>>,
+    pub ip4: Option<IpAddr>,
+    pub ip6: Option<IpAddr>,
+    pub geo_city: Option<String>,
+    pub geo_country: Option<String>,
+    pub geo_country_code: Option<String>,
+    pub geo_continent_code: Option<String>,
+    pub geo_longitude: Option<f64>,
+    pub geo_latitude: Option<f64>,
+    pub geo_autonomous_system_number: Option<i32>,
+    pub geo_autonomous_system_organization: Option<String>,
+    pub tcp4: Option<i32>,
+    pub tcp6: Option<i32>,
+    pub udp4: Option<i32>,
+    pub udp6: Option<i32>,
+    pub eth2: Option<Vec<u8>>,
+    pub attnets: Option<Vec<u8>>,
+    pub syncnets: Option<Vec<u8>>,
+    pub node_id: Option<String>,
+    pub peer_id: Option<String>,
+    pub cgc: Option<Vec<u8>>,
+    pub next_fork_digest: Option<Vec<u8>>,
+}
+
+impl NodeRecord {
+    pub fn from_enr(p: crate::enr::ParsedEnr) -> Self {
+        let port = |v: Option<u32>| v.map(|p| p as i32);
+        Self {
+            enr: p.enr,
+            signature: Some(p.signature),
+            seq: Some(p.seq as i64),
+            id: p.id,
+            secp256k1: p.secp256k1,
+            ip4: p.ip4.and_then(|s| s.parse().ok()),
+            ip6: p.ip6.and_then(|s| s.parse().ok()),
+            tcp4: port(p.tcp4),
+            tcp6: port(p.tcp6),
+            udp4: port(p.udp4),
+            udp6: port(p.udp6),
+            eth2: p.eth2,
+            attnets: p.attnets,
+            syncnets: p.syncnets,
+            node_id: Some(p.node_id),
+            peer_id: p.peer_id,
+            cgc: p.cgc,
+            next_fork_digest: p.nfd,
+            ..Default::default()
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ExecutionStatus {
+    pub enr: String,
+    pub name: String,
+    pub capabilities: String,
+    pub protocol_version: String,
+    pub network_id: String,
+    pub total_difficulty: String,
+    pub head: Vec<u8>,
+    pub genesis: Vec<u8>,
+    pub fork_id_hash: Vec<u8>,
+    pub fork_id_next: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ConsensusStatus {
+    pub enr: String,
+    pub node_id: String,
+    pub peer_id: String,
+    pub name: String,
+    pub fork_digest: Vec<u8>,
+    pub next_fork_digest: Vec<u8>,
+    pub finalized_root: Vec<u8>,
+    pub finalized_epoch: Vec<u8>,
+    pub head_root: Vec<u8>,
+    pub head_slot: Vec<u8>,
+    pub cgc: Vec<u8>,
+    pub network_id: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Activity {
+    pub enr: String,
+    pub client_id: String,
+    pub connected: bool,
+}
+
+type Param = Box<dyn ToSql + Sync + Send>;
+
+fn bytes(v: &[u8]) -> Option<Vec<u8>> {
+    (!v.is_empty()).then(|| v.to_vec())
+}
+
+fn refs(params: &[Param]) -> Vec<&(dyn ToSql + Sync)> {
+    params.iter().map(|p| p.as_ref() as &(dyn ToSql + Sync)).collect()
+}
+
+fn placeholders(start: usize, n: usize) -> String {
+    (start..start + n)
+        .map(|i| format!("${i}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// PostgreSQL persistence over the tables in `migrations/postgres`.
+pub struct Client {
+    pool: Pool,
+}
+
+const NODE_RECORD_COLUMNS: &str = "enr, signature, seq, consecutive_dial_attempts, id, secp256k1, ip4, ip6, geo_city, geo_country, geo_country_code, geo_continent_code, geo_longitude, geo_latitude, geo_autonomous_system_number, geo_autonomous_system_organization, tcp4, tcp6, udp4, udp6, eth2, attnets, syncnets, node_id, peer_id, cgc, next_fork_digest";
+
+const CONSENSUS_COLUMNS: &str = "consensus_id, enr, node_id, peer_id, create_time, name, fork_digest, next_fork_digest, finalized_root, finalized_epoch, head_root, head_slot, cgc, network_id";
+
+impl Client {
+    pub fn new(config: &Config) -> Result<Self> {
+        if config.driver_name != "postgres" {
+            bail!(
+                "sql: unknown driver \"{}\" (forgotten import?)",
+                config.driver_name
+            );
+        }
+        let pg = tokio_postgres::Config::from_str(&config.connection_string)
+            .map_err(|e| anyhow!("invalid connectionString: {e}"))?;
+        let mgr = Manager::from_config(
+            pg,
+            NoTls,
+            ManagerConfig {
+                recycling_method: RecyclingMethod::Fast,
+            },
+        );
+        let max = if config.max_open_conns > 0 {
+            config.max_open_conns as usize
+        } else {
+            64
+        };
+        let pool = Pool::builder(mgr).max_size(max).build()?;
+        Ok(Self { pool })
+    }
+
+    async fn exec(&self, sql: &str, params: &[Param]) -> Result<u64> {
+        let conn = self.pool.get().await?;
+        Ok(conn.execute(sql, &refs(params)).await?)
+    }
+
+    async fn query_strings(&self, sql: &str, params: &[Param]) -> Result<Vec<String>> {
+        let conn = self.pool.get().await?;
+        let rows = conn.query(sql, &refs(params)).await?;
+        rows.iter().map(|r| Ok(r.try_get::<_, String>(0)?)).collect()
+    }
+
+    pub async fn insert_node_records(&self, records: &[NodeRecord]) -> Result<()> {
+        if records.is_empty() {
+            return Ok(());
+        }
+        let mut params: Vec<Param> = Vec::with_capacity(records.len() * 27);
+        let mut rows = Vec::with_capacity(records.len());
+        for r in records {
+            let start = params.len() + 1;
+            params.push(Box::new(r.enr.clone()));
+            params.push(Box::new(r.signature.clone()));
+            params.push(Box::new(r.seq));
+            params.push(Box::new(0_i32));
+            params.push(Box::new(r.id.clone()));
+            params.push(Box::new(r.secp256k1.clone()));
+            params.push(Box::new(r.ip4));
+            params.push(Box::new(r.ip6));
+            params.push(Box::new(r.geo_city.clone()));
+            params.push(Box::new(r.geo_country.clone()));
+            params.push(Box::new(r.geo_country_code.clone()));
+            params.push(Box::new(r.geo_continent_code.clone()));
+            params.push(Box::new(r.geo_longitude));
+            params.push(Box::new(r.geo_latitude));
+            params.push(Box::new(r.geo_autonomous_system_number));
+            params.push(Box::new(r.geo_autonomous_system_organization.clone()));
+            params.push(Box::new(r.tcp4));
+            params.push(Box::new(r.tcp6));
+            params.push(Box::new(r.udp4));
+            params.push(Box::new(r.udp6));
+            params.push(Box::new(r.eth2.clone()));
+            params.push(Box::new(r.attnets.clone()));
+            params.push(Box::new(r.syncnets.clone()));
+            params.push(Box::new(r.node_id.clone()));
+            params.push(Box::new(r.peer_id.clone()));
+            params.push(Box::new(r.cgc.clone()));
+            params.push(Box::new(r.next_fork_digest.clone()));
+            rows.push(format!("({})", placeholders(start, params.len() + 1 - start)));
+        }
+        let sql = format!(
+            "INSERT INTO node_record ({NODE_RECORD_COLUMNS}) VALUES {} ON CONFLICT (enr) DO NOTHING",
+            rows.join(", ")
+        );
+        self.exec(&sql, &params).await?;
+        Ok(())
+    }
+
+    /// Marks a node record as connected; `cgc` is only written when given.
+    pub async fn update_node_record_connected(&self, enr: &str, cgc: Option<Option<Vec<u8>>>) -> Result<()> {
+        let mut params: Vec<Param> = vec![Box::new(enr.to_string()), Box::new(SystemTime::now())];
+        let mut sql =
+            "UPDATE node_record SET enr = $1, last_connect_time = $2, consecutive_dial_attempts = 0"
+                .to_string();
+        if let Some(cgc) = cgc {
+            params.push(Box::new(cgc));
+            sql.push_str(", cgc = $3");
+        }
+        sql.push_str(" WHERE enr = $1");
+        self.exec(&sql, &params).await?;
+        Ok(())
+    }
+
+    pub async fn checkout_stalled_node_records(&self, consensus: bool, limit: i64) -> Result<Vec<String>> {
+        let eth2 = if consensus {
+            "eth2 IS NOT NULL"
+        } else {
+            "eth2 IS NULL"
+        };
+        let sql = format!(
+            "SELECT enr FROM node_record WHERE {eth2} AND consecutive_dial_attempts < 1000 \
+             AND (last_dial_time < now() - interval '1 minute' OR last_dial_time IS NULL) \
+             AND (last_connect_time < now() - interval '1 day' OR last_connect_time IS NULL) \
+             ORDER BY last_dial_time DESC LIMIT $1"
+        );
+        let enrs = self.query_strings(&sql, &[Box::new(limit)]).await?;
+        if enrs.is_empty() {
+            return Ok(enrs);
+        }
+        self.exec(
+            "UPDATE node_record SET consecutive_dial_attempts = consecutive_dial_attempts + 1, last_dial_time = now() WHERE enr = ANY($1)",
+            &[Box::new(enrs.clone())],
+        )
+        .await?;
+        Ok(enrs)
+    }
+
+    pub async fn insert_node_record_execution(&self, s: &ExecutionStatus) -> Result<()> {
+        let params: Vec<Param> = vec![
+            Box::new(s.enr.clone()),
+            Box::new(SystemTime::now()),
+            Box::new(s.name.clone()),
+            Box::new(s.capabilities.clone()),
+            Box::new(s.protocol_version.clone()),
+            Box::new(s.network_id.clone()),
+            Box::new(s.total_difficulty.clone()),
+            Box::new(bytes(&s.head)),
+            Box::new(bytes(&s.genesis)),
+            Box::new(bytes(&s.fork_id_hash)),
+            Box::new(s.fork_id_next.clone()),
+        ];
+        self.exec(
+            "INSERT INTO node_record_execution (execution_id, enr, create_time, name, capabilities, protocol_version, network_id, total_difficulty, head, genesis, fork_id_hash, fork_id_next) VALUES (DEFAULT, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+            &params,
+        )
+        .await
+        .inspect_err(|e| tracing::error!(error = %e, "failed to insert node record execution"))?;
+        Ok(())
+    }
+
+    async fn list_recent_enrs(
+        &self,
+        table: &str,
+        bytes_column: &str,
+        network_ids: &[u64],
+        hashes: &[Vec<u8>],
+        limit: i64,
+    ) -> Result<Vec<String>> {
+        let mut params: Vec<Param> = Vec::new();
+        let mut conds = Vec::new();
+        if !network_ids.is_empty() {
+            params.push(Box::new(
+                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
+            ));
+            conds.push(format!("network_id = ANY(${})", params.len()));
+        }
+        if !hashes.is_empty() {
+            params.push(Box::new(hashes.to_vec()));
+            conds.push(format!("{bytes_column} = ANY(${})", params.len()));
+        }
+        params.push(Box::new(limit));
+        let filter = if conds.is_empty() {
+            String::new()
+        } else {
+            format!(" WHERE {}", conds.join(" AND "))
+        };
+        let sql = format!(
+            "SELECT enr FROM {table}{filter} ORDER BY create_time DESC LIMIT ${}",
+            params.len()
+        );
+        self.query_strings(&sql, &params).await
+    }
+
+    pub async fn list_node_record_executions(
+        &self,
+        network_ids: &[u64],
+        fork_id_hashes: &[Vec<u8>],
+    ) -> Result<Vec<String>> {
+        self.list_recent_enrs(
+            "node_record_execution",
+            "fork_id_hash",
+            network_ids,
+            fork_id_hashes,
+            100,
+        )
+        .await
+    }
+
+    pub async fn list_node_record_consensus(
+        &self,
+        network_ids: &[u64],
+        fork_digests: &[Vec<u8>],
+    ) -> Result<Vec<String>> {
+        self.list_recent_enrs(
+            "node_record_consensus",
+            "fork_digest",
+            network_ids,
+            fork_digests,
+            100,
+        )
+        .await
+    }
+
+    pub async fn insert_node_record_consensus(&self, records: &[ConsensusStatus]) -> Result<()> {
+        let now = SystemTime::now();
+        for (i, batch) in records.chunks(500).enumerate() {
+            let mut params: Vec<Param> = Vec::with_capacity(batch.len() * 13);
+            let mut rows = Vec::with_capacity(batch.len());
+            for r in batch {
+                let start = params.len() + 1;
+                params.push(Box::new(r.enr.clone()));
+                params.push(Box::new(r.node_id.clone()));
+                params.push(Box::new(r.peer_id.clone()));
+                params.push(Box::new(now));
+                params.push(Box::new(r.name.clone()));
+                params.push(Box::new(bytes(&r.fork_digest)));
+                params.push(Box::new(bytes(&r.next_fork_digest)));
+                params.push(Box::new(bytes(&r.finalized_root)));
+                params.push(Box::new(bytes(&r.finalized_epoch)));
+                params.push(Box::new(bytes(&r.head_root)));
+                params.push(Box::new(bytes(&r.head_slot)));
+                params.push(Box::new(bytes(&r.cgc)));
+                params.push(Box::new(r.network_id.clone()));
+                rows.push(format!("(DEFAULT, {})", placeholders(start, 13)));
+            }
+            let sql = format!(
+                "INSERT INTO node_record_consensus ({CONSENSUS_COLUMNS}) VALUES {}",
+                rows.join(", ")
+            );
+            self.exec(&sql, &params).await.inspect_err(|e| {
+                tracing::error!(
+                    error = %e,
+                    "failed to bulk insert node record consensus batch {}-{}",
+                    i * 500,
+                    i * 500 + batch.len() - 1
+                );
+            })?;
+        }
+        Ok(())
+    }
+
+    pub async fn upsert_node_record_activities(&self, activities: &[Activity]) -> Result<()> {
+        if activities.is_empty() {
+            return Ok(());
+        }
+        let now = SystemTime::now();
+        let mut params: Vec<Param> = Vec::with_capacity(activities.len() * 5);
+        let mut rows = Vec::with_capacity(activities.len());
+        for a in activities {
+            let start = params.len() + 1;
+            params.push(Box::new(a.enr.clone()));
+            params.push(Box::new(a.client_id.clone()));
+            params.push(Box::new(now));
+            params.push(Box::new(now));
+            params.push(Box::new(a.connected));
+            rows.push(format!("(DEFAULT, {})", placeholders(start, 5)));
+        }
+        let sql = format!(
+            "INSERT INTO node_record_activity (activity_id, enr, client_id, create_time, update_time, connected) VALUES {} \
+             ON CONFLICT ON CONSTRAINT c_unique DO UPDATE SET update_time = EXCLUDED.update_time, connected = EXCLUDED.connected",
+            rows.join(", ")
+        );
+        self.exec(&sql, &params).await?;
+        Ok(())
+    }
+
+    pub async fn list_available_execution_node_records(
+        &self,
+        client_id: &str,
+        ignored: &[String],
+        network_ids: &[u64],
+        fork_id_hashes: &[Vec<u8>],
+        capabilities: &[String],
+        limit: i64,
+    ) -> Result<Vec<String>> {
+        let mut params: Vec<Param> = vec![Box::new(client_id.to_string())];
+        let mut conds = vec![
+            "nre.create_time > now() - interval '1 week'".to_string(),
+            "(nra.active_clients < 2 OR nra.active_clients IS NULL)".to_string(),
+        ];
+        if !ignored.is_empty() {
+            params.push(Box::new(ignored.to_vec()));
+            conds.push(format!("NOT (nre.enr = ANY(${}))", params.len()));
+        }
+        if !network_ids.is_empty() {
+            params.push(Box::new(
+                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
+            ));
+            conds.push(format!("nre.network_id = ANY(${})", params.len()));
+        }
+        if !fork_id_hashes.is_empty() {
+            params.push(Box::new(fork_id_hashes.to_vec()));
+            conds.push(format!("nre.fork_id_hash = ANY(${})", params.len()));
+        }
+        for cap in capabilities {
+            params.push(Box::new(format!("%{cap}%")));
+            conds.push(format!("nre.capabilities LIKE ${}", params.len()));
+        }
+        params.push(Box::new(limit));
+        let sql = format!(
+            "SELECT nre.enr AS enr, count(*) AS execution_count, max(nre.create_time) AS last_connect_time \
+             FROM node_record_execution AS nre \
+             LEFT JOIN (SELECT enr, COUNT(*) AS active_clients, SUM(connected::int) AS connected_clients \
+               FROM node_record_activity WHERE update_time > now() - interval '1 hour' AND client_id <> $1 GROUP BY enr) AS nra \
+             ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY last_connect_time ASC LIMIT ${}",
+            conds.join(" AND "),
+            params.len()
+        );
+        self.query_strings(&sql, &params).await
+    }
+
+    pub async fn list_available_consensus_node_records(
+        &self,
+        ignored: &[String],
+        network_ids: &[u64],
+        limit: i64,
+    ) -> Result<Vec<String>> {
+        let mut params: Vec<Param> = Vec::new();
+        let mut conds = vec![
+            "nrc.create_time > now() - interval '1 week'".to_string(),
+            "(nra.active_clients < 2 OR nra.active_clients IS NULL)".to_string(),
+        ];
+        if !ignored.is_empty() {
+            params.push(Box::new(ignored.to_vec()));
+            conds.push(format!("NOT (nrc.enr = ANY(${}))", params.len()));
+        }
+        if !network_ids.is_empty() {
+            params.push(Box::new(
+                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
+            ));
+            conds.push(format!("nrc.network_id = ANY(${})", params.len()));
+        }
+        params.push(Box::new(limit));
+        let sql = format!(
+            "SELECT nrc.enr, COALESCE(nra.active_clients, 0) AS active_clients, \
+               COALESCE(nra.last_connect_time, nr.last_connect_time) AS last_connect_time \
+             FROM node_record_consensus AS nrc JOIN node_record AS nr ON nr.enr = nrc.enr \
+             LEFT JOIN (SELECT nra.enr, COUNT(DISTINCT client_id) AS active_clients, MAX(nr.last_connect_time) AS last_connect_time \
+               FROM node_record_activity AS nra JOIN node_record AS nr ON nra.enr = nr.enr \
+               WHERE nra.update_time > now() - interval '12 hours' GROUP BY nra.enr) AS nra ON nra.enr = nrc.enr \
+             WHERE {} GROUP BY nrc.enr, nra.active_clients, nra.last_connect_time, nr.last_connect_time \
+             ORDER BY COALESCE(nra.last_connect_time, nr.last_connect_time) ASC LIMIT ${}",
+            conds.join(" AND "),
+            params.len()
+        );
+        self.query_strings(&sql, &params).await
+    }
+
+    async fn single_value(&self, sql: &str, params: &[Param]) -> Result<Option<String>> {
+        let conn = self.pool.get().await?;
+        let rows = conn.query(sql, &refs(params)).await?;
+        if rows.len() != 1 {
+            return Ok(None);
+        }
+        let v: Option<String> = rows[0].try_get(0)?;
+        v.map(Some)
+            .ok_or_else(|| anyhow!("db scan failed: value is NULL"))
+    }
+
+    pub async fn get_cannon_location(&self, network_id: &str, typ: &str) -> Result<Option<String>> {
+        self.single_value(
+            "SELECT value FROM cannon_location WHERE network_id = $1 AND type = $2",
+            &[Box::new(network_id.to_string()), Box::new(typ.to_string())],
+        )
+        .await
+    }
+
+    pub async fn upsert_cannon_location(&self, network_id: &str, typ: &str, value: &str) -> Result<()> {
+        let now = SystemTime::now();
+        let sql = "INSERT INTO cannon_location (location_id, create_time, update_time, network_id, type, value) VALUES (DEFAULT, $1, $2, $3, $4, $5) \
+             ON CONFLICT ON CONSTRAINT cannon_location_unique DO UPDATE SET update_time = EXCLUDED.update_time, value = EXCLUDED.value";
+        tracing::debug!(sql, args = ?(now, now, network_id, typ, value), "UpsertCannonLocation");
+        self.exec(
+            sql,
+            &[
+                Box::new(now),
+                Box::new(now),
+                Box::new(network_id.to_string()),
+                Box::new(typ.to_string()),
+                Box::new(value.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn get_relay_monitor_location(
+        &self,
+        network: &str,
+        client: &str,
+        typ: &str,
+        relay: &str,
+    ) -> Result<Option<String>> {
+        self.single_value(
+            "SELECT value FROM relay_monitor_location WHERE meta_network_name = $1 AND meta_client_name = $2 AND type = $3 AND relay_name = $4",
+            &[
+                Box::new(network.to_string()),
+                Box::new(client.to_string()),
+                Box::new(typ.to_string()),
+                Box::new(relay.to_string()),
+            ],
+        )
+        .await
+    }
+
+    pub async fn upsert_relay_monitor_location(
+        &self,
+        network: &str,
+        client: &str,
+        typ: &str,
+        relay: &str,
+        value: &str,
+    ) -> Result<()> {
+        let now = SystemTime::now();
+        let sql = "INSERT INTO relay_monitor_location (location_id, create_time, update_time, meta_network_name, meta_client_name, type, relay_name, value) \
+             VALUES (DEFAULT, $1, $2, $3, $4, $5, $6, $7) \
+             ON CONFLICT ON CONSTRAINT relay_monitor_location_unique DO UPDATE SET update_time = EXCLUDED.update_time, value = EXCLUDED.value";
+        tracing::debug!(sql, args = ?(now, now, network, client, typ, relay, value), "UpsertRelayMonitorLocation");
+        self.exec(
+            sql,
+            &[
+                Box::new(now),
+                Box::new(now),
+                Box::new(network.to_string()),
+                Box::new(client.to_string()),
+                Box::new(typ.to_string()),
+                Box::new(relay.to_string()),
+                Box::new(value.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+}

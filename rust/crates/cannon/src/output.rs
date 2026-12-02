@@ -1,0 +1,97 @@
+use std::sync::Arc;
+
+use anyhow::{Result, anyhow};
+use prometheus::CounterVec;
+use xatu_clickhouse::sink::{ClickHouseSink, SINK_TYPE as CLICKHOUSE, SinkConfig};
+use xatu_common::{
+    metrics,
+    output::{self, Sink},
+    processor::ShippingMethod,
+};
+use xatu_proto::xatu::{DecoratedEvent, event::Name};
+
+const CLICKHOUSE_METRICS_SUBSYSTEM: &str = "cannon";
+const CLICKHOUSE_TABLE_PREFIXES: &[&str] = &["canonical_"];
+
+pub(crate) fn create_sinks(outputs: &[output::Config]) -> Result<Vec<Arc<dyn Sink>>> {
+    outputs
+        .iter()
+        .map(|out| {
+            if out.sink_type != CLICKHOUSE {
+                return output::new_sink(out, ShippingMethod::Sync);
+            }
+            let mut config: SinkConfig =
+                output::decode(&out.config).map_err(|e| anyhow!("decoding clickhouse sink config: {e}"))?;
+            if config.metrics_subsystem.is_empty() {
+                config.metrics_subsystem = CLICKHOUSE_METRICS_SUBSYSTEM.into();
+            }
+            if config.restrict_to_table_prefixes.is_empty() {
+                config.restrict_to_table_prefixes =
+                    CLICKHOUSE_TABLE_PREFIXES.iter().map(|p| (*p).into()).collect();
+            }
+            let shipping = out.shipping_method.unwrap_or(ShippingMethod::Sync);
+            let sink: Arc<dyn Sink> =
+                Arc::new(ClickHouseSink::new(&out.name, &config, &out.filter, shipping)?);
+            Ok(sink)
+        })
+        .collect()
+}
+
+pub(crate) struct Output {
+    sinks: Vec<Arc<dyn Sink>>,
+    network: String,
+    decorated: CounterVec,
+}
+
+impl Output {
+    pub(crate) fn new(sinks: Vec<Arc<dyn Sink>>, network: String) -> Self {
+        Self {
+            sinks,
+            network,
+            decorated: metrics::counter_vec(
+                "xatu_cannon_decorated_event_total",
+                "Total number of decorated events created by the cannon",
+                &["type", "network"],
+            ),
+        }
+    }
+
+    pub(crate) async fn send(&self, events: Vec<DecoratedEvent>) -> Result<()> {
+        let events: Vec<Arc<DecoratedEvent>> = events.into_iter().map(Arc::new).collect();
+        let results = futures::future::join_all(
+            self.sinks
+                .iter()
+                .map(|s| s.handle_new_decorated_events(events.clone())),
+        )
+        .await;
+        let mut errors = Vec::new();
+        for (sink, res) in self.sinks.iter().zip(results) {
+            if let Err(e) = res {
+                errors.push(format!(
+                    "failed to handle new decorated events in sink {}: {e:#}",
+                    sink.name()
+                ));
+            }
+        }
+        if !errors.is_empty() {
+            return Err(anyhow!(errors.join("\n")));
+        }
+        for e in &events {
+            let name = e
+                .event
+                .as_ref()
+                .and_then(|ev| Name::try_from(ev.name).ok())
+                .map_or("", |n| n.as_str_name());
+            self.decorated.with_label_values(&[name, &self.network]).inc();
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn stop(&self) {
+        for s in &self.sinks {
+            if let Err(e) = s.stop().await {
+                tracing::error!(sink = s.name(), error = %e, "Shutdown step failed");
+            }
+        }
+    }
+}

@@ -1,0 +1,37 @@
+[package]
+name = "xatu-cl-mimicry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xatu-common.workspace = true
+xatu-proto.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+clap.workspace = true
+ethereum_ssz.workspace = true
+ethereum_ssz_derive.workspace = true
+hex.workspace = true
+prometheus.workspace = true
+regex.workspace = true
+rsntp.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+serde_yaml.workspace = true
+siphasher.workspace = true
+ssz_types.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tree_hash.workspace = true
+tree_hash_derive.workspace = true
+types.workspace = true
+uuid.workspace = true

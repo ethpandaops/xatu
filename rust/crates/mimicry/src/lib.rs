@@ -1,0 +1,272 @@
+mod cache;
+mod client;
+pub mod config;
+mod context;
+mod coordinator;
+mod devnet;
+mod events;
+mod metrics;
+mod peer;
+
+use std::{
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use anyhow::{Context as _, Result, anyhow};
+use axum::{Router, http::StatusCode};
+use xatu_common::{
+    output,
+    processor::ShippingMethod,
+    rpcbootstrap as bootstrap,
+    version::{self, IMPLEMENTATION},
+};
+use xatu_proto::xatu::{ClientMeta, ModuleName};
+
+use crate::{config::Config, context::Context, coordinator::Coordinator};
+
+const FETCH_FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Clone, clap::Args)]
+pub struct Args {
+    /// config file (default is mimicry.yaml)
+    #[arg(long, default_value = "mimicry.yaml")]
+    pub config: PathBuf,
+    /// metrics address (env: `METRICS_ADDR`). If set, overrides the metrics address in the config file.
+    #[arg(long = "metrics-addr")]
+    pub metrics_addr: Option<String>,
+}
+
+pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
+    let mut config: Config = xatu_common::config::load(&args.config)?;
+    xatu_common::logging::init(&log, &config.logging_level, "");
+    tracing::info!(location = %args.config.display(), "Loaded config");
+    config.validate()?;
+    let metrics_override = std::env::var("METRICS_ADDR")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or(args.metrics_addr.filter(|v| !v.is_empty()));
+    if let Some(addr) = metrics_override {
+        tracing::info!(address = %addr, "Overriding metrics address");
+        config.metrics_addr = addr;
+    }
+    let _otel = xatu_common::observability::setup(&config.tracing, "xatu-el-mimicry", &version::short())?;
+    let bootstrap = match config.ethereum.bootstrap_rpc_url.as_str() {
+        "" => None,
+        url => {
+            let bootstrap = bootstrap::Bootstrap::shared(url)
+                .map_err(|e| anyhow!("validate ethereum.bootstrapRpcUrl: {e:#}"))?;
+            bootstrap
+                .current_status()
+                .await
+                .map_err(|e| anyhow!("validate ethereum.bootstrapRpcUrl: {e:#}"))?;
+            Some(bootstrap)
+        }
+    };
+
+    let sinks = output::new_sinks(&config.outputs, ShippingMethod::Async)?;
+    let coordinator = Coordinator::new(&config.coordinator).await?;
+    let key = if config.ethereum.private_key.is_empty() {
+        secp256k1::SecretKey::new(&mut rand::rng())
+    } else {
+        config::parse_private_key(&config.ethereum.private_key).context("invalid ethereum.privateKey")?
+    };
+    let id = uuid::Uuid::new_v4().to_string();
+    let base_meta = ClientMeta {
+        name: config.name.clone(),
+        version: version::short(),
+        id: id.clone(),
+        implementation: IMPLEMENTATION.to_string(),
+        os: version::os().to_string(),
+        module_name: ModuleName::ElMimicry as i32,
+        labels: config.labels.clone(),
+        ..ClientMeta::default()
+    };
+    let ctx = Arc::new(Context::new(
+        base_meta,
+        sinks,
+        config.ethereum.clone(),
+        config.capture_delay,
+        key,
+        coordinator.status_reporter(),
+        bootstrap,
+    ));
+
+    spawn_metrics(config.metrics_addr.clone());
+    if let Some(addr) = &config.pprof_addr {
+        tracing::info!("Serving pprof at {addr}");
+        xatu_common::pprof::serve(addr).await?;
+    }
+    if let Some(addr) = config.probe_addr.clone() {
+        spawn_probe(addr, config.capture_delay);
+    }
+    tracing::info!(version = %version::full(), id = %id, "Starting Xatu in mimicry mode");
+    spawn_clock_drift(ctx.clone(), config.ntp_server.clone());
+
+    for sink in ctx.sinks() {
+        sink.start().await?;
+    }
+    coordinator.start(ctx.clone(), config.name.clone());
+
+    let signal = wait_for_signal().await;
+    tracing::info!("Caught signal: {signal}");
+    ctx.flush_fetch_queues(FETCH_FLUSH_TIMEOUT).await;
+    tracing::info!("Flushing sinks");
+    for sink in ctx.sinks() {
+        sink.stop().await?;
+    }
+    tracing::info!("Xatu mimicry exited - cya!");
+    Ok(())
+}
+
+/// Effective config after defaults, plus keys the YAML set that Rust ignores,
+/// for the Go-versus-Rust config parity check.
+pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
+    let mut ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
+    let config: Config = xatu_common::config::load(path)?;
+    let mut effective = serde_json::to_value(&config)?;
+    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
+    let raw = &config.coordinator.config;
+    let (typed, nested) = match config.coordinator.coordinator_type.as_str() {
+        "static" => typed_with_ignored::<config::StaticConfig>(raw.as_ref())?,
+        "xatu" => typed_with_ignored::<config::XatuCoordinatorConfig>(raw.as_ref())?,
+        _ => (serde_json::to_value(raw)?, Vec::new()),
+    };
+    effective["coordinator"]["config"] = typed;
+    ignored.extend(nested.into_iter().map(|k| format!("coordinator.config.{k}")));
+    Ok((effective, ignored))
+}
+
+fn typed_with_ignored<T: serde::de::DeserializeOwned + serde::Serialize>(
+    raw: Option<&serde_yaml::Value>,
+) -> Result<(serde_json::Value, Vec<String>)> {
+    let mut value = raw
+        .cloned()
+        .filter(|v| !v.is_null())
+        .unwrap_or(serde_yaml::Value::Mapping(serde_yaml::Mapping::default()));
+    xatu_common::config::strip_nulls(&mut value);
+    let mut ignored = Vec::new();
+    let typed: T = serde_ignored::deserialize(value, |p| ignored.push(p.to_string()))?;
+    Ok((serde_json::to_value(&typed)?, ignored))
+}
+
+async fn wait_for_signal() -> &'static str {
+    use tokio::signal::unix::{SignalKind, signal};
+    let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt()))
+    else {
+        let _ = tokio::signal::ctrl_c().await;
+        return "interrupt";
+    };
+    tokio::select! {
+        _ = term.recv() => "terminated",
+        _ = int.recv() => "interrupt",
+    }
+}
+
+fn spawn_metrics(addr: String) {
+    tokio::spawn(async move {
+        tracing::info!("Serving metrics at {addr}");
+        serve(&addr, xatu_common::metrics::router()).await;
+    });
+}
+
+fn spawn_probe(addr: String, capture_delay: Duration) {
+    let started = Instant::now();
+    let app = Router::new().fallback(move || async move {
+        if started.elapsed() > capture_delay {
+            (StatusCode::OK, "OK")
+        } else {
+            (StatusCode::SERVICE_UNAVAILABLE, "Service is not ready yet")
+        }
+    });
+    tokio::spawn(async move {
+        tracing::info!("Serving probe at {addr}");
+        serve(&addr, app).await;
+    });
+}
+
+async fn serve(addr: &str, app: Router) {
+    let listener = match tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr)).await {
+        Ok(listener) => listener,
+        Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", go_io_error(&e))),
+    };
+    if let Err(e) = axum::serve(listener, app).await {
+        xatu_common::logging::fatal(&go_io_error(&e));
+    }
+}
+
+fn go_io_error(e: &std::io::Error) -> String {
+    let text = e.to_string();
+    let text = text.split(" (os error").next().unwrap_or(&text);
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
+}
+
+fn go_duration(nanos: i64) -> String {
+    fn scaled(value: u64, unit: u64, suffix: &str) -> String {
+        let (whole, rem) = (value / unit, value % unit);
+        if rem == 0 {
+            return format!("{whole}{suffix}");
+        }
+        let width = unit.ilog10() as usize;
+        let frac = format!("{rem:0width$}");
+        format!("{whole}.{}{suffix}", frac.trim_end_matches('0'))
+    }
+    if nanos == 0 {
+        return "0s".into();
+    }
+    let n = nanos.unsigned_abs();
+    let body = match n {
+        0..1_000 => format!("{n}ns"),
+        1_000..1_000_000 => scaled(n, 1_000, "µs"),
+        1_000_000..1_000_000_000 => scaled(n, 1_000_000, "ms"),
+        _ => {
+            let (hours, minutes) = (n / 3_600_000_000_000, n / 60_000_000_000 % 60);
+            let seconds = scaled(n % 60_000_000_000, 1_000_000_000, "s");
+            match (hours, minutes) {
+                (0, 0) => seconds,
+                (0, m) => format!("{m}m{seconds}"),
+                (h, m) => format!("{h}h{m}m{seconds}"),
+            }
+        }
+    };
+    if nanos < 0 { format!("-{body}") } else { body }
+}
+
+fn spawn_clock_drift(ctx: Arc<Context>, server: String) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(300));
+        loop {
+            tick.tick().await;
+            let client = rsntp::AsyncSntpClient::new();
+            match client.synchronize(server.as_str()).await {
+                Ok(res) => match res.clock_offset().as_secs_f64() {
+                    offset if offset.is_finite() => {
+                        let nanos = (offset * 1e9) as i64;
+                        ctx.set_drift_ms(nanos / 1_000_000);
+                        tracing::info!(drift = %go_duration(nanos), "Updated clock drift");
+                    }
+                    _ => tracing::error!("Failed to sync clock drift: invalid offset"),
+                },
+                Err(e) => tracing::error!(error = %e, "Failed to sync clock drift"),
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::go_duration;
+
+    #[test]
+    fn durations_use_go_formatting() {
+        assert_eq!(go_duration(0), "0s");
+        assert_eq!(go_duration(1_234_567), "1.234567ms");
+        assert_eq!(go_duration(-1_500), "-1.5µs");
+        assert_eq!(go_duration(90_500_000_000), "1m30.5s");
+        assert_eq!(go_duration(3_600_000_000_000), "1h0m0s");
+    }
+}

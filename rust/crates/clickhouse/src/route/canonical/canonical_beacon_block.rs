@@ -1,0 +1,148 @@
+use crate::route::blocks::{Exec, view};
+use crate::route::generated::canonical_beacon_block::Batch;
+use crate::route::prelude::*;
+
+fn predicate(event: &DecoratedEvent) -> bool {
+    has_client(event)
+        && additional_data!(event, EthV2BeaconBlockV2).is_some_and(|a| a.finalized_when_requested)
+}
+
+pub(crate) fn route() -> Box<dyn Route> {
+    StaticRoute::<Batch>::boxed_with(&[Name::BeaconApiEthV2BeaconBlockV2], predicate)
+}
+
+impl Batch {
+    fn null_inline_payload(&mut self) {
+        self.execution_payload_block_hash.push_null();
+        self.execution_payload_block_number.push_null();
+        self.execution_payload_fee_recipient.push_null();
+        self.execution_payload_base_fee_per_gas.push_null();
+        self.execution_payload_blob_gas_used.push_null();
+        self.execution_payload_slot_number.push_null();
+        self.execution_payload_block_access_list_root.push_null();
+        self.execution_payload_excess_blob_gas.push_null();
+        self.execution_payload_gas_limit.push_null();
+        self.execution_payload_gas_used.push_null();
+        self.execution_payload_state_root.push_null();
+        self.execution_payload_parent_hash.push_null();
+    }
+
+    fn null_epbs(&mut self) {
+        self.builder_index.push_null();
+        self.bid_value.push_null();
+        self.execution_payment.push_null();
+        self.payload_present.push_null();
+    }
+}
+
+impl Flatten for Batch {
+    fn flatten_to(&mut self, event: &DecoratedEvent) -> Result<(), FlattenError> {
+        if event.event.is_none() {
+            return Ok(());
+        }
+        let Some(p) = payload!(event, EthV2BeaconBlockV2) else {
+            return Err(invalid("nil eth_v2_beacon_block_v2 payload"));
+        };
+        if p.message.is_none() {
+            return Err(invalid("nil Message"));
+        }
+        let Some(block) = view(p.message.as_ref()) else {
+            return Err(invalid("unknown block version"));
+        };
+        let Some(eth1) = block.eth1_data else {
+            return Err(invalid("nil Eth1Data"));
+        };
+        require!(
+            block.parent_root.is_empty() => "empty ParentRoot",
+            block.state_root.is_empty() => "empty StateRoot",
+            eth1.block_hash.is_empty() => "empty Eth1DataBlockHash",
+            eth1.deposit_root.is_empty() => "empty Eth1DataDepositRoot",
+        );
+        let Some(a) = additional_data!(event, EthV2BeaconBlockV2) else {
+            return Err(invalid("nil additional EthV2BeaconBlockV2 data"));
+        };
+        require!(
+            a.version.is_empty() => "empty BlockVersion",
+            a.block_root.is_empty() => "empty BlockRoot",
+            a.slot.as_ref().and_then(|s| s.start_date_time.as_ref()).is_none() => "nil SlotStartDateTime",
+            a.epoch.as_ref().and_then(|s| s.start_date_time.as_ref()).is_none() => "nil EpochStartDateTime",
+            network_name(event).is_empty() => "empty meta_network_name",
+        );
+        self.updated_date_time.push(now_secs());
+        self.append_metadata(event);
+        self.slot.push(u64v(block.slot) as u32);
+        self.proposer_index.push(u64v(block.proposer_index) as u32);
+        self.parent_root.push(block.parent_root);
+        self.state_root.push(block.state_root);
+        self.eth1_data_block_hash.push(&eth1.block_hash);
+        self.eth1_data_deposit_root.push(&eth1.deposit_root);
+        match block.exec {
+            Exec::None | Exec::Missing => {
+                self.null_inline_payload();
+                self.null_epbs();
+            }
+            Exec::Inline(x) => {
+                self.execution_payload_base_fee_per_gas
+                    .push(parse_u128(x.base_fee_per_gas).ok());
+                self.execution_payload_block_hash.push(Some(x.block_hash));
+                self.execution_payload_fee_recipient.push(Some(x.fee_recipient));
+                self.execution_payload_state_root.push(Some(x.state_root));
+                self.execution_payload_parent_hash.push(Some(x.parent_hash));
+                self.execution_payload_block_number
+                    .push(x.block_number.map(|v| v.value as u32));
+                if x.has_blob_gas {
+                    self.execution_payload_blob_gas_used
+                        .push(x.blob_gas_used.map(|v| v.value));
+                    self.execution_payload_excess_blob_gas
+                        .push(x.excess_blob_gas.map(|v| v.value));
+                } else {
+                    self.execution_payload_blob_gas_used.push_null();
+                    self.execution_payload_excess_blob_gas.push_null();
+                }
+                self.execution_payload_gas_limit
+                    .push(x.gas_limit.map(|v| v.value));
+                self.execution_payload_gas_used.push(x.gas_used.map(|v| v.value));
+                self.execution_payload_slot_number.push_null();
+                self.execution_payload_block_access_list_root.push_null();
+                self.null_epbs();
+            }
+            Exec::Bid(bid) => {
+                self.null_inline_payload();
+                match bid.and_then(|b| b.message.as_ref()) {
+                    None => self.null_epbs(),
+                    Some(m) => {
+                        self.builder_index.push(
+                            m.builder_index
+                                .as_ref()
+                                .and_then(|v| nullable_builder_index(v.value)),
+                        );
+                        self.bid_value.push(m.value.as_ref().map(|v| v.value));
+                        self.execution_payment
+                            .push(m.execution_payment.as_ref().map(|v| v.value));
+                        self.payload_present
+                            .push(a.payload_present.as_ref().map(|v| v.value));
+                    }
+                }
+            }
+        }
+        self.block_version.push(&a.version);
+        self.block_root.push(&a.block_root);
+        let (epoch, epoch_start) = epoch_v2(a.epoch.as_ref());
+        let (_, slot_start) = slot_v2(a.slot.as_ref());
+        self.epoch.push(epoch as u32);
+        self.epoch_start_date_time.push(epoch_start);
+        self.slot_start_date_time.push(slot_start);
+        let u32_opt = |v: Option<&pbjson_types::UInt64Value>| v.map(|v| v.value as u32);
+        self.block_total_bytes.push(u32_opt(a.total_bytes.as_ref()));
+        self.block_total_bytes_compressed
+            .push(u32_opt(a.total_bytes_compressed.as_ref()));
+        self.execution_payload_transactions_count
+            .push(u32_opt(a.transactions_count.as_ref()));
+        self.execution_payload_transactions_total_bytes
+            .push(u32_opt(a.transactions_total_bytes.as_ref()));
+        self.execution_payload_transactions_total_bytes_compressed
+            .push(u32_opt(a.transactions_total_bytes_compressed.as_ref()));
+        self.rows += 1;
+        Ok(())
+    }
+}

@@ -1,29 +1,22 @@
-FROM golang:1.26.11 AS builder
+FROM rust:1.100-bookworm AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  cmake \
+  protobuf-compiler \
+  libssl-dev \
+  libzstd-dev \
+  zlib1g-dev \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY go.sum go.mod ./
-# Module and build caches live in cache mounts, not layers, so a source change
-# recompiles only the packages it touched. CI persists them across runs with
-# buildkit-cache-dance (see .github/workflows/build-cache.yaml).
-RUN --mount=type=cache,target=/go/pkg/mod \
-  go mod download
-COPY . .
-# Version metadata is injected at release time (see .github/workflows/goreleaser.yaml);
-# local/CI builds fall back to dev defaults. GOOS/GOARCH come from BuildKit's
-# predefined platform args so the multi-arch release build stamps the right
-# values under QEMU emulation.
-ARG TARGETOS
-ARG TARGETARCH
+COPY pkg/proto pkg/proto
+COPY rust rust
 ARG VERSION=dev
 ARG GIT_COMMIT=unknown
-RUN --mount=type=cache,target=/go/pkg/mod \
-  --mount=type=cache,target=/root/.cache/go-build \
-  go build \
-  -ldflags="-s -w \
-  -X github.com/ethpandaops/xatu/pkg/proto/xatu.Release=${VERSION} \
-  -X github.com/ethpandaops/xatu/pkg/proto/xatu.GitCommit=${GIT_COMMIT} \
-  -X github.com/ethpandaops/xatu/pkg/proto/xatu.GOOS=${TARGETOS} \
-  -X github.com/ethpandaops/xatu/pkg/proto/xatu.GOARCH=${TARGETARCH}" \
-  -o /bin/app .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+  --mount=type=cache,target=/usr/local/cargo/git \
+  --mount=type=cache,target=/src/rust/target \
+  cd rust \
+  && XATU_RELEASE="${VERSION}" XATU_GIT_COMMIT="${GIT_COMMIT}" cargo build --release --locked -p xatu \
+  && install -m 0755 target/release/xatu /bin/xatu
 
 # cryo is the execution-layer extractor used by EL cannon. We build from git
 # (matching ethpandaops/base-images clickhouse-tools, the source of the legacy
@@ -61,13 +54,13 @@ RUN git clone --quiet https://github.com/paradigmxyz/cryo /src/cryo \
   && install -m 0755 target/release/cryo /usr/local/cargo/bin/cryo \
   && rm -rf /src/cryo
 
-FROM ubuntu:latest
+FROM debian:bookworm-slim
 RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends \
-  libssl-dev \
+  libssl3 \
   ca-certificates \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
-COPY --from=builder /bin/app /xatu
+COPY --from=builder /bin/xatu /xatu
 COPY --from=cryo-builder /usr/local/cargo/bin/cryo /usr/local/bin/cryo
 EXPOSE 5555
 ENTRYPOINT ["/xatu"]

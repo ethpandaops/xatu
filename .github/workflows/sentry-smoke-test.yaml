@@ -3,9 +3,8 @@ name: Sentry Smoke Test
 on:
   pull_request:
     paths:
-      - '**.go'
-      - 'go.mod'
-      - 'go.sum'
+      - 'rust/**'
+      - 'pkg/proto/**'
       - 'Dockerfile'
       - 'sentry-logs/**'
       - 'docker-compose.yml'
@@ -19,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   sentry-smoke-test:
-    timeout-minutes: 20
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
     - name: Checkout repository
@@ -64,26 +63,28 @@ jobs:
       id: buildx
       if: steps.canary.outputs.skip != 'true'
       uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-    # Go module and build caches seeded on master by build-cache.yaml.
+    # Cargo registry and target caches seeded on master by build-cache.yaml.
     # Restore-only: PRs never save a copy.
-    - name: Restore Go caches for the image build
+    - name: Restore Cargo caches for the image build
       if: steps.canary.outputs.skip != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ${{ runner.temp }}/go-mod
-          ${{ runner.temp }}/go-build
-        key: docker-go-${{ hashFiles('go.sum') }}
-        restore-keys: docker-go-
-    - name: Inject Go caches into BuildKit
+          ${{ runner.temp }}/cargo-registry
+          ${{ runner.temp }}/cargo-git
+          ${{ runner.temp }}/cargo-target
+        key: docker-cargo-${{ hashFiles('rust/Cargo.lock') }}
+        restore-keys: docker-cargo-
+    - name: Inject Cargo caches into BuildKit
       if: steps.canary.outputs.skip != 'true'
       uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
       with:
         builder: ${{ steps.buildx.outputs.name }}
         cache-map: |
           {
-            "${{ runner.temp }}/go-mod": "/go/pkg/mod",
-            "${{ runner.temp }}/go-build": "/root/.cache/go-build"
+            "${{ runner.temp }}/cargo-registry": "/usr/local/cargo/registry",
+            "${{ runner.temp }}/cargo-git": "/usr/local/cargo/git",
+            "${{ runner.temp }}/cargo-target": "/src/rust/target"
           }
         scratch-dir: ${{ runner.temp }}/dance-scratch
         skip-extraction: true
@@ -99,7 +100,7 @@ jobs:
         # instead of recompiling it (~10 min). Read-only and anonymous, so fork
         # PRs get it too (the GHCR package is public). No gha layer cache:
         # its exporter hung these jobs past their timeouts (ignoring its own
-        # timeout=), and with cryo from the registry and Go from the cache
+        # timeout=), and with cryo from the registry and Rust from the cache
         # mounts above it saved almost nothing.
         cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo
     - name: Build sentry-logs image

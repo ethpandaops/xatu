@@ -1,0 +1,180 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '*'
+
+permissions: {}
+
+jobs:
+  prepare:
+    name: Get release info
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      suffix: ${{ steps.info.outputs.suffix }}
+      commit: ${{ steps.info.outputs.commit }}
+    steps:
+      - name: Derive version and release suffix from the tag
+        id: info
+        env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # A release-branch tag is a semver core followed by everything after
+          # the first '-' (e.g. 'glamsterdam-devnet-7' from
+          # '0.0.1-glamsterdam-devnet-7'); plain 'vX.Y.Z' tags have no suffix.
+          suffix=""
+          if [[ $TAG =~ ^v?[0-9]+\.[0-9]+\.[0-9]+-(.+)$ ]]; then
+            suffix=${BASH_REMATCH[1]}
+          fi
+          {
+            echo "version=${TAG#v}"
+            echo "suffix=${suffix}"
+            echo "commit=${SHA:0:7}"
+          } >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v} suffix=${suffix}"
+
+  images:
+    name: Build images
+    needs: prepare
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/rust-images.yaml
+    with:
+      ref: ${{ github.sha }}
+      version: ${{ github.ref_name }}
+      commit: ${{ needs.prepare.outputs.commit }}
+      tags: ${{ needs.prepare.outputs.version }} ${{ needs.prepare.outputs.suffix || 'latest' }}
+      arch-tags: true
+
+  github-release:
+    name: Publish GitHub release
+    needs: [prepare, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: xatu-linux-*
+          path: bin
+      - name: Package archives
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            stage=$(mktemp -d)
+            install -m 0755 "bin/xatu-linux-${arch}/xatu" "${stage}/xatu-${VERSION}"
+            cp LICENSE README.md "$stage/"
+            tar -C "$stage" -czf "dist/xatu_${VERSION}_linux_${arch}.tar.gz" LICENSE README.md "xatu-${VERSION}"
+          done
+          (cd dist && sha256sum ./*.tar.gz | sed 's| \./| |' > checksums.txt)
+          cat dist/checksums.txt
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SUFFIX: ${{ needs.prepare.outputs.suffix }}
+        run: |
+          set -euo pipefail
+          flags=(--generate-notes --verify-tag)
+          if [[ -n $SUFFIX ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$TAG" "${flags[@]}" --title "$TAG" dist/*
+
+  # The xatu+cryo image is the EL-cannon variant: it bundles the cryo binary
+  # alongside xatu, built from ./Dockerfile. The cryo-builder layer comes from
+  # the registry cache (ghcr.io/ethpandaops/xatu-buildcache:cryo), which is
+  # ref-agnostic, so a release only recompiles cryo when CRYO_GIT_REF changes.
+  # build-cache.yaml re-warms it on master. amd64 only: EL cannon runs on
+  # amd64, and compiling cryo for arm64 under emulation takes 30-60+ min.
+  cryo:
+    name: Build xatu+cryo image
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digests: ${{ steps.attest.outputs.digests }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      CRYO_TAG: ${{ needs.prepare.outputs.suffix && format('{0}-cryo', needs.prepare.outputs.suffix) || 'cryo-latest' }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # BuildKit's COPY cache key includes the source file's mode, so the
+      # patches must have the same mode here as in build-cache.yaml and the PR
+      # smoke tests, or their cryo layers never match the buildcache.
+      - name: Normalize cryo patch permissions for the cache key
+        run: chmod 0644 deploy/cryo/*.patch
+      - name: Build and push xatu+cryo image
+        id: build
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            GIT_COMMIT=${{ needs.prepare.outputs.commit }}
+          tags: |
+            ghcr.io/ethpandaops/xatu:${{ env.VERSION }}-cryo
+            ghcr.io/ethpandaops/xatu:${{ env.CRYO_TAG }}
+          cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo
+          cache-to: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo,mode=max,ignore-error=true
+      - name: Attest xatu+cryo image
+        id: attest
+        uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
+        with:
+          image: xatu
+          tags: |
+            ${{ env.VERSION }}-cryo
+            ${{ env.CRYO_TAG }}
+          digest: ${{ steps.build.outputs.digest }}
+          mirror: "false"
+
+  # Separate job, so "Re-run failed jobs" retries only the mirror and never
+  # rebuilds the images.
+  mirror:
+    name: Mirror to Docker Hub
+    needs: [images, cryo]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    steps:
+      - name: Mirror to Docker Hub
+        uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
+        with:
+          image: xatu
+          tags: ${{ needs.images.outputs.digests }} ${{ needs.cryo.outputs.digests }}
+          attest: "false"
+          mirror-url: ${{ secrets.IMAGE_MIRROR_URL }}

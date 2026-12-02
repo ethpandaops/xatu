@@ -1,0 +1,223 @@
+name: Rust images
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build
+        type: string
+        required: true
+      version:
+        description: Release stamped into the binary (xatu.Release)
+        type: string
+        required: true
+      commit:
+        description: Short commit stamped into the binary (xatu.GitCommit)
+        type: string
+        required: true
+      tags:
+        description: Space-separated image names; each publishes <name> (distroless) and <name>-debian (debian-latest for latest)
+        type: string
+        default: ''
+      arch-tags:
+        description: Also publish -amd64, -arm64v8 and -arm64 tags for every image name
+        type: boolean
+        default: false
+      push:
+        description: Push the images; false only checks that they build
+        type: boolean
+        default: true
+    outputs:
+      digests:
+        description: tag@digest for every pushed tag
+        value: ${{ jobs.manifests.outputs.digests }}
+
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/ethpandaops/xatu
+
+jobs:
+  binary:
+    name: Build xatu (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: rust:1.100-bookworm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake protobuf-compiler libssl-dev libzstd-dev zlib1g-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+          shared-key: release-${{ matrix.arch }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Build
+        working-directory: rust
+        env:
+          XATU_RELEASE: ${{ inputs.version }}
+          XATU_GIT_COMMIT: ${{ inputs.commit }}
+        run: |
+          cargo build --release --locked -p xatu
+          install -D -m 0755 target/release/xatu "${GITHUB_WORKSPACE}/dist/xatu"
+          "${GITHUB_WORKSPACE}/dist/xatu" --version
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: xatu-linux-${{ matrix.arch }}
+          path: dist/xatu
+          retention-days: 7
+          if-no-files-found: error
+
+  image:
+    name: Build images (${{ matrix.arch }})
+    needs: binary
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          sparse-checkout: release.Dockerfile
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: xatu-linux-${{ matrix.arch }}
+          path: context
+      - run: chmod 0755 context/xatu
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - if: inputs.push
+        uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build images
+        env:
+          ARCH: ${{ matrix.arch }}
+          PUSH: ${{ inputs.push }}
+          REVISION: ${{ inputs.ref }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p digests
+          created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          for target in distroless debian; do
+            if [[ $PUSH == true ]]; then
+              output="type=image,name=${IMAGE},push-by-digest=true,name-canonical=true,push=true"
+            else
+              output="type=cacheonly"
+            fi
+            docker buildx build context \
+              --file release.Dockerfile \
+              --target "$target" \
+              --platform "linux/${ARCH}" \
+              --provenance=false \
+              --sbom=false \
+              --label "org.opencontainers.image.created=${created}" \
+              --label "org.opencontainers.image.title=xatu" \
+              --label "org.opencontainers.image.revision=${REVISION}" \
+              --label "org.opencontainers.image.version=${VERSION}" \
+              --output "$output" \
+              --metadata-file "meta-${target}.json"
+            if [[ $PUSH == true ]]; then
+              jq -r '."containerimage.digest"' "meta-${target}.json" > "digests/${target}-${ARCH}"
+            fi
+          done
+      - if: inputs.push
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digests-${{ matrix.arch }}
+          path: digests
+          retention-days: 1
+          if-no-files-found: error
+
+  manifests:
+    name: Publish manifests
+    needs: image
+    if: inputs.push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digests: ${{ steps.attest.outputs.digests }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: digests-*
+          path: digests
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Tag images
+        id: tags
+        env:
+          TAGS: ${{ inputs.tags }}
+          ARCH_TAGS: ${{ inputs.arch-tags }}
+        run: |
+          set -euo pipefail
+          pairs=()
+          tag() {
+            local name=$1
+            shift
+            docker buildx imagetools create --tag "${IMAGE}:${name}" "$@"
+            local digest
+            digest=$(docker buildx imagetools inspect "${IMAGE}:${name}" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "${IMAGE}:${name} is ${digest}"
+            pairs+=("${name}@${digest}")
+          }
+          for base in $TAGS; do
+            for target in distroless debian; do
+              name=$base
+              if [[ $target == debian ]]; then
+                if [[ $base == latest ]]; then name=debian-latest; else name="${base}-debian"; fi
+              fi
+              amd64="${IMAGE}@$(cat "digests/${target}-amd64")"
+              arm64="${IMAGE}@$(cat "digests/${target}-arm64")"
+              tag "$name" "$amd64" "$arm64"
+              if [[ $ARCH_TAGS == true ]]; then
+                tag "${name}-amd64" "$amd64"
+                tag "${name}-arm64v8" "$arm64"
+                tag "${name}-arm64" "$arm64"
+              fi
+            done
+          done
+          echo "pairs=${pairs[*]}" >> "$GITHUB_OUTPUT"
+      - name: Attest images
+        id: attest
+        uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
+        with:
+          image: xatu
+          tags: ${{ steps.tags.outputs.pairs }}
+          mirror: "false"

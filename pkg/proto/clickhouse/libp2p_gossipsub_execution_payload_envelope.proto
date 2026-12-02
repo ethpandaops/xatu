@@ -83,26 +83,32 @@ message Libp2pGossipsubExecutionPayloadEnvelope {
   int32 meta_network_id = 46;
   // Ethereum network name
   string meta_network_name = 47;
+  // Snappy-compressed size of the message in bytes, NULL when unknown
+  google.protobuf.UInt32Value message_size_compressed = 48;
+  // Decompressed size of the message in bytes, NULL when unknown
+  google.protobuf.UInt32Value message_size_uncompressed = 49;
+  // Which size message_size holds: snappy_cache (compressed) or decompressed_fallback (decompressed), NULL when unknown
+  google.protobuf.StringValue message_size_source = 50;
   // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
-  google.protobuf.Int64Value meta_source_date_time = 48;
+  google.protobuf.Int64Value meta_source_date_time = 51;
   // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
-  google.protobuf.Int64Value meta_source_corrected_date_time = 49;
+  google.protobuf.Int64Value meta_source_corrected_date_time = 52;
   // system_wall, external_unknown, derived or unknown, NULL for old producers
-  google.protobuf.StringValue meta_source_time_basis = 50;
+  google.protobuf.StringValue meta_source_time_basis = 53;
   // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
-  google.protobuf.StringValue meta_source_clock_id = 51;
+  google.protobuf.StringValue meta_source_clock_id = 54;
   // Originating process-lifetime identity, not an OS PID
-  google.protobuf.StringValue meta_source_process_id = 52;
+  google.protobuf.StringValue meta_source_process_id = 55;
   // Operator-supplied origin host identity, NULL when unavailable
-  google.protobuf.StringValue meta_source_host_id = 53;
+  google.protobuf.StringValue meta_source_host_id = 56;
   // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
-  google.protobuf.UInt64Value meta_source_time_precision_ns = 54;
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 57;
   // Original capture hook, not later collector receipt
-  google.protobuf.StringValue meta_source_time_capture = 55;
+  google.protobuf.StringValue meta_source_time_capture = 58;
   // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
-  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200038;
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200041;
   // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
-  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200039;
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200042;
 }
 
 // Request for listing libp2p_gossipsub_execution_payload_envelope records
@@ -186,6 +192,12 @@ message ListLibp2pGossipsubExecutionPayloadEnvelopeRequest {
   NullableStringFilter meta_client_geo_autonomous_system_organization = 36;
   // Filter by meta_network_id - Ethereum network ID (optional)
   Int32Filter meta_network_id = 37;
+  // Filter by message_size_compressed - Snappy-compressed size of the message in bytes, NULL when unknown (optional)
+  NullableUInt32Filter message_size_compressed = 38;
+  // Filter by message_size_uncompressed - Decompressed size of the message in bytes, NULL when unknown (optional)
+  NullableUInt32Filter message_size_uncompressed = 39;
+  // Filter by message_size_source - Which size message_size holds: snappy_cache (compressed) or decompressed_fallback (decompressed), NULL when unknown (optional)
+  NullableStringFilter message_size_source = 40;
   // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
   NullableInt64Filter meta_source_date_time = 41;
   // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
@@ -206,20 +218,20 @@ message ListLibp2pGossipsubExecutionPayloadEnvelopeRequest {
   // The maximum number of libp2p_gossipsub_execution_payload_envelope to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 38;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pGossipsubExecutionPayloadEnvelope` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 39;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 40;
+  string order_by = 300003;
 
   // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
-  NullableInt64Filter meta_source_date_time_unix_nano = 200038;
+  NullableInt64Filter meta_source_date_time_unix_nano = 200041;
 
   // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
-  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200039;
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200042;
 }
 
 // Response for listing libp2p_gossipsub_execution_payload_envelope records

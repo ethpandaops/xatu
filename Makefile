@@ -36,11 +36,10 @@ proto: .proto-clickhouse
 	find pkg/proto/clickhouse -maxdepth 1 -type f \( -name '*.go' ! -name '*_test.go' -o -name '*.proto' \) -delete
 	rm -rf pkg/proto/clickhouse/clickhouse
 	docker run --rm --network xatu_xatu-net --user "$$(id -u):$$(id -g)" -v "$$(pwd):/workspace" \
-		ethpandaops/clickhouse-proto-gen:0.0.31 \
+		ethpandaops/clickhouse-proto-gen:0.0.32 \
 		--config /workspace/deploy/clickhouse-proto-gen.yaml \
 		--dsn "clickhouse://xatu-clickhouse-01:9000/default" \
 		--out /workspace/pkg/proto/clickhouse
-	python3 scripts/preserve-source-time-query-contract.py pkg/proto/clickhouse
 	cd pkg/proto/clickhouse && buf generate
 	go build ./pkg/proto/clickhouse/...
 

@@ -9,7 +9,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
-// Baseline captured from the running descriptors at #1001 (658b4a98009e).
+// Baseline captured from release/pq-devnet-1 after size provenance #1007 (b3eccd6a).
 // Adding filters must never renumber existing fields, especially pagination.
 func TestSourceTimeAPIBackwardCompatibility(t *testing.T) {
 	type field struct {

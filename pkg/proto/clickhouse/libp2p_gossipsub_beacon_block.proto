@@ -77,26 +77,32 @@ message Libp2pGossipsubBeaconBlock {
   google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 43;
   // Name of the network associated with the client
   string meta_network_name = 44;
+  // Snappy-compressed size of the message in bytes, NULL when unknown
+  google.protobuf.UInt32Value message_size_compressed = 45;
+  // Decompressed size of the message in bytes, NULL when unknown
+  google.protobuf.UInt32Value message_size_uncompressed = 46;
+  // Which size message_size holds: snappy_cache (compressed) or decompressed_fallback (decompressed), NULL when unknown
+  google.protobuf.StringValue message_size_source = 47;
   // Original timestamp before this producer adjustment, only system_wall basis is known raw host time
-  google.protobuf.Int64Value meta_source_date_time = 45;
+  google.protobuf.Int64Value meta_source_date_time = 48;
   // Exact existing event date_time before legacy millisecond truncation, NULL without source metadata
-  google.protobuf.Int64Value meta_source_corrected_date_time = 46;
+  google.protobuf.Int64Value meta_source_corrected_date_time = 49;
   // system_wall, external_unknown, derived or unknown, NULL for old producers
-  google.protobuf.StringValue meta_source_time_basis = 47;
+  google.protobuf.StringValue meta_source_time_basis = 50;
   // Originating clock domain, resolves through a time-valid deployment mapping, not collector inference
-  google.protobuf.StringValue meta_source_clock_id = 48;
+  google.protobuf.StringValue meta_source_clock_id = 51;
   // Originating process-lifetime identity, not an OS PID
-  google.protobuf.StringValue meta_source_process_id = 49;
+  google.protobuf.StringValue meta_source_process_id = 52;
   // Operator-supplied origin host identity, NULL when unavailable
-  google.protobuf.StringValue meta_source_host_id = 50;
+  google.protobuf.StringValue meta_source_host_id = 53;
   // Representation granularity in ns, not hardware resolution or accuracy, NULL when unknown
-  google.protobuf.UInt64Value meta_source_time_precision_ns = 51;
+  google.protobuf.UInt64Value meta_source_time_precision_ns = 54;
   // Original capture hook, not later collector receipt
-  google.protobuf.StringValue meta_source_time_capture = 52;
+  google.protobuf.StringValue meta_source_time_capture = 55;
   // Exact signed Unix nanoseconds; meta_source_date_time retains its legacy microsecond units.
-  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200035;
+  google.protobuf.Int64Value meta_source_date_time_unix_nano = 200038;
   // Exact signed Unix nanoseconds; meta_source_corrected_date_time retains its legacy microsecond units.
-  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200036;
+  google.protobuf.Int64Value meta_source_corrected_date_time_unix_nano = 200039;
 }
 
 // Request for listing libp2p_gossipsub_beacon_block records
@@ -174,6 +180,12 @@ message ListLibp2pGossipsubBeaconBlockRequest {
   NullableUInt32Filter meta_client_geo_autonomous_system_number = 33;
   // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
   NullableStringFilter meta_client_geo_autonomous_system_organization = 34;
+  // Filter by message_size_compressed - Snappy-compressed size of the message in bytes, NULL when unknown (optional)
+  NullableUInt32Filter message_size_compressed = 35;
+  // Filter by message_size_uncompressed - Decompressed size of the message in bytes, NULL when unknown (optional)
+  NullableUInt32Filter message_size_uncompressed = 36;
+  // Filter by message_size_source - Which size message_size holds: snappy_cache (compressed) or decompressed_fallback (decompressed), NULL when unknown (optional)
+  NullableStringFilter message_size_source = 37;
   // Filter by meta_source_date_time - Original timestamp before this producer adjustment, only system_wall basis is known raw host time (optional)
   NullableInt64Filter meta_source_date_time = 38;
   // Filter by meta_source_corrected_date_time - Exact existing event date_time before legacy millisecond truncation, NULL without source metadata (optional)
@@ -194,20 +206,20 @@ message ListLibp2pGossipsubBeaconBlockRequest {
   // The maximum number of libp2p_gossipsub_beacon_block to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 35;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pGossipsubBeaconBlock` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 36;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 37;
+  string order_by = 300003;
 
   // Exact signed Unix nanosecond filter for meta_source_date_time. Do not combine with its legacy microsecond filter.
-  NullableInt64Filter meta_source_date_time_unix_nano = 200035;
+  NullableInt64Filter meta_source_date_time_unix_nano = 200038;
 
   // Exact signed Unix nanosecond filter for meta_source_corrected_date_time. Do not combine with its legacy microsecond filter.
-  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200036;
+  NullableInt64Filter meta_source_corrected_date_time_unix_nano = 200039;
 }
 
 // Response for listing libp2p_gossipsub_beacon_block records

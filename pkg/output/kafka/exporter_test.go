@@ -451,6 +451,67 @@ func TestExportItemsProducerErrors(t *testing.T) {
 	assert.Equal(t, "broker down", pe.Err.Error())
 }
 
+func TestExportItemsWaitsForNewTopic(t *testing.T) {
+	broker := sarama.NewMockBroker(t, 1)
+	defer broker.Close()
+
+	metadata := func() *sarama.MockMetadataResponse {
+		return sarama.NewMockMetadataResponse(t).
+			SetBroker(broker.Addr(), broker.BrokerID()).
+			SetController(broker.BrokerID())
+	}
+
+	responses := make([]any, 0, 10)
+	responses = append(responses, metadata())
+
+	for range 8 {
+		responses = append(responses, metadata().SetError("new-topic", sarama.ErrLeaderNotAvailable))
+	}
+
+	responses = append(responses, metadata().SetLeader("new-topic", 0, broker.BrokerID()))
+
+	broker.SetHandlerByMap(map[string]sarama.MockResponse{
+		"ApiVersionsRequest": sarama.NewMockApiVersionsResponse(t),
+		"MetadataRequest":    sarama.NewMockSequence(responses...),
+		"ProduceRequest":     sarama.NewMockProduceResponse(t),
+	})
+
+	config := &Config{
+		ProducerConfig: ProducerConfig{
+			Brokers:         broker.Addr(),
+			FlushFrequency:  10 * time.Millisecond,
+			FlushBytes:      1000000,
+			MaxMessageBytes: 1000000,
+			MaxRetries:      3,
+		},
+		Topic: "new-topic",
+	}
+
+	producer, err := NewSyncProducer(&config.ProducerConfig, 2048)
+	require.NoError(t, err)
+
+	exporter := NewItemExporter("test", config, newTestLogger(), producer)
+	defer func() { require.NoError(t, exporter.Shutdown(context.Background())) }()
+
+	events := []*xatu.DecoratedEvent{
+		newTestEvent(xatu.Event_BEACON_API_ETH_V1_EVENTS_BLOCK, "id-1"),
+		newTestEvent(xatu.Event_BEACON_API_ETH_V1_EVENTS_BLOCK, "id-2"),
+		newTestEvent(xatu.Event_BEACON_API_ETH_V1_EVENTS_BLOCK, "id-3"),
+	}
+
+	require.NoError(t, exporter.ExportItems(context.Background(), events))
+
+	produceRequests := 0
+
+	for _, entry := range broker.History() {
+		if _, ok := entry.Request.(*sarama.ProduceRequest); ok {
+			produceRequests++
+		}
+	}
+
+	assert.Positive(t, produceRequests)
+}
+
 func TestExportItemsGenericError(t *testing.T) {
 	mock := &mockProducer{
 		err: errors.New("connection refused"),

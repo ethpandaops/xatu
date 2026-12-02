@@ -84,6 +84,11 @@ func (b *libp2pGossipsubExecutionPayloadEnvelopeBatch) appendPayload(
 func (b *libp2pGossipsubExecutionPayloadEnvelopeBatch) appendClientAdditionalData(
 	event *xatu.DecoratedEvent,
 ) {
+	sizes := event.GetMeta().GetClient().GetLibp2PTraceGossipsubExecutionPayloadEnvelope()
+	b.MessageSizeCompressed.Append(nullableUInt32(sizes.GetMessageSizeCompressed()))
+	b.MessageSizeUncompressed.Append(nullableUInt32(sizes.GetMessageSizeUncompressed()))
+	b.MessageSizeSource.Append(nullableString(sizes.GetMessageSizeSource()))
+
 	if event == nil || event.GetMeta() == nil || event.GetMeta().GetClient() == nil {
 		b.Slot.Append(0)
 		b.SlotStartDateTime.Append(time.Time{})

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"time"
 
+	"github.com/twmb/franz-go/pkg/kadm"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/kmsg"
 )
@@ -25,29 +27,7 @@ func DiscoverTopics(
 		return nil, err
 	}
 
-	opts := []kgo.Opt{
-		kgo.SeedBrokers(cfg.Brokers...),
-	}
-
-	if cfg.TLS.Enabled {
-		tlsCfg, tlsErr := cfg.TLS.Build()
-		if tlsErr != nil {
-			return nil, fmt.Errorf("building TLS config for topic discovery: %w", tlsErr)
-		}
-
-		opts = append(opts, kgo.DialTLSConfig(tlsCfg))
-	}
-
-	if cfg.SASLConfig != nil {
-		mechanism, saslErr := franzSASLMechanism(cfg.SASLConfig)
-		if saslErr != nil {
-			return nil, fmt.Errorf("configuring SASL: %w", saslErr)
-		}
-
-		opts = append(opts, kgo.SASL(mechanism))
-	}
-
-	cl, err := kgo.NewClient(opts...)
+	cl, err := newClient(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("creating discovery client: %w", err)
 	}
@@ -61,6 +41,96 @@ func DiscoverTopics(
 	}
 
 	return matchTopics(resp.Topics, patterns), nil
+}
+
+// StartOffsets returns the start offset (earliest or latest) each topic's
+// consumer group uses when it has no committed offset. With OffsetDefault
+// latest and a positive NewTopicMaxAge, a topic whose retained records are all
+// younger than NewTopicMaxAge, or that has none, starts at earliest.
+func StartOffsets(
+	ctx context.Context,
+	cfg *KafkaConfig,
+	topics []string,
+	now time.Time,
+) (map[string]string, error) {
+	offsets := make(map[string]string, len(topics))
+	for _, t := range topics {
+		offsets[t] = cfg.OffsetDefault
+	}
+
+	if cfg.OffsetDefault != OffsetLatest || cfg.NewTopicMaxAge == 0 || len(topics) == 0 {
+		return offsets, nil
+	}
+
+	cl, err := newClient(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("creating offsets client: %w", err)
+	}
+	defer cl.Close()
+
+	adm := kadm.NewClient(cl)
+
+	starts, err := adm.ListStartOffsets(ctx, topics...)
+	if err == nil {
+		err = starts.Error()
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("listing start offsets: %w", err)
+	}
+
+	cutoff := now.Add(-cfg.NewTopicMaxAge).UnixMilli()
+
+	afterCutoff, err := adm.ListOffsetsAfterMilli(ctx, cutoff, topics...)
+	if err == nil {
+		err = afterCutoff.Error()
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("listing offsets after %s: %w", cfg.NewTopicMaxAge, err)
+	}
+
+	old := make(map[string]bool, len(topics))
+
+	starts.Each(func(start kadm.ListedOffset) {
+		if after, ok := afterCutoff.Lookup(start.Topic, start.Partition); !ok || after.Offset != start.Offset {
+			old[start.Topic] = true
+		}
+	})
+
+	for _, t := range topics {
+		if !old[t] {
+			offsets[t] = OffsetEarliest
+		}
+	}
+
+	return offsets, nil
+}
+
+func newClient(cfg *KafkaConfig) (*kgo.Client, error) {
+	opts := []kgo.Opt{
+		kgo.SeedBrokers(cfg.Brokers...),
+	}
+
+	if cfg.TLS.Enabled {
+		tlsCfg, err := cfg.TLS.Build()
+		if err != nil {
+			return nil, fmt.Errorf("building TLS config: %w", err)
+		}
+
+		opts = append(opts, kgo.DialTLSConfig(tlsCfg))
+	}
+
+	if cfg.SASLConfig != nil {
+		mechanism, err := franzSASLMechanism(cfg.SASLConfig)
+		if err != nil {
+			return nil, fmt.Errorf("configuring SASL: %w", err)
+		}
+
+		opts = append(opts, kgo.SASL(mechanism))
+	}
+
+	return kgo.NewClient(opts...)
 }
 
 // compileTopicPatterns compiles the topic regex strings into regexp objects.

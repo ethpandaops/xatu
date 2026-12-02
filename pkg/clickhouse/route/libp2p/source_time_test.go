@@ -11,14 +11,17 @@ import (
 	"github.com/ethpandaops/xatu/pkg/timestamp"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
+
+const sourceTimeTestClock = "origin"
 
 func TestSourceColumnsWithAndWithoutClientMetadata(t *testing.T) {
 	raw := time.Unix(1700000000, 123456789).UTC()
 	batch := newlibp2pPublishMessageBatch()
 
 	for _, meta := range []*xatu.Meta{nil, testfixture.BaseMeta()} {
-		e := &xatu.DecoratedEvent{Event: &xatu.Event{Name: xatu.Event_LIBP2P_TRACE_PUBLISH_MESSAGE, DateTime: timestamppb.New(raw.Add(-1234567)), SourceTime: timestamp.Source(raw, timestamp.Identity{Basis: xatu.SourceTime_SYSTEM_WALL, ClockID: "origin", PrecisionNs: 1})}, Meta: meta, Data: &xatu.DecoratedEvent_Libp2PTracePublishMessage{Libp2PTracePublishMessage: &libp2ppb.PublishMessage{}}}
+		e := &xatu.DecoratedEvent{Event: &xatu.Event{Name: xatu.Event_LIBP2P_TRACE_PUBLISH_MESSAGE, DateTime: timestamppb.New(raw.Add(-1234567)), SourceTime: timestamp.Source(raw, timestamp.Identity{Basis: xatu.SourceTime_SYSTEM_WALL, ClockID: sourceTimeTestClock, PrecisionNs: 1})}, Meta: meta, Data: &xatu.DecoratedEvent_Libp2PTracePublishMessage{Libp2PTracePublishMessage: &libp2ppb.PublishMessage{}}}
 		require.NoError(t, batch.FlattenTo(e))
 	}
 
@@ -32,5 +35,27 @@ func TestSourceColumnsWithAndWithoutClientMetadata(t *testing.T) {
 	for _, col := range []*proto.ColNullable[time.Time]{batch.MetaSourceDateTime, batch.MetaSourceCorrectedDateTime} {
 		require.False(t, col.Row(2).Set)
 		require.True(t, col.Row(0).Set)
+	}
+}
+
+// Size provenance and source time must coexist in all three overlapping routes.
+//
+//nolint:goconst // Literal column names make this cross-schema regression explicit.
+func TestSourceTimeAndMessageSizeColumns(t *testing.T) {
+	raw := time.Unix(1700000000, 123456789).UTC()
+	corrected := raw.Add(-1234567)
+
+	fields := messageSizeFields{size: wrapperspb.UInt32(0), compressed: wrapperspb.UInt32(0), uncompressed: wrapperspb.UInt32(84), source: wrapperspb.String("snappy_cache")}
+
+	for table, tb := range messageSizeEvents(fields) {
+		t.Run(table, func(t *testing.T) {
+			tb.event.Event.DateTime = timestamppb.New(corrected)
+			tb.event.Event.SourceTime = timestamp.Source(raw, timestamp.Identity{Basis: xatu.SourceTime_SYSTEM_WALL, ClockID: sourceTimeTestClock, PrecisionNs: 1})
+			testfixture.AssertSnapshot(t, tb.batch, tb.event, 1, map[string]any{
+				colMessageSize: uint32(0), colMessageSizeCompressed: uint32(0), colMessageSizeUncompressed: uint32(84), colMessageSizeSource: "snappy_cache",
+				"meta_source_date_time": raw.UnixNano(), "meta_source_corrected_date_time": corrected.UnixNano(),
+				"meta_source_time_basis": "system_wall", "meta_source_clock_id": sourceTimeTestClock, "meta_source_time_precision_ns": uint64(1),
+			})
+		})
 	}
 }

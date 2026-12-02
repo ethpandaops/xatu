@@ -219,14 +219,14 @@ message ListOtelPqAggregateTrafficRequest {
   // The maximum number of otel_pq_aggregate_traffic to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 46;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListOtelPqAggregateTraffic` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 47;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 48;
+  string order_by = 300003;
 
   // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
   Int64Filter event_date_time_unix_nano = 200002;

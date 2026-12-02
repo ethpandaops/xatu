@@ -54,7 +54,7 @@ that is the existing correction algorithm's behavior.
 
 ## Storage and queries
 
-Migration 032 appends eight nullable columns to local and Distributed tables:
+Migration 034 appends eight nullable columns to local and Distributed tables:
 
 | Column | Meaning |
 |---|---|
@@ -75,11 +75,14 @@ before flattening. New source columns are independent of ClientMeta presence.
 The typed query API retains its established microsecond fields and adds the
 existing generator #51 `*_unix_nano` companions. Use those companions for exact
 comparison, including filters; protobuf JSON encodes int64 values as strings.
-No float conversions occur. Existing API names, field numbers and presence are
-checked against a reflection snapshot of Xatu #1001 (`658b4a98009e`). The local
-regeneration helper preserves those numbers when nullable filters are appended;
-otherwise the generator would move pagination field numbers. It changes no
-upstream generator source and uses the released `ethpandaops/clickhouse-proto-gen:0.0.31` image, which includes #51.
+No float conversions occur. Existing API names, field numbers, types and presence
+are checked against a reflection snapshot of release/pq-devnet-1 at `b3eccd6a`
+(the merged size-provenance #1007 API). Canonical regeneration uses released
+`ethpandaops/clickhouse-proto-gen:0.0.32`, including query fidelity #51 and
+stable pagination allocation #52. No local field-renumbering adapter is needed.
+Upstream #1007 already moved pagination fields to 300001–300003; this PR
+preserves that current upstream contract rather than restoring obsolete tags.
+The still-unreleased timestamp additions follow the existing size columns.
 
 Example bounded raw SQL (supply a real network and time window):
 
@@ -116,8 +119,17 @@ source metadata is lost if the down migration is applied. No backfill is implied
 
 Selectable units: shared contract; storage/native write path plus raw SQL;
 Sentry/CL capture; sidecar plus Dimhouse; optional typed query API regeneration.
-The full typed query change depends on the open fidelity baselines above. A
+The query-fidelity and size-provenance prerequisites are merged upstream. A
 minimal deployment can use raw SQL and omit the typed-query unit.
+
+Migration 032 is already occupied by merged size provenance. This pending
+timestamp migration is 034; coordinate it with pending CL migrations 033/035
+and traffic 036 before advancing the production migration version. Do not
+rename applied migrations or apply a higher version and assume a later merge
+will automatically run a skipped lower version. The previously proposed
+032_source_time must not be applied alongside 032_message_size_provenance.
+Operators who manually applied the old timestamp draft need an explicit
+migration-ledger reconciliation before applying this stack.
 
 Tests include protocol/JSON round trips, signed/zero correction, unknown/epoch
 zero presence, distinct collector/source identity, source precision, immutable

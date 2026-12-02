@@ -198,6 +198,22 @@ func nullableBool(value *wrapperspb.BoolValue) proto.Nullable[bool] {
 	return proto.NewNullable(value.GetValue())
 }
 
+func nullableUInt32(value *wrapperspb.UInt32Value) proto.Nullable[uint32] {
+	if value == nil {
+		return proto.Nullable[uint32]{}
+	}
+
+	return proto.NewNullable(value.GetValue())
+}
+
+func nullableString(value *wrapperspb.StringValue) proto.Nullable[string] {
+	if value == nil {
+		return proto.Nullable[string]{}
+	}
+
+	return proto.NewNullable(value.GetValue())
+}
+
 // wrappedStringValue extracts the string value from a wrapped string proto.
 func wrappedStringValue(value interface{ GetValue() string }) string {
 	if value == nil {

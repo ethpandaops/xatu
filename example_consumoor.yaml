@@ -10,6 +10,7 @@ kafka:
   consumerGroup: xatu-consumoor-general
   encoding: json  # switch to "protobuf" after Vector removal
   # offsetDefault: earliest
+  # newTopicMaxAge: 24h  # with offsetDefault latest, topics whose records are all younger than this start at earliest (0 to disable)
   # fetchMinBytes: 1
   # fetchWaitMaxMs: 500
   # maxPartitionFetchBytes: 3145728

@@ -33,7 +33,7 @@ WHERE consensus = {consensus:UInt8}
 	AND last_dial_time < now64(3) - INTERVAL 1 MINUTE
 	AND last_connect_time < now64(3) - INTERVAL 1 DAY
 ORDER BY last_dial_time
-LIMIT {limit:UInt32}`
+LIMIT {max_records:UInt32}`
 
 type nodeRecordRow struct {
 	enr          string
@@ -115,33 +115,38 @@ func (s *clickHouseStore) checkout(ctx context.Context, consensus bool, limit in
 		enrs         proto.ColStr
 		dialAttempts proto.ColUInt32
 		lastConnect  = new(proto.ColDateTime64).WithPrecision(proto.PrecisionMilli)
+		now          = time.Now()
+		rows         []nodeRecordRow
 	)
 
 	if err := s.pool.Do(ctx, ch.Query{
 		Body:       selectStaleNodeRecords,
-		Parameters: ch.Parameters(map[string]any{"consensus": boolToUInt8(consensus), "limit": limit}),
+		Parameters: ch.Parameters(map[string]any{"consensus": boolToUInt8(consensus), "max_records": limit}),
 		Result: proto.Results{
 			{Name: "enr", Data: &enrs},
 			{Name: "dial_attempts", Data: &dialAttempts},
 			{Name: "last_connect_time", Data: lastConnect},
 		},
+		OnResult: func(_ context.Context, _ proto.Block) error {
+			for i := 0; i < enrs.Rows(); i++ {
+				rows = append(rows, nodeRecordRow{
+					enr:          enrs.Row(i),
+					consensus:    consensus,
+					dialAttempts: dialAttempts.Row(i) + 1,
+					lastDial:     now,
+					lastConnect:  lastConnect.Row(i),
+				})
+			}
+
+			return nil
+		},
 	}); err != nil {
 		return nil, fmt.Errorf("reading stale node records: %w", err)
 	}
 
-	now := time.Now()
-	stale := make([]string, 0, enrs.Rows())
-	rows := make([]nodeRecordRow, 0, enrs.Rows())
-
-	for i := 0; i < enrs.Rows(); i++ {
-		stale = append(stale, enrs.Row(i))
-		rows = append(rows, nodeRecordRow{
-			enr:          enrs.Row(i),
-			consensus:    consensus,
-			dialAttempts: dialAttempts.Row(i) + 1,
-			lastDial:     now,
-			lastConnect:  lastConnect.Row(i),
-		})
+	stale := make([]string, 0, len(rows))
+	for _, row := range rows {
+		stale = append(stale, row.enr)
 	}
 
 	if len(rows) == 0 {

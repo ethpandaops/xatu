@@ -48,7 +48,7 @@ func Run(ctx context.Context, log *logrus.Logger, config *Config) error {
 	services := make([]service, 0, len(config.Services))
 
 	for i := range config.Services {
-		svc, err := newService(ctx, log.WithField("service", config.Services[i].Name), config.ClickHouse.DSN, &config.Services[i])
+		svc, err := newService(ctx, log.WithField("service", config.Services[i].Name), &config.ClickHouse, &config.Services[i])
 		if err != nil {
 			return fmt.Errorf("creating service %q: %w", config.Services[i].Name, err)
 		}
@@ -90,26 +90,26 @@ func Run(ctx context.Context, log *logrus.Logger, config *Config) error {
 	return nil
 }
 
-func newService(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+func newService(ctx context.Context, log *logrus.Entry, clickHouse *ClickHouseConfig, config *ServiceConfig) (service, error) {
 	switch config.Type {
 	case ServiceTypeServer:
-		return newServer(ctx, log, dsn, config)
+		return newServer(ctx, log, clickHouse, config)
 	case ServiceTypeCannon:
-		return newCannon(ctx, log, dsn, config)
+		return newCannon(ctx, log, clickHouse, config)
 	case ServiceTypeSentry:
-		return newSentry(ctx, log, dsn, config)
+		return newSentry(ctx, log, clickHouse, config)
 	case ServiceTypeMimicry:
-		return newMimicry(ctx, log, dsn, config)
+		return newMimicry(ctx, log, clickHouse, config)
 	case ServiceTypeRelayMonitor:
-		return newRelayMonitor(ctx, log, dsn, config)
+		return newRelayMonitor(ctx, log, clickHouse, config)
 	case ServiceTypeDiscovery:
-		return newDiscovery(ctx, log, dsn, config)
+		return newDiscovery(ctx, log, clickHouse, config)
 	default:
 		return nil, fmt.Errorf("unknown service type %q", config.Type)
 	}
 }
 
-func newServer(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+func newServer(ctx context.Context, log *logrus.Entry, clickHouse *ClickHouseConfig, config *ServiceConfig) (service, error) {
 	conf := &server.Config{}
 	if err := defaults.Set(conf); err != nil {
 		return nil, err
@@ -122,7 +122,7 @@ func newServer(ctx context.Context, log *logrus.Entry, dsn string, config *Servi
 		return nil, err
 	}
 
-	outputs, err := withClickHouseOutput(dsn, "server", processor.ShippingMethodSync, conf.Services.EventIngester.Outputs)
+	outputs, err := withClickHouseOutput(clickHouse, "server", processor.ShippingMethodSync, conf.Services.EventIngester.Outputs)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func newServer(ctx context.Context, log *logrus.Entry, dsn string, config *Servi
 	return server.NewXatu(ctx, log, conf, nil)
 }
 
-func newCannon(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+func newCannon(ctx context.Context, log *logrus.Entry, clickHouse *ClickHouseConfig, config *ServiceConfig) (service, error) {
 	conf := &cannon.Config{}
 	if err := defaults.Set(conf); err != nil {
 		return nil, err
@@ -141,13 +141,13 @@ func newCannon(ctx context.Context, log *logrus.Entry, dsn string, config *Servi
 
 	conf.Name = config.Name
 	conf.Coordinator.Type = cannoncoordinator.TypeClickHouse
-	conf.Coordinator.ClickHouse.DSN = dsn
+	conf.Coordinator.ClickHouse.DSN = clickHouse.DSN
 
 	if err := config.Config.Unmarshal(conf); err != nil {
 		return nil, err
 	}
 
-	outputs, err := withClickHouseOutput(dsn, "", processor.ShippingMethodSync, conf.Outputs)
+	outputs, err := withClickHouseOutput(clickHouse, "", processor.ShippingMethodSync, conf.Outputs)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func newCannon(ctx context.Context, log *logrus.Entry, dsn string, config *Servi
 	return cannon.New(ctx, log, conf, nil)
 }
 
-func newSentry(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+func newSentry(ctx context.Context, log *logrus.Entry, clickHouse *ClickHouseConfig, config *ServiceConfig) (service, error) {
 	raw, err := config.Config.Bytes()
 	if err != nil {
 		return nil, err
@@ -173,7 +173,7 @@ func newSentry(ctx context.Context, log *logrus.Entry, dsn string, config *Servi
 		conf.Name = config.Name
 	}
 
-	outputs, err := withClickHouseOutput(dsn, "sentry", processor.ShippingMethodAsync, conf.Outputs)
+	outputs, err := withClickHouseOutput(clickHouse, "sentry", processor.ShippingMethodAsync, conf.Outputs)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func newSentry(ctx context.Context, log *logrus.Entry, dsn string, config *Servi
 	return sentry.New(ctx, log, conf, &sentry.Override{})
 }
 
-func newMimicry(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+func newMimicry(ctx context.Context, log *logrus.Entry, clickHouse *ClickHouseConfig, config *ServiceConfig) (service, error) {
 	conf := &mimicry.Config{}
 	if err := defaults.Set(conf); err != nil {
 		return nil, err
@@ -196,7 +196,7 @@ func newMimicry(ctx context.Context, log *logrus.Entry, dsn string, config *Serv
 		return nil, err
 	}
 
-	outputs, err := withClickHouseOutput(dsn, "mimicry", processor.ShippingMethodAsync, conf.Outputs)
+	outputs, err := withClickHouseOutput(clickHouse, "mimicry", processor.ShippingMethodAsync, conf.Outputs)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +207,7 @@ func newMimicry(ctx context.Context, log *logrus.Entry, dsn string, config *Serv
 	return mimicry.New(ctx, log, conf, nil)
 }
 
-func newRelayMonitor(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+func newRelayMonitor(ctx context.Context, log *logrus.Entry, clickHouse *ClickHouseConfig, config *ServiceConfig) (service, error) {
 	conf := &relaymonitor.Config{Name: config.Name}
 
 	if err := config.Config.Unmarshal(conf); err != nil {
@@ -218,7 +218,7 @@ func newRelayMonitor(ctx context.Context, log *logrus.Entry, dsn string, config 
 		return nil, err
 	}
 
-	outputs, err := withClickHouseOutput(dsn, "relay_monitor", processor.ShippingMethodAsync, conf.Outputs)
+	outputs, err := withClickHouseOutput(clickHouse, "relay_monitor", processor.ShippingMethodAsync, conf.Outputs)
 	if err != nil {
 		return nil, err
 	}
@@ -229,20 +229,20 @@ func newRelayMonitor(ctx context.Context, log *logrus.Entry, dsn string, config 
 	return relaymonitor.New(ctx, log, conf, nil)
 }
 
-func newDiscovery(ctx context.Context, log *logrus.Entry, dsn string, config *ServiceConfig) (service, error) {
+func newDiscovery(ctx context.Context, log *logrus.Entry, clickHouse *ClickHouseConfig, config *ServiceConfig) (service, error) {
 	conf := &discovery.Config{}
 	if err := defaults.Set(conf); err != nil {
 		return nil, err
 	}
 
 	conf.Coordinator.Type = discoverycoordinator.TypeClickHouse
-	conf.Coordinator.ClickHouse.DSN = dsn
+	conf.Coordinator.ClickHouse.DSN = clickHouse.DSN
 
 	if err := config.Config.Unmarshal(conf); err != nil {
 		return nil, err
 	}
 
-	outputs, err := withClickHouseOutput(dsn, "discovery", processor.ShippingMethodAsync, conf.Outputs)
+	outputs, err := withClickHouseOutput(clickHouse, "discovery", processor.ShippingMethodAsync, conf.Outputs)
 	if err != nil {
 		return nil, err
 	}
@@ -253,17 +253,20 @@ func newDiscovery(ctx context.Context, log *logrus.Entry, dsn string, config *Se
 	return discovery.New(ctx, log, conf, nil)
 }
 
-// withClickHouseOutput puts a ClickHouse output to dsn ahead of outputs.
-// Services that hand over one event at a time ship asynchronously, so their
-// events reach ClickHouse in batches.
-func withClickHouseOutput(dsn, metricsSubsystem string, shippingMethod processor.ShippingMethod, outputs []output.Config) ([]output.Config, error) {
+// withClickHouseOutput puts a ClickHouse output to the shared database ahead
+// of outputs. Services that hand over one event at a time ship
+// asynchronously, so their events reach ClickHouse in batches.
+func withClickHouseOutput(clickHouse *ClickHouseConfig, metricsSubsystem string, shippingMethod processor.ShippingMethod, outputs []output.Config) ([]output.Config, error) {
 	raw, err := yaml.Marshal(map[string]any{
 		"name":           "clickhouse",
 		"type":           "clickhouse",
 		"shippingMethod": string(shippingMethod),
 		"config": map[string]any{
-			"dsn":              dsn,
+			"dsn":              clickHouse.DSN,
 			"metricsSubsystem": metricsSubsystem,
+			"defaults": map[string]any{
+				"insertSettings": clickHouse.InsertSettings,
+			},
 		},
 	})
 	if err != nil {

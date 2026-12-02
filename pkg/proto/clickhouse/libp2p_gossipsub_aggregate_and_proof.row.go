@@ -59,7 +59,7 @@ type Libp2PGossipsubAggregateAndProofRow struct {
 	AttestationDataIndex *uint64 `ch:"attestation_data_index" json:"attestation_data_index"`
 	MessageSizeCompressed *uint32 `ch:"message_size_compressed" json:"message_size_compressed"`
 	MessageSizeUncompressed *uint32 `ch:"message_size_uncompressed" json:"message_size_uncompressed"`
-	MessageSizeSource string `ch:"message_size_source" json:"message_size_source"`
+	MessageSizeSource *string `ch:"message_size_source" json:"message_size_source"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -136,6 +136,8 @@ func (r *Libp2PGossipsubAggregateAndProofRow) ToProto() *Libp2PGossipsubAggregat
 	if r.MessageSizeUncompressed != nil {
 		p.MessageSizeUncompressed = wrapperspb.UInt32(*r.MessageSizeUncompressed)
 	}
-	p.MessageSizeSource = r.MessageSizeSource
+	if r.MessageSizeSource != nil {
+		p.MessageSizeSource = wrapperspb.String(*r.MessageSizeSource)
+	}
 	return p
 }

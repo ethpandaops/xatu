@@ -52,7 +52,7 @@ type Libp2PGossipsubBeaconBlockRow struct {
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 	MessageSizeCompressed *uint32 `ch:"message_size_compressed" json:"message_size_compressed"`
 	MessageSizeUncompressed *uint32 `ch:"message_size_uncompressed" json:"message_size_uncompressed"`
-	MessageSizeSource string `ch:"message_size_source" json:"message_size_source"`
+	MessageSizeSource *string `ch:"message_size_source" json:"message_size_source"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -116,6 +116,8 @@ func (r *Libp2PGossipsubBeaconBlockRow) ToProto() *Libp2PGossipsubBeaconBlock {
 	if r.MessageSizeUncompressed != nil {
 		p.MessageSizeUncompressed = wrapperspb.UInt32(*r.MessageSizeUncompressed)
 	}
-	p.MessageSizeSource = r.MessageSizeSource
+	if r.MessageSizeSource != nil {
+		p.MessageSizeSource = wrapperspb.String(*r.MessageSizeSource)
+	}
 	return p
 }

@@ -1325,28 +1325,32 @@ func BuildListLibp2PGossipsubAggregateAndProofQuery(req *ListLibp2PGossipsubAggr
 	// Add filter for column: message_size_source
 	if req.MessageSizeSource != nil {
 		switch filter := req.MessageSizeSource.Filter.(type) {
-		case *StringFilter_Eq:
+		case *NullableStringFilter_Eq:
 			qb.AddCondition("message_size_source", "=", filter.Eq)
-		case *StringFilter_Ne:
+		case *NullableStringFilter_Ne:
 			qb.AddCondition("message_size_source", "!=", filter.Ne)
-		case *StringFilter_Contains:
+		case *NullableStringFilter_Contains:
 			qb.AddLikeCondition("message_size_source", "%" + filter.Contains + "%")
-		case *StringFilter_StartsWith:
+		case *NullableStringFilter_StartsWith:
 			qb.AddLikeCondition("message_size_source", filter.StartsWith + "%")
-		case *StringFilter_EndsWith:
+		case *NullableStringFilter_EndsWith:
 			qb.AddLikeCondition("message_size_source", "%" + filter.EndsWith)
-		case *StringFilter_Like:
+		case *NullableStringFilter_Like:
 			qb.AddLikeCondition("message_size_source", filter.Like)
-		case *StringFilter_NotLike:
+		case *NullableStringFilter_NotLike:
 			qb.AddNotLikeCondition("message_size_source", filter.NotLike)
-		case *StringFilter_In:
+		case *NullableStringFilter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("message_size_source", StringSliceToInterface(filter.In.Values))
 			}
-		case *StringFilter_NotIn:
+		case *NullableStringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("message_size_source", StringSliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("message_size_source")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("message_size_source")
 		default:
 			// Unsupported filter type
 		}

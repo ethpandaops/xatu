@@ -1,0 +1,201 @@
+syntax = "proto3";
+
+package xatu.telemetry.cl;
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/telemetry/cl";
+
+import "google/protobuf/wrappers.proto";
+
+import "pkg/proto/telemetry/telemetry.proto";
+
+// Time is a clock point of the emitting process. Nanosecond times and
+// durations in this package are exact unsigned integers.
+message Time {
+  google.protobuf.UInt64Value unix_ns = 1 [ json_name = "unix_ns" ];
+  // MonoNs is nanoseconds from the emitting process's monotonic origin.
+  google.protobuf.UInt64Value mono_ns = 2 [ json_name = "mono_ns" ];
+}
+
+// Point is a timing boundary: either a captured Time or the reason no time
+// exists (not_reached, not_exposed or not_applicable).
+message Point {
+  Time time = 1 [ json_name = "time" ];
+  string missing = 2 [ json_name = "missing" ];
+}
+
+// Message is the networking stack's gossip identity of an object, or the
+// reason it has none (not_exposed or not_applicable).
+message Message {
+  string topic = 1 [ json_name = "topic" ];
+  string gossip_id = 2 [ json_name = "gossip_id" ];
+  string missing = 3 [ json_name = "missing" ];
+}
+
+// Object is the decoded identity of a beacon block or execution payload
+// envelope. Missing is not_decoded or not_exposed when there is none. An
+// empty root of a decoded object means not_exposed.
+message Object {
+  string missing = 1 [ json_name = "missing" ];
+  google.protobuf.UInt64Value slot = 2 [ json_name = "slot" ];
+  string beacon_block_root = 3 [ json_name = "beacon_block_root" ];
+  // ProposerIndex is set for beacon blocks.
+  google.protobuf.UInt64Value proposer_index = 4 [ json_name = "proposer_index" ];
+  // BuilderIndex, ExecutionBlockHash and SignedEnvelopeRoot are set for
+  // execution payload envelopes.
+  google.protobuf.UInt64Value builder_index = 5 [ json_name = "builder_index" ];
+  string execution_block_hash = 6 [ json_name = "execution_block_hash" ];
+  string signed_envelope_root = 7 [ json_name = "signed_envelope_root" ];
+}
+
+// Hook declares whether an instrumentation boundary exists and where.
+message Hook {
+  string status = 1 [ json_name = "status" ];
+  string description = 2 [ json_name = "description" ];
+}
+
+// Coverage declares the hooks and receipt semantics for one object kind.
+message Coverage {
+  string object_kind = 1 [ json_name = "object_kind" ];
+  Hook handoff = 2 [ json_name = "handoff" ];
+  Hook network_result = 3 [ json_name = "network_result" ];
+  Hook receipt = 4 [ json_name = "receipt" ];
+  Hook decode = 5 [ json_name = "decode" ];
+  Hook validation = 6 [ json_name = "validation" ];
+  Hook import_hook = 7 [ json_name = "import" ];
+  Hook payload_available = 8 [ json_name = "payload_available" ];
+  Hook execution_validation = 9 [ json_name = "execution_validation" ];
+  string receipt_after_decompression = 10 [ json_name = "receipt_after_decompression" ];
+  string receipt_after_deduplication = 11 [ json_name = "receipt_after_deduplication" ];
+  string receipt_after_validation_queue = 12 [ json_name = "receipt_after_validation_queue" ];
+  repeated string receive_sources = 13 [ json_name = "receive_sources" ];
+  repeated string publication_roles = 14 [ json_name = "publication_roles" ];
+}
+
+// Context is an eth.cl.context event: the immutable chain, client, clock and
+// hook coverage of one emitting process, referenced by context_id.
+message Context {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string genesis_validators_root = 2 [ json_name = "genesis_validators_root" ];
+  google.protobuf.UInt64Value genesis_time_unix_seconds = 3 [ json_name = "genesis_time_unix_seconds" ];
+  google.protobuf.UInt64Value slot_duration_ns = 4 [ json_name = "slot_duration_ns" ];
+  string client_revision = 5 [ json_name = "client_revision" ];
+  string instrumentation_revision = 6 [ json_name = "instrumentation_revision" ];
+  string protocol = 7 [ json_name = "protocol" ];
+  string protocol_variant = 8 [ json_name = "protocol_variant" ];
+  string gossip_id_rule = 9 [ json_name = "gossip_id_rule" ];
+  string deployment_ref = 10 [ json_name = "deployment_ref" ];
+  google.protobuf.UInt64Value wall_resolution_ns = 11 [ json_name = "wall_resolution_ns" ];
+  google.protobuf.UInt64Value monotonic_resolution_ns = 12 [ json_name = "monotonic_resolution_ns" ];
+  string monotonic_origin = 13 [ json_name = "monotonic_origin" ];
+  repeated Coverage coverage = 14 [ json_name = "coverage" ];
+  google.protobuf.UInt64Value dedup_slots = 15 [ json_name = "dedup_slots" ];
+  google.protobuf.UInt64Value max_tracked_receipts = 16 [ json_name = "max_tracked_receipts" ];
+  google.protobuf.UInt64Value summary_timeout_slots = 17 [ json_name = "summary_timeout_slots" ];
+}
+
+// ObjectPublished is an eth.cl.object_published event: one application
+// handoff of a signed object to the dissemination implementation.
+message ObjectPublished {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string publication_id = 2 [ json_name = "publication_id" ];
+  string object_kind = 3 [ json_name = "object_kind" ];
+  Object object = 4 [ json_name = "object" ];
+  Message message = 5 [ json_name = "message" ];
+  string role = 6 [ json_name = "role" ];
+  string origin_basis = 7 [ json_name = "origin_basis" ];
+  string origin_reference = 8 [ json_name = "origin_reference" ];
+  Time handoff = 9 [ json_name = "handoff" ];
+  Point invoked = 10 [ json_name = "invoked" ];
+  Point returned = 11 [ json_name = "returned" ];
+  Time terminal = 12 [ json_name = "terminal" ];
+  string outcome = 13 [ json_name = "outcome" ];
+  string reason = 14 [ json_name = "reason" ];
+}
+
+// ObjectReceived is an eth.cl.object_received event: the first complete
+// application delivery of an object, before application validation.
+message ObjectReceived {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string receipt_id = 2 [ json_name = "receipt_id" ];
+  string object_kind = 3 [ json_name = "object_kind" ];
+  Message message = 4 [ json_name = "message" ];
+  string source = 5 [ json_name = "source" ];
+  Time received = 6 [ json_name = "received" ];
+}
+
+// ObjectProcessed is an eth.cl.object_processed event: one processing
+// attempt of a received object.
+message ObjectProcessed {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string attempt_id = 2 [ json_name = "attempt_id" ];
+  string receipt_id = 3 [ json_name = "receipt_id" ];
+  string object_kind = 4 [ json_name = "object_kind" ];
+  Object object = 5 [ json_name = "object" ];
+  Message message = 6 [ json_name = "message" ];
+  Time admitted = 7 [ json_name = "admitted" ];
+  Point decode_started = 8 [ json_name = "decode_started" ];
+  Point decode_finished = 9 [ json_name = "decode_finished" ];
+  Point validation_started = 10 [ json_name = "validation_started" ];
+  Point validation_finished = 11 [ json_name = "validation_finished" ];
+  Time terminal = 12 [ json_name = "terminal" ];
+  string outcome = 13 [ json_name = "outcome" ];
+  string reason = 14 [ json_name = "reason" ];
+  Point imported = 15 [ json_name = "imported" ];
+  Point payload_available = 16 [ json_name = "payload_available" ];
+  Point execution_validated = 17 [ json_name = "execution_validated" ];
+  string execution_status = 18 [ json_name = "execution_status" ];
+}
+
+// ObjectStage is an eth.cl.object_stage event: one native import, data
+// availability or execution result of an object.
+message ObjectStage {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string stage_id = 2 [ json_name = "stage_id" ];
+  string object_kind = 3 [ json_name = "object_kind" ];
+  Object object = 4 [ json_name = "object" ];
+  Message message = 5 [ json_name = "message" ];
+  // RelatedReceiptId is empty when RelatedReceiptMissing is not_exposed or
+  // not_applicable.
+  string related_receipt_id = 6 [ json_name = "related_receipt_id" ];
+  string related_receipt_missing = 7 [ json_name = "related_receipt_missing" ];
+  string related_attempt_id = 8 [ json_name = "related_attempt_id" ];
+  string related_attempt_missing = 9 [ json_name = "related_attempt_missing" ];
+  string stage = 10 [ json_name = "stage" ];
+  Time observed = 11 [ json_name = "observed" ];
+  string outcome = 12 [ json_name = "outcome" ];
+  string reason = 13 [ json_name = "reason" ];
+}
+
+// TrafficCapability declares one direction of a traffic descriptor.
+message TrafficCapability {
+  string status = 1 [ json_name = "status" ];
+  string hook = 2 [ json_name = "hook" ];
+  string dispatch_before_hook = 3 [ json_name = "dispatch_before_hook" ];
+}
+
+// TrafficDescriptor is one accounted (category, representation) series.
+message TrafficDescriptor {
+  uint32 id = 1 [ json_name = "id" ];
+  string category = 2 [ json_name = "category" ];
+  string protocol = 3 [ json_name = "protocol" ];
+  string representation = 4 [ json_name = "representation" ];
+  string encoding = 5 [ json_name = "encoding" ];
+  TrafficCapability rx = 6 [ json_name = "rx" ];
+  TrafficCapability tx = 7 [ json_name = "tx" ];
+}
+
+// TrafficContext is an eth.cl.traffic_context event: the immutable chain
+// and gossip traffic hook coverage of one emitting process.
+message TrafficContext {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string network = 2 [ json_name = "network" ];
+  string genesis_validators_root = 3 [ json_name = "genesis_validators_root" ];
+  google.protobuf.UInt64Value genesis_time_unix_ns = 4 [ json_name = "genesis_time_unix_ns" ];
+  google.protobuf.UInt64Value slot_duration_ns = 5 [ json_name = "slot_duration_ns" ];
+  string client_version = 6 [ json_name = "client_version" ];
+  string network_library_revision = 7 [ json_name = "network_library_revision" ];
+  string instrumentation_revision = 8 [ json_name = "instrumentation_revision" ];
+  string deployment_ref = 9 [ json_name = "deployment_ref" ];
+  string subscription_config_ref = 10 [ json_name = "subscription_config_ref" ];
+  repeated TrafficDescriptor descriptors = 11 [ json_name = "descriptors" ];
+}

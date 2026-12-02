@@ -20,3 +20,4 @@ plugins:
       - pool=github.com/ethpandaops/xatu/pkg/proto/noderecord.*
       - pool=github.com/ethpandaops/xatu/pkg/proto/telemetry.*
       - pool=github.com/ethpandaops/xatu/pkg/proto/telemetry/pq.*
+      - pool=github.com/ethpandaops/xatu/pkg/proto/telemetry/cl.*

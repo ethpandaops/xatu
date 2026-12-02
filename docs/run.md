@@ -29,6 +29,7 @@ An example file can be found [here](../example_run.yaml). Values can be read fro
 | metricsAddr | string | `:9090` | The address the metrics of every service are served on |
 | clickhouse.dsn | string |  | The ClickHouse database every service writes to, such as `clickhouse://default:password@localhost:9000/mainnet`. ClickHouse needs a `{cluster}` macro and a Keeper, as the schema uses replicated tables |
 | clickhouse.migrate | bool | `true` | Apply the embedded schema to the database before starting |
+| clickhouse.insertSettings | object |  | ClickHouse settings added to every service's INSERTs. `canonical_*` tables default to `insert_quorum: auto`, which a single replica never satisfies, so set `insert_quorum: 0` on a single-node ClickHouse |
 | services | array<object> |  | The services to run. At most one of each type |
 | services[].name | string |  | Name of the service, used in its logs and as the name of a cannon, sentry, mimicry or relay monitor that sets none |
 | services[].type | string |  | `server`, `cannon`, `sentry`, `mimicry`, `relay-monitor` or `discovery` |

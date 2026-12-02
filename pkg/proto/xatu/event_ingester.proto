@@ -1527,6 +1527,9 @@ message ClientMeta {
     google.protobuf.StringValue topic = 7;
     google.protobuf.UInt32Value message_size = 8 [ json_name = "message_size" ];
     google.protobuf.StringValue message_id = 9 [ json_name = "message_id" ];
+    // Explicit payload lengths; absent on legacy producers. Never infer from message_size.
+    GossipMessageSize message_size_provenance = 10 [ json_name = "message_size_provenance" ];
+
   }
 
   // AdditionalLibP2PTraceGossipSubExecutionPayloadBidData contains additional
@@ -1910,6 +1913,9 @@ message ClientMeta {
 
     // MessageID is a unique identifier for the beacon block message.
     google.protobuf.StringValue message_id = 9 [ json_name = "message_id" ];
+    // Explicit payload lengths; absent on legacy producers. Never infer from message_size.
+    GossipMessageSize message_size_provenance = 10 [ json_name = "message_size_provenance" ];
+
   }
 
   message AdditionalLibP2PTraceGossipSubBeaconAttestationSourceData {
@@ -1994,6 +2000,9 @@ message ClientMeta {
 
     // MessageID is a unique identifier for the aggregate and proof message.
     google.protobuf.StringValue message_id = 10 [ json_name = "message_id" ];
+    // Explicit payload lengths; absent on legacy producers. Never infer from message_size.
+    GossipMessageSize message_size_provenance = 11 [ json_name = "message_size_provenance" ];
+
   }
 
   message AdditionalLibP2PTraceGossipSubBlobSidecarData {
@@ -3787,3 +3796,13 @@ message DecoratedEvent {
   };
 }
 
+
+// Lengths of the complete gossip payload, excluding protobuf/RPC/transport framing.
+// A missing wrapper means unknown; a present zero is a measured zero.
+message GossipMessageSize {
+  google.protobuf.UInt32Value compressed_bytes = 1 [ json_name = "compressed_bytes" ];
+  google.protobuf.UInt32Value uncompressed_bytes = 2 [ json_name = "uncompressed_bytes" ];
+  // snappy_cache: cached inbound Snappy length; decompressed_fallback: cache miss.
+  // Empty means unknown. This describes the existing message_size selection.
+  string source = 3;
+}

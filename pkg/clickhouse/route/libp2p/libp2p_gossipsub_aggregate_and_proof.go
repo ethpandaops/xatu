@@ -185,6 +185,9 @@ func (b *libp2pGossipsubAggregateAndProofBatch) appendPayload(event *xatu.Decora
 func (b *libp2pGossipsubAggregateAndProofBatch) appendClientAdditionalData(
 	event *xatu.DecoratedEvent,
 ) {
+	sizes := event.GetMeta().GetClient().GetLibp2PTraceGossipsubAggregateAndProof().GetMessageSizeProvenance()
+	appendGossipMessageSize(b.MessageSizeCompressed, b.MessageSizeUncompressed, &b.MessageSizeSource, sizes)
+
 	if event == nil || event.GetMeta() == nil || event.GetMeta().GetClient() == nil {
 		b.Slot.Append(0)
 		b.SlotStartDateTime.Append(time.Time{})

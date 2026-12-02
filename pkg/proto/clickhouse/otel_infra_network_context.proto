@@ -1,0 +1,864 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Brakebear network_context event, identified by process_id and event_seq. Nested counts preserve ordered lists. Join contexts by process_id and context_id
+message OtelInfraNetworkContext {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id)
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID. Every clock point and local reference of the event belongs to this process
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context ID within process_id (eth.telemetry.context_id), the otel_cl_object_* tables reference this row on (process_id, context_id)
+  string context_id = 17;
+  // production for live traffic, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // Ordered contract_version from Brakebear contract
+  string contract_version = 20;
+  // Ordered network.name from Brakebear contract
+  string network_name = 21;
+  // Ordered network.genesis_validators_root from Brakebear contract
+  string network_genesis_validators_root = 22;
+  // Empty when observed, otherwise explicit missing reason
+  string network_genesis_validators_root_missing = 23;
+  // Ordered host.id from Brakebear contract
+  string host_id = 24;
+  // Ordered host.boot_id from Brakebear contract
+  string host_boot_id = 25;
+  // Ordered host.provider from Brakebear contract
+  string host_provider = 26;
+  // Empty when observed, otherwise explicit missing reason
+  string host_provider_missing = 27;
+  // Ordered host.region from Brakebear contract
+  string host_region = 28;
+  // Empty when observed, otherwise explicit missing reason
+  string host_region_missing = 29;
+  // Ordered host.instance_id from Brakebear contract
+  string host_instance_id = 30;
+  // Empty when observed, otherwise explicit missing reason
+  string host_instance_id_missing = 31;
+  // Ordered host.instance_type from Brakebear contract
+  string host_instance_type = 32;
+  // Empty when observed, otherwise explicit missing reason
+  string host_instance_type_missing = 33;
+  // Ordered host.cap_status from Brakebear contract
+  string host_cap_status = 34;
+  // Ordered host.provider_caps.$count from Brakebear contract
+  uint64 host_provider_caps_count = 35;
+  // Ordered host.provider_caps.direction from Brakebear contract
+  repeated string host_provider_caps_direction = 36;
+  // Ordered host.provider_caps.bps from Brakebear contract
+  repeated uint64 host_provider_caps_bps = 37;
+  // Ordered host.provider_caps.meaning from Brakebear contract
+  repeated string host_provider_caps_meaning = 38;
+  // Ordered host.provider_caps.scope from Brakebear contract
+  repeated string host_provider_caps_scope = 39;
+  // Ordered host.provider_caps.source_ref from Brakebear contract
+  repeated string host_provider_caps_source_ref = 40;
+  // Ordered host.provider_caps.verified_unix_ns from Brakebear contract
+  repeated uint64 host_provider_caps_verified_unix_ns = 41;
+  // Ordered host.provider_caps.valid_from_unix_ns from Brakebear contract
+  repeated uint64 host_provider_caps_valid_from_unix_ns = 42;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string host_provider_caps_valid_from_unix_ns_missing = 43;
+  // Ordered host.provider_caps.valid_until_unix_ns from Brakebear contract
+  repeated uint64 host_provider_caps_valid_until_unix_ns = 44;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string host_provider_caps_valid_until_unix_ns_missing = 45;
+  // Ordered deployment_ref from Brakebear contract
+  string deployment_ref = 46;
+  // Empty when observed, otherwise explicit missing reason
+  string deployment_ref_missing = 47;
+  // Ordered instrumentation_revision from Brakebear contract
+  string instrumentation_revision = 48;
+  // Ordered mode from Brakebear contract
+  string collection_mode = 49;
+  // Ordered collector_container_id from Brakebear contract
+  string collector_container_id = 50;
+  // Empty when observed, otherwise explicit missing reason
+  string collector_container_id_missing = 51;
+  // Ordered collector_image.requested_ref from Brakebear contract
+  string collector_image_requested_ref = 52;
+  // Empty when observed, otherwise explicit missing reason
+  string collector_image_requested_ref_missing = 53;
+  // Ordered collector_image.image_config_digest from Brakebear contract
+  string collector_image_image_config_digest = 54;
+  // Empty when observed, otherwise explicit missing reason
+  string collector_image_image_config_digest_missing = 55;
+  // Ordered collector_image.repo_digests.$count from Brakebear contract
+  uint64 collector_image_repo_digests_count = 56;
+  // Ordered collector_image.repo_digests.reference from Brakebear contract
+  repeated string collector_image_repo_digests_reference = 57;
+  // Ordered collector_image.repo_digests.digest from Brakebear contract
+  repeated string collector_image_repo_digests_digest = 58;
+  // Ordered collector_image.repo_digests.kind from Brakebear contract
+  repeated string collector_image_repo_digests_kind = 59;
+  // Ordered collector_image.repo_digests_status from Brakebear contract
+  string collector_image_repo_digests_status = 60;
+  // Ordered collector_image.architecture from Brakebear contract
+  string collector_image_architecture = 61;
+  // Empty when observed, otherwise explicit missing reason
+  string collector_image_architecture_missing = 62;
+  // Ordered collector_image.source_revision from Brakebear contract
+  string collector_image_source_revision = 63;
+  // Empty when observed, otherwise explicit missing reason
+  string collector_image_source_revision_missing = 64;
+  // Ordered observed_at.unix_ns from Brakebear contract
+  uint64 observed_at_unix_ns = 65;
+  // Ordered observed_at.mono_ns from Brakebear contract
+  uint64 observed_at_mono_ns = 66;
+  // Ordered observed_at.pair_span_ns from Brakebear contract
+  uint64 observed_at_pair_span_ns = 67;
+  // Ordered previous_context_id from Brakebear contract
+  string previous_context_id = 68;
+  // Empty when observed, otherwise explicit missing reason
+  string previous_context_id_missing = 69;
+  // Ordered clock.source_process_id from Brakebear contract
+  string clock_source_process_id = 70;
+  // Ordered clock.monotonic_origin from Brakebear contract
+  string clock_monotonic_origin = 71;
+  // Ordered clock.monotonic_resolution_ns from Brakebear contract
+  uint64 clock_monotonic_resolution_ns = 72;
+  // Ordered clock.wall_resolution_ns from Brakebear contract
+  uint64 clock_wall_resolution_ns = 73;
+  // Ordered clock.step_tolerance_ns from Brakebear contract
+  string clock_step_tolerance_ns = 74;
+  // Ordered schedule.interval_ns from Brakebear contract
+  string schedule_interval_ns = 75;
+  // Ordered schedule.batch_interval_ns from Brakebear contract
+  string schedule_batch_interval_ns = 76;
+  // Ordered schedule.reconcile_interval_ns from Brakebear contract
+  uint64 schedule_reconcile_interval_ns = 77;
+  // Ordered coverage.namespace_discovery from Brakebear contract
+  string coverage_namespace_discovery = 78;
+  // Ordered coverage.host_uplink_discovery from Brakebear contract
+  string coverage_host_uplink_discovery = 79;
+  // Ordered coverage.tc_configuration from Brakebear contract
+  string coverage_tc_configuration = 80;
+  // Ordered coverage.change_monitor from Brakebear contract
+  string coverage_change_monitor = 81;
+  // Ordered coverage.excluded_sources from Brakebear contract
+  uint64 coverage_excluded_sources = 82;
+  // Ordered coverage.exclusion_reason from Brakebear contract
+  string coverage_exclusion_reason = 83;
+  // Ordered containers.$count from Brakebear contract
+  uint64 containers_count = 84;
+  // Ordered containers.id from Brakebear contract
+  repeated string containers_id = 85;
+  // Ordered containers.name from Brakebear contract
+  repeated string containers_name = 86;
+  // Ordered containers.started_unix_ns from Brakebear contract
+  repeated uint64 containers_started_unix_ns = 87;
+  // Ordered containers.network_mode from Brakebear contract
+  repeated string containers_network_mode = 88;
+  // Ordered containers.namespace_id from Brakebear contract
+  repeated string containers_namespace_id = 89;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string containers_namespace_id_missing = 90;
+  // Ordered containers.image.requested_ref from Brakebear contract
+  repeated string containers_image_requested_ref = 91;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string containers_image_requested_ref_missing = 92;
+  // Ordered containers.image.image_config_digest from Brakebear contract
+  repeated string containers_image_image_config_digest = 93;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string containers_image_image_config_digest_missing = 94;
+  // Ordered containers.image.repo_digests.$count from Brakebear contract
+  repeated uint64 containers_image_repo_digests_count = 95;
+  // Ordered containers.image.repo_digests.reference from Brakebear contract
+  repeated string containers_image_repo_digests_reference = 96;
+  // Ordered containers.image.repo_digests.digest from Brakebear contract
+  repeated string containers_image_repo_digests_digest = 97;
+  // Ordered containers.image.repo_digests.kind from Brakebear contract
+  repeated string containers_image_repo_digests_kind = 98;
+  // Ordered containers.image.repo_digests_status from Brakebear contract
+  repeated string containers_image_repo_digests_status = 99;
+  // Ordered containers.image.architecture from Brakebear contract
+  repeated string containers_image_architecture = 100;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string containers_image_architecture_missing = 101;
+  // Ordered containers.image.source_revision from Brakebear contract
+  repeated string containers_image_source_revision = 102;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string containers_image_source_revision_missing = 103;
+  // Ordered services.$count from Brakebear contract
+  uint64 services_count = 104;
+  // Ordered services.service_id from Brakebear contract
+  repeated string services_service_id = 105;
+  // Ordered services.node_id from Brakebear contract
+  repeated string services_node_id = 106;
+  // Ordered services.role from Brakebear contract
+  repeated string services_role = 107;
+  // Ordered services.selection.kind from Brakebear contract
+  repeated string services_selection_kind = 108;
+  // Ordered services.selection.reference from Brakebear contract
+  repeated string services_selection_reference = 109;
+  // Ordered services.resolution from Brakebear contract
+  repeated string services_resolution = 110;
+  // Ordered services.container_ids.$count from Brakebear contract
+  repeated uint64 services_container_ids_count = 111;
+  // Ordered services.container_ids.* from Brakebear contract
+  repeated string services_container_ids = 112;
+  // Ordered services.namespace_ids.$count from Brakebear contract
+  repeated uint64 services_namespace_ids_count = 113;
+  // Ordered services.namespace_ids.* from Brakebear contract
+  repeated string services_namespace_ids = 114;
+  // Ordered services.attribution from Brakebear contract
+  repeated string services_attribution = 115;
+  // Ordered namespaces.$count from Brakebear contract
+  uint64 namespaces_count = 116;
+  // Ordered namespaces.id from Brakebear contract
+  repeated string namespaces_id = 117;
+  // Ordered namespaces.inode from Brakebear contract
+  repeated uint64 namespaces_inode = 118;
+  // Ordered namespaces.device from Brakebear contract
+  repeated uint64 namespaces_device = 119;
+  // Ordered namespaces.is_host from Brakebear contract
+  repeated bool namespaces_is_host = 120;
+  // Ordered namespaces.service_ids.$count from Brakebear contract
+  repeated uint64 namespaces_service_ids_count = 121;
+  // Ordered namespaces.service_ids.* from Brakebear contract
+  repeated string namespaces_service_ids = 122;
+  // Ordered interfaces.$count from Brakebear contract
+  uint64 interfaces_count = 123;
+  // Ordered interfaces.id from Brakebear contract
+  repeated string interfaces_id = 124;
+  // Ordered interfaces.namespace_id from Brakebear contract
+  repeated string interfaces_namespace_id = 125;
+  // Ordered interfaces.ifindex from Brakebear contract
+  repeated uint64 interfaces_ifindex = 126;
+  // Ordered interfaces.name from Brakebear contract
+  repeated string interfaces_name = 127;
+  // Ordered interfaces.kind from Brakebear contract
+  repeated string interfaces_kind = 128;
+  // Ordered interfaces.scope from Brakebear contract
+  repeated string interfaces_scope = 129;
+  // Ordered interfaces.master_id from Brakebear contract
+  repeated string interfaces_master_id = 130;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string interfaces_master_id_missing = 131;
+  // Ordered interfaces.peer_id from Brakebear contract
+  repeated string interfaces_peer_id = 132;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string interfaces_peer_id_missing = 133;
+  // Ordered interfaces.redirect_from_id from Brakebear contract
+  repeated string interfaces_redirect_from_id = 134;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string interfaces_redirect_from_id_missing = 135;
+  // Ordered interfaces.docker_network_ids.$count from Brakebear contract
+  repeated uint64 interfaces_docker_network_ids_count = 136;
+  // Ordered interfaces.docker_network_ids.* from Brakebear contract
+  repeated string interfaces_docker_network_ids = 137;
+  // Ordered interfaces.discovery from Brakebear contract
+  repeated string interfaces_discovery = 138;
+  // Ordered sources.$count from Brakebear contract
+  uint64 sources_count = 139;
+  // Ordered sources.id from Brakebear contract
+  repeated string sources_id = 140;
+  // Ordered sources.generation from Brakebear contract
+  repeated string sources_generation = 141;
+  // Ordered sources.interface_id from Brakebear contract
+  repeated string sources_interface_id = 142;
+  // Ordered sources.kind from Brakebear contract
+  repeated string sources_kind = 143;
+  // Ordered sources.tc_handle from Brakebear contract
+  repeated string sources_tc_handle = 144;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string sources_tc_handle_missing = 145;
+  // Ordered sources.tc_parent from Brakebear contract
+  repeated string sources_tc_parent = 146;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string sources_tc_parent_missing = 147;
+  // Ordered sources.tc_kind from Brakebear contract
+  repeated string sources_tc_kind = 148;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string sources_tc_kind_missing = 149;
+  // Ordered sources.traffic_scope from Brakebear contract
+  repeated string sources_traffic_scope = 150;
+  // Ordered sources.service_direction from Brakebear contract
+  repeated string sources_service_direction = 151;
+  // Ordered sources.metrics.$count from Brakebear contract
+  repeated uint64 sources_metrics_count = 152;
+  // Ordered sources.metrics.name from Brakebear contract
+  repeated string sources_metrics_name = 153;
+  // Ordered sources.metrics.kind from Brakebear contract
+  repeated string sources_metrics_kind = 154;
+  // Ordered sources.metrics.unit from Brakebear contract
+  repeated string sources_metrics_unit = 155;
+  // Ordered sources.metrics.width_bits from Brakebear contract
+  repeated uint64 sources_metrics_width_bits = 156;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string sources_metrics_width_bits_missing = 157;
+  // Ordered sources.metrics.availability from Brakebear contract
+  repeated string sources_metrics_availability = 158;
+  // Ordered sources.config.status from Brakebear contract
+  repeated string sources_config_status = 159;
+  // Ordered sources.config.observed_at.unix_ns from Brakebear contract
+  repeated uint64 sources_config_observed_at_unix_ns = 160;
+  // Ordered sources.config.observed_at.mono_ns from Brakebear contract
+  repeated uint64 sources_config_observed_at_mono_ns = 161;
+  // Ordered sources.config.observed_at.pair_span_ns from Brakebear contract
+  repeated uint64 sources_config_observed_at_pair_span_ns = 162;
+  // Ordered sources.config.parameters.$count from Brakebear contract
+  repeated uint64 sources_config_parameters_count = 163;
+  // Ordered sources.config.parameters.name from Brakebear contract
+  repeated string sources_config_parameters_name = 164;
+  // Ordered sources.config.parameters.value from Brakebear contract
+  repeated uint64 sources_config_parameters_value = 165;
+  // Ordered sources.config.parameters.source from Brakebear contract
+  repeated string sources_config_parameters_source = 166;
+  // Ordered sources.config.detail_gap from Brakebear contract
+  repeated string sources_config_detail_gap = 167;
+  // Ordered sources.continuity_reason from Brakebear contract
+  repeated string sources_continuity_reason = 168;
+  // Ordered classifiers.$count from Brakebear contract
+  uint64 classifiers_count = 169;
+  // Ordered classifiers.interface_id from Brakebear contract
+  repeated string classifiers_interface_id = 170;
+  // Ordered classifiers.direction from Brakebear contract
+  repeated string classifiers_direction = 171;
+  // Ordered classifiers.observed_at.unix_ns from Brakebear contract
+  repeated uint64 classifiers_observed_at_unix_ns = 172;
+  // Ordered classifiers.observed_at.mono_ns from Brakebear contract
+  repeated uint64 classifiers_observed_at_mono_ns = 173;
+  // Ordered classifiers.observed_at.pair_span_ns from Brakebear contract
+  repeated uint64 classifiers_observed_at_pair_span_ns = 174;
+  // Ordered classifiers.status from Brakebear contract
+  repeated string classifiers_status = 175;
+  // Ordered classifiers.default_class_source_id from Brakebear contract
+  repeated string classifiers_default_class_source_id = 176;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string classifiers_default_class_source_id_missing = 177;
+  // Ordered classifiers.rules.$count from Brakebear contract
+  repeated uint64 classifiers_rules_count = 178;
+  // Ordered classifiers.rules.priority from Brakebear contract
+  repeated uint64 classifiers_rules_priority = 179;
+  // Ordered classifiers.rules.protocol from Brakebear contract
+  repeated string classifiers_rules_protocol = 180;
+  // Ordered classifiers.rules.selector.kind from Brakebear contract
+  repeated string classifiers_rules_selector_kind = 181;
+  // Ordered classifiers.rules.selector.address_field from Brakebear contract
+  repeated string classifiers_rules_selector_address_field = 182;
+  // Ordered classifiers.rules.selector.cidr from Brakebear contract
+  repeated string classifiers_rules_selector_cidr = 183;
+  // Ordered classifiers.rules.action.kind from Brakebear contract
+  repeated string classifiers_rules_action_kind = 184;
+  // Ordered classifiers.rules.action.source_id from Brakebear contract
+  repeated string classifiers_rules_action_source_id = 185;
+  // Ordered classifiers.rules.action.interface_id from Brakebear contract
+  repeated string classifiers_rules_action_interface_id = 186;
+  // Ordered resource_service_version from Brakebear contract
+  string service_version = 187;
+  // Name of the sentry that received the event
+  string meta_client_name = 188;
+  // Version of the sentry that received the event
+  string meta_client_version = 189;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 190;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 191;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 192;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 193;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 194;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 195;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 196;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 197;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 198;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 199;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 200;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 201;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 202;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 203;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 204;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 205;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 206;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 207;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Element-aligned NULL bitmap for host_provider_caps_valid_from_unix_ns: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool host_provider_caps_valid_from_unix_ns_nulls = 100032;
+  // Element-aligned NULL bitmap for host_provider_caps_valid_until_unix_ns: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool host_provider_caps_valid_until_unix_ns_nulls = 100034;
+  // Element-aligned NULL bitmap for sources_metrics_width_bits: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool sources_metrics_width_bits_nulls = 100146;
+}
+
+// Request for listing otel_infra_network_context records
+message ListOtelInfraNetworkContextRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id) (ORDER BY column 3 - optional)
+  StringFilter node_id = 3;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 4 - optional)
+  StringFilter service_name = 4;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID. Every clock point and local reference of the event belongs to this process (ORDER BY column 5 - optional)
+  StringFilter process_id = 5;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
+  UInt64Filter event_seq = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context ID within process_id (eth.telemetry.context_id), the otel_cl_object_* tables reference this row on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live traffic, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 10;
+  // Filter by contract_version - Ordered contract_version from Brakebear contract (optional)
+  StringFilter contract_version = 11;
+  // Filter by network_name - Ordered network.name from Brakebear contract (optional)
+  StringFilter network_name = 12;
+  // Filter by network_genesis_validators_root - Ordered network.genesis_validators_root from Brakebear contract (optional)
+  StringFilter network_genesis_validators_root = 13;
+  // Filter by network_genesis_validators_root_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter network_genesis_validators_root_missing = 14;
+  // Filter by host_id - Ordered host.id from Brakebear contract (optional)
+  StringFilter host_id = 15;
+  // Filter by host_boot_id - Ordered host.boot_id from Brakebear contract (optional)
+  StringFilter host_boot_id = 16;
+  // Filter by host_provider - Ordered host.provider from Brakebear contract (optional)
+  StringFilter host_provider = 17;
+  // Filter by host_provider_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter host_provider_missing = 18;
+  // Filter by host_region - Ordered host.region from Brakebear contract (optional)
+  StringFilter host_region = 19;
+  // Filter by host_region_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter host_region_missing = 20;
+  // Filter by host_instance_id - Ordered host.instance_id from Brakebear contract (optional)
+  StringFilter host_instance_id = 21;
+  // Filter by host_instance_id_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter host_instance_id_missing = 22;
+  // Filter by host_instance_type - Ordered host.instance_type from Brakebear contract (optional)
+  StringFilter host_instance_type = 23;
+  // Filter by host_instance_type_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter host_instance_type_missing = 24;
+  // Filter by host_cap_status - Ordered host.cap_status from Brakebear contract (optional)
+  StringFilter host_cap_status = 25;
+  // Filter by host_provider_caps_count - Ordered host.provider_caps.$count from Brakebear contract (optional)
+  UInt64Filter host_provider_caps_count = 26;
+  // Filter by host_provider_caps_direction - Ordered host.provider_caps.direction from Brakebear contract (optional)
+  ArrayStringFilter host_provider_caps_direction = 27;
+  // Filter by host_provider_caps_bps - Ordered host.provider_caps.bps from Brakebear contract (optional)
+  ArrayUInt64Filter host_provider_caps_bps = 28;
+  // Filter by host_provider_caps_meaning - Ordered host.provider_caps.meaning from Brakebear contract (optional)
+  ArrayStringFilter host_provider_caps_meaning = 29;
+  // Filter by host_provider_caps_scope - Ordered host.provider_caps.scope from Brakebear contract (optional)
+  ArrayStringFilter host_provider_caps_scope = 30;
+  // Filter by host_provider_caps_source_ref - Ordered host.provider_caps.source_ref from Brakebear contract (optional)
+  ArrayStringFilter host_provider_caps_source_ref = 31;
+  // Filter by host_provider_caps_verified_unix_ns - Ordered host.provider_caps.verified_unix_ns from Brakebear contract (optional)
+  ArrayUInt64Filter host_provider_caps_verified_unix_ns = 32;
+  // Filter by host_provider_caps_valid_from_unix_ns - Ordered host.provider_caps.valid_from_unix_ns from Brakebear contract (optional)
+  ArrayUInt64Filter host_provider_caps_valid_from_unix_ns = 33;
+  // Filter by host_provider_caps_valid_from_unix_ns_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter host_provider_caps_valid_from_unix_ns_missing = 34;
+  // Filter by host_provider_caps_valid_until_unix_ns - Ordered host.provider_caps.valid_until_unix_ns from Brakebear contract (optional)
+  ArrayUInt64Filter host_provider_caps_valid_until_unix_ns = 35;
+  // Filter by host_provider_caps_valid_until_unix_ns_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter host_provider_caps_valid_until_unix_ns_missing = 36;
+  // Filter by deployment_ref - Ordered deployment_ref from Brakebear contract (optional)
+  StringFilter deployment_ref = 37;
+  // Filter by deployment_ref_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter deployment_ref_missing = 38;
+  // Filter by instrumentation_revision - Ordered instrumentation_revision from Brakebear contract (optional)
+  StringFilter instrumentation_revision = 39;
+  // Filter by collection_mode - Ordered mode from Brakebear contract (optional)
+  StringFilter collection_mode = 40;
+  // Filter by collector_container_id - Ordered collector_container_id from Brakebear contract (optional)
+  StringFilter collector_container_id = 41;
+  // Filter by collector_container_id_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter collector_container_id_missing = 42;
+  // Filter by collector_image_requested_ref - Ordered collector_image.requested_ref from Brakebear contract (optional)
+  StringFilter collector_image_requested_ref = 43;
+  // Filter by collector_image_requested_ref_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter collector_image_requested_ref_missing = 44;
+  // Filter by collector_image_image_config_digest - Ordered collector_image.image_config_digest from Brakebear contract (optional)
+  StringFilter collector_image_image_config_digest = 45;
+  // Filter by collector_image_image_config_digest_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter collector_image_image_config_digest_missing = 46;
+  // Filter by collector_image_repo_digests_count - Ordered collector_image.repo_digests.$count from Brakebear contract (optional)
+  UInt64Filter collector_image_repo_digests_count = 47;
+  // Filter by collector_image_repo_digests_reference - Ordered collector_image.repo_digests.reference from Brakebear contract (optional)
+  ArrayStringFilter collector_image_repo_digests_reference = 48;
+  // Filter by collector_image_repo_digests_digest - Ordered collector_image.repo_digests.digest from Brakebear contract (optional)
+  ArrayStringFilter collector_image_repo_digests_digest = 49;
+  // Filter by collector_image_repo_digests_kind - Ordered collector_image.repo_digests.kind from Brakebear contract (optional)
+  ArrayStringFilter collector_image_repo_digests_kind = 50;
+  // Filter by collector_image_repo_digests_status - Ordered collector_image.repo_digests_status from Brakebear contract (optional)
+  StringFilter collector_image_repo_digests_status = 51;
+  // Filter by collector_image_architecture - Ordered collector_image.architecture from Brakebear contract (optional)
+  StringFilter collector_image_architecture = 52;
+  // Filter by collector_image_architecture_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter collector_image_architecture_missing = 53;
+  // Filter by collector_image_source_revision - Ordered collector_image.source_revision from Brakebear contract (optional)
+  StringFilter collector_image_source_revision = 54;
+  // Filter by collector_image_source_revision_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter collector_image_source_revision_missing = 55;
+  // Filter by observed_at_unix_ns - Ordered observed_at.unix_ns from Brakebear contract (optional)
+  UInt64Filter observed_at_unix_ns = 56;
+  // Filter by observed_at_mono_ns - Ordered observed_at.mono_ns from Brakebear contract (optional)
+  UInt64Filter observed_at_mono_ns = 57;
+  // Filter by observed_at_pair_span_ns - Ordered observed_at.pair_span_ns from Brakebear contract (optional)
+  UInt64Filter observed_at_pair_span_ns = 58;
+  // Filter by previous_context_id - Ordered previous_context_id from Brakebear contract (optional)
+  StringFilter previous_context_id = 59;
+  // Filter by previous_context_id_missing - Empty when observed, otherwise explicit missing reason (optional)
+  StringFilter previous_context_id_missing = 60;
+  // Filter by clock_source_process_id - Ordered clock.source_process_id from Brakebear contract (optional)
+  StringFilter clock_source_process_id = 61;
+  // Filter by clock_monotonic_origin - Ordered clock.monotonic_origin from Brakebear contract (optional)
+  StringFilter clock_monotonic_origin = 62;
+  // Filter by clock_monotonic_resolution_ns - Ordered clock.monotonic_resolution_ns from Brakebear contract (optional)
+  UInt64Filter clock_monotonic_resolution_ns = 63;
+  // Filter by clock_wall_resolution_ns - Ordered clock.wall_resolution_ns from Brakebear contract (optional)
+  UInt64Filter clock_wall_resolution_ns = 64;
+  // Filter by clock_step_tolerance_ns - Ordered clock.step_tolerance_ns from Brakebear contract (optional)
+  StringFilter clock_step_tolerance_ns = 65;
+  // Filter by schedule_interval_ns - Ordered schedule.interval_ns from Brakebear contract (optional)
+  StringFilter schedule_interval_ns = 66;
+  // Filter by schedule_batch_interval_ns - Ordered schedule.batch_interval_ns from Brakebear contract (optional)
+  StringFilter schedule_batch_interval_ns = 67;
+  // Filter by schedule_reconcile_interval_ns - Ordered schedule.reconcile_interval_ns from Brakebear contract (optional)
+  UInt64Filter schedule_reconcile_interval_ns = 68;
+  // Filter by coverage_namespace_discovery - Ordered coverage.namespace_discovery from Brakebear contract (optional)
+  StringFilter coverage_namespace_discovery = 69;
+  // Filter by coverage_host_uplink_discovery - Ordered coverage.host_uplink_discovery from Brakebear contract (optional)
+  StringFilter coverage_host_uplink_discovery = 70;
+  // Filter by coverage_tc_configuration - Ordered coverage.tc_configuration from Brakebear contract (optional)
+  StringFilter coverage_tc_configuration = 71;
+  // Filter by coverage_change_monitor - Ordered coverage.change_monitor from Brakebear contract (optional)
+  StringFilter coverage_change_monitor = 72;
+  // Filter by coverage_excluded_sources - Ordered coverage.excluded_sources from Brakebear contract (optional)
+  UInt64Filter coverage_excluded_sources = 73;
+  // Filter by coverage_exclusion_reason - Ordered coverage.exclusion_reason from Brakebear contract (optional)
+  StringFilter coverage_exclusion_reason = 74;
+  // Filter by containers_count - Ordered containers.$count from Brakebear contract (optional)
+  UInt64Filter containers_count = 75;
+  // Filter by containers_id - Ordered containers.id from Brakebear contract (optional)
+  ArrayStringFilter containers_id = 76;
+  // Filter by containers_name - Ordered containers.name from Brakebear contract (optional)
+  ArrayStringFilter containers_name = 77;
+  // Filter by containers_started_unix_ns - Ordered containers.started_unix_ns from Brakebear contract (optional)
+  ArrayUInt64Filter containers_started_unix_ns = 78;
+  // Filter by containers_network_mode - Ordered containers.network_mode from Brakebear contract (optional)
+  ArrayStringFilter containers_network_mode = 79;
+  // Filter by containers_namespace_id - Ordered containers.namespace_id from Brakebear contract (optional)
+  ArrayStringFilter containers_namespace_id = 80;
+  // Filter by containers_namespace_id_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter containers_namespace_id_missing = 81;
+  // Filter by containers_image_requested_ref - Ordered containers.image.requested_ref from Brakebear contract (optional)
+  ArrayStringFilter containers_image_requested_ref = 82;
+  // Filter by containers_image_requested_ref_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter containers_image_requested_ref_missing = 83;
+  // Filter by containers_image_image_config_digest - Ordered containers.image.image_config_digest from Brakebear contract (optional)
+  ArrayStringFilter containers_image_image_config_digest = 84;
+  // Filter by containers_image_image_config_digest_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter containers_image_image_config_digest_missing = 85;
+  // Filter by containers_image_repo_digests_count - Ordered containers.image.repo_digests.$count from Brakebear contract (optional)
+  ArrayUInt64Filter containers_image_repo_digests_count = 86;
+  // Filter by containers_image_repo_digests_reference - Ordered containers.image.repo_digests.reference from Brakebear contract (optional)
+  ArrayStringFilter containers_image_repo_digests_reference = 87;
+  // Filter by containers_image_repo_digests_digest - Ordered containers.image.repo_digests.digest from Brakebear contract (optional)
+  ArrayStringFilter containers_image_repo_digests_digest = 88;
+  // Filter by containers_image_repo_digests_kind - Ordered containers.image.repo_digests.kind from Brakebear contract (optional)
+  ArrayStringFilter containers_image_repo_digests_kind = 89;
+  // Filter by containers_image_repo_digests_status - Ordered containers.image.repo_digests_status from Brakebear contract (optional)
+  ArrayStringFilter containers_image_repo_digests_status = 90;
+  // Filter by containers_image_architecture - Ordered containers.image.architecture from Brakebear contract (optional)
+  ArrayStringFilter containers_image_architecture = 91;
+  // Filter by containers_image_architecture_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter containers_image_architecture_missing = 92;
+  // Filter by containers_image_source_revision - Ordered containers.image.source_revision from Brakebear contract (optional)
+  ArrayStringFilter containers_image_source_revision = 93;
+  // Filter by containers_image_source_revision_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter containers_image_source_revision_missing = 94;
+  // Filter by services_count - Ordered services.$count from Brakebear contract (optional)
+  UInt64Filter services_count = 95;
+  // Filter by services_service_id - Ordered services.service_id from Brakebear contract (optional)
+  ArrayStringFilter services_service_id = 96;
+  // Filter by services_node_id - Ordered services.node_id from Brakebear contract (optional)
+  ArrayStringFilter services_node_id = 97;
+  // Filter by services_role - Ordered services.role from Brakebear contract (optional)
+  ArrayStringFilter services_role = 98;
+  // Filter by services_selection_kind - Ordered services.selection.kind from Brakebear contract (optional)
+  ArrayStringFilter services_selection_kind = 99;
+  // Filter by services_selection_reference - Ordered services.selection.reference from Brakebear contract (optional)
+  ArrayStringFilter services_selection_reference = 100;
+  // Filter by services_resolution - Ordered services.resolution from Brakebear contract (optional)
+  ArrayStringFilter services_resolution = 101;
+  // Filter by services_container_ids_count - Ordered services.container_ids.$count from Brakebear contract (optional)
+  ArrayUInt64Filter services_container_ids_count = 102;
+  // Filter by services_container_ids - Ordered services.container_ids.* from Brakebear contract (optional)
+  ArrayStringFilter services_container_ids = 103;
+  // Filter by services_namespace_ids_count - Ordered services.namespace_ids.$count from Brakebear contract (optional)
+  ArrayUInt64Filter services_namespace_ids_count = 104;
+  // Filter by services_namespace_ids - Ordered services.namespace_ids.* from Brakebear contract (optional)
+  ArrayStringFilter services_namespace_ids = 105;
+  // Filter by services_attribution - Ordered services.attribution from Brakebear contract (optional)
+  ArrayStringFilter services_attribution = 106;
+  // Filter by namespaces_count - Ordered namespaces.$count from Brakebear contract (optional)
+  UInt64Filter namespaces_count = 107;
+  // Filter by namespaces_id - Ordered namespaces.id from Brakebear contract (optional)
+  ArrayStringFilter namespaces_id = 108;
+  // Filter by namespaces_inode - Ordered namespaces.inode from Brakebear contract (optional)
+  ArrayUInt64Filter namespaces_inode = 109;
+  // Filter by namespaces_device - Ordered namespaces.device from Brakebear contract (optional)
+  ArrayUInt64Filter namespaces_device = 110;
+  // Filter by namespaces_is_host - Ordered namespaces.is_host from Brakebear contract (optional)
+  repeated bool namespaces_is_host = 111;
+  // Filter by namespaces_service_ids_count - Ordered namespaces.service_ids.$count from Brakebear contract (optional)
+  ArrayUInt64Filter namespaces_service_ids_count = 112;
+  // Filter by namespaces_service_ids - Ordered namespaces.service_ids.* from Brakebear contract (optional)
+  ArrayStringFilter namespaces_service_ids = 113;
+  // Filter by interfaces_count - Ordered interfaces.$count from Brakebear contract (optional)
+  UInt64Filter interfaces_count = 114;
+  // Filter by interfaces_id - Ordered interfaces.id from Brakebear contract (optional)
+  ArrayStringFilter interfaces_id = 115;
+  // Filter by interfaces_namespace_id - Ordered interfaces.namespace_id from Brakebear contract (optional)
+  ArrayStringFilter interfaces_namespace_id = 116;
+  // Filter by interfaces_ifindex - Ordered interfaces.ifindex from Brakebear contract (optional)
+  ArrayUInt64Filter interfaces_ifindex = 117;
+  // Filter by interfaces_name - Ordered interfaces.name from Brakebear contract (optional)
+  ArrayStringFilter interfaces_name = 118;
+  // Filter by interfaces_kind - Ordered interfaces.kind from Brakebear contract (optional)
+  ArrayStringFilter interfaces_kind = 119;
+  // Filter by interfaces_scope - Ordered interfaces.scope from Brakebear contract (optional)
+  ArrayStringFilter interfaces_scope = 120;
+  // Filter by interfaces_master_id - Ordered interfaces.master_id from Brakebear contract (optional)
+  ArrayStringFilter interfaces_master_id = 121;
+  // Filter by interfaces_master_id_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter interfaces_master_id_missing = 122;
+  // Filter by interfaces_peer_id - Ordered interfaces.peer_id from Brakebear contract (optional)
+  ArrayStringFilter interfaces_peer_id = 123;
+  // Filter by interfaces_peer_id_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter interfaces_peer_id_missing = 124;
+  // Filter by interfaces_redirect_from_id - Ordered interfaces.redirect_from_id from Brakebear contract (optional)
+  ArrayStringFilter interfaces_redirect_from_id = 125;
+  // Filter by interfaces_redirect_from_id_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter interfaces_redirect_from_id_missing = 126;
+  // Filter by interfaces_docker_network_ids_count - Ordered interfaces.docker_network_ids.$count from Brakebear contract (optional)
+  ArrayUInt64Filter interfaces_docker_network_ids_count = 127;
+  // Filter by interfaces_docker_network_ids - Ordered interfaces.docker_network_ids.* from Brakebear contract (optional)
+  ArrayStringFilter interfaces_docker_network_ids = 128;
+  // Filter by interfaces_discovery - Ordered interfaces.discovery from Brakebear contract (optional)
+  ArrayStringFilter interfaces_discovery = 129;
+  // Filter by sources_count - Ordered sources.$count from Brakebear contract (optional)
+  UInt64Filter sources_count = 130;
+  // Filter by sources_id - Ordered sources.id from Brakebear contract (optional)
+  ArrayStringFilter sources_id = 131;
+  // Filter by sources_generation - Ordered sources.generation from Brakebear contract (optional)
+  ArrayStringFilter sources_generation = 132;
+  // Filter by sources_interface_id - Ordered sources.interface_id from Brakebear contract (optional)
+  ArrayStringFilter sources_interface_id = 133;
+  // Filter by sources_kind - Ordered sources.kind from Brakebear contract (optional)
+  ArrayStringFilter sources_kind = 134;
+  // Filter by sources_tc_handle - Ordered sources.tc_handle from Brakebear contract (optional)
+  ArrayStringFilter sources_tc_handle = 135;
+  // Filter by sources_tc_handle_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter sources_tc_handle_missing = 136;
+  // Filter by sources_tc_parent - Ordered sources.tc_parent from Brakebear contract (optional)
+  ArrayStringFilter sources_tc_parent = 137;
+  // Filter by sources_tc_parent_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter sources_tc_parent_missing = 138;
+  // Filter by sources_tc_kind - Ordered sources.tc_kind from Brakebear contract (optional)
+  ArrayStringFilter sources_tc_kind = 139;
+  // Filter by sources_tc_kind_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter sources_tc_kind_missing = 140;
+  // Filter by sources_traffic_scope - Ordered sources.traffic_scope from Brakebear contract (optional)
+  ArrayStringFilter sources_traffic_scope = 141;
+  // Filter by sources_service_direction - Ordered sources.service_direction from Brakebear contract (optional)
+  ArrayStringFilter sources_service_direction = 142;
+  // Filter by sources_metrics_count - Ordered sources.metrics.$count from Brakebear contract (optional)
+  ArrayUInt64Filter sources_metrics_count = 143;
+  // Filter by sources_metrics_name - Ordered sources.metrics.name from Brakebear contract (optional)
+  ArrayStringFilter sources_metrics_name = 144;
+  // Filter by sources_metrics_kind - Ordered sources.metrics.kind from Brakebear contract (optional)
+  ArrayStringFilter sources_metrics_kind = 145;
+  // Filter by sources_metrics_unit - Ordered sources.metrics.unit from Brakebear contract (optional)
+  ArrayStringFilter sources_metrics_unit = 146;
+  // Filter by sources_metrics_width_bits - Ordered sources.metrics.width_bits from Brakebear contract (optional)
+  ArrayUInt64Filter sources_metrics_width_bits = 147;
+  // Filter by sources_metrics_width_bits_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter sources_metrics_width_bits_missing = 148;
+  // Filter by sources_metrics_availability - Ordered sources.metrics.availability from Brakebear contract (optional)
+  ArrayStringFilter sources_metrics_availability = 149;
+  // Filter by sources_config_status - Ordered sources.config.status from Brakebear contract (optional)
+  ArrayStringFilter sources_config_status = 150;
+  // Filter by sources_config_observed_at_unix_ns - Ordered sources.config.observed_at.unix_ns from Brakebear contract (optional)
+  ArrayUInt64Filter sources_config_observed_at_unix_ns = 151;
+  // Filter by sources_config_observed_at_mono_ns - Ordered sources.config.observed_at.mono_ns from Brakebear contract (optional)
+  ArrayUInt64Filter sources_config_observed_at_mono_ns = 152;
+  // Filter by sources_config_observed_at_pair_span_ns - Ordered sources.config.observed_at.pair_span_ns from Brakebear contract (optional)
+  ArrayUInt64Filter sources_config_observed_at_pair_span_ns = 153;
+  // Filter by sources_config_parameters_count - Ordered sources.config.parameters.$count from Brakebear contract (optional)
+  ArrayUInt64Filter sources_config_parameters_count = 154;
+  // Filter by sources_config_parameters_name - Ordered sources.config.parameters.name from Brakebear contract (optional)
+  ArrayStringFilter sources_config_parameters_name = 155;
+  // Filter by sources_config_parameters_value - Ordered sources.config.parameters.value from Brakebear contract (optional)
+  ArrayUInt64Filter sources_config_parameters_value = 156;
+  // Filter by sources_config_parameters_source - Ordered sources.config.parameters.source from Brakebear contract (optional)
+  ArrayStringFilter sources_config_parameters_source = 157;
+  // Filter by sources_config_detail_gap - Ordered sources.config.detail_gap from Brakebear contract (optional)
+  ArrayStringFilter sources_config_detail_gap = 158;
+  // Filter by sources_continuity_reason - Ordered sources.continuity_reason from Brakebear contract (optional)
+  ArrayStringFilter sources_continuity_reason = 159;
+  // Filter by classifiers_count - Ordered classifiers.$count from Brakebear contract (optional)
+  UInt64Filter classifiers_count = 160;
+  // Filter by classifiers_interface_id - Ordered classifiers.interface_id from Brakebear contract (optional)
+  ArrayStringFilter classifiers_interface_id = 161;
+  // Filter by classifiers_direction - Ordered classifiers.direction from Brakebear contract (optional)
+  ArrayStringFilter classifiers_direction = 162;
+  // Filter by classifiers_observed_at_unix_ns - Ordered classifiers.observed_at.unix_ns from Brakebear contract (optional)
+  ArrayUInt64Filter classifiers_observed_at_unix_ns = 163;
+  // Filter by classifiers_observed_at_mono_ns - Ordered classifiers.observed_at.mono_ns from Brakebear contract (optional)
+  ArrayUInt64Filter classifiers_observed_at_mono_ns = 164;
+  // Filter by classifiers_observed_at_pair_span_ns - Ordered classifiers.observed_at.pair_span_ns from Brakebear contract (optional)
+  ArrayUInt64Filter classifiers_observed_at_pair_span_ns = 165;
+  // Filter by classifiers_status - Ordered classifiers.status from Brakebear contract (optional)
+  ArrayStringFilter classifiers_status = 166;
+  // Filter by classifiers_default_class_source_id - Ordered classifiers.default_class_source_id from Brakebear contract (optional)
+  ArrayStringFilter classifiers_default_class_source_id = 167;
+  // Filter by classifiers_default_class_source_id_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter classifiers_default_class_source_id_missing = 168;
+  // Filter by classifiers_rules_count - Ordered classifiers.rules.$count from Brakebear contract (optional)
+  ArrayUInt64Filter classifiers_rules_count = 169;
+  // Filter by classifiers_rules_priority - Ordered classifiers.rules.priority from Brakebear contract (optional)
+  ArrayUInt64Filter classifiers_rules_priority = 170;
+  // Filter by classifiers_rules_protocol - Ordered classifiers.rules.protocol from Brakebear contract (optional)
+  ArrayStringFilter classifiers_rules_protocol = 171;
+  // Filter by classifiers_rules_selector_kind - Ordered classifiers.rules.selector.kind from Brakebear contract (optional)
+  ArrayStringFilter classifiers_rules_selector_kind = 172;
+  // Filter by classifiers_rules_selector_address_field - Ordered classifiers.rules.selector.address_field from Brakebear contract (optional)
+  ArrayStringFilter classifiers_rules_selector_address_field = 173;
+  // Filter by classifiers_rules_selector_cidr - Ordered classifiers.rules.selector.cidr from Brakebear contract (optional)
+  ArrayStringFilter classifiers_rules_selector_cidr = 174;
+  // Filter by classifiers_rules_action_kind - Ordered classifiers.rules.action.kind from Brakebear contract (optional)
+  ArrayStringFilter classifiers_rules_action_kind = 175;
+  // Filter by classifiers_rules_action_source_id - Ordered classifiers.rules.action.source_id from Brakebear contract (optional)
+  ArrayStringFilter classifiers_rules_action_source_id = 176;
+  // Filter by classifiers_rules_action_interface_id - Ordered classifiers.rules.action.interface_id from Brakebear contract (optional)
+  ArrayStringFilter classifiers_rules_action_interface_id = 177;
+  // Filter by service_version - Ordered resource_service_version from Brakebear contract (optional)
+  StringFilter service_version = 178;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 179;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 180;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 181;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 182;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 183;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 184;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 185;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 186;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 187;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 188;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 189;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 190;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 191;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 192;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 193;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 194;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 195;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 196;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 197;
+
+  // The maximum number of otel_infra_network_context to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListOtelInfraNetworkContext` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+}
+
+// Response for listing otel_infra_network_context records
+message ListOtelInfraNetworkContextResponse {
+  // The list of otel_infra_network_context.
+  repeated OtelInfraNetworkContext otel_infra_network_context = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_infra_network_context record by primary key
+message GetOtelInfraNetworkContextRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_infra_network_context record
+message GetOtelInfraNetworkContextResponse {
+  OtelInfraNetworkContext item = 1;
+}
+
+// Query otel_infra_network_context data
+service OtelInfraNetworkContextService {
+  // List records | Brakebear network_context event, identified by process_id and event_seq. Nested counts preserve ordered lists. Join contexts by process_id and context_id
+  rpc List(ListOtelInfraNetworkContextRequest) returns (ListOtelInfraNetworkContextResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelInfraNetworkContextRequest) returns (GetOtelInfraNetworkContextResponse);
+}

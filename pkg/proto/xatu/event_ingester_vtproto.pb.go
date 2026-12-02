@@ -14,6 +14,7 @@ import (
 	mevrelay "github.com/ethpandaops/xatu/pkg/proto/mevrelay"
 	noderecord "github.com/ethpandaops/xatu/pkg/proto/noderecord"
 	cl "github.com/ethpandaops/xatu/pkg/proto/telemetry/cl"
+	infra "github.com/ethpandaops/xatu/pkg/proto/telemetry/infra"
 	metrics "github.com/ethpandaops/xatu/pkg/proto/telemetry/metrics"
 	pq "github.com/ethpandaops/xatu/pkg/proto/telemetry/pq"
 	protohelpers "github.com/planetscale/vtprotobuf/protohelpers"
@@ -24494,6 +24495,48 @@ func (m *DecoratedEvent_OtelMetricsHistogram) MarshalToSizedBufferVT(dAtA []byte
 	}
 	return len(dAtA) - i, nil
 }
+func (m *DecoratedEvent_OtelInfraNetworkContext) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *DecoratedEvent_OtelInfraNetworkContext) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.OtelInfraNetworkContext != nil {
+		size, err := m.OtelInfraNetworkContext.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x13
+		i--
+		dAtA[i] = 0x82
+	}
+	return len(dAtA) - i, nil
+}
+func (m *DecoratedEvent_OtelInfraNetworkSamples) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *DecoratedEvent_OtelInfraNetworkSamples) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.OtelInfraNetworkSamples != nil {
+		size, err := m.OtelInfraNetworkSamples.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x13
+		i--
+		dAtA[i] = 0x8a
+	}
+	return len(dAtA) - i, nil
+}
 
 var vtprotoPool_CreateEventsRequest = sync.Pool{
 	New: func() interface{} {
@@ -30704,6 +30747,12 @@ func (m *DecoratedEvent) ResetVT() {
 		}
 		if oneof, ok := m.Data.(*DecoratedEvent_OtelMetricsHistogram); ok {
 			oneof.OtelMetricsHistogram.ReturnToVTPool()
+		}
+		if oneof, ok := m.Data.(*DecoratedEvent_OtelInfraNetworkContext); ok {
+			oneof.OtelInfraNetworkContext.ReturnToVTPool()
+		}
+		if oneof, ok := m.Data.(*DecoratedEvent_OtelInfraNetworkSamples); ok {
+			oneof.OtelInfraNetworkSamples.ReturnToVTPool()
 		}
 		m.Reset()
 	}
@@ -41427,6 +41476,30 @@ func (m *DecoratedEvent_OtelMetricsHistogram) SizeVT() (n int) {
 		} else {
 			l = proto.Size(m.OtelMetricsHistogram)
 		}
+		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	return n
+}
+func (m *DecoratedEvent_OtelInfraNetworkContext) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.OtelInfraNetworkContext != nil {
+		l = m.OtelInfraNetworkContext.SizeVT()
+		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	return n
+}
+func (m *DecoratedEvent_OtelInfraNetworkSamples) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.OtelInfraNetworkSamples != nil {
+		l = m.OtelInfraNetworkSamples.SizeVT()
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	return n
@@ -99637,6 +99710,88 @@ func (m *DecoratedEvent) UnmarshalVT(dAtA []byte) error {
 					}
 				}
 				m.Data = &DecoratedEvent_OtelMetricsHistogram{OtelMetricsHistogram: v}
+			}
+			iNdEx = postIndex
+		case 304:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field OtelInfraNetworkContext", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if oneof, ok := m.Data.(*DecoratedEvent_OtelInfraNetworkContext); ok {
+				if err := oneof.OtelInfraNetworkContext.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := infra.NetworkContextFromVTPool()
+				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+					return err
+				}
+				m.Data = &DecoratedEvent_OtelInfraNetworkContext{OtelInfraNetworkContext: v}
+			}
+			iNdEx = postIndex
+		case 305:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field OtelInfraNetworkSamples", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if oneof, ok := m.Data.(*DecoratedEvent_OtelInfraNetworkSamples); ok {
+				if err := oneof.OtelInfraNetworkSamples.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := infra.NetworkSamplesFromVTPool()
+				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+					return err
+				}
+				m.Data = &DecoratedEvent_OtelInfraNetworkSamples{OtelInfraNetworkSamples: v}
 			}
 			iNdEx = postIndex
 		default:

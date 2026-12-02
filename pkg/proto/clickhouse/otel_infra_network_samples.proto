@@ -1,0 +1,310 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Brakebear network_samples event, identified by process_id and event_seq. Nested counts preserve ordered lists. Join contexts by process_id and context_id
+message OtelInfraNetworkSamples {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id)
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID. Every clock point and local reference of the event belongs to this process
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context ID within process_id (eth.telemetry.context_id), the otel_cl_object_* tables reference this row on (process_id, context_id)
+  string context_id = 17;
+  // production for live traffic, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // Ordered contract_version from Brakebear contract
+  string contract_version = 20;
+  // Ordered window_seq from Brakebear contract
+  uint64 window_seq = 21;
+  // Ordered window_start_mono_ns from Brakebear contract
+  uint64 window_start_mono_ns = 22;
+  // Ordered window_end_mono_ns from Brakebear contract
+  uint64 window_end_mono_ns = 23;
+  // Ordered start_anchor.unix_ns from Brakebear contract
+  uint64 start_anchor_unix_ns = 24;
+  // Ordered start_anchor.mono_ns from Brakebear contract
+  uint64 start_anchor_mono_ns = 25;
+  // Ordered start_anchor.pair_span_ns from Brakebear contract
+  uint64 start_anchor_pair_span_ns = 26;
+  // Ordered anchor.unix_ns from Brakebear contract
+  uint64 anchor_unix_ns = 27;
+  // Ordered anchor.mono_ns from Brakebear contract
+  uint64 anchor_mono_ns = 28;
+  // Ordered anchor.pair_span_ns from Brakebear contract
+  uint64 anchor_pair_span_ns = 29;
+  // Ordered clock_continuity from Brakebear contract
+  string clock_continuity = 30;
+  // Ordered fragment_index from Brakebear contract
+  uint64 fragment_index = 31;
+  // Ordered fragment_count from Brakebear contract
+  uint64 fragment_count = 32;
+  // Ordered source_results.$count from Brakebear contract
+  uint64 source_results_count = 33;
+  // Ordered source_results.source_id from Brakebear contract
+  repeated string source_results_source_id = 34;
+  // Ordered source_results.status from Brakebear contract
+  repeated string source_results_status = 35;
+  // Ordered source_results.expected_polls from Brakebear contract
+  repeated uint64 source_results_expected_polls = 36;
+  // Ordered source_results.attempted_polls from Brakebear contract
+  repeated uint64 source_results_attempted_polls = 37;
+  // Ordered source_results.missed_polls from Brakebear contract
+  repeated uint64 source_results_missed_polls = 38;
+  // Ordered source_results.reason from Brakebear contract
+  repeated string source_results_reason = 39;
+  // Ordered observations.$count from Brakebear contract
+  uint64 observations_count = 40;
+  // Ordered observations.source_id from Brakebear contract
+  repeated string observations_source_id = 41;
+  // Ordered observations.poll_seq from Brakebear contract
+  repeated uint64 observations_poll_seq = 42;
+  // Ordered observations.read_start_mono_ns from Brakebear contract
+  repeated uint64 observations_read_start_mono_ns = 43;
+  // Ordered observations.read_end_mono_ns from Brakebear contract
+  repeated uint64 observations_read_end_mono_ns = 44;
+  // Ordered observations.status from Brakebear contract
+  repeated string observations_status = 45;
+  // Ordered observations.values.$count from Brakebear contract
+  repeated uint64 observations_values_count = 46;
+  // Ordered observations.values.* from Brakebear contract
+  repeated uint64 observations_values = 47;
+  // Empty when observed, otherwise explicit missing reason
+  repeated string observations_values_missing = 48;
+  // Ordered resource_host_id from Brakebear contract
+  string host_id = 49;
+  // Ordered resource_service_version from Brakebear contract
+  string service_version = 50;
+  // Name of the sentry that received the event
+  string meta_client_name = 51;
+  // Version of the sentry that received the event
+  string meta_client_version = 52;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 53;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 54;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 55;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 56;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 57;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 58;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 59;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 60;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 61;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 62;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 63;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 64;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 65;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 66;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 67;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 68;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 69;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 70;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Element-aligned NULL bitmap for observations_values: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool observations_values_nulls = 100037;
+}
+
+// Request for listing otel_infra_network_samples records
+message ListOtelInfraNetworkSamplesRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id) (ORDER BY column 3 - optional)
+  StringFilter node_id = 3;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 4 - optional)
+  StringFilter service_name = 4;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID. Every clock point and local reference of the event belongs to this process (ORDER BY column 5 - optional)
+  StringFilter process_id = 5;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
+  UInt64Filter event_seq = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context ID within process_id (eth.telemetry.context_id), the otel_cl_object_* tables reference this row on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live traffic, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 10;
+  // Filter by contract_version - Ordered contract_version from Brakebear contract (optional)
+  StringFilter contract_version = 11;
+  // Filter by window_seq - Ordered window_seq from Brakebear contract (optional)
+  UInt64Filter window_seq = 12;
+  // Filter by window_start_mono_ns - Ordered window_start_mono_ns from Brakebear contract (optional)
+  UInt64Filter window_start_mono_ns = 13;
+  // Filter by window_end_mono_ns - Ordered window_end_mono_ns from Brakebear contract (optional)
+  UInt64Filter window_end_mono_ns = 14;
+  // Filter by start_anchor_unix_ns - Ordered start_anchor.unix_ns from Brakebear contract (optional)
+  UInt64Filter start_anchor_unix_ns = 15;
+  // Filter by start_anchor_mono_ns - Ordered start_anchor.mono_ns from Brakebear contract (optional)
+  UInt64Filter start_anchor_mono_ns = 16;
+  // Filter by start_anchor_pair_span_ns - Ordered start_anchor.pair_span_ns from Brakebear contract (optional)
+  UInt64Filter start_anchor_pair_span_ns = 17;
+  // Filter by anchor_unix_ns - Ordered anchor.unix_ns from Brakebear contract (optional)
+  UInt64Filter anchor_unix_ns = 18;
+  // Filter by anchor_mono_ns - Ordered anchor.mono_ns from Brakebear contract (optional)
+  UInt64Filter anchor_mono_ns = 19;
+  // Filter by anchor_pair_span_ns - Ordered anchor.pair_span_ns from Brakebear contract (optional)
+  UInt64Filter anchor_pair_span_ns = 20;
+  // Filter by clock_continuity - Ordered clock_continuity from Brakebear contract (optional)
+  StringFilter clock_continuity = 21;
+  // Filter by fragment_index - Ordered fragment_index from Brakebear contract (optional)
+  UInt64Filter fragment_index = 22;
+  // Filter by fragment_count - Ordered fragment_count from Brakebear contract (optional)
+  UInt64Filter fragment_count = 23;
+  // Filter by source_results_count - Ordered source_results.$count from Brakebear contract (optional)
+  UInt64Filter source_results_count = 24;
+  // Filter by source_results_source_id - Ordered source_results.source_id from Brakebear contract (optional)
+  ArrayStringFilter source_results_source_id = 25;
+  // Filter by source_results_status - Ordered source_results.status from Brakebear contract (optional)
+  ArrayStringFilter source_results_status = 26;
+  // Filter by source_results_expected_polls - Ordered source_results.expected_polls from Brakebear contract (optional)
+  ArrayUInt64Filter source_results_expected_polls = 27;
+  // Filter by source_results_attempted_polls - Ordered source_results.attempted_polls from Brakebear contract (optional)
+  ArrayUInt64Filter source_results_attempted_polls = 28;
+  // Filter by source_results_missed_polls - Ordered source_results.missed_polls from Brakebear contract (optional)
+  ArrayUInt64Filter source_results_missed_polls = 29;
+  // Filter by source_results_reason - Ordered source_results.reason from Brakebear contract (optional)
+  ArrayStringFilter source_results_reason = 30;
+  // Filter by observations_count - Ordered observations.$count from Brakebear contract (optional)
+  UInt64Filter observations_count = 31;
+  // Filter by observations_source_id - Ordered observations.source_id from Brakebear contract (optional)
+  ArrayStringFilter observations_source_id = 32;
+  // Filter by observations_poll_seq - Ordered observations.poll_seq from Brakebear contract (optional)
+  ArrayUInt64Filter observations_poll_seq = 33;
+  // Filter by observations_read_start_mono_ns - Ordered observations.read_start_mono_ns from Brakebear contract (optional)
+  ArrayUInt64Filter observations_read_start_mono_ns = 34;
+  // Filter by observations_read_end_mono_ns - Ordered observations.read_end_mono_ns from Brakebear contract (optional)
+  ArrayUInt64Filter observations_read_end_mono_ns = 35;
+  // Filter by observations_status - Ordered observations.status from Brakebear contract (optional)
+  ArrayStringFilter observations_status = 36;
+  // Filter by observations_values_count - Ordered observations.values.$count from Brakebear contract (optional)
+  ArrayUInt64Filter observations_values_count = 37;
+  // Filter by observations_values - Ordered observations.values.* from Brakebear contract (optional)
+  ArrayUInt64Filter observations_values = 38;
+  // Filter by observations_values_missing - Empty when observed, otherwise explicit missing reason (optional)
+  ArrayStringFilter observations_values_missing = 39;
+  // Filter by host_id - Ordered resource_host_id from Brakebear contract (optional)
+  StringFilter host_id = 40;
+  // Filter by service_version - Ordered resource_service_version from Brakebear contract (optional)
+  StringFilter service_version = 41;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 42;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 43;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 44;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 45;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 46;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 47;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 48;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 49;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 50;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 51;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 52;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 53;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 54;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 55;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 56;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 57;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 58;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 59;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 60;
+
+  // The maximum number of otel_infra_network_samples to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListOtelInfraNetworkSamples` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+}
+
+// Response for listing otel_infra_network_samples records
+message ListOtelInfraNetworkSamplesResponse {
+  // The list of otel_infra_network_samples.
+  repeated OtelInfraNetworkSamples otel_infra_network_samples = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_infra_network_samples record by primary key
+message GetOtelInfraNetworkSamplesRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_infra_network_samples record
+message GetOtelInfraNetworkSamplesResponse {
+  OtelInfraNetworkSamples item = 1;
+}
+
+// Query otel_infra_network_samples data
+service OtelInfraNetworkSamplesService {
+  // List records | Brakebear network_samples event, identified by process_id and event_seq. Nested counts preserve ordered lists. Join contexts by process_id and context_id
+  rpc List(ListOtelInfraNetworkSamplesRequest) returns (ListOtelInfraNetworkSamplesResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelInfraNetworkSamplesRequest) returns (GetOtelInfraNetworkSamplesResponse);
+}

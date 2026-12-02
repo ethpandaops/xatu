@@ -85,7 +85,7 @@ func (p *Peer) handleTransaction(ctx context.Context, eventTime time.Time, event
 
 	now := time.Now()
 	if meta != nil {
-		now = now.Add(time.Duration(meta.ClockDrift) * time.Millisecond)
+		now = now.Add(time.Duration(meta.GetClockDriftMs().GetValue()) * time.Millisecond)
 	}
 
 	tx := event.raw

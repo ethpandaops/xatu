@@ -69,7 +69,7 @@ var _ CeilingBeaconNode = (*ethereum.BeaconNode)(nil)
 type BackfillingBlock struct {
 	log         observability.ContextualLogger
 	cannonType  xatu.CannonType
-	coordinator coordinator.Client
+	coordinator coordinator.Coordinator
 	wallclock   *ethwallclock.EthereumBeaconChain
 	networkID   string
 	networkName string
@@ -82,7 +82,7 @@ type BackfillingBlock struct {
 func NewBackfillingBlock(
 	log observability.ContextualLogger, networkName, networkID string,
 	cannonType xatu.CannonType,
-	coordinatorClient *coordinator.Client,
+	coordinatorClient coordinator.Coordinator,
 	wallclock *ethwallclock.EthereumBeaconChain,
 	metrics *BackfillingBlockMetrics,
 	beacon CeilingBeaconNode,
@@ -95,7 +95,7 @@ func NewBackfillingBlock(
 		networkName: networkName,
 		networkID:   networkID,
 		cannonType:  cannonType,
-		coordinator: *coordinatorClient,
+		coordinator: coordinatorClient,
 		wallclock:   wallclock,
 		beaconNode:  beacon,
 		metrics:     metrics,

@@ -934,6 +934,40 @@ func BuildListExecutionEngineGetBlobsQuery(req *ListExecutionEngineGetBlobsReque
 		}
 	}
 
+	// Add filter for column: meta_client_clock_drift
+	if req.MetaClientClockDrift != nil {
+		switch filter := req.MetaClientClockDrift.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_client_clock_drift", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_client_clock_drift", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_client_clock_drift", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_client_clock_drift", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_client_clock_drift", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_client_clock_drift", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_client_clock_drift", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_client_clock_drift")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_client_clock_drift")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -959,7 +993,7 @@ func BuildListExecutionEngineGetBlobsQuery(req *ListExecutionEngineGetBlobsReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "requested_date_time", "duration_ms", "source", "requested_count", "versioned_hashes", "returned_count", "returned_blob_indexes", "status", "error_message", "method_version", "meta_execution_implementation", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+		validFields := []string{"updated_date_time", "event_date_time", "requested_date_time", "duration_ms", "source", "requested_count", "versioned_hashes", "returned_count", "returned_blob_indexes", "status", "error_message", "method_version", "meta_execution_implementation", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -971,7 +1005,7 @@ func BuildListExecutionEngineGetBlobsQuery(req *ListExecutionEngineGetBlobsReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Micro(`requested_date_time`) AS `requested_date_time`", "duration_ms", "source", "requested_count", "versioned_hashes", "returned_count", "arrayMap(x -> toUInt32(x), `returned_blob_indexes`) AS `returned_blob_indexes`", "status", "error_message", "method_version", "meta_execution_implementation", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Micro(`requested_date_time`) AS `requested_date_time`", "duration_ms", "source", "requested_count", "versioned_hashes", "returned_count", "arrayMap(x -> toUInt32(x), `returned_blob_indexes`) AS `returned_blob_indexes`", "status", "error_message", "method_version", "meta_execution_implementation", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift"}
 
 	return BuildParameterizedQuery("execution_engine_get_blobs", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -991,7 +1025,7 @@ func BuildGetExecutionEngineGetBlobsQuery(req *GetExecutionEngineGetBlobsRequest
 	orderByClause := " ORDER BY meta_network_name, event_date_time, meta_client_name"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Micro(`requested_date_time`) AS `requested_date_time`", "duration_ms", "source", "requested_count", "versioned_hashes", "returned_count", "arrayMap(x -> toUInt32(x), `returned_blob_indexes`) AS `returned_blob_indexes`", "status", "error_message", "method_version", "meta_execution_implementation", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Micro(`requested_date_time`) AS `requested_date_time`", "duration_ms", "source", "requested_count", "versioned_hashes", "returned_count", "arrayMap(x -> toUInt32(x), `returned_blob_indexes`) AS `returned_blob_indexes`", "status", "error_message", "method_version", "meta_execution_implementation", "meta_execution_version", "meta_execution_version_major", "meta_execution_version_minor", "meta_execution_version_patch", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift"}
 
 	// Return single record
 	return BuildParameterizedQuery("execution_engine_get_blobs", columns, qb, orderByClause, 1, 0, options...)

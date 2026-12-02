@@ -1176,6 +1176,40 @@ func BuildListExecutionBlockMetricsQuery(req *ListExecutionBlockMetricsRequest, 
 		}
 	}
 
+	// Add filter for column: meta_client_clock_drift
+	if req.MetaClientClockDrift != nil {
+		switch filter := req.MetaClientClockDrift.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_client_clock_drift", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_client_clock_drift", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_client_clock_drift", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_client_clock_drift", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_client_clock_drift", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_client_clock_drift", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_client_clock_drift", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_client_clock_drift")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_client_clock_drift")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1201,7 +1235,7 @@ func BuildListExecutionBlockMetricsQuery(req *ListExecutionBlockMetricsRequest, 
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "source", "block_number", "block_hash", "gas_used", "tx_count", "execution_ms", "state_read_ms", "state_hash_ms", "commit_ms", "total_ms", "mgas_per_sec", "state_reads_accounts", "state_reads_storage_slots", "state_reads_code", "state_reads_code_bytes", "state_writes_accounts", "state_writes_accounts_deleted", "state_writes_storage_slots", "state_writes_storage_slots_deleted", "state_writes_code", "state_writes_code_bytes", "account_cache_hits", "account_cache_misses", "account_cache_hit_rate", "storage_cache_hits", "storage_cache_misses", "storage_cache_hit_rate", "code_cache_hits", "code_cache_misses", "code_cache_hit_rate", "code_cache_hit_bytes", "code_cache_miss_bytes", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+		validFields := []string{"updated_date_time", "event_date_time", "source", "block_number", "block_hash", "gas_used", "tx_count", "execution_ms", "state_read_ms", "state_hash_ms", "commit_ms", "total_ms", "mgas_per_sec", "state_reads_accounts", "state_reads_storage_slots", "state_reads_code", "state_reads_code_bytes", "state_writes_accounts", "state_writes_accounts_deleted", "state_writes_storage_slots", "state_writes_storage_slots_deleted", "state_writes_code", "state_writes_code_bytes", "account_cache_hits", "account_cache_misses", "account_cache_hit_rate", "storage_cache_hits", "storage_cache_misses", "storage_cache_hit_rate", "code_cache_hits", "code_cache_misses", "code_cache_hit_rate", "code_cache_hit_bytes", "code_cache_miss_bytes", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1213,7 +1247,7 @@ func BuildListExecutionBlockMetricsQuery(req *ListExecutionBlockMetricsRequest, 
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "source", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "gas_used", "tx_count", "execution_ms", "state_read_ms", "state_hash_ms", "commit_ms", "total_ms", "mgas_per_sec", "state_reads_accounts", "state_reads_storage_slots", "state_reads_code", "state_reads_code_bytes", "state_writes_accounts", "state_writes_accounts_deleted", "state_writes_storage_slots", "state_writes_storage_slots_deleted", "state_writes_code", "state_writes_code_bytes", "account_cache_hits", "account_cache_misses", "account_cache_hit_rate", "storage_cache_hits", "storage_cache_misses", "storage_cache_hit_rate", "code_cache_hits", "code_cache_misses", "code_cache_hit_rate", "code_cache_hit_bytes", "code_cache_miss_bytes", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "source", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "gas_used", "tx_count", "execution_ms", "state_read_ms", "state_hash_ms", "commit_ms", "total_ms", "mgas_per_sec", "state_reads_accounts", "state_reads_storage_slots", "state_reads_code", "state_reads_code_bytes", "state_writes_accounts", "state_writes_accounts_deleted", "state_writes_storage_slots", "state_writes_storage_slots_deleted", "state_writes_code", "state_writes_code_bytes", "account_cache_hits", "account_cache_misses", "account_cache_hit_rate", "storage_cache_hits", "storage_cache_misses", "storage_cache_hit_rate", "code_cache_hits", "code_cache_misses", "code_cache_hit_rate", "code_cache_hit_bytes", "code_cache_miss_bytes", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift"}
 
 	return BuildParameterizedQuery("execution_block_metrics", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1233,7 +1267,7 @@ func BuildGetExecutionBlockMetricsQuery(req *GetExecutionBlockMetricsRequest, op
 	orderByClause := " ORDER BY meta_network_name, block_number, meta_client_name, event_date_time"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "source", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "gas_used", "tx_count", "execution_ms", "state_read_ms", "state_hash_ms", "commit_ms", "total_ms", "mgas_per_sec", "state_reads_accounts", "state_reads_storage_slots", "state_reads_code", "state_reads_code_bytes", "state_writes_accounts", "state_writes_accounts_deleted", "state_writes_storage_slots", "state_writes_storage_slots_deleted", "state_writes_code", "state_writes_code_bytes", "account_cache_hits", "account_cache_misses", "account_cache_hit_rate", "storage_cache_hits", "storage_cache_misses", "storage_cache_hit_rate", "code_cache_hits", "code_cache_misses", "code_cache_hit_rate", "code_cache_hit_bytes", "code_cache_miss_bytes", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "source", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "gas_used", "tx_count", "execution_ms", "state_read_ms", "state_hash_ms", "commit_ms", "total_ms", "mgas_per_sec", "state_reads_accounts", "state_reads_storage_slots", "state_reads_code", "state_reads_code_bytes", "state_writes_accounts", "state_writes_accounts_deleted", "state_writes_storage_slots", "state_writes_storage_slots_deleted", "state_writes_code", "state_writes_code_bytes", "account_cache_hits", "account_cache_misses", "account_cache_hit_rate", "storage_cache_hits", "storage_cache_misses", "storage_cache_hit_rate", "code_cache_hits", "code_cache_misses", "code_cache_hit_rate", "code_cache_hit_bytes", "code_cache_miss_bytes", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_client_clock_drift"}
 
 	// Return single record
 	return BuildParameterizedQuery("execution_block_metrics", columns, qb, orderByClause, 1, 0, options...)

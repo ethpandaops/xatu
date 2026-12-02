@@ -49,6 +49,11 @@ type Config struct {
 	Restart   time.Duration   `yaml:"restart" default:"2m"`
 	Execution ExecutionConfig `yaml:"execution"`
 	Consensus ConsensusConfig `yaml:"consensus"`
+	// NetworkIds keeps execution statuses from these networks only. When set,
+	// execution statuses are also sent to the outputs.
+	NetworkIds   []uint64 `yaml:"networkIds"`
+	ForkIDHashes []string `yaml:"forkIdHashes"`
+	ForkDigests  []string `yaml:"forkDigests"`
 }
 
 func (c *Config) Validate() error {

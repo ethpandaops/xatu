@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Contains transactions from mempool dumpster dataset. Following the parquet schema with some additions
 
+// Contains transactions from mempool dumpster dataset. Following the parquet schema with some additions
 message MempoolDumpsterTransaction {
   // When this row was last updated, this is outside the source data and used for deduplication
   uint32 updated_date_time = 11;
@@ -95,14 +95,14 @@ message ListMempoolDumpsterTransactionRequest {
   // The maximum number of mempool_dumpster_transaction to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 19;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListMempoolDumpsterTransaction` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 20;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 21;
+  string order_by = 300003;
 }
 
 // Response for listing mempool_dumpster_transaction records
@@ -127,7 +127,7 @@ message GetMempoolDumpsterTransactionResponse {
 
 // Query mempool_dumpster_transaction data
 service MempoolDumpsterTransactionService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Contains transactions from mempool dumpster dataset. Following the parquet schema with some additions
   rpc List(ListMempoolDumpsterTransactionRequest) returns (ListMempoolDumpsterTransactionResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetMempoolDumpsterTransactionRequest) returns (GetMempoolDumpsterTransactionResponse);

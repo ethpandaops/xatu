@@ -40,6 +40,7 @@ type libp2pGossipsubMessagePayloadBatch struct {
 	MetaClientGeoAutonomousSystemNumber       *proto.ColNullable[uint32]
 	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
 	MetaNetworkName                           proto.ColStr
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	rows                                      int
 }
 
@@ -51,6 +52,7 @@ func newlibp2pGossipsubMessagePayloadBatch() *libp2pGossipsubMessagePayloadBatch
 		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -74,6 +76,7 @@ func (b *libp2pGossipsubMessagePayloadBatch) appendMetadata(event *xatu.Decorate
 		b.MetaClientGeoAutonomousSystemNumber.Append(proto.Nullable[uint32]{})
 		b.MetaClientGeoAutonomousSystemOrganization.Append(proto.Nullable[string]{})
 		b.MetaNetworkName.Append("")
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -91,6 +94,7 @@ func (b *libp2pGossipsubMessagePayloadBatch) appendMetadata(event *xatu.Decorate
 	b.MetaClientGeoAutonomousSystemNumber.Append(proto.NewNullable[uint32](event.GetMeta().GetServer().GetClient().GetGeo().GetAutonomousSystemNumber()))
 	b.MetaClientGeoAutonomousSystemOrganization.Append(proto.NewNullable[string](event.GetMeta().GetServer().GetClient().GetGeo().GetAutonomousSystemOrganization()))
 	b.MetaNetworkName.Append(event.GetMeta().GetClient().GetEthereum().GetNetwork().GetName())
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *libp2pGossipsubMessagePayloadBatch) Input() proto.Input {
@@ -122,6 +126,7 @@ func (b *libp2pGossipsubMessagePayloadBatch) Input() proto.Input {
 		{Name: "meta_client_geo_autonomous_system_number", Data: b.MetaClientGeoAutonomousSystemNumber},
 		{Name: "meta_client_geo_autonomous_system_organization", Data: b.MetaClientGeoAutonomousSystemOrganization},
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
 
@@ -153,6 +158,7 @@ func (b *libp2pGossipsubMessagePayloadBatch) Reset() {
 	b.MetaClientGeoAutonomousSystemNumber.Reset()
 	b.MetaClientGeoAutonomousSystemOrganization.Reset()
 	b.MetaNetworkName.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
 
@@ -161,7 +167,7 @@ func (b *libp2pGossipsubMessagePayloadBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 27)
+		row := make(map[string]any, 28)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["wallclock_slot"] = b.WallclockSlot.Row(i)
@@ -209,6 +215,11 @@ func (b *libp2pGossipsubMessagePayloadBatch) Snapshot() []map[string]any {
 			row["meta_client_geo_autonomous_system_organization"] = nil
 		}
 		row["meta_network_name"] = b.MetaNetworkName.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		out[i] = row
 	}
 

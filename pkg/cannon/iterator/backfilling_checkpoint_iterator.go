@@ -121,7 +121,7 @@ func (r *BackFillingCheckpointNextResponse) LastEpoch() phase0.Epoch {
 func NewBackfillingCheckpoint(
 	log observability.ContextualLogger, networkName, networkID string,
 	cannonType xatu.CannonType,
-	coordinatorClient *coordinator.Client,
+	coordinatorClient coordinator.Coordinator,
 	wallclock *ethwallclock.EthereumBeaconChain,
 	metrics *BackfillingCheckpointMetrics,
 	beacon *ethereum.BeaconNode,

@@ -83,7 +83,7 @@ Sentry requires a single `yaml` config file. An example file can be found [here]
 
 ### OTLP log admission
 
-Sentry converts logs using `EventName` and `eth.telemetry.schema_version`. A registered event `<family>.<name>` becomes `OTEL_<FAMILY>_<NAME>`. For example, `pq.*` events of `eth.telemetry/0.3` go to the `otel_pq_*` tables after downstream export and ingestion. Sentry needs beacon node metadata to decorate these events and can receive them while the beacon node is syncing.
+Sentry converts logs using `EventName` and `eth.telemetry.schema_version`. A registered event `<family>.<name>` becomes `OTEL_<FAMILY>_<NAME>`. For example, `pq.*` events of `eth.telemetry/0.3` and `eth.telemetry/0.4` go to the `otel_pq_*` tables after downstream export and ingestion. See [the 0.4 rollout notes](telemetry-wire-04.md) for duty timing semantics and storage compatibility. Sentry needs beacon node metadata to decorate these events and can receive them while the beacon node is syncing.
 
 For asynchronous `xatu` outputs, admission means a nonblocking handoff to the local output queue. All applicable outputs are required for confirmed admission. An output that deliberately filters a record is inapplicable. Full wire success also covers deliberately filtered and unsupported records. For synchronous `xatu` outputs and other output types, the admission result may be unknown. These outputs keep their existing delivery behavior, and an unknown result alone keeps its existing wire response.
 

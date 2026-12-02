@@ -1,0 +1,3495 @@
+[
+  {
+    "context_id": "test-context",
+    "data": {
+      "client_commit": "example-client-commit",
+      "effective_prover_threads": 8,
+      "genesis_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "genesis_unix_ns": "1799988000000000000",
+      "gossip_id_algorithm": "example-pinned-gossip-algorithm",
+      "hardware_ref": "deployment/node-a",
+      "hooks": {
+        "backend_finish": "example:backend_return",
+        "backend_scope": "One native lean_vm::aggregate invocation; includes internal lock wait, excludes wrapper conversion.",
+        "backend_start": "example:backend_call",
+        "caller_scope": "Async submit to resolution, including worker queue and conversion; absent when synchronous.",
+        "proof_verify_scope": "Native verifier call elapsed, including internal waiting; not CPU time.",
+        "publish": "example:gossip_publish_call",
+        "receipt": {
+          "code_location": "example:application_gossip_callback",
+          "decompression": "before",
+          "deduplication": "before"
+        },
+        "usable": "example:proposal_pool_insert",
+        "validation_batch": "Not applicable: illustrative individual validation path.",
+        "validation_batching": "individual",
+        "validation_finish": "example:validation_result",
+        "validation_start": "example:validation_worker_entry"
+      },
+      "instrumentation_revision": "example-instrumentation",
+      "metrics_node_ref": "node-a",
+      "network": "example-devnet",
+      "proof_parameters": {
+        "log_inverse_rate": 2
+      },
+      "prover_revision": "example-prover-revision",
+      "schedule_ref": "deployment/schedule",
+      "slot_ns": "12000000000",
+      "unavailable": []
+    },
+    "event_name": "pq.context",
+    "event_seq": 0,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498768791000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "37",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000001",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1478250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770270000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 33,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770270000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "38",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000002",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1533667",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770325000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 35,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770325000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "39",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000003",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1574458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770366000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 37,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770366000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "40",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000004",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1604458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770396000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 39,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770396000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "41",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000005",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1631542",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770423000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 41,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770423000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "43",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000006",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1740875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770532000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 44,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770532000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "48",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x00000000000000000000000000000000000000c9",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1859708",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770651000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 50,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770651000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "49",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x00000000000000000000000000000000000000ca",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1906125",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770697000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 52,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770697000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "50",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x00000000000000000000000000000000000000cb",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "1940458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770732000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 54,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770732000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "52",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x00000000000000000000000000000000000000cc",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "2064958",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770856000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 57,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770856000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "53",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x000000000000000000000000000000000000012d",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "2076833",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770868000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 59,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770868000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "54",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x000000000000000000000000000000000000012e",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "2076833",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770868000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 60,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770868000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "16440",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000191",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "12419000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498781210000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 63,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498781210000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "16441",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000192",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "received": {
+        "mono_ns": "12461292",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498781253000"
+      }
+    },
+    "event_name": "pq.aggregate_received",
+    "event_seq": 65,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498781253000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "37",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "1494000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770285000"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000001",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "inserted",
+      "queued": {
+        "mono_ns": "1492208",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770284000"
+      },
+      "reason": "none",
+      "receipt_attempt": {
+        "id": "37",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": 100,
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "1492417",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770284000"
+      },
+      "terminal_stage": "pool",
+      "usable": {
+        "mono_ns": "1494417",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770286000"
+      },
+      "validation_outcome": "accepted",
+      "vote": {
+        "aggregation_bits": {
+          "bit_length": 10,
+          "ssz": "0x0906"
+        },
+        "attestation_data_root": "0x3333333333333333333333333333333333333333333333333333333333333333",
+        "committee": {
+          "members": 10,
+          "state_root": {
+            "missing": "not_exposed"
+          }
+        },
+        "committee_index": 0,
+        "signers": 3,
+        "slot": 1
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 34,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770296000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "38",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000002",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "malformed",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "missing": "not_reached"
+      },
+      "reason": "decode_error",
+      "receipt_attempt": {
+        "id": "38",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "started": {
+        "missing": "not_reached"
+      },
+      "terminal_stage": "decode",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "rejected"
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 36,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770339000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "39",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000003",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "missing": "not_reached"
+      },
+      "reason": "queue_full",
+      "receipt_attempt": {
+        "id": "39",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": 100,
+        "ssz_bytes": 500
+      },
+      "started": {
+        "missing": "not_reached"
+      },
+      "terminal_stage": "queue",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "dropped",
+      "vote": {
+        "aggregation_bits": {
+          "bit_length": 10,
+          "ssz": "0x0906"
+        },
+        "attestation_data_root": "0x3333333333333333333333333333333333333333333333333333333333333333",
+        "committee": {
+          "missing": "not_checked"
+        },
+        "committee_index": 0,
+        "signers": 3,
+        "slot": 1
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 38,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770374000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "40",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000004",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "mono_ns": "1612417",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770404000"
+      },
+      "reason": "early_gate",
+      "receipt_attempt": {
+        "id": "40",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": 100,
+        "ssz_bytes": 500
+      },
+      "started": {
+        "missing": "not_reached"
+      },
+      "terminal_stage": "queue",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "dropped",
+      "vote": {
+        "aggregation_bits": {
+          "bit_length": 10,
+          "ssz": "0x0906"
+        },
+        "attestation_data_root": "0x3333333333333333333333333333333333333333333333333333333333333333",
+        "committee": {
+          "missing": "not_checked"
+        },
+        "committee_index": 0,
+        "signers": 3,
+        "slot": 1
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 40,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770404000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "41",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "1641917",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770433000"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000005",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "mono_ns": "1641083",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770432000"
+      },
+      "reason": "missing_state",
+      "receipt_attempt": {
+        "id": "41",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": 100,
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "1641292",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770433000"
+      },
+      "terminal_stage": "validation",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "deferred",
+      "vote": {
+        "aggregation_bits": {
+          "bit_length": 10,
+          "ssz": "0x0906"
+        },
+        "attestation_data_root": "0x3333333333333333333333333333333333333333333333333333333333333333",
+        "committee": {
+          "members": 11,
+          "state_root": {
+            "missing": "not_exposed"
+          }
+        },
+        "committee_index": 0,
+        "signers": 3,
+        "slot": 1
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 42,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770434000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "42",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "1688958",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770480000"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000005",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "already_available",
+      "queued": {
+        "mono_ns": "1686667",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770478000"
+      },
+      "reason": "already_covered",
+      "receipt_attempt": {
+        "id": "41",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": 100,
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "1687542",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770479000"
+      },
+      "terminal_stage": "pool",
+      "usable": {
+        "missing": "not_applicable"
+      },
+      "validation_outcome": "accepted",
+      "vote": {
+        "aggregation_bits": {
+          "bit_length": 10,
+          "ssz": "0x0906"
+        },
+        "attestation_data_root": "0x3333333333333333333333333333333333333333333333333333333333333333",
+        "committee": {
+          "members": 10,
+          "state_root": {
+            "missing": "not_exposed"
+          }
+        },
+        "committee_index": 0,
+        "signers": 3,
+        "slot": 1
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 43,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770481000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "43",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "1749792",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770541000"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000006",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "mono_ns": "1747458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770539000"
+      },
+      "reason": "missing_state",
+      "receipt_attempt": {
+        "id": "43",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "1747625",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770539000"
+      },
+      "terminal_stage": "validation",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "deferred",
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_checked"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 45,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770541000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "44",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000006",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "missing": "not_reached"
+      },
+      "reason": "other",
+      "receipt_attempt": {
+        "id": "43",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "started": {
+        "missing": "not_reached"
+      },
+      "terminal_stage": "queue",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "cancelled",
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_checked"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 46,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770565000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "48",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "1877583",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770669000"
+      },
+      "message": {
+        "gossip_id": "0x00000000000000000000000000000000000000c9",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "inserted",
+      "queued": {
+        "mono_ns": "1867750",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770659000"
+      },
+      "reason": "none",
+      "receipt_attempt": {
+        "id": "48",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "started": {
+        "missing": "not_exposed"
+      },
+      "terminal_stage": "pool",
+      "usable": {
+        "mono_ns": "1877792",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770669000"
+      },
+      "validation_outcome": "accepted",
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_exposed"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 51,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770669000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "49",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "missing": "not_exposed"
+      },
+      "message": {
+        "gossip_id": "0x00000000000000000000000000000000000000ca",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "not_inserted",
+      "queued": {
+        "mono_ns": "1912500",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770704000"
+      },
+      "reason": "queue_full",
+      "receipt_attempt": {
+        "id": "49",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "1912667",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770704000"
+      },
+      "terminal_stage": "pool",
+      "usable": {
+        "missing": "not_exposed"
+      },
+      "validation_outcome": "accepted",
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_exposed"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 53,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770708000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "50",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "1960542",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770752000"
+      },
+      "message": {
+        "gossip_id": "0x00000000000000000000000000000000000000cb",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "mono_ns": "1957000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770748000"
+      },
+      "reason": "missing_state",
+      "receipt_attempt": {
+        "id": "50",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "1957708",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770749000"
+      },
+      "terminal_stage": "validation",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "deferred",
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_checked"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 55,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770752000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "51",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "2023917",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770815000"
+      },
+      "message": {
+        "gossip_id": "0x00000000000000000000000000000000000000cb",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "inserted",
+      "queued": {
+        "mono_ns": "2023167",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770814000"
+      },
+      "reason": "none",
+      "receipt_attempt": {
+        "id": "50",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "2023458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770815000"
+      },
+      "terminal_stage": "pool",
+      "usable": {
+        "mono_ns": "2024042",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770815000"
+      },
+      "validation_outcome": "accepted",
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_checked"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 56,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770815000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "53",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "2146875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770938000"
+      },
+      "message": {
+        "gossip_id": "0x000000000000000000000000000000000000012d",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "inserted",
+      "queued": {
+        "mono_ns": "2129042",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770920000"
+      },
+      "reason": "none",
+      "receipt_attempt": {
+        "id": "53",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "2131167",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770922000"
+      },
+      "terminal_stage": "pool",
+      "usable": {
+        "mono_ns": "2148042",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770939000"
+      },
+      "validation_outcome": "accepted",
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_checked"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 58,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770940000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "55",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "2717333",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498771509000"
+      },
+      "message": {
+        "gossip_id": "0x000000000000000000000000000000000000012e",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "already_available",
+      "queued": {
+        "mono_ns": "2715875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498771507000"
+      },
+      "reason": "already_covered",
+      "receipt_attempt": {
+        "id": "54",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": 100,
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "2716333",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498771508000"
+      },
+      "terminal_stage": "pool",
+      "usable": {
+        "missing": "not_applicable"
+      },
+      "validation_outcome": "accepted",
+      "vote": {
+        "aggregation_bits": {
+          "bit_length": 2048,
+          "ssz": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff01"
+        },
+        "attestation_data_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+        "committee": {
+          "members": 2048,
+          "state_root": {
+            "missing": "not_exposed"
+          }
+        },
+        "committee_index": 1,
+        "signers": 2048,
+        "slot": 302
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 61,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498771509000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "54",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "mono_ns": "2667083",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498771458000"
+      },
+      "message": {
+        "gossip_id": "0x000000000000000000000000000000000000012e",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "pool_outcome": "inserted",
+      "queued": {
+        "mono_ns": "2665875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498771457000"
+      },
+      "reason": "none",
+      "receipt_attempt": {
+        "id": "54",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": 100,
+        "ssz_bytes": 500
+      },
+      "started": {
+        "mono_ns": "2666125",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498771457000"
+      },
+      "terminal_stage": "pool",
+      "usable": {
+        "mono_ns": "2694042",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498771485000"
+      },
+      "validation_outcome": "accepted",
+      "vote": {
+        "aggregation_bits": {
+          "bit_length": 2048,
+          "ssz": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff01"
+        },
+        "attestation_data_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+        "committee": {
+          "members": 2048,
+          "state_root": {
+            "missing": "not_exposed"
+          }
+        },
+        "committee_index": 1,
+        "signers": 2048,
+        "slot": 302
+      }
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 62,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498771486000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "16440",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000191",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "not_decoded",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "missing": "not_reached"
+      },
+      "reason": "queue_full",
+      "receipt_attempt": {
+        "id": "16440",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "started": {
+        "missing": "not_reached"
+      },
+      "terminal_stage": "queue",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "dropped"
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 64,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498781227000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "message": {
+        "missing": "not_created",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "outcome": "failed",
+      "publication": {
+        "id": "45",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "reason": "other",
+      "requested": {
+        "mono_ns": "1793875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770585000"
+      },
+      "returned": {
+        "mono_ns": "1794042",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770585000"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_exposed"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_published",
+    "event_seq": 47,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770585000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "message": {
+        "gossip_id": "0x0909090909090909090909090909090909090909",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "outcome": "failed",
+      "publication": {
+        "id": "46",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "reason": "duplicate_suppressed",
+      "requested": {
+        "mono_ns": "1813625",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770605000"
+      },
+      "returned": {
+        "mono_ns": "1814708",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770606000"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_exposed"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_published",
+    "event_seq": 48,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770606000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "message": {
+        "gossip_id": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "outcome": "accepted",
+      "publication": {
+        "id": "47",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "reason": "none",
+      "requested": {
+        "mono_ns": "1833208",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770625000"
+      },
+      "returned": {
+        "mono_ns": "1834250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498770626000"
+      },
+      "sizes": {
+        "compressed_payload_bytes": 450,
+        "proof_bytes": 100,
+        "ssz_bytes": 500
+      },
+      "vote": {
+        "aggregation_bits": {
+          "bit_length": 10,
+          "ssz": "0x0906"
+        },
+        "attestation_data_root": "0x3333333333333333333333333333333333333333333333333333333333333333",
+        "committee": {
+          "missing": "not_checked"
+        },
+        "committee_index": 0,
+        "signers": 3,
+        "slot": 1
+      }
+    },
+    "event_name": "pq.aggregate_published",
+    "event_seq": 49,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498770626000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "attempt": {
+        "id": "16441",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "finished": {
+        "missing": "not_reached"
+      },
+      "message": {
+        "gossip_id": "0x0000000000000000000000000000000000000192",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "not_decoded",
+      "pool_outcome": "not_applicable",
+      "queued": {
+        "missing": "not_reached"
+      },
+      "reason": "queue_full",
+      "receipt_attempt": {
+        "id": "16441",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "started": {
+        "missing": "not_reached"
+      },
+      "terminal_stage": "queue",
+      "usable": {
+        "missing": "not_reached"
+      },
+      "validation_outcome": "dropped"
+    },
+    "event_name": "pq.aggregate_processed",
+    "event_seq": 66,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498781264000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16443",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "message": {
+        "gossip_id": "0x7777777777777777777777777777777777777777",
+        "topic": "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy"
+      },
+      "metadata_status": "decoded",
+      "operation": {
+        "id": "16447",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "accepted",
+      "publication": {
+        "id": "16448",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "reason": "none",
+      "requested": {
+        "mono_ns": "31620125",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800412000"
+      },
+      "returned": {
+        "mono_ns": "31620250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800412000"
+      },
+      "sizes": {
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": {
+          "missing": "not_exposed"
+        },
+        "ssz_bytes": 500
+      },
+      "vote": {
+        "aggregation_bits": {
+          "missing": "not_exposed"
+        },
+        "attestation_data_root": {
+          "missing": "not_exposed"
+        },
+        "committee": {
+          "missing": "not_exposed"
+        },
+        "committee_index": {
+          "missing": "not_exposed"
+        },
+        "signers": {
+          "missing": "not_exposed"
+        },
+        "slot": {
+          "missing": "not_exposed"
+        }
+      }
+    },
+    "event_name": "pq.aggregate_published",
+    "event_seq": 72,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800412000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16443",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16447",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "queued": {
+        "mono_ns": "31585500",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800377000"
+      },
+      "workload": {
+        "committee_index": 0,
+        "committee_members": 2,
+        "committees_per_slot": 1,
+        "kind": "committee",
+        "purpose": "committee_duty",
+        "signatures": 2,
+        "vote_slot": 900
+      }
+    },
+    "event_name": "pq.operation_admitted",
+    "event_seq": 70,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800377000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16449",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16452",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "queued": {
+        "mono_ns": "31665375",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800457000"
+      },
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16451",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "proposal_slot": 100,
+        "purpose": "proposal_preparation",
+        "raw_signatures": 0,
+        "sequence": {
+          "id": "16449",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          98
+        ]
+      }
+    },
+    "event_name": "pq.operation_admitted",
+    "event_seq": 75,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800457000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16449",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16453",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "queued": {
+        "mono_ns": "31684250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800476000"
+      },
+      "workload": {
+        "attempt_index": 2,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16451",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 2,
+        "proposal_slot": 100,
+        "purpose": "proposal_preparation",
+        "raw_signatures": 1,
+        "sequence": {
+          "id": "16449",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          98
+        ]
+      }
+    },
+    "event_name": "pq.operation_admitted",
+    "event_seq": 77,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800476000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16455",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "queued": {
+        "mono_ns": "31760583",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800553000"
+      },
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16457",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "proposal_slot": 101,
+        "purpose": "proposal_preparation",
+        "raw_signatures": 0,
+        "sequence": {
+          "id": "16455",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          98
+        ]
+      }
+    },
+    "event_name": "pq.operation_admitted",
+    "event_seq": 81,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800553000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16459",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16462",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "queued": {
+        "mono_ns": "31808708",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800601000"
+      },
+      "workload": {
+        "committee_index": 0,
+        "committee_members": 512,
+        "committees_per_slot": 16,
+        "kind": "committee",
+        "purpose": "committee_duty",
+        "signatures": 128,
+        "vote_slot": 102
+      }
+    },
+    "event_name": "pq.operation_admitted",
+    "event_seq": 85,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800601000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "operation": {
+        "id": "16465",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "queued": {
+        "mono_ns": "31843000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800635000"
+      },
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 1,
+        "kind": "merge",
+        "plan": {
+          "id": "16464",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "purpose": "reusable_preparation",
+        "raw_signatures": 1,
+        "sequence": {
+          "id": "16463",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          103
+        ]
+      }
+    },
+    "event_name": "pq.operation_admitted",
+    "event_seq": 88,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800635000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "backend_finished": {
+        "mono_ns": "31597458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800389000"
+      },
+      "duty": {
+        "id": "16443",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16447",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "success",
+      "output_proof_bytes": 100,
+      "queued": {
+        "mono_ns": "31585500",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800377000"
+      },
+      "ready": {
+        "mono_ns": "31598625",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800391000"
+      },
+      "ready_kind": "committee",
+      "reason": "none",
+      "started": {
+        "mono_ns": "31585500",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800377000"
+      },
+      "terminal": {
+        "mono_ns": "31598625",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800391000"
+      },
+      "timing_scope": "backend",
+      "workload": {
+        "committee_index": 0,
+        "committee_members": 2,
+        "committees_per_slot": 1,
+        "kind": "committee",
+        "purpose": "committee_duty",
+        "signatures": 2,
+        "vote_slot": 900
+      }
+    },
+    "event_name": "pq.operation_completed",
+    "event_seq": 71,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800391000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "backend_finished": {
+        "mono_ns": "31683417",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800475000"
+      },
+      "duty": {
+        "id": "16449",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16452",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "success",
+      "output_proof_bytes": 100,
+      "queued": {
+        "mono_ns": "31665375",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800457000"
+      },
+      "ready": {
+        "mono_ns": "31684250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800476000"
+      },
+      "ready_kind": "intermediate",
+      "reason": "none",
+      "started": {
+        "mono_ns": "31665375",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800457000"
+      },
+      "terminal": {
+        "mono_ns": "31684250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800476000"
+      },
+      "timing_scope": "backend",
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16451",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "proposal_slot": 100,
+        "purpose": "proposal_preparation",
+        "raw_signatures": 0,
+        "sequence": {
+          "id": "16449",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          98
+        ]
+      }
+    },
+    "event_name": "pq.operation_completed",
+    "event_seq": 76,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800476000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "backend_finished": {
+        "mono_ns": "31716042",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800508000"
+      },
+      "duty": {
+        "id": "16449",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16453",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "success",
+      "output_proof_bytes": 110,
+      "plan_ready": {
+        "mono_ns": "31716750",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800509000"
+      },
+      "queued": {
+        "mono_ns": "31684250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800476000"
+      },
+      "ready": {
+        "mono_ns": "31716750",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800509000"
+      },
+      "ready_kind": "proposal",
+      "reason": "none",
+      "started": {
+        "mono_ns": "31684250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800476000"
+      },
+      "terminal": {
+        "mono_ns": "31716750",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800509000"
+      },
+      "timing_scope": "backend",
+      "workload": {
+        "attempt_index": 2,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16451",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 2,
+        "proposal_slot": 100,
+        "purpose": "proposal_preparation",
+        "raw_signatures": 1,
+        "sequence": {
+          "id": "16449",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          98
+        ]
+      }
+    },
+    "event_name": "pq.operation_completed",
+    "event_seq": 78,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800509000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "backend_finished": {
+        "mono_ns": "31774958",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800567000"
+      },
+      "duty": {
+        "id": "16455",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "failed",
+      "plan_ready": {
+        "missing": "not_reached"
+      },
+      "queued": {
+        "mono_ns": "31760583",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800553000"
+      },
+      "ready": {
+        "missing": "not_reached"
+      },
+      "reason": "backend_error",
+      "started": {
+        "mono_ns": "31760583",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800553000"
+      },
+      "terminal": {
+        "mono_ns": "31775458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800567000"
+      },
+      "timing_scope": "backend",
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16457",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "proposal_slot": 101,
+        "purpose": "proposal_preparation",
+        "raw_signatures": 0,
+        "sequence": {
+          "id": "16455",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          98
+        ]
+      }
+    },
+    "event_name": "pq.operation_completed",
+    "event_seq": 82,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800567000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "backend_finished": {
+        "mono_ns": "31817792",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800610000"
+      },
+      "duty": {
+        "id": "16459",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "duty_revision": 0,
+      "operation": {
+        "id": "16462",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "success",
+      "output_proof_bytes": 100,
+      "queued": {
+        "mono_ns": "31808708",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800601000"
+      },
+      "ready": {
+        "mono_ns": "31818375",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800610000"
+      },
+      "ready_kind": "committee",
+      "reason": "none",
+      "started": {
+        "mono_ns": "31808708",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800601000"
+      },
+      "terminal": {
+        "mono_ns": "31818375",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800610000"
+      },
+      "timing_scope": "backend",
+      "workload": {
+        "committee_index": 0,
+        "committee_members": 512,
+        "committees_per_slot": 16,
+        "kind": "committee",
+        "purpose": "committee_duty",
+        "signatures": 128,
+        "vote_slot": 102
+      }
+    },
+    "event_name": "pq.operation_completed",
+    "event_seq": 86,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800610000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "backend_finished": {
+        "mono_ns": "31855250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800647000"
+      },
+      "operation": {
+        "id": "16465",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "success",
+      "output_proof_bytes": 90,
+      "plan_ready": {
+        "mono_ns": "31855875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800648000"
+      },
+      "queued": {
+        "mono_ns": "31843000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800635000"
+      },
+      "ready": {
+        "mono_ns": "31855875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800648000"
+      },
+      "ready_kind": "reusable",
+      "reason": "none",
+      "started": {
+        "mono_ns": "31843000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800635000"
+      },
+      "terminal": {
+        "mono_ns": "31855875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800648000"
+      },
+      "timing_scope": "backend",
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 1,
+        "kind": "merge",
+        "plan": {
+          "id": "16464",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "purpose": "reusable_preparation",
+        "raw_signatures": 1,
+        "sequence": {
+          "id": "16463",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          103
+        ]
+      }
+    },
+    "event_name": "pq.operation_completed",
+    "event_seq": 89,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800648000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "aggregator_position": 0,
+      "collection_unix_ns": "1796221498800350000",
+      "committee_index": 0,
+      "committee_members": 2,
+      "committees_per_slot": 1,
+      "duty": {
+        "id": "16443",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "committee",
+      "known": {
+        "mono_ns": "31559167",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800351000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221499800350000",
+      "slot": 900
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 69,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800351000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16449",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31658375",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800450000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221499800450000",
+      "slot": 100
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 74,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800450000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16455",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31753833",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800546000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221499800450000",
+      "slot": 101
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 80,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800546000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "collection_unix_ns": "1796221499800450000",
+      "committee_index": 0,
+      "committee_members": 512,
+      "committees_per_slot": 16,
+      "duty": {
+        "id": "16459",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "committee",
+      "known": {
+        "mono_ns": "31801333",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800593000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221501300450000",
+      "slot": 102
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 84,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800593000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16466",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31873542",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800666000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221499800450000",
+      "slot": 105
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 90,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800666000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16466",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31885208",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800677000"
+      },
+      "revision": 1,
+      "scheduled_publish_unix_ns": "1796221499800450000",
+      "slot": 105
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 92,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800677000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16469",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31898708",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800691000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221499800450000",
+      "slot": 106
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 94,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800691000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16471",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31913833",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800706000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221498800705001",
+      "slot": 110
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 96,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800706000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16473",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31927333",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800719000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221498800719000",
+      "slot": 111
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 98,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800719000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "available_signers": 2,
+      "collection_closed": {
+        "mono_ns": "31582000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800374000"
+      },
+      "duty": {
+        "id": "16443",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "committee",
+      "outcome": "published",
+      "publication": {
+        "id": "16448",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "published_at": {
+        "mono_ns": "31620125",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800412000"
+      },
+      "reason": "none",
+      "revision": 0,
+      "selected_signers": 2,
+      "slot": 900,
+      "terminal": {
+        "mono_ns": "31620250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800412000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 73,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800412000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16449",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "published",
+      "parent_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "publication": {
+        "id": "16454",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "published_at": {
+        "mono_ns": "31736292",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800528000"
+      },
+      "reason": "none",
+      "reused_messages": [],
+      "revision": 0,
+      "selected_operations": [
+        {
+          "id": "16453",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        }
+      ],
+      "selection_time": {
+        "mono_ns": "31736292",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800528000"
+      },
+      "slot": 100,
+      "terminal": {
+        "mono_ns": "31739250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800531000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 79,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800531000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16455",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "failed",
+      "reason": "backend_error",
+      "reused_messages": [],
+      "revision": 0,
+      "selected_operations": [],
+      "selection_time": {
+        "missing": "not_reached"
+      },
+      "slot": 101,
+      "terminal": {
+        "mono_ns": "31792250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800584000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 83,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800584000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "available_signers": 150,
+      "collection_closed": {
+        "mono_ns": "31832333",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800624000"
+      },
+      "duty": {
+        "id": "16459",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "committee",
+      "outcome": "suppressed",
+      "reason": "already_covered",
+      "revision": 0,
+      "selected_signers": 128,
+      "slot": 102,
+      "terminal": {
+        "mono_ns": "31833875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800626000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 87,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800626000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16466",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "superseded",
+      "reason": "reorg",
+      "reused_messages": [],
+      "revision": 0,
+      "selected_operations": [],
+      "selection_time": {
+        "missing": "not_reached"
+      },
+      "slot": 105,
+      "terminal": {
+        "mono_ns": "31878667",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800671000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 91,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800671000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16466",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "cancelled",
+      "reason": "reorg",
+      "reused_messages": [],
+      "revision": 1,
+      "selected_operations": [],
+      "selection_time": {
+        "missing": "not_reached"
+      },
+      "slot": 105,
+      "terminal": {
+        "mono_ns": "31891417",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800683000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 93,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800683000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16469",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "published",
+      "published_at": {
+        "mono_ns": "31904167",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800696000"
+      },
+      "reason": "none",
+      "reused_messages": [],
+      "revision": 0,
+      "selected_operations": [],
+      "selection_time": {
+        "missing": "not_reached"
+      },
+      "slot": 106,
+      "terminal": {
+        "mono_ns": "31904250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800696000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 95,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800696000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16471",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "published",
+      "published_at": {
+        "mono_ns": "31913042",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800705000"
+      },
+      "reason": "none",
+      "reused_messages": [],
+      "revision": 0,
+      "selected_operations": [],
+      "selection_time": {
+        "missing": "not_reached"
+      },
+      "slot": 110,
+      "terminal": {
+        "mono_ns": "31918667",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800711000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 97,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800711000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16473",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "published",
+      "published_at": {
+        "mono_ns": "31926875",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800719000"
+      },
+      "reason": "none",
+      "reused_messages": [],
+      "revision": 0,
+      "selected_operations": [],
+      "selection_time": {
+        "missing": "not_reached"
+      },
+      "slot": 111,
+      "terminal": {
+        "mono_ns": "31932167",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800724000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 99,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800724000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "operation": {
+        "id": "16485",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "queued": {
+        "mono_ns": "31995792",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800788000"
+      },
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16484",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "purpose": "reusable_preparation",
+        "raw_signatures": 0,
+        "sequence": {
+          "id": "16483",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          104
+        ]
+      }
+    },
+    "event_name": "pq.operation_admitted",
+    "event_seq": 107,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800788000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "operation": {
+        "id": "16488",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "queued": {
+        "mono_ns": "32026667",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800819000"
+      },
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16487",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "purpose": "reusable_preparation",
+        "raw_signatures": 0,
+        "sequence": {
+          "id": "16486",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          104
+        ]
+      }
+    },
+    "event_name": "pq.operation_admitted",
+    "event_seq": 109,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800819000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "backend_finished": {
+        "mono_ns": "32008250",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800800000"
+      },
+      "operation": {
+        "id": "16485",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "success",
+      "output_proof_bytes": 100,
+      "plan_ready": {
+        "mono_ns": "32010000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800802000"
+      },
+      "queued": {
+        "mono_ns": "31995792",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800788000"
+      },
+      "ready": {
+        "mono_ns": "32010000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800802000"
+      },
+      "ready_kind": "reusable",
+      "reason": "none",
+      "started": {
+        "mono_ns": "32007458",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800799000"
+      },
+      "terminal": {
+        "mono_ns": "32010000",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800802000"
+      },
+      "timing_scope": "backend",
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16484",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "purpose": "reusable_preparation",
+        "raw_signatures": 0,
+        "sequence": {
+          "id": "16483",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          104
+        ]
+      }
+    },
+    "event_name": "pq.operation_completed",
+    "event_seq": 108,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800802000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "backend_finished": {
+        "mono_ns": "32038500",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800831000"
+      },
+      "operation": {
+        "id": "16488",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "outcome": "discarded_late",
+      "output_proof_bytes": 100,
+      "plan_ready": {
+        "missing": "not_reached"
+      },
+      "queued": {
+        "mono_ns": "32026667",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800819000"
+      },
+      "ready": {
+        "missing": "not_reached"
+      },
+      "reason": "deadline",
+      "started": {
+        "mono_ns": "32037792",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800830000"
+      },
+      "terminal": {
+        "mono_ns": "32040333",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800832000"
+      },
+      "timing_scope": "backend",
+      "workload": {
+        "attempt_index": 1,
+        "input_messages": 1,
+        "input_proofs": 2,
+        "kind": "merge",
+        "plan": {
+          "id": "16487",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "plan_call_index": 1,
+        "purpose": "reusable_preparation",
+        "raw_signatures": 0,
+        "sequence": {
+          "id": "16486",
+          "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+        },
+        "vote_slots": [
+          104
+        ]
+      }
+    },
+    "event_name": "pq.operation_completed",
+    "event_seq": 110,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800832000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16475",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31940958",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800733000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "1796221498800732999",
+      "slot": 112
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 100,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800733000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16477",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "known": {
+        "mono_ns": "31954167",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800746000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "120000000000",
+      "slot": 113
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 102,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800746000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "collection_unix_ns": "1",
+      "committee_index": 1,
+      "committee_members": 128,
+      "committees_per_slot": 16,
+      "duty": {
+        "id": "16479",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "committee",
+      "known": {
+        "mono_ns": "31971625",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800764000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "2",
+      "slot": 107
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 104,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800764000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "collection_unix_ns": "1",
+      "committee_index": 2,
+      "committee_members": 128,
+      "committees_per_slot": 16,
+      "duty": {
+        "id": "16481",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "committee",
+      "known": {
+        "mono_ns": "31979625",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800772000"
+      },
+      "revision": 0,
+      "scheduled_publish_unix_ns": "2",
+      "slot": 107
+    },
+    "event_name": "pq.duty_scheduled",
+    "event_seq": 105,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800772000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "duty": {
+        "id": "16475",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "published",
+      "published_at": {
+        "mono_ns": "31940542",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800733000"
+      },
+      "reason": "none",
+      "reused_messages": [],
+      "revision": 0,
+      "selected_operations": [],
+      "selection_time": {
+        "missing": "not_reached"
+      },
+      "slot": 112,
+      "terminal": {
+        "mono_ns": "31946042",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800738000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 101,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800738000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "deadline_unix_ns": "123000000000",
+      "duty": {
+        "id": "16477",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "proposal",
+      "outcome": "missed_deadline",
+      "reason": "deadline",
+      "reused_messages": [],
+      "revision": 0,
+      "selected_operations": [],
+      "selection_time": {
+        "missing": "not_reached"
+      },
+      "slot": 113,
+      "terminal": {
+        "mono_ns": "31962542",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800755000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 103,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800755000"
+  },
+  {
+    "context_id": "test-context",
+    "data": {
+      "collection_closed": {
+        "missing": "not_reached"
+      },
+      "duty": {
+        "id": "16479",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d"
+      },
+      "kind": "committee",
+      "outcome": "suppressed",
+      "reason": "already_covered",
+      "revision": 0,
+      "slot": 107,
+      "terminal": {
+        "mono_ns": "31988125",
+        "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+        "unix_ns": "1796221498800780000"
+      }
+    },
+    "event_name": "pq.duty_completed",
+    "event_seq": 106,
+    "mode": "production",
+    "node_id": "test-node",
+    "process_id": "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d",
+    "schema_version": "eth.telemetry/0.4",
+    "service_name": "lighthouse-test",
+    "timestamp_unix_ns": "1796221498800780000"
+  }
+]

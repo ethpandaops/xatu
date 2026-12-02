@@ -175,7 +175,7 @@ func normalizeClickHouse(t *testing.T, types map[string]string, raw string) row 
 
 func TestIntegrationFixturesRoundTripThroughClickHouse(t *testing.T) {
 	client := dialClickHouse(t)
-	fixtures := loadFixtures(t)
+	fixtures := append(append(loadFixtures(t), wire04Fixtures(t)...), wire04PresenceFixtures(t)...)
 	h := startReceiver(t)
 
 	req, ordered := exportRequest(t, fixtures)
@@ -239,4 +239,33 @@ func TestIntegrationExportRetriesCollapse(t *testing.T) {
 
 	exec(t, client, fmt.Sprintf("OPTIMIZE TABLE %s_local ON CLUSTER '{cluster}' FINAL", table))
 	assert.Equal(t, "1", count(""), "the two inserted rows merge into one")
+}
+
+// Exercise physical NULL vs epoch-zero vs nanosecond timestamps, rather than
+// relying only on Go wrappers or nonzero example dates.
+func wire04PresenceFixtures(t *testing.T) []fixture {
+	t.Helper()
+
+	var scheduled, completed fixture
+	for _, f := range wire04Fixtures(t) {
+		if f.record["event_name"] == "pq.duty_scheduled" {
+			scheduled = f
+		}
+		if f.record["event_name"] == "pq.duty_completed" {
+			completed = f
+		}
+	}
+
+	var fixtures []fixture
+	for _, value := range []string{"0", "1", "1800000000000000001"} {
+		s := fixtureFromRecord(t, scheduled.record)
+		recordData(t, s.record)["scheduled_publish_unix_ns"] = value
+		fixtures = append(fixtures, fixtureFromRecord(t, s.record))
+
+		c := fixtureFromRecord(t, completed.record)
+		abandon(t, c.record, value)
+		fixtures = append(fixtures, fixtureFromRecord(t, c.record))
+	}
+
+	return fixtures
 }

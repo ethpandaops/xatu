@@ -49,7 +49,7 @@ type libp2pGossipsubBeaconBlockBatch struct {
 	MetaNetworkName                           proto.ColStr
 	MessageSizeCompressed                     *proto.ColNullable[uint32]
 	MessageSizeUncompressed                   *proto.ColNullable[uint32]
-	MessageSizeSource                         proto.ColStr
+	MessageSizeSource                         *proto.ColNullable[string]
 	rows                                      int
 }
 
@@ -64,6 +64,7 @@ func newlibp2pGossipsubBeaconBlockBatch() *libp2pGossipsubBeaconBlockBatch {
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MessageSizeCompressed:                     new(proto.ColUInt32).Nullable(),
 		MessageSizeUncompressed:                   new(proto.ColUInt32).Nullable(),
+		MessageSizeSource:                         new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -144,7 +145,7 @@ func (b *libp2pGossipsubBeaconBlockBatch) Input() proto.Input {
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
 		{Name: "message_size_compressed", Data: b.MessageSizeCompressed},
 		{Name: "message_size_uncompressed", Data: b.MessageSizeUncompressed},
-		{Name: "message_size_source", Data: &b.MessageSizeSource},
+		{Name: "message_size_source", Data: b.MessageSizeSource},
 	}
 }
 
@@ -259,7 +260,11 @@ func (b *libp2pGossipsubBeaconBlockBatch) Snapshot() []map[string]any {
 		} else {
 			row["message_size_uncompressed"] = nil
 		}
-		row["message_size_source"] = b.MessageSizeSource.Row(i)
+		if v := b.MessageSizeSource.Row(i); v.Set {
+			row["message_size_source"] = v.Value
+		} else {
+			row["message_size_source"] = nil
+		}
 		out[i] = row
 	}
 

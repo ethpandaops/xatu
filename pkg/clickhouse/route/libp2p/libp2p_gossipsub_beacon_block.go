@@ -117,8 +117,10 @@ func (b *libp2pGossipsubBeaconBlockBatch) appendPayload(event *xatu.DecoratedEve
 func (b *libp2pGossipsubBeaconBlockBatch) appendClientAdditionalData(
 	event *xatu.DecoratedEvent,
 ) {
-	sizes := event.GetMeta().GetClient().GetLibp2PTraceGossipsubBeaconBlock().GetMessageSizeProvenance()
-	appendGossipMessageSize(b.MessageSizeCompressed, b.MessageSizeUncompressed, &b.MessageSizeSource, sizes)
+	sizes := event.GetMeta().GetClient().GetLibp2PTraceGossipsubBeaconBlock()
+	b.MessageSizeCompressed.Append(nullableUInt32(sizes.GetMessageSizeCompressed()))
+	b.MessageSizeUncompressed.Append(nullableUInt32(sizes.GetMessageSizeUncompressed()))
+	b.MessageSizeSource.Append(nullableString(sizes.GetMessageSizeSource()))
 
 	if event == nil || event.GetMeta() == nil || event.GetMeta().GetClient() == nil {
 		b.Slot.Append(0)

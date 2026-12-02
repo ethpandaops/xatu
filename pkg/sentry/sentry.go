@@ -1039,6 +1039,10 @@ func (s *Sentry) takeShutdownFuncs() []func(context.Context) error {
 }
 
 func (s *Sentry) ServeMetrics(ctx context.Context) error {
+	if s.Config.MetricsAddr == "" {
+		return nil
+	}
+
 	go func() {
 		sm := http.NewServeMux()
 		sm.Handle("/metrics", promhttp.Handler())

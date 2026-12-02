@@ -13,6 +13,10 @@ import (
 	"github.com/ethpandaops/xatu/pkg/proto/telemetry"
 )
 
+// ErrUnsupportedRecord allows a converter to ignore an unsupported family contract
+// version without classifying it as a malformed record.
+var ErrUnsupportedRecord = errors.New("unsupported telemetry contract")
+
 // Attribute names of the shared telemetry envelope.
 const (
 	AttributeNodeID        = "eth.node.id"
@@ -38,6 +42,8 @@ type Record struct {
 	// Attributes are the log attributes outside eth.telemetry.*, which carry
 	// the event payload in the family's own namespace.
 	Attributes []*commonv1.KeyValue
+	// ResourceAttributes retain emitter resource identity for family converters.
+	ResourceAttributes []*commonv1.KeyValue
 }
 
 func schemaVersion(record *logsv1.LogRecord) string {
@@ -96,9 +102,10 @@ func newRecord(resource *resourcev1.Resource, record *logsv1.LogRecord) (*Record
 	}
 
 	return &Record{
-		EventName:  record.GetEventName(),
-		Time:       time.Unix(0, int64(ns)).UTC(),
-		Envelope:   envelope,
-		Attributes: payload,
+		EventName:          record.GetEventName(),
+		Time:               time.Unix(0, int64(ns)).UTC(),
+		Envelope:           envelope,
+		Attributes:         payload,
+		ResourceAttributes: resource.GetAttributes(),
 	}, nil
 }

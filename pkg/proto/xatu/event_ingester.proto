@@ -41,6 +41,7 @@ import "pkg/proto/libp2p/gossipsub/eth.proto";
 
 import "pkg/proto/telemetry/cl/cl.proto";
 import "pkg/proto/telemetry/metrics/metrics.proto";
+import "pkg/proto/telemetry/infra/infra.proto";
 import "pkg/proto/telemetry/pq/pq.proto";
 
 import "pkg/proto/noderecord/consensus.proto";
@@ -2948,6 +2949,8 @@ message Event {
     OTEL_METRICS_SUM = 180;
     OTEL_METRICS_GAUGE = 181;
     OTEL_METRICS_HISTOGRAM = 182;
+    OTEL_INFRA_NETWORK_CONTEXT = 183;
+    OTEL_INFRA_NETWORK_SAMPLES = 184;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3832,6 +3835,8 @@ message DecoratedEvent {
         [ json_name = "OTEL_METRICS_GAUGE" ];
     xatu.telemetry.metrics.Histogram otel_metrics_histogram = 303
         [ json_name = "OTEL_METRICS_HISTOGRAM" ];
+    xatu.telemetry.infra.NetworkContext otel_infra_network_context = 304 [ json_name = "OTEL_INFRA_NETWORK_CONTEXT" ];
+    xatu.telemetry.infra.NetworkSamples otel_infra_network_samples = 305 [ json_name = "OTEL_INFRA_NETWORK_SAMPLES" ];
   };
 }
 

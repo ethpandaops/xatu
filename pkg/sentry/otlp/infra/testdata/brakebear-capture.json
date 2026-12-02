@@ -1,0 +1,1302 @@
+[
+  {
+    "schema_version": "eth.telemetry/0.3",
+    "event_name": "eth.infra.network_context",
+    "node_id": "infra/integration-host",
+    "service_name": "brakebear-observer",
+    "process_id": "916af73e-1f0d-4660-a45e-ca6f29833dfc",
+    "event_seq": 0,
+    "context_id": "3726a754-df7e-476a-a228-441c303d5018",
+    "timestamp_unix_ns": "1796185579104012627",
+    "mode": "production",
+    "data": {
+      "contract_version": "brakebear.network/0.1",
+      "network": {
+        "name": "integration",
+        "genesis_validators_root": {
+          "missing": "unknown"
+        }
+      },
+      "host": {
+        "id": "integration-host",
+        "boot_id": "a830e573-b14e-407d-97d2-da93dca92459",
+        "provider": {
+          "missing": "unknown"
+        },
+        "region": {
+          "missing": "unknown"
+        },
+        "instance_id": {
+          "missing": "unknown"
+        },
+        "instance_type": {
+          "missing": "unknown"
+        },
+        "cap_status": "unknown",
+        "provider_caps": []
+      },
+      "deployment_ref": {
+        "missing": "unknown"
+      },
+      "instrumentation_revision": "test",
+      "mode": "collect_only",
+      "collector_container_id": {
+        "missing": "unknown"
+      },
+      "collector_image": {
+        "requested_ref": {
+          "missing": "unknown"
+        },
+        "image_config_digest": {
+          "missing": "unknown"
+        },
+        "repo_digests": [],
+        "repo_digests_status": "unavailable",
+        "architecture": {
+          "missing": "unknown"
+        },
+        "source_revision": {
+          "missing": "unknown"
+        }
+      },
+      "observed_at": {
+        "unix_ns": "1796185579104012627",
+        "mono_ns": "112125",
+        "pair_span_ns": "166"
+      },
+      "previous_context_id": {
+        "missing": "not_applicable"
+      },
+      "clock": {
+        "source_process_id": "916af73e-1f0d-4660-a45e-ca6f29833dfc",
+        "monotonic_origin": "process-start",
+        "monotonic_resolution_ns": "1",
+        "wall_resolution_ns": "1",
+        "step_tolerance_ns": "1000000"
+      },
+      "schedule": {
+        "interval_ns": "100000000",
+        "batch_interval_ns": "1000000000",
+        "reconcile_interval_ns": "30000000000"
+      },
+      "coverage": {
+        "namespace_discovery": "complete",
+        "host_uplink_discovery": "unavailable",
+        "tc_configuration": "partial",
+        "change_monitor": "available",
+        "excluded_sources": 0,
+        "exclusion_reason": "none"
+      },
+      "containers": [],
+      "services": [],
+      "namespaces": [
+        {
+          "id": "ns-5-f0000bd9",
+          "inode": "4026534873",
+          "device": "5",
+          "is_host": true,
+          "service_ids": []
+        }
+      ],
+      "interfaces": [
+        {
+          "id": "ns-5-f0000bd9/if-11",
+          "namespace_id": "ns-5-f0000bd9",
+          "ifindex": 11,
+          "name": "bbtest",
+          "kind": "dummy",
+          "scope": "host_uplink",
+          "master_id": {
+            "missing": "unknown"
+          },
+          "peer_id": {
+            "missing": "unknown"
+          },
+          "redirect_from_id": {
+            "missing": "unknown"
+          },
+          "docker_network_ids": [],
+          "discovery": "configured"
+        }
+      ],
+      "sources": [
+        {
+          "id": "ns-5-f0000bd9/link/11",
+          "generation": "0cdbba2a-cc24-45dd-b560-ab239220bd2d",
+          "interface_id": "ns-5-f0000bd9/if-11",
+          "kind": "link",
+          "tc_handle": {
+            "missing": "not_applicable"
+          },
+          "tc_parent": {
+            "missing": "not_applicable"
+          },
+          "tc_kind": {
+            "missing": "not_applicable"
+          },
+          "traffic_scope": "all",
+          "service_direction": "both",
+          "metrics": [
+            {
+              "name": "rx_bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "tx_bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "rx_packets",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "tx_packets",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "rx_dropped",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "tx_dropped",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "rx_errors",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "tx_errors",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 64,
+              "availability": "available"
+            }
+          ],
+          "config": {
+            "status": "not_applicable",
+            "observed_at": {
+              "unix_ns": "1796185579103966419",
+              "mono_ns": "65875",
+              "pair_span_ns": "208"
+            },
+            "parameters": [],
+            "detail_gap": "not_applicable"
+          },
+          "continuity_reason": "first_observed"
+        },
+        {
+          "id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "generation": "ca8fabd1-25c3-45e5-a1c9-0136df13f06a",
+          "interface_id": "ns-5-f0000bd9/if-11",
+          "kind": "qdisc",
+          "tc_handle": "1:0",
+          "tc_parent": "root",
+          "tc_kind": "htb",
+          "traffic_scope": "unknown",
+          "service_direction": "upload",
+          "metrics": [
+            {
+              "name": "bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "packets",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "drops",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "overlimits",
+              "kind": "counter",
+              "unit": "events",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "requeues",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "backlog_bytes",
+              "kind": "gauge",
+              "unit": "bytes",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "qlen_packets",
+              "kind": "gauge",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            }
+          ],
+          "config": {
+            "status": "partial",
+            "observed_at": {
+              "unix_ns": "1796185579103966419",
+              "mono_ns": "65875",
+              "pair_span_ns": "208"
+            },
+            "parameters": [],
+            "detail_gap": "unsupported_kind"
+          },
+          "continuity_reason": "first_observed"
+        },
+        {
+          "id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "generation": "7b4ecb13-6162-4476-8034-3c0b3201ec9d",
+          "interface_id": "ns-5-f0000bd9/if-11",
+          "kind": "qdisc",
+          "tc_handle": "10:0",
+          "tc_parent": "1:1",
+          "tc_kind": "pfifo",
+          "traffic_scope": "unknown",
+          "service_direction": "upload",
+          "metrics": [
+            {
+              "name": "bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "packets",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "drops",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "overlimits",
+              "kind": "counter",
+              "unit": "events",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "requeues",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "backlog_bytes",
+              "kind": "gauge",
+              "unit": "bytes",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "qlen_packets",
+              "kind": "gauge",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            }
+          ],
+          "config": {
+            "status": "partial",
+            "observed_at": {
+              "unix_ns": "1796185579103966419",
+              "mono_ns": "65875",
+              "pair_span_ns": "208"
+            },
+            "parameters": [
+              {
+                "name": "queue_limit_packets",
+                "value": "20",
+                "source": "kernel_netlink"
+              }
+            ],
+            "detail_gap": "missing_attributes"
+          },
+          "continuity_reason": "first_observed"
+        },
+        {
+          "id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "generation": "f56f1e99-a56d-4e63-aab2-156e362be836",
+          "interface_id": "ns-5-f0000bd9/if-11",
+          "kind": "class",
+          "tc_handle": "1:1",
+          "tc_parent": "root",
+          "tc_kind": "htb",
+          "traffic_scope": "unknown",
+          "service_direction": "upload",
+          "metrics": [
+            {
+              "name": "bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "packets",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "drops",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "overlimits",
+              "kind": "counter",
+              "unit": "events",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "requeues",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "backlog_bytes",
+              "kind": "gauge",
+              "unit": "bytes",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "qlen_packets",
+              "kind": "gauge",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            }
+          ],
+          "config": {
+            "status": "partial",
+            "observed_at": {
+              "unix_ns": "1796185579103966419",
+              "mono_ns": "65875",
+              "pair_span_ns": "208"
+            },
+            "parameters": [
+              {
+                "name": "rate_bps",
+                "value": "10000000",
+                "source": "kernel_netlink"
+              },
+              {
+                "name": "ceil_bps",
+                "value": "20000000",
+                "source": "kernel_netlink"
+              },
+              {
+                "name": "quantum_bytes",
+                "value": "125000",
+                "source": "kernel_netlink"
+              }
+            ],
+            "detail_gap": "missing_attributes"
+          },
+          "continuity_reason": "first_observed"
+        },
+        {
+          "id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "generation": "b950e473-2d0e-4df6-a057-b899fa37b7b0",
+          "interface_id": "ns-5-f0000bd9/if-11",
+          "kind": "class",
+          "tc_handle": "1:2",
+          "tc_parent": "root",
+          "tc_kind": "htb",
+          "traffic_scope": "unknown",
+          "service_direction": "upload",
+          "metrics": [
+            {
+              "name": "bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "packets",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "drops",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "overlimits",
+              "kind": "counter",
+              "unit": "events",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "requeues",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "backlog_bytes",
+              "kind": "gauge",
+              "unit": "bytes",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "qlen_packets",
+              "kind": "gauge",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            }
+          ],
+          "config": {
+            "status": "partial",
+            "observed_at": {
+              "unix_ns": "1796185579103966419",
+              "mono_ns": "65875",
+              "pair_span_ns": "208"
+            },
+            "parameters": [
+              {
+                "name": "rate_bps",
+                "value": "100000000",
+                "source": "kernel_netlink"
+              },
+              {
+                "name": "ceil_bps",
+                "value": "100000000",
+                "source": "kernel_netlink"
+              },
+              {
+                "name": "quantum_bytes",
+                "value": "200000",
+                "source": "kernel_netlink"
+              }
+            ],
+            "detail_gap": "missing_attributes"
+          },
+          "continuity_reason": "first_observed"
+        }
+      ],
+      "classifiers": [
+        {
+          "interface_id": "ns-5-f0000bd9/if-11",
+          "direction": "egress",
+          "observed_at": {
+            "unix_ns": "1796185579103966419",
+            "mono_ns": "65875",
+            "pair_span_ns": "208"
+          },
+          "status": "partial",
+          "default_class_source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "rules": [
+            {
+              "priority": 1,
+              "protocol": "ipv4",
+              "selector": {
+                "kind": "unsupported"
+              },
+              "action": {
+                "kind": "unsupported"
+              }
+            },
+            {
+              "priority": 1,
+              "protocol": "ipv4",
+              "selector": {
+                "address_field": "destination",
+                "cidr": "10.0.0.0/8",
+                "kind": "prefix"
+              },
+              "action": {
+                "kind": "class",
+                "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.3",
+    "event_name": "eth.infra.network_samples",
+    "node_id": "infra/integration-host",
+    "service_name": "brakebear-observer",
+    "process_id": "916af73e-1f0d-4660-a45e-ca6f29833dfc",
+    "event_seq": 1,
+    "context_id": "3726a754-df7e-476a-a228-441c303d5018",
+    "timestamp_unix_ns": "1796185580104746961",
+    "mode": "production",
+    "data": {
+      "contract_version": "brakebear.network/0.1",
+      "window_seq": 0,
+      "window_start_mono_ns": "0",
+      "window_end_mono_ns": "1000000000",
+      "start_anchor": {
+        "unix_ns": "1796185579113823669",
+        "mono_ns": "9923083",
+        "pair_span_ns": "250"
+      },
+      "anchor": {
+        "unix_ns": "1796185580104746961",
+        "mono_ns": "1000846084",
+        "pair_span_ns": "541"
+      },
+      "clock_continuity": "within_tolerance",
+      "fragment_index": 0,
+      "fragment_count": 1,
+      "source_results": [
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "status": "partially_observed",
+          "expected_polls": 9,
+          "attempted_polls": 8,
+          "missed_polls": 1,
+          "reason": "sampler_late"
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "status": "partially_observed",
+          "expected_polls": 9,
+          "attempted_polls": 8,
+          "missed_polls": 1,
+          "reason": "sampler_late"
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "status": "partially_observed",
+          "expected_polls": 9,
+          "attempted_polls": 8,
+          "missed_polls": 1,
+          "reason": "sampler_late"
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "status": "partially_observed",
+          "expected_polls": 9,
+          "attempted_polls": 8,
+          "missed_polls": 1,
+          "reason": "sampler_late"
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "status": "partially_observed",
+          "expected_polls": 9,
+          "attempted_polls": 8,
+          "missed_polls": 1,
+          "reason": "sampler_late"
+        }
+      ],
+      "observations": [
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "poll_seq": 1,
+          "read_start_mono_ns": "100467792",
+          "read_end_mono_ns": "100926208",
+          "status": "ok",
+          "values": [
+            "0",
+            "70",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "poll_seq": 2,
+          "read_start_mono_ns": "200633875",
+          "read_end_mono_ns": "200825500",
+          "status": "ok",
+          "values": [
+            "0",
+            "70",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "poll_seq": 3,
+          "read_start_mono_ns": "300285792",
+          "read_end_mono_ns": "300458667",
+          "status": "ok",
+          "values": [
+            "0",
+            "70",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "poll_seq": 4,
+          "read_start_mono_ns": "400832208",
+          "read_end_mono_ns": "401061167",
+          "status": "ok",
+          "values": [
+            "0",
+            "70",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "poll_seq": 5,
+          "read_start_mono_ns": "501076750",
+          "read_end_mono_ns": "501314500",
+          "status": "ok",
+          "values": [
+            "0",
+            "70",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "poll_seq": 6,
+          "read_start_mono_ns": "600793792",
+          "read_end_mono_ns": "600980833",
+          "status": "ok",
+          "values": [
+            "0",
+            "70",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "poll_seq": 7,
+          "read_start_mono_ns": "700293083",
+          "read_end_mono_ns": "700561167",
+          "status": "ok",
+          "values": [
+            "0",
+            "70",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/link/11",
+          "poll_seq": 8,
+          "read_start_mono_ns": "801249292",
+          "read_end_mono_ns": "801572375",
+          "status": "ok",
+          "values": [
+            "0",
+            "70",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "poll_seq": 1,
+          "read_start_mono_ns": "100467792",
+          "read_end_mono_ns": "100926208",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "poll_seq": 2,
+          "read_start_mono_ns": "200633875",
+          "read_end_mono_ns": "200825500",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "poll_seq": 3,
+          "read_start_mono_ns": "300285792",
+          "read_end_mono_ns": "300458667",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "poll_seq": 4,
+          "read_start_mono_ns": "400832208",
+          "read_end_mono_ns": "401061167",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "poll_seq": 5,
+          "read_start_mono_ns": "501076750",
+          "read_end_mono_ns": "501314500",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "poll_seq": 6,
+          "read_start_mono_ns": "600793792",
+          "read_end_mono_ns": "600980833",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "poll_seq": 7,
+          "read_start_mono_ns": "700293083",
+          "read_end_mono_ns": "700561167",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/10000/ffffffff",
+          "poll_seq": 8,
+          "read_start_mono_ns": "801249292",
+          "read_end_mono_ns": "801572375",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "poll_seq": 1,
+          "read_start_mono_ns": "100467792",
+          "read_end_mono_ns": "100926208",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "poll_seq": 2,
+          "read_start_mono_ns": "200633875",
+          "read_end_mono_ns": "200825500",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "poll_seq": 3,
+          "read_start_mono_ns": "300285792",
+          "read_end_mono_ns": "300458667",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "poll_seq": 4,
+          "read_start_mono_ns": "400832208",
+          "read_end_mono_ns": "401061167",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "poll_seq": 5,
+          "read_start_mono_ns": "501076750",
+          "read_end_mono_ns": "501314500",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "poll_seq": 6,
+          "read_start_mono_ns": "600793792",
+          "read_end_mono_ns": "600980833",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "poll_seq": 7,
+          "read_start_mono_ns": "700293083",
+          "read_end_mono_ns": "700561167",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/qdisc/11/100000/10001",
+          "poll_seq": 8,
+          "read_start_mono_ns": "801249292",
+          "read_end_mono_ns": "801572375",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "poll_seq": 1,
+          "read_start_mono_ns": "100467792",
+          "read_end_mono_ns": "100926208",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "poll_seq": 2,
+          "read_start_mono_ns": "200633875",
+          "read_end_mono_ns": "200825500",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "poll_seq": 3,
+          "read_start_mono_ns": "300285792",
+          "read_end_mono_ns": "300458667",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "poll_seq": 4,
+          "read_start_mono_ns": "400832208",
+          "read_end_mono_ns": "401061167",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "poll_seq": 5,
+          "read_start_mono_ns": "501076750",
+          "read_end_mono_ns": "501314500",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "poll_seq": 6,
+          "read_start_mono_ns": "600793792",
+          "read_end_mono_ns": "600980833",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "poll_seq": 7,
+          "read_start_mono_ns": "700293083",
+          "read_end_mono_ns": "700561167",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10001/ffffffff",
+          "poll_seq": 8,
+          "read_start_mono_ns": "801249292",
+          "read_end_mono_ns": "801572375",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "poll_seq": 1,
+          "read_start_mono_ns": "100467792",
+          "read_end_mono_ns": "100926208",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "poll_seq": 2,
+          "read_start_mono_ns": "200633875",
+          "read_end_mono_ns": "200825500",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "poll_seq": 3,
+          "read_start_mono_ns": "300285792",
+          "read_end_mono_ns": "300458667",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "poll_seq": 4,
+          "read_start_mono_ns": "400832208",
+          "read_end_mono_ns": "401061167",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "poll_seq": 5,
+          "read_start_mono_ns": "501076750",
+          "read_end_mono_ns": "501314500",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "poll_seq": 6,
+          "read_start_mono_ns": "600793792",
+          "read_end_mono_ns": "600980833",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "poll_seq": 7,
+          "read_start_mono_ns": "700293083",
+          "read_end_mono_ns": "700561167",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source_id": "ns-5-f0000bd9/class/11/10002/ffffffff",
+          "poll_seq": 8,
+          "read_start_mono_ns": "801249292",
+          "read_end_mono_ns": "801572375",
+          "status": "ok",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    }
+  }
+]

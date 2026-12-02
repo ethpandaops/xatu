@@ -22,3 +22,4 @@ plugins:
       - pool=github.com/ethpandaops/xatu/pkg/proto/telemetry/pq.*
       - pool=github.com/ethpandaops/xatu/pkg/proto/telemetry/cl.*
       - pool=github.com/ethpandaops/xatu/pkg/proto/telemetry/metrics.*
+      - pool=github.com/ethpandaops/xatu/pkg/proto/telemetry/infra.*

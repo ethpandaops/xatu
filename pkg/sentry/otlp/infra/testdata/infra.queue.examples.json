@@ -1,0 +1,464 @@
+[
+  {
+    "schema_version": "eth.telemetry/0.3",
+    "event_name": "eth.infra.network_context",
+    "node_id": "infra/fixture-host-1",
+    "service_name": "brakebear-observer",
+    "process_id": "11111111-1111-4111-8111-111111111111",
+    "event_seq": 0,
+    "context_id": "context-1",
+    "timestamp_unix_ns": "1800000000000000000",
+    "mode": "production",
+    "data": {
+      "contract_version": "brakebear.network/0.1",
+      "network": {
+        "name": "fixture-net",
+        "genesis_validators_root": "0x1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "host": {
+        "id": "fixture-host-1",
+        "boot_id": "22222222-2222-4222-8222-222222222222",
+        "provider": "fixture-provider",
+        "region": "fixture-region",
+        "instance_id": {
+          "missing": "unknown"
+        },
+        "instance_type": {
+          "missing": "unknown"
+        },
+        "cap_status": "unknown",
+        "provider_caps": []
+      },
+      "deployment_ref": "fixture/deploy-1",
+      "instrumentation_revision": "fixture-only",
+      "mode": "collect_only",
+      "collector_container_id": {
+        "missing": "not_applicable"
+      },
+      "collector_image": {
+        "requested_ref": "example.invalid/brakebear:fixture",
+        "image_config_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "repo_digests": [],
+        "repo_digests_status": "observed",
+        "architecture": "amd64",
+        "source_revision": {
+          "missing": "unknown"
+        }
+      },
+      "observed_at": {
+        "unix_ns": "1800000000000000000",
+        "mono_ns": "0",
+        "pair_span_ns": "80"
+      },
+      "previous_context_id": {
+        "missing": "not_applicable"
+      },
+      "clock": {
+        "source_process_id": "11111111-1111-4111-8111-111111111111",
+        "monotonic_origin": "process-start",
+        "monotonic_resolution_ns": "1",
+        "wall_resolution_ns": "1",
+        "step_tolerance_ns": "1000000"
+      },
+      "schedule": {
+        "interval_ns": "100000000",
+        "batch_interval_ns": "1000000000",
+        "reconcile_interval_ns": "30000000000"
+      },
+      "coverage": {
+        "namespace_discovery": "complete",
+        "host_uplink_discovery": "partial",
+        "tc_configuration": "partial",
+        "change_monitor": "available",
+        "excluded_sources": 0,
+        "exclusion_reason": "none"
+      },
+      "containers": [
+        {
+          "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "beacon",
+          "started_unix_ns": "1799999999000000000",
+          "network_mode": "bridge",
+          "namespace_id": "ns-bn",
+          "image": {
+            "requested_ref": "example.invalid/beacon:fixture",
+            "image_config_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "repo_digests": [],
+            "repo_digests_status": "observed",
+            "architecture": "amd64",
+            "source_revision": {
+              "missing": "unknown"
+            }
+          }
+        }
+      ],
+      "services": [
+        {
+          "service_id": "bn",
+          "node_id": "lighthouse-1",
+          "role": "beacon",
+          "selection": {
+            "kind": "exact_name",
+            "reference": "beacon"
+          },
+          "resolution": "resolved",
+          "container_ids": [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          "namespace_ids": [
+            "ns-bn"
+          ],
+          "attribution": "dedicated_namespace"
+        }
+      ],
+      "namespaces": [
+        {
+          "id": "ns-bn",
+          "inode": "4026533000",
+          "device": "4",
+          "is_host": false,
+          "service_ids": [
+            "bn"
+          ]
+        }
+      ],
+      "interfaces": [
+        {
+          "id": "bn-eth0",
+          "namespace_id": "ns-bn",
+          "ifindex": 2,
+          "name": "eth0",
+          "kind": "veth",
+          "scope": "container",
+          "master_id": {
+            "missing": "unknown"
+          },
+          "peer_id": {
+            "missing": "unknown"
+          },
+          "redirect_from_id": {
+            "missing": "not_applicable"
+          },
+          "docker_network_ids": [
+            "fixture-docker-network"
+          ],
+          "discovery": "configured"
+        }
+      ],
+      "sources": [
+        {
+          "id": "bn-link",
+          "generation": "33333333-3333-4333-8333-333333333333",
+          "interface_id": "bn-eth0",
+          "kind": "link",
+          "tc_handle": {
+            "missing": "not_applicable"
+          },
+          "tc_parent": {
+            "missing": "not_applicable"
+          },
+          "tc_kind": {
+            "missing": "not_applicable"
+          },
+          "traffic_scope": "all",
+          "service_direction": "both",
+          "metrics": [
+            {
+              "name": "rx_bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "tx_bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "rx_dropped",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": null,
+              "availability": "not_exposed"
+            }
+          ],
+          "config": {
+            "status": "not_applicable",
+            "observed_at": {
+              "unix_ns": "1800000000000000000",
+              "mono_ns": "0",
+              "pair_span_ns": "80"
+            },
+            "parameters": [],
+            "detail_gap": "not_applicable"
+          },
+          "continuity_reason": "first_observed"
+        },
+        {
+          "id": "bn-restricted",
+          "generation": "44444444-4444-4444-8444-444444444444",
+          "interface_id": "bn-eth0",
+          "kind": "class",
+          "tc_handle": "1:1",
+          "tc_parent": "1:",
+          "tc_kind": "htb",
+          "traffic_scope": "restricted",
+          "service_direction": "upload",
+          "metrics": [
+            {
+              "name": "bytes",
+              "kind": "counter",
+              "unit": "bytes",
+              "width_bits": 64,
+              "availability": "available"
+            },
+            {
+              "name": "drops",
+              "kind": "counter",
+              "unit": "packets",
+              "width_bits": 32,
+              "availability": "available"
+            },
+            {
+              "name": "backlog_bytes",
+              "kind": "gauge",
+              "unit": "bytes",
+              "width_bits": 32,
+              "availability": "available"
+            }
+          ],
+          "config": {
+            "status": "partial",
+            "observed_at": {
+              "unix_ns": "1800000000000000000",
+              "mono_ns": "0",
+              "pair_span_ns": "80"
+            },
+            "parameters": [
+              {
+                "name": "rate_bps",
+                "value": "50000000",
+                "source": "kernel_netlink"
+              },
+              {
+                "name": "ceil_bps",
+                "value": "50000000",
+                "source": "kernel_netlink"
+              }
+            ],
+            "detail_gap": "missing_attributes"
+          },
+          "continuity_reason": "first_observed"
+        }
+      ],
+      "classifiers": []
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.3",
+    "event_name": "eth.infra.network_samples",
+    "node_id": "infra/fixture-host-1",
+    "service_name": "brakebear-observer",
+    "process_id": "11111111-1111-4111-8111-111111111111",
+    "event_seq": 1,
+    "context_id": "context-1",
+    "timestamp_unix_ns": "1800000001000000000",
+    "mode": "production",
+    "data": {
+      "contract_version": "brakebear.network/0.1",
+      "window_seq": 0,
+      "window_start_mono_ns": "0",
+      "window_end_mono_ns": "1000000000",
+      "start_anchor": {
+        "unix_ns": "1800000000000000000",
+        "mono_ns": "0",
+        "pair_span_ns": "80"
+      },
+      "anchor": {
+        "unix_ns": "1800000001000000000",
+        "mono_ns": "1000000000",
+        "pair_span_ns": "80"
+      },
+      "clock_continuity": "within_tolerance",
+      "fragment_index": 0,
+      "fragment_count": 1,
+      "source_results": [
+        {
+          "source_id": "bn-link",
+          "status": "observed",
+          "expected_polls": 10,
+          "attempted_polls": 10,
+          "missed_polls": 0,
+          "reason": "none"
+        },
+        {
+          "source_id": "bn-restricted",
+          "status": "partially_observed",
+          "expected_polls": 10,
+          "attempted_polls": 1,
+          "missed_polls": 9,
+          "reason": "sampler_late"
+        }
+      ],
+      "observations": [
+        {
+          "source_id": "bn-link",
+          "poll_seq": 0,
+          "read_start_mono_ns": "0",
+          "read_end_mono_ns": "10000",
+          "status": "ok",
+          "values": [
+            "1000",
+            "0",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 1,
+          "read_start_mono_ns": "100000000",
+          "read_end_mono_ns": "100010000",
+          "status": "ok",
+          "values": [
+            "1100",
+            "25",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 2,
+          "read_start_mono_ns": "200000000",
+          "read_end_mono_ns": "200010000",
+          "status": "ok",
+          "values": [
+            "1200",
+            "50",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 3,
+          "read_start_mono_ns": "300000000",
+          "read_end_mono_ns": "300010000",
+          "status": "ok",
+          "values": [
+            "1300",
+            "75",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 4,
+          "read_start_mono_ns": "400000000",
+          "read_end_mono_ns": "400010000",
+          "status": "ok",
+          "values": [
+            "1400",
+            "100",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 5,
+          "read_start_mono_ns": "500000000",
+          "read_end_mono_ns": "500010000",
+          "status": "ok",
+          "values": [
+            "1500",
+            "125",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 6,
+          "read_start_mono_ns": "600000000",
+          "read_end_mono_ns": "600010000",
+          "status": "ok",
+          "values": [
+            "1600",
+            "150",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 7,
+          "read_start_mono_ns": "700000000",
+          "read_end_mono_ns": "700010000",
+          "status": "ok",
+          "values": [
+            "1700",
+            "175",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 8,
+          "read_start_mono_ns": "800000000",
+          "read_end_mono_ns": "800010000",
+          "status": "ok",
+          "values": [
+            "1800",
+            "200",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-link",
+          "poll_seq": 9,
+          "read_start_mono_ns": "900000000",
+          "read_end_mono_ns": "900010000",
+          "status": "ok",
+          "values": [
+            "1900",
+            "225",
+            {
+              "missing": "not_exposed"
+            }
+          ]
+        },
+        {
+          "source_id": "bn-restricted",
+          "poll_seq": 0,
+          "read_start_mono_ns": "0",
+          "read_end_mono_ns": "9999",
+          "status": "partial_dump",
+          "values": [
+            "18446744073709551615",
+            "0",
+            {
+              "missing": "partial_dump"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

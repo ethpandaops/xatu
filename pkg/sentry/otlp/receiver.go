@@ -350,6 +350,10 @@ func (r *Receiver) admit(ctx context.Context, pending []pendingEvent, count func
 		}
 
 		event, err := p.convert(meta)
+		if errors.Is(err, ErrUnsupportedRecord) {
+			r.metrics.addUnsupported(1)
+			continue
+		}
 		if err != nil {
 			count(p.label, resultRejected)
 			outcome.reject(1, fmt.Sprintf("%s: %.256s", p.label, err))

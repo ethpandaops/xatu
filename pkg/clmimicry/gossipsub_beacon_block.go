@@ -160,46 +160,55 @@ func (p *Processor) createAdditionalGossipSubBeaconBlockData(
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	case *TraceEventAltairBlock:
 		extra.Metadata = &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(evt.PeerID)}
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	case *TraceEventBellatrixBlock:
 		extra.Metadata = &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(evt.PeerID)}
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	case *TraceEventCapellaBlock:
 		extra.Metadata = &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(evt.PeerID)}
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	case *TraceEventDenebBlock:
 		extra.Metadata = &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(evt.PeerID)}
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	case *TraceEventElectraBlock:
 		extra.Metadata = &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(evt.PeerID)}
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	case *TraceEventFuluBlock:
 		extra.Metadata = &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(evt.PeerID)}
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	case *TraceEventGloasBlock:
 		extra.Metadata = &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(evt.PeerID)}
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	case *TraceEventPQBlock:
 		extra.Metadata = &libp2p.TraceEventMetadata{PeerId: wrapperspb.String(evt.PeerID)}
 		extra.Topic = wrapperspb.String(evt.Topic)
 		extra.MessageId = wrapperspb.String(evt.MsgID)
 		extra.MessageSize = wrapperspb.UInt32(uint32(evt.MsgSize))
+		extra.MessageSizeCompressed, extra.MessageSizeUncompressed, extra.MessageSizeSource = evt.protoMessageSizes()
 	default:
 		return nil, fmt.Errorf("createAdditionalGossipSubBeaconBlockData(): called with unknown block type")
 	}

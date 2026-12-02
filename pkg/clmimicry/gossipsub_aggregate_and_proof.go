@@ -127,6 +127,8 @@ func (p *Processor) handleAggregateAndProofFromAttestation(
 		return fmt.Errorf("failed to create additional data: %w", err)
 	}
 
+	additionalData.MessageSizeCompressed, additionalData.MessageSizeUncompressed, additionalData.MessageSizeSource = payload.protoMessageSizes()
+
 	metadata.AdditionalData = &xatu.ClientMeta_Libp2PTraceGossipsubAggregateAndProof{
 		Libp2PTraceGossipsubAggregateAndProof: additionalData,
 	}
@@ -214,6 +216,8 @@ func (p *Processor) handleAggregateAndProofFromCommitteeAttestation(
 	if err != nil {
 		return fmt.Errorf("failed to create additional data: %w", err)
 	}
+
+	additionalData.MessageSizeCompressed, additionalData.MessageSizeUncompressed, additionalData.MessageSizeSource = payload.protoMessageSizes()
 
 	metadata.AdditionalData = &xatu.ClientMeta_Libp2PTraceGossipsubAggregateAndProof{
 		Libp2PTraceGossipsubAggregateAndProof: additionalData,

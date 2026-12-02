@@ -166,3 +166,35 @@ topics:
   ".*":                            # Everything else
     activeShards: ["0-127"]        # 25% sampling
 ```
+
+## Decoded gossip message sizes
+
+Block, aggregate-and-proof and execution-payload-envelope payload builders accept
+optional `MsgSizeCompressed`, `MsgSizeUncompressed` (`*uint32`) and
+`MsgSizeSource` (`*string`) in `TraceEventPayloadMetaData`. They populate the
+existing explicit size fields in Xatu events/storage. Other event families do
+not currently consume these optional fields.
+
+The existing `MsgSize` field and its interpretation are unchanged. No new field
+is inferred from it. Nil means unavailable; a pointer to zero is a known zero.
+Producers must check lengths fit uint32 before constructing the optional values;
+leave an overflowing length unavailable rather than wrapping it.
+
+Supply lengths from the actual compressed gossip payload and uncompressed signed
+object SSZ, excluding pubsub protobuf/RPC and transport framing. A reserialized
+unsigned block or a freshly recompressed object is not the original received
+representation. Each length may be supplied independently.
+
+The source describes how the legacy `MsgSize` was measured. Existing sources
+include `snappy_cache` (a matching cached compressed representation) and
+`decompressed_fallback` (decompressed bytes when compressed size is unavailable).
+Do not label a direct-buffer measurement as a cache hit. Producers with another
+measurement boundary should document a distinct source with their consumers,
+or leave provenance unavailable until verified. This library forwards the
+supplied source; it cannot certify the caller's measurement boundary.
+
+Existing producers remain compatible but will continue emitting missing explicit
+sizes until they supply these fields and rebuild against this API. For TYSM,
+update its observation hook/forwarder and embedded Xatu dependency together.
+This does not enable envelope observations or change event/sharding/output
+configuration; that path must be verified separately.

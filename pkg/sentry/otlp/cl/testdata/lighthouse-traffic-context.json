@@ -1,0 +1,322 @@
+[
+ {
+  "context_id": "test-context-traffic",
+  "data": {
+   "client_version": "test",
+   "deployment_ref": "unknown",
+   "descriptors": [
+    {
+     "category": "attestation",
+     "encoding": "snappy",
+     "id": 0,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "aggregate",
+     "encoding": "snappy",
+     "id": 1,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "beacon_block",
+     "encoding": "snappy",
+     "id": 2,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "execution_payload_envelope",
+     "encoding": "snappy",
+     "id": 3,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "data_availability",
+     "encoding": "snappy",
+     "id": 4,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "other_cl_gossip",
+     "encoding": "snappy",
+     "id": 5,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "data_availability",
+     "encoding": "opaque",
+     "id": 6,
+     "protocol": "gossipsub",
+     "representation": "partial_body",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "data_availability",
+     "encoding": "opaque",
+     "id": 7,
+     "protocol": "gossipsub",
+     "representation": "partial_metadata",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    }
+   ],
+   "genesis_time_unix_ns": "1799988000000000000",
+   "genesis_validators_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+   "instrumentation_revision": "bandwidth0.7.0",
+   "network": "example-devnet",
+   "network_library_revision": "e132621d",
+   "slot_duration_ns": "12000000000",
+   "subscription_config_ref": "unknown"
+  },
+  "event_name": "eth.cl.traffic_context",
+  "event_seq": 1,
+  "mode": "production",
+  "node_id": "test-node",
+  "process_id": "a70ea9c4-4209-407e-b733-720bd8cef1e7",
+  "schema_version": "eth.telemetry/0.3",
+  "service_name": "lighthouse-test",
+  "timestamp_unix_ns": "1796185763054963000"
+ },
+ {
+  "context_id": "test-context-traffic",
+  "data": {
+   "client_version": "test",
+   "deployment_ref": "unknown",
+   "descriptors": [
+    {
+     "category": "attestation",
+     "encoding": "snappy",
+     "id": 0,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "aggregate",
+     "encoding": "snappy",
+     "id": 1,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "beacon_block",
+     "encoding": "snappy",
+     "id": 2,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "execution_payload_envelope",
+     "encoding": "snappy",
+     "id": 3,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "data_availability",
+     "encoding": "snappy",
+     "id": 4,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "other_cl_gossip",
+     "encoding": "snappy",
+     "id": 5,
+     "protocol": "gossipsub",
+     "representation": "complete_payload",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "data_availability",
+     "encoding": "opaque",
+     "id": 6,
+     "protocol": "gossipsub",
+     "representation": "partial_body",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    },
+    {
+     "category": "data_availability",
+     "encoding": "opaque",
+     "id": 7,
+     "protocol": "gossipsub",
+     "representation": "partial_metadata",
+     "rx": {
+      "dispatch_before_hook": "connection handler to Behaviour dispatch",
+      "hook": "gossipsub Behaviour HandlerEvent::Message before peer/subscription filters; decoded valid and invalid payloads",
+      "status": "observed"
+     },
+     "tx": {
+      "dispatch_before_hook": "none",
+      "hook": "gossipsub Behaviour::send_message after successful per-peer try_push",
+      "status": "observed"
+     }
+    }
+   ],
+   "genesis_time_unix_ns": "1799988000000000000",
+   "genesis_validators_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+   "instrumentation_revision": "bandwidth0.7.0",
+   "network": "example-devnet",
+   "network_library_revision": "e132621d",
+   "slot_duration_ns": "12000000000",
+   "subscription_config_ref": "unknown"
+  },
+  "event_name": "eth.cl.traffic_context",
+  "event_seq": 0,
+  "mode": "production",
+  "node_id": "test-node",
+  "process_id": "bf5c27e3-09f4-43da-b975-96b153d20f72",
+  "schema_version": "eth.telemetry/0.3",
+  "service_name": "lighthouse-test",
+  "timestamp_unix_ns": "1796185763049685000"
+ }
+]

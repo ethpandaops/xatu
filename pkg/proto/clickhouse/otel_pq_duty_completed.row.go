@@ -37,7 +37,7 @@ type OtelPqDutyCompletedRow struct {
 	TerminalProcessId string `ch:"terminal_process_id" json:"terminal_process_id"`
 	Outcome string `ch:"outcome" json:"outcome"`
 	Reason string `ch:"reason" json:"reason"`
-	Late bool `ch:"late" json:"late"`
+	Late *bool `ch:"late" json:"late"`
 	CollectionClosedDateTime *int64 `ch:"collection_closed_date_time" json:"collection_closed_date_time"`
 	CollectionClosedDateTimeUnixNano *int64 `ch:"collection_closed_date_time_unix_nano" json:"collection_closed_date_time_unix_nano"`
 	CollectionClosedMonoNs *uint64 `ch:"collection_closed_mono_ns" json:"collection_closed_mono_ns"`
@@ -88,6 +88,8 @@ type OtelPqDutyCompletedRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	DeadlineDateTime *int64 `ch:"deadline_date_time" json:"deadline_date_time"`
+	DeadlineDateTimeUnixNano *int64 `ch:"deadline_date_time_unix_nano" json:"deadline_date_time_unix_nano"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -120,7 +122,9 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 	p.TerminalProcessId = r.TerminalProcessId
 	p.Outcome = r.Outcome
 	p.Reason = r.Reason
-	p.Late = r.Late
+	if r.Late != nil {
+		p.Late = wrapperspb.Bool(*r.Late)
+	}
 	if r.CollectionClosedDateTime != nil {
 		p.CollectionClosedDateTime = wrapperspb.Int64(*r.CollectionClosedDateTime)
 	}
@@ -203,5 +207,9 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
+	if r.DeadlineDateTime != nil {
+		p.DeadlineDateTime = wrapperspb.Int64(*r.DeadlineDateTime)
+	}
+	if r.DeadlineDateTimeUnixNano != nil { p.DeadlineDateTimeUnixNano = wrapperspb.Int64(*r.DeadlineDateTimeUnixNano) }
 	return p
 }

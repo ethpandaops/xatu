@@ -74,7 +74,7 @@ func (s *Sentry) processMempoolTransaction(ctx context.Context, signer types.Sig
 	}
 
 	// Build out the client meta for the event.
-	drift := s.clockDrift
+	drift := time.Duration(s.clockDrift.Load())
 
 	meta, err := s.createNewClientMeta(ctx, drift)
 	if err != nil {
@@ -139,7 +139,7 @@ func (s *Sentry) processMempoolTransaction(ctx context.Context, signer types.Sig
 // txpool without being included.
 func (s *Sentry) processRemovedMempoolTransactions(ctx context.Context, removed []*execution.RemovedTx) {
 	for _, tx := range removed {
-		drift := s.clockDrift
+		drift := time.Duration(s.clockDrift.Load())
 
 		meta, err := s.createNewClientMeta(ctx, drift)
 		if err != nil {

@@ -1,4 +1,4 @@
-// Package cl converts eth.cl.* client telemetry events (eth.telemetry/0.3)
+// Package cl converts eth.cl.* client telemetry events (eth.telemetry/0.3 and 0.4)
 // from OTLP log records into typed Xatu events.
 package cl
 
@@ -12,8 +12,11 @@ import (
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp"
 )
 
-// SchemaVersion is the eth.telemetry schema version these converters accept.
+// SchemaVersion is the original supported version, retained for historical producers.
 const SchemaVersion = "eth.telemetry/0.3"
+
+// SchemaVersion04 uses explicit publication targets and abandonment cutoffs.
+const SchemaVersion04 = "eth.telemetry/0.4"
 
 const (
 	objectPrefix       = "eth.cl."
@@ -22,8 +25,20 @@ const (
 	errorTypeAttribute = "error.type"
 )
 
-// Converters returns a converter for each eth.cl.* event of SchemaVersion.
+// Converters registers both historical 0.3 and current 0.4 event versions.
 func Converters() []otlp.Converter {
+	legacy := converters03()
+
+	all := append([]otlp.Converter(nil), legacy...)
+	for _, c := range legacy {
+		c.SchemaVersion = SchemaVersion04
+		all = append(all, c)
+	}
+
+	return all
+}
+
+func converters03() []otlp.Converter {
 	return []otlp.Converter{
 		converter("eth.cl.context", objectPrefix, xatu.Event_OTEL_CL_CONTEXT, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) string {
 			e.Data = &xatu.DecoratedEvent_OtelClContext{OtelClContext: contextEvent(o, r)}

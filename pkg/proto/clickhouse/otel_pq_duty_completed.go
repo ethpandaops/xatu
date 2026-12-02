@@ -643,10 +643,14 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 	// Add filter for column: late
 	if req.Late != nil {
 		switch filter := req.Late.Filter.(type) {
-		case *BoolFilter_Eq:
+		case *NullableBoolFilter_Eq:
 			qb.AddCondition("late", "=", filter.Eq)
-		case *BoolFilter_Ne:
+		case *NullableBoolFilter_Ne:
 			qb.AddCondition("late", "!=", filter.Ne)
+		case *NullableBoolFilter_IsNull:
+			qb.AddIsNullCondition("late")
+		case *NullableBoolFilter_IsNotNull:
+			qb.AddIsNotNullCondition("late")
 		default:
 			// Unsupported filter type
 		}
@@ -2014,6 +2018,48 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 		}
 	}
 
+	// Add filter for column: deadline_date_time
+	if req.DeadlineDateTime != nil {
+		switch filter := req.DeadlineDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("deadline_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("deadline_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("deadline_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("deadline_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("deadline_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("deadline_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("deadline_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("deadline_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("deadline_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("deadline_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("deadline_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2206,6 +2252,46 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
 		}
 	}
+	if req.DeadlineDateTimeUnixNano != nil {
+		if req.DeadlineDateTime != nil { return SQLQuery{}, fmt.Errorf("use either deadline_date_time or deadline_date_time_unix_nano, not both") }
+		switch filter := req.DeadlineDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("deadline_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("deadline_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("deadline_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("deadline_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("deadline_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("deadline_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("deadline_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("deadline_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("deadline_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.deadline_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.deadline_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -2231,7 +2317,7 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "terminal_date_time", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "collection_closed_date_time", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "selection_time_date_time", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "parent_root", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "published_at_date_time", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "terminal_date_time", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "collection_closed_date_time", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "selection_time_date_time", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "parent_root", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "published_at_date_time", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "deadline_date_time"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2241,6 +2327,7 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 		for i := range orderFields { if orderFields[i].Field == "collection_closed_date_time" { orderFields[i].Field = "_t.collection_closed_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "selection_time_date_time" { orderFields[i].Field = "_t.selection_time_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "published_at_date_time" { orderFields[i].Field = "_t.published_at_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "deadline_date_time" { orderFields[i].Field = "_t.deadline_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
@@ -2248,7 +2335,7 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`"}
 
 	return BuildParameterizedQuery("otel_pq_duty_completed", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2268,7 +2355,7 @@ func BuildGetOtelPqDutyCompletedQuery(req *GetOtelPqDutyCompletedRequest, option
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_duty_completed", columns, qb, orderByClause, 1, 0, options...)

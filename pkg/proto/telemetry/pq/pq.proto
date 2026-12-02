@@ -349,6 +349,8 @@ message DutyScheduled {
   google.protobuf.UInt64Value committee_index = 11 [ json_name = "committee_index" ];
   google.protobuf.UInt64Value committee_members = 12 [ json_name = "committee_members" ];
   google.protobuf.UInt64Value committees_per_slot = 13 [ json_name = "committees_per_slot" ];
+  // Present only for wire 0.4. Nominal publication target, not an abandonment deadline.
+  google.protobuf.UInt64Value scheduled_publish_unix_ns = 14 [ json_name = "scheduled_publish_unix_ns" ];
 }
 
 // DutyCompleted is the pq.duty_completed event.
@@ -361,6 +363,7 @@ message DutyCompleted {
   Time terminal = 6 [ json_name = "terminal" ];
   string outcome = 7 [ json_name = "outcome" ];
   string reason = 8 [ json_name = "reason" ];
+  // Historical wire 0.3 only. Absent semantically in 0.4, identified by envelope version.
   bool late = 9 [ json_name = "late" ];
   Point collection_closed = 10 [ json_name = "collection_closed" ];
   google.protobuf.UInt64Value available_signers = 11 [ json_name = "available_signers" ];
@@ -373,6 +376,8 @@ message DutyCompleted {
   Point published_at = 18 [ json_name = "published_at" ];
   google.protobuf.UInt64Value attestation_records = 19 [ json_name = "attestation_records" ];
   SlotClaimsList claims_by_slot = 20 [ json_name = "claims_by_slot" ];
+  // Actual abandonment cutoff, present only for wire 0.4 missed_deadline.
+  google.protobuf.UInt64Value deadline_unix_ns = 21 [ json_name = "deadline_unix_ns" ];
 }
 
 // AggregateTraffic is the pq.aggregate_traffic event: one second of one

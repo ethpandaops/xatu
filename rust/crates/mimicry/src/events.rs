@@ -284,10 +284,7 @@ mod tests {
             date_time.map(SystemTime::from),
             Some(received_at - Duration::from_millis(250))
         );
-        let drift = event
-            .meta
-            .and_then(|m| m.client)
-            .and_then(|c| c.clock_drift_ms);
+        let drift = event.meta.and_then(|m| m.client).and_then(|c| c.clock_drift_ms);
         assert_eq!(drift, Some(Int64Value { value: -250 }));
     }
 
@@ -298,10 +295,7 @@ mod tests {
             ..ClientMeta::default()
         };
         let event = node_record_event(&ExecutionNodeStatus::default(), meta);
-        let drift = event
-            .meta
-            .and_then(|m| m.client)
-            .and_then(|c| c.clock_drift_ms);
+        let drift = event.meta.and_then(|m| m.client).and_then(|c| c.clock_drift_ms);
         assert_eq!(drift, Some(Int64Value { value: 0 }));
     }
 

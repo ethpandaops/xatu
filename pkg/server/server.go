@@ -153,15 +153,17 @@ func (x *Xatu) Start(ctx context.Context) error {
 
 	g, gCtx := errgroup.WithContext(nctx)
 
-	g.Go(func() error {
-		if err := x.startMetrics(ctx); err != nil {
-			if err != http.ErrServerClosed {
-				return err
+	if x.config.MetricsAddr != "" {
+		g.Go(func() error {
+			if err := x.startMetrics(ctx); err != nil {
+				if err != http.ErrServerClosed {
+					return err
+				}
 			}
-		}
 
-		return nil
-	})
+			return nil
+		})
+	}
 
 	if x.config.PProfAddr != nil {
 		g.Go(func() error {

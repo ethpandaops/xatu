@@ -54,6 +54,7 @@ Follow the links for more information on each mode.
 - [**Mimicry**](./docs/mimicry.md) - Client that collects data from the execution layer P2P network.
 - [**Cannon**](./docs/cannon.md) - Client that runs along side a [Ethereum consensus client](https://ethereum.org/en/developers/docs/nodes-and-clients/#consensus-clients) and collects canonical finalized data via the consensus client's [Beacon API](https://ethereum.github.io/beacon-APIs/). _You must run your own consensus client_ and this projects cannon client will connect to it via the consensus client's http server.
 - [**Sentry Logs**](./docs/sentry-logs.md) - Vector-based log collection for Ethereum execution client structured logs. Collects block execution metrics and sends them to Xatu server via HTTP.
+- [**Run**](./docs/run.md) - Runs a server and a cannon in one process, writing straight to one ClickHouse database whose schema it applies on start. Suited to small deployments such as a local devnet.
 
 ## Getting Started
 

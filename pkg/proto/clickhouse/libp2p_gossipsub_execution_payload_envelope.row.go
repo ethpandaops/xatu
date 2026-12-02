@@ -53,6 +53,9 @@ type Libp2PGossipsubExecutionPayloadEnvelopeRow struct {
 	MetaClientGeoAutonomousSystemOrganization *string `ch:"meta_client_geo_autonomous_system_organization" json:"meta_client_geo_autonomous_system_organization"`
 	MetaNetworkId int32 `ch:"meta_network_id" json:"meta_network_id"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	MessageSizeCompressed *uint32 `ch:"message_size_compressed" json:"message_size_compressed"`
+	MessageSizeUncompressed *uint32 `ch:"message_size_uncompressed" json:"message_size_uncompressed"`
+	MessageSizeSource *string `ch:"message_size_source" json:"message_size_source"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -117,5 +120,14 @@ func (r *Libp2PGossipsubExecutionPayloadEnvelopeRow) ToProto() *Libp2PGossipsubE
 	}
 	p.MetaNetworkId = r.MetaNetworkId
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.MessageSizeCompressed != nil {
+		p.MessageSizeCompressed = wrapperspb.UInt32(*r.MessageSizeCompressed)
+	}
+	if r.MessageSizeUncompressed != nil {
+		p.MessageSizeUncompressed = wrapperspb.UInt32(*r.MessageSizeUncompressed)
+	}
+	if r.MessageSizeSource != nil {
+		p.MessageSizeSource = wrapperspb.String(*r.MessageSizeSource)
+	}
 	return p
 }

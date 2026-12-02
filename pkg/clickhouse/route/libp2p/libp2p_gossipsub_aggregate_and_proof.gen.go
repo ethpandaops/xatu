@@ -54,6 +54,9 @@ type libp2pGossipsubAggregateAndProofBatch struct {
 	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
 	MetaNetworkName                           proto.ColStr
 	AttestationDataIndex                      *proto.ColNullable[uint64]
+	MessageSizeCompressed                     *proto.ColNullable[uint32]
+	MessageSizeUncompressed                   *proto.ColNullable[uint32]
+	MessageSizeSource                         *proto.ColNullable[string]
 	rows                                      int
 }
 
@@ -69,6 +72,9 @@ func newlibp2pGossipsubAggregateAndProofBatch() *libp2pGossipsubAggregateAndProo
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		AttestationDataIndex:                      new(proto.ColUInt64).Nullable(),
+		MessageSizeCompressed:                     new(proto.ColUInt32).Nullable(),
+		MessageSizeUncompressed:                   new(proto.ColUInt32).Nullable(),
+		MessageSizeSource:                         new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -154,6 +160,9 @@ func (b *libp2pGossipsubAggregateAndProofBatch) Input() proto.Input {
 		{Name: "meta_client_geo_autonomous_system_organization", Data: b.MetaClientGeoAutonomousSystemOrganization},
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
 		{Name: "attestation_data_index", Data: b.AttestationDataIndex},
+		{Name: "message_size_compressed", Data: b.MessageSizeCompressed},
+		{Name: "message_size_uncompressed", Data: b.MessageSizeUncompressed},
+		{Name: "message_size_source", Data: b.MessageSizeSource},
 	}
 }
 
@@ -199,6 +208,9 @@ func (b *libp2pGossipsubAggregateAndProofBatch) Reset() {
 	b.MetaClientGeoAutonomousSystemOrganization.Reset()
 	b.MetaNetworkName.Reset()
 	b.AttestationDataIndex.Reset()
+	b.MessageSizeCompressed.Reset()
+	b.MessageSizeUncompressed.Reset()
+	b.MessageSizeSource.Reset()
 	b.rows = 0
 }
 
@@ -207,7 +219,7 @@ func (b *libp2pGossipsubAggregateAndProofBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 41)
+		row := make(map[string]any, 44)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -272,6 +284,21 @@ func (b *libp2pGossipsubAggregateAndProofBatch) Snapshot() []map[string]any {
 			row["attestation_data_index"] = v.Value
 		} else {
 			row["attestation_data_index"] = nil
+		}
+		if v := b.MessageSizeCompressed.Row(i); v.Set {
+			row["message_size_compressed"] = v.Value
+		} else {
+			row["message_size_compressed"] = nil
+		}
+		if v := b.MessageSizeUncompressed.Row(i); v.Set {
+			row["message_size_uncompressed"] = v.Value
+		} else {
+			row["message_size_uncompressed"] = nil
+		}
+		if v := b.MessageSizeSource.Row(i); v.Set {
+			row["message_size_source"] = v.Value
+		} else {
+			row["message_size_source"] = nil
 		}
 		out[i] = row
 	}

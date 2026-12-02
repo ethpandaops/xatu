@@ -648,6 +648,40 @@ func BuildListMempoolBlobTransactionAnnouncementQuery(req *ListMempoolBlobTransa
 		}
 	}
 
+	// Add filter for column: meta_client_clock_drift
+	if req.MetaClientClockDrift != nil {
+		switch filter := req.MetaClientClockDrift.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("meta_client_clock_drift", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("meta_client_clock_drift", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("meta_client_clock_drift", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("meta_client_clock_drift", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("meta_client_clock_drift", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("meta_client_clock_drift", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("meta_client_clock_drift", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("meta_client_clock_drift", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("meta_client_clock_drift")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("meta_client_clock_drift")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -673,7 +707,7 @@ func BuildListMempoolBlobTransactionAnnouncementQuery(req *ListMempoolBlobTransa
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "hash", "size", "peer_implementation", "peer_version", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_execution_fork_id_hash", "meta_execution_fork_id_next"}
+		validFields := []string{"updated_date_time", "event_date_time", "hash", "size", "peer_implementation", "peer_version", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_execution_fork_id_hash", "meta_execution_fork_id_next", "meta_client_clock_drift"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -685,7 +719,7 @@ func BuildListMempoolBlobTransactionAnnouncementQuery(req *ListMempoolBlobTransa
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "NULLIF(`hash`, repeat('\x00', 66)) AS `hash`", "size", "peer_implementation", "peer_version", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_execution_fork_id_hash", "meta_execution_fork_id_next"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "NULLIF(`hash`, repeat('\x00', 66)) AS `hash`", "size", "peer_implementation", "peer_version", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_execution_fork_id_hash", "meta_execution_fork_id_next", "meta_client_clock_drift"}
 
 	return BuildParameterizedQuery("mempool_blob_transaction_announcement", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -705,7 +739,7 @@ func BuildGetMempoolBlobTransactionAnnouncementQuery(req *GetMempoolBlobTransact
 	orderByClause := " ORDER BY meta_network_name, event_date_time, meta_client_name, hash"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "NULLIF(`hash`, repeat('\x00', 66)) AS `hash`", "size", "peer_implementation", "peer_version", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_execution_fork_id_hash", "meta_execution_fork_id_next"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "NULLIF(`hash`, repeat('\x00', 66)) AS `hash`", "size", "peer_implementation", "peer_version", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_execution_fork_id_hash", "meta_execution_fork_id_next", "meta_client_clock_drift"}
 
 	// Return single record
 	return BuildParameterizedQuery("mempool_blob_transaction_announcement", columns, qb, orderByClause, 1, 0, options...)

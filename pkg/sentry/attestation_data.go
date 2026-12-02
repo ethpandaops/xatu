@@ -105,7 +105,7 @@ func (s *Sentry) fetchValidatorAttestationData(ctx context.Context) ([]*v1.Valid
 				return
 			}
 
-			meta, err := s.createNewClientMeta(ctx)
+			meta, err := s.createNewClientMeta(ctx, 0)
 			if err != nil {
 				errChan <- err
 

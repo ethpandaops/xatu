@@ -6,8 +6,8 @@ import "common.proto";
 import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
-// Execution payload envelope gossip propagation from libp2p.
 
+// Execution payload envelope gossip propagation from libp2p.
 message Libp2pGossipsubExecutionPayloadEnvelope {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -83,6 +83,8 @@ message Libp2pGossipsubExecutionPayloadEnvelope {
   int32 meta_network_id = 46;
   // Ethereum network name
   string meta_network_name = 47;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 48;
 }
 
 // Request for listing libp2p_gossipsub_execution_payload_envelope records
@@ -166,18 +168,20 @@ message ListLibp2pGossipsubExecutionPayloadEnvelopeRequest {
   NullableStringFilter meta_client_geo_autonomous_system_organization = 36;
   // Filter by meta_network_id - Ethereum network ID (optional)
   Int32Filter meta_network_id = 37;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 38;
 
   // The maximum number of libp2p_gossipsub_execution_payload_envelope to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 38;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListLibp2pGossipsubExecutionPayloadEnvelope` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 39;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 40;
+  string order_by = 300003;
 }
 
 // Response for listing libp2p_gossipsub_execution_payload_envelope records
@@ -202,7 +206,7 @@ message GetLibp2pGossipsubExecutionPayloadEnvelopeResponse {
 
 // Query libp2p_gossipsub_execution_payload_envelope data
 service Libp2pGossipsubExecutionPayloadEnvelopeService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Execution payload envelope gossip propagation from libp2p.
   rpc List(ListLibp2pGossipsubExecutionPayloadEnvelopeRequest) returns (ListLibp2pGossipsubExecutionPayloadEnvelopeResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetLibp2pGossipsubExecutionPayloadEnvelopeRequest) returns (GetLibp2pGossipsubExecutionPayloadEnvelopeResponse);

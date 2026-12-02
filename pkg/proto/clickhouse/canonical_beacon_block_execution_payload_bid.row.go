@@ -55,6 +55,7 @@ type CanonicalBeaconBlockExecutionPayloadBidRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaLabels map[string]string `ch:"meta_labels" json:"meta_labels"`
+	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -129,5 +130,8 @@ func (r *CanonicalBeaconBlockExecutionPayloadBidRow) ToProto() *CanonicalBeaconB
 	p.MetaConsensusVersionPatch = r.MetaConsensusVersionPatch
 	p.MetaConsensusImplementation = r.MetaConsensusImplementation
 	p.MetaLabels = r.MetaLabels
+	if r.MetaClientClockDrift != nil {
+		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
 	return p
 }

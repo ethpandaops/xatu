@@ -101,7 +101,8 @@ func (s *Sentry) fetchAndEmitBeaconBlobs(ctx context.Context, blockRoot string, 
 		return
 	}
 
-	now := time.Now().Add(s.clockDrift)
+	drift := s.clockDrift
+	now := time.Now().Add(drift)
 
 	blockRootParsed, err := xatuethv1.StringToRoot(blockRoot)
 	if err != nil {
@@ -126,7 +127,7 @@ func (s *Sentry) fetchAndEmitBeaconBlobs(ctx context.Context, blockRoot string, 
 			VersionedHash:   versionedHash,
 		}
 
-		meta, err := s.createNewClientMeta(ctx)
+		meta, err := s.createNewClientMeta(ctx, drift)
 		if err != nil {
 			s.log.WithError(err).WithContext(ctx).Error("Failed to create client meta for beacon blob")
 

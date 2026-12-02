@@ -59,6 +59,7 @@ type executionStateSizeDeltaBatch struct {
 	MetaExecutionVersionPatch                 proto.ColStr
 	MetaExecutionImplementation               proto.ColStr
 	MetaLabels                                *proto.ColMap[string, string]
+	MetaClientClockDrift                      *proto.ColNullable[int64]
 	rows                                      int
 }
 
@@ -72,6 +73,7 @@ func newexecutionStateSizeDeltaBatch() *executionStateSizeDeltaBatch {
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaLabels:                                proto.NewMap[string, string](new(proto.ColStr), new(proto.ColStr)),
+		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -103,6 +105,7 @@ func (b *executionStateSizeDeltaBatch) appendMetadata(event *xatu.DecoratedEvent
 		b.MetaExecutionVersionPatch.Append("")
 		b.MetaExecutionImplementation.Append("")
 		b.MetaLabels.Append(nil)
+		b.MetaClientClockDrift.Append(proto.Nullable[int64]{})
 		return
 	}
 
@@ -132,6 +135,7 @@ func (b *executionStateSizeDeltaBatch) appendMetadata(event *xatu.DecoratedEvent
 	} else {
 		b.MetaLabels.Append(map[string]string{})
 	}
+	b.MetaClientClockDrift.Append(route.NullableInt64(event.GetMeta().GetClient().GetClockDriftMs()))
 }
 
 func (b *executionStateSizeDeltaBatch) Input() proto.Input {
@@ -182,6 +186,7 @@ func (b *executionStateSizeDeltaBatch) Input() proto.Input {
 		{Name: "meta_execution_version_patch", Data: &b.MetaExecutionVersionPatch},
 		{Name: "meta_execution_implementation", Data: &b.MetaExecutionImplementation},
 		{Name: "meta_labels", Data: b.MetaLabels},
+		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
 
@@ -232,6 +237,7 @@ func (b *executionStateSizeDeltaBatch) Reset() {
 	b.MetaExecutionVersionPatch.Reset()
 	b.MetaExecutionImplementation.Reset()
 	b.MetaLabels.Reset()
+	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
 
@@ -240,7 +246,7 @@ func (b *executionStateSizeDeltaBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 46)
+		row := make(map[string]any, 47)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["block_number"] = b.BlockNumber.Row(i)
 		row["state_root"] = string(b.StateRoot.Row(i))
@@ -307,6 +313,11 @@ func (b *executionStateSizeDeltaBatch) Snapshot() []map[string]any {
 		row["meta_execution_version_patch"] = b.MetaExecutionVersionPatch.Row(i)
 		row["meta_execution_implementation"] = b.MetaExecutionImplementation.Row(i)
 		row["meta_labels"] = b.MetaLabels.Row(i)
+		if v := b.MetaClientClockDrift.Row(i); v.Set {
+			row["meta_client_clock_drift"] = v.Value
+		} else {
+			row["meta_client_clock_drift"] = nil
+		}
 		out[i] = row
 	}
 

@@ -89,7 +89,9 @@ func (r *RelayMonitor) createNewPayloadDeliveredDecoratedEvent(
 	requestedAt time.Time,
 	responseAt time.Time,
 ) (*xatu.DecoratedEvent, error) {
-	clientMeta, err := r.createNewClientMeta(ctx)
+	drift := r.clockDrift
+
+	clientMeta, err := r.createNewClientMeta(ctx, drift)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get client meta")
 	}
@@ -111,7 +113,7 @@ func (r *RelayMonitor) createNewPayloadDeliveredDecoratedEvent(
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
 			Name:     xatu.Event_MEV_RELAY_PROPOSER_PAYLOAD_DELIVERED,
-			DateTime: timestamppb.New(requestedAt.Add(r.clockDrift)),
+			DateTime: timestamppb.New(requestedAt.Add(drift)),
 			Id:       uuid.New().String(),
 		},
 		Meta: &xatu.Meta{
@@ -208,7 +210,9 @@ func (r *RelayMonitor) createNewDecoratedEvent(
 	requestedAt time.Time,
 	responseAt time.Time,
 ) (*xatu.DecoratedEvent, error) {
-	clientMeta, err := r.createNewClientMeta(ctx)
+	drift := r.clockDrift
+
+	clientMeta, err := r.createNewClientMeta(ctx, drift)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get client meta")
 	}
@@ -230,7 +234,7 @@ func (r *RelayMonitor) createNewDecoratedEvent(
 	decoratedEvent := &xatu.DecoratedEvent{
 		Event: &xatu.Event{
 			Name:     xatu.Event_MEV_RELAY_BID_TRACE_BUILDER_BLOCK_SUBMISSION,
-			DateTime: timestamppb.New(requestedAt.Add(r.clockDrift)),
+			DateTime: timestamppb.New(requestedAt.Add(drift)),
 			Id:       uuid.New().String(),
 		},
 		Meta: &xatu.Meta{

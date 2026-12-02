@@ -40,7 +40,7 @@ type Discovery struct {
 	Config         *Config
 	sinks          []output.Sink
 	sinkSuppress   []observability.Suppressor // parallel to sinks; rate-limits per-sink send failure logs
-	coordinator    *coordinator.Client
+	coordinator    coordinator.Coordinator
 	p2p            p2p.P2P
 	status         *p2p.Status
 	log            observability.ContextualLogger
@@ -74,7 +74,7 @@ func New(ctx context.Context, log observability.ContextualLogger, config *Config
 		return nil, err
 	}
 
-	client, err := coordinator.New(&config.Coordinator, log)
+	client, err := coordinator.New(ctx, &config.Coordinator, log)
 	if err != nil {
 		return nil, err
 	}
@@ -240,6 +240,10 @@ func (d *Discovery) Start(ctx context.Context) error {
 }
 
 func (d *Discovery) ServeMetrics(ctx context.Context) error {
+	if d.Config.MetricsAddr == "" {
+		return nil
+	}
+
 	sm := http.NewServeMux()
 	sm.Handle("/metrics", promhttp.Handler())
 
@@ -368,7 +372,7 @@ func (d *Discovery) handleExecutionStatus(ctx context.Context, status *xatu.Exec
 	d.metrics.AddNodeRecordStatus(1, fmt.Sprintf("%d", status.GetNetworkId()), "execution", fmt.Sprintf("0x%x", status.GetForkId().GetHash()))
 
 	// Create and send status event for ClickHouse
-	if d.Config.P2P.Type == p2p.TypeXatu {
+	if d.Config.P2P.Type == p2p.TypeXatu || len(d.p2p.GetNetworkIds()) > 0 {
 		decoratedEvent, err := d.createExecutionStatusEvent(ctx, status)
 		if err != nil {
 			d.log.WithError(err).WithContext(ctx).Error("Failed to create execution status event")
@@ -493,6 +497,10 @@ func (d *Discovery) createNewExecutionClientMeta(_ context.Context, networkID ui
 			Id:   network.ID,
 		}
 	)
+
+	if d.Config.P2P.Ethereum.NetworkOverride != "" {
+		networkMeta.Name = d.Config.P2P.Ethereum.NetworkOverride
+	}
 
 	return &xatu.ClientMeta{
 		Name:           "xatu-discovery", // Fixed client name

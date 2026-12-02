@@ -15,10 +15,13 @@ labels:
 ntpServer: time.google.com
 
 coordinator:
+  # type: grpc                  # or clickhouse, which keeps positions in a cannon_location table
   address: localhost:8080
   # tls: false
   # headers:
   #   authorization: Someb64Value
+  # clickhouse:
+  #   dsn: clickhouse://default:password@localhost:9000/mainnet
 
 # Ethereum node connection, grouped by layer.
 #   ethereum.beacon is ALWAYS required — every deriver reads the beacon node, and

@@ -85,6 +85,11 @@ type DateTime64Value struct {
 	Timestamp uint64
 }
 
+// DateTime64NanoValue is a signed Unix nanosecond timestamp. Legacy DateTime64Value stays in microseconds.
+type DateTime64NanoValue struct {
+	Timestamp int64
+}
+
 // QueryBuilder helps construct parameterized SQL queries safely
 type QueryBuilder struct {
 	conditions []string
@@ -139,6 +144,12 @@ func (qb *QueryBuilder) AddCondition(column, operator string, value interface{})
 		// Go driver from auto-casting uint64 values to DateTime64 type.
 		qb.conditions = append(qb.conditions, fmt.Sprintf("_t.%s %s fromUnixTimestamp64Micro(toInt64(%s))", column, operator, placeholder))
 		qb.args = append(qb.args, v.Timestamp)
+	case DateTime64NanoValue:
+		// For DateTime64 values, use table alias _t. to reference original column and avoid
+		// collision with SELECT aliases. Wrap parameter with toInt64() to prevent ClickHouse
+		// Go driver from auto-casting uint64 values to DateTime64 type.
+		qb.conditions = append(qb.conditions, fmt.Sprintf("_t.%s %s fromUnixTimestamp64Nano(toInt64(%s))", column, operator, placeholder))
+		qb.args = append(qb.args, v.Timestamp)
 	default:
 		// Regular value
 		qb.conditions = append(qb.conditions, fmt.Sprintf("%s %s %s", column, operator, placeholder))
@@ -166,6 +177,12 @@ func (qb *QueryBuilder) AddBetweenCondition(column string, minValue, maxValue in
 		minV := minValue.(DateTime64Value)
 		maxV := maxValue.(DateTime64Value)
 		qb.conditions = append(qb.conditions, fmt.Sprintf("_t.%s BETWEEN fromUnixTimestamp64Micro(toInt64(%s)) AND fromUnixTimestamp64Micro(toInt64(%s))",
+			column, placeholderMin, placeholderMax))
+		qb.args = append(qb.args, minV.Timestamp, maxV.Timestamp)
+	case DateTime64NanoValue:
+		minV := minValue.(DateTime64NanoValue)
+		maxV := maxValue.(DateTime64NanoValue)
+		qb.conditions = append(qb.conditions, fmt.Sprintf("_t.%s BETWEEN fromUnixTimestamp64Nano(toInt64(%s)) AND fromUnixTimestamp64Nano(toInt64(%s))",
 			column, placeholderMin, placeholderMax))
 		qb.args = append(qb.args, minV.Timestamp, maxV.Timestamp)
 	default:
@@ -198,6 +215,16 @@ func (qb *QueryBuilder) AddInCondition(column string, values []interface{}) {
 			for i, v := range values {
 				dt := v.(DateTime64Value)
 				placeholders[i] = fmt.Sprintf("fromUnixTimestamp64Micro(toInt64(%s))", qb.formatVariable(qb.argCounter))
+				qb.args = append(qb.args, dt.Timestamp)
+				qb.argCounter++
+			}
+			qb.conditions = append(qb.conditions, fmt.Sprintf("_t.%s IN (%s)", column, strings.Join(placeholders, ", ")))
+			return
+		case DateTime64NanoValue:
+			placeholders := make([]string, len(values))
+			for i, v := range values {
+				dt := v.(DateTime64NanoValue)
+				placeholders[i] = fmt.Sprintf("fromUnixTimestamp64Nano(toInt64(%s))", qb.formatVariable(qb.argCounter))
 				qb.args = append(qb.args, dt.Timestamp)
 				qb.argCounter++
 			}
@@ -240,6 +267,16 @@ func (qb *QueryBuilder) AddNotInCondition(column string, values []interface{}) {
 			for i, v := range values {
 				dt := v.(DateTime64Value)
 				placeholders[i] = fmt.Sprintf("fromUnixTimestamp64Micro(toInt64(%s))", qb.formatVariable(qb.argCounter))
+				qb.args = append(qb.args, dt.Timestamp)
+				qb.argCounter++
+			}
+			qb.conditions = append(qb.conditions, fmt.Sprintf("_t.%s NOT IN (%s)", column, strings.Join(placeholders, ", ")))
+			return
+		case DateTime64NanoValue:
+			placeholders := make([]string, len(values))
+			for i, v := range values {
+				dt := v.(DateTime64NanoValue)
+				placeholders[i] = fmt.Sprintf("fromUnixTimestamp64Nano(toInt64(%s))", qb.formatVariable(qb.argCounter))
 				qb.args = append(qb.args, dt.Timestamp)
 				qb.argCounter++
 			}

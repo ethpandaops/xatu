@@ -16,15 +16,15 @@ import (
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 )
 
-type Client struct {
-	config *Config
-	log    observability.ContextualLogger
-
-	conn *grpc.ClientConn
-	pb   xatu.CoordinatorClient
+// Coordinator keeps the position of each cannon deriver.
+type Coordinator interface {
+	// GetCannonLocation returns nil when no location is stored yet.
+	GetCannonLocation(ctx context.Context, typ xatu.CannonType, networkID string) (*xatu.CannonLocation, error)
+	UpsertCannonLocationRequest(ctx context.Context, location *xatu.CannonLocation) error
 }
 
-func New(config *Config, log observability.ContextualLogger) (*Client, error) {
+// New returns the coordinator selected by config.Type.
+func New(ctx context.Context, config *Config, log observability.ContextualLogger) (Coordinator, error) {
 	if config == nil {
 		return nil, errors.New("config is required")
 	}
@@ -33,6 +33,22 @@ func New(config *Config, log observability.ContextualLogger) (*Client, error) {
 		return nil, err
 	}
 
+	if config.Type == TypeClickHouse {
+		return newClickHouseStore(ctx, &config.ClickHouse)
+	}
+
+	return newClient(config, log)
+}
+
+type Client struct {
+	config *Config
+	log    observability.ContextualLogger
+
+	conn *grpc.ClientConn
+	pb   xatu.CoordinatorClient
+}
+
+func newClient(config *Config, log observability.ContextualLogger) (*Client, error) {
 	opts := []grpc.DialOption{
 		observability.GRPCClientOption(),
 	}

@@ -39,7 +39,9 @@ Discovery requires a single `yaml` config file. An example file can be found [he
 | metricsAddr | string | `:9090` | The address the metrics server will listen on |
 | pprofAddr | string | | The address the [pprof](https://github.com/google/pprof) server will listen on. When ommited, the pprof server will not be started |
 | coordinator | object |  | [Coordinator](./server.md#coordinator) configuration |
-| coordinator.address | string |  | The address of the [xatu server](./server.md) |
+| coordinator.type | string | `xatu` | Where node records are kept: `xatu` (a [xatu server](./server.md) coordinator) or `clickhouse` (a `discovery_node_record` table, created if missing) |
+| coordinator.address | string |  | `xatu` type only. The address of the [xatu server](./server.md) |
+| coordinator.clickhouse.dsn | string |  | `clickhouse` type only. DSN of the database holding `discovery_node_record`, such as `clickhouse://default:password@localhost:9000/mainnet` |
 | coordinator.maxQueueSize | int | `51200` | The maximum queue size to buffer node records for delayed processing. If the queue gets full it drops the node records |
 | coordinator.batchTimeout | string | `5s` | The maximum duration for constructing a batch. Processor forcefully sends available node records when timeout is reached |
 | coordinator.exportTimeout | string | `30s` | The maximum duration for exporting node records. If the timeout is reached, the export will be cancelled |
@@ -73,6 +75,8 @@ P2P configuration to statically set discovery node records (boot nodes).
 | p2p.config.discV5 | bool | `true` | enable Node Discovery Protocol v5 *Note: both Node Discovery Protocol v4 and v5 can be enabled at the same time* |
 | p2p.config.restart | string | `2m` | Time between initiating discovery scans, will generate a fresh private key each time |
 | p2p.config.bootNodes | array<string> |  | List of boot nodes to connect to |
+| p2p.config.networkIds | array<string> |  | List of network ids to keep execution statuses for (decimal format). When set, execution statuses are also sent to the outputs |
+| p2p.config.forkIdHashes | array<string> |  | List of [Fork ID hash](https://eips.ethereum.org/EIPS/eip-2124) to keep execution statuses for (hex string) |
 
 ### Simple Static Example
 

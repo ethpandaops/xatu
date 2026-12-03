@@ -8,6 +8,7 @@ import (
 	"github.com/ethpandaops/go-eth2-client/api"
 	"github.com/ethpandaops/go-eth2-client/spec"
 	"github.com/ethpandaops/go-eth2-client/spec/gloas"
+	"github.com/ethpandaops/go-eth2-client/spec/phase0"
 	ssz "github.com/ferranbt/fastssz"
 	"github.com/golang/snappy"
 	"github.com/google/uuid"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/ethpandaops/xatu/pkg/observability"
 	"github.com/ethpandaops/xatu/pkg/proto/eth"
+	v2 "github.com/ethpandaops/xatu/pkg/proto/eth/v2"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 	"github.com/ethpandaops/xatu/pkg/sentry/ethereum"
 )
@@ -25,7 +27,7 @@ type ValidatorBlock struct {
 	log        observability.ContextualLogger
 	snapshot   *ValidatorBlockDataSnapshot
 	event      *api.VersionedProposal
-	envelope   *gloas.ExecutionPayloadEnvelope
+	epbs       *api.VersionedEPBSProposal
 	beacon     *ethereum.BeaconNode
 	clientMeta *xatu.ClientMeta
 	id         uuid.UUID
@@ -36,11 +38,12 @@ type ValidatorBlockDataSnapshot struct {
 	RequestDuration time.Duration
 }
 
-// NewValidatorBlock creates a validator block event. From Gloas the payload is
-// not in the block; envelope carries it when the beacon node built it, else nil.
+// NewValidatorBlock creates a validator block event from a v3 proposal before
+// Gloas, or from an ePBS proposal from Gloas on; the other is nil. An ePBS
+// proposal carries the execution payload only when the beacon node built it.
 func NewValidatorBlock(
 	log observability.ContextualLogger, event *api.VersionedProposal,
-	envelope *gloas.ExecutionPayloadEnvelope,
+	epbs *api.VersionedEPBSProposal,
 	snapshot *ValidatorBlockDataSnapshot,
 	beacon *ethereum.BeaconNode,
 	clientMeta *xatu.ClientMeta,
@@ -48,7 +51,7 @@ func NewValidatorBlock(
 	return &ValidatorBlock{
 		log:        log.WithField("event", "BEACON_API_ETH_V3_VALIDATOR_BLOCK"),
 		event:      event,
-		envelope:   envelope,
+		epbs:       epbs,
 		snapshot:   snapshot,
 		beacon:     beacon,
 		clientMeta: clientMeta,
@@ -57,7 +60,17 @@ func NewValidatorBlock(
 }
 
 func (e *ValidatorBlock) Decorate(_ context.Context) (*xatu.DecoratedEvent, error) {
-	data, err := eth.NewEventBlockV2FromVersionedProposal(e.event)
+	var (
+		data *v2.EventBlockV2
+		err  error
+	)
+
+	if e.epbs != nil {
+		data, err = eth.NewEventBlockV2FromEPBSProposal(e.epbs)
+	} else {
+		data, err = eth.NewEventBlockV2FromVersionedProposal(e.event)
+	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +97,7 @@ func (e *ValidatorBlock) Decorate(_ context.Context) (*xatu.DecoratedEvent, erro
 }
 
 func (e *ValidatorBlock) ShouldIgnore(_ context.Context) (bool, error) {
-	return e.event == nil, nil
+	return e.event == nil && e.epbs == nil, nil
 }
 
 func (e *ValidatorBlock) addAdditionalData(decoratedEvent *xatu.DecoratedEvent) error {
@@ -101,43 +114,24 @@ func (e *ValidatorBlock) addAdditionalData(decoratedEvent *xatu.DecoratedEvent) 
 }
 
 func (e *ValidatorBlock) getAdditionalData() (*xatu.ClientMeta_AdditionalEthV3ValidatorBlockData, error) {
+	if e.epbs != nil {
+		return e.getEPBSAdditionalData()
+	}
+
 	proposalSlot, err := e.event.Slot()
 	if err != nil {
 		return nil, err
 	}
 
-	slot := e.beacon.Metadata().Wallclock().Slots().FromNumber(uint64(proposalSlot))
-	epoch := e.beacon.Metadata().Wallclock().Epochs().FromSlot(uint64(proposalSlot))
-
-	extra := &xatu.ClientMeta_AdditionalEthV3ValidatorBlockData{
-		Version:     e.event.Version.String(),
-		RequestedAt: timestamppb.New(e.snapshot.RequestAt),
-		RequestDurationMs: &wrapperspb.UInt64Value{
-			Value: safeUint64FromInt64(e.snapshot.RequestDuration.Milliseconds()),
-		},
-		Slot: &xatu.SlotV2{
-			StartDateTime: timestamppb.New(slot.TimeWindow().Start()),
-			Number:        &wrapperspb.UInt64Value{Value: uint64(proposalSlot)},
-		},
-		Epoch: &xatu.EpochV2{
-			Number:        &wrapperspb.UInt64Value{Value: epoch.Number()},
-			StartDateTime: timestamppb.New(epoch.TimeWindow().Start()),
-		},
-	}
+	extra := e.newAdditionalData(e.event.Version, proposalSlot)
 
 	var (
-		txCount, txSize                  int
-		transactionsBytes                []byte
+		txs                              [][]byte
 		totalBytes, totalBytesCompressed uint64
 	)
 
-	addTxData := func(txs [][]byte) {
-		txCount = len(txs)
-
-		for _, tx := range txs {
-			txSize += len(tx)
-			transactionsBytes = append(transactionsBytes, tx...)
-		}
+	addTxData := func(blockTxs [][]byte) {
+		txs = blockTxs
 	}
 
 	switch e.event.Version {
@@ -211,35 +205,122 @@ func (e *ValidatorBlock) getAdditionalData() (*xatu.ClientMeta_AdditionalEthV3Va
 		}
 
 		addTxData(fuluTxs)
-	case spec.DataVersionGloas:
-		// EIP-7732: the block body has no execution payload, so block size is the
-		// body alone. Transactions come from the envelope when the beacon node
-		// built the payload; a builder's payload is not visible at proposal time.
-		totalBytes, totalBytesCompressed, err = computeBlockSize(e.event.Gloas.Body)
-		if err != nil {
-			e.log.WithError(err).Warn("Failed to compute gloas block size")
-		}
-
-		if e.envelope != nil && e.envelope.Payload != nil {
-			gloasTxs := make([][]byte, len(e.envelope.Payload.Transactions))
-			for i, tx := range e.envelope.Payload.Transactions {
-				gloasTxs[i] = tx
-			}
-
-			addTxData(gloasTxs)
-		}
-
 	default:
 		e.log.WithError(err).Warn("Failed to get block message to compute block size. Missing fork version?")
 	}
 
+	e.setSizes(extra, totalBytes, totalBytesCompressed, txs)
+	extra.ExecutionValue = bigString(e.event.ExecutionValue)
+	extra.ConsensusValue = bigString(e.event.ConsensusValue)
+
+	return extra, nil
+}
+
+// newAdditionalData returns the additional data common to every proposal.
+func (e *ValidatorBlock) newAdditionalData(
+	version spec.DataVersion,
+	proposalSlot phase0.Slot,
+) *xatu.ClientMeta_AdditionalEthV3ValidatorBlockData {
+	slot := e.beacon.Metadata().Wallclock().Slots().FromNumber(uint64(proposalSlot))
+	epoch := e.beacon.Metadata().Wallclock().Epochs().FromSlot(uint64(proposalSlot))
+
+	extra := &xatu.ClientMeta_AdditionalEthV3ValidatorBlockData{
+		Version:     version.String(),
+		RequestedAt: timestamppb.New(e.snapshot.RequestAt),
+		RequestDurationMs: &wrapperspb.UInt64Value{
+			Value: safeUint64FromInt64(e.snapshot.RequestDuration.Milliseconds()),
+		},
+		Slot: &xatu.SlotV2{
+			StartDateTime: timestamppb.New(slot.TimeWindow().Start()),
+			Number:        &wrapperspb.UInt64Value{Value: uint64(proposalSlot)},
+		},
+		Epoch: &xatu.EpochV2{
+			Number:        &wrapperspb.UInt64Value{Value: epoch.Number()},
+			StartDateTime: timestamppb.New(epoch.TimeWindow().Start()),
+		},
+	}
+
+	return extra
+}
+
+// setSizes sets the block and transaction sizes of the additional data.
+func (*ValidatorBlock) setSizes(
+	extra *xatu.ClientMeta_AdditionalEthV3ValidatorBlockData,
+	totalBytes, totalBytesCompressed uint64,
+	txs [][]byte,
+) {
+	var (
+		txSize            int
+		transactionsBytes []byte
+	)
+
+	for _, tx := range txs {
+		txSize += len(tx)
+		transactionsBytes = append(transactionsBytes, tx...)
+	}
+
 	extra.TotalBytes = wrapperspb.UInt64(totalBytes)
 	extra.TotalBytesCompressed = wrapperspb.UInt64(totalBytesCompressed)
-	extra.TransactionsCount = wrapperspb.UInt64(safeUint64FromInt64(int64(txCount)))
+	extra.TransactionsCount = wrapperspb.UInt64(safeUint64FromInt64(int64(len(txs))))
 	extra.TransactionsTotalBytes = wrapperspb.UInt64(safeUint64FromInt64(int64(txSize)))
 	extra.TransactionsTotalBytesCompressed = wrapperspb.UInt64(uint64(len(snappy.Encode(nil, transactionsBytes))))
-	extra.ExecutionValue = new(big.Int).SetUint64(e.event.ExecutionValue.Uint64()).String()
-	extra.ConsensusValue = new(big.Int).SetUint64(e.event.ConsensusValue.Uint64()).String()
+}
+
+// bigString formats a proposal value as before, as its low 64 bits; nil is 0.
+func bigString(value *big.Int) string {
+	if value == nil {
+		return "0"
+	}
+
+	return new(big.Int).SetUint64(value.Uint64()).String()
+}
+
+// getEPBSAdditionalData returns the additional data of an ePBS proposal. The
+// block body has no execution payload, so block size is the body alone.
+// Transactions come from the envelope when the beacon node built the payload; a
+// builder's payload is not visible at proposal time.
+func (e *ValidatorBlock) getEPBSAdditionalData() (*xatu.ClientMeta_AdditionalEthV3ValidatorBlockData, error) {
+	proposalSlot, err := e.epbs.Slot()
+	if err != nil {
+		return nil, err
+	}
+
+	extra := e.newAdditionalData(e.epbs.Version, proposalSlot)
+
+	var block *gloas.BeaconBlock
+
+	if e.epbs.ExecutionPayloadIncluded {
+		if e.epbs.GloasContents != nil {
+			block = e.epbs.GloasContents.Block
+		}
+	} else {
+		block = e.epbs.Gloas
+	}
+
+	var totalBytes, totalBytesCompressed uint64
+
+	if block != nil && block.Body != nil {
+		totalBytes, totalBytesCompressed, err = computeBlockSize(block.Body)
+		if err != nil {
+			e.log.WithError(err).Warn("Failed to compute gloas block size")
+		}
+	}
+
+	var txs [][]byte
+
+	if e.epbs.ExecutionPayloadIncluded {
+		envelope, err := e.epbs.ExecutionPayloadEnvelope()
+		if err == nil && envelope != nil && envelope.Payload != nil {
+			txs = make([][]byte, len(envelope.Payload.Transactions))
+			for i, tx := range envelope.Payload.Transactions {
+				txs[i] = tx
+			}
+		}
+	}
+
+	e.setSizes(extra, totalBytes, totalBytesCompressed, txs)
+	extra.ExecutionValue = bigString(e.epbs.ExecutionValue)
+	extra.ConsensusValue = bigString(e.epbs.ConsensusValue)
 
 	return extra, nil
 }

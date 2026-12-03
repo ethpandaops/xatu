@@ -34,7 +34,13 @@ func getExecutionRequests(
 			return nil, errors.Wrap(err, "failed to obtain execution requests")
 		}
 
-		return bodyRequests, nil
+		if block.Version == spec.DataVersionElectra {
+			requests.Electra = bodyRequests
+		} else {
+			requests.Fulu = bodyRequests
+		}
+
+		return requests, nil
 	}
 
 	slot, err := block.Slot()

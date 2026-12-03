@@ -93,6 +93,17 @@ struct Server {
 }
 
 const READ_ONLY_RETRIES: usize = 3;
+const PRIMARY_DIALS: usize = 10;
+
+async fn is_primary(conn: &mut ConnectionManager) -> RedisResult<bool> {
+    let role: redis::Value = redis::cmd("ROLE").query_async(conn).await?;
+    Ok(match role {
+        redis::Value::Array(fields) => {
+            matches!(fields.first(), Some(redis::Value::BulkString(b)) if b.as_slice() == b"master")
+        }
+        _ => false,
+    })
+}
 
 impl Server {
     fn new(client: redis::Client) -> RedisResult<Self> {
@@ -110,10 +121,24 @@ impl Server {
             .clone()
     }
 
-    /// Opens a new connection in place of `generation`, unless another caller already did.
-    fn reconnect(&self, generation: u64) -> RedisResult<()> {
-        let fresh =
-            ConnectionManager::new_lazy_with_config(self.client.clone(), ConnectionManagerConfig::new())?;
+    /// Replaces connection `generation` with one whose server reports the primary role, unless
+    /// another caller already replaced it. Behind a load-balanced address that also routes to
+    /// replicas, a fresh connection is dialled until one lands on the primary.
+    async fn reconnect(&self, generation: u64) -> RedisResult<()> {
+        let mut fresh = None;
+        for _ in 0..PRIMARY_DIALS {
+            let mut conn =
+                ConnectionManager::new_with_config(self.client.clone(), ConnectionManagerConfig::new())
+                    .await?;
+            let primary = is_primary(&mut conn).await?;
+            fresh = Some(conn);
+            if primary {
+                break;
+            }
+        }
+        let Some(fresh) = fresh else {
+            return Ok(());
+        };
         let mut conn = self
             .conn
             .lock()
@@ -138,7 +163,7 @@ impl Server {
                         && attempt < READ_ONLY_RETRIES =>
                 {
                     attempt += 1;
-                    self.reconnect(generation)?;
+                    self.reconnect(generation).await?;
                 }
                 res => return res,
             }
@@ -358,7 +383,7 @@ mod tests {
         assert!(cache.get_or_set("k", "a", ttl).await.is_err());
     }
 
-    async fn serve_replica_then_primary(listener: tokio::net::TcpListener) {
+    async fn serve_replicas_then_primary(listener: tokio::net::TcpListener, replicas: usize) {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         for connection in 0.. {
             let Ok((stream, _)) = listener.accept().await else {
@@ -383,8 +408,11 @@ mod tests {
                         continue;
                     }
                     args.clear();
+                    let replica = connection < replicas;
                     let reply: &[u8] = match command.as_str() {
-                        "GET" | "PSETEX" if connection == 0 => {
+                        "ROLE" if replica => b"*1\r\n$5\r\nslave\r\n",
+                        "ROLE" => b"*1\r\n$6\r\nmaster\r\n",
+                        "GET" | "PSETEX" if replica => {
                             b"-READONLY You can't write against a read only replica.\r\n"
                         }
                         "GET" => b"$-1\r\n",
@@ -398,16 +426,27 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn redis_server_reconnects_after_a_read_only_reply() {
+    async fn cache_behind_replicas(replicas: usize) -> Cache {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        tokio::spawn(serve_replica_then_primary(listener));
+        tokio::spawn(serve_replicas_then_primary(listener, replicas));
         let config = Config {
             store_type: "redis-server".into(),
             config: Some(serde_yaml::from_str(&format!("address: redis://{addr}")).unwrap()),
         };
-        let cache = Cache::new(&config).unwrap();
+        Cache::new(&config).unwrap()
+    }
+
+    #[tokio::test]
+    async fn redis_server_reconnects_after_a_read_only_reply() {
+        let cache = cache_behind_replicas(1).await;
+        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
+        assert_eq!((value.as_str(), existed), ("a", false));
+    }
+
+    #[tokio::test]
+    async fn redis_server_keeps_dialling_until_it_reaches_the_primary() {
+        let cache = cache_behind_replicas(6).await;
         let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
         assert_eq!((value.as_str(), existed), ("a", false));
     }

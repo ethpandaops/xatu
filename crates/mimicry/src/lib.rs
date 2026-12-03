@@ -139,8 +139,8 @@ async fn start(config: Config) -> Result<()> {
     Ok(())
 }
 
-/// Effective config after defaults, plus keys the YAML set that Rust ignores,
-/// for the Go-versus-Rust config parity check.
+/// Effective config after defaults, plus keys the YAML set that the config
+/// ignores.
 pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
     let mut ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
     let config: Config = xatu_common::config::load(path)?;
@@ -211,14 +211,14 @@ fn spawn_probe(addr: String, capture_delay: Duration) {
 async fn serve(addr: &str, app: Router) {
     let listener = match tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr)).await {
         Ok(listener) => listener,
-        Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", go_io_error(&e))),
+        Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", os_error_text(&e))),
     };
     if let Err(e) = axum::serve(listener, app).await {
-        xatu_common::logging::fatal(&go_io_error(&e));
+        xatu_common::logging::fatal(&os_error_text(&e));
     }
 }
 
-fn go_io_error(e: &std::io::Error) -> String {
+fn os_error_text(e: &std::io::Error) -> String {
     let text = e.to_string();
     let text = text.split(" (os error").next().unwrap_or(&text);
     let mut chars = text.chars();
@@ -227,35 +227,13 @@ fn go_io_error(e: &std::io::Error) -> String {
         .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
 
-fn go_duration(nanos: i64) -> String {
-    fn scaled(value: u64, unit: u64, suffix: &str) -> String {
-        let (whole, rem) = (value / unit, value % unit);
-        if rem == 0 {
-            return format!("{whole}{suffix}");
-        }
-        let width = unit.ilog10() as usize;
-        let frac = format!("{rem:0width$}");
-        format!("{whole}.{}{suffix}", frac.trim_end_matches('0'))
+fn signed_duration(nanos: i64) -> String {
+    let magnitude = xatu_common::duration::format(Duration::from_nanos(nanos.unsigned_abs()));
+    if nanos < 0 {
+        format!("-{magnitude}")
+    } else {
+        magnitude
     }
-    if nanos == 0 {
-        return "0s".into();
-    }
-    let n = nanos.unsigned_abs();
-    let body = match n {
-        0..1_000 => format!("{n}ns"),
-        1_000..1_000_000 => scaled(n, 1_000, "µs"),
-        1_000_000..1_000_000_000 => scaled(n, 1_000_000, "ms"),
-        _ => {
-            let (hours, minutes) = (n / 3_600_000_000_000, n / 60_000_000_000 % 60);
-            let seconds = scaled(n % 60_000_000_000, 1_000_000_000, "s");
-            match (hours, minutes) {
-                (0, 0) => seconds,
-                (0, m) => format!("{m}m{seconds}"),
-                (h, m) => format!("{h}h{m}m{seconds}"),
-            }
-        }
-    };
-    if nanos < 0 { format!("-{body}") } else { body }
 }
 
 fn spawn_clock_drift(ctx: Arc<Context>, server: String) {
@@ -270,7 +248,7 @@ fn spawn_clock_drift(ctx: Arc<Context>, server: String) {
                         let ms = (offset * 1000.0).round() as i64;
                         let nanos = ms * 1_000_000;
                         ctx.set_drift_ms(ms);
-                        tracing::info!(drift = %go_duration(nanos), "Updated clock drift");
+                        tracing::info!(drift = %signed_duration(nanos), "Updated clock drift");
                     }
                     _ => tracing::error!("Failed to sync clock drift: invalid offset"),
                 },
@@ -282,14 +260,14 @@ fn spawn_clock_drift(ctx: Arc<Context>, server: String) {
 
 #[cfg(test)]
 mod tests {
-    use super::go_duration;
+    use super::signed_duration;
 
     #[test]
-    fn durations_use_go_formatting() {
-        assert_eq!(go_duration(0), "0s");
-        assert_eq!(go_duration(1_234_567), "1.234567ms");
-        assert_eq!(go_duration(-1_500), "-1.5µs");
-        assert_eq!(go_duration(90_500_000_000), "1m30.5s");
-        assert_eq!(go_duration(3_600_000_000_000), "1h0m0s");
+    fn signed_durations_keep_their_sign() {
+        assert_eq!(signed_duration(0), "0s");
+        assert_eq!(signed_duration(1_234_567), "1.234567ms");
+        assert_eq!(signed_duration(-1_500), "-1.5µs");
+        assert_eq!(signed_duration(90_500_000_000), "1m30.5s");
+        assert_eq!(signed_duration(3_600_000_000_000), "1h0m0s");
     }
 }

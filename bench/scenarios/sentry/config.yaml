@@ -1,0 +1,39 @@
+logging: info
+metricsAddr: "127.0.0.1:29190"
+name: bench-sentry
+
+labels:
+  bench: sentry
+
+ntpServer: time.google.com
+
+ethereum:
+  beaconNodeAddress: http://127.0.0.1:25052
+  beaconSubscriptions:
+    - attestation
+    - single_attestation
+    - block
+    - block_gossip
+    - head
+    - blob_sidecar
+    - chain_reorg
+    - finalized_checkpoint
+    - voluntary_exit
+    - contribution_and_proof
+
+beaconCommittees:
+  enabled: false
+
+proposerDuty:
+  enabled: true
+
+outputs:
+  - name: bench-sink
+    type: http
+    config:
+      address: http://127.0.0.1:25080/
+      maxQueueSize: 51200
+      batchTimeout: 100ms
+      exportTimeout: 30s
+      maxExportBatchSize: 512
+      workers: 4

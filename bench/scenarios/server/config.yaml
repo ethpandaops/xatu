@@ -1,0 +1,70 @@
+logging: "warn"
+addr: "127.0.0.1:19100"
+metricsAddr: "127.0.0.1:19101"
+ntpServer: time.google.com
+
+persistence:
+  enabled: false
+
+store:
+  type: memory
+
+geoip:
+  enabled: false
+
+services:
+  coordinator:
+    enabled: false
+  eventIngester:
+    enabled: true
+    clientNameSalt: "bench-salt"
+    authorization:
+      enabled: true
+      groups:
+        bench:
+          obscureClientNames: true
+          users:
+            bench:
+              password: bench-password
+              eventFilter:
+                eventNames:
+                  - BEACON_API_ETH_V1_EVENTS_ATTESTATION_V2
+                  - BEACON_API_ETH_V1_EVENTS_HEAD_V2
+                  - BEACON_API_ETH_V1_EVENTS_BLOCK_V2
+                  - BEACON_API_ETH_V1_EVENTS_FINALIZED_CHECKPOINT_V2
+                  - BEACON_API_ETH_V1_EVENTS_CHAIN_REORG_V2
+                  - LIBP2P_TRACE_GOSSIPSUB_BEACON_ATTESTATION
+                  - LIBP2P_TRACE_RPC_META_CONTROL_IHAVE
+                  - LIBP2P_TRACE_GOSSIPSUB_MESSAGE_PAYLOAD
+                  - LIBP2P_TRACE_SEND_RPC
+                  - LIBP2P_TRACE_RECV_RPC
+                  - LIBP2P_TRACE_GOSSIPSUB_AGGREGATE_AND_PROOF
+                  - MEV_RELAY_BID_TRACE_BUILDER_BLOCK_SUBMISSION
+                  - MEMPOOL_TRANSACTION_V2
+                  - LIBP2P_TRACE_DUPLICATE_MESSAGE
+                  - LIBP2P_TRACE_DELIVER_MESSAGE
+                  - LIBP2P_TRACE_RPC_META_CONTROL_IWANT
+                  - LIBP2P_TRACE_RPC_META_CONTROL_IDONTWANT
+                  - LIBP2P_TRACE_RPC_META_MESSAGE
+                  - LIBP2P_TRACE_GOSSIPSUB_DATA_COLUMN_SIDECAR
+                  - BEACON_API_ETH_V1_EVENTS_CONTRIBUTION_AND_PROOF_V2
+                  - BEACON_API_ETH_V1_EVENTS_DATA_COLUMN_SIDECAR
+                  - LIBP2P_TRACE_GOSSIPSUB_BEACON_BLOCK
+    outputs:
+      - name: kafka
+        type: kafka
+        shippingMethod: sync
+        config:
+          brokers: 127.0.0.1:9092
+          topicPattern: "bench-server-${event-name}"
+          encoding: json
+          compression: snappy
+          requiredAcks: leader
+          flushFrequency: 5ms
+          flushBytes: 1048576
+          maxRetries: 3
+          maxMessageBytes: 10485760
+          maxQueueSize: 500000
+          batchTimeout: 50ms
+          maxExportBatchSize: 2000
+          workers: 32

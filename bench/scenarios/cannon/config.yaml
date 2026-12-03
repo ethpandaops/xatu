@@ -1,0 +1,91 @@
+logging: info
+metricsAddr: "127.0.0.1:19134"
+name: xatu-bench-cannon
+ntpServer: time.google.com
+
+labels:
+  bench: cannon
+
+coordinator:
+  address: 127.0.0.1:19130
+
+ethereum:
+  overrideNetworkName: xatu-bench-cannon
+  beacon:
+    address: http://127.0.0.1:19132
+
+derivers:
+  consensus:
+    beaconValidators:
+      enabled: ${CANNON_BENCH_ALL_DERIVERS:-false}
+    attestationReward:
+      enabled: ${CANNON_BENCH_ALL_DERIVERS:-false}
+    phase0Reward:
+      enabled: false
+    attesterSlashing:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    blsToExecutionChange:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    deposit:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    executionTransaction:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    proposerSlashing:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    voluntaryExit:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    withdrawal:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    beaconBlock:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    beaconBlobSidecar:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    proposerDuty:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    elaboratedAttestation:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    beaconCommittee:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    beaconSyncCommittee:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    beaconBlockSyncAggregate:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    beaconBlockGraffiti:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    blockReward:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    syncCommitteeReward:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    randao:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+    finalityCheckpoint:
+      iterator:
+        backfill: {enabled: true, toEpoch: 1000}
+
+outputs:
+  - name: bench-sink
+    type: http
+    config:
+      address: http://127.0.0.1:19133/
+      maxQueueSize: 51200
+      batchTimeout: 1s
+      maxExportBatchSize: 512
+      workers: 4

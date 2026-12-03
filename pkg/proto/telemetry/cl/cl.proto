@@ -144,6 +144,61 @@ message ObjectProcessed {
   Point payload_available = 16 [ json_name = "payload_available" ];
   Point execution_validated = 17 [ json_name = "execution_validated" ];
   string execution_status = 18 [ json_name = "execution_status" ];
+  // Fields from here on are set by wire 0.5, which replaces admitted,
+  // terminal and the readiness snapshot. ReceiptMissing is not_exposed when
+  // the receipt identity is unavailable. A readiness gap is empty when the
+  // record makes no claim for that stage.
+  string receipt_missing = 19 [ json_name = "receipt_missing" ];
+  Point submitted = 20 [ json_name = "submitted" ];
+  Admission admission = 21 [ json_name = "admission" ];
+  Closed closed = 22 [ json_name = "closed" ];
+  string import_gap = 23 [ json_name = "import_gap" ];
+  string data_availability_gap = 24 [ json_name = "data_availability_gap" ];
+  string execution_gap = 25 [ json_name = "execution_gap" ];
+}
+
+// Admission is the queue disposition of a submission: accepted or rejected
+// with At (a time or not_exposed) and, for rejected, Reason; otherwise
+// unknown, pending, not_reached or not_applicable without At.
+message Admission {
+  string outcome = 1 [ json_name = "outcome" ];
+  Point at = 2 [ json_name = "at" ];
+  string reason = 3 [ json_name = "reason" ];
+}
+
+// Closed is the actual close of a summary and why it closed: resolved,
+// expired or interrupted.
+message Closed {
+  Time at = 1 [ json_name = "at" ];
+  string cause = 2 [ json_name = "cause" ];
+}
+
+// PublicationResult is the disposition of a publication attempt. Stage is
+// local or network, and empty with At and Reason for a pending or unknown
+// result. At is a time or not_exposed.
+message PublicationResult {
+  string outcome = 1 [ json_name = "outcome" ];
+  string stage = 2 [ json_name = "stage" ];
+  Point at = 3 [ json_name = "at" ];
+  string reason = 4 [ json_name = "reason" ];
+}
+
+// ObjectPublication is an eth.cl.object_publication event of wire 0.5: one
+// application handoff of a signed object to the dissemination
+// implementation. Handoff is a time or not_exposed.
+message ObjectPublication {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string publication_id = 2 [ json_name = "publication_id" ];
+  string object_kind = 3 [ json_name = "object_kind" ];
+  Object object = 4 [ json_name = "object" ];
+  Message message = 5 [ json_name = "message" ];
+  string role = 6 [ json_name = "role" ];
+  string origin_basis = 7 [ json_name = "origin_basis" ];
+  string origin_reference = 8 [ json_name = "origin_reference" ];
+  Point handoff = 9 [ json_name = "handoff" ];
+  Point invoked = 10 [ json_name = "invoked" ];
+  PublicationResult result = 11 [ json_name = "result" ];
+  Closed closed = 12 [ json_name = "closed" ];
 }
 
 // ObjectStage is an eth.cl.object_stage event: one native import, data

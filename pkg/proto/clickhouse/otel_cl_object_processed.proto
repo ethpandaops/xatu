@@ -53,10 +53,10 @@ message OtelClObjectProcessed {
   string message_gossip_id = 31;
   // Why the event has no gossip identity: not_exposed or not_applicable, empty when it has one
   string message_missing = 32;
-  // Submission of this attempt to its processing queue: UTC time, nanosecond precision
-  int64 admitted_date_time = 33;
-  // Submission of this attempt to its processing queue: monotonic nanoseconds from the monotonic origin of process_id
-  uint64 admitted_mono_ns = 34;
+  // Wire 0.3 and 0.4 submission of this attempt to its processing queue: UTC time, nanosecond precision, NULL in wire 0.5 (see submitted_*)
+  google.protobuf.Int64Value admitted_date_time = 33;
+  // Wire 0.3 and 0.4 submission of this attempt to its processing queue: monotonic nanoseconds from the monotonic origin of process_id, NULL in wire 0.5
+  google.protobuf.UInt64Value admitted_mono_ns = 34;
   // Decode start: UTC time, nanosecond precision, NULL when decode_started_missing is set
   google.protobuf.Int64Value decode_started_date_time = 35;
   // Decode start: monotonic nanoseconds from the monotonic origin of process_id, NULL when decode_started_missing is set
@@ -81,10 +81,10 @@ message OtelClObjectProcessed {
   google.protobuf.UInt64Value validation_finished_mono_ns = 45;
   // Application validation finish: why no time exists (not_reached, not_exposed or not_applicable), empty when it was captured
   string validation_finished_missing = 46;
-  // Close of the processing summary: UTC time, nanosecond precision
-  int64 terminal_date_time = 47;
-  // Close of the processing summary: monotonic nanoseconds from the monotonic origin of process_id
-  uint64 terminal_mono_ns = 48;
+  // Wire 0.3 and 0.4 close of the processing summary: UTC time, nanosecond precision, NULL in wire 0.5 (see closed_*)
+  google.protobuf.Int64Value terminal_date_time = 47;
+  // Wire 0.3 and 0.4 close of the processing summary: monotonic nanoseconds from the monotonic origin of process_id, NULL in wire 0.5
+  google.protobuf.UInt64Value terminal_mono_ns = 48;
   // Attempt outcome: accepted, rejected, ignored, deferred, decode_error, error, dropped, expired or cancelled
   string outcome = 49;
   // Bounded outcome reason, none on success
@@ -149,10 +149,40 @@ message OtelClObjectProcessed {
   string meta_consensus_implementation = 79;
   // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
   google.protobuf.Int64Value meta_client_clock_drift = 80;
+  // not_exposed when the receipt identity is unavailable (receipt_id empty), NULL when it is known or before wire 0.5
+  string receipt_missing = 81;
+  // Wire 0.5 submission of the attempt to its processing queue: UTC time, nanosecond precision, NULL when submitted_missing is set or before wire 0.5
+  google.protobuf.Int64Value submitted_date_time = 82;
+  // Wire 0.5 submission of the attempt to its processing queue: monotonic nanoseconds from the monotonic origin of process_id, NULL when submitted_missing is set or before wire 0.5
+  google.protobuf.UInt64Value submitted_mono_ns = 83;
+  // Wire 0.5 submission of the attempt to its processing queue: why no time exists (not_reached, not_exposed or not_applicable), NULL when it was captured or before wire 0.5
+  string submitted_missing = 84;
+  // Wire 0.5 queue disposition of the submission: accepted, rejected, unknown, pending, not_reached or not_applicable, NULL before wire 0.5
+  string admission_outcome = 85;
+  // Actual acceptance or refusal by the queue: UTC time, nanosecond precision, NULL when not exposed, not accepted or rejected, or before wire 0.5
+  google.protobuf.Int64Value admission_date_time = 86;
+  // Actual acceptance or refusal by the queue: monotonic nanoseconds from the monotonic origin of process_id, NULL when not exposed, not accepted or rejected, or before wire 0.5
+  google.protobuf.UInt64Value admission_mono_ns = 87;
+  // not_exposed when an accepted or rejected admission has no time, NULL otherwise
+  string admission_missing = 88;
+  // Reason the queue refused the submission: queue_full, shutdown or other, NULL unless admission_outcome is rejected
+  string admission_reason = 89;
+  // Actual close of the wire 0.5 processing summary, its occurrence: UTC time, nanosecond precision, NULL before wire 0.5 (see terminal_date_time)
+  google.protobuf.Int64Value closed_date_time = 90;
+  // Actual close of the wire 0.5 processing summary: monotonic nanoseconds from the monotonic origin of process_id, NULL before wire 0.5
+  google.protobuf.UInt64Value closed_mono_ns = 91;
+  // Why the wire 0.5 summary closed: resolved, expired (observation expiry) or interrupted, NULL before wire 0.5
+  string closed_cause = 92;
+  // Import known gap at processing close: not_reached, not_exposed or not_applicable, NULL when the record makes no claim or before wire 0.5
+  string readiness_gap_import = 93;
+  // Data availability known gap at processing close: not_reached, not_exposed or not_applicable, NULL when the record makes no claim or before wire 0.5
+  string readiness_gap_data_availability = 94;
+  // Execution known gap at processing close: not_reached, not_exposed or not_applicable, NULL when the record makes no claim or before wire 0.5
+  string readiness_gap_execution = 95;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; admitted_date_time retains its legacy microsecond units.
-  optional int64 admitted_date_time_unix_nano = 200023;
+  google.protobuf.Int64Value admitted_date_time_unix_nano = 200023;
   // Exact signed Unix nanoseconds; decode_started_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value decode_started_date_time_unix_nano = 200025;
   // Exact signed Unix nanoseconds; decode_finished_date_time retains its legacy microsecond units.
@@ -162,13 +192,19 @@ message OtelClObjectProcessed {
   // Exact signed Unix nanoseconds; validation_finished_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value validation_finished_date_time_unix_nano = 200034;
   // Exact signed Unix nanoseconds; terminal_date_time retains its legacy microsecond units.
-  optional int64 terminal_date_time_unix_nano = 200037;
+  google.protobuf.Int64Value terminal_date_time_unix_nano = 200037;
   // Exact signed Unix nanoseconds; readiness_imported_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value readiness_imported_date_time_unix_nano = 200041;
   // Exact signed Unix nanoseconds; readiness_payload_available_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value readiness_payload_available_date_time_unix_nano = 200044;
   // Exact signed Unix nanoseconds; readiness_execution_validated_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value readiness_execution_validated_date_time_unix_nano = 200047;
+  // Exact signed Unix nanoseconds; submitted_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value submitted_date_time_unix_nano = 200072;
+  // Exact signed Unix nanoseconds; admission_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value admission_date_time_unix_nano = 200076;
+  // Exact signed Unix nanoseconds; closed_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value closed_date_time_unix_nano = 200080;
 }
 
 // Request for listing otel_cl_object_processed records
@@ -225,10 +261,10 @@ message ListOtelClObjectProcessedRequest {
   StringFilter message_gossip_id = 22;
   // Filter by message_missing - Why the event has no gossip identity: not_exposed or not_applicable, empty when it has one (optional)
   StringFilter message_missing = 23;
-  // Filter by admitted_date_time - Submission of this attempt to its processing queue: UTC time, nanosecond precision (optional)
-  Int64Filter admitted_date_time = 24;
-  // Filter by admitted_mono_ns - Submission of this attempt to its processing queue: monotonic nanoseconds from the monotonic origin of process_id (optional)
-  UInt64Filter admitted_mono_ns = 25;
+  // Filter by admitted_date_time - Wire 0.3 and 0.4 submission of this attempt to its processing queue: UTC time, nanosecond precision, NULL in wire 0.5 (see submitted_*) (optional)
+  NullableInt64Filter admitted_date_time = 24;
+  // Filter by admitted_mono_ns - Wire 0.3 and 0.4 submission of this attempt to its processing queue: monotonic nanoseconds from the monotonic origin of process_id, NULL in wire 0.5 (optional)
+  NullableUInt64Filter admitted_mono_ns = 25;
   // Filter by decode_started_date_time - Decode start: UTC time, nanosecond precision, NULL when decode_started_missing is set (optional)
   NullableInt64Filter decode_started_date_time = 26;
   // Filter by decode_started_mono_ns - Decode start: monotonic nanoseconds from the monotonic origin of process_id, NULL when decode_started_missing is set (optional)
@@ -253,10 +289,10 @@ message ListOtelClObjectProcessedRequest {
   NullableUInt64Filter validation_finished_mono_ns = 36;
   // Filter by validation_finished_missing - Application validation finish: why no time exists (not_reached, not_exposed or not_applicable), empty when it was captured (optional)
   StringFilter validation_finished_missing = 37;
-  // Filter by terminal_date_time - Close of the processing summary: UTC time, nanosecond precision (optional)
-  Int64Filter terminal_date_time = 38;
-  // Filter by terminal_mono_ns - Close of the processing summary: monotonic nanoseconds from the monotonic origin of process_id (optional)
-  UInt64Filter terminal_mono_ns = 39;
+  // Filter by terminal_date_time - Wire 0.3 and 0.4 close of the processing summary: UTC time, nanosecond precision, NULL in wire 0.5 (see closed_*) (optional)
+  NullableInt64Filter terminal_date_time = 38;
+  // Filter by terminal_mono_ns - Wire 0.3 and 0.4 close of the processing summary: monotonic nanoseconds from the monotonic origin of process_id, NULL in wire 0.5 (optional)
+  NullableUInt64Filter terminal_mono_ns = 39;
   // Filter by outcome - Attempt outcome: accepted, rejected, ignored, deferred, decode_error, error, dropped, expired or cancelled (optional)
   StringFilter outcome = 40;
   // Filter by reason - Bounded outcome reason, none on success (optional)
@@ -319,6 +355,36 @@ message ListOtelClObjectProcessedRequest {
   StringFilter meta_consensus_implementation = 69;
   // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
   NullableInt64Filter meta_client_clock_drift = 70;
+  // Filter by receipt_missing - not_exposed when the receipt identity is unavailable (receipt_id empty), NULL when it is known or before wire 0.5 (optional)
+  StringFilter receipt_missing = 71;
+  // Filter by submitted_date_time - Wire 0.5 submission of the attempt to its processing queue: UTC time, nanosecond precision, NULL when submitted_missing is set or before wire 0.5 (optional)
+  NullableInt64Filter submitted_date_time = 72;
+  // Filter by submitted_mono_ns - Wire 0.5 submission of the attempt to its processing queue: monotonic nanoseconds from the monotonic origin of process_id, NULL when submitted_missing is set or before wire 0.5 (optional)
+  NullableUInt64Filter submitted_mono_ns = 73;
+  // Filter by submitted_missing - Wire 0.5 submission of the attempt to its processing queue: why no time exists (not_reached, not_exposed or not_applicable), NULL when it was captured or before wire 0.5 (optional)
+  StringFilter submitted_missing = 74;
+  // Filter by admission_outcome - Wire 0.5 queue disposition of the submission: accepted, rejected, unknown, pending, not_reached or not_applicable, NULL before wire 0.5 (optional)
+  StringFilter admission_outcome = 75;
+  // Filter by admission_date_time - Actual acceptance or refusal by the queue: UTC time, nanosecond precision, NULL when not exposed, not accepted or rejected, or before wire 0.5 (optional)
+  NullableInt64Filter admission_date_time = 76;
+  // Filter by admission_mono_ns - Actual acceptance or refusal by the queue: monotonic nanoseconds from the monotonic origin of process_id, NULL when not exposed, not accepted or rejected, or before wire 0.5 (optional)
+  NullableUInt64Filter admission_mono_ns = 77;
+  // Filter by admission_missing - not_exposed when an accepted or rejected admission has no time, NULL otherwise (optional)
+  StringFilter admission_missing = 78;
+  // Filter by admission_reason - Reason the queue refused the submission: queue_full, shutdown or other, NULL unless admission_outcome is rejected (optional)
+  StringFilter admission_reason = 79;
+  // Filter by closed_date_time - Actual close of the wire 0.5 processing summary, its occurrence: UTC time, nanosecond precision, NULL before wire 0.5 (see terminal_date_time) (optional)
+  NullableInt64Filter closed_date_time = 80;
+  // Filter by closed_mono_ns - Actual close of the wire 0.5 processing summary: monotonic nanoseconds from the monotonic origin of process_id, NULL before wire 0.5 (optional)
+  NullableUInt64Filter closed_mono_ns = 81;
+  // Filter by closed_cause - Why the wire 0.5 summary closed: resolved, expired (observation expiry) or interrupted, NULL before wire 0.5 (optional)
+  StringFilter closed_cause = 82;
+  // Filter by readiness_gap_import - Import known gap at processing close: not_reached, not_exposed or not_applicable, NULL when the record makes no claim or before wire 0.5 (optional)
+  StringFilter readiness_gap_import = 83;
+  // Filter by readiness_gap_data_availability - Data availability known gap at processing close: not_reached, not_exposed or not_applicable, NULL when the record makes no claim or before wire 0.5 (optional)
+  StringFilter readiness_gap_data_availability = 84;
+  // Filter by readiness_gap_execution - Execution known gap at processing close: not_reached, not_exposed or not_applicable, NULL when the record makes no claim or before wire 0.5 (optional)
+  StringFilter readiness_gap_execution = 85;
 
   // The maximum number of otel_cl_object_processed to return.
   // If unspecified, at most 100 items will be returned.
@@ -336,7 +402,7 @@ message ListOtelClObjectProcessedRequest {
   Int64Filter event_date_time_unix_nano = 200002;
 
   // Exact signed Unix nanosecond filter for admitted_date_time. Do not combine with its legacy microsecond filter.
-  Int64Filter admitted_date_time_unix_nano = 200023;
+  NullableInt64Filter admitted_date_time_unix_nano = 200023;
 
   // Exact signed Unix nanosecond filter for decode_started_date_time. Do not combine with its legacy microsecond filter.
   NullableInt64Filter decode_started_date_time_unix_nano = 200025;
@@ -351,7 +417,7 @@ message ListOtelClObjectProcessedRequest {
   NullableInt64Filter validation_finished_date_time_unix_nano = 200034;
 
   // Exact signed Unix nanosecond filter for terminal_date_time. Do not combine with its legacy microsecond filter.
-  Int64Filter terminal_date_time_unix_nano = 200037;
+  NullableInt64Filter terminal_date_time_unix_nano = 200037;
 
   // Exact signed Unix nanosecond filter for readiness_imported_date_time. Do not combine with its legacy microsecond filter.
   NullableInt64Filter readiness_imported_date_time_unix_nano = 200041;
@@ -361,6 +427,15 @@ message ListOtelClObjectProcessedRequest {
 
   // Exact signed Unix nanosecond filter for readiness_execution_validated_date_time. Do not combine with its legacy microsecond filter.
   NullableInt64Filter readiness_execution_validated_date_time_unix_nano = 200047;
+
+  // Exact signed Unix nanosecond filter for submitted_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter submitted_date_time_unix_nano = 200072;
+
+  // Exact signed Unix nanosecond filter for admission_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter admission_date_time_unix_nano = 200076;
+
+  // Exact signed Unix nanosecond filter for closed_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter closed_date_time_unix_nano = 200080;
 }
 
 // Response for listing otel_cl_object_processed records

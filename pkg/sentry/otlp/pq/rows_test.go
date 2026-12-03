@@ -7,11 +7,24 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/ethpandaops/xatu/pkg/sentry/otlp/pq"
 )
 
 const (
-	processIDKey = "process_id"
-	missingField = "missing"
+	processIDKey     = "process_id"
+	missingField     = "missing"
+	processedEvent   = "pq.aggregate_processed"
+	publicationEvent = "pq.aggregate_publication"
+	outcomeKey       = "outcome"
+	atKey            = "at"
+	topicKey         = "topic"
+	acceptedValue    = "accepted"
+	unknownValue     = "unknown"
+	rejectedValue    = "rejected"
+	notExposedValue  = "not_exposed"
+	reasonKey        = "reason"
+	verifyScopeKey   = "proof_verify_scope"
 )
 
 type row map[string]any
@@ -145,7 +158,7 @@ func numOrMissing(r row, col string, missingCol string) any {
 		return n
 	}
 
-	reason := "not_exposed"
+	reason := notExposedValue
 	if missingCol != "" {
 		reason = r.str(missingCol)
 	}
@@ -158,7 +171,7 @@ func rootOrMissing(r row, col string) any {
 		return s
 	}
 
-	return map[string]any{missingField: "not_exposed"}
+	return map[string]any{missingField: notExposedValue}
 }
 
 func metadataAt(r row, o object) {
@@ -274,7 +287,15 @@ var dataFromRow = map[string]func(t *testing.T, r row, d object){
 		d.set("attempt", refAt(r, "attempt"))
 		d.set("received", timeAt(r, "received"))
 	},
-	"pq.aggregate_processed": func(_ *testing.T, r row, d object) {
+	processedEvent: func(t *testing.T, r row, d object) {
+		t.Helper()
+
+		if r.str("schema_version") == pq.SchemaVersion05 {
+			processed05FromRow(t, r, d)
+
+			return
+		}
+
 		messageFromRow(r, d, false)
 		d.set("attempt", refAt(r, "attempt"))
 		d.set("receipt_attempt", refAt(r, "receipt_attempt"))
@@ -284,7 +305,7 @@ var dataFromRow = map[string]func(t *testing.T, r row, d object){
 			d.set(key, pointAt(r, key))
 		}
 
-		for _, key := range []string{"validation_outcome", "pool_outcome", "reason", "terminal_stage", "proof_verify_scope"} {
+		for _, key := range []string{"validation_outcome", "pool_outcome", reasonKey, "terminal_stage", verifyScopeKey} {
 			d.str(key, r, key)
 		}
 
@@ -296,14 +317,35 @@ var dataFromRow = map[string]func(t *testing.T, r row, d object){
 		d.set("publication", refAt(r, "publication"))
 		d.set("requested", timeAt(r, "requested"))
 		d.set("returned", pointAt(r, "returned"))
-		d.str("outcome", r, "outcome")
-		d.str("reason", r, "reason")
+		d.str(outcomeKey, r, outcomeKey)
+		d.str(reasonKey, r, reasonKey)
 		d.set("operation", refAt(r, "operation"))
 		d.set("duty", refAt(r, "duty"))
 		d.num("duty_revision", r, "duty_revision")
 		metadataAt(r, d)
 		d.set("handoff", pointAt(r, "handoff"))
 		d.num("recipient_count", r, "recipient_count")
+	},
+	publicationEvent: func(_ *testing.T, r row, d object) {
+		messageFromRow(r, d, true)
+		d.set("publication", refAt(r, "publication"))
+		d.set("invoked", pointAt(r, "invoked"))
+		d.set("operation", refAt(r, "operation"))
+		d.set("duty", refAt(r, "duty"))
+		d.num("duty_revision", r, "duty_revision")
+		metadataAt(r, d)
+		d.set("handoff", pointAt(r, "handoff"))
+		d.num("recipient_count", r, "recipient_count")
+
+		result := object{outcomeKey: r.str("result_outcome")}
+		if r.str("result_stage") != "" {
+			result["stage"] = r.str("result_stage")
+			result[atKey] = pointAt(r, "result")
+			result.str(reasonKey, r, "result_reason")
+		}
+
+		d["result"] = map[string]any(result)
+		d["closed"] = closedAt(r)
 	},
 	"pq.validation_batch": func(_ *testing.T, r row, d object) {
 		d.set("batch", refAt(r, "batch"))
@@ -314,9 +356,9 @@ var dataFromRow = map[string]func(t *testing.T, r row, d object){
 
 		d["members"] = refsAt(r, "members")
 		d.num("member_count", r, "member_count")
-		d.str("outcome", r, "outcome")
+		d.str(outcomeKey, r, outcomeKey)
 		d.decimal("proof_verify_ns", r, "proof_verify_ns")
-		d.str("proof_verify_scope", r, "proof_verify_scope")
+		d.str(verifyScopeKey, r, verifyScopeKey)
 	},
 	"pq.operation_admitted":  operationAdmittedFromRow,
 	"pq.operation_completed": operationCompletedFromRow,
@@ -345,8 +387,45 @@ var (
 	directions       = []string{"rx", "tx"}
 )
 
+func processed05FromRow(_ *testing.T, r row, d object) {
+	messageFromRow(r, d, false)
+	d.set("attempt", refAt(r, "attempt"))
+
+	if missing := r.str("receipt_attempt_missing"); missing != "" {
+		d["receipt_attempt"] = map[string]any{missingField: missing}
+	} else {
+		d.set("receipt_attempt", refAt(r, "receipt_attempt"))
+	}
+
+	metadataAt(r, d)
+
+	for _, key := range []string{"submitted", "started", "finished", "usable"} {
+		d.set(key, pointAt(r, key))
+	}
+
+	admission := object{outcomeKey: r.str("admission_outcome")}
+	if o := r.str("admission_outcome"); o == acceptedValue || o == rejectedValue {
+		admission[atKey] = pointAt(r, "admission")
+		admission.str(reasonKey, r, "admission_reason")
+	}
+
+	d["admission"] = map[string]any(admission)
+
+	for _, key := range []string{outcomeKey, "decision_stage", "pool_outcome", reasonKey, "pool_reason", verifyScopeKey} {
+		d.str(key, r, key)
+	}
+
+	d.set("batch", refAt(r, "batch"))
+	d.decimal("proof_verify_ns", r, "proof_verify_ns")
+	d["closed"] = closedAt(r)
+}
+
+func closedAt(r row) map[string]any {
+	return map[string]any{atKey: timeAt(r, "closed"), "cause": r.str("closed_cause")}
+}
+
 func messageFromRow(r row, d object, gossipIDOptional bool) {
-	m := map[string]any{"topic": r.str("message_topic")}
+	m := map[string]any{topicKey: r.str("message_topic")}
 	if id, ok := r["message_gossip_id"].(string); ok && (id != "" || !gossipIDOptional) {
 		m["gossip_id"] = id
 	} else {
@@ -387,7 +466,7 @@ func contextFromRow(t *testing.T, r row, d object) {
 		"decompression": r.str("hooks_receipt_decompression"),
 		"deduplication": r.str("hooks_receipt_deduplication"),
 	}}
-	for _, key := range []string{"validation_start", "validation_finish", "usable", "publish", "backend_start", "backend_finish", "backend_scope", "caller_scope", "proof_verify_scope", "validation_batching", "validation_batch"} {
+	for _, key := range []string{"validation_start", "validation_finish", "usable", "publish", "backend_start", "backend_finish", "backend_scope", "caller_scope", verifyScopeKey, "validation_batching", "validation_batch"} {
 		hooks[key] = r.str("hooks_" + key)
 	}
 
@@ -416,7 +495,7 @@ func operationCompletedFromRow(t *testing.T, r row, d object) {
 
 	d.set("terminal", timeAt(r, "terminal"))
 
-	for _, key := range []string{"timing_scope", "outcome", "reason", "ready_kind"} {
+	for _, key := range []string{"timing_scope", outcomeKey, reasonKey, "ready_kind"} {
 		d.str(key, r, key)
 	}
 
@@ -467,8 +546,8 @@ func dutyCompletedFromRow(t *testing.T, r row, d object) {
 	d.str("kind", r, "kind")
 	d.num("slot", r, "slot")
 	d.set("terminal", timeAt(r, "terminal"))
-	d.str("outcome", r, "outcome")
-	d.str("reason", r, "reason")
+	d.str(outcomeKey, r, outcomeKey)
+	d.str(reasonKey, r, reasonKey)
 
 	if r["late"] != nil {
 		d["late"] = r["late"]
@@ -495,7 +574,7 @@ func dutyCompletedFromRow(t *testing.T, r row, d object) {
 		messages := make([]any, len(topics))
 
 		for i := range topics {
-			messages[i] = map[string]any{"topic": topics[i], "gossip_id": ids[i]}
+			messages[i] = map[string]any{topicKey: topics[i], "gossip_id": ids[i]}
 		}
 
 		d["reused_messages"] = messages
@@ -516,7 +595,7 @@ func dutyCompletedFromRow(t *testing.T, r row, d object) {
 func trafficFromRow(t *testing.T, r row, d object) {
 	t.Helper()
 
-	d.str("topic", r, "topic")
+	d.str(topicKey, r, topicKey)
 	d.set("window_start", timeAt(r, "window_start"))
 	d.decimal("bucket_ns", r, "bucket_ns")
 

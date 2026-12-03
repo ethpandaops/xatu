@@ -1,5 +1,5 @@
-// Package cl converts eth.cl.* client telemetry events (eth.telemetry/0.3 and 0.4)
-// from OTLP log records into typed Xatu events.
+// Package cl converts eth.cl.* client telemetry events (eth.telemetry/0.3, 0.4
+// and 0.5) from OTLP log records into typed Xatu events.
 package cl
 
 import (
@@ -18,6 +18,10 @@ const SchemaVersion = "eth.telemetry/0.3"
 // SchemaVersion04 uses explicit publication targets and abandonment cutoffs.
 const SchemaVersion04 = "eth.telemetry/0.4"
 
+// SchemaVersion05 renames object_published to object_publication, separates
+// submission, admission and closure, and moves readiness to native stages.
+const SchemaVersion05 = "eth.telemetry/0.5"
+
 const (
 	objectPrefix       = "eth.cl."
 	trafficPrefix      = "eth.cl.traffic."
@@ -25,7 +29,7 @@ const (
 	errorTypeAttribute = "error.type"
 )
 
-// Converters registers both historical 0.3 and current 0.4 event versions.
+// Converters registers the 0.3, 0.4 and 0.5 event versions.
 func Converters() []otlp.Converter {
 	legacy := converters03()
 
@@ -35,7 +39,22 @@ func Converters() []otlp.Converter {
 		all = append(all, c)
 	}
 
-	return all
+	for _, c := range legacy {
+		if c.EventName != "eth.cl.object_published" {
+			c.SchemaVersion = SchemaVersion05
+			all = append(all, c)
+		}
+	}
+
+	publication := converter("eth.cl.object_publication", objectPrefix, xatu.Event_OTEL_CL_OBJECT_PUBLICATION, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) string {
+		p := objectPublication(o, r)
+		e.Data = &xatu.DecoratedEvent_OtelClObjectPublication{OtelClObjectPublication: p}
+
+		return errorType(p.GetResult().GetOutcome(), p.GetResult().GetReason(), failed)
+	})
+	publication.SchemaVersion = SchemaVersion05
+
+	return append(all, publication)
 }
 
 func converters03() []otlp.Converter {
@@ -57,6 +76,17 @@ func converters03() []otlp.Converter {
 			return ""
 		}),
 		converter("eth.cl.object_processed", objectPrefix, xatu.Event_OTEL_CL_OBJECT_PROCESSED, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) string {
+			if r.Envelope.GetSchemaVersion() == SchemaVersion05 {
+				p := objectProcessed05(o, r)
+				e.Data = &xatu.DecoratedEvent_OtelClObjectProcessed{OtelClObjectProcessed: p}
+
+				if t := errorType(p.GetOutcome(), p.GetReason(), processFailed05...); t != "" {
+					return t
+				}
+
+				return errorType(p.GetAdmission().GetOutcome(), p.GetAdmission().GetReason(), rejected)
+			}
+
 			p := objectProcessed(o, r)
 			e.Data = &xatu.DecoratedEvent_OtelClObjectProcessed{OtelClObjectProcessed: p}
 
@@ -65,6 +95,10 @@ func converters03() []otlp.Converter {
 		converter("eth.cl.object_stage", objectPrefix, xatu.Event_OTEL_CL_OBJECT_STAGE, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) string {
 			p := objectStage(o, r)
 			e.Data = &xatu.DecoratedEvent_OtelClObjectStage{OtelClObjectStage: p}
+
+			if r.Envelope.GetSchemaVersion() == SchemaVersion05 {
+				return errorType(p.GetOutcome(), p.GetReason(), "invalid", "error")
+			}
 
 			return errorType(p.GetOutcome(), p.GetReason(), "invalid", "error", "cancelled")
 		}),

@@ -28,6 +28,13 @@ func appendPQPoint(p *pq.Point, at *chproto.ColNullable[time.Time], mono *chprot
 	missing.Append(p.GetMissing())
 }
 
+func appendPQNullablePoint(p *pq.Point, at *chproto.ColNullable[time.Time], mono *chproto.ColNullable[uint64], process, missing *chproto.ColNullable[string]) {
+	at.Append(nullDateTime(p.GetTime().GetUnixNs()))
+	mono.Append(nullUInt(p.GetTime().GetMonoNs()))
+	process.Append(nullString(p.GetTime().GetProcessId()))
+	missing.Append(nullString(p.GetMissing()))
+}
+
 func appendPQRef(r *pq.Ref, process, id *chproto.ColStr) {
 	process.Append(r.GetProcessId())
 	id.Append(r.GetId())

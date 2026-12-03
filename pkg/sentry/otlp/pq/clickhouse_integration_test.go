@@ -175,7 +175,7 @@ func normalizeClickHouse(t *testing.T, types map[string]string, raw string) row 
 
 func TestIntegrationFixturesRoundTripThroughClickHouse(t *testing.T) {
 	client := dialClickHouse(t)
-	fixtures := append(append(loadFixtures(t), wire04Fixtures(t)...), wire04PresenceFixtures(t)...)
+	fixtures := append(append(append(loadFixtures(t), wire04Fixtures(t)...), wire04PresenceFixtures(t)...), wire05Fixtures(t)...)
 	h := startReceiver(t)
 
 	req, ordered := exportRequest(t, fixtures)
@@ -210,14 +210,41 @@ func TestIntegrationFixturesRoundTripThroughClickHouse(t *testing.T) {
 }
 
 func TestIntegrationExportRetriesCollapse(t *testing.T) {
+	retried := []fixture{loadFixtures(t)[2]}
+
+	var raw []json.RawMessage
+
+	readJSON(t, "testdata/examples-05.json", &raw)
+
+	for _, f := range fixturesFromRaw(t, raw) {
+		if name := f.record["event_name"]; name == processedEvent || name == publicationEvent {
+			retried = append(retried, f)
+		}
+	}
+
+	for _, f := range retried {
+		t.Run(f.name, func(t *testing.T) { exportRetryCollapses(t, f) })
+	}
+}
+
+func exportRetryCollapses(t *testing.T, f fixture) {
+	t.Helper()
+
 	client := dialClickHouse(t)
 	h := startReceiver(t)
-	req, ordered := exportRequest(t, loadFixtures(t)[2:3])
+	req, ordered := exportRequest(t, []fixture{f})
 	network := fmt.Sprintf("pq-retry-%d", time.Now().UnixNano())
 
-	var table string
+	var (
+		table string
+		rt    route.Route
+	)
 
-	for range 2 {
+	for attempt := range 2 {
+		if attempt > 0 {
+			time.Sleep(1100 * time.Millisecond)
+		}
+
 		_, err := h.exportGRPC(t, req)
 		require.NoError(t, err)
 
@@ -225,8 +252,10 @@ func TestIntegrationExportRetriesCollapse(t *testing.T) {
 		require.Len(t, events, 1)
 		events[0].GetMeta().GetClient().GetEthereum().GetNetwork().Name = network
 
-		r, batch := flatten(t, events[0])
-		table = r.TableName()
+		var batch route.ColumnarBatch
+
+		rt, batch = flatten(t, events[0])
+		table = rt.TableName()
 		insert(t, client, table, batch)
 	}
 
@@ -236,6 +265,12 @@ func TestIntegrationExportRetriesCollapse(t *testing.T) {
 	}
 
 	assert.Equal(t, "1", count("FINAL"))
+
+	rows := selectStrings(t, client, fmt.Sprintf("SELECT formatRowNoNewline('JSONEachRow', *) AS value FROM %s FINAL WHERE %s", table, where))
+	require.Len(t, rows, 1)
+
+	got := rowToRecord(t, eventNameOf(rt), normalizeClickHouse(t, columnTypes(t, client, table), rows[0]))
+	assert.Equal(t, canonicalJSON(t, ordered[0].record), canonicalJSON(t, got))
 
 	exec(t, client, fmt.Sprintf("OPTIMIZE TABLE %s_local ON CLUSTER '{cluster}' FINAL", table))
 	assert.Equal(t, "1", count(""), "the two inserted rows merge into one")

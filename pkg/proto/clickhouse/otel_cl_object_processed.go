@@ -749,21 +749,25 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 	// Add filter for column: admitted_date_time
 	if req.AdmittedDateTime != nil {
 		switch filter := req.AdmittedDateTime.Filter.(type) {
-		case *Int64Filter_Eq:
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("admitted_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("admitted_date_time")
+		case *NullableInt64Filter_Eq:
 			qb.AddCondition("admitted_date_time", "=", DateTime64Value{uint64(filter.Eq)})
-		case *Int64Filter_Ne:
+		case *NullableInt64Filter_Ne:
 			qb.AddCondition("admitted_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
-		case *Int64Filter_Lt:
+		case *NullableInt64Filter_Lt:
 			qb.AddCondition("admitted_date_time", "<", DateTime64Value{uint64(filter.Lt)})
-		case *Int64Filter_Lte:
+		case *NullableInt64Filter_Lte:
 			qb.AddCondition("admitted_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
-		case *Int64Filter_Gt:
+		case *NullableInt64Filter_Gt:
 			qb.AddCondition("admitted_date_time", ">", DateTime64Value{uint64(filter.Gt)})
-		case *Int64Filter_Gte:
+		case *NullableInt64Filter_Gte:
 			qb.AddCondition("admitted_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
-		case *Int64Filter_Between:
+		case *NullableInt64Filter_Between:
 			qb.AddBetweenCondition("admitted_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
-		case *Int64Filter_In:
+		case *NullableInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				converted := make([]interface{}, len(filter.In.Values))
 				for i, v := range filter.In.Values {
@@ -771,7 +775,7 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 				}
 				qb.AddInCondition("admitted_date_time", converted)
 			}
-		case *Int64Filter_NotIn:
+		case *NullableInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				converted := make([]interface{}, len(filter.NotIn.Values))
 				for i, v := range filter.NotIn.Values {
@@ -787,28 +791,32 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 	// Add filter for column: admitted_mono_ns
 	if req.AdmittedMonoNs != nil {
 		switch filter := req.AdmittedMonoNs.Filter.(type) {
-		case *UInt64Filter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("admitted_mono_ns", "=", filter.Eq)
-		case *UInt64Filter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("admitted_mono_ns", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
+		case *NullableUInt64Filter_Lt:
 			qb.AddCondition("admitted_mono_ns", "<", filter.Lt)
-		case *UInt64Filter_Lte:
+		case *NullableUInt64Filter_Lte:
 			qb.AddCondition("admitted_mono_ns", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
+		case *NullableUInt64Filter_Gt:
 			qb.AddCondition("admitted_mono_ns", ">", filter.Gt)
-		case *UInt64Filter_Gte:
+		case *NullableUInt64Filter_Gte:
 			qb.AddCondition("admitted_mono_ns", ">=", filter.Gte)
-		case *UInt64Filter_Between:
+		case *NullableUInt64Filter_Between:
 			qb.AddBetweenCondition("admitted_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("admitted_mono_ns", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *UInt64Filter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("admitted_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("admitted_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("admitted_mono_ns")
 		default:
 			// Unsupported filter type
 		}
@@ -1241,21 +1249,25 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 	// Add filter for column: terminal_date_time
 	if req.TerminalDateTime != nil {
 		switch filter := req.TerminalDateTime.Filter.(type) {
-		case *Int64Filter_Eq:
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("terminal_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("terminal_date_time")
+		case *NullableInt64Filter_Eq:
 			qb.AddCondition("terminal_date_time", "=", DateTime64Value{uint64(filter.Eq)})
-		case *Int64Filter_Ne:
+		case *NullableInt64Filter_Ne:
 			qb.AddCondition("terminal_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
-		case *Int64Filter_Lt:
+		case *NullableInt64Filter_Lt:
 			qb.AddCondition("terminal_date_time", "<", DateTime64Value{uint64(filter.Lt)})
-		case *Int64Filter_Lte:
+		case *NullableInt64Filter_Lte:
 			qb.AddCondition("terminal_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
-		case *Int64Filter_Gt:
+		case *NullableInt64Filter_Gt:
 			qb.AddCondition("terminal_date_time", ">", DateTime64Value{uint64(filter.Gt)})
-		case *Int64Filter_Gte:
+		case *NullableInt64Filter_Gte:
 			qb.AddCondition("terminal_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
-		case *Int64Filter_Between:
+		case *NullableInt64Filter_Between:
 			qb.AddBetweenCondition("terminal_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
-		case *Int64Filter_In:
+		case *NullableInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				converted := make([]interface{}, len(filter.In.Values))
 				for i, v := range filter.In.Values {
@@ -1263,7 +1275,7 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 				}
 				qb.AddInCondition("terminal_date_time", converted)
 			}
-		case *Int64Filter_NotIn:
+		case *NullableInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				converted := make([]interface{}, len(filter.NotIn.Values))
 				for i, v := range filter.NotIn.Values {
@@ -1279,28 +1291,32 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 	// Add filter for column: terminal_mono_ns
 	if req.TerminalMonoNs != nil {
 		switch filter := req.TerminalMonoNs.Filter.(type) {
-		case *UInt64Filter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("terminal_mono_ns", "=", filter.Eq)
-		case *UInt64Filter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("terminal_mono_ns", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
+		case *NullableUInt64Filter_Lt:
 			qb.AddCondition("terminal_mono_ns", "<", filter.Lt)
-		case *UInt64Filter_Lte:
+		case *NullableUInt64Filter_Lte:
 			qb.AddCondition("terminal_mono_ns", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
+		case *NullableUInt64Filter_Gt:
 			qb.AddCondition("terminal_mono_ns", ">", filter.Gt)
-		case *UInt64Filter_Gte:
+		case *NullableUInt64Filter_Gte:
 			qb.AddCondition("terminal_mono_ns", ">=", filter.Gte)
-		case *UInt64Filter_Between:
+		case *NullableUInt64Filter_Between:
 			qb.AddBetweenCondition("terminal_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("terminal_mono_ns", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *UInt64Filter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("terminal_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("terminal_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("terminal_mono_ns")
 		default:
 			// Unsupported filter type
 		}
@@ -2244,6 +2260,504 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 		}
 	}
 
+	// Add filter for column: receipt_missing
+	if req.ReceiptMissing != nil {
+		switch filter := req.ReceiptMissing.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("receipt_missing", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("receipt_missing", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("receipt_missing", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("receipt_missing", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("receipt_missing", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("receipt_missing", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("receipt_missing", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("receipt_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("receipt_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: submitted_date_time
+	if req.SubmittedDateTime != nil {
+		switch filter := req.SubmittedDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("submitted_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("submitted_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("submitted_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("submitted_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("submitted_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("submitted_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("submitted_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("submitted_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("submitted_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("submitted_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("submitted_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: submitted_mono_ns
+	if req.SubmittedMonoNs != nil {
+		switch filter := req.SubmittedMonoNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("submitted_mono_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("submitted_mono_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("submitted_mono_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("submitted_mono_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("submitted_mono_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("submitted_mono_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("submitted_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("submitted_mono_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("submitted_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("submitted_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("submitted_mono_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: submitted_missing
+	if req.SubmittedMissing != nil {
+		switch filter := req.SubmittedMissing.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("submitted_missing", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("submitted_missing", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("submitted_missing", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("submitted_missing", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("submitted_missing", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("submitted_missing", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("submitted_missing", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("submitted_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("submitted_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: admission_outcome
+	if req.AdmissionOutcome != nil {
+		switch filter := req.AdmissionOutcome.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("admission_outcome", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("admission_outcome", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("admission_outcome", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("admission_outcome", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("admission_outcome", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("admission_outcome", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("admission_outcome", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("admission_outcome", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("admission_outcome", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: admission_date_time
+	if req.AdmissionDateTime != nil {
+		switch filter := req.AdmissionDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("admission_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("admission_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("admission_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("admission_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("admission_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("admission_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("admission_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("admission_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("admission_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("admission_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("admission_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: admission_mono_ns
+	if req.AdmissionMonoNs != nil {
+		switch filter := req.AdmissionMonoNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("admission_mono_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("admission_mono_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("admission_mono_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("admission_mono_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("admission_mono_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("admission_mono_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("admission_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("admission_mono_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("admission_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("admission_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("admission_mono_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: admission_missing
+	if req.AdmissionMissing != nil {
+		switch filter := req.AdmissionMissing.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("admission_missing", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("admission_missing", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("admission_missing", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("admission_missing", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("admission_missing", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("admission_missing", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("admission_missing", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("admission_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("admission_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: admission_reason
+	if req.AdmissionReason != nil {
+		switch filter := req.AdmissionReason.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("admission_reason", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("admission_reason", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("admission_reason", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("admission_reason", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("admission_reason", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("admission_reason", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("admission_reason", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("admission_reason", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("admission_reason", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: closed_date_time
+	if req.ClosedDateTime != nil {
+		switch filter := req.ClosedDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("closed_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("closed_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("closed_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("closed_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("closed_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("closed_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("closed_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("closed_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("closed_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("closed_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("closed_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: closed_mono_ns
+	if req.ClosedMonoNs != nil {
+		switch filter := req.ClosedMonoNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("closed_mono_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("closed_mono_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("closed_mono_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("closed_mono_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("closed_mono_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("closed_mono_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("closed_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("closed_mono_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("closed_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("closed_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("closed_mono_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: closed_cause
+	if req.ClosedCause != nil {
+		switch filter := req.ClosedCause.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("closed_cause", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("closed_cause", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("closed_cause", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("closed_cause", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("closed_cause", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("closed_cause", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("closed_cause", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("closed_cause", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("closed_cause", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: readiness_gap_import
+	if req.ReadinessGapImport != nil {
+		switch filter := req.ReadinessGapImport.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("readiness_gap_import", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("readiness_gap_import", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("readiness_gap_import", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("readiness_gap_import", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("readiness_gap_import", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("readiness_gap_import", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("readiness_gap_import", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("readiness_gap_import", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("readiness_gap_import", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: readiness_gap_data_availability
+	if req.ReadinessGapDataAvailability != nil {
+		switch filter := req.ReadinessGapDataAvailability.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("readiness_gap_data_availability", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("readiness_gap_data_availability", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("readiness_gap_data_availability", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("readiness_gap_data_availability", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("readiness_gap_data_availability", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("readiness_gap_data_availability", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("readiness_gap_data_availability", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("readiness_gap_data_availability", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("readiness_gap_data_availability", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: readiness_gap_execution
+	if req.ReadinessGapExecution != nil {
+		switch filter := req.ReadinessGapExecution.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("readiness_gap_execution", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("readiness_gap_execution", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("readiness_gap_execution", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("readiness_gap_execution", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("readiness_gap_execution", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("readiness_gap_execution", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("readiness_gap_execution", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("readiness_gap_execution", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("readiness_gap_execution", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2283,35 +2797,39 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 	if req.AdmittedDateTimeUnixNano != nil {
 		if req.AdmittedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either admitted_date_time or admitted_date_time_unix_nano, not both") }
 		switch filter := req.AdmittedDateTimeUnixNano.Filter.(type) {
-		case *Int64Filter_Eq:
+		case *NullableInt64Filter_Eq:
 			qb.AddCondition("admitted_date_time", "=", DateTime64NanoValue{filter.Eq})
-		case *Int64Filter_Ne:
+		case *NullableInt64Filter_Ne:
 			qb.AddCondition("admitted_date_time", "!=", DateTime64NanoValue{filter.Ne})
-		case *Int64Filter_Lt:
+		case *NullableInt64Filter_Lt:
 			qb.AddCondition("admitted_date_time", "<", DateTime64NanoValue{filter.Lt})
-		case *Int64Filter_Lte:
+		case *NullableInt64Filter_Lte:
 			qb.AddCondition("admitted_date_time", "<=", DateTime64NanoValue{filter.Lte})
-		case *Int64Filter_Gt:
+		case *NullableInt64Filter_Gt:
 			qb.AddCondition("admitted_date_time", ">", DateTime64NanoValue{filter.Gt})
-		case *Int64Filter_Gte:
+		case *NullableInt64Filter_Gte:
 			qb.AddCondition("admitted_date_time", ">=", DateTime64NanoValue{filter.Gte})
-		case *Int64Filter_Between:
+		case *NullableInt64Filter_Between:
 			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
 			max := filter.Between.Min
 			if filter.Between.Max != nil { max = filter.Between.Max.Value }
 			qb.AddBetweenCondition("admitted_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
-		case *Int64Filter_In:
+		case *NullableInt64Filter_In:
 			if filter.In != nil {
 				values := make([]interface{}, len(filter.In.Values))
 				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
 				qb.AddInCondition("admitted_date_time", values)
 			}
-		case *Int64Filter_NotIn:
+		case *NullableInt64Filter_NotIn:
 			if filter.NotIn != nil {
 				values := make([]interface{}, len(filter.NotIn.Values))
 				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
 				qb.AddNotInCondition("admitted_date_time", values)
 			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.admitted_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.admitted_date_time")
 		default:
 			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
 		}
@@ -2479,35 +2997,39 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 	if req.TerminalDateTimeUnixNano != nil {
 		if req.TerminalDateTime != nil { return SQLQuery{}, fmt.Errorf("use either terminal_date_time or terminal_date_time_unix_nano, not both") }
 		switch filter := req.TerminalDateTimeUnixNano.Filter.(type) {
-		case *Int64Filter_Eq:
+		case *NullableInt64Filter_Eq:
 			qb.AddCondition("terminal_date_time", "=", DateTime64NanoValue{filter.Eq})
-		case *Int64Filter_Ne:
+		case *NullableInt64Filter_Ne:
 			qb.AddCondition("terminal_date_time", "!=", DateTime64NanoValue{filter.Ne})
-		case *Int64Filter_Lt:
+		case *NullableInt64Filter_Lt:
 			qb.AddCondition("terminal_date_time", "<", DateTime64NanoValue{filter.Lt})
-		case *Int64Filter_Lte:
+		case *NullableInt64Filter_Lte:
 			qb.AddCondition("terminal_date_time", "<=", DateTime64NanoValue{filter.Lte})
-		case *Int64Filter_Gt:
+		case *NullableInt64Filter_Gt:
 			qb.AddCondition("terminal_date_time", ">", DateTime64NanoValue{filter.Gt})
-		case *Int64Filter_Gte:
+		case *NullableInt64Filter_Gte:
 			qb.AddCondition("terminal_date_time", ">=", DateTime64NanoValue{filter.Gte})
-		case *Int64Filter_Between:
+		case *NullableInt64Filter_Between:
 			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
 			max := filter.Between.Min
 			if filter.Between.Max != nil { max = filter.Between.Max.Value }
 			qb.AddBetweenCondition("terminal_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
-		case *Int64Filter_In:
+		case *NullableInt64Filter_In:
 			if filter.In != nil {
 				values := make([]interface{}, len(filter.In.Values))
 				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
 				qb.AddInCondition("terminal_date_time", values)
 			}
-		case *Int64Filter_NotIn:
+		case *NullableInt64Filter_NotIn:
 			if filter.NotIn != nil {
 				values := make([]interface{}, len(filter.NotIn.Values))
 				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
 				qb.AddNotInCondition("terminal_date_time", values)
 			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.terminal_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.terminal_date_time")
 		default:
 			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
 		}
@@ -2632,6 +3154,126 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
 		}
 	}
+	if req.SubmittedDateTimeUnixNano != nil {
+		if req.SubmittedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either submitted_date_time or submitted_date_time_unix_nano, not both") }
+		switch filter := req.SubmittedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("submitted_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("submitted_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("submitted_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("submitted_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("submitted_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("submitted_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("submitted_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("submitted_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("submitted_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.submitted_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.submitted_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.AdmissionDateTimeUnixNano != nil {
+		if req.AdmissionDateTime != nil { return SQLQuery{}, fmt.Errorf("use either admission_date_time or admission_date_time_unix_nano, not both") }
+		switch filter := req.AdmissionDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("admission_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("admission_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("admission_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("admission_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("admission_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("admission_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("admission_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("admission_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("admission_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.admission_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.admission_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.ClosedDateTimeUnixNano != nil {
+		if req.ClosedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either closed_date_time or closed_date_time_unix_nano, not both") }
+		switch filter := req.ClosedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("closed_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("closed_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("closed_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("closed_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("closed_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("closed_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("closed_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("closed_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("closed_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.closed_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.closed_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -2657,7 +3299,7 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "attempt_id", "receipt_id", "object_kind", "object_missing", "object_slot", "object_beacon_block_root", "object_proposer_index", "object_builder_index", "object_execution_block_hash", "object_signed_envelope_root", "message_topic", "message_gossip_id", "message_missing", "admitted_date_time", "admitted_mono_ns", "decode_started_date_time", "decode_started_mono_ns", "decode_started_missing", "decode_finished_date_time", "decode_finished_mono_ns", "decode_finished_missing", "validation_started_date_time", "validation_started_mono_ns", "validation_started_missing", "validation_finished_date_time", "validation_finished_mono_ns", "validation_finished_missing", "terminal_date_time", "terminal_mono_ns", "outcome", "reason", "readiness_imported_date_time", "readiness_imported_mono_ns", "readiness_imported_missing", "readiness_payload_available_date_time", "readiness_payload_available_mono_ns", "readiness_payload_available_missing", "readiness_execution_validated_date_time", "readiness_execution_validated_mono_ns", "readiness_execution_validated_missing", "readiness_execution_status", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "attempt_id", "receipt_id", "object_kind", "object_missing", "object_slot", "object_beacon_block_root", "object_proposer_index", "object_builder_index", "object_execution_block_hash", "object_signed_envelope_root", "message_topic", "message_gossip_id", "message_missing", "admitted_date_time", "admitted_mono_ns", "decode_started_date_time", "decode_started_mono_ns", "decode_started_missing", "decode_finished_date_time", "decode_finished_mono_ns", "decode_finished_missing", "validation_started_date_time", "validation_started_mono_ns", "validation_started_missing", "validation_finished_date_time", "validation_finished_mono_ns", "validation_finished_missing", "terminal_date_time", "terminal_mono_ns", "outcome", "reason", "readiness_imported_date_time", "readiness_imported_mono_ns", "readiness_imported_missing", "readiness_payload_available_date_time", "readiness_payload_available_mono_ns", "readiness_payload_available_missing", "readiness_execution_validated_date_time", "readiness_execution_validated_mono_ns", "readiness_execution_validated_missing", "readiness_execution_status", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "receipt_missing", "submitted_date_time", "submitted_mono_ns", "submitted_missing", "admission_outcome", "admission_date_time", "admission_mono_ns", "admission_missing", "admission_reason", "closed_date_time", "closed_mono_ns", "closed_cause", "readiness_gap_import", "readiness_gap_data_availability", "readiness_gap_execution"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2672,6 +3314,9 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 		for i := range orderFields { if orderFields[i].Field == "readiness_imported_date_time" { orderFields[i].Field = "_t.readiness_imported_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "readiness_payload_available_date_time" { orderFields[i].Field = "_t.readiness_payload_available_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "readiness_execution_validated_date_time" { orderFields[i].Field = "_t.readiness_execution_validated_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "submitted_date_time" { orderFields[i].Field = "_t.submitted_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "admission_date_time" { orderFields[i].Field = "_t.admission_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "closed_date_time" { orderFields[i].Field = "_t.closed_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
@@ -2679,7 +3324,7 @@ func BuildListOtelClObjectProcessedQuery(req *ListOtelClObjectProcessedRequest, 
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "attempt_id", "receipt_id", "object_kind", "object_missing", "object_slot", "NULLIF(`object_beacon_block_root`, repeat('\x00', 66)) AS `object_beacon_block_root`", "object_proposer_index", "object_builder_index", "NULLIF(`object_execution_block_hash`, repeat('\x00', 66)) AS `object_execution_block_hash`", "NULLIF(`object_signed_envelope_root`, repeat('\x00', 66)) AS `object_signed_envelope_root`", "message_topic", "message_gossip_id", "message_missing", "toUnixTimestamp64Micro(`admitted_date_time`) AS `admitted_date_time`", "toUnixTimestamp64Nano(`_t`.`admitted_date_time`) AS `admitted_date_time_unix_nano`", "admitted_mono_ns", "toUnixTimestamp64Micro(`decode_started_date_time`) AS `decode_started_date_time`", "toUnixTimestamp64Nano(`_t`.`decode_started_date_time`) AS `decode_started_date_time_unix_nano`", "decode_started_mono_ns", "decode_started_missing", "toUnixTimestamp64Micro(`decode_finished_date_time`) AS `decode_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`decode_finished_date_time`) AS `decode_finished_date_time_unix_nano`", "decode_finished_mono_ns", "decode_finished_missing", "toUnixTimestamp64Micro(`validation_started_date_time`) AS `validation_started_date_time`", "toUnixTimestamp64Nano(`_t`.`validation_started_date_time`) AS `validation_started_date_time_unix_nano`", "validation_started_mono_ns", "validation_started_missing", "toUnixTimestamp64Micro(`validation_finished_date_time`) AS `validation_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`validation_finished_date_time`) AS `validation_finished_date_time_unix_nano`", "validation_finished_mono_ns", "validation_finished_missing", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "outcome", "reason", "toUnixTimestamp64Micro(`readiness_imported_date_time`) AS `readiness_imported_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_imported_date_time`) AS `readiness_imported_date_time_unix_nano`", "readiness_imported_mono_ns", "readiness_imported_missing", "toUnixTimestamp64Micro(`readiness_payload_available_date_time`) AS `readiness_payload_available_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_payload_available_date_time`) AS `readiness_payload_available_date_time_unix_nano`", "readiness_payload_available_mono_ns", "readiness_payload_available_missing", "toUnixTimestamp64Micro(`readiness_execution_validated_date_time`) AS `readiness_execution_validated_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_execution_validated_date_time`) AS `readiness_execution_validated_date_time_unix_nano`", "readiness_execution_validated_mono_ns", "readiness_execution_validated_missing", "readiness_execution_status", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "attempt_id", "receipt_id", "object_kind", "object_missing", "object_slot", "NULLIF(`object_beacon_block_root`, repeat('\x00', 66)) AS `object_beacon_block_root`", "object_proposer_index", "object_builder_index", "NULLIF(`object_execution_block_hash`, repeat('\x00', 66)) AS `object_execution_block_hash`", "NULLIF(`object_signed_envelope_root`, repeat('\x00', 66)) AS `object_signed_envelope_root`", "message_topic", "message_gossip_id", "message_missing", "toUnixTimestamp64Micro(`admitted_date_time`) AS `admitted_date_time`", "toUnixTimestamp64Nano(`_t`.`admitted_date_time`) AS `admitted_date_time_unix_nano`", "admitted_mono_ns", "toUnixTimestamp64Micro(`decode_started_date_time`) AS `decode_started_date_time`", "toUnixTimestamp64Nano(`_t`.`decode_started_date_time`) AS `decode_started_date_time_unix_nano`", "decode_started_mono_ns", "decode_started_missing", "toUnixTimestamp64Micro(`decode_finished_date_time`) AS `decode_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`decode_finished_date_time`) AS `decode_finished_date_time_unix_nano`", "decode_finished_mono_ns", "decode_finished_missing", "toUnixTimestamp64Micro(`validation_started_date_time`) AS `validation_started_date_time`", "toUnixTimestamp64Nano(`_t`.`validation_started_date_time`) AS `validation_started_date_time_unix_nano`", "validation_started_mono_ns", "validation_started_missing", "toUnixTimestamp64Micro(`validation_finished_date_time`) AS `validation_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`validation_finished_date_time`) AS `validation_finished_date_time_unix_nano`", "validation_finished_mono_ns", "validation_finished_missing", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "outcome", "reason", "toUnixTimestamp64Micro(`readiness_imported_date_time`) AS `readiness_imported_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_imported_date_time`) AS `readiness_imported_date_time_unix_nano`", "readiness_imported_mono_ns", "readiness_imported_missing", "toUnixTimestamp64Micro(`readiness_payload_available_date_time`) AS `readiness_payload_available_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_payload_available_date_time`) AS `readiness_payload_available_date_time_unix_nano`", "readiness_payload_available_mono_ns", "readiness_payload_available_missing", "toUnixTimestamp64Micro(`readiness_execution_validated_date_time`) AS `readiness_execution_validated_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_execution_validated_date_time`) AS `readiness_execution_validated_date_time_unix_nano`", "readiness_execution_validated_mono_ns", "readiness_execution_validated_missing", "readiness_execution_status", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "receipt_missing", "toUnixTimestamp64Micro(`submitted_date_time`) AS `submitted_date_time`", "toUnixTimestamp64Nano(`_t`.`submitted_date_time`) AS `submitted_date_time_unix_nano`", "submitted_mono_ns", "submitted_missing", "admission_outcome", "toUnixTimestamp64Micro(`admission_date_time`) AS `admission_date_time`", "toUnixTimestamp64Nano(`_t`.`admission_date_time`) AS `admission_date_time_unix_nano`", "admission_mono_ns", "admission_missing", "admission_reason", "toUnixTimestamp64Micro(`closed_date_time`) AS `closed_date_time`", "toUnixTimestamp64Nano(`_t`.`closed_date_time`) AS `closed_date_time_unix_nano`", "closed_mono_ns", "closed_cause", "readiness_gap_import", "readiness_gap_data_availability", "readiness_gap_execution"}
 
 	return BuildParameterizedQuery("otel_cl_object_processed", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2699,7 +3344,7 @@ func BuildGetOtelClObjectProcessedQuery(req *GetOtelClObjectProcessedRequest, op
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "attempt_id", "receipt_id", "object_kind", "object_missing", "object_slot", "NULLIF(`object_beacon_block_root`, repeat('\x00', 66)) AS `object_beacon_block_root`", "object_proposer_index", "object_builder_index", "NULLIF(`object_execution_block_hash`, repeat('\x00', 66)) AS `object_execution_block_hash`", "NULLIF(`object_signed_envelope_root`, repeat('\x00', 66)) AS `object_signed_envelope_root`", "message_topic", "message_gossip_id", "message_missing", "toUnixTimestamp64Micro(`admitted_date_time`) AS `admitted_date_time`", "toUnixTimestamp64Nano(`_t`.`admitted_date_time`) AS `admitted_date_time_unix_nano`", "admitted_mono_ns", "toUnixTimestamp64Micro(`decode_started_date_time`) AS `decode_started_date_time`", "toUnixTimestamp64Nano(`_t`.`decode_started_date_time`) AS `decode_started_date_time_unix_nano`", "decode_started_mono_ns", "decode_started_missing", "toUnixTimestamp64Micro(`decode_finished_date_time`) AS `decode_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`decode_finished_date_time`) AS `decode_finished_date_time_unix_nano`", "decode_finished_mono_ns", "decode_finished_missing", "toUnixTimestamp64Micro(`validation_started_date_time`) AS `validation_started_date_time`", "toUnixTimestamp64Nano(`_t`.`validation_started_date_time`) AS `validation_started_date_time_unix_nano`", "validation_started_mono_ns", "validation_started_missing", "toUnixTimestamp64Micro(`validation_finished_date_time`) AS `validation_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`validation_finished_date_time`) AS `validation_finished_date_time_unix_nano`", "validation_finished_mono_ns", "validation_finished_missing", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "outcome", "reason", "toUnixTimestamp64Micro(`readiness_imported_date_time`) AS `readiness_imported_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_imported_date_time`) AS `readiness_imported_date_time_unix_nano`", "readiness_imported_mono_ns", "readiness_imported_missing", "toUnixTimestamp64Micro(`readiness_payload_available_date_time`) AS `readiness_payload_available_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_payload_available_date_time`) AS `readiness_payload_available_date_time_unix_nano`", "readiness_payload_available_mono_ns", "readiness_payload_available_missing", "toUnixTimestamp64Micro(`readiness_execution_validated_date_time`) AS `readiness_execution_validated_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_execution_validated_date_time`) AS `readiness_execution_validated_date_time_unix_nano`", "readiness_execution_validated_mono_ns", "readiness_execution_validated_missing", "readiness_execution_status", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "attempt_id", "receipt_id", "object_kind", "object_missing", "object_slot", "NULLIF(`object_beacon_block_root`, repeat('\x00', 66)) AS `object_beacon_block_root`", "object_proposer_index", "object_builder_index", "NULLIF(`object_execution_block_hash`, repeat('\x00', 66)) AS `object_execution_block_hash`", "NULLIF(`object_signed_envelope_root`, repeat('\x00', 66)) AS `object_signed_envelope_root`", "message_topic", "message_gossip_id", "message_missing", "toUnixTimestamp64Micro(`admitted_date_time`) AS `admitted_date_time`", "toUnixTimestamp64Nano(`_t`.`admitted_date_time`) AS `admitted_date_time_unix_nano`", "admitted_mono_ns", "toUnixTimestamp64Micro(`decode_started_date_time`) AS `decode_started_date_time`", "toUnixTimestamp64Nano(`_t`.`decode_started_date_time`) AS `decode_started_date_time_unix_nano`", "decode_started_mono_ns", "decode_started_missing", "toUnixTimestamp64Micro(`decode_finished_date_time`) AS `decode_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`decode_finished_date_time`) AS `decode_finished_date_time_unix_nano`", "decode_finished_mono_ns", "decode_finished_missing", "toUnixTimestamp64Micro(`validation_started_date_time`) AS `validation_started_date_time`", "toUnixTimestamp64Nano(`_t`.`validation_started_date_time`) AS `validation_started_date_time_unix_nano`", "validation_started_mono_ns", "validation_started_missing", "toUnixTimestamp64Micro(`validation_finished_date_time`) AS `validation_finished_date_time`", "toUnixTimestamp64Nano(`_t`.`validation_finished_date_time`) AS `validation_finished_date_time_unix_nano`", "validation_finished_mono_ns", "validation_finished_missing", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "outcome", "reason", "toUnixTimestamp64Micro(`readiness_imported_date_time`) AS `readiness_imported_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_imported_date_time`) AS `readiness_imported_date_time_unix_nano`", "readiness_imported_mono_ns", "readiness_imported_missing", "toUnixTimestamp64Micro(`readiness_payload_available_date_time`) AS `readiness_payload_available_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_payload_available_date_time`) AS `readiness_payload_available_date_time_unix_nano`", "readiness_payload_available_mono_ns", "readiness_payload_available_missing", "toUnixTimestamp64Micro(`readiness_execution_validated_date_time`) AS `readiness_execution_validated_date_time`", "toUnixTimestamp64Nano(`_t`.`readiness_execution_validated_date_time`) AS `readiness_execution_validated_date_time_unix_nano`", "readiness_execution_validated_mono_ns", "readiness_execution_validated_missing", "readiness_execution_status", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "receipt_missing", "toUnixTimestamp64Micro(`submitted_date_time`) AS `submitted_date_time`", "toUnixTimestamp64Nano(`_t`.`submitted_date_time`) AS `submitted_date_time_unix_nano`", "submitted_mono_ns", "submitted_missing", "admission_outcome", "toUnixTimestamp64Micro(`admission_date_time`) AS `admission_date_time`", "toUnixTimestamp64Nano(`_t`.`admission_date_time`) AS `admission_date_time_unix_nano`", "admission_mono_ns", "admission_missing", "admission_reason", "toUnixTimestamp64Micro(`closed_date_time`) AS `closed_date_time`", "toUnixTimestamp64Nano(`_t`.`closed_date_time`) AS `closed_date_time_unix_nano`", "closed_mono_ns", "closed_cause", "readiness_gap_import", "readiness_gap_data_availability", "readiness_gap_execution"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_cl_object_processed", columns, qb, orderByClause, 1, 0, options...)

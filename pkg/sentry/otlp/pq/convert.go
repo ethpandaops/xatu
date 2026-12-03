@@ -1,5 +1,5 @@
-// Package pq converts pq.* client telemetry events (eth.telemetry/0.3 and 0.4) from
-// OTLP log records into typed Xatu events.
+// Package pq converts pq.* client telemetry events (eth.telemetry/0.3, 0.4 and
+// 0.5) from OTLP log records into typed Xatu events.
 package pq
 
 import (
@@ -19,9 +19,13 @@ const SchemaVersion = "eth.telemetry/0.3"
 // SchemaVersion04 uses explicit publication targets and abandonment cutoffs.
 const SchemaVersion04 = "eth.telemetry/0.4"
 
+// SchemaVersion05 renames aggregate_published to aggregate_publication and
+// separates submission, admission, decision, pool resolution and closure.
+const SchemaVersion05 = "eth.telemetry/0.5"
+
 const attributePrefix = "pq."
 
-// Converters registers both historical 0.3 and current 0.4 event versions.
+// Converters registers the 0.3, 0.4 and 0.5 event versions.
 func Converters() []otlp.Converter {
 	legacy := converters03()
 
@@ -31,7 +35,19 @@ func Converters() []otlp.Converter {
 		all = append(all, c)
 	}
 
-	return all
+	for _, c := range legacy {
+		if c.EventName != "pq.aggregate_published" {
+			c.SchemaVersion = SchemaVersion05
+			all = append(all, c)
+		}
+	}
+
+	publication := converter("pq.aggregate_publication", xatu.Event_OTEL_PQ_AGGREGATE_PUBLICATION, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) {
+		e.Data = &xatu.DecoratedEvent_OtelPqAggregatePublication{OtelPqAggregatePublication: aggregatePublication(o, r)}
+	})
+	publication.SchemaVersion = SchemaVersion05
+
+	return append(all, publication)
 }
 
 func converters03() []otlp.Converter {
@@ -57,7 +73,7 @@ func converters03() []otlp.Converter {
 			e.Data = &xatu.DecoratedEvent_OtelPqValidationBatch{OtelPqValidationBatch: validationBatch(o, r)}
 		}),
 		converter("pq.operation_admitted", xatu.Event_OTEL_PQ_OPERATION_ADMITTED, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) {
-			e.Data = &xatu.DecoratedEvent_OtelPqOperationAdmitted{OtelPqOperationAdmitted: &pq.OperationAdmitted{
+			a := &pq.OperationAdmitted{
 				Envelope:              r.Envelope,
 				Operation:             ref(o, "operation", true),
 				Duty:                  ref(o, "duty", false),
@@ -65,10 +81,21 @@ func converters03() []otlp.Converter {
 				Workload:              workload(o, "workload"),
 				Queued:                timeOf(o, "queued", true),
 				SubmissionConcurrency: submissionConcurrency(o, "submission_concurrency"),
-			}}
+			}
+			e.Data = &xatu.DecoratedEvent_OtelPqOperationAdmitted{OtelPqOperationAdmitted: a}
+
+			if r.Envelope.GetSchemaVersion() == SchemaVersion05 {
+				checkOperation05(o, a.GetWorkload(), a.GetDuty(), a.GetDutyRevision())
+			}
 		}),
 		converter("pq.operation_completed", xatu.Event_OTEL_PQ_OPERATION_COMPLETED, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) {
-			e.Data = &xatu.DecoratedEvent_OtelPqOperationCompleted{OtelPqOperationCompleted: operationCompleted(o, r)}
+			c := operationCompleted(o, r)
+			e.Data = &xatu.DecoratedEvent_OtelPqOperationCompleted{OtelPqOperationCompleted: c}
+
+			if r.Envelope.GetSchemaVersion() == SchemaVersion05 {
+				checkOperation05(o, c.GetWorkload(), c.GetDuty(), c.GetDutyRevision())
+				checkCompleted05(o, c)
+			}
 		}),
 		converter("pq.duty_scheduled", xatu.Event_OTEL_PQ_DUTY_SCHEDULED, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) {
 			e.Data = &xatu.DecoratedEvent_OtelPqDutyScheduled{OtelPqDutyScheduled: dutyScheduled(o, r)}

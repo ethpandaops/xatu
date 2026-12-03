@@ -1,5 +1,5 @@
-// Package pq converts pq.* client telemetry events (eth.telemetry/0.3, 0.4 and
-// 0.5) from OTLP log records into typed Xatu events.
+// Package pq converts pq.* client telemetry events (eth.telemetry/0.4 and 0.5)
+// from OTLP log records into typed Xatu events.
 package pq
 
 import (
@@ -13,9 +13,6 @@ import (
 	"github.com/ethpandaops/xatu/pkg/sentry/otlp"
 )
 
-// SchemaVersion is the original supported version, retained for historical producers.
-const SchemaVersion = "eth.telemetry/0.3"
-
 // SchemaVersion04 uses explicit publication targets and abandonment cutoffs.
 const SchemaVersion04 = "eth.telemetry/0.4"
 
@@ -25,17 +22,12 @@ const SchemaVersion05 = "eth.telemetry/0.5"
 
 const attributePrefix = "pq."
 
-// Converters registers the 0.3, 0.4 and 0.5 event versions.
+// Converters registers the 0.4 and 0.5 event versions.
 func Converters() []otlp.Converter {
-	legacy := converters03()
+	wire04 := converters04()
 
-	all := append([]otlp.Converter(nil), legacy...)
-	for _, c := range legacy {
-		c.SchemaVersion = SchemaVersion04
-		all = append(all, c)
-	}
-
-	for _, c := range legacy {
+	all := append([]otlp.Converter(nil), wire04...)
+	for _, c := range wire04 {
 		if c.EventName != "pq.aggregate_published" {
 			c.SchemaVersion = SchemaVersion05
 			all = append(all, c)
@@ -50,7 +42,7 @@ func Converters() []otlp.Converter {
 	return append(all, publication)
 }
 
-func converters03() []otlp.Converter {
+func converters04() []otlp.Converter {
 	return []otlp.Converter{
 		converter("pq.context", xatu.Event_OTEL_PQ_CONTEXT, func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent) {
 			e.Data = &xatu.DecoratedEvent_OtelPqContext{OtelPqContext: contextEvent(o, r)}
@@ -112,7 +104,7 @@ func converters03() []otlp.Converter {
 func converter(name string, eventName xatu.Event_Name, decode func(o *otlp.Object, r *otlp.Record, e *xatu.DecoratedEvent)) otlp.Converter {
 	return otlp.Converter{
 		EventName:     name,
-		SchemaVersion: SchemaVersion,
+		SchemaVersion: SchemaVersion04,
 		Convert: func(r *otlp.Record, e *xatu.DecoratedEvent) error {
 			var d otlp.Decoder
 

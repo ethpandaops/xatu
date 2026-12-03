@@ -5,16 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"net/http"
 	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
-)
-
-const (
-	wire04GRPC = "grpc"
-	wire04HTTP = "http"
 )
 
 func fixtureFromRecord(t *testing.T, record map[string]any) fixture {
@@ -62,35 +56,6 @@ func wire04Fixtures(t *testing.T) []fixture {
 	return fixturesFromRaw(t, raw)
 }
 
-func TestWire04RoundTripAlongside03(t *testing.T) {
-	h := startReceiver(t)
-	fixtures := append(loadFixtures(t), wire04Fixtures(t)...)
-
-	req, ordered := exportRequest(t, fixtures)
-	for _, transport := range []string{wire04GRPC, wire04HTTP} {
-		t.Run(transport, func(t *testing.T) {
-			if transport == wire04GRPC {
-				resp, err := h.exportGRPC(t, req)
-				require.NoError(t, err)
-				require.Nil(t, resp.GetPartialSuccess())
-			} else {
-				code, resp := h.exportHTTP(t, req)
-				require.Equal(t, http.StatusOK, code)
-				require.Nil(t, resp.GetPartialSuccess())
-			}
-
-			events := h.takeEvents()
-			require.Len(t, events, len(ordered))
-
-			for i, event := range events {
-				r, b := flatten(t, event)
-				got := rowToRecord(t, eventNameOf(r), normalizeSnapshot(t, snapshotRow(t, b)))
-				require.Equal(t, canonicalJSON(t, ordered[i].record), canonicalJSON(t, got), ordered[i].name)
-			}
-		})
-	}
-}
-
 func TestWire04DutyRules(t *testing.T) {
 	var scheduled, completed fixture
 
@@ -120,7 +85,6 @@ func TestWire04DutyRules(t *testing.T) {
 		{"target absent", scheduled, func(r map[string]any) { delete(recordData(t, r), "scheduled_publish_unix_ns") }, false},
 		{"old proposal field", scheduled, func(r map[string]any) { recordData(t, r)["proposal_unix_ns"] = "0" }, false},
 		{"old broadcast field", scheduled, func(r map[string]any) { recordData(t, r)["broadcast_unix_ns"] = "0" }, false},
-		{"04 target under 03", scheduled, func(r map[string]any) { r["schema_version"] = "eth.telemetry/0.3" }, false},
 		{"late forbidden", completed, func(r map[string]any) { recordData(t, r)["late"] = false }, false},
 		{"deadline wrong outcome", completed, func(r map[string]any) { recordData(t, r)["deadline_unix_ns"] = "0" }, false},
 		{"abandoned cutoff", completed, func(r map[string]any) { abandon(t, r, "1700000000000000001") }, true},
@@ -180,8 +144,6 @@ func TestPublishedWire04NegativeDutyFixtures(t *testing.T) {
 	readJSON(t, "testdata/conformance-duty-04.json", &fixtures)
 
 	for _, f := range fixtures.Invalid {
-		// This fixture intentionally uses the historical envelope and is valid
-		// under our dual-version receiver. It is not relabeled as 0.4.
 		if f.Record["schema_version"] != "eth.telemetry/0.4" {
 			continue
 		}

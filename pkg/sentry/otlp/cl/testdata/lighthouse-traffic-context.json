@@ -155,7 +155,7 @@
   "mode": "production",
   "node_id": "test-node",
   "process_id": "a70ea9c4-4209-407e-b733-720bd8cef1e7",
-  "schema_version": "eth.telemetry/0.3",
+  "schema_version": "eth.telemetry/0.4",
   "service_name": "lighthouse-test",
   "timestamp_unix_ns": "1796185763054963000"
  },
@@ -315,7 +315,7 @@
   "mode": "production",
   "node_id": "test-node",
   "process_id": "bf5c27e3-09f4-43da-b975-96b153d20f72",
-  "schema_version": "eth.telemetry/0.3",
+  "schema_version": "eth.telemetry/0.4",
   "service_name": "lighthouse-test",
   "timestamp_unix_ns": "1796185763049685000"
  }

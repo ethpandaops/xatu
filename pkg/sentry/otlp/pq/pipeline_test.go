@@ -246,8 +246,7 @@ func snapshotRow(t *testing.T, batch route.ColumnarBatch) map[string]any {
 }
 
 func TestFixturesRoundTrip(t *testing.T) {
-	fixtures := loadFixtures(t)
-	require.Len(t, fixtures, 18+21+14+44)
+	fixtures := wire05Fixtures(t)
 
 	h := startReceiver(t)
 	req, ordered := exportRequest(t, fixtures)
@@ -313,14 +312,14 @@ func TestUnsupportedEventsAreAcceptedAndCounted(t *testing.T) {
 	h := startReceiver(t)
 	h.setReady(false)
 
-	fixtures := loadFixtures(t)
+	fixtures := wire05Fixtures(t)
 	unknownName := logRecord(t, fixtures[0])
 	unknownName.EventName = "eth.cl.block.received"
 
 	unknownVersion := logRecord(t, fixtures[0])
 	for _, kv := range unknownVersion.GetAttributes() {
 		if kv.GetKey() == "eth.telemetry.schema_version" {
-			kv.Value = &commonv1.AnyValue{Value: &commonv1.AnyValue_StringValue{StringValue: "eth.telemetry/0.2"}}
+			kv.Value = &commonv1.AnyValue{Value: &commonv1.AnyValue_StringValue{StringValue: "eth.telemetry/0.3"}}
 		}
 	}
 
@@ -346,7 +345,7 @@ func TestNotReadyFailsAsUnavailable(t *testing.T) {
 	h := startReceiver(t)
 	h.setReady(false)
 
-	req, _ := exportRequest(t, loadFixtures(t)[:2])
+	req, _ := exportRequest(t, wire05Fixtures(t)[:2])
 	scope := req.GetResourceLogs()[0].GetScopeLogs()[0]
 	unsupported := proto.CloneOf(scope.GetLogRecords()[0])
 	unsupported.EventName = "eth.cl.block.received"
@@ -411,7 +410,7 @@ func TestOutputAdmissionResponses(t *testing.T) {
 			counts: map[string]float64{unknown: 1, rejected: 1}, rejectedCount: 1,
 		},
 	}
-	fixture := loadFixtures(t)[0]
+	contextRecord := wire05Fixtures(t)[0]
 
 	for _, tc := range cases {
 		for _, transport := range []string{"grpc", "http"} {
@@ -424,17 +423,17 @@ func TestOutputAdmissionResponses(t *testing.T) {
 
 				records := make([]*logsv1.LogRecord, 0, len(tc.outcomes)+2)
 				if tc.malformed {
-					malformed := logRecord(t, fixture)
+					malformed := logRecord(t, contextRecord)
 					malformed.TimeUnixNano = 0
 					records = append(records, malformed)
 				}
 
 				for range tc.outcomes {
-					records = append(records, logRecord(t, fixture))
+					records = append(records, logRecord(t, contextRecord))
 				}
 
 				if tc.retryable {
-					unsupported := logRecord(t, fixture)
+					unsupported := logRecord(t, contextRecord)
 					unsupported.EventName = "eth.cl.block.received"
 					records = append(records, unsupported)
 				}
@@ -491,7 +490,7 @@ func TestOutputAdmissionResponses(t *testing.T) {
 
 func TestInvalidRecordsAreRejectedThroughPartialSuccess(t *testing.T) {
 	h := startReceiver(t)
-	fixtures := loadFixtures(t)
+	fixtures := wire05Fixtures(t)
 
 	good := logRecord(t, fixtures[0])
 
@@ -527,7 +526,7 @@ func setAttr(record *logsv1.LogRecord, key string, value *commonv1.AnyValue) {
 
 func TestRejectionReasons(t *testing.T) {
 	h := startReceiver(t)
-	fixture := loadFixtures(t)[0]
+	contextRecord := wire05Fixtures(t)[0]
 
 	cases := map[string]func(*logsv1.LogRecord){
 		"attributes.eth.telemetry.mode": func(r *logsv1.LogRecord) {
@@ -539,7 +538,7 @@ func TestRejectionReasons(t *testing.T) {
 	}
 
 	for want, mutate := range cases {
-		record := logRecord(t, fixture)
+		record := logRecord(t, contextRecord)
 		mutate(record)
 
 		resp, err := h.exportGRPC(t, &collectorlogs.ExportLogsServiceRequest{ResourceLogs: []*logsv1.ResourceLogs{{
@@ -555,7 +554,7 @@ func TestRejectionReasons(t *testing.T) {
 
 func TestDuplicateEventsPassThrough(t *testing.T) {
 	h := startReceiver(t)
-	req, _ := exportRequest(t, loadFixtures(t)[2:3])
+	req, _ := exportRequest(t, wire05Fixtures(t)[2:3])
 
 	for range 2 {
 		_, err := h.exportGRPC(t, req)

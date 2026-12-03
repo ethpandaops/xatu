@@ -175,7 +175,7 @@ func normalizeClickHouse(t *testing.T, types map[string]string, raw string) row 
 
 func TestIntegrationFixturesRoundTripThroughClickHouse(t *testing.T) {
 	client := dialClickHouse(t)
-	fixtures := append(append(append(loadFixtures(t), wire04Fixtures(t)...), wire04PresenceFixtures(t)...), wire05Fixtures(t)...)
+	fixtures := append(append(wire04Fixtures(t), wire04PresenceFixtures(t)...), wire05Fixtures(t)...)
 	h := startReceiver(t)
 
 	req, ordered := exportRequest(t, fixtures)
@@ -210,7 +210,7 @@ func TestIntegrationFixturesRoundTripThroughClickHouse(t *testing.T) {
 }
 
 func TestIntegrationExportRetriesCollapse(t *testing.T) {
-	retried := []fixture{loadFixtures(t)[2]}
+	retried := []fixture{wire05Fixtures(t)[2]}
 
 	var raw []json.RawMessage
 

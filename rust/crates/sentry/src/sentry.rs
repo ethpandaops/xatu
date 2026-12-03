@@ -507,7 +507,7 @@ impl Sentry {
         let converted = match topic {
             "attestation" | "single_attestation" => {
                 let a: events::RawAttestation = serde_json::from_str(data)?;
-                if c.attestation.seen_bytes(data.as_bytes()) {
+                if c.attestation.seen(a.dedup_key()) {
                     return Ok(());
                 }
                 if topic == "single_attestation" && !a.is_single() {

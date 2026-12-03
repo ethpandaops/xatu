@@ -174,6 +174,19 @@ impl RawAttestation {
     pub(crate) fn is_single(&self) -> bool {
         self.attester_index.is_some()
     }
+
+    pub(crate) fn dedup_key(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let hex = |s: &Option<String>| s.as_deref().map(str::to_ascii_lowercase);
+        let mut h = std::hash::DefaultHasher::new();
+        hex(&self.aggregation_bits).hash(&mut h);
+        self.data.hash(&mut h);
+        self.signature.to_ascii_lowercase().hash(&mut h);
+        hex(&self.committee_bits).hash(&mut h);
+        self.committee_index.hash(&mut h);
+        self.attester_index.hash(&mut h);
+        h.finish()
+    }
 }
 
 pub(crate) fn attestation(
@@ -824,6 +837,28 @@ mod tests {
             panic!()
         };
         assert_eq!(p.signature, "0xaba...babab");
+    }
+
+    #[test]
+    fn the_same_attestation_on_both_topics_has_one_dedup_key() {
+        let attestation_topic = format!(
+            r#"{{"committee_index":"3","attester_index":"77","data":{},"signature":"{}"}}"#,
+            data(70),
+            sig()
+        );
+        let single_topic = format!(
+            r#"{{"attester_index":"77","committee_index":3,"signature":"{}","data":{}}}"#,
+            sig().to_ascii_uppercase().replacen("0X", "0x", 1),
+            data(70)
+        );
+        let other = format!(
+            r#"{{"committee_index":"3","attester_index":"78","data":{},"signature":"{}"}}"#,
+            data(70),
+            sig()
+        );
+        let key = |s: &str| serde_json::from_str::<RawAttestation>(s).unwrap().dedup_key();
+        assert_eq!(key(&attestation_topic), key(&single_topic));
+        assert_ne!(key(&attestation_topic), key(&other));
     }
 
     #[test]

@@ -3,8 +3,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// `google.protobuf.Timestamp` with protojson-identical JSON (`Z` suffix,
-/// 0, 3, 6 or 9 fractional digits).
+/// `google.protobuf.Timestamp` with its proto3 JSON mapping (RFC 3339, `Z`
+/// suffix, 0, 3, 6 or 9 fractional digits).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, prost::Message)]
 pub struct Timestamp {
     #[prost(int64, tag = "1")]
@@ -103,7 +103,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn json_matches_protojson() {
+    fn json_follows_the_proto3_mapping() {
         let cases = [
             (
                 Timestamp {

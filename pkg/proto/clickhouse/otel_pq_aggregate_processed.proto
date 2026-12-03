@@ -157,6 +157,42 @@ message OtelPqAggregateProcessed {
   string meta_consensus_implementation = 83;
   // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
   google.protobuf.Int64Value meta_client_clock_drift = 84;
+  // not_exposed when the receipt attempt identity is unavailable (receipt_attempt_* empty), NULL when it is known or before wire 0.5
+  string receipt_attempt_missing = 85;
+  // Wire 0.5 submission of the attempt to its validation queue: UTC time, nanosecond precision, NULL when the point is missing or before wire 0.5
+  google.protobuf.Int64Value submitted_date_time = 86;
+  // Wire 0.5 submission of the attempt to its validation queue: monotonic nanoseconds from a fixed origin within submitted_process_id, NULL when the point is missing or before wire 0.5
+  google.protobuf.UInt64Value submitted_mono_ns = 87;
+  // Wire 0.5 submission of the attempt to its validation queue: process identity of the clock, which can differ from process_id, NULL when no time was captured or before wire 0.5
+  string submitted_process_id = 88;
+  // Why wire 0.5 submission of the attempt to its validation queue has no time: not_reached, not_exposed or not_applicable, NULL when the time was captured or before wire 0.5
+  string submitted_missing = 89;
+  // Wire 0.5 queue disposition of the submission: accepted, rejected, unknown, pending, not_reached or not_applicable, NULL before wire 0.5
+  string admission_outcome = 90;
+  // Actual acceptance or refusal by the queue: UTC time, nanosecond precision, NULL when not exposed, not accepted or rejected, or before wire 0.5
+  google.protobuf.Int64Value admission_date_time = 91;
+  // Actual acceptance or refusal by the queue: monotonic nanoseconds from a fixed origin within admission_process_id, NULL when not exposed, not accepted or rejected, or before wire 0.5
+  google.protobuf.UInt64Value admission_mono_ns = 92;
+  // Actual acceptance or refusal by the queue: process identity of the clock, NULL when no time was captured or before wire 0.5
+  string admission_process_id = 93;
+  // not_exposed when an accepted or rejected admission has no time, NULL otherwise
+  string admission_missing = 94;
+  // Reason the queue refused the submission: queue_full, shutdown or other, NULL unless admission_outcome is rejected
+  string admission_reason = 95;
+  // Wire 0.5 application decision: accepted, rejected, ignored, deferred, error, dropped, cancelled, unknown, pending or not_reached, NULL before wire 0.5 (see validation_outcome)
+  string outcome = 96;
+  // Wire 0.5 scope of the decision: decode, precheck, queue or validation, NULL when the outcome is unknown, pending or not_reached, or before wire 0.5 (see terminal_stage)
+  string decision_stage = 97;
+  // Wire 0.5 reason for the pool outcome, from the shared reason values, NULL when omitted
+  string pool_reason = 98;
+  // Actual close of the wire 0.5 processing summary, its occurrence: UTC time, nanosecond precision, NULL before wire 0.5
+  google.protobuf.Int64Value closed_date_time = 99;
+  // Actual close of the wire 0.5 processing summary: monotonic nanoseconds from a fixed origin within closed_process_id, NULL before wire 0.5
+  google.protobuf.UInt64Value closed_mono_ns = 100;
+  // Actual close of the wire 0.5 processing summary: process identity of the clock, NULL before wire 0.5
+  string closed_process_id = 101;
+  // Why the wire 0.5 summary closed: resolved, expired (observation expiry) or interrupted, NULL before wire 0.5
+  string closed_cause = 102;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; queued_date_time retains its legacy microsecond units.
@@ -167,6 +203,12 @@ message OtelPqAggregateProcessed {
   google.protobuf.Int64Value finished_date_time_unix_nano = 200039;
   // Exact signed Unix nanoseconds; usable_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value usable_date_time_unix_nano = 200043;
+  // Exact signed Unix nanoseconds; submitted_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value submitted_date_time_unix_nano = 200076;
+  // Exact signed Unix nanoseconds; admission_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value admission_date_time_unix_nano = 200081;
+  // Exact signed Unix nanoseconds; closed_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value closed_date_time_unix_nano = 200089;
 }
 
 // Request for listing otel_pq_aggregate_processed records
@@ -325,6 +367,42 @@ message ListOtelPqAggregateProcessedRequest {
   StringFilter meta_consensus_implementation = 73;
   // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
   NullableInt64Filter meta_client_clock_drift = 74;
+  // Filter by receipt_attempt_missing - not_exposed when the receipt attempt identity is unavailable (receipt_attempt_* empty), NULL when it is known or before wire 0.5 (optional)
+  StringFilter receipt_attempt_missing = 75;
+  // Filter by submitted_date_time - Wire 0.5 submission of the attempt to its validation queue: UTC time, nanosecond precision, NULL when the point is missing or before wire 0.5 (optional)
+  NullableInt64Filter submitted_date_time = 76;
+  // Filter by submitted_mono_ns - Wire 0.5 submission of the attempt to its validation queue: monotonic nanoseconds from a fixed origin within submitted_process_id, NULL when the point is missing or before wire 0.5 (optional)
+  NullableUInt64Filter submitted_mono_ns = 77;
+  // Filter by submitted_process_id - Wire 0.5 submission of the attempt to its validation queue: process identity of the clock, which can differ from process_id, NULL when no time was captured or before wire 0.5 (optional)
+  StringFilter submitted_process_id = 78;
+  // Filter by submitted_missing - Why wire 0.5 submission of the attempt to its validation queue has no time: not_reached, not_exposed or not_applicable, NULL when the time was captured or before wire 0.5 (optional)
+  StringFilter submitted_missing = 79;
+  // Filter by admission_outcome - Wire 0.5 queue disposition of the submission: accepted, rejected, unknown, pending, not_reached or not_applicable, NULL before wire 0.5 (optional)
+  StringFilter admission_outcome = 80;
+  // Filter by admission_date_time - Actual acceptance or refusal by the queue: UTC time, nanosecond precision, NULL when not exposed, not accepted or rejected, or before wire 0.5 (optional)
+  NullableInt64Filter admission_date_time = 81;
+  // Filter by admission_mono_ns - Actual acceptance or refusal by the queue: monotonic nanoseconds from a fixed origin within admission_process_id, NULL when not exposed, not accepted or rejected, or before wire 0.5 (optional)
+  NullableUInt64Filter admission_mono_ns = 82;
+  // Filter by admission_process_id - Actual acceptance or refusal by the queue: process identity of the clock, NULL when no time was captured or before wire 0.5 (optional)
+  StringFilter admission_process_id = 83;
+  // Filter by admission_missing - not_exposed when an accepted or rejected admission has no time, NULL otherwise (optional)
+  StringFilter admission_missing = 84;
+  // Filter by admission_reason - Reason the queue refused the submission: queue_full, shutdown or other, NULL unless admission_outcome is rejected (optional)
+  StringFilter admission_reason = 85;
+  // Filter by outcome - Wire 0.5 application decision: accepted, rejected, ignored, deferred, error, dropped, cancelled, unknown, pending or not_reached, NULL before wire 0.5 (see validation_outcome) (optional)
+  StringFilter outcome = 86;
+  // Filter by decision_stage - Wire 0.5 scope of the decision: decode, precheck, queue or validation, NULL when the outcome is unknown, pending or not_reached, or before wire 0.5 (see terminal_stage) (optional)
+  StringFilter decision_stage = 87;
+  // Filter by pool_reason - Wire 0.5 reason for the pool outcome, from the shared reason values, NULL when omitted (optional)
+  StringFilter pool_reason = 88;
+  // Filter by closed_date_time - Actual close of the wire 0.5 processing summary, its occurrence: UTC time, nanosecond precision, NULL before wire 0.5 (optional)
+  NullableInt64Filter closed_date_time = 89;
+  // Filter by closed_mono_ns - Actual close of the wire 0.5 processing summary: monotonic nanoseconds from a fixed origin within closed_process_id, NULL before wire 0.5 (optional)
+  NullableUInt64Filter closed_mono_ns = 90;
+  // Filter by closed_process_id - Actual close of the wire 0.5 processing summary: process identity of the clock, NULL before wire 0.5 (optional)
+  StringFilter closed_process_id = 91;
+  // Filter by closed_cause - Why the wire 0.5 summary closed: resolved, expired (observation expiry) or interrupted, NULL before wire 0.5 (optional)
+  StringFilter closed_cause = 92;
 
   // The maximum number of otel_pq_aggregate_processed to return.
   // If unspecified, at most 100 items will be returned.
@@ -352,6 +430,15 @@ message ListOtelPqAggregateProcessedRequest {
 
   // Exact signed Unix nanosecond filter for usable_date_time. Do not combine with its legacy microsecond filter.
   NullableInt64Filter usable_date_time_unix_nano = 200043;
+
+  // Exact signed Unix nanosecond filter for submitted_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter submitted_date_time_unix_nano = 200076;
+
+  // Exact signed Unix nanosecond filter for admission_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter admission_date_time_unix_nano = 200081;
+
+  // Exact signed Unix nanosecond filter for closed_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter closed_date_time_unix_nano = 200089;
 }
 
 // Response for listing otel_pq_aggregate_processed records

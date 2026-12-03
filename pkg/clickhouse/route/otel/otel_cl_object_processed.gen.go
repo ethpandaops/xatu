@@ -36,8 +36,8 @@ type otelClObjectProcessedBatch struct {
 	MessageTopic                              proto.ColStr
 	MessageGossipID                           proto.ColStr
 	MessageMissing                            proto.ColStr
-	AdmittedDateTime                          proto.ColDateTime64
-	AdmittedMonoNs                            proto.ColUInt64
+	AdmittedDateTime                          *proto.ColNullable[time.Time]
+	AdmittedMonoNs                            *proto.ColNullable[uint64]
 	DecodeStartedDateTime                     *proto.ColNullable[time.Time]
 	DecodeStartedMonoNs                       *proto.ColNullable[uint64]
 	DecodeStartedMissing                      proto.ColStr
@@ -50,8 +50,8 @@ type otelClObjectProcessedBatch struct {
 	ValidationFinishedDateTime                *proto.ColNullable[time.Time]
 	ValidationFinishedMonoNs                  *proto.ColNullable[uint64]
 	ValidationFinishedMissing                 proto.ColStr
-	TerminalDateTime                          proto.ColDateTime64
-	TerminalMonoNs                            proto.ColUInt64
+	TerminalDateTime                          *proto.ColNullable[time.Time]
+	TerminalMonoNs                            *proto.ColNullable[uint64]
 	Outcome                                   proto.ColStr
 	Reason                                    proto.ColStr
 	ReadinessImportedDateTime                 *proto.ColNullable[time.Time]
@@ -84,6 +84,21 @@ type otelClObjectProcessedBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	ReceiptMissing                            *proto.ColNullable[string]
+	SubmittedDateTime                         *proto.ColNullable[time.Time]
+	SubmittedMonoNs                           *proto.ColNullable[uint64]
+	SubmittedMissing                          *proto.ColNullable[string]
+	AdmissionOutcome                          *proto.ColNullable[string]
+	AdmissionDateTime                         *proto.ColNullable[time.Time]
+	AdmissionMonoNs                           *proto.ColNullable[uint64]
+	AdmissionMissing                          *proto.ColNullable[string]
+	AdmissionReason                           *proto.ColNullable[string]
+	ClosedDateTime                            *proto.ColNullable[time.Time]
+	ClosedMonoNs                              *proto.ColNullable[uint64]
+	ClosedCause                               *proto.ColNullable[string]
+	ReadinessGapImport                        *proto.ColNullable[string]
+	ReadinessGapDataAvailability              *proto.ColNullable[string]
+	ReadinessGapExecution                     *proto.ColNullable[string]
 	rows                                      int
 }
 
@@ -96,7 +111,8 @@ func newotelClObjectProcessedBatch() *otelClObjectProcessedBatch {
 		ObjectBuilderIndex:                        new(proto.ColUInt64).Nullable(),
 		ObjectExecutionBlockHash:                  route.NewNullableFixedStr(66),
 		ObjectSignedEnvelopeRoot:                  route.NewNullableFixedStr(66),
-		AdmittedDateTime:                          func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		AdmittedDateTime:                          new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		AdmittedMonoNs:                            new(proto.ColUInt64).Nullable(),
 		DecodeStartedDateTime:                     new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		DecodeStartedMonoNs:                       new(proto.ColUInt64).Nullable(),
 		DecodeFinishedDateTime:                    new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
@@ -105,7 +121,8 @@ func newotelClObjectProcessedBatch() *otelClObjectProcessedBatch {
 		ValidationStartedMonoNs:                   new(proto.ColUInt64).Nullable(),
 		ValidationFinishedDateTime:                new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		ValidationFinishedMonoNs:                  new(proto.ColUInt64).Nullable(),
-		TerminalDateTime:                          func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		TerminalDateTime:                          new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		TerminalMonoNs:                            new(proto.ColUInt64).Nullable(),
 		ReadinessImportedDateTime:                 new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
 		ReadinessImportedMonoNs:                   new(proto.ColUInt64).Nullable(),
 		ReadinessPayloadAvailableDateTime:         new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
@@ -118,6 +135,21 @@ func newotelClObjectProcessedBatch() *otelClObjectProcessedBatch {
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		ReceiptMissing:                            new(proto.ColStr).Nullable(),
+		SubmittedDateTime:                         new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		SubmittedMonoNs:                           new(proto.ColUInt64).Nullable(),
+		SubmittedMissing:                          new(proto.ColStr).Nullable(),
+		AdmissionOutcome:                          new(proto.ColStr).Nullable(),
+		AdmissionDateTime:                         new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		AdmissionMonoNs:                           new(proto.ColUInt64).Nullable(),
+		AdmissionMissing:                          new(proto.ColStr).Nullable(),
+		AdmissionReason:                           new(proto.ColStr).Nullable(),
+		ClosedDateTime:                            new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		ClosedMonoNs:                              new(proto.ColUInt64).Nullable(),
+		ClosedCause:                               new(proto.ColStr).Nullable(),
+		ReadinessGapImport:                        new(proto.ColStr).Nullable(),
+		ReadinessGapDataAvailability:              new(proto.ColStr).Nullable(),
+		ReadinessGapExecution:                     new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -197,8 +229,8 @@ func (b *otelClObjectProcessedBatch) Input() proto.Input {
 		{Name: "message_topic", Data: &b.MessageTopic},
 		{Name: "message_gossip_id", Data: &b.MessageGossipID},
 		{Name: "message_missing", Data: &b.MessageMissing},
-		{Name: "admitted_date_time", Data: &b.AdmittedDateTime},
-		{Name: "admitted_mono_ns", Data: &b.AdmittedMonoNs},
+		{Name: "admitted_date_time", Data: b.AdmittedDateTime},
+		{Name: "admitted_mono_ns", Data: b.AdmittedMonoNs},
 		{Name: "decode_started_date_time", Data: b.DecodeStartedDateTime},
 		{Name: "decode_started_mono_ns", Data: b.DecodeStartedMonoNs},
 		{Name: "decode_started_missing", Data: &b.DecodeStartedMissing},
@@ -211,8 +243,8 @@ func (b *otelClObjectProcessedBatch) Input() proto.Input {
 		{Name: "validation_finished_date_time", Data: b.ValidationFinishedDateTime},
 		{Name: "validation_finished_mono_ns", Data: b.ValidationFinishedMonoNs},
 		{Name: "validation_finished_missing", Data: &b.ValidationFinishedMissing},
-		{Name: "terminal_date_time", Data: &b.TerminalDateTime},
-		{Name: "terminal_mono_ns", Data: &b.TerminalMonoNs},
+		{Name: "terminal_date_time", Data: b.TerminalDateTime},
+		{Name: "terminal_mono_ns", Data: b.TerminalMonoNs},
 		{Name: "outcome", Data: &b.Outcome},
 		{Name: "reason", Data: &b.Reason},
 		{Name: "readiness_imported_date_time", Data: b.ReadinessImportedDateTime},
@@ -245,6 +277,21 @@ func (b *otelClObjectProcessedBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "receipt_missing", Data: b.ReceiptMissing},
+		{Name: "submitted_date_time", Data: b.SubmittedDateTime},
+		{Name: "submitted_mono_ns", Data: b.SubmittedMonoNs},
+		{Name: "submitted_missing", Data: b.SubmittedMissing},
+		{Name: "admission_outcome", Data: b.AdmissionOutcome},
+		{Name: "admission_date_time", Data: b.AdmissionDateTime},
+		{Name: "admission_mono_ns", Data: b.AdmissionMonoNs},
+		{Name: "admission_missing", Data: b.AdmissionMissing},
+		{Name: "admission_reason", Data: b.AdmissionReason},
+		{Name: "closed_date_time", Data: b.ClosedDateTime},
+		{Name: "closed_mono_ns", Data: b.ClosedMonoNs},
+		{Name: "closed_cause", Data: b.ClosedCause},
+		{Name: "readiness_gap_import", Data: b.ReadinessGapImport},
+		{Name: "readiness_gap_data_availability", Data: b.ReadinessGapDataAvailability},
+		{Name: "readiness_gap_execution", Data: b.ReadinessGapExecution},
 	}
 }
 
@@ -319,6 +366,21 @@ func (b *otelClObjectProcessedBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.ReceiptMissing.Reset()
+	b.SubmittedDateTime.Reset()
+	b.SubmittedMonoNs.Reset()
+	b.SubmittedMissing.Reset()
+	b.AdmissionOutcome.Reset()
+	b.AdmissionDateTime.Reset()
+	b.AdmissionMonoNs.Reset()
+	b.AdmissionMissing.Reset()
+	b.AdmissionReason.Reset()
+	b.ClosedDateTime.Reset()
+	b.ClosedMonoNs.Reset()
+	b.ClosedCause.Reset()
+	b.ReadinessGapImport.Reset()
+	b.ReadinessGapDataAvailability.Reset()
+	b.ReadinessGapExecution.Reset()
 	b.rows = 0
 }
 
@@ -327,7 +389,7 @@ func (b *otelClObjectProcessedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 70)
+		row := make(map[string]any, 85)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -374,8 +436,16 @@ func (b *otelClObjectProcessedBatch) Snapshot() []map[string]any {
 		row["message_topic"] = b.MessageTopic.Row(i)
 		row["message_gossip_id"] = b.MessageGossipID.Row(i)
 		row["message_missing"] = b.MessageMissing.Row(i)
-		row["admitted_date_time"] = b.AdmittedDateTime.Row(i).UnixNano()
-		row["admitted_mono_ns"] = b.AdmittedMonoNs.Row(i)
+		if v := b.AdmittedDateTime.Row(i); v.Set {
+			row["admitted_date_time"] = v.Value.UnixNano()
+		} else {
+			row["admitted_date_time"] = nil
+		}
+		if v := b.AdmittedMonoNs.Row(i); v.Set {
+			row["admitted_mono_ns"] = v.Value
+		} else {
+			row["admitted_mono_ns"] = nil
+		}
 		if v := b.DecodeStartedDateTime.Row(i); v.Set {
 			row["decode_started_date_time"] = v.Value.UnixNano()
 		} else {
@@ -420,8 +490,16 @@ func (b *otelClObjectProcessedBatch) Snapshot() []map[string]any {
 			row["validation_finished_mono_ns"] = nil
 		}
 		row["validation_finished_missing"] = b.ValidationFinishedMissing.Row(i)
-		row["terminal_date_time"] = b.TerminalDateTime.Row(i).UnixNano()
-		row["terminal_mono_ns"] = b.TerminalMonoNs.Row(i)
+		if v := b.TerminalDateTime.Row(i); v.Set {
+			row["terminal_date_time"] = v.Value.UnixNano()
+		} else {
+			row["terminal_date_time"] = nil
+		}
+		if v := b.TerminalMonoNs.Row(i); v.Set {
+			row["terminal_mono_ns"] = v.Value
+		} else {
+			row["terminal_mono_ns"] = nil
+		}
 		row["outcome"] = b.Outcome.Row(i)
 		row["reason"] = b.Reason.Row(i)
 		if v := b.ReadinessImportedDateTime.Row(i); v.Set {
@@ -501,6 +579,81 @@ func (b *otelClObjectProcessedBatch) Snapshot() []map[string]any {
 			row["meta_client_clock_drift"] = v.Value
 		} else {
 			row["meta_client_clock_drift"] = nil
+		}
+		if v := b.ReceiptMissing.Row(i); v.Set {
+			row["receipt_missing"] = v.Value
+		} else {
+			row["receipt_missing"] = nil
+		}
+		if v := b.SubmittedDateTime.Row(i); v.Set {
+			row["submitted_date_time"] = v.Value.UnixNano()
+		} else {
+			row["submitted_date_time"] = nil
+		}
+		if v := b.SubmittedMonoNs.Row(i); v.Set {
+			row["submitted_mono_ns"] = v.Value
+		} else {
+			row["submitted_mono_ns"] = nil
+		}
+		if v := b.SubmittedMissing.Row(i); v.Set {
+			row["submitted_missing"] = v.Value
+		} else {
+			row["submitted_missing"] = nil
+		}
+		if v := b.AdmissionOutcome.Row(i); v.Set {
+			row["admission_outcome"] = v.Value
+		} else {
+			row["admission_outcome"] = nil
+		}
+		if v := b.AdmissionDateTime.Row(i); v.Set {
+			row["admission_date_time"] = v.Value.UnixNano()
+		} else {
+			row["admission_date_time"] = nil
+		}
+		if v := b.AdmissionMonoNs.Row(i); v.Set {
+			row["admission_mono_ns"] = v.Value
+		} else {
+			row["admission_mono_ns"] = nil
+		}
+		if v := b.AdmissionMissing.Row(i); v.Set {
+			row["admission_missing"] = v.Value
+		} else {
+			row["admission_missing"] = nil
+		}
+		if v := b.AdmissionReason.Row(i); v.Set {
+			row["admission_reason"] = v.Value
+		} else {
+			row["admission_reason"] = nil
+		}
+		if v := b.ClosedDateTime.Row(i); v.Set {
+			row["closed_date_time"] = v.Value.UnixNano()
+		} else {
+			row["closed_date_time"] = nil
+		}
+		if v := b.ClosedMonoNs.Row(i); v.Set {
+			row["closed_mono_ns"] = v.Value
+		} else {
+			row["closed_mono_ns"] = nil
+		}
+		if v := b.ClosedCause.Row(i); v.Set {
+			row["closed_cause"] = v.Value
+		} else {
+			row["closed_cause"] = nil
+		}
+		if v := b.ReadinessGapImport.Row(i); v.Set {
+			row["readiness_gap_import"] = v.Value
+		} else {
+			row["readiness_gap_import"] = nil
+		}
+		if v := b.ReadinessGapDataAvailability.Row(i); v.Set {
+			row["readiness_gap_data_availability"] = v.Value
+		} else {
+			row["readiness_gap_data_availability"] = nil
+		}
+		if v := b.ReadinessGapExecution.Row(i); v.Set {
+			row["readiness_gap_execution"] = v.Value
+		} else {
+			row["readiness_gap_execution"] = nil
 		}
 		out[i] = row
 	}

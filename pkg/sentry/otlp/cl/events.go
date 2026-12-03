@@ -42,6 +42,8 @@ var (
 	sources       = []string{"gossip", "rpc", "api", "self", replay}
 	roles         = []string{originator, "api_submission", "republication", unknown}
 	processFailed = []string{"rejected", "decode_error", errorOutcome, "dropped", "expired", cancelled}
+
+	trafficCategories = []string{"attestation", "aggregate", beaconBlock, envelope, "data_availability", "other_cl_gossip"}
 )
 
 func contextEvent(o *otlp.Object, r *otlp.Record) *cl.Context {
@@ -159,26 +161,9 @@ func objectPublished(o *otlp.Object, r *otlp.Record) *cl.ObjectPublished {
 	}
 	p.Object = object(o, p.GetObjectKind())
 	p.Message = message(o)
-
-	if origin := o.Object("origin", true); origin != nil {
-		p.OriginBasis = origin.Enum("basis", true, "local_duty", "configured_producer", unknown)
-		if p.GetOriginBasis() != unknown && p.GetOriginBasis() != "" {
-			p.OriginReference = origin.String("reference", true)
-		}
-
-		origin.Done()
-	}
+	p.OriginBasis, p.OriginReference = publicationOrigin(o, p.GetObject(), p.GetRole())
 
 	check := o.Decoder()
-
-	switch {
-	case p.GetObject().GetMissing() == notDecoded:
-		check.Fail(o.Path("object"), "a publication already has a decoded object")
-	case p.GetRole() == originator && p.GetOriginBasis() == unknown:
-		check.Fail(o.Path("origin"), "an originator needs origin evidence")
-	case p.GetRole() != originator && p.GetOriginBasis() != unknown:
-		check.Fail(o.Path("origin"), "only an originator has origin evidence")
-	}
 
 	switch p.GetOutcome() {
 	case accepted:
@@ -202,6 +187,30 @@ func objectPublished(o *otlp.Object, r *otlp.Record) *cl.ObjectPublished {
 	ordered(o, p.GetTerminal(), p.GetHandoff(), p.GetInvoked().GetTime(), p.GetReturned().GetTime())
 
 	return p
+}
+
+func publicationOrigin(o *otlp.Object, obj *cl.Object, role string) (basis, reference string) {
+	if origin := o.Object("origin", true); origin != nil {
+		basis = origin.Enum("basis", true, "local_duty", "configured_producer", unknown)
+		if basis != unknown && basis != "" {
+			reference = origin.String("reference", true)
+		}
+
+		origin.Done()
+	}
+
+	check := o.Decoder()
+
+	switch {
+	case obj.GetMissing() == notDecoded:
+		check.Fail(o.Path("object"), "a publication already has a decoded object")
+	case role == originator && basis == unknown:
+		check.Fail(o.Path("origin"), "an originator needs origin evidence")
+	case role != originator && basis != unknown:
+		check.Fail(o.Path("origin"), "only an originator has origin evidence")
+	}
+
+	return basis, reference
 }
 
 func objectReceived(o *otlp.Object, r *otlp.Record) *cl.ObjectReceived {
@@ -372,7 +381,7 @@ func trafficContext(o *otlp.Object, r *otlp.Record) *cl.TrafficContext {
 		path := o.Path("descriptors") + "." + strconv.Itoa(i)
 		d := o.Decoder().ObjectValue(path, v)
 		desc := &cl.TrafficDescriptor{
-			Category:       d.Enum("category", true, "attestation", "aggregate", beaconBlock, envelope, "data_availability", "other_cl_gossip"),
+			Category:       d.Enum("category", true, trafficCategories...),
 			Protocol:       d.Enum("protocol", true, "gossipsub"),
 			Representation: d.Enum("representation", true, "complete_payload", "partial_body", "partial_metadata"),
 			Encoding:       d.Enum("encoding", true, "snappy", "uncompressed", "opaque"),
@@ -395,6 +404,10 @@ func trafficContext(o *otlp.Object, r *otlp.Record) *cl.TrafficContext {
 		d.Done()
 
 		c.Descriptors = append(c.Descriptors, desc)
+	}
+
+	if r.Envelope.GetSchemaVersion() == SchemaVersion05 {
+		checkDescriptors05(o, c.GetDescriptors())
 	}
 
 	return c

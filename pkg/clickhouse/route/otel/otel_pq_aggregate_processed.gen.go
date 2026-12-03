@@ -88,6 +88,24 @@ type otelPqAggregateProcessedBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	ReceiptAttemptMissing                     *proto.ColNullable[string]
+	SubmittedDateTime                         *proto.ColNullable[time.Time]
+	SubmittedMonoNs                           *proto.ColNullable[uint64]
+	SubmittedProcessID                        *proto.ColNullable[string]
+	SubmittedMissing                          *proto.ColNullable[string]
+	AdmissionOutcome                          *proto.ColNullable[string]
+	AdmissionDateTime                         *proto.ColNullable[time.Time]
+	AdmissionMonoNs                           *proto.ColNullable[uint64]
+	AdmissionProcessID                        *proto.ColNullable[string]
+	AdmissionMissing                          *proto.ColNullable[string]
+	AdmissionReason                           *proto.ColNullable[string]
+	Outcome                                   *proto.ColNullable[string]
+	DecisionStage                             *proto.ColNullable[string]
+	PoolReason                                *proto.ColNullable[string]
+	ClosedDateTime                            *proto.ColNullable[time.Time]
+	ClosedMonoNs                              *proto.ColNullable[uint64]
+	ClosedProcessID                           *proto.ColNullable[string]
+	ClosedCause                               *proto.ColNullable[string]
 	rows                                      int
 }
 
@@ -120,6 +138,24 @@ func newotelPqAggregateProcessedBatch() *otelPqAggregateProcessedBatch {
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		ReceiptAttemptMissing:                     new(proto.ColStr).Nullable(),
+		SubmittedDateTime:                         new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		SubmittedMonoNs:                           new(proto.ColUInt64).Nullable(),
+		SubmittedProcessID:                        new(proto.ColStr).Nullable(),
+		SubmittedMissing:                          new(proto.ColStr).Nullable(),
+		AdmissionOutcome:                          new(proto.ColStr).Nullable(),
+		AdmissionDateTime:                         new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		AdmissionMonoNs:                           new(proto.ColUInt64).Nullable(),
+		AdmissionProcessID:                        new(proto.ColStr).Nullable(),
+		AdmissionMissing:                          new(proto.ColStr).Nullable(),
+		AdmissionReason:                           new(proto.ColStr).Nullable(),
+		Outcome:                                   new(proto.ColStr).Nullable(),
+		DecisionStage:                             new(proto.ColStr).Nullable(),
+		PoolReason:                                new(proto.ColStr).Nullable(),
+		ClosedDateTime:                            new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		ClosedMonoNs:                              new(proto.ColUInt64).Nullable(),
+		ClosedProcessID:                           new(proto.ColStr).Nullable(),
+		ClosedCause:                               new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -251,6 +287,24 @@ func (b *otelPqAggregateProcessedBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "receipt_attempt_missing", Data: b.ReceiptAttemptMissing},
+		{Name: "submitted_date_time", Data: b.SubmittedDateTime},
+		{Name: "submitted_mono_ns", Data: b.SubmittedMonoNs},
+		{Name: "submitted_process_id", Data: b.SubmittedProcessID},
+		{Name: "submitted_missing", Data: b.SubmittedMissing},
+		{Name: "admission_outcome", Data: b.AdmissionOutcome},
+		{Name: "admission_date_time", Data: b.AdmissionDateTime},
+		{Name: "admission_mono_ns", Data: b.AdmissionMonoNs},
+		{Name: "admission_process_id", Data: b.AdmissionProcessID},
+		{Name: "admission_missing", Data: b.AdmissionMissing},
+		{Name: "admission_reason", Data: b.AdmissionReason},
+		{Name: "outcome", Data: b.Outcome},
+		{Name: "decision_stage", Data: b.DecisionStage},
+		{Name: "pool_reason", Data: b.PoolReason},
+		{Name: "closed_date_time", Data: b.ClosedDateTime},
+		{Name: "closed_mono_ns", Data: b.ClosedMonoNs},
+		{Name: "closed_process_id", Data: b.ClosedProcessID},
+		{Name: "closed_cause", Data: b.ClosedCause},
 	}
 }
 
@@ -329,6 +383,24 @@ func (b *otelPqAggregateProcessedBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.ReceiptAttemptMissing.Reset()
+	b.SubmittedDateTime.Reset()
+	b.SubmittedMonoNs.Reset()
+	b.SubmittedProcessID.Reset()
+	b.SubmittedMissing.Reset()
+	b.AdmissionOutcome.Reset()
+	b.AdmissionDateTime.Reset()
+	b.AdmissionMonoNs.Reset()
+	b.AdmissionProcessID.Reset()
+	b.AdmissionMissing.Reset()
+	b.AdmissionReason.Reset()
+	b.Outcome.Reset()
+	b.DecisionStage.Reset()
+	b.PoolReason.Reset()
+	b.ClosedDateTime.Reset()
+	b.ClosedMonoNs.Reset()
+	b.ClosedProcessID.Reset()
+	b.ClosedCause.Reset()
 	b.rows = 0
 }
 
@@ -337,7 +409,7 @@ func (b *otelPqAggregateProcessedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 74)
+		row := make(map[string]any, 92)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -515,6 +587,96 @@ func (b *otelPqAggregateProcessedBatch) Snapshot() []map[string]any {
 			row["meta_client_clock_drift"] = v.Value
 		} else {
 			row["meta_client_clock_drift"] = nil
+		}
+		if v := b.ReceiptAttemptMissing.Row(i); v.Set {
+			row["receipt_attempt_missing"] = v.Value
+		} else {
+			row["receipt_attempt_missing"] = nil
+		}
+		if v := b.SubmittedDateTime.Row(i); v.Set {
+			row["submitted_date_time"] = v.Value.UnixNano()
+		} else {
+			row["submitted_date_time"] = nil
+		}
+		if v := b.SubmittedMonoNs.Row(i); v.Set {
+			row["submitted_mono_ns"] = v.Value
+		} else {
+			row["submitted_mono_ns"] = nil
+		}
+		if v := b.SubmittedProcessID.Row(i); v.Set {
+			row["submitted_process_id"] = v.Value
+		} else {
+			row["submitted_process_id"] = nil
+		}
+		if v := b.SubmittedMissing.Row(i); v.Set {
+			row["submitted_missing"] = v.Value
+		} else {
+			row["submitted_missing"] = nil
+		}
+		if v := b.AdmissionOutcome.Row(i); v.Set {
+			row["admission_outcome"] = v.Value
+		} else {
+			row["admission_outcome"] = nil
+		}
+		if v := b.AdmissionDateTime.Row(i); v.Set {
+			row["admission_date_time"] = v.Value.UnixNano()
+		} else {
+			row["admission_date_time"] = nil
+		}
+		if v := b.AdmissionMonoNs.Row(i); v.Set {
+			row["admission_mono_ns"] = v.Value
+		} else {
+			row["admission_mono_ns"] = nil
+		}
+		if v := b.AdmissionProcessID.Row(i); v.Set {
+			row["admission_process_id"] = v.Value
+		} else {
+			row["admission_process_id"] = nil
+		}
+		if v := b.AdmissionMissing.Row(i); v.Set {
+			row["admission_missing"] = v.Value
+		} else {
+			row["admission_missing"] = nil
+		}
+		if v := b.AdmissionReason.Row(i); v.Set {
+			row["admission_reason"] = v.Value
+		} else {
+			row["admission_reason"] = nil
+		}
+		if v := b.Outcome.Row(i); v.Set {
+			row["outcome"] = v.Value
+		} else {
+			row["outcome"] = nil
+		}
+		if v := b.DecisionStage.Row(i); v.Set {
+			row["decision_stage"] = v.Value
+		} else {
+			row["decision_stage"] = nil
+		}
+		if v := b.PoolReason.Row(i); v.Set {
+			row["pool_reason"] = v.Value
+		} else {
+			row["pool_reason"] = nil
+		}
+		if v := b.ClosedDateTime.Row(i); v.Set {
+			row["closed_date_time"] = v.Value.UnixNano()
+		} else {
+			row["closed_date_time"] = nil
+		}
+		if v := b.ClosedMonoNs.Row(i); v.Set {
+			row["closed_mono_ns"] = v.Value
+		} else {
+			row["closed_mono_ns"] = nil
+		}
+		if v := b.ClosedProcessID.Row(i); v.Set {
+			row["closed_process_id"] = v.Value
+		} else {
+			row["closed_process_id"] = nil
+		}
+		if v := b.ClosedCause.Row(i); v.Set {
+			row["closed_cause"] = v.Value
+		} else {
+			row["closed_cause"] = nil
 		}
 		out[i] = row
 	}

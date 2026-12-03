@@ -259,6 +259,60 @@ message AggregateProcessed {
   string terminal_stage = 16 [ json_name = "terminal_stage" ];
   string proof_verify_scope = 17 [ json_name = "proof_verify_scope" ];
   string metadata_status = 18 [ json_name = "metadata_status" ];
+  // Fields from here on are set by wire 0.5, which replaces queued,
+  // validation_outcome and terminal_stage. ReceiptAttemptMissing is
+  // not_exposed when the receipt identity is unavailable.
+  string receipt_attempt_missing = 19 [ json_name = "receipt_attempt_missing" ];
+  Point submitted = 20 [ json_name = "submitted" ];
+  Admission admission = 21 [ json_name = "admission" ];
+  string outcome = 22 [ json_name = "outcome" ];
+  string decision_stage = 23 [ json_name = "decision_stage" ];
+  string pool_reason = 24 [ json_name = "pool_reason" ];
+  Closed closed = 25 [ json_name = "closed" ];
+}
+
+// Admission is the queue disposition of a submission: accepted or rejected
+// with At (a time or not_exposed) and, for rejected, Reason; otherwise
+// unknown, pending, not_reached or not_applicable without At.
+message Admission {
+  string outcome = 1 [ json_name = "outcome" ];
+  Point at = 2 [ json_name = "at" ];
+  string reason = 3 [ json_name = "reason" ];
+}
+
+// Closed is the actual close of a summary and why it closed: resolved,
+// expired or interrupted.
+message Closed {
+  Time at = 1 [ json_name = "at" ];
+  string cause = 2 [ json_name = "cause" ];
+}
+
+// PublicationResult is the disposition of a publication attempt. Stage is
+// local or network, and empty with At and Reason for a pending or unknown
+// result. At is a time or not_exposed.
+message PublicationResult {
+  string outcome = 1 [ json_name = "outcome" ];
+  string stage = 2 [ json_name = "stage" ];
+  Point at = 3 [ json_name = "at" ];
+  string reason = 4 [ json_name = "reason" ];
+}
+
+// AggregatePublication is the pq.aggregate_publication event of wire 0.5.
+message AggregatePublication {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Message message = 2 [ json_name = "message" ];
+  Ref publication = 3 [ json_name = "publication" ];
+  Point invoked = 4 [ json_name = "invoked" ];
+  Ref operation = 5 [ json_name = "operation" ];
+  Ref duty = 6 [ json_name = "duty" ];
+  google.protobuf.UInt64Value duty_revision = 7 [ json_name = "duty_revision" ];
+  Vote vote = 8 [ json_name = "vote" ];
+  Sizes sizes = 9 [ json_name = "sizes" ];
+  Point handoff = 10 [ json_name = "handoff" ];
+  google.protobuf.UInt64Value recipient_count = 11 [ json_name = "recipient_count" ];
+  string metadata_status = 12 [ json_name = "metadata_status" ];
+  PublicationResult result = 13 [ json_name = "result" ];
+  Closed closed = 14 [ json_name = "closed" ];
 }
 
 // AggregatePublished is the pq.aggregate_published event.

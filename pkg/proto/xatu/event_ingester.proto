@@ -2948,6 +2948,10 @@ message Event {
     OTEL_METRICS_SUM = 180;
     OTEL_METRICS_GAUGE = 181;
     OTEL_METRICS_HISTOGRAM = 182;
+
+    // Events renamed by telemetry wire 0.5.
+    OTEL_PQ_AGGREGATE_PUBLICATION = 185;
+    OTEL_CL_OBJECT_PUBLICATION = 186;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3832,6 +3836,11 @@ message DecoratedEvent {
         [ json_name = "OTEL_METRICS_GAUGE" ];
     xatu.telemetry.metrics.Histogram otel_metrics_histogram = 303
         [ json_name = "OTEL_METRICS_HISTOGRAM" ];
+
+    xatu.telemetry.pq.AggregatePublication otel_pq_aggregate_publication = 306
+        [ json_name = "OTEL_PQ_AGGREGATE_PUBLICATION" ];
+    xatu.telemetry.cl.ObjectPublication otel_cl_object_publication = 307
+        [ json_name = "OTEL_CL_OBJECT_PUBLICATION" ];
   };
 }
 

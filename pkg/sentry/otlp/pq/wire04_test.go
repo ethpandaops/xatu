@@ -59,17 +59,7 @@ func wire04Fixtures(t *testing.T) []fixture {
 		raw = append(raw, c.Records...)
 	}
 
-	fixtures := make([]fixture, 0, len(raw))
-	for _, data := range raw {
-		var record map[string]any
-
-		dec := json.NewDecoder(bytes.NewReader(data))
-		dec.UseNumber()
-		require.NoError(t, dec.Decode(&record))
-		fixtures = append(fixtures, fixtureFromRecord(t, record))
-	}
-
-	return fixtures
+	return fixturesFromRaw(t, raw)
 }
 
 func TestWire04RoundTripAlongside03(t *testing.T) {

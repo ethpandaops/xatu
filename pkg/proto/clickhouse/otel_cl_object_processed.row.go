@@ -39,9 +39,9 @@ type OtelClObjectProcessedRow struct {
 	MessageTopic string `ch:"message_topic" json:"message_topic"`
 	MessageGossipId string `ch:"message_gossip_id" json:"message_gossip_id"`
 	MessageMissing string `ch:"message_missing" json:"message_missing"`
-	AdmittedDateTime int64 `ch:"admitted_date_time" json:"admitted_date_time"`
-	AdmittedDateTimeUnixNano int64 `ch:"admitted_date_time_unix_nano" json:"admitted_date_time_unix_nano"`
-	AdmittedMonoNs uint64 `ch:"admitted_mono_ns" json:"admitted_mono_ns"`
+	AdmittedDateTime *int64 `ch:"admitted_date_time" json:"admitted_date_time"`
+	AdmittedDateTimeUnixNano *int64 `ch:"admitted_date_time_unix_nano" json:"admitted_date_time_unix_nano"`
+	AdmittedMonoNs *uint64 `ch:"admitted_mono_ns" json:"admitted_mono_ns"`
 	DecodeStartedDateTime *int64 `ch:"decode_started_date_time" json:"decode_started_date_time"`
 	DecodeStartedDateTimeUnixNano *int64 `ch:"decode_started_date_time_unix_nano" json:"decode_started_date_time_unix_nano"`
 	DecodeStartedMonoNs *uint64 `ch:"decode_started_mono_ns" json:"decode_started_mono_ns"`
@@ -58,9 +58,9 @@ type OtelClObjectProcessedRow struct {
 	ValidationFinishedDateTimeUnixNano *int64 `ch:"validation_finished_date_time_unix_nano" json:"validation_finished_date_time_unix_nano"`
 	ValidationFinishedMonoNs *uint64 `ch:"validation_finished_mono_ns" json:"validation_finished_mono_ns"`
 	ValidationFinishedMissing string `ch:"validation_finished_missing" json:"validation_finished_missing"`
-	TerminalDateTime int64 `ch:"terminal_date_time" json:"terminal_date_time"`
-	TerminalDateTimeUnixNano int64 `ch:"terminal_date_time_unix_nano" json:"terminal_date_time_unix_nano"`
-	TerminalMonoNs uint64 `ch:"terminal_mono_ns" json:"terminal_mono_ns"`
+	TerminalDateTime *int64 `ch:"terminal_date_time" json:"terminal_date_time"`
+	TerminalDateTimeUnixNano *int64 `ch:"terminal_date_time_unix_nano" json:"terminal_date_time_unix_nano"`
+	TerminalMonoNs *uint64 `ch:"terminal_mono_ns" json:"terminal_mono_ns"`
 	Outcome string `ch:"outcome" json:"outcome"`
 	Reason string `ch:"reason" json:"reason"`
 	ReadinessImportedDateTime *int64 `ch:"readiness_imported_date_time" json:"readiness_imported_date_time"`
@@ -96,6 +96,24 @@ type OtelClObjectProcessedRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	ReceiptMissing *string `ch:"receipt_missing" json:"receipt_missing"`
+	SubmittedDateTime *int64 `ch:"submitted_date_time" json:"submitted_date_time"`
+	SubmittedDateTimeUnixNano *int64 `ch:"submitted_date_time_unix_nano" json:"submitted_date_time_unix_nano"`
+	SubmittedMonoNs *uint64 `ch:"submitted_mono_ns" json:"submitted_mono_ns"`
+	SubmittedMissing *string `ch:"submitted_missing" json:"submitted_missing"`
+	AdmissionOutcome *string `ch:"admission_outcome" json:"admission_outcome"`
+	AdmissionDateTime *int64 `ch:"admission_date_time" json:"admission_date_time"`
+	AdmissionDateTimeUnixNano *int64 `ch:"admission_date_time_unix_nano" json:"admission_date_time_unix_nano"`
+	AdmissionMonoNs *uint64 `ch:"admission_mono_ns" json:"admission_mono_ns"`
+	AdmissionMissing *string `ch:"admission_missing" json:"admission_missing"`
+	AdmissionReason *string `ch:"admission_reason" json:"admission_reason"`
+	ClosedDateTime *int64 `ch:"closed_date_time" json:"closed_date_time"`
+	ClosedDateTimeUnixNano *int64 `ch:"closed_date_time_unix_nano" json:"closed_date_time_unix_nano"`
+	ClosedMonoNs *uint64 `ch:"closed_mono_ns" json:"closed_mono_ns"`
+	ClosedCause *string `ch:"closed_cause" json:"closed_cause"`
+	ReadinessGapImport *string `ch:"readiness_gap_import" json:"readiness_gap_import"`
+	ReadinessGapDataAvailability *string `ch:"readiness_gap_data_availability" json:"readiness_gap_data_availability"`
+	ReadinessGapExecution *string `ch:"readiness_gap_execution" json:"readiness_gap_execution"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -142,9 +160,13 @@ func (r *OtelClObjectProcessedRow) ToProto() *OtelClObjectProcessed {
 	p.MessageTopic = r.MessageTopic
 	p.MessageGossipId = r.MessageGossipId
 	p.MessageMissing = r.MessageMissing
-	p.AdmittedDateTime = r.AdmittedDateTime
-	{ value := r.AdmittedDateTimeUnixNano; p.AdmittedDateTimeUnixNano = &value }
-	p.AdmittedMonoNs = r.AdmittedMonoNs
+	if r.AdmittedDateTime != nil {
+		p.AdmittedDateTime = wrapperspb.Int64(*r.AdmittedDateTime)
+	}
+	if r.AdmittedDateTimeUnixNano != nil { p.AdmittedDateTimeUnixNano = wrapperspb.Int64(*r.AdmittedDateTimeUnixNano) }
+	if r.AdmittedMonoNs != nil {
+		p.AdmittedMonoNs = wrapperspb.UInt64(*r.AdmittedMonoNs)
+	}
 	if r.DecodeStartedDateTime != nil {
 		p.DecodeStartedDateTime = wrapperspb.Int64(*r.DecodeStartedDateTime)
 	}
@@ -177,9 +199,13 @@ func (r *OtelClObjectProcessedRow) ToProto() *OtelClObjectProcessed {
 		p.ValidationFinishedMonoNs = wrapperspb.UInt64(*r.ValidationFinishedMonoNs)
 	}
 	p.ValidationFinishedMissing = r.ValidationFinishedMissing
-	p.TerminalDateTime = r.TerminalDateTime
-	{ value := r.TerminalDateTimeUnixNano; p.TerminalDateTimeUnixNano = &value }
-	p.TerminalMonoNs = r.TerminalMonoNs
+	if r.TerminalDateTime != nil {
+		p.TerminalDateTime = wrapperspb.Int64(*r.TerminalDateTime)
+	}
+	if r.TerminalDateTimeUnixNano != nil { p.TerminalDateTimeUnixNano = wrapperspb.Int64(*r.TerminalDateTimeUnixNano) }
+	if r.TerminalMonoNs != nil {
+		p.TerminalMonoNs = wrapperspb.UInt64(*r.TerminalMonoNs)
+	}
 	p.Outcome = r.Outcome
 	p.Reason = r.Reason
 	if r.ReadinessImportedDateTime != nil {
@@ -238,6 +264,54 @@ func (r *OtelClObjectProcessedRow) ToProto() *OtelClObjectProcessed {
 	p.MetaConsensusImplementation = r.MetaConsensusImplementation
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
+	if r.ReceiptMissing != nil {
+		p.ReceiptMissing = *r.ReceiptMissing
+	}
+	if r.SubmittedDateTime != nil {
+		p.SubmittedDateTime = wrapperspb.Int64(*r.SubmittedDateTime)
+	}
+	if r.SubmittedDateTimeUnixNano != nil { p.SubmittedDateTimeUnixNano = wrapperspb.Int64(*r.SubmittedDateTimeUnixNano) }
+	if r.SubmittedMonoNs != nil {
+		p.SubmittedMonoNs = wrapperspb.UInt64(*r.SubmittedMonoNs)
+	}
+	if r.SubmittedMissing != nil {
+		p.SubmittedMissing = *r.SubmittedMissing
+	}
+	if r.AdmissionOutcome != nil {
+		p.AdmissionOutcome = *r.AdmissionOutcome
+	}
+	if r.AdmissionDateTime != nil {
+		p.AdmissionDateTime = wrapperspb.Int64(*r.AdmissionDateTime)
+	}
+	if r.AdmissionDateTimeUnixNano != nil { p.AdmissionDateTimeUnixNano = wrapperspb.Int64(*r.AdmissionDateTimeUnixNano) }
+	if r.AdmissionMonoNs != nil {
+		p.AdmissionMonoNs = wrapperspb.UInt64(*r.AdmissionMonoNs)
+	}
+	if r.AdmissionMissing != nil {
+		p.AdmissionMissing = *r.AdmissionMissing
+	}
+	if r.AdmissionReason != nil {
+		p.AdmissionReason = *r.AdmissionReason
+	}
+	if r.ClosedDateTime != nil {
+		p.ClosedDateTime = wrapperspb.Int64(*r.ClosedDateTime)
+	}
+	if r.ClosedDateTimeUnixNano != nil { p.ClosedDateTimeUnixNano = wrapperspb.Int64(*r.ClosedDateTimeUnixNano) }
+	if r.ClosedMonoNs != nil {
+		p.ClosedMonoNs = wrapperspb.UInt64(*r.ClosedMonoNs)
+	}
+	if r.ClosedCause != nil {
+		p.ClosedCause = *r.ClosedCause
+	}
+	if r.ReadinessGapImport != nil {
+		p.ReadinessGapImport = *r.ReadinessGapImport
+	}
+	if r.ReadinessGapDataAvailability != nil {
+		p.ReadinessGapDataAvailability = *r.ReadinessGapDataAvailability
+	}
+	if r.ReadinessGapExecution != nil {
+		p.ReadinessGapExecution = *r.ReadinessGapExecution
 	}
 	return p
 }

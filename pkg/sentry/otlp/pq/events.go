@@ -79,6 +79,10 @@ func hooks(o *otlp.Object, key string) *pq.Hooks {
 }
 
 func aggregateProcessed(o *otlp.Object, r *otlp.Record) *pq.AggregateProcessed {
+	if r.Envelope.GetSchemaVersion() == SchemaVersion05 {
+		return aggregateProcessed05(o, r)
+	}
+
 	e := &pq.AggregateProcessed{
 		Envelope:          r.Envelope,
 		Message:           message(o, "message", false),
@@ -208,7 +212,7 @@ func dutyScheduled(o *otlp.Object, r *otlp.Record) *pq.DutyScheduled {
 		Slot:     o.UInt("slot", true, 0),
 		Known:    timeOf(o, "known", true),
 	}
-	if r.Envelope.GetSchemaVersion() == SchemaVersion04 {
+	if r.Envelope.GetSchemaVersion() != SchemaVersion {
 		e.ScheduledPublishUnixNs = o.UnixNano("scheduled_publish_unix_ns", true)
 		committee := e.GetKind() == "committee"
 		e.CollectionUnixNs = o.UnixNano("collection_unix_ns", committee)
@@ -249,7 +253,7 @@ func dutyCompleted(o *otlp.Object, r *otlp.Record) *pq.DutyCompleted {
 		AttestationRecords: o.UInt("attestation_records", false, 0),
 	}
 
-	if r.Envelope.GetSchemaVersion() == SchemaVersion04 {
+	if r.Envelope.GetSchemaVersion() != SchemaVersion {
 		if e.GetOutcome() == "missed_deadline" {
 			e.DeadlineUnixNs = o.UnixNano("deadline_unix_ns", true)
 			if e.GetReason() != "deadline" {

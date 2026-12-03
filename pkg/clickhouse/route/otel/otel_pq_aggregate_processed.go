@@ -52,6 +52,18 @@ func (b *otelPqAggregateProcessedBatch) FlattenTo(event *xatu.DecoratedEvent) er
 	b.ProofVerifyNs.Append(nullUInt(p.GetProofVerifyNs()))
 	b.TerminalStage.Append(p.GetTerminalStage())
 	b.ProofVerifyScope.Append(p.GetProofVerifyScope())
+	b.ReceiptAttemptMissing.Append(nullString(p.GetReceiptAttemptMissing()))
+	appendPQNullablePoint(p.GetSubmitted(), b.SubmittedDateTime, b.SubmittedMonoNs, b.SubmittedProcessID, b.SubmittedMissing)
+	b.AdmissionOutcome.Append(nullString(p.GetAdmission().GetOutcome()))
+	appendPQNullablePoint(p.GetAdmission().GetAt(), b.AdmissionDateTime, b.AdmissionMonoNs, b.AdmissionProcessID, b.AdmissionMissing)
+	b.AdmissionReason.Append(nullString(p.GetAdmission().GetReason()))
+	b.Outcome.Append(nullString(p.GetOutcome()))
+	b.DecisionStage.Append(nullString(p.GetDecisionStage()))
+	b.PoolReason.Append(nullString(p.GetPoolReason()))
+	b.ClosedDateTime.Append(nullDateTime(p.GetClosed().GetAt().GetUnixNs()))
+	b.ClosedMonoNs.Append(nullUInt(p.GetClosed().GetAt().GetMonoNs()))
+	b.ClosedProcessID.Append(nullString(p.GetClosed().GetAt().GetProcessId()))
+	b.ClosedCause.Append(nullString(p.GetClosed().GetCause()))
 
 	b.appendMetadata(event)
 	b.rows++

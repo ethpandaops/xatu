@@ -95,6 +95,27 @@ type OtelPqAggregateProcessedRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	ReceiptAttemptMissing *string `ch:"receipt_attempt_missing" json:"receipt_attempt_missing"`
+	SubmittedDateTime *int64 `ch:"submitted_date_time" json:"submitted_date_time"`
+	SubmittedDateTimeUnixNano *int64 `ch:"submitted_date_time_unix_nano" json:"submitted_date_time_unix_nano"`
+	SubmittedMonoNs *uint64 `ch:"submitted_mono_ns" json:"submitted_mono_ns"`
+	SubmittedProcessId *string `ch:"submitted_process_id" json:"submitted_process_id"`
+	SubmittedMissing *string `ch:"submitted_missing" json:"submitted_missing"`
+	AdmissionOutcome *string `ch:"admission_outcome" json:"admission_outcome"`
+	AdmissionDateTime *int64 `ch:"admission_date_time" json:"admission_date_time"`
+	AdmissionDateTimeUnixNano *int64 `ch:"admission_date_time_unix_nano" json:"admission_date_time_unix_nano"`
+	AdmissionMonoNs *uint64 `ch:"admission_mono_ns" json:"admission_mono_ns"`
+	AdmissionProcessId *string `ch:"admission_process_id" json:"admission_process_id"`
+	AdmissionMissing *string `ch:"admission_missing" json:"admission_missing"`
+	AdmissionReason *string `ch:"admission_reason" json:"admission_reason"`
+	Outcome *string `ch:"outcome" json:"outcome"`
+	DecisionStage *string `ch:"decision_stage" json:"decision_stage"`
+	PoolReason *string `ch:"pool_reason" json:"pool_reason"`
+	ClosedDateTime *int64 `ch:"closed_date_time" json:"closed_date_time"`
+	ClosedDateTimeUnixNano *int64 `ch:"closed_date_time_unix_nano" json:"closed_date_time_unix_nano"`
+	ClosedMonoNs *uint64 `ch:"closed_mono_ns" json:"closed_mono_ns"`
+	ClosedProcessId *string `ch:"closed_process_id" json:"closed_process_id"`
+	ClosedCause *string `ch:"closed_cause" json:"closed_cause"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -236,6 +257,63 @@ func (r *OtelPqAggregateProcessedRow) ToProto() *OtelPqAggregateProcessed {
 	p.MetaConsensusImplementation = r.MetaConsensusImplementation
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
+	if r.ReceiptAttemptMissing != nil {
+		p.ReceiptAttemptMissing = *r.ReceiptAttemptMissing
+	}
+	if r.SubmittedDateTime != nil {
+		p.SubmittedDateTime = wrapperspb.Int64(*r.SubmittedDateTime)
+	}
+	if r.SubmittedDateTimeUnixNano != nil { p.SubmittedDateTimeUnixNano = wrapperspb.Int64(*r.SubmittedDateTimeUnixNano) }
+	if r.SubmittedMonoNs != nil {
+		p.SubmittedMonoNs = wrapperspb.UInt64(*r.SubmittedMonoNs)
+	}
+	if r.SubmittedProcessId != nil {
+		p.SubmittedProcessId = *r.SubmittedProcessId
+	}
+	if r.SubmittedMissing != nil {
+		p.SubmittedMissing = *r.SubmittedMissing
+	}
+	if r.AdmissionOutcome != nil {
+		p.AdmissionOutcome = *r.AdmissionOutcome
+	}
+	if r.AdmissionDateTime != nil {
+		p.AdmissionDateTime = wrapperspb.Int64(*r.AdmissionDateTime)
+	}
+	if r.AdmissionDateTimeUnixNano != nil { p.AdmissionDateTimeUnixNano = wrapperspb.Int64(*r.AdmissionDateTimeUnixNano) }
+	if r.AdmissionMonoNs != nil {
+		p.AdmissionMonoNs = wrapperspb.UInt64(*r.AdmissionMonoNs)
+	}
+	if r.AdmissionProcessId != nil {
+		p.AdmissionProcessId = *r.AdmissionProcessId
+	}
+	if r.AdmissionMissing != nil {
+		p.AdmissionMissing = *r.AdmissionMissing
+	}
+	if r.AdmissionReason != nil {
+		p.AdmissionReason = *r.AdmissionReason
+	}
+	if r.Outcome != nil {
+		p.Outcome = *r.Outcome
+	}
+	if r.DecisionStage != nil {
+		p.DecisionStage = *r.DecisionStage
+	}
+	if r.PoolReason != nil {
+		p.PoolReason = *r.PoolReason
+	}
+	if r.ClosedDateTime != nil {
+		p.ClosedDateTime = wrapperspb.Int64(*r.ClosedDateTime)
+	}
+	if r.ClosedDateTimeUnixNano != nil { p.ClosedDateTimeUnixNano = wrapperspb.Int64(*r.ClosedDateTimeUnixNano) }
+	if r.ClosedMonoNs != nil {
+		p.ClosedMonoNs = wrapperspb.UInt64(*r.ClosedMonoNs)
+	}
+	if r.ClosedProcessId != nil {
+		p.ClosedProcessId = *r.ClosedProcessId
+	}
+	if r.ClosedCause != nil {
+		p.ClosedCause = *r.ClosedCause
 	}
 	return p
 }

@@ -55,17 +55,16 @@ pub fn expand_env(data: &str) -> Result<String> {
     Ok(out)
 }
 
-/// Reads a config file, reporting I/O errors the way Go's `os.ReadFile` does
-/// (`open <path>: <errno text>`).
+/// Reads a config file, reporting I/O errors as `open <path>: <errno text>`.
 pub fn read(path: &Path) -> Result<String> {
     std::fs::read_to_string(path).map_err(|e| open_error(path, &e))
 }
 
 pub fn open_error(path: &Path, e: &std::io::Error) -> anyhow::Error {
-    anyhow!("open {}: {}", path.display(), go_io_error(e))
+    anyhow!("open {}: {}", path.display(), os_error_text(e))
 }
 
-fn go_io_error(e: &std::io::Error) -> String {
+fn os_error_text(e: &std::io::Error) -> String {
     let text = e.to_string();
     let text = text.split(" (os error").next().unwrap_or(&text);
     let mut chars = text.chars();
@@ -75,7 +74,7 @@ fn go_io_error(e: &std::io::Error) -> String {
 }
 
 /// Drops mapping entries whose value is `null`, so they decode to the field's
-/// default. Go's YAML decoder accepts `null` for any field; serde rejects it for
+/// default: a config accepts `null` for any field, which serde rejects for
 /// non-`Option` fields.
 pub fn strip_nulls(v: &mut serde_yaml::Value) {
     match v {
@@ -91,7 +90,7 @@ pub fn strip_nulls(v: &mut serde_yaml::Value) {
     }
 }
 
-/// Parses YAML the way Go's config loader accepts it (see [`strip_nulls`]).
+/// Parses a config document, treating `null` fields as unset (see [`strip_nulls`]).
 pub fn parse_yaml(text: &str) -> Result<serde_yaml::Value> {
     let mut v: serde_yaml::Value = serde_yaml::from_str(text)?;
     if v.is_null() {
@@ -124,9 +123,9 @@ fn split_int(int: &str) -> (bool, u32, String) {
     (negative, radix, digits.to_string())
 }
 
-/// Parses YAML the way go-yaml (yaml.v3) resolves plain integer scalars that do
-/// not fit in 64 bits: hexadecimal, octal and binary ones become strings and
-/// decimal ones become floats. `serde_yaml` cannot represent them at all, so an
+/// Parses YAML, resolving plain integer scalars that do not fit in 64 bits:
+/// hexadecimal, octal and binary ones become strings and decimal ones become
+/// floats. `serde_yaml` cannot represent them at all, so an
 /// unquoted address such as `DEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa`
 /// in a consensus `config.yaml` would otherwise fail the whole document.
 /// Only `key: value` lines are rewritten.
@@ -144,9 +143,8 @@ pub fn parse_go_yaml(data: &[u8]) -> Result<serde_yaml::Value> {
     Ok(serde_yaml::from_str(&text)?)
 }
 
-/// Sets `path` in a config block to `value` unless the block already sets it,
-/// the way a field set before Go's YAML decoder runs is kept unless the YAML
-/// overrides it. Missing (or `null`) parent mappings are created.
+/// Sets `path` in a config block to `value` unless the block already sets it to
+/// a non-`null` value. Missing (or `null`) parent mappings are created.
 pub fn set_default(root: &mut serde_yaml::Value, path: &[&str], value: serde_yaml::Value) {
     let Some((last, parents)) = path.split_last() else {
         return;
@@ -194,7 +192,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn go_yaml_keeps_integers_wider_than_64_bits() {
+    fn keeps_integers_wider_than_64_bits() {
         let v = parse_go_yaml(
             b"DEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa # deposit\n\
               TERMINAL_TOTAL_DIFFICULTY: 58750000000000000000000\n\

@@ -1,9 +1,10 @@
-//! Profiling endpoints compatible with Go's `net/http/pprof`, served when a
+//! Profiling endpoints with the `net/http/pprof` HTTP interface, served when a
 //! component sets `pprofAddr`.
 //!
 //! `/debug/pprof/profile` returns a CPU profile and `/debug/pprof/heap` a
 //! jemalloc heap profile, both gzipped pprof protobufs readable by
-//! `go tool pprof`. Go runtime profiles without a Rust equivalent return 404.
+//! `go tool pprof`. The interface's Go runtime profiles (goroutine, mutex and
+//! the like) return 404.
 //!
 //! The heap profile needs the `heap-profiling` feature, which builds jemalloc
 //! with profiling support. That build roughly doubles jemalloc's alloc/free
@@ -38,7 +39,7 @@ const CPU_SAMPLE_HZ: i32 = 100;
 const UNWIND_BLOCKLIST: [&str; 4] = ["libc", "libgcc", "pthread", "vdso"];
 #[cfg(feature = "heap-profiling")]
 const HEAP_DROP_FRAMES: &str = r"_rjem_\w+|do_rallocx|imalloc\w*|ialloc\w*|prof_backtrace\w*|(__rustc::)?__rust_(alloc|alloc_zeroed|realloc)|<tikv_jemallocator::Jemalloc as core::alloc::global::GlobalAlloc>::\w+";
-const GO_ONLY_PROFILES: [&str; 8] = [
+const UNSUPPORTED_PROFILES: [&str; 8] = [
     "allocs",
     "block",
     "goroutine",
@@ -60,15 +61,15 @@ const PROFILES: [(&str, &str); 3] = [
     ),
 ];
 
-/// Binds `addr` (Go listen syntax, such as `:6060`), activates jemalloc heap
+/// Binds `addr` (`host:port`, or `:port` for every interface), activates jemalloc heap
 /// sampling and serves the profiling endpoints in the background.
 ///
-/// Fails with Go's `listen tcp <addr>: bind: <reason>` message when the address
+/// Fails with `listen tcp <addr>: bind: <reason>` when the address
 /// cannot be bound.
 pub async fn serve(addr: &str) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(crate::metrics::normalize_addr(addr))
         .await
-        .map_err(|e| anyhow!("listen tcp {addr}: bind: {}", go_errno(&e)))?;
+        .map_err(|e| anyhow!("listen tcp {addr}: bind: {}", os_error_text(&e)))?;
     #[cfg(feature = "heap-profiling")]
     activate_heap_profiling().await;
     tokio::spawn(async move {
@@ -112,7 +113,7 @@ async fn activate_heap_profiling() {
     }
 }
 
-fn go_errno(e: &std::io::Error) -> String {
+fn os_error_text(e: &std::io::Error) -> String {
     let text = e.to_string();
     let text = text.split(" (os error").next().unwrap_or(&text);
     let mut chars = text.chars();
@@ -197,7 +198,7 @@ async fn cmdline() -> Response {
 }
 
 async fn unknown_profile(Path(name): Path<String>) -> Response {
-    if GO_ONLY_PROFILES.contains(&name.as_str()) {
+    if UNSUPPORTED_PROFILES.contains(&name.as_str()) {
         serve_error(
             StatusCode::NOT_FOUND,
             &format!(

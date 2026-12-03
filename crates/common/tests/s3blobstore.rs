@@ -61,7 +61,7 @@ fn event(name: Name, id: &str, network: &str, hash: &str, blob: &str) -> output:
 
 #[tokio::test]
 #[ignore = "needs MinIO at XATU_S3_TEST_ENDPOINT (default 127.0.0.1:19900, minioadmin credentials) with bucket xatu-test"]
-async fn uploads_gzipped_blobs_under_the_go_key_layout() {
+async fn uploads_gzipped_blobs_under_the_key_layout() {
     let sink = sink("xatu-test", "  keyPrefix: archive/\n  concurrency: 2\n").unwrap();
     sink.start().await.unwrap();
     let blobs: Vec<(String, String)> = (0..5)

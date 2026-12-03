@@ -9,7 +9,8 @@ pub fn registry() -> &'static Registry {
 }
 
 /// The default registry in the Prometheus text format, with `le` and `quantile`
-/// label values formatted as Go's client formats them (`1e+06`, not `1000000`).
+/// label values in exponent form from 1e6 (`1e+06`, not `1000000`), so existing
+/// series keep their labels.
 pub fn gather_text() -> String {
     let mut buf = Vec::new();
     let encoder = TextEncoder::new();
@@ -28,8 +29,7 @@ pub fn gather_text() -> String {
 static BOUND_LABEL: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(r#"([{,])(le|quantile)="([^"]+)""#).ok());
 
-/// Go's `strconv.FormatFloat(v, 'g', -1, 64)`, which is also `fmt`'s `%v`:
-/// shortest round-trip digits, in exponent form below 1e-4 and from 1e6, with a
+/// Shortest round-trip digits, in exponent form below 1e-4 and from 1e6, with a
 /// signed exponent of at least two digits (`1e+06`, `1.5e-07`).
 pub fn format_float(v: f64) -> String {
     if v.is_nan() {
@@ -130,7 +130,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn floats_format_like_go_strconv() {
+    fn floats_format_with_shortest_digits() {
         let cases = [
             (1_000_000.0, "1e+06"),
             (500_000.0, "500000"),
@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn bucket_and_quantile_labels_match_go() {
+    fn bucket_and_quantile_labels_use_exponent_form() {
         let h = histogram_vec(
             "xatu_test_bounds_seconds",
             "test",

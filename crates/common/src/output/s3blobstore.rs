@@ -24,7 +24,7 @@ pub const SINK_TYPE: &str = "s3blobstore";
 const CONTENT_TYPE: &str = "text/plain";
 const CONTENT_ENCODING: &str = "gzip";
 
-/// The Go `s3blobstore` sink config: the S3 client settings plus the object key
+/// The `s3blobstore` sink config: the S3 client settings plus the object key
 /// layout `<keyPrefix><network>/<versioned_hash><keySuffix>` and upload concurrency.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -247,7 +247,7 @@ mod tests {
     }
 
     #[test]
-    fn defaults_and_validation_follow_go() {
+    fn defaults_and_validation() {
         let cfg = decode("endpoint: e\nbucket: b\naccessKeyId: k\nsecretAccessKey: s");
         assert_eq!(cfg.region, "auto");
         assert_eq!(cfg.key_suffix, ".gz");

@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use crate::output;
 
-/// Decodes `path` like [`crate::config::load`] and returns every key Rust ignored,
-/// as dotted paths. A key Go reads but Rust ignores is a parity gap.
+/// Decodes `path` like [`crate::config::load`] and returns every key `T` ignores,
+/// as dotted paths.
 pub fn ignored_keys<T: DeserializeOwned>(path: &Path) -> Result<Vec<String>> {
     let expanded = crate::config::expand_env(&crate::config::read(path)?)?;
     let value = crate::config::parse_yaml(&expanded)?;

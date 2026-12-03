@@ -29,7 +29,7 @@ const HEADERS_TIMEOUT: Duration = Duration::from_secs(10);
 const BODIES_TIMEOUT: Duration = Duration::from_secs(15);
 
 // go-ethereum v1.17.6's genesis, terminal total difficulty and EIP-2124 fork schedule; Hoodi has Amsterdam at
-// 1793036568, as Go's `rpcbootstrap` schedules it.
+// 1793036568.
 struct Network {
     id: u64,
     genesis: B256,
@@ -144,7 +144,7 @@ pub struct Snapshot {
 }
 
 /// Serves devp2p Status, headers, bodies and receipts to an eth peer from an
-/// execution JSON-RPC endpoint, like Go's `pkg/internal/rpcbootstrap`.
+/// execution JSON-RPC endpoint.
 pub struct Bootstrap {
     url: String,
     http: reqwest::Client,
@@ -199,7 +199,7 @@ impl Bootstrap {
             .json(&body)
             .send()
             .await
-            .map_err(|e| anyhow!(go_http_error(&self.url, &e)))?;
+            .map_err(|e| anyhow!(post_error(&self.url, &e)))?;
         let status = res.status();
         let text = res.bytes().await?;
         if !status.is_success() {
@@ -407,7 +407,7 @@ impl Bootstrap {
     }
 }
 
-fn go_http_error(url: &str, e: &reqwest::Error) -> String {
+fn post_error(url: &str, e: &reqwest::Error) -> String {
     if e.is_timeout() {
         return format!("Post \"{url}\": context deadline exceeded");
     }

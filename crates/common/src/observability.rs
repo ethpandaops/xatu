@@ -48,7 +48,7 @@ impl Default for SamplingConfig {
     }
 }
 
-/// `tracing.retry`: Go's `otlptracehttp.RetryConfig`, whose YAML keys are the lowercased field names.
+/// `tracing.retry`: OTLP export retries. The YAML keys are the lowercased field names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct RetryConfig {
@@ -61,7 +61,8 @@ pub struct RetryConfig {
     pub max_elapsed_time: Duration,
 }
 
-/// `tracing.tls`: the subset of Go's `crypto/tls.Config` (lowercased field names) that maps onto rustls.
+/// `tracing.tls`: TLS client settings (lowercased field names). `minversion` and `maxversion` are TLS
+/// protocol numbers: 771 (`0x0303`) for TLS 1.2 and 772 (`0x0304`) for TLS 1.3.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TlsConfig {
@@ -75,7 +76,7 @@ pub struct TlsConfig {
     pub max_version: u16,
 }
 
-/// The `tracing:` block shared by every component, with Go's keys and defaults.
+/// The `tracing:` block shared by every component.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TracingConfig {
@@ -111,23 +112,22 @@ impl Default for TracingConfig {
 }
 
 impl TracingConfig {
-    /// Go's `TracingConfig.Validate`; components wrap the error as `invalid tracing config: {e}`.
+    /// Validates the block; components wrap the error as `invalid tracing config: {e}`.
     pub fn validate(&self) -> Result<()> {
         let r = self.sampling.rate;
         if !r.is_finite() || !(0.0..=1.0).contains(&r) {
             bail!(
                 "sampling.rate must be a finite number between 0 and 1, got {}",
-                go_float(r)
+                format_rate(r)
             );
         }
         Ok(())
     }
 }
 
-/// [`TracingConfig`] for configs Go decodes with unknown fields rejected
-/// (consumoor's): an unknown key anywhere in the block is an error. Keys under
-/// `tls` are Go `crypto/tls.Config` fields, of which Rust reads a subset, so they
-/// are accepted as before.
+/// [`TracingConfig`] for configs that reject unknown fields (consumoor's): an
+/// unknown key anywhere in the block is an error, except under `tls`, where
+/// TLS client fields this block does not use are accepted and ignored.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct StrictTracingConfig(pub TracingConfig);
@@ -167,7 +167,7 @@ impl std::ops::Deref for StrictTracingConfig {
     }
 }
 
-fn go_float(v: f64) -> String {
+fn format_rate(v: f64) -> String {
     if v.is_nan() {
         "NaN".into()
     } else if v.is_infinite() {
@@ -177,8 +177,8 @@ fn go_float(v: f64) -> String {
     }
 }
 
-const GO_DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
-const GO_BSP_EXPORT_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_EXPORT_TIMEOUT: Duration = Duration::from_secs(10);
+const BATCH_EXPORT_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 const OTELHTTP_SCOPE: &str = "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp";
 const OTELGRPC_SCOPE: &str = "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc";
@@ -280,13 +280,12 @@ pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
-/// Go's `observability.Tracer()`: scope `Xatu/<version>/observability`.
+/// The components' tracer, with scope `Xatu/<version>/observability`.
 pub fn tracer() -> &'static SdkTracer {
     &TRACER
 }
 
-/// Flushes and shuts the trace pipeline down (5 s budget, as Go's
-/// `shutdownObservability`) when dropped.
+/// Flushes and shuts the trace pipeline down (5 s budget) when dropped.
 #[must_use = "dropping the guard shuts tracing down"]
 pub struct Guard {
     active: bool,
@@ -304,7 +303,7 @@ impl Drop for Guard {
     }
 }
 
-/// Go's `observability.Setup`: when `config.enabled`, exports spans over OTLP/HTTP
+/// When `config.enabled`, exports spans over OTLP/HTTP
 /// with a parent-based ratio sampler at `sampling.rate`, installs the W3C trace
 /// context and baggage propagators, and enables spans from `xatu*` crates'
 /// `tracing` spans. Keep the guard alive for the life of the component.
@@ -358,7 +357,7 @@ fn endpoint_url(config: &TracingConfig) -> Option<String> {
 
 fn exporter(config: &TracingConfig) -> Result<SpanExporter> {
     let attempt_timeout = if config.timeout.is_zero() {
-        GO_DEFAULT_TIMEOUT
+        DEFAULT_EXPORT_TIMEOUT
     } else {
         config.timeout
     };
@@ -382,9 +381,9 @@ fn exporter(config: &TracingConfig) -> Result<SpanExporter> {
         max_elapsed_time: Duration::from_secs(60),
     });
     let budget = if retry.max_elapsed_time.is_zero() {
-        GO_BSP_EXPORT_TIMEOUT
+        BATCH_EXPORT_TIMEOUT
     } else {
-        retry.max_elapsed_time.min(GO_BSP_EXPORT_TIMEOUT)
+        retry.max_elapsed_time.min(BATCH_EXPORT_TIMEOUT)
     };
     let policy = RetryPolicy::recommended()
         .with_max_retries(usize::MAX)
@@ -408,8 +407,8 @@ fn exporter(config: &TracingConfig) -> Result<SpanExporter> {
     Ok(builder.build()?)
 }
 
-fn tls_version(go: u16) -> Option<reqwest::tls::Version> {
-    match go {
+fn tls_version(version: u16) -> Option<reqwest::tls::Version> {
+    match version {
         0x0303 => Some(reqwest::tls::Version::TLS_1_2),
         0x0304 => Some(reqwest::tls::Version::TLS_1_3),
         _ => None,
@@ -491,7 +490,7 @@ pub(crate) fn log_fields() -> Option<(String, String)> {
     })
 }
 
-/// Go's `processor.PropagationContext`: the active span context and baggage,
+/// The active span context and baggage,
 /// detached from the span itself, or `None` when there is nothing to propagate.
 pub fn current_context() -> Option<Context> {
     if !enabled() {
@@ -522,13 +521,13 @@ pub fn current_context() -> Option<Context> {
 
 /// Writes `cx` as W3C `traceparent`/`tracestate` and `baggage` entries.
 pub fn inject(cx: &Context, carrier: &mut dyn Injector) {
-    PROPAGATOR.inject_context(cx, &mut GoInjector(carrier));
+    PROPAGATOR.inject_context(cx, &mut SkipEmptyTracestate(carrier));
 }
 
-// Go's propagators omit an empty `tracestate`; the Rust one writes it.
-struct GoInjector<'a>(&'a mut dyn Injector);
+/// Drops the empty `tracestate` header the W3C propagator writes for a span without trace state.
+struct SkipEmptyTracestate<'a>(&'a mut dyn Injector);
 
-impl Injector for GoInjector<'_> {
+impl Injector for SkipEmptyTracestate<'_> {
     fn set(&mut self, key: &str, value: String) {
         if key != "tracestate" || !value.is_empty() {
             self.0.set(key, value);
@@ -536,8 +535,7 @@ impl Injector for GoInjector<'_> {
     }
 }
 
-/// Reads W3C trace context and baggage; empty when tracing is disabled, as Go's
-/// default no-op propagator.
+/// Reads W3C trace context and baggage; empty when tracing is disabled.
 pub fn extract(carrier: &dyn Extractor) -> Context {
     if !enabled() {
         return Context::new();
@@ -991,7 +989,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn config_defaults_and_keys_match_go() {
+    fn config_defaults_and_keys() {
         let c: TracingConfig = serde_yaml::from_str("enabled: true\n").unwrap();
         assert_eq!(c.timeout, Duration::from_secs(15));
         assert!(c.compression);
@@ -1025,7 +1023,7 @@ mod tests {
     }
 
     #[test]
-    fn sampling_rate_is_validated_like_go() {
+    fn sampling_rate_must_be_between_0_and_1() {
         for (rate, msg) in [
             (1.5, "got 1.500000"),
             (-0.1, "got -0.100000"),
@@ -1044,7 +1042,7 @@ mod tests {
     }
 
     #[test]
-    fn endpoint_follows_go_scheme_and_path_rules() {
+    fn endpoint_scheme_and_path_rules() {
         let mut c = TracingConfig {
             endpoint: "tempo:4318".into(),
             ..TracingConfig::default()

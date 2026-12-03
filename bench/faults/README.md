@@ -108,7 +108,9 @@ Needs `/tmp/bin/{xatu-go,xatu-rust,beacon-sse-mock,idsink,el-rpc-mock}`, and `su
 
 `sentry/refused.sh [seconds]` runs the Go and Rust sentries side by side (default 2700 s) against mocks that refuse the `attestation`, `blob_sidecar` and `fast_confirmation` subscriptions with 400, as Nimbus and Grandine do, and serve Lighthouse's fork choice (`-lighthouse-fork-choice`: null parent root on the oldest node, nulls in `extra_data`, 400 for v2). It then closes every stream once and prints, per implementation, the refused subscription requests per topic, the `Failed to subscribe to event stream` lines, the reconnect time after the close, and how many fork choice snapshots are identical between the two.
 
-Result fields: `produced` (SSE events the mock flushed to the sentry's sockets, minus replays), `delivered`/`unique`/`duplicated` (SSE-derived events at the sink), `lost` (`produced - unique`), `loss_counted` (dropped plus failed counters cover the loss), `metrics_delta`, `gap_missed` (events the mock generated while a topic had no subscriber), `subscribes`/`subscribers_at_end`, `other_events` (duty, block and execution events), `exit_code` and `shutdown_s`.
+`--max-pending N` makes the mock close a stream as Teku does with `--Xrest-api-max-pending-events` (default 250 there): an event that finds N events of that stream still unwritten starts a one-second tolerance, and the first event after it ends closes the stream; an event that finds fewer resets it. The closes are reported as `slow_closes` per topic, so `sigterm` with a high `--rate` and `--max-pending 250` shows whether a sentry reads its streams fast enough.
+
+Result fields: `produced` (SSE events the mock flushed to the sentry's sockets, minus replays), `delivered`/`unique`/`duplicated` (SSE-derived events at the sink), `lost` (`produced - unique`), `loss_counted` (dropped plus failed counters cover the loss), `metrics_delta`, `gap_missed` (events the mock generated while a topic had no subscriber), `subscribes`/`subscribers_at_end`, `slow_closes`, `other_events` (duty, block and execution events), `exit_code` and `shutdown_s`.
 
 ## relay-monitor
 

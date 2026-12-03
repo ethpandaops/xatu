@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"math"
 	"math/rand/v2"
 	"net"
 	"net/http"
@@ -793,9 +794,47 @@ func (c *chain) addBlock(slot uint64, root phase0.Root, body []byte, canonical b
 
 type subscriber struct {
 	ch chan []byte
+
+	disconnectAt atomic.Int64
+	stopped      atomic.Bool
+	slow         chan struct{}
+}
+
+func newSubscriber() *subscriber {
+	s := &subscriber{ch: make(chan []byte, subscriberChannelDepth), slow: make(chan struct{})}
+	s.disconnectAt.Store(math.MaxInt64)
+
+	return s
+}
+
+// overLimit applies Teku's EventSubscriber rule: an event that finds maxPending events still waiting
+// to be written starts a one second tolerance, and the first event after it ends closes the stream.
+// An event that finds fewer waiting resets the tolerance.
+func (s *subscriber) overLimit(maxPending int, now time.Time) (closeNow, drop bool) {
+	if maxPending <= 0 {
+		return false, false
+	}
+
+	if len(s.ch) < maxPending {
+		s.disconnectAt.Store(math.MaxInt64)
+
+		return false, false
+	}
+
+	ms := now.UnixMilli()
+	if at := s.disconnectAt.Load(); at <= ms {
+		return s.stopped.CompareAndSwap(false, true), true
+	} else if ms+excessiveQueuingToleranceMs < at {
+		s.disconnectAt.Store(ms + excessiveQueuingToleranceMs)
+	}
+
+	return false, false
 }
 
 type broker struct {
+	maxPending int
+	slowCloses map[string]*atomic.Uint64
+
 	mu      sync.RWMutex
 	subs    map[string]map[*subscriber]struct{}
 	sent    map[string]*atomic.Uint64
@@ -815,8 +854,9 @@ type broker struct {
 }
 
 const (
-	maxReplay     = 4096
-	maxFlushBatch = 1024
+	maxReplay                   = 4096
+	maxFlushBatch               = 1024
+	excessiveQueuingToleranceMs = 1000
 )
 
 func topicOf(msg []byte) string {
@@ -849,8 +889,10 @@ func newBroker() *broker {
 		subscribed: map[string]*atomic.Bool{},
 		kick:       make(chan struct{}),
 		recent:     map[string][][]byte{},
+		slowCloses: map[string]*atomic.Uint64{},
 	}
 	for _, t := range rateTopics {
+		b.slowCloses[t] = &atomic.Uint64{}
 		b.subs[t] = map[*subscriber]struct{}{}
 		b.sent[t] = &atomic.Uint64{}
 		b.dropped[t] = &atomic.Uint64{}
@@ -899,7 +941,19 @@ func (b *broker) publish(topic string, data []byte) {
 	b.mu.RUnlock()
 
 	delivered := len(subs) > 0
+	now := time.Now()
 	for _, s := range subs {
+		if closeNow, drop := s.overLimit(b.maxPending, now); drop {
+			if closeNow {
+				close(s.slow)
+				b.add(b.slowCloses, topic, 1)
+			}
+
+			delivered = false
+
+			continue
+		}
+
 		if !b.open.Load() {
 			s.ch <- msg
 
@@ -1250,7 +1304,7 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sub := &subscriber{ch: make(chan []byte, subscriberChannelDepth)}
+	sub := newSubscriber()
 	rc := http.NewResponseController(w)
 
 	var replay [][]byte
@@ -1349,6 +1403,8 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-kick:
 			return
+		case <-sub.slow:
+			return
 		case <-keepalive.C:
 			if _, err := w.Write([]byte(":\n\n")); err != nil {
 				return
@@ -1426,7 +1482,7 @@ func (s *server) control(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if req.Reset {
-			for _, m := range []map[string]*atomic.Uint64{s.b.sent, s.b.dropped, s.b.written, s.b.missed, s.b.discarded, s.b.subscribes, s.b.replayed} {
+			for _, m := range []map[string]*atomic.Uint64{s.b.sent, s.b.dropped, s.b.written, s.b.missed, s.b.discarded, s.b.subscribes, s.b.replayed, s.b.slowCloses} {
 				for _, c := range m {
 					c.Store(0)
 				}
@@ -1460,6 +1516,7 @@ func (s *server) control(w http.ResponseWriter, r *http.Request) {
 	}
 	out["written"], out["missed"], out["discarded"] = load(s.b.written), load(s.b.missed), load(s.b.discarded)
 	out["subscribes"], out["replayed"] = load(s.b.subscribes), load(s.b.replayed)
+	out["slow_closes"] = load(s.b.slowCloses)
 	out["replay"] = s.b.replay.Load()
 
 	s.failMu.RLock()
@@ -1890,6 +1947,7 @@ func main() {
 	seqBase := flag.Uint64("seq-base", 0, "first event sequence number, so a restarted mock does not repeat earlier events")
 	fork := flag.String("fork", "fulu", "fork of the served chain: "+strings.Join(forks, ", ")+"; any but fulu activates it and every earlier fork at genesis")
 	refuseTopics := flag.String("refuse-topics", "", "comma-separated event topics whose subscription is refused with 400, as Nimbus refuses attestation and blob_sidecar")
+	maxPendingEvents := flag.Int("max-pending-events", 0, "close a subscriber whose unwritten events stay at this many for over a second, as Teku's --Xrest-api-max-pending-events (default 250 there) does; 0 never closes")
 	lighthouseForkChoice := flag.Bool("lighthouse-fork-choice", false, "serve /eth/v1/debug/fork_choice in Lighthouse's shape, with null roots, and refuse /eth/v2/debug/fork_choice with 400")
 	flag.Parse()
 
@@ -1945,6 +2003,7 @@ func main() {
 	}
 
 	b := newBroker()
+	b.maxPending = *maxPendingEvents
 
 	for _, kv := range strings.Split(*rates, ",") {
 		if k, v, ok := strings.Cut(kv, "="); ok {

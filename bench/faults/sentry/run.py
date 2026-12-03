@@ -101,7 +101,7 @@ class Run:
 
     def start_mock(self, wait=True):
         self.seq_base += 10_000_000_000
-        self.spawn("mock", ["/tmp/bin/beacon-sse-mock", "-addr", MOCK_ADDR, "-slot-seconds", str(self.args.slot_seconds), "-seq-base", str(self.seq_base), "-unique-attestations"])
+        self.spawn("mock", ["/tmp/bin/beacon-sse-mock", "-addr", MOCK_ADDR, "-slot-seconds", str(self.args.slot_seconds), "-seq-base", str(self.seq_base), "-unique-attestations", "-max-pending-events", str(self.args.max_pending)])
         if wait and not wait_for(lambda: mock() is not None, 20):
             raise SystemExit("mock did not start")
 
@@ -116,8 +116,9 @@ class Run:
 
     def accumulate_mock(self):
         state = mock()
-        self.result.setdefault("mock_snapshots", []).append({k: sum(state.get(k, {}).values()) for k in ("written", "missed", "discarded", "replayed", "subscribes")})
-        for k in ("written", "missed", "discarded", "replayed", "subscribes"):
+        keys = ("written", "missed", "discarded", "replayed", "subscribes", "slow_closes")
+        self.result.setdefault("mock_snapshots", []).append({k: sum(state.get(k, {}).values()) for k in keys})
+        for k in keys:
             for t, v in state.get(k, {}).items():
                 self.mock_totals.setdefault(k, {})
                 self.mock_totals[k][t] = self.mock_totals[k].get(t, 0) + v
@@ -287,6 +288,7 @@ outputs:
                 "duplicated": delivered - unique,
                 "gap_missed": sum(m.get("missed", {}).values()) + sum(m.get("discarded", {}).values()),
                 "subscribes": m.get("subscribes", {}),
+                "slow_closes": m.get("slow_closes", {}),
                 "subscribers_at_end": {t: v for t, v in self.final_subscribers.items() if t in TOPICS},
                 "metrics_delta": delta,
                 "loss_counted": lost <= 0 or counted >= lost,
@@ -488,6 +490,7 @@ def main():
     ap.add_argument("--execution", action="store_true")
     ap.add_argument("--fail-paths", default="/eth/v1/validator/duties/proposer,/eth/v2/beacon/blocks")
     ap.add_argument("--fail-status", type=int, default=500)
+    ap.add_argument("--max-pending", type=int, default=0, help="the mock closes a stream whose unwritten events stay at this many for over a second, as Teku does (0: never)")
     ap.add_argument("--out")
     args = ap.parse_args()
 

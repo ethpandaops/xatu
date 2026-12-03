@@ -168,7 +168,7 @@ impl TopicStream {
                     break;
                 }
                 Err(e) => {
-                    tracing::debug!(topic = %self.topic, error = %e, "Kafka receive error");
+                    tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                     tokio::select! {
                         () = tokio::time::sleep(Duration::from_millis(100)) => {}
                         _ = shutdown.changed() => return Ok(None),
@@ -198,7 +198,7 @@ impl TopicStream {
             match msg {
                 Ok(m) => batch.push(to_message(&m)),
                 Err(e) => {
-                    tracing::debug!(topic = %self.topic, error = %e, "Kafka receive error");
+                    tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                     break;
                 }
             }
@@ -320,7 +320,7 @@ impl TopicStream {
                         stash.push(msg);
                     }
                     Err(e) => {
-                        tracing::debug!(topic = %self.topic, error = %e, "Kafka receive error");
+                        tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                         tokio::select! {
                             out = &mut fut => break out,
                             () = tokio::time::sleep(Duration::from_millis(100)) => {}

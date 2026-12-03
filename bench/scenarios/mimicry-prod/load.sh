@@ -1,1 +1,0 @@
-../mimicry/load.sh

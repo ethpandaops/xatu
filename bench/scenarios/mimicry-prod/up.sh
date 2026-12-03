@@ -1,1 +1,0 @@
-../mimicry/up.sh

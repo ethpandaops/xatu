@@ -1,1 +1,0 @@
-../mimicry/ready.sh

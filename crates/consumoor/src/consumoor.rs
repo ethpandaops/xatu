@@ -13,7 +13,7 @@ use tokio::task::JoinSet;
 use crate::config::Config;
 use crate::source::dlq::RejectSink;
 use crate::source::lag::{self, LagTarget};
-use crate::source::output::{GroupRetryConfig, Output};
+use crate::source::output::{GroupRetryConfig, Output, RetryGates};
 use crate::source::stream::TopicStream;
 use crate::source::{discover_topics, start_offsets};
 use xatu_clickhouse::Writer;
@@ -27,6 +27,7 @@ struct Shared {
     router: Arc<Engine>,
     writer: Arc<Writer>,
     reject: Option<Arc<RejectSink>>,
+    retry_gates: Arc<RetryGates>,
     shutdown: watch::Receiver<bool>,
 }
 
@@ -70,6 +71,7 @@ impl Shared {
                 base_delay: chgo.group_retry_base_delay.get(),
                 max_delay: chgo.group_retry_max_delay.get(),
             },
+            retry_gates: self.retry_gates.clone(),
             shutdown: self.shutdown.clone(),
         });
         self.metrics
@@ -214,6 +216,7 @@ pub(crate) async fn run(config: Config) -> Result<()> {
         router,
         writer: writer.clone(),
         reject,
+        retry_gates: Arc::default(),
         shutdown: shutdown_rx.clone(),
     });
 

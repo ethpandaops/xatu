@@ -1,6 +1,7 @@
 use std::{
     collections::HashMap,
     future::Future,
+    hash::{Hash, Hasher},
     sync::{
         Arc, Mutex, OnceLock, RwLock,
         atomic::{AtomicI64, AtomicU64, Ordering},
@@ -862,6 +863,12 @@ impl Sentry {
         };
         for committee in &committees.list {
             let slot = committee.slot.as_u64();
+            let mut hasher = std::hash::DefaultHasher::new();
+            (epoch, slot, committee.index, &committee.validators).hash(&mut hasher);
+            let key = hasher.finish();
+            if self.cache.beacon_committee.seen(key) {
+                continue;
+            }
             let c = Converted {
                 name: Name::BeaconApiEthV1BeaconCommittee,
                 data: Data::EthV1BeaconCommittee(ev1::Committee {
@@ -884,6 +891,7 @@ impl Sentry {
                 )),
             };
             if let Err(e) = self.emit(c, stamp).await {
+                self.cache.beacon_committee.forget(key);
                 tracing::error!(module = "sentry", error = %e, "Failed to handle decorated beacon committee event");
             }
         }
@@ -1201,7 +1209,90 @@ pub(crate) fn client_from_string(version: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use crate::config::{EnabledConfig, EthereumConfig};
+
     use super::*;
+
+    #[derive(Default)]
+    struct Recorder(Mutex<Vec<xatu_common::output::Event>>);
+
+    #[async_trait::async_trait]
+    impl Sink for Recorder {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "recorder"
+        }
+        fn name(&self) -> &'static str {
+            "recorder"
+        }
+        async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
+            self.0.lock().unwrap().extend(events);
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn each_beacon_committee_is_emitted_once_per_epoch() {
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            beacon_committees: Some(EnabledConfig { enabled: true }),
+            proposer_duty: Some(EnabledConfig { enabled: false }),
+            ..Default::default()
+        };
+        let (beacon, duties) = BeaconNode::new(&config.ethereum, true, false).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon.clone(), vec![recorder.clone()]);
+        sentry.spawn_duty_watcher(duties, Arc::new(std::sync::atomic::AtomicBool::new(true)));
+        let w = beacon.wallclock().unwrap().clone();
+        let first = w.current_epoch();
+        sentry
+            .emit_committees(first, &beacon.attestation_duties(first).unwrap())
+            .await;
+        let after_two_refetches = w
+            .epoch_start(first + 2)
+            .duration_since(SystemTime::now())
+            .unwrap_or_default()
+            + Duration::from_secs(1);
+        tokio::time::sleep(after_two_refetches).await;
+
+        let mut emitted: HashMap<(u64, u64, u64), usize> = HashMap::new();
+        for event in recorder.0.lock().unwrap().iter() {
+            let Some(Data::EthV1BeaconCommittee(c)) = &event.data else {
+                continue;
+            };
+            let slot = c.slot.unwrap().value;
+            *emitted
+                .entry((w.epoch_of_slot(slot), slot, c.index.unwrap().value))
+                .or_default() += 1;
+        }
+        let epochs: std::collections::BTreeSet<u64> = emitted.keys().map(|k| k.0).collect();
+        assert!(
+            (first..=first + 2).all(|e| epochs.contains(&e)),
+            "epochs {epochs:?} from {first}"
+        );
+        assert!(
+            emitted.values().all(|n| *n == 1),
+            "{:?}",
+            emitted.iter().filter(|(_, n)| **n > 1).collect::<Vec<_>>()
+        );
+    }
 
     #[test]
     fn client_names_match_ethcore() {

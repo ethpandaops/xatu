@@ -10601,6 +10601,7 @@ dependencies = [
  "alloy-transport",
  "alloy-transport-http",
  "anyhow",
+ "async-trait",
  "axum",
  "bls",
  "clap",

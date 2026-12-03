@@ -78,6 +78,14 @@ impl Duplicates {
         }
     }
 
+    pub(crate) fn forget(&self, key: u64) {
+        self.shards[(key >> 58) as usize % SHARDS]
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .seen
+            .remove(&key);
+    }
+
     pub(crate) fn seen_bytes(&self, data: &[u8]) -> bool {
         self.seen(hash_bytes(data))
     }
@@ -91,6 +99,7 @@ pub(crate) fn hash_bytes(data: &[u8]) -> u64 {
 
 pub(crate) struct DuplicateCache {
     pub(crate) attestation: Duplicates,
+    pub(crate) beacon_committee: Duplicates,
     pub(crate) block: Duplicates,
     pub(crate) block_gossip: Duplicates,
     pub(crate) fast_confirmation: Duplicates,
@@ -117,6 +126,7 @@ impl DuplicateCache {
         let d = || Duplicates::new(CONSENSUS_TTL);
         Self {
             attestation: d(),
+            beacon_committee: d(),
             block: d(),
             block_gossip: d(),
             fast_confirmation: d(),

@@ -918,7 +918,7 @@ impl Backoff {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use axum::{Json, Router, extract::Query, routing::get};
     use serde_json::json;
 
@@ -927,7 +927,7 @@ mod tests {
     const SLOTS_PER_EPOCH: u64 = 16;
     const SLOT_MS: u64 = 250;
 
-    async fn mock_beacon(genesis_time: u64) -> String {
+    pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
         let enr = enr::Enr::builder()
             .build(&enr::k256::ecdsa::SigningKey::from_slice(&[7; 32]).unwrap())
             .unwrap()

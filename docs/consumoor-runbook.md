@@ -71,7 +71,7 @@ All metrics use the prefix `xatu_consumoor_`.
 | `group_retries_total` | Counter | `event_name` | In-place retries of a failed table | Rising = a table keeps failing transiently |
 | `adaptive_limiter_limit` | Gauge | `table` | Current concurrent INSERT limit per table | Pinned at `minLimit` = table is slow or failing |
 | `adaptive_limiter_queued` | Gauge | `table` | INSERTs waiting for a limiter permit | Sustained high = table is the bottleneck |
-| `adaptive_limiter_rejections_total` | Counter | `table` | INSERTs rejected because the limiter's wait queue was full | Any increase = table overloaded (retried in place) |
+| `adaptive_limiter_rejections_total` | Counter | `table` | INSERTs rejected by the limiter | Stays 0: INSERTs over the limit wait for a slot instead |
 
 The `adaptive_limiter_limit` and `adaptive_limiter_queued` gauges are refreshed with the pool metrics, every `poolMetricsInterval`.
 
@@ -111,10 +111,10 @@ Refreshed every `clickhouse.chgo.poolMetricsInterval` (default 15s; 0 disables t
 - Kafka consumer lag growing
 
 **What happens internally:**
-1. An INSERT fails with a transient error (connection refused, timeout, etc.). Each attempt is bounded by `queryTimeout`; an attempt abandoned on timeout is cancelled on the server with `KILL QUERY` so its retry does not write the rows twice
+1. An INSERT fails with a transient error (connection refused, timeout, etc.). Each attempt is bounded by `queryTimeout`, which the INSERT also carries as `max_execution_time` so ClickHouse ends it at the timeout instead of committing it after its retry started; `KILL QUERY` follows when the user is allowed to run it
 2. The INSERT is retried with exponential backoff (default 3 retries, 100ms base delay, 2s max delay; `write_retries_total`). Only network errors, timeouts and retryable ClickHouse codes are retried here; the final failure logs `Failed to send ch-go batch`
-3. The batch then retries only the failed table in place with exponential backoff (`groupRetryBaseDelay` doubling up to `groupRetryMaxDelay`), logging `Retrying failed tables with backoff`, until it succeeds. Messages are NAK'd only on shutdown or after `groupRetryMaxAttempts` when that is set above 0
-4. Failing INSERTs shrink the table's adaptive limit; once the limiter's wait queue is full, further INSERTs are rejected (`adaptive_limiter_rejections_total`) and retried in place the same way
+3. The batch then retries only the failed table in place with exponential backoff (`groupRetryBaseDelay` doubling up to `groupRetryMaxDelay`), logging `Retrying failed tables with backoff`, until it succeeds. While a table is failing, batches take turns: one retries it while the others wait for its outcome, so an outage costs about one failed write per backoff interval per table however many batches are in flight. Messages are NAK'd only on shutdown or after `groupRetryMaxAttempts` when that is set above 0
+4. Failing INSERTs shrink the table's adaptive limit; INSERTs over the limit wait for a slot
 5. Retrying batches hold their in-flight slots; once all `maxInFlight` slots of a topic are held, the stream pauses its partitions and Kafka consumption for that topic stops. Offsets do not advance past the oldest unfinished batch
 
 **Recovery:**

@@ -1,5 +1,5 @@
 use std::{
-    net::{IpAddr, Ipv4Addr, SocketAddr},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     str::FromStr,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
@@ -34,21 +34,152 @@ fn lookup_ticker() -> tokio::time::Interval {
 }
 
 fn is_private(ip: IpAddr) -> bool {
-    match ip {
+    match ip.to_canonical() {
         IpAddr::V4(ip) => ip.is_private(),
         IpAddr::V6(ip) => ip.is_unique_local(),
     }
 }
 
+fn is_link_local(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => ip.is_link_local(),
+        IpAddr::V6(ip) => ip.is_unicast_link_local(),
+    }
+}
+
+fn is_lan(ip: IpAddr) -> bool {
+    ip.to_canonical().is_loopback() || is_link_local(ip) || is_private(ip)
+}
+
+const SPECIAL_V4: [(Ipv4Addr, u32); 14] = [
+    (Ipv4Addr::UNSPECIFIED, 8),
+    (Ipv4Addr::new(192, 0, 0, 0), 29),
+    (Ipv4Addr::new(192, 0, 0, 9), 32),
+    (Ipv4Addr::new(192, 0, 0, 170), 32),
+    (Ipv4Addr::new(192, 0, 0, 171), 32),
+    (Ipv4Addr::new(192, 0, 2, 0), 24),
+    (Ipv4Addr::new(192, 31, 196, 0), 24),
+    (Ipv4Addr::new(192, 52, 193, 0), 24),
+    (Ipv4Addr::new(192, 88, 99, 0), 24),
+    (Ipv4Addr::new(192, 175, 48, 0), 24),
+    (Ipv4Addr::new(198, 18, 0, 0), 15),
+    (Ipv4Addr::new(198, 51, 100, 0), 24),
+    (Ipv4Addr::new(203, 0, 113, 0), 24),
+    (Ipv4Addr::BROADCAST, 32),
+];
+
+const SPECIAL_V6: [(Ipv6Addr, u32); 11] = [
+    (Ipv6Addr::new(0x100, 0, 0, 0, 0, 0, 0, 0), 64),
+    (Ipv6Addr::new(0x2001, 0, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0x2001, 1, 0, 0, 0, 0, 0, 1), 128),
+    (Ipv6Addr::new(0x2001, 2, 0, 0, 0, 0, 0, 0), 48),
+    (Ipv6Addr::new(0x2001, 3, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0x2001, 4, 0x112, 0, 0, 0, 0, 0), 48),
+    (Ipv6Addr::new(0x2001, 5, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0x2001, 0x10, 0, 0, 0, 0, 0, 0), 28),
+    (Ipv6Addr::new(0x2001, 0x20, 0, 0, 0, 0, 0, 0), 28),
+    (Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0x2002, 0, 0, 0, 0, 0, 0, 0), 16),
+];
+
+fn is_special(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => {
+            ip.is_multicast()
+                || SPECIAL_V4
+                    .iter()
+                    .any(|(net, bits)| u32::from(ip) >> (32 - bits) == u32::from(*net) >> (32 - bits))
+        }
+        IpAddr::V6(ip) => {
+            ip.is_multicast()
+                || SPECIAL_V6
+                    .iter()
+                    .any(|(net, bits)| u128::from(ip) >> (128 - bits) == u128::from(*net) >> (128 - bits))
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Scope {
+    Wan,
+    Lan,
+    Loopback,
+}
+
+impl Scope {
+    fn of(ip: IpAddr) -> Self {
+        let ip = ip.to_canonical();
+        if ip.is_loopback() {
+            Self::Loopback
+        } else if is_lan(ip) {
+            Self::Lan
+        } else {
+            Self::Wan
+        }
+    }
+}
+
+fn relayable(sender: Scope, ip: IpAddr, udp_port: u16) -> bool {
+    let ip = ip.to_canonical();
+    udp_port > MIN_DISCOVERY_UDP_PORT
+        && !ip.is_unspecified()
+        && !is_special(ip)
+        && (!ip.is_loopback() || sender == Scope::Loopback)
+        && (!is_lan(ip) || sender >= Scope::Lan)
+}
+
+fn locality(ip: IpAddr) -> u8 {
+    if ip.is_unspecified() {
+        0
+    } else if ip.is_loopback() {
+        1
+    } else if is_link_local(ip) {
+        2
+    } else if is_private(ip) {
+        3
+    } else {
+        4
+    }
+}
+
+fn endpoint(enr: &Enr) -> Option<(IpAddr, Option<u16>)> {
+    let v4 = enr
+        .ip4()
+        .filter(|ip| !ip.is_multicast())
+        .map(|ip| (IpAddr::V4(ip), enr.udp4()));
+    let v6 = enr
+        .ip6()
+        .filter(|ip| !ip.is_multicast())
+        .map(|ip| match ip.to_ipv4_mapped() {
+            Some(mapped) => (IpAddr::V4(mapped), enr.udp4()),
+            None => (IpAddr::V6(ip), enr.udp6().or(enr.udp4())),
+        });
+    match (v4, v6) {
+        (Some(v4), Some(v6)) => Some(if locality(v4.0) >= locality(v6.0) { v4 } else { v6 }),
+        (v4, v6) => v4.or(v6),
+    }
+}
+
 fn keep_enr(enr: &Enr, local: NodeId) -> bool {
-    let Some(ip) = enr.ip4().map(IpAddr::V4).or_else(|| enr.ip6().map(IpAddr::V6)) else {
+    let Some((ip, _)) = endpoint(enr) else {
         return false;
     };
     enr.node_id() != local && enr.tcp4().is_some() && !is_private(ip)
 }
 
+fn relayed_enr(sender: Scope, enr: &Enr) -> bool {
+    endpoint(enr).is_some_and(|(ip, udp)| relayable(sender, ip, udp.unwrap_or(0)))
+}
+
+fn v5_scope(boot: &[Enr]) -> Scope {
+    boot.iter()
+        .filter_map(|b| endpoint(b).map(|(ip, _)| Scope::of(ip)))
+        .max()
+        .unwrap_or(Scope::Wan)
+}
+
 fn keep_record(record: &NodeRecord, local: &NodeRecord) -> bool {
-    record.id != local.id && record.tcp_port != 0 && !is_private(record.address) && id2pk(record.id).is_ok()
+    record.id != local.id && record.tcp_port != 0 && id2pk(record.id).is_ok()
 }
 
 pub(crate) fn parse_v5_boot(records: &[String]) -> Result<Vec<Enr>> {
@@ -143,7 +274,15 @@ async fn run_v5(
         .build(&key)
         .map_err(|e| anyhow!("building local enr: {e}"))?;
     let local = enr.node_id();
-    let config = ConfigBuilder::new(ListenConfig::from_ip(Ipv4Addr::UNSPECIFIED.into(), 0)).build();
+    let scope = v5_scope(&boot);
+    let table_filter: fn(&Enr) -> bool = match scope {
+        Scope::Wan => |enr| relayed_enr(Scope::Wan, enr),
+        Scope::Lan => |enr| relayed_enr(Scope::Lan, enr),
+        Scope::Loopback => |enr| relayed_enr(Scope::Loopback, enr),
+    };
+    let config = ConfigBuilder::new(ListenConfig::from_ip(Ipv4Addr::UNSPECIFIED.into(), 0))
+        .table_filter(table_filter)
+        .build();
     let mut disc = Discv5::new(enr, key, config).map_err(|e| anyhow!(e))?;
     disc.start().await.map_err(|e| anyhow!("{e:?}"))?;
     tracing::info!(ENR = %disc.local_enr().to_base64(), module = crate::MODULE_DISC, "Started discovery v5");
@@ -167,7 +306,10 @@ async fn run_v5(
             while !cancel.is_cancelled() {
                 tick.tick().await;
                 for enr in disc.find_node(NodeId::random()).await.unwrap_or_default() {
-                    if keep_enr(&enr, local) && tx.send((enr.to_base64(), SOURCE_V5)).await.is_err() {
+                    if keep_enr(&enr, local)
+                        && relayed_enr(scope, &enr)
+                        && tx.send((enr.to_base64(), SOURCE_V5)).await.is_err()
+                    {
                         return;
                     }
                 }
@@ -183,7 +325,7 @@ async fn run_v5(
             () = &mut deadline => break,
             ev = events.recv() => match ev {
                 Some(Event::Discovered(enr)) => {
-                    if keep_enr(&enr, local) && tx.send((enr.to_base64(), SOURCE_V5)).await.is_err() {
+                    if keep_enr(&enr, local) && relayed_enr(scope, &enr) && tx.send((enr.to_base64(), SOURCE_V5)).await.is_err() {
                         break;
                     }
                 }
@@ -326,18 +468,6 @@ async fn run_v4(
 const NEIGHBOURS_PACKET_TYPE_OFFSET: usize = 97;
 const MIN_DISCOVERY_UDP_PORT: u16 = 1024;
 
-fn is_lan(ip: IpAddr) -> bool {
-    ip.is_loopback() || is_private(ip)
-}
-
-fn relayable(sender: IpAddr, record: &NodeRecord) -> bool {
-    let ip = record.address;
-    record.udp_port > MIN_DISCOVERY_UDP_PORT
-        && !ip.is_unspecified()
-        && (!ip.is_loopback() || sender.is_loopback())
-        && (!is_lan(ip) || is_lan(sender))
-}
-
 async fn receive_v4(
     socket: Arc<UdpSocket>,
     mut ingress: IngressHandler,
@@ -359,7 +489,7 @@ async fn receive_v4(
             && let Message::Neighbours(neighbours) = packet.msg
         {
             for record in neighbours.nodes.into_iter().map(NodeRecord::into_ipv4_mapped) {
-                if relayable(src.ip(), &record)
+                if relayable(Scope::of(src.ip()), record.address, record.udp_port)
                     && keep_record(&record, &local)
                     && tx.send((record.to_string(), SOURCE_V4)).await.is_err()
                 {
@@ -411,5 +541,107 @@ mod tests {
         local.id = PeerId::random();
         assert!(keep_record(&valid, &local));
         assert!(!keep_record(&off_curve, &local));
+    }
+
+    #[test]
+    fn relayed_addresses_follow_devp2p_relay_rules() {
+        let addrs = [
+            "0.0.0.0",
+            "0.1.2.3",
+            "::",
+            "127.0.0.2",
+            "::1",
+            "10.1.2.3",
+            "172.16.5.4",
+            "192.168.1.1",
+            "169.254.1.2",
+            "fe80::1",
+            "fc00::1",
+            "198.51.100.7",
+            "192.0.2.1",
+            "203.0.113.5",
+            "198.19.0.1",
+            "192.0.0.9",
+            "192.0.0.8",
+            "192.0.0.10",
+            "224.0.0.7",
+            "ff02::1",
+            "255.255.255.255",
+            "2001:db8::1",
+            "2002::1",
+            "2001:4:112::1",
+            "2001:1::1",
+            "2001:1::2",
+            "240.0.0.7",
+            "8.8.8.8",
+            "100.64.0.1",
+            "2a01::1",
+            "::ffff:10.1.2.3",
+            "::ffff:8.8.8.8",
+            "::ffff:198.51.100.7",
+        ];
+        let (t, f) = (true, false);
+        let expected = [
+            (
+                "127.0.0.1",
+                [
+                    f, f, f, t, t, t, t, t, t, t, t, f, f, f, f, f, t, t, f, f, f, f, f, f, f, t, t, t, t, t,
+                    t, t, f,
+                ],
+            ),
+            (
+                "169.254.0.1",
+                [
+                    f, f, f, f, f, t, t, t, t, t, t, f, f, f, f, f, t, t, f, f, f, f, f, f, f, t, t, t, t, t,
+                    t, t, f,
+                ],
+            ),
+            (
+                "10.0.0.1",
+                [
+                    f, f, f, f, f, t, t, t, t, t, t, f, f, f, f, f, t, t, f, f, f, f, f, f, f, t, t, t, t, t,
+                    t, t, f,
+                ],
+            ),
+            (
+                "8.8.4.4",
+                [
+                    f, f, f, f, f, f, f, f, f, f, f, f, f, f, f, f, t, t, f, f, f, f, f, f, f, t, t, t, t, t,
+                    f, t, f,
+                ],
+            ),
+        ];
+        for (sender, want) in expected {
+            let scope = Scope::of(sender.parse().unwrap());
+            let got: Vec<bool> = addrs
+                .iter()
+                .map(|a| relayable(scope, a.parse().unwrap(), 30303))
+                .collect();
+            assert_eq!(got, want, "relayed by {sender}");
+        }
+        let public = "8.8.8.8".parse().unwrap();
+        assert!(!relayable(Scope::Wan, public, 1024));
+        assert!(relayable(Scope::Wan, public, 1025));
+    }
+
+    #[test]
+    fn v5_records_relayed_from_public_boot_nodes_drop_local_and_special_addresses() {
+        let key = CombinedKey::generate_secp256k1();
+        let record =
+            |ip: Ipv4Addr, udp: u16| Enr::builder().ip4(ip).udp4(udp).tcp4(30303).build(&key).unwrap();
+        let public_boot = [record(Ipv4Addr::new(8, 8, 4, 4), 30303)];
+        let loopback_boot = [record(Ipv4Addr::new(127, 77, 0, 1), 30303)];
+        let (wan, loopback) = (v5_scope(&public_boot), v5_scope(&loopback_boot));
+        assert_eq!((wan, loopback), (Scope::Wan, Scope::Loopback));
+        assert!(relayed_enr(wan, &record(Ipv4Addr::new(240, 0, 0, 7), 30303)));
+        assert!(!relayed_enr(wan, &record(Ipv4Addr::new(127, 0, 0, 2), 30303)));
+        assert!(!relayed_enr(wan, &record(Ipv4Addr::new(169, 254, 1, 2), 30303)));
+        assert!(!relayed_enr(wan, &record(Ipv4Addr::new(198, 51, 100, 7), 30303)));
+        assert!(!relayed_enr(wan, &record(Ipv4Addr::new(240, 0, 0, 7), 1000)));
+        assert!(relayed_enr(loopback, &record(Ipv4Addr::new(127, 0, 0, 2), 30303)));
+        assert!(!relayed_enr(
+            loopback,
+            &record(Ipv4Addr::new(198, 51, 100, 7), 30303)
+        ));
     }
 }

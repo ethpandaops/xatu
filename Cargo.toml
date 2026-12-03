@@ -28,6 +28,7 @@ types = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
 slot_clock = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
 bls = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
 state_processing = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
+kzg = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
 discv5 = "0.12"
 ethereum_ssz = "0.10"
 tree_hash = "0.12"

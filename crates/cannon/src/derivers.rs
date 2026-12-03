@@ -86,6 +86,58 @@ struct GloasBlob {
     commitment: types::KzgCommitment,
 }
 
+// A block can commit to the same blob more than once, and some beacon nodes (Teku) return such a blob
+// once, so when the counts differ each returned blob's commitment is computed and matched.
+fn blobs_by_commitment(commitments: &[types::KzgCommitment], blobs: Vec<Vec<u8>>) -> Result<Vec<GloasBlob>> {
+    if blobs.len() == commitments.len() {
+        return Ok(blobs
+            .into_iter()
+            .zip(commitments)
+            .map(|(blob, commitment)| GloasBlob {
+                blob,
+                commitment: *commitment,
+            })
+            .collect());
+    }
+    let returned = blobs.len();
+    let mut by_commitment = HashMap::with_capacity(returned);
+    for blob in blobs {
+        let bytes: &[u8; kzg::BYTES_PER_BLOB] = blob
+            .as_slice()
+            .try_into()
+            .map_err(|_| anyhow!("beacon node returned a blob of {} bytes", blob.len()))?;
+        let commitment = kzg_settings()?
+            .blob_to_kzg_commitment(bytes)
+            .map_err(|e| anyhow!("failed to compute blob kzg commitment: {e:?}"))?;
+        by_commitment.insert(commitment, blob);
+    }
+    commitments
+        .iter()
+        .enumerate()
+        .map(|(i, commitment)| {
+            let blob = by_commitment.get(commitment).ok_or_else(|| {
+                anyhow!(
+                    "beacon node returned {returned} blobs for {} commitments, none for commitment {i}",
+                    commitments.len()
+                )
+            })?;
+            Ok(GloasBlob {
+                blob: blob.clone(),
+                commitment: *commitment,
+            })
+        })
+        .collect()
+}
+
+fn kzg_settings() -> Result<&'static kzg::Kzg> {
+    static KZG: std::sync::LazyLock<std::result::Result<kzg::Kzg, String>> = std::sync::LazyLock::new(|| {
+        kzg::Kzg::new_from_trusted_setup_no_precomp(kzg::trusted_setup::TRUSTED_SETUP_BYTES)
+            .map_err(|e| format!("{e:?}"))
+    });
+    KZG.as_ref()
+        .map_err(|e| anyhow!("failed to load the kzg trusted setup: {e}"))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LookAhead {
     None,
@@ -1162,21 +1214,7 @@ impl Deriver {
             Ok(b) => b,
             Err(e) => return Ok(Err(e)),
         };
-        if blobs.len() != commitments.len() {
-            bail!(
-                "beacon node returned {} blobs for {} commitments",
-                blobs.len(),
-                commitments.len()
-            );
-        }
-        Ok(Ok(blobs
-            .into_iter()
-            .zip(commitments.iter())
-            .map(|(blob, commitment)| GloasBlob {
-                blob,
-                commitment: *commitment,
-            })
-            .collect()))
+        blobs_by_commitment(commitments, blobs).map(Ok)
     }
 
     async fn gloas_blob_sidecars(&self, block: &Block, slot: u64) -> Result<Vec<DecoratedEvent>> {
@@ -2355,4 +2393,51 @@ fn message_ssz(b: &SignedBeaconBlock<E>) -> Result<Vec<u8>> {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn blob(seed: u8) -> (Vec<u8>, types::KzgCommitment) {
+        let mut blob = vec![0u8; kzg::BYTES_PER_BLOB];
+        for (i, element) in blob.chunks_mut(32).enumerate() {
+            element[31] = seed.wrapping_add(i as u8);
+        }
+        let bytes: &[u8; kzg::BYTES_PER_BLOB] = blob.as_slice().try_into().unwrap();
+        let commitment = kzg_settings().unwrap().blob_to_kzg_commitment(bytes).unwrap();
+        (blob, commitment)
+    }
+
+    fn matched(commitments: &[types::KzgCommitment], blobs: &[&Vec<u8>]) -> Result<Vec<Vec<u8>>> {
+        let blobs = blobs.iter().map(|b| (*b).clone()).collect();
+        let matched = blobs_by_commitment(commitments, blobs)?;
+        for (m, c) in matched.iter().zip(commitments) {
+            assert_eq!(m.commitment, *c);
+        }
+        Ok(matched.into_iter().map(|m| m.blob).collect())
+    }
+
+    #[test]
+    fn blobs_match_commitments_when_a_block_commits_to_a_blob_twice() {
+        let (a, commit_a) = blob(1);
+        let (b, commit_b) = blob(2);
+        let (c, commit_c) = blob(3);
+
+        assert_eq!(
+            matched(&[commit_a, commit_b], &[&a, &b]).unwrap(),
+            vec![a.clone(), b.clone()]
+        );
+        assert_eq!(
+            matched(&[commit_a, commit_b, commit_a, commit_c], &[&c, &a, &b]).unwrap(),
+            vec![a.clone(), b.clone(), a.clone(), c]
+        );
+        assert_eq!(
+            matched(&[commit_a, commit_b, commit_a], &[&a])
+                .unwrap_err()
+                .to_string(),
+            "beacon node returned 1 blobs for 3 commitments, none for commitment 1"
+        );
+        assert!(matched(&[commit_a], &[]).is_err());
+    }
 }

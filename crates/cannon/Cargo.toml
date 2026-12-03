@@ -27,6 +27,7 @@ clap.workspace = true
 eth2.workspace = true
 ethereum_ssz.workspace = true
 futures.workspace = true
+kzg.workspace = true
 moka.workspace = true
 parquet.workspace = true
 prometheus.workspace = true

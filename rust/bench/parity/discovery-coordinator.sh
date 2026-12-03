@@ -6,6 +6,8 @@
 # `networkIds: [1]` and a network override, and a clickhouse output to the same
 # database. Then the discovery_node_record table and the node_record_execution
 # and node_record_consensus rows are compared.
+# Go uses the native protocol; RS_DSN sets Rust's server (default
+# clickhouse://localhost:9000, or http://localhost:8123 for the HTTP interface).
 # Usage: discovery-coordinator.sh <go-binary> <rust-binary>
 set -euo pipefail
 GO="$1"
@@ -14,6 +16,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/../scenarios/discovery/env.sh"
 OUT="${OUT:-/tmp/bench/parity/discovery-coordinator}"
 RUN_SECONDS="${RUN_SECONDS:-120}"
+RS_DSN="${RS_DSN:-clickhouse://localhost:9000}"
 mkdir -p "$OUT" "$RUN_DIR"
 
 ch() { docker exec -i xatu-clickhouse-01 clickhouse client "$@"; }
@@ -26,10 +29,10 @@ for _ in $(seq 1 300); do grep -q "nodes up" "$RUN_DIR/net-a.log" && break; slee
 sleep 5
 
 config() {
-  python3 - "$SCENARIO_DIR/config.yaml" "$1" >"$OUT/$1.yaml" <<'PY'
+  python3 - "$SCENARIO_DIR/config.yaml" "$1" "$2" >"$OUT/$1.yaml" <<'PY'
 import sys, yaml
 c = yaml.safe_load(open(sys.argv[1]))
-dsn = f"clickhouse://localhost:9000/{sys.argv[2]}"
+dsn = f"{sys.argv[3]}/{sys.argv[2]}"
 c["metricsAddr"] = "127.0.0.1:27192"
 c["coordinator"] = {"type": "clickhouse", "clickhouse": {"dsn": dsn},
                     "concurrentExecutionPeers": 500, "concurrentConsensusPeers": 200}
@@ -45,8 +48,9 @@ PY
 for db in disc_coord_go disc_coord_rust; do
   ch --query "DROP DATABASE IF EXISTS $db ON CLUSTER '{cluster}' SYNC" >/dev/null
   "$RUST" migrate clickhouse --dsn "clickhouse://localhost:9000/$db" 2>/dev/null
-  config "$db"
 done
+config disc_coord_go clickhouse://localhost:9000
+config disc_coord_rust "$RS_DSN"
 
 run() {
   local bin=$1 db=$2 name=$3

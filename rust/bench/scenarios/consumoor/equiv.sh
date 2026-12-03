@@ -32,7 +32,8 @@ PRODUCED=$(sed -n 's/.*"produced":\([0-9]*\).*/\1/p' "$OUT/produce.json")
 
 run_impl() {
   local name="$1" bin="$2" db="$3" port="$4"
-  sed -e "s/__TOPIC__/$TOPIC/" -e "s/__GROUP__/bench-consumoor-equiv-$name-$RUN/" -e "s/__DB__/$db/" -e "s/__PORT__/$port/" \
+  local dsn="$5"
+  sed -e "s/__TOPIC__/$TOPIC/" -e "s/__GROUP__/bench-consumoor-equiv-$name-$RUN/" -e "s#__DSN__#$dsn#" -e "s/__DB__/$db/" -e "s/__PORT__/$port/" \
     "$HERE/equiv.yaml" > "$OUT/$name.yaml"
   "$bin" consumoor --config "$OUT/$name.yaml" > "$OUT/$name.log" 2>&1 &
   local pid=$!
@@ -57,8 +58,8 @@ run_impl() {
   kill "$pid"; wait "$pid" 2>/dev/null || true
 }
 
-run_impl go "$GO_BIN" default 19101
-run_impl rust "$RS_BIN" devnets 19102
+run_impl go "$GO_BIN" default 19101 clickhouse://default@localhost:9000
+run_impl rust "$RS_BIN" devnets 19102 "${RS_DSN:-clickhouse://default@localhost:9000}"
 ch -q "SYSTEM FLUSH DISTRIBUTED ON CLUSTER '{cluster}'" >/dev/null 2>&1 || true
 
 same=0; differ=0; empty=0

@@ -19,7 +19,7 @@ kafka:
   maxPartitionFetchBytes: 1048576
 
 clickhouse:
-  dsn: "clickhouse://default@localhost:9000/default"
+  dsn: "${CONSUMOOR_BENCH_DSN:-clickhouse://default@localhost:9000/default}"
   defaults:
     insertSettings:
       insert_quorum: 0

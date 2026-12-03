@@ -49,7 +49,7 @@ Each run writes to its own topic and directory, and `tally` compares the deliver
 | `slow.sh <impl> [sinks]` | HTTP sink slower than the offered load (`SINK_DELAY`), small output queue. |
 | `partial.sh <impl> [sinks]` | HTTP sink answers `FAIL_STATUS` for `FAIL_SECONDS` while Kafka stays healthy. |
 | `conn-age.sh <impl> [sinks]` | `keepAlive.maxConnectionAge` recycling connections with requests in flight. |
-| `clickhouse.sh <impl> <sigterm\|sigkill\|outage\|pause>` | The `clickhouse` output (HEAD_V2 rows matched back to event ids through the block root) under restarts and a stopped or frozen ClickHouse node. Needs the compose ClickHouse cluster and its migrations. |
+| `clickhouse.sh <impl> <sigterm\|sigkill\|outage\|pause>` | The `clickhouse` output (HEAD_V2 rows matched back to event ids through the block root) under restarts and a stopped or frozen ClickHouse node. Needs the compose ClickHouse cluster and its migrations. `CLICKHOUSE_DSN` overrides the output's DSN (default `clickhouse://default@127.0.0.1:9000/default`). |
 | `coordinator.sh <impl> <sigterm\|sigkill\|pg-stop\|pg-pause>` | Coordinator persistence: cannon location and node records under server restarts and Postgres outages. |
 
 `sinks` is `kafka`, `http`, or both in write order (`kafka,http`). `SHIPPING=async` switches the outputs from the server's default sync shipping. `RATE`, `BATCH`, `WORKERS` and `LOAD_SECONDS` shape the load.
@@ -151,7 +151,7 @@ docker exec -i xatu-clickhouse-01 clickhouse client -q "CREATE DATABASE IF NOT E
 docker exec -i xatu-clickhouse-01 clickhouse client -q "CREATE TABLE IF NOT EXISTS faults.beacon_api_eth_v1_events_head AS default.beacon_api_eth_v1_events_head_local ENGINE = MergeTree ORDER BY tuple()"
 ```
 
-`consumoor/sweep.sh [scenario...]` runs every scenario `RUNS` times (default 3) against `GO_BIN` and `RS_BIN`, appending to `results.jsonl`; `consumoor/summarize.py results.jsonl` prints the comparison table. Scenarios share the ClickHouse table, so run them one at a time.
+`consumoor/sweep.sh [scenario...]` runs every scenario `RUNS` times (default 3) against `GO_BIN` and `RS_BIN`, appending to `results.jsonl`; `consumoor/summarize.py results.jsonl` prints the comparison table. Scenarios share the ClickHouse table, so run them one at a time. Both implementations write over the native protocol; `CONSUMOOR_FAULTS_DSN=http://default@localhost:8123/faults` points them at the HTTP interface instead (Go accepts only native DSNs).
 
 | Scenario | Fault |
 | --- | --- |

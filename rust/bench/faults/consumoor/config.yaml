@@ -19,7 +19,7 @@ kafka:
   sessionTimeoutMs: 10000
 
 clickhouse:
-  dsn: "clickhouse://default@localhost:9000/faults"
+  dsn: "${CONSUMOOR_FAULTS_DSN:-clickhouse://default@localhost:9000/faults}"
   failOnMissingTables: false
   defaults:
     insertSettings:

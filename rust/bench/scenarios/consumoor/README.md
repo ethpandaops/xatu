@@ -7,10 +7,11 @@
 - The corpus is spread evenly over the topics because every topic drains in parallel: with a weighted mix the small topics empty within seconds and the window then measures only the largest topic.
 - `fetchMaxBytes: 2 MiB` and `maxPartitionFetchBytes: 1 MiB` (defaults 10 MiB / 3 MiB) keep Go's prefetched, decompressed fetch buffers within an 8 GB machine's memory when it starts against a full backlog.
 - On an 8 GB machine, run Kafka with `kafka.yaml` (`docker compose -f docker-compose.yml -f rust/bench/scenarios/consumoor/kafka.yaml up -d xatu-kafka`): a 512 MiB heap leaves room for Go next to ClickHouse and ZooKeeper, and a 10 s retention check frees the trimmed segments quickly.
+- DSN: the component writes over the native protocol (`clickhouse://default@localhost:9000/default`); `CONSUMOOR_BENCH_DSN=http://default@localhost:8123/default` runs Rust over the HTTP interface instead.
 
 `down.sh` leaves ClickHouse and the backlog topics in place; the checks below share ClickHouse.
 
 ## Checks
 
-- `equiv.sh [per-event] [tables-regexp]`: produces one corpus covering every route, drains it with Go consumoor into database `default` and with Rust consumoor into `devnets`, then diffs every table (ignoring `updated_date_time`).
+- `equiv.sh [per-event] [tables-regexp]`: produces one corpus covering every route, drains it with Go consumoor into database `default` and with Rust consumoor into `devnets`, then diffs every table (ignoring `updated_date_time`). Both write over the native protocol (`clickhouse://default@localhost:9000`); `RS_DSN=http://default@localhost:8123` makes Rust write over the HTTP interface instead.
 - `golden.sh [per-event] [mutations] [tables-regexp] [seeds]`: dumps Go's route test fixtures (via a build overlay on `testfixture.AssertSnapshot`), adds random events and field-clearing mutations, records Go `FlattenTo` + `Snapshot()` for every route, then asserts the Rust routes produce identical outcomes and rows.

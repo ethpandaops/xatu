@@ -18,7 +18,7 @@ kafka:
   maxInFlight: 8
 
 clickhouse:
-  dsn: "clickhouse://default@localhost:9000/__DB__"
+  dsn: "__DSN__/__DB__"
   failOnMissingTables: true
   defaults:
     insertSettings:

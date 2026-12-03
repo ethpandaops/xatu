@@ -19,4 +19,8 @@ A Rust crate supports the config check by exposing `parity_config(path) -> Resul
 
 `discovery-coordinator.sh <go-binary> <rust-binary>` runs each implementation's discovery with `coordinator.type: clickhouse`, `p2p.config.networkIds` and a network override against the discovery scenario's network A, each into its own migrated database with a `clickhouse` output, then compares the `discovery_node_record` table, the records found and connected, and the `node_record_execution` and `node_record_consensus` rows.
 
+`clickhouse-output.sh <go-binary> <rust-binary>` runs each implementation's cannon against the cannon scenario's synthetic beacon node with a `clickhouse` output, Go into `default` and Rust into `devnets`, then compares the distinct rows of every `canonical_*` table on both nodes (ignoring `updated_date_time`, `event_date_time` and `meta_client_id`) and counts rows each side wrote more than once. Both outputs set `insert_quorum: 0`, as `run.sh` does for the compose cluster.
+
+Go always writes over the native protocol. In `clickhouse-output.sh`, `cannon-coordinator.sh` and `discovery-coordinator.sh`, `RS_DSN=http://localhost:8123` makes Rust's outputs and coordinators use the HTTP interface instead (default `clickhouse://localhost:9000`).
+
 `run.sh <go-binary> <rust-binary>` runs `xatu run` from each implementation with server, cannon, sentry, relay-monitor and discovery services against the scenario mocks, each into its own fresh database that `xatu run` migrates, then compares the tables written (row counts, client names and whether `meta_client_clock_drift` is NULL, zero or set), the canonical blocks, the coordinator tables, the `xatu_*` and `grpc_*` metric families on the shared metrics address, and the log messages per service.

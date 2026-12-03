@@ -45,7 +45,7 @@ services:
       - name: clickhouse
         type: clickhouse
         config:
-          dsn: clickhouse://default@127.0.0.1:9000/default
+          dsn: ${CLICKHOUSE_DSN:-clickhouse://default@127.0.0.1:9000/default}
           restrictToTablePrefixes: [beacon_api_eth_v1_events_head]
 EOF
 

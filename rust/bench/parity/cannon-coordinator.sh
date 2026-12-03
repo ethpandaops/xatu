@@ -6,6 +6,8 @@
 # values per type). Finally each implementation runs on the other's database,
 # which must yield no events and no location changes, since both read the
 # other's positions.
+# Go uses the native protocol; RS_DSN sets Rust's server (default
+# clickhouse://localhost:9000, or http://localhost:8123 for the HTTP interface).
 # Usage: cannon-coordinator.sh <go-binary> <rust-binary>
 set -euo pipefail
 GO="$1"
@@ -15,6 +17,7 @@ source "$HERE/../scenarios/cannon/env.sh"
 OUT="${OUT:-/tmp/bench/parity/cannon-coordinator}"
 TARGET_EPOCH="${TARGET_EPOCH:-2586}"
 RUN_SECONDS="${RUN_SECONDS:-90}"
+RS_DSN="${RS_DSN:-clickhouse://localhost:9000}"
 mkdir -p "$OUT" "$STATE_DIR" "$BIN_DIR"
 
 ch() { docker exec -i xatu-clickhouse-01 clickhouse client "$@"; }
@@ -28,11 +31,11 @@ wait_http "http://$MOCK_ADDR/eth/v1/node/version" 600
 curl -sf -X POST "http://$MOCK_ADDR/mock/finalized?epoch=$FINALIZED_EPOCH" >/dev/null
 
 config() {
-  python3 - "$SCENARIO_DIR/config.yaml" "$1" "$TARGET_EPOCH" >"$OUT/$1.yaml" <<'PY'
+  python3 - "$SCENARIO_DIR/config.yaml" "$1" "$TARGET_EPOCH" "$2" >"$OUT/$3.yaml" <<'PY'
 import re, sys, yaml
 text = re.sub(r"\$\{[A-Z_]+:-([^}]*)\}", r"\1", open(sys.argv[1]).read())
 c = yaml.safe_load(text)
-c["coordinator"] = {"type": "clickhouse", "clickhouse": {"dsn": f"clickhouse://localhost:9000/{sys.argv[2]}"}}
+c["coordinator"] = {"type": "clickhouse", "clickhouse": {"dsn": f"{sys.argv[4]}/{sys.argv[2]}"}}
 for d in c["derivers"]["consensus"].values():
     if "iterator" in d:
         d["iterator"]["backfill"]["toEpoch"] = int(sys.argv[3])
@@ -43,10 +46,10 @@ PY
 events() { curl -sf "http://$SINK_ADDR/count" | jq .events; }
 
 run() {
-  local bin=$1 db=$2 name=$3 seconds=$4
+  local bin=$1 name=$2 seconds=$3
   local before
   before=$(events)
-  "$bin" cannon --config "$OUT/$db.yaml" >"$OUT/$name.log" 2>&1 &
+  "$bin" cannon --config "$OUT/$name.yaml" >"$OUT/$name.log" 2>&1 &
   local pid=$!
   sleep "$seconds"
   kill -INT "$pid"
@@ -67,11 +70,14 @@ PY
 for db in cannon_coord_go cannon_coord_rust; do
   ch --query "DROP DATABASE IF EXISTS $db"
   ch --query "CREATE DATABASE $db"
-  config "$db"
 done
+config cannon_coord_go clickhouse://localhost:9000 go
+config cannon_coord_rust "$RS_DSN" rust
+config cannon_coord_go "$RS_DSN" rust-on-go
+config cannon_coord_rust clickhouse://localhost:9000 go-on-rust
 
-run "$GO" cannon_coord_go go "$RUN_SECONDS"
-run "$RUST" cannon_coord_rust rust "$RUN_SECONDS"
+run "$GO" go "$RUN_SECONDS"
+run "$RUST" rust "$RUN_SECONDS"
 
 locations cannon_coord_go >"$OUT/go.values"
 locations cannon_coord_rust >"$OUT/rust.values"
@@ -91,8 +97,8 @@ echo "types at finalized $FINALIZED_EPOCH, backfill $TARGET_EPOCH: $done_types"
 
 rows_go=$(ch --query "SELECT count() FROM cannon_coord_go.cannon_location")
 rows_rust=$(ch --query "SELECT count() FROM cannon_coord_rust.cannon_location")
-run "$RUST" cannon_coord_go rust-on-go 30
-run "$GO" cannon_coord_rust go-on-rust 30
+run "$RUST" rust-on-go 30
+run "$GO" go-on-rust 30
 locations cannon_coord_go >"$OUT/go.after"
 locations cannon_coord_rust >"$OUT/rust.after"
 cmp -s "$OUT/go.values" "$OUT/go.after" && echo "rust on go's positions: unchanged" || { echo "rust on go's positions: CHANGED"; status=1; }

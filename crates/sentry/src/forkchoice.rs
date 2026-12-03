@@ -501,6 +501,48 @@ mod tests {
     }
 
     #[test]
+    fn v1_accepts_nimbus_top_level_extra_data_and_zero_parent_root() {
+        let finalized = "0x09620a5928af09fd98430dfac2acf4c7b6918d6614f78813d4af631d8da1d003";
+        let child = "0x1a6bd9a66a1b5ea11652fdb561edae84ab018be3e96b5a3f5caf4fe88aa8e056";
+        let head = "0x51bc95f9bd3746fbd02a3cf91cf1ee87da8bcd90a1956d6d92644fa23ae38bec";
+        let justified = "0x5d761347a9475f5c9ca8136773c9a948f1f5da989c031a449bb800bc44d8cfbc";
+        let body: Value = serde_json::from_str(&format!(
+            r#"{{
+                "justified_checkpoint": {{"epoch": "140851", "root": "{justified}"}},
+                "finalized_checkpoint": {{"epoch": "140850", "root": "{finalized}"}},
+                "fork_choice_nodes": [
+                    {{"slot": "4507168", "block_root": "{finalized}", "parent_root": "0x0000000000000000000000000000000000000000000000000000000000000000", "justified_epoch": "140848", "finalized_epoch": "140847", "weight": "39488898875000000", "validity": "OPTIMISTIC", "execution_block_hash": "0xab6837352918b02f0a62298acfc09a8f8a66f7bd0b68278447e8c1a54d891a7f", "extra_data": {{"justified_root": "{justified}", "finalized_root": "0x0f90d3820d307a1391598aae35726fa1396cf2f98ad495087584b20453124077", "best_child": "{child}", "best_descendant": "{head}"}}}},
+                    {{"slot": "4507169", "block_root": "{child}", "parent_root": "{finalized}", "justified_epoch": "140848", "finalized_epoch": "140847", "weight": "39488898875000000", "validity": "OPTIMISTIC", "execution_block_hash": "0x02c40820c92ef84c92a788e6afaac5b144ae8c11d2828541e8e2197e875cee83", "extra_data": {{"justified_root": "{justified}", "finalized_root": "0x0f90d3820d307a1391598aae35726fa1396cf2f98ad495087584b20453124077", "best_child": "{head}", "best_descendant": "{head}"}}}}
+                ],
+                "extra_data": {{"confirmed_root": "{child}", "current_epoch_observed_justified_checkpoint": {{"epoch": "140851", "root": "{justified}"}}, "previous_epoch_greatest_unrealized_checkpoint": {{"epoch": "140851", "root": "{justified}"}}, "previous_slot_head": "{child}", "current_slot_head": "{head}"}}
+            }}"#
+        ))
+        .unwrap();
+        let f = parse_v1(body).unwrap();
+        assert_eq!(
+            f.extra_data,
+            format!(
+                r#"{{"confirmed_root":"{child}","current_epoch_observed_justified_checkpoint":{{"epoch":"140851","root":"{justified}"}},"current_slot_head":"{head}","previous_epoch_greatest_unrealized_checkpoint":{{"epoch":"140851","root":"{justified}"}},"previous_slot_head":"{child}"}}"#
+            )
+        );
+        assert_eq!(f.finalized_checkpoint.unwrap().root, finalized);
+        let [oldest, next] = f.fork_choice_nodes.as_slice() else {
+            panic!("two nodes expected");
+        };
+        assert_eq!(oldest.parent_root, hash("00"));
+        assert_eq!(oldest.validity, "optimistic");
+        assert_eq!(oldest.weight.unwrap().value, 39_488_898_875_000_000);
+        assert_eq!(oldest.payload_status, None);
+        assert_eq!(next.parent_root, finalized);
+        assert_eq!(
+            next.extra_data,
+            format!(
+                r#"{{"best_child":"{head}","best_descendant":"{head}","finalized_root":"0x0f90d3820d307a1391598aae35726fa1396cf2f98ad495087584b20453124077","justified_root":"{justified}"}}"#
+            )
+        );
+    }
+
+    #[test]
     fn v1_rejects_null_fields() {
         for field in ["block_root", "execution_block_hash", "validity", "slot"] {
             let mut node = lighthouse_node("1", "aa", None, None);

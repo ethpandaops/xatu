@@ -192,16 +192,19 @@ fn u64_str(v: &str) -> Result<u64> {
 }
 
 fn root(s: &str) -> Result<String> {
-    let raw = s.trim_start_matches("0x");
-    let bytes = hex::decode(raw).map_err(|e| anyhow!("invalid root {s}: {e}"))?;
-    let mut out = [0u8; 32];
-    if !bytes.is_empty() {
-        if bytes.len() != 32 {
-            bail!("incorrect length {} for root", bytes.len());
-        }
-        out.copy_from_slice(&bytes);
-    }
+    let bytes =
+        hex::decode(s.strip_prefix("0x").unwrap_or(s)).map_err(|e| anyhow!("invalid root {s}: {e}"))?;
+    let out: [u8; 32] = bytes
+        .try_into()
+        .map_err(|b: Vec<u8>| anyhow!("incorrect length {} for root", b.len()))?;
     Ok(crate::hexfmt::prefixed(&out))
+}
+
+fn v1_parent_root(s: Option<&str>) -> Result<String> {
+    match s {
+        None | Some("" | "0x") => Ok(crate::hexfmt::prefixed(&[0u8; 32])),
+        Some(s) => root(s),
+    }
 }
 
 #[derive(Deserialize)]
@@ -249,7 +252,8 @@ fn payload_status_from_extra(extra: Option<&serde_json::Map<String, Value>>) -> 
 struct NodeV1 {
     slot: String,
     block_root: String,
-    parent_root: String,
+    #[serde(default)]
+    parent_root: Option<String>,
     justified_epoch: String,
     finalized_epoch: String,
     weight: String,
@@ -283,7 +287,7 @@ pub(crate) fn parse_v1(body: Value) -> Result<ev1::ForkChoiceV2> {
                 value: u64_str(&n.slot)?,
             }),
             block_root: root(&n.block_root)?,
-            parent_root: root(&n.parent_root)?,
+            parent_root: v1_parent_root(n.parent_root.as_deref())?,
             justified_epoch: Some(UInt64Value {
                 value: u64_str(&n.justified_epoch)?,
             }),
@@ -324,8 +328,7 @@ struct NodeV2 {
     payload_attester_count: String,
     payload_availability_yes_count: String,
     payload_data_availability_yes_count: String,
-    #[serde(default)]
-    extra_data: Option<serde_json::Map<String, Value>>,
+    extra_data: serde_json::Map<String, Value>,
 }
 
 #[derive(Deserialize)]
@@ -333,8 +336,7 @@ struct ForkChoiceV2Json {
     justified_checkpoint: CheckpointJson,
     finalized_checkpoint: CheckpointJson,
     fork_choice_nodes: Vec<NodeV2>,
-    #[serde(default)]
-    extra_data: Option<serde_json::Map<String, Value>>,
+    extra_data: serde_json::Map<String, Value>,
 }
 
 fn payload_status(s: &str) -> Result<u32> {
@@ -354,7 +356,7 @@ pub(crate) fn parse_v2(mut body: Value) -> Result<ev1::ForkChoiceV2> {
     let f: ForkChoiceV2Json = serde_json::from_value(data)?;
     let mut nodes = Vec::with_capacity(f.fork_choice_nodes.len());
     for n in f.fork_choice_nodes {
-        let mut extra = n.extra_data;
+        let mut extra = Some(n.extra_data);
         let validity = validity(&n.validity, &mut extra);
         let justified = checkpoint(&n.justified_checkpoint)?;
         let finalized = checkpoint(&n.finalized_checkpoint)?;
@@ -398,7 +400,7 @@ pub(crate) fn parse_v2(mut body: Value) -> Result<ev1::ForkChoiceV2> {
         justified_checkpoint: Some(checkpoint(&f.justified_checkpoint)?),
         finalized_checkpoint: Some(checkpoint(&f.finalized_checkpoint)?),
         fork_choice_nodes: nodes,
-        extra_data: marshal_top(f.extra_data),
+        extra_data: marshal_top(Some(f.extra_data)),
     })
 }
 
@@ -440,5 +442,75 @@ mod tests {
         let n = &f.fork_choice_nodes[1];
         assert_eq!(n.validity, "unknown");
         assert_eq!(n.extra_data, r#"{"validity":"weird"}"#);
+    }
+
+    fn hash(byte: &str) -> String {
+        format!("0x{}", byte.repeat(32))
+    }
+
+    fn lighthouse_node(slot: &str, block: &str, parent: Option<&str>, best_child: Option<&str>) -> Value {
+        serde_json::json!({
+            "slot": slot,
+            "block_root": hash(block),
+            "parent_root": parent.map(hash),
+            "justified_epoch": "100",
+            "finalized_epoch": "99",
+            "weight": "0",
+            "validity": "valid",
+            "execution_block_hash": hash("ee"),
+            "extra_data": {
+                "target_root": hash("01"),
+                "justified_root": hash("02"),
+                "finalized_root": hash("03"),
+                "unrealized_justified_root": null,
+                "unrealized_finalized_root": null,
+                "unrealized_justified_epoch": null,
+                "unrealized_finalized_epoch": null,
+                "execution_status": "valid",
+                "best_child": best_child.map(hash),
+                "best_descendant": best_child.map(hash)
+            }
+        })
+    }
+
+    #[test]
+    fn v1_accepts_lighthouse_null_parent_root_and_extra_data() {
+        let body = serde_json::json!({
+            "justified_checkpoint": {"epoch": "100", "root": hash("02")},
+            "finalized_checkpoint": {"epoch": "99", "root": hash("03")},
+            "fork_choice_nodes": [
+                lighthouse_node("3168", "aa", None, Some("bb")),
+                lighthouse_node("3169", "bb", Some("aa"), None),
+            ]
+        });
+        let f = parse_v1(body).unwrap();
+        let root = &f.fork_choice_nodes[0];
+        assert_eq!(root.parent_root, hash("00"));
+        assert_eq!(root.payload_status, None);
+        let leaf = &f.fork_choice_nodes[1];
+        assert_eq!(leaf.parent_root, hash("aa"));
+        assert_eq!(
+            leaf.extra_data,
+            format!(
+                r#"{{"best_child":null,"best_descendant":null,"execution_status":"valid","finalized_root":"{}","justified_root":"{}","target_root":"{}","unrealized_finalized_epoch":null,"unrealized_finalized_root":null,"unrealized_justified_epoch":null,"unrealized_justified_root":null}}"#,
+                hash("03"),
+                hash("02"),
+                hash("01")
+            )
+        );
+    }
+
+    #[test]
+    fn v1_rejects_nulls_go_rejects() {
+        for field in ["block_root", "execution_block_hash", "validity", "slot"] {
+            let mut node = lighthouse_node("1", "aa", None, None);
+            node[field] = Value::Null;
+            let body = serde_json::json!({
+                "justified_checkpoint": {"epoch": "0", "root": hash("02")},
+                "finalized_checkpoint": {"epoch": "0", "root": hash("03")},
+                "fork_choice_nodes": [node]
+            });
+            assert!(parse_v1(body).is_err(), "{field}");
+        }
     }
 }

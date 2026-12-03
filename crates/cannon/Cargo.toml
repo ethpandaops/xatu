@@ -49,3 +49,6 @@ tracing.workspace = true
 tree_hash.workspace = true
 types.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true

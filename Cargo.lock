@@ -10256,6 +10256,7 @@ dependencies = [
  "alloy-rlp",
  "anyhow",
  "arrow",
+ "async-trait",
  "axum",
  "bls",
  "clap",

@@ -12,6 +12,7 @@ use xatu_proto::xatu::{DecoratedEvent, event::Name};
 
 const CLICKHOUSE_METRICS_SUBSYSTEM: &str = "cannon";
 const CLICKHOUSE_TABLE_PREFIXES: &[&str] = &["canonical_"];
+const EVENTS_PER_SEND: usize = 200_000;
 
 pub(crate) fn create_sinks(outputs: &[output::Config]) -> Result<Vec<Arc<dyn Sink>>> {
     outputs
@@ -57,6 +58,20 @@ impl Output {
     }
 
     pub(crate) async fn send(&self, events: Vec<DecoratedEvent>) -> Result<()> {
+        if events.len() <= EVENTS_PER_SEND {
+            return self.send_part(events).await;
+        }
+        let mut events = events.into_iter();
+        loop {
+            let part: Vec<DecoratedEvent> = events.by_ref().take(EVENTS_PER_SEND).collect();
+            if part.is_empty() {
+                return Ok(());
+            }
+            self.send_part(part).await?;
+        }
+    }
+
+    async fn send_part(&self, events: Vec<DecoratedEvent>) -> Result<()> {
         let names: Vec<&str> = events
             .iter()
             .map(|e| {
@@ -110,5 +125,52 @@ impl Output {
         } else {
             Err(anyhow!(errors.join("\n")))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use xatu_common::output::Event;
+
+    use super::*;
+
+    #[derive(Default)]
+    struct Recorder(Mutex<Vec<usize>>);
+
+    #[async_trait::async_trait]
+    impl Sink for Recorder {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "recorder"
+        }
+        fn name(&self) -> &'static str {
+            "recorder"
+        }
+        async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {
+            self.0.lock().unwrap().push(events.len());
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn large_sends_reach_sinks_in_parts_of_at_most_200k_events() {
+        let recorder = Arc::new(Recorder::default());
+        let output = Output::new(vec![recorder.clone()], "mocknet".into());
+        output
+            .send(vec![DecoratedEvent::default(); 450_001])
+            .await
+            .unwrap();
+        output
+            .send(vec![DecoratedEvent::default(); 200_000])
+            .await
+            .unwrap();
+        assert_eq!(*recorder.0.lock().unwrap(), [200_000, 200_000, 50_001, 200_000]);
     }
 }

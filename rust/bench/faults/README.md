@@ -6,7 +6,7 @@ Each directory drives one component through failures (signals, kill and restart,
 
 `summary.py results.ndjson...` prints one Markdown table per component with every run's values for the mimicry, cl-mimicry and discovery scripts.
 
-Build the binaries first (`/tmp/bin/xatu-go` from the repository root, `/tmp/bin/xatu-rust` from `rust/target/release/xatu`). The scripts build the mocks and tools they need into `/tmp/bin` and keep logs under `/tmp/faults/<component>/`.
+Build the binaries first: `/tmp/bin/xatu-go` from the Go baseline pinned in `rust/bench/go.mod` (`(cd rust/bench && CGO_ENABLED=1 go build -o /tmp/bin/xatu-go github.com/ethpandaops/xatu)`; `rust/bench/README.md` says how to move the pin), and `/tmp/bin/xatu-rust` from `rust/target/release/xatu`. The scripts build the mocks and tools they need into `/tmp/bin` and keep logs under `/tmp/faults/<component>/`.
 
 ### keysink
 

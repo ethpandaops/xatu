@@ -5,7 +5,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 out=${1:-/tmp/bench/sizes}
 mkdir -p "$out"
 
-(cd "$root" && CGO_ENABLED=1 go build -ldflags "-s -w" -o "$out/xatu-go" .)
+(cd "$root/rust/bench" && CGO_ENABLED=1 go build -ldflags "-s -w" -o "$out/xatu-go" github.com/ethpandaops/xatu)
 (cd "$root/rust" && cargo build --release -p xatu --locked)
 cp "$root/rust/target/release/xatu" "$out/xatu-rust"
 

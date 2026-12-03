@@ -11,7 +11,7 @@ require (
 	github.com/ethpandaops/ethcore v0.0.0-20261102004625-b3dd8ce5085c
 	github.com/ethpandaops/ethwallclock v0.4.0
 	github.com/ethpandaops/go-eth2-client v0.1.11
-	github.com/ethpandaops/xatu v0.0.0
+	github.com/ethpandaops/xatu v1.37.0
 	github.com/golang/snappy v1.0.1-0.20260716114414-9ae09f520e93
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/golang-lru/v2 v2.0.7
@@ -119,6 +119,7 @@ require (
 	github.com/huandu/go-sqlbuilder v1.36.0 // indirect
 	github.com/huandu/xstrings v1.5.0 // indirect
 	github.com/huin/goupnp v1.3.0 // indirect
+	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/influxdata/go-syslog/v3 v3.0.0 // indirect
 	github.com/influxdata/tdigest v0.0.1 // indirect
 	github.com/ipfs/go-cid v0.6.2 // indirect
@@ -236,6 +237,8 @@ require (
 	github.com/sony/gobreaker/v2 v2.1.0 // indirect
 	github.com/spaolacci/murmur3 v1.1.0 // indirect
 	github.com/spf13/cast v1.10.0 // indirect
+	github.com/spf13/cobra v1.10.1 // indirect
+	github.com/spf13/pflag v1.0.10 // indirect
 	github.com/syndtr/goleveldb v1.0.1-0.20220721030215-126854af5e6d // indirect
 	github.com/thomaso-mirodin/intmath v0.0.0-20160323211736-5dc6d854e46e // indirect
 	github.com/tilinna/z85 v1.0.0 // indirect
@@ -293,4 +296,4 @@ require (
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
 
-replace github.com/ethpandaops/xatu => ../..
+tool github.com/ethpandaops/xatu

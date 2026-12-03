@@ -3,7 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/env.sh"
 mkdir -p "$STATE_DIR" "$BIN_DIR"
 
-[[ -x $BIN_DIR/xatu-go ]] || (cd "$REPO_ROOT" && go build -o "$BIN_DIR/xatu-go" .)
+[[ -x $BIN_DIR/xatu-go ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/xatu-go" github.com/ethpandaops/xatu)
 [[ -x $BIN_DIR/bench-sink ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/bench-sink" "./tools/sink")
 (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/beacon-chain-mock" "./mocks/beacon-chain")
 

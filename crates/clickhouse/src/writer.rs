@@ -9,7 +9,7 @@ use tokio::sync::watch;
 use tower_resilience_adaptive::AdaptiveError;
 use xatu_proto::xatu::DecoratedEvent;
 
-use crate::client::{Client, Payload, PoolStat, nanos, quote};
+use crate::client::{Client, Lease, Payload, PoolStat, nanos, quote};
 use crate::config::{ChGoConfig, ClickHouseConfig, TableConfig, setting_value};
 use crate::dsn::Protocol;
 use crate::limiter::AdaptiveLimiter;
@@ -70,35 +70,48 @@ const COMPONENT: &str = "chgo_writer";
 
 const KILL_TIMEOUT: Duration = Duration::from_secs(5);
 
-// ClickHouse keeps executing an INSERT whose data it has received after the client goes away, so an attempt
-// abandoned on timeout or shutdown would still commit and its retry would write the rows a second time. ch-go
-// cancels the query on the server instead, which this does with `KILL QUERY` on either protocol. A server that
-// stops reading its sockets runs every request it has buffered once it resumes, so after an abandoned insert the
-// next one waits for a `SELECT 1` answer before sending its rows.
+const ACCESS_DENIED: i32 = 497;
+
+const MAX_EXECUTION_TIME: &str = "max_execution_time";
+
+// ClickHouse finishes an INSERT whose data it has received even after the client closes the connection or sends
+// Cancel, so an attempt abandoned on timeout or shutdown would still commit and its retry would write the rows a
+// second time. Every insert therefore carries the attempt's remaining time as `max_execution_time`, so the server
+// ends it at the timeout without any privilege, and the client waits a little longer for that answer before it
+// abandons the attempt. An abandoned insert's connection is closed and then, when the user may, its query is
+// cancelled with `KILL QUERY`. A server that stops reading its sockets runs every
+// request it has buffered once it resumes, so after an abandoned insert the next one waits for a `SELECT 1` answer
+// before sending its rows.
 #[derive(Default)]
 struct Abandoned {
     kills: Mutex<tokio::task::JoinSet<()>>,
     probe_first: AtomicBool,
+    kill_denied: AtomicBool,
 }
 
-struct KillOnDrop {
+struct InFlightInsert<'a> {
+    lease: Lease<'a>,
     client: Client,
     query_id: Option<String>,
     abandoned: Arc<Abandoned>,
 }
 
-impl KillOnDrop {
-    fn disarm(mut self) {
+impl InFlightInsert<'_> {
+    fn finished(&mut self) {
         self.query_id = None;
     }
 }
 
-impl Drop for KillOnDrop {
+impl Drop for InFlightInsert<'_> {
     fn drop(&mut self) {
         let Some(query_id) = self.query_id.take() else {
             return;
         };
+        self.lease.close();
         self.abandoned.probe_first.store(true, Ordering::Relaxed);
+        if self.abandoned.kill_denied.load(Ordering::Relaxed) {
+            return;
+        }
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
         };
@@ -108,13 +121,26 @@ impl Drop for KillOnDrop {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         while kills.try_join_next().is_some() {}
-        kills.spawn_on(kill_query(self.client.clone(), query_id), &runtime);
+        kills.spawn_on(
+            kill_query(self.client.clone(), query_id, self.abandoned.clone()),
+            &runtime,
+        );
     }
 }
 
-async fn kill_query(client: Client, query_id: String) {
+async fn kill_query(client: Client, query_id: String, abandoned: Arc<Abandoned>) {
     match tokio::time::timeout(KILL_TIMEOUT, client.kill_query(&query_id)).await {
         Ok(Ok(())) => tracing::debug!(component = COMPONENT, query_id, "Cancelled abandoned insert"),
+        Ok(Err(
+            e @ WriteError::ClickHouse {
+                code: Some(ACCESS_DENIED),
+                ..
+            },
+        )) => {
+            if !abandoned.kill_denied.swap(true, Ordering::Relaxed) {
+                tracing::warn!(component = COMPONENT, error = %e, "Cannot cancel abandoned inserts with KILL QUERY; relying on their max_execution_time");
+            }
+        }
         Ok(Err(e)) => {
             tracing::debug!(component = COMPONENT, query_id, error = %e, "Failed to cancel abandoned insert");
         }
@@ -124,6 +150,17 @@ async fn kill_query(client: Client, query_id: String) {
             "Timed out cancelling abandoned insert"
         ),
     }
+}
+
+fn server_time_limit(deadline: Instant) -> String {
+    let left = deadline
+        .saturating_duration_since(Instant::now())
+        .max(Duration::from_millis(1));
+    format!("{:.3}", left.as_secs_f64())
+}
+
+fn answer_grace(timeout: Duration) -> Duration {
+    (timeout / 10).clamp(Duration::from_secs(1), Duration::from_secs(5))
 }
 
 struct TableWriter {
@@ -177,7 +214,7 @@ impl Writer {
     }
 
     pub async fn start(self: &Arc<Self>) -> Result<()> {
-        self.do_with_retry("dial_pool", || self.client.execute("SELECT 1"))
+        self.do_with_retry("dial_pool", |_| self.client.execute("SELECT 1"))
             .await
             .map_err(|e| anyhow::anyhow!("opening ch-go connection pool: {e}"))?;
         self.start_pool_metrics();
@@ -299,7 +336,7 @@ impl Writer {
             quote(database)
         );
         let existing: HashSet<String> = self
-            .do_with_retry("validate_tables", || self.client.fetch_all::<String>(&sql))
+            .do_with_retry("validate_tables", |_| self.client.fetch_all::<String>(&sql))
             .await?
             .into_iter()
             .collect();
@@ -353,7 +390,7 @@ impl Writer {
             targets.join(", ")
         );
         let rows = self
-            .do_with_retry("validate_columns", || {
+            .do_with_retry("validate_columns", |_| {
                 self.client.fetch_all::<(String, String)>(&sql)
             })
             .await?;
@@ -630,23 +667,28 @@ impl Writer {
 
         let op = format!("insert_{}", tw.table);
         let res = self
-            .do_with_retry(&op, || async {
-                let Some(limiter) = &tw.limiter else {
-                    return self.insert(tw, &payload).await;
-                };
-                let (writer, table, payload) = (self.clone(), tw.clone(), payload.clone());
-                match limiter
-                    .run(Box::pin(async move { writer.insert(&table, &payload).await }))
-                    .await
-                {
-                    Ok(()) => Ok(()),
-                    Err(AdaptiveError::Service(e)) => Err(e),
-                    Err(AdaptiveError::LimitReached) => {
-                        self.metrics
-                            .adaptive_limiter_rejections
-                            .with_label_values(&[tw.table.as_str()])
-                            .inc();
-                        Err(WriteError::LimiterRejected)
+            .do_with_retry(&op, |deadline| {
+                let payload = &payload;
+                async move {
+                    let Some(limiter) = &tw.limiter else {
+                        return self.insert(tw, payload, deadline).await;
+                    };
+                    let (writer, table, payload) = (self.clone(), tw.clone(), payload.clone());
+                    match limiter
+                        .run(Box::pin(async move {
+                            writer.insert(&table, &payload, deadline).await
+                        }))
+                        .await
+                    {
+                        Ok(()) => Ok(()),
+                        Err(AdaptiveError::Service(e)) => Err(e),
+                        Err(AdaptiveError::LimitReached) => {
+                            self.metrics
+                                .adaptive_limiter_rejections
+                                .with_label_values(&[tw.table.as_str()])
+                                .inc();
+                            Err(WriteError::LimiterRejected)
+                        }
                     }
                 }
             })
@@ -683,28 +725,41 @@ impl Writer {
         (invalid, Ok(()))
     }
 
-    async fn insert(&self, tw: &TableWriter, payload: &Payload) -> Result<(), WriteError> {
+    async fn insert(
+        &self,
+        tw: &TableWriter,
+        payload: &Payload,
+        deadline: Option<Instant>,
+    ) -> Result<(), WriteError> {
         let mut conn = self.client.acquire().await?;
         if self.abandoned.probe_first.load(Ordering::Relaxed) {
             conn.execute("SELECT 1").await?;
             self.abandoned.probe_first.store(false, Ordering::Relaxed);
         }
+        let mut settings = tw.settings.clone();
+        if let Some(deadline) = deadline
+            && !settings.iter().any(|(k, _)| k == MAX_EXECUTION_TIME)
+        {
+            settings.push((MAX_EXECUTION_TIME.into(), server_time_limit(deadline)));
+        }
         let query_id = uuid::Uuid::new_v4().to_string();
-        let in_flight = KillOnDrop {
+        let mut in_flight = InFlightInsert {
+            lease: conn,
             client: self.client.clone(),
             query_id: Some(query_id.clone()),
             abandoned: self.abandoned.clone(),
         };
-        let res = conn
-            .insert(&tw.insert_target, &tw.settings, &query_id, payload)
+        let res = in_flight
+            .lease
+            .insert(&tw.insert_target, &settings, &query_id, payload)
             .await;
-        in_flight.disarm();
+        in_flight.finished();
         res
     }
 
     async fn do_with_retry<T, F, Fut>(&self, operation: &str, mut f: F) -> Result<T, WriteError>
     where
-        F: FnMut() -> Fut,
+        F: FnMut(Option<Instant>) -> Fut,
         Fut: Future<Output = Result<T, WriteError>>,
     {
         let max = u32::try_from(self.chgo.max_retries).unwrap_or(0);
@@ -729,10 +784,12 @@ impl Writer {
                 );
                 tokio::time::sleep(delay).await;
             }
-            let res = if self.chgo.query_timeout.get().is_zero() {
-                f().await
+            let timeout = self.chgo.query_timeout.get();
+            let res = if timeout.is_zero() {
+                f(None).await
             } else {
-                match tokio::time::timeout(self.chgo.query_timeout.get(), f()).await {
+                let deadline = Instant::now() + timeout;
+                match tokio::time::timeout(timeout + answer_grace(timeout), f(Some(deadline))).await {
                     Ok(r) => r,
                     Err(_) => Err(WriteError::Timeout),
                 }

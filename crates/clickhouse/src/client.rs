@@ -227,6 +227,13 @@ impl Lease<'_> {
         }
     }
 
+    /// Closes the connection instead of returning it to the pool.
+    pub(crate) fn close(&mut self) {
+        if self.conn.take().is_some() {
+            self.client.inner.pool.open.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+
     fn finish<T>(&mut self, res: Result<T, WriteError>) -> Result<T, WriteError> {
         self.keep = matches!(res, Ok(_) | Err(WriteError::ClickHouse { .. }));
         if matches!(res, Err(WriteError::Transport(_))) {

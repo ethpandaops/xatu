@@ -236,6 +236,7 @@ impl Lease<'_> {
     }
 
     pub(crate) async fn execute(&mut self, sql: &str) -> Result<(), WriteError> {
+        self.keep = false;
         let res = match self.http() {
             Some(c) => c
                 .query(&http_sql(sql))
@@ -251,6 +252,7 @@ impl Lease<'_> {
     }
 
     pub(crate) async fn fetch_all<T: Row>(&mut self, sql: &str) -> Result<Vec<T>, WriteError> {
+        self.keep = false;
         let res = match self.http() {
             Some(c) => c
                 .query(&http_sql(sql))
@@ -274,6 +276,7 @@ impl Lease<'_> {
         query_id: &str,
         payload: &Payload,
     ) -> Result<(), WriteError> {
+        self.keep = false;
         let res = match (self.http(), payload) {
             (Some(c), Payload::Http(block)) => {
                 let mut insert = c.insert_native_unescaped(target);

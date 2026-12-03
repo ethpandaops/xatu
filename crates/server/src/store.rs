@@ -7,7 +7,7 @@ use std::{
 use anyhow::{Result, bail};
 use prometheus::CounterVec;
 use redis::{
-    AsyncCommands, RedisResult,
+    AsyncCommands, ErrorKind, RedisResult, ServerErrorKind,
     aio::{ConnectionManager, ConnectionManagerConfig},
     cluster::ClusterClient,
     cluster_async::ClusterConnection,
@@ -87,15 +87,74 @@ struct Cluster {
     conn: OnceCell<ClusterConnection>,
 }
 
+struct Server {
+    client: redis::Client,
+    conn: Mutex<(u64, ConnectionManager)>,
+}
+
+const READ_ONLY_RETRIES: usize = 3;
+
+impl Server {
+    fn new(client: redis::Client) -> RedisResult<Self> {
+        let conn = ConnectionManager::new_lazy_with_config(client.clone(), ConnectionManagerConfig::new())?;
+        Ok(Self {
+            client,
+            conn: Mutex::new((0, conn)),
+        })
+    }
+
+    fn conn(&self) -> (u64, ConnectionManager) {
+        self.conn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Opens a new connection in place of `generation`, unless another caller already did.
+    fn reconnect(&self, generation: u64) -> RedisResult<()> {
+        let fresh =
+            ConnectionManager::new_lazy_with_config(self.client.clone(), ConnectionManagerConfig::new())?;
+        let mut conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if conn.0 == generation {
+            *conn = (generation + 1, fresh);
+        }
+        Ok(())
+    }
+
+    async fn run<T, F, Fut>(&self, op: F) -> RedisResult<T>
+    where
+        F: Fn(ConnectionManager) -> Fut,
+        Fut: Future<Output = RedisResult<T>>,
+    {
+        let mut attempt = 0;
+        loop {
+            let (generation, conn) = self.conn();
+            match op(conn).await {
+                Err(e)
+                    if e.kind() == ErrorKind::Server(ServerErrorKind::ReadOnly)
+                        && attempt < READ_ONLY_RETRIES =>
+                {
+                    attempt += 1;
+                    self.reconnect(generation)?;
+                }
+                res => return res,
+            }
+        }
+    }
+}
+
 enum Redis {
-    Server(ConnectionManager),
+    Server(Box<Server>),
     Cluster(Box<Cluster>),
 }
 
 impl Redis {
     async fn get(&self, key: &str) -> RedisResult<Option<String>> {
         match self {
-            Self::Server(c) => c.clone().get(key).await,
+            Self::Server(s) => s.run(|mut c| async move { c.get(key).await }).await,
             Self::Cluster(c) => {
                 let mut c = c
                     .conn
@@ -109,7 +168,10 @@ impl Redis {
 
     async fn pset_ex(&self, key: &str, value: &str, ms: u64) -> RedisResult<()> {
         match self {
-            Self::Server(c) => c.clone().pset_ex(key, value, ms).await,
+            Self::Server(s) => {
+                s.run(|mut c| async move { c.pset_ex(key, value, ms).await })
+                    .await
+            }
             Self::Cluster(c) => {
                 let mut c = c
                     .conn
@@ -165,12 +227,11 @@ impl Cache {
                     bail!("address is required");
                 }
                 let client = redis::Client::open(c.address.as_str())?;
-                let conn = ConnectionManager::new_lazy_with_config(client, ConnectionManagerConfig::new())?;
                 Ok(Self {
                     cache_type: "redis-server",
                     backend: Backend::Redis {
                         prefix: c.prefix,
-                        conn: Redis::Server(conn),
+                        conn: Redis::Server(Box::new(Server::new(client)?)),
                     },
                 })
             }
@@ -295,5 +356,59 @@ mod tests {
         let ttl = Duration::from_secs(60);
         assert!(cache.get_or_set("k", "a", ttl).await.is_err());
         assert!(cache.get_or_set("k", "a", ttl).await.is_err());
+    }
+
+    async fn serve_replica_then_primary(listener: tokio::net::TcpListener) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        for connection in 0.. {
+            let Ok((stream, _)) = listener.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                let (read, mut write) = stream.into_split();
+                let mut lines = BufReader::new(read).lines();
+                let mut args = Vec::new();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    if line.starts_with('*') || line.starts_with('$') {
+                        continue;
+                    }
+                    args.push(line.to_ascii_uppercase());
+                    let command = args.first().cloned().unwrap_or_default();
+                    let arity = match command.as_str() {
+                        "GET" => 2,
+                        "PSETEX" => 4,
+                        _ => 1,
+                    };
+                    if args.len() < arity {
+                        continue;
+                    }
+                    args.clear();
+                    let reply: &[u8] = match command.as_str() {
+                        "GET" | "PSETEX" if connection == 0 => {
+                            b"-READONLY You can't write against a read only replica.\r\n"
+                        }
+                        "GET" => b"$-1\r\n",
+                        _ => b"+OK\r\n",
+                    };
+                    if write.write_all(reply).await.is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    }
+
+    #[tokio::test]
+    async fn redis_server_reconnects_after_a_read_only_reply() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(serve_replica_then_primary(listener));
+        let config = Config {
+            store_type: "redis-server".into(),
+            config: Some(serde_yaml::from_str(&format!("address: redis://{addr}")).unwrap()),
+        };
+        let cache = Cache::new(&config).unwrap();
+        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
+        assert_eq!((value.as_str(), existed), ("a", false));
     }
 }

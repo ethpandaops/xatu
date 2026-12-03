@@ -157,6 +157,18 @@ const NODE_RECORD_COLUMNS: &str = "enr, signature, seq, consecutive_dial_attempt
 
 const CONSENSUS_COLUMNS: &str = "consensus_id, enr, node_id, peer_id, create_time, name, fork_digest, next_fork_digest, finalized_root, finalized_epoch, head_root, head_slot, cgc, network_id";
 
+fn db_error(e: tokio_postgres::Error) -> anyhow::Error {
+    match e.as_db_error() {
+        Some(db) => anyhow!(
+            "{}: {} (SQLSTATE {})",
+            db.severity(),
+            db.message(),
+            db.code().code()
+        ),
+        None => e.into(),
+    }
+}
+
 impl Client {
     pub fn new(config: &Config) -> Result<Self> {
         if config.driver_name != "postgres" {
@@ -185,12 +197,12 @@ impl Client {
 
     async fn exec(&self, sql: &str, params: &[Param]) -> Result<u64> {
         let conn = self.pool.get().await?;
-        Ok(conn.execute(sql, &refs(params)).await?)
+        conn.execute(sql, &refs(params)).await.map_err(db_error)
     }
 
     async fn query_strings(&self, sql: &str, params: &[Param]) -> Result<Vec<String>> {
         let conn = self.pool.get().await?;
-        let rows = conn.query(sql, &refs(params)).await?;
+        let rows = conn.query(sql, &refs(params)).await.map_err(db_error)?;
         rows.iter().map(|r| Ok(r.try_get::<_, String>(0)?)).collect()
     }
 
@@ -511,7 +523,7 @@ impl Client {
 
     async fn single_value(&self, sql: &str, params: &[Param]) -> Result<Option<String>> {
         let conn = self.pool.get().await?;
-        let rows = conn.query(sql, &refs(params)).await?;
+        let rows = conn.query(sql, &refs(params)).await.map_err(db_error)?;
         if rows.len() != 1 {
             return Ok(None);
         }

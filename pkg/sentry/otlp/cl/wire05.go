@@ -174,8 +174,6 @@ func objectProcessed05(o *otlp.Object, r *otlp.Record) *cl.ObjectProcessed {
 
 	checkProcessed05(o, p)
 
-	// Decode may precede submission or follow admission, so the queue chain and
-	// the decode chain each lead to validation and closure independently.
 	closed, validationStarted, validationFinished := p.GetClosed().GetAt(), p.GetValidationStarted().GetTime(), p.GetValidationFinished().GetTime()
 	ordered(o, closed, p.GetSubmitted().GetTime(), p.GetAdmission().GetAt().GetTime(), validationStarted, validationFinished)
 	ordered(o, closed, p.GetDecodeStarted().GetTime(), p.GetDecodeFinished().GetTime(), validationStarted, validationFinished)

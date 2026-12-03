@@ -27,13 +27,14 @@ import (
 )
 
 const (
-	context        = "eth.cl.context"
-	published      = "eth.cl.object_published"
-	received       = "eth.cl.object_received"
-	processed      = "eth.cl.object_processed"
-	stage          = "eth.cl.object_stage"
-	trafficContext = "eth.cl.traffic_context"
-	unknownField   = "unknown field"
+	context            = "eth.cl.context"
+	published          = "eth.cl.object_published"
+	received           = "eth.cl.object_received"
+	processed          = "eth.cl.object_processed"
+	stage              = "eth.cl.object_stage"
+	trafficContext     = "eth.cl.traffic_context"
+	unknownField       = "unknown field"
+	notEmittingProcess = "is not the emitting process"
 )
 
 //nolint:tagliatelle // field names of the external fixture
@@ -331,10 +332,10 @@ func TestRejectsInvalidRecords(t *testing.T) {
 	}{
 		{"clock of another process", received, 3, func(d map[string]any) {
 			field(d, "received")["process_id"] = other
-		}, "is not the emitting process"},
+		}, notEmittingProcess},
 		{"reference of another process", processed, 5, func(d map[string]any) {
 			field(d, "receipt")["process_id"] = other
-		}, "is not the emitting process"},
+		}, notEmittingProcess},
 		{"context clock of another process", context, 1, func(d map[string]any) {
 			field(d, "clock")["source_process_id"] = other
 		}, "source_process_id"},

@@ -518,7 +518,10 @@ func TestWire05ProcessedAcceptsDecodeOnEitherSideOfTheQueue(t *testing.T) {
 func TestWire05ProcessedRejectsImpossibleOrders(t *testing.T) {
 	const outOfOrder = "monotonic boundaries are out of order"
 
-	cases := []processedCase{
+	points := []string{submittedKey, admissionKey, decodeStartedKey, decodeFinishedKey, validationStartedKey, validationFinishedKey}
+
+	cases := make([]processedCase, 0, 10+2*len(points))
+	cases = append(cases, []processedCase{
 		{"decode finished before it started", decodeThenQueue, func(t *testing.T, f fixture) {
 			t.Helper()
 			stamp(t, f, decodeStartedKey, 1_325_000_001)
@@ -562,11 +565,8 @@ func TestWire05ProcessedRejectsImpossibleOrders(t *testing.T) {
 			t.Helper()
 			stamp(t, f, validationFinishedKey, 1_329_999_999)
 		}, outOfOrder},
-	}
+	}...)
 
-	// With every other point unexposed, each observed point is still bounded
-	// by closure and stays on the clock of the emitter.
-	points := []string{submittedKey, admissionKey, decodeStartedKey, decodeFinishedKey, validationStartedKey, validationFinishedKey}
 	sparse := func(t *testing.T, f fixture) {
 		t.Helper()
 
@@ -587,7 +587,7 @@ func TestWire05ProcessedRejectsImpossibleOrders(t *testing.T) {
 
 				holder, name := boundary(f, key)
 				field(holder, name)[processIDKey] = "99999999-9999-4999-8999-999999999999"
-			}, "is not the emitting process"},
+			}, notEmittingProcess},
 		)
 	}
 

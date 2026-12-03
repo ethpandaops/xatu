@@ -44,8 +44,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
     uses: ./.github/workflows/rust-images.yaml
     with:
       ref: ${{ github.sha }}
@@ -53,6 +51,26 @@ jobs:
       commit: ${{ needs.prepare.outputs.commit }}
       tags: ${{ needs.prepare.outputs.version }} ${{ needs.prepare.outputs.suffix || 'latest' }}
       arch-tags: true
+
+  attest:
+    name: Attest images
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digests: ${{ steps.attest.outputs.digests }}
+    steps:
+      - name: Attest images
+        id: attest
+        uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
+        with:
+          image: xatu
+          tags: ${{ needs.images.outputs.pairs }}
+          mirror: "false"
 
   github-release:
     name: Publish GitHub release
@@ -164,7 +182,7 @@ jobs:
   # rebuilds the images.
   mirror:
     name: Mirror to Docker Hub
-    needs: [images, cryo]
+    needs: [attest, cryo]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -175,6 +193,6 @@ jobs:
         uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
         with:
           image: xatu
-          tags: ${{ needs.images.outputs.digests }} ${{ needs.cryo.outputs.digests }}
+          tags: ${{ needs.attest.outputs.digests }} ${{ needs.cryo.outputs.digests }}
           attest: "false"
           mirror-url: ${{ secrets.IMAGE_MIRROR_URL }}

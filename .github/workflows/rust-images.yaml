@@ -28,9 +28,9 @@ on:
         type: boolean
         default: true
     outputs:
-      digests:
-        description: tag@digest for every pushed tag
-        value: ${{ jobs.manifests.outputs.digests }}
+      pairs:
+        description: tag@digest for every pushed tag, for the caller to attest
+        value: ${{ jobs.manifests.outputs.pairs }}
 
 permissions: {}
 
@@ -167,10 +167,8 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
     outputs:
-      digests: ${{ steps.attest.outputs.digests }}
+      pairs: ${{ steps.tags.outputs.pairs }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -217,10 +215,3 @@ jobs:
             done
           done
           echo "pairs=${pairs[*]}" >> "$GITHUB_OUTPUT"
-      - name: Attest images
-        id: attest
-        uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
-        with:
-          image: xatu
-          tags: ${{ steps.tags.outputs.pairs }}
-          mirror: "false"

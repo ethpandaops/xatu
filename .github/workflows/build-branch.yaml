@@ -178,14 +178,32 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
     uses: ./.github/workflows/rust-images.yaml
     with:
       ref: ${{ needs.prinfo.outputs.sha }}
       version: ${{ needs.prinfo.outputs.name }}
       commit: ${{ needs.prinfo.outputs.sha7 }}
       tags: ${{ needs.prinfo.outputs.name }} ${{ needs.prinfo.outputs.name }}-${{ needs.prinfo.outputs.sha7 }}
+
+  attest:
+    name: Attest images
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digests: ${{ steps.attest.outputs.digests }}
+    steps:
+      - name: Attest images
+        id: attest
+        uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
+        with:
+          image: xatu
+          tags: ${{ needs.build.outputs.pairs }}
+          mirror: "false"
 
   # As in release.yaml: cryo is compiled from Rust source in ./Dockerfile,
   # amd64 only, reusing the ref-agnostic registry cache of the cryo-builder
@@ -264,7 +282,7 @@ jobs:
   # rebuilds the images.
   mirror:
     name: Mirror to Docker Hub
-    needs: [build, cryo]
+    needs: [attest, cryo]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -275,6 +293,6 @@ jobs:
         uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
         with:
           image: xatu
-          tags: ${{ needs.build.outputs.digests }} ${{ needs.cryo.outputs.digests }}
+          tags: ${{ needs.attest.outputs.digests }} ${{ needs.cryo.outputs.digests }}
           attest: "false"
           mirror-url: ${{ secrets.IMAGE_MIRROR_URL }}

@@ -12,7 +12,7 @@ use reth_discv4::{
     DiscoveryUpdate, Discv4, Discv4Config, IngressHandler, NodeRecord,
     proto::{Message, MessageId},
 };
-use reth_network_peers::{AnyNode, PeerId};
+use reth_network_peers::{AnyNode, PeerId, id2pk};
 use tokio::{net::UdpSocket, sync::mpsc, task::JoinHandle, time::sleep};
 use tokio_util::sync::CancellationToken;
 
@@ -48,7 +48,7 @@ fn keep_enr(enr: &Enr, local: NodeId) -> bool {
 }
 
 fn keep_record(record: &NodeRecord, local: &NodeRecord) -> bool {
-    record.id != local.id && record.tcp_port != 0 && !is_private(record.address)
+    record.id != local.id && record.tcp_port != 0 && !is_private(record.address) && id2pk(record.id).is_ok()
 }
 
 pub(crate) fn parse_v5_boot(records: &[String]) -> Result<Vec<Enr>> {
@@ -400,5 +400,16 @@ mod tests {
         let enode = parsed[0].to_string();
         assert!(enode.starts_with("enode://") && enode.ends_with("@127.77.0.1:30303"));
         assert_eq!(parse_v4_boot(&[enode]).unwrap(), parsed);
+    }
+
+    #[test]
+    fn v4_records_with_a_public_key_off_the_curve_are_dropped() {
+        let key = "f7ffb507330f49100835d0bf09fa1a1361fc4b372c3ccc36000eaf6e91040475a7219f216fb2bb821468d8553e09a955a68a3aab84c41238d422c8e8855863";
+        let valid = NodeRecord::from_str(&format!("enode://{key}6b@1.2.3.4:30303")).unwrap();
+        let off_curve = NodeRecord::from_str(&format!("enode://{key}6c@1.2.3.5:30303")).unwrap();
+        let mut local = valid;
+        local.id = PeerId::random();
+        assert!(keep_record(&valid, &local));
+        assert!(!keep_record(&off_curve, &local));
     }
 }

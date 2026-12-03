@@ -67,6 +67,8 @@ tikv-jemalloc-ctl = { version = "0.6", features = ["profiling"] }
 pprof = { version = "0.15", default-features = false, features = ["protobuf-codec"] }
 tokio = { version = "1.48", features = ["full"] }
 tokio-util = "0.7.16"
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+tower-resilience-adaptive = "0.14.0"
 tonic = { version = "0.14", features = ["gzip", "tls-ring", "tls-native-roots"] }
 hyper = { version = "1.13", features = ["server", "http2"] }
 hyper-util = { version = "0.1.21", features = ["tokio", "service"] }

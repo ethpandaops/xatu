@@ -128,8 +128,12 @@ fn head_event() -> serde_json::Result<DecoratedEvent> {
     )
 }
 
-async fn abandoned_insert_on_server(admin_dsn: &str) -> anyhow::Result<Vec<(String, String)>> {
-    let admin = xatu_clickhouse::dsn::client(admin_dsn)?;
+async fn slow_head_writer(
+    admin_dsn: &str,
+    admin: &xatu_clickhouse::Client,
+    without_kill_grant: bool,
+    config: &str,
+) -> anyhow::Result<(String, Arc<Writer>)> {
     let database = format!("xatu_abandoned_{}", uuid::Uuid::new_v4().simple());
     admin.execute(&format!("CREATE DATABASE {database}")).await?;
     let route = xatu_clickhouse::route::all()
@@ -155,20 +159,50 @@ async fn abandoned_insert_on_server(admin_dsn: &str) -> anyhow::Result<Vec<(Stri
         admin.execute(&sql).await?;
     }
 
-    let base = admin_dsn.rsplit_once('/').map_or(admin_dsn, |(b, _)| b);
-    let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-        "dsn: {base}/{database}\nchgo: {{queryTimeout: 500ms, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
-    ))?;
+    let mut base = admin_dsn
+        .rsplit_once('/')
+        .map_or(admin_dsn, |(b, _)| b)
+        .to_string();
+    if without_kill_grant {
+        let user = format!("{database}_writer");
+        admin
+            .execute(&format!("CREATE USER {user} IDENTIFIED WITH no_password"))
+            .await?;
+        admin
+            .execute(&format!("GRANT INSERT, SELECT ON {database}.* TO {user}"))
+            .await?;
+        let (scheme, rest) = base
+            .split_once("://")
+            .ok_or_else(|| anyhow::anyhow!("DSN without a scheme"))?;
+        let host = rest.rsplit_once('@').map_or(rest, |(_, h)| h);
+        base = format!("{scheme}://{user}@{host}");
+    }
+    let cfg: ClickHouseConfig = serde_yaml::from_str(&format!("dsn: {base}/{database}\n{config}"))?;
     let mut writer = Writer::new(&cfg, Metrics::new("xatu", "abandoned_insert_server_test"))?;
     writer.register_routes(&[Arc::from(route)]);
-    let writer = Arc::new(writer);
+    Ok((database, Arc::new(writer)))
+}
+
+async fn flush_head(writer: &Arc<Writer>) -> anyhow::Result<bool> {
     let result = writer
         .flush_table_events(HashMap::from([(
             "beacon_api_eth_v1_events_head",
             vec![Arc::new(head_event()?)],
         )]))
         .await;
-    if result.is_ok() {
+    Ok(result.is_ok())
+}
+
+async fn abandoned_insert_on_server(admin_dsn: &str) -> anyhow::Result<Vec<(String, String)>> {
+    let admin = xatu_clickhouse::dsn::client(admin_dsn)?;
+    let (database, writer) = slow_head_writer(
+        admin_dsn,
+        &admin,
+        true,
+        "chgo: {queryTimeout: 500ms, maxRetries: 0, adaptiveLimiter: {enabled: false}}",
+    )
+    .await?;
+    if flush_head(&writer).await? {
         anyhow::bail!("the insert must fail with a timeout");
     }
     writer.stop().await;
@@ -179,18 +213,27 @@ async fn abandoned_insert_on_server(admin_dsn: &str) -> anyhow::Result<Vec<(Stri
         .fetch_all(&format!(
             "SELECT 'rows', toString(count()) FROM {database}.stored \
              UNION ALL SELECT 'insert', toString(exception_code) FROM system.query_log \
+             WHERE has(databases, '{database}') AND query_kind = 'Insert' AND type != 'QueryStart' \
+             UNION ALL SELECT 'ended before it could commit', toString(query_duration_ms < 2000) FROM system.query_log \
              WHERE has(databases, '{database}') AND query_kind = 'Insert' AND type != 'QueryStart'"
         ))
         .await?;
     admin.execute(&format!("DROP DATABASE {database} SYNC")).await?;
+    admin
+        .execute(&format!("DROP USER IF EXISTS {database}_writer"))
+        .await?;
     rows.sort();
     Ok(rows)
 }
 
-fn cancelled_before_commit() -> Vec<(String, String)> {
-    [("insert", "394"), ("rows", "0")]
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .to_vec()
+fn ended_by_the_server_before_commit() -> Vec<(String, String)> {
+    [
+        ("ended before it could commit", "1"),
+        ("insert", "159"),
+        ("rows", "0"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .to_vec()
 }
 
 fn test_dsn(var: &str, default: &str) -> String {
@@ -199,28 +242,67 @@ fn test_dsn(var: &str, default: &str) -> String {
 
 #[tokio::test]
 #[ignore = "needs ClickHouse with its native port at XATU_CLICKHOUSE_TEST_DSN (default clickhouse://default@127.0.0.1:9000/default)"]
-async fn an_insert_abandoned_on_timeout_is_cancelled_over_the_native_protocol() {
+async fn a_timed_out_insert_ends_on_the_server_without_kill_over_the_native_protocol() {
     let dsn = test_dsn(
         "XATU_CLICKHOUSE_TEST_DSN",
         "clickhouse://default@127.0.0.1:9000/default",
     );
     assert_eq!(
         abandoned_insert_on_server(&dsn).await.unwrap(),
-        cancelled_before_commit(),
-        "the insert was cancelled (QUERY_WAS_CANCELLED) before it committed any row"
+        ended_by_the_server_before_commit(),
+        "a writer without the KILL grant has its timed-out insert ended by the server (TIMEOUT_EXCEEDED) before it committed any row"
     );
 }
 
 #[tokio::test]
 #[ignore = "needs ClickHouse with its HTTP port at XATU_CLICKHOUSE_TEST_HTTP_DSN (default http://default@127.0.0.1:8123/default)"]
-async fn an_insert_abandoned_on_timeout_is_cancelled_over_http() {
+async fn a_timed_out_insert_ends_on_the_server_without_kill_over_http() {
     let dsn = test_dsn(
         "XATU_CLICKHOUSE_TEST_HTTP_DSN",
         "http://default@127.0.0.1:8123/default",
     );
     assert_eq!(
         abandoned_insert_on_server(&dsn).await.unwrap(),
-        cancelled_before_commit(),
-        "the insert was cancelled (QUERY_WAS_CANCELLED) before it committed any row"
+        ended_by_the_server_before_commit(),
+        "a writer without the KILL grant has its timed-out insert ended by the server (TIMEOUT_EXCEEDED) before it committed any row"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs ClickHouse with its native port at XATU_CLICKHOUSE_TEST_DSN (default clickhouse://default@127.0.0.1:9000/default)"]
+async fn a_connection_abandoned_mid_insert_is_not_reused_over_the_native_protocol() {
+    let dsn = test_dsn(
+        "XATU_CLICKHOUSE_TEST_DSN",
+        "clickhouse://default@127.0.0.1:9000/default",
+    );
+    let admin = xatu_clickhouse::dsn::client(&dsn).unwrap();
+    let (database, writer) =
+        slow_head_writer(
+            &dsn,
+            &admin,
+            false,
+            "chgo: {queryTimeout: 500ms, maxRetries: 0, maxConns: 1}\ndefaults: {insertSettings: {max_execution_time: 0}}",
+        )
+            .await
+            .unwrap();
+    assert!(!flush_head(&writer).await.unwrap(), "the first insert times out");
+    assert!(
+        !flush_head(&writer).await.unwrap(),
+        "the second insert probes the server, then times out"
+    );
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    admin
+        .execute(&format!("DROP VIEW {database}.slow"))
+        .await
+        .unwrap();
+    let third = flush_head(&writer).await.unwrap();
+    writer.stop().await;
+    admin
+        .execute(&format!("DROP DATABASE {database} SYNC"))
+        .await
+        .unwrap();
+    assert!(
+        third,
+        "the next insert gets a connection without the abandoned insert's answer"
     );
 }

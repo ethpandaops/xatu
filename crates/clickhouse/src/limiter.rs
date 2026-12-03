@@ -1,172 +1,129 @@
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use tokio::sync::Notify;
+use tower::util::ServiceFn;
+use tower::{Service, ServiceExt, service_fn};
+use tower_resilience_adaptive::{AdaptiveError, AdaptiveService, Gradient2};
 
+use crate::WriteError;
 use crate::config::AdaptiveLimiterConfig;
 
-struct State {
-    limit: f64,
-    inflight: usize,
-    queued: usize,
-    min_rtt: Option<Duration>,
-    smoothed_rtt: Option<f64>,
-    successes: u64,
+pub(crate) type Insert = Pin<Box<dyn Future<Output = Result<(), WriteError>> + Send>>;
+
+type RunInsert = ServiceFn<fn(Insert) -> Insert>;
+
+/// Per-table Gradient2 concurrency limiter around inserts. An insert over the
+/// limit waits for a slot instead of being rejected.
+pub(crate) struct AdaptiveLimiter {
+    service: AdaptiveService<RunInsert, Gradient2>,
+    queued: AtomicUsize,
 }
 
-/// Per-table AIMD concurrency limiter with a bounded wait queue, approximating
-/// failsafe-go's adaptive limiter used by the Go implementation.
-pub struct AdaptiveLimiter {
-    min: f64,
-    max: f64,
-    initial_factor: f64,
-    max_factor: f64,
-    state: Mutex<State>,
-    notify: Notify,
+struct Queued<'a>(&'a AtomicUsize);
+
+impl<'a> Queued<'a> {
+    fn enter(count: &'a AtomicUsize) -> Self {
+        count.fetch_add(1, Ordering::Relaxed);
+        Self(count)
+    }
 }
 
-pub struct Permit<'a> {
-    limiter: &'a AdaptiveLimiter,
-    started: Instant,
-    done: bool,
+impl Drop for Queued<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
 }
-
-#[derive(Debug, Clone, Copy)]
-pub struct Rejected;
 
 impl AdaptiveLimiter {
-    pub fn new(cfg: &AdaptiveLimiterConfig) -> Option<Self> {
+    /// `None` when the limiter is disabled. `cfg` must have passed
+    /// [`AdaptiveLimiterConfig::validate`].
+    pub(crate) fn new(cfg: &AdaptiveLimiterConfig) -> Option<Self> {
         if !cfg.enabled {
             return None;
         }
+        let algorithm = Gradient2::builder()
+            .min_limit(cfg.min_limit as usize)
+            .max_limit(cfg.max_limit as usize)
+            .initial_limit(cfg.initial_limit as usize)
+            .build()
+            .ok()?;
+        let run: fn(Insert) -> Insert = std::convert::identity;
         Some(Self {
-            min: cfg.min_limit as f64,
-            max: cfg.max_limit as f64,
-            initial_factor: cfg.queue_initial_rejection_factor,
-            max_factor: cfg.queue_max_rejection_factor,
-            state: Mutex::new(State {
-                limit: cfg.initial_limit as f64,
-                inflight: 0,
-                queued: 0,
-                min_rtt: None,
-                smoothed_rtt: None,
-                successes: 0,
-            }),
-            notify: Notify::new(),
+            service: AdaptiveService::new(service_fn(run), Arc::new(algorithm)),
+            queued: AtomicUsize::new(0),
         })
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    /// Current limit, in-flight inserts and inserts waiting for a slot.
+    pub(crate) fn stats(&self) -> (usize, usize, usize) {
+        (
+            self.service.limit(),
+            self.service.in_flight(),
+            self.queued.load(Ordering::Relaxed),
+        )
     }
 
-    pub fn stats(&self) -> (usize, usize, usize) {
-        let s = self.lock();
-        (s.limit as usize, s.inflight, s.queued)
-    }
-
-    pub async fn acquire(&self) -> Result<Permit<'_>, Rejected> {
-        let mut queued = false;
-        loop {
-            let notified = self.notify.notified();
-            {
-                let mut s = self.lock();
-                if (s.inflight as f64) < s.limit.floor().max(1.0) {
-                    s.inflight += 1;
-                    if queued {
-                        s.queued -= 1;
-                    }
-                    return Ok(Permit {
-                        limiter: self,
-                        started: Instant::now(),
-                        done: false,
-                    });
-                }
-                if !queued {
-                    let factor = if s.successes < 10 {
-                        self.initial_factor
-                    } else {
-                        self.max_factor
-                    };
-                    if s.queued as f64 >= s.limit * factor {
-                        return Err(Rejected);
-                    }
-                    s.queued += 1;
-                    queued = true;
-                }
-            }
-            notified.await;
-        }
-    }
-
-    fn release(&self, rtt: Option<Duration>) {
-        {
-            let mut s = self.lock();
-            s.inflight = s.inflight.saturating_sub(1);
-            match rtt {
-                Some(rtt) => {
-                    s.successes += 1;
-                    let secs = rtt.as_secs_f64();
-                    let min_rtt = s.min_rtt.map_or(rtt, |m| m.min(rtt));
-                    s.min_rtt = Some(min_rtt);
-                    let smoothed = s.smoothed_rtt.map_or(secs, |p| p * 0.9 + secs * 0.1);
-                    s.smoothed_rtt = Some(smoothed);
-                    let gradient = min_rtt.as_secs_f64().max(1e-3) / smoothed.max(1e-3);
-                    if gradient >= 0.5 {
-                        s.limit = (s.limit + 1.0 / s.limit.max(1.0)).min(self.max);
-                    } else {
-                        s.limit = (s.limit * 0.95).max(self.min);
-                    }
-                }
-                None => {
-                    s.limit = (s.limit * 0.9).max(self.min);
-                }
-            }
-        }
-        self.notify.notify_one();
-    }
-}
-
-impl Permit<'_> {
-    pub fn record(mut self) {
-        self.done = true;
-        self.limiter.release(Some(self.started.elapsed()));
-    }
-
-    pub fn drop_failed(mut self) {
-        self.done = true;
-        self.limiter.release(None);
-    }
-}
-
-impl Drop for Permit<'_> {
-    fn drop(&mut self) {
-        if !self.done {
-            self.limiter.release(None);
-        }
+    pub(crate) async fn run(&self, insert: Insert) -> Result<(), AdaptiveError<WriteError>> {
+        let mut service = self.service.clone();
+        let queued = Queued::enter(&self.queued);
+        service.ready().await?;
+        drop(queued);
+        service.call(insert).await
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     #[tokio::test]
-    async fn rejects_when_queue_full() {
+    async fn inserts_over_the_limit_wait_instead_of_being_rejected() {
         let cfg = AdaptiveLimiterConfig {
             enabled: true,
             min_limit: 1,
             max_limit: 1,
             initial_limit: 1,
-            queue_initial_rejection_factor: 0.0,
-            queue_max_rejection_factor: 0.0,
+            queue_initial_rejection_factor: 1.0,
+            queue_max_rejection_factor: 1.0,
         };
-        let l = AdaptiveLimiter::new(&cfg).unwrap();
-        let p = l.acquire().await.unwrap();
-        assert!(l.acquire().await.is_err());
-        p.record();
-        assert!(l.acquire().await.is_ok());
+        let limiter = Arc::new(AdaptiveLimiter::new(&cfg).unwrap());
+        let (release, released) = tokio::sync::oneshot::channel::<()>();
+        let blocking = tokio::spawn({
+            let limiter = limiter.clone();
+            async move {
+                limiter
+                    .run(Box::pin(async move {
+                        released.await.ok();
+                        Ok(())
+                    }))
+                    .await
+            }
+        });
+        while limiter.stats().1 == 0 {
+            tokio::task::yield_now().await;
+        }
+        let waiting: Vec<_> = (0..4)
+            .map(|_| {
+                let limiter = limiter.clone();
+                tokio::spawn(async move { limiter.run(Box::pin(async { Ok(()) })).await })
+            })
+            .collect();
+        while limiter.stats().2 < 4 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(limiter.stats(), (1, 1, 4));
+        assert!(waiting.iter().all(|w| !w.is_finished()));
+
+        release.send(()).unwrap();
+        blocking.await.unwrap().unwrap();
+        for w in waiting {
+            w.await.unwrap().unwrap();
+        }
+        assert_eq!(limiter.stats(), (1, 0, 0));
     }
 }

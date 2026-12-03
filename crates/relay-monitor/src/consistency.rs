@@ -99,7 +99,10 @@ pub(crate) struct FillIterator {
 }
 
 impl FillIterator {
-    #[expect(clippy::too_many_arguments, reason = "mirrors the Go iterator constructors")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each argument is an independent iterator setting"
+    )]
     pub(crate) fn new(
         process: Process,
         typ: RelayMonitorType,

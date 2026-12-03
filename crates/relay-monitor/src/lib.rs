@@ -179,35 +179,6 @@ async fn start(config: Config) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn go_duration(d: Duration) -> String {
-    fn decimal(value: u128, unit: u128) -> String {
-        let frac = value % unit;
-        if frac == 0 {
-            return (value / unit).to_string();
-        }
-        let width = unit.ilog10() as usize;
-        let digits = format!("{frac:0width$}");
-        format!("{}.{}", value / unit, digits.trim_end_matches('0'))
-    }
-    let nanos = d.as_nanos();
-    match nanos {
-        0 => "0s".to_string(),
-        n if n < 1_000 => format!("{n}ns"),
-        n if n < 1_000_000 => format!("{}µs", decimal(n, 1_000)),
-        n if n < 1_000_000_000 => format!("{}ms", decimal(n, 1_000_000)),
-        n => {
-            let secs = n / 1_000_000_000;
-            let (hours, minutes) = (secs / 3600, secs % 3600 / 60);
-            let seconds = decimal(n % 60_000_000_000, 1_000_000_000);
-            match (hours, minutes) {
-                (0, 0) => format!("{seconds}s"),
-                (0, m) => format!("{m}m{seconds}s"),
-                (h, m) => format!("{h}h{m}m{seconds}s"),
-            }
-        }
-    }
-}
-
 fn listen_error(addr: &str, e: &std::io::Error) -> String {
     let text = e.to_string();
     let text = text.split(" (os error").next().unwrap_or(&text);
@@ -281,7 +252,7 @@ fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>)
         for relay in &monitor.relays {
             tracing::debug!(
                 proccer = "at_slot_time",
-                slot_time = go_duration(*offset),
+                slot_time = xatu_common::duration::format(*offset),
                 relay = relay.name(),
                 "Scheduling bid trace fetching at slot time"
             );
@@ -327,7 +298,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                         tracing::error!(
                             error = format!("{e:#}"),
                             proccer = "at_slot_time",
-                            slot_time = go_duration(offset),
+                            slot_time = xatu_common::duration::format(offset),
                             slot,
                             relay = relay.name(),
                             "Failed to fetch bid traces"
@@ -379,8 +350,8 @@ async fn handle_registration_events(monitor: Arc<Monitor>, mut rx: mpsc::Receive
     }
 }
 
-/// Effective config after defaults, plus keys the YAML set that Rust ignores,
-/// for the Go-versus-Rust config parity check.
+/// Effective config after defaults, plus keys the YAML set that the config
+/// ignores.
 pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
     let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
     let config = Config::load(path)?;
@@ -400,24 +371,5 @@ mod tests {
             metrics_addr: Some(":1".into()),
         };
         assert_eq!(overrides(&args).metrics_addr.as_deref(), Some(":1"));
-    }
-
-    #[test]
-    fn durations_format_like_go() {
-        let cases = [
-            (Duration::ZERO, "0s"),
-            (Duration::from_nanos(750), "750ns"),
-            (Duration::from_nanos(1_500), "1.5µs"),
-            (Duration::from_millis(500), "500ms"),
-            (Duration::from_millis(1_500), "1.5s"),
-            (Duration::from_secs(12), "12s"),
-            (Duration::from_secs(90), "1m30s"),
-            (Duration::from_secs(3600), "1h0m0s"),
-            (Duration::from_hours(336), "336h0m0s"),
-            (Duration::from_millis(3_723_250), "1h2m3.25s"),
-        ];
-        for (d, want) in cases {
-            assert_eq!(go_duration(d), want);
-        }
     }
 }

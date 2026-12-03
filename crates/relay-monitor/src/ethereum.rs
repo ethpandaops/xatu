@@ -12,7 +12,8 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use sensitive_url::SensitiveUrl;
 use serde::{Deserialize, Serialize};
 
-use crate::{config::EthereumConfig, go_duration, wallclock::Wallclock};
+use crate::{config::EthereumConfig, wallclock::Wallclock};
+use xatu_common::duration;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Validator {
@@ -94,7 +95,7 @@ impl BeaconNode {
                         module = BEACON_MODULE,
                         error = format!("{e:#}"),
                         "failed to bootstrap node.. will retry in {}",
-                        go_duration(sleep_for)
+                        duration::format(sleep_for)
                     );
                     if Instant::now() + sleep_for > deadline {
                         bail!("beacon node failed to start within timeout: context deadline exceeded");

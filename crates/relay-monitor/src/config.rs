@@ -305,7 +305,7 @@ mod tests {
     }
 
     #[test]
-    fn example_config_parses_with_go_defaults() {
+    fn example_config_parses_with_defaults() {
         let raw = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../example_relay_monitor.yaml"
@@ -336,7 +336,7 @@ mod tests {
     }
 
     #[test]
-    fn validation_errors_follow_go() {
+    fn validation_errors() {
         let base = "name: a\nethereum: {network: mainnet, beaconNodeUrl: http://x}\n";
         assert_eq!(
             parse(base).validate().unwrap_err().to_string(),
@@ -357,7 +357,7 @@ mod tests {
     }
 
     #[test]
-    fn payload_delivered_fetching_cannot_be_disabled_like_go() {
+    fn payload_delivered_fetching_cannot_be_disabled() {
         let c = parse("fetchProposerPayloadDelivered: false\n");
         assert!(c.fetch_proposer_payload_delivered());
     }

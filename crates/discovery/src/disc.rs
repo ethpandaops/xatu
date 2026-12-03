@@ -386,7 +386,7 @@ mod tests {
     const ENR: &str = "enr:-Ju4QMLAw-zYfRQe4g0Zm1meVnifDXm8pSF5_YPPJeg1T-CpHtILwIKcSiRp8z-2227SV9Hwh0Y3YbhEmv7IfHoAlVkBg2V0aMvKhMN2z4uEaTCwV4JpZIJ2NIJpcIR_TQABiXNlY3AyNTZrMaEDzhNegyc_-MJ3hR1OgyB24XPbiBv7JAM2xWf3-80ju72DdGNwgnZfg3VkcIJ2Xw";
 
     #[test]
-    fn enr_strings_round_trip_like_go() {
+    fn enr_strings_round_trip() {
         let enr = Enr::from_str(ENR).unwrap();
         assert_eq!(enr.to_base64(), ENR);
         assert!(keep_enr(&enr, NodeId::random()));

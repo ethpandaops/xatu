@@ -58,7 +58,7 @@ pub(crate) static METRICS: LazyLock<Metrics> = LazyLock::new(|| {
     }
 });
 
-// Go creates these with an empty namespace, so the names carry no prefix.
+// Unlike the other discovery metrics, these names carry no namespace prefix.
 pub(crate) struct CrawlerMetrics {
     pub(crate) nodes_processed: Counter,
     pub(crate) pending_dials: Gauge,

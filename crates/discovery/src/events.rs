@@ -66,7 +66,7 @@ impl EventBuilder {
 
     #[expect(
         deprecated,
-        reason = "Go still forwards the deprecated total_difficulty field"
+        reason = "the event still carries the deprecated total_difficulty field"
     )]
     pub(crate) fn execution(&self, status: &ExecutionNodeStatus) -> DecoratedEvent {
         let now = Timestamp::now();

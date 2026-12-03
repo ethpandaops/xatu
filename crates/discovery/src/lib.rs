@@ -196,7 +196,7 @@ async fn start(config: Config) -> Result<()> {
 }
 
 /// Builds the effective config the way `run` does, plus every config key the
-/// Rust implementation ignores, for the Go-versus-Rust config parity check.
+/// config ignores.
 pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
     let mut ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
     let config: Config = xatu_common::config::load(path)?;

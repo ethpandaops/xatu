@@ -70,7 +70,7 @@ func load(t *testing.T, path string) []fixture {
 func captures(t *testing.T) []fixture {
 	t.Helper()
 
-	return append(load(t, "testdata/lighthouse-recorder.json"), load(t, "testdata/lighthouse-traffic-context.json")...)
+	return append(load(t, "testdata/lighthouse-04.json"), load(t, "testdata/lighthouse-traffic-context.json")...)
 }
 
 func anyValue(t *testing.T, v any) *commonv1.AnyValue {
@@ -229,7 +229,7 @@ func TestLighthouseCapturesConvertToRows(t *testing.T) {
 		rows[f.ProcessID+"/"+strconv.FormatUint(f.EventSeq, 10)] = row
 	}
 
-	lh := "334a0add-3d28-409d-9eeb-7b1faeb42999/"
+	lh := "a6cfdc8b-c8fd-4caa-9a02-618d5a6ece0d/"
 
 	ctx := rows[lh+"1"]
 	require.Equal(t, "0x0000000000000000000000000000000000000000000000000000000000000001", ctx["genesis_validators_root"])
@@ -432,13 +432,4 @@ func TestRejectsInvalidRecords(t *testing.T) {
 		_, err := convert(t, r)
 		require.ErrorContains(t, err, "namespace")
 	})
-}
-
-func TestWire04CLAndTrafficContext(t *testing.T) {
-	for _, f := range append(captures(t), load(t, "testdata/lighthouse-04.json")...) {
-		f.Schema = cl.SchemaVersion04
-		event, err := convert(t, record(t, f))
-		require.NoError(t, err)
-		require.NotNil(t, event)
-	}
 }

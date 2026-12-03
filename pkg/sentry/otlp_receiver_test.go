@@ -271,7 +271,7 @@ func newOTLPTestReceiver(t *testing.T, emit otlp.EmitFunc, meta otlp.MetaFunc) (
 	metrics, err := otlp.NewMetrics("test", registry)
 	require.NoError(t, err)
 	receiver, err := otlp.NewReceiver(logrus.New(), &otlp.Config{}, meta, emit, metrics, otlp.Converter{
-		EventName: admissionTestEvent, SchemaVersion: "eth.telemetry/0.3",
+		EventName: admissionTestEvent, SchemaVersion: "eth.telemetry/0.5",
 		Convert: func(_ *otlp.Record, event *xatu.DecoratedEvent) error {
 			event.Event.Name = xatu.Event_OTEL_PQ_CONTEXT
 
@@ -297,7 +297,7 @@ func pqAdmissionRequest(count int) *collectorlogs.ExportLogsServiceRequest {
 		logs = append(logs, &logsv1.LogRecord{
 			EventName: admissionTestEvent, TimeUnixNano: 1_785_000_000_000_000_000,
 			Attributes: []*commonv1.KeyValue{
-				str(otlp.AttributeSchemaVersion, "eth.telemetry/0.3"),
+				str(otlp.AttributeSchemaVersion, "eth.telemetry/0.5"),
 				{Key: otlp.AttributeEventSeq, Value: &commonv1.AnyValue{Value: &commonv1.AnyValue_IntValue{IntValue: int64(i + 1)}}},
 				str(otlp.AttributeContextID, "context"),
 				str(otlp.AttributeMode, "production"),

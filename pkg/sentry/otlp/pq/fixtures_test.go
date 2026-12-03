@@ -3,7 +3,6 @@ package pq_test
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -26,77 +25,6 @@ type fixture struct {
 type member struct {
 	key   string
 	value any
-}
-
-func loadFixtures(t *testing.T) []fixture {
-	t.Helper()
-
-	var fixtures []fixture
-
-	add := func(name string, raw json.RawMessage) {
-		var record map[string]any
-
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.UseNumber()
-		require.NoError(t, decoder.Decode(&record))
-
-		var envelope struct {
-			Data json.RawMessage `json:"data"`
-		}
-
-		require.NoError(t, json.Unmarshal(raw, &envelope))
-
-		data, ok := orderedJSON(t, envelope.Data).([]member)
-		require.True(t, ok, "%s: data is not an object", name)
-
-		fixtures = append(fixtures, fixture{name: name, raw: raw, record: record, data: data})
-	}
-
-	var examples []json.RawMessage
-
-	readJSON(t, "testdata/examples.json", &examples)
-
-	for i, raw := range examples {
-		add(fmt.Sprintf("examples[%d]", i), raw)
-	}
-
-	var shapes struct {
-		Valid []struct {
-			Name   string          `json:"name"`
-			Record json.RawMessage `json:"record"`
-		} `json:"valid"`
-	}
-
-	readJSON(t, "testdata/conformance-shapes.json", &shapes)
-
-	for _, v := range shapes.Valid {
-		add("shapes/"+v.Name, v.Record)
-	}
-
-	var metadata struct {
-		Valid []struct {
-			Name   string          `json:"name"`
-			Record json.RawMessage `json:"record"`
-		} `json:"valid"`
-		ValidSequences []struct {
-			Name    string            `json:"name"`
-			Records []json.RawMessage `json:"records"`
-		} `json:"valid_sequences"` //nolint:tagliatelle // field name of the external fixture
-	}
-
-	readJSON(t, "testdata/conformance-metadata.json", &metadata)
-
-	for _, v := range metadata.Valid {
-		add("metadata/"+v.Name, v.Record)
-	}
-
-	for _, s := range metadata.ValidSequences {
-		for i, raw := range s.Records {
-			add(fmt.Sprintf("metadata/%s[%d]", s.Name, i), raw)
-		}
-	}
-
-	return fixtures
 }
 
 func readJSON(t *testing.T, path string, v any) {

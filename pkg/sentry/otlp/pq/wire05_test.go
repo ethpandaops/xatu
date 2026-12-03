@@ -91,9 +91,9 @@ func wire05Fixtures(t *testing.T) []fixture {
 	return fixturesFromRaw(t, raw)
 }
 
-func TestWire05RoundTripAlongside03And04(t *testing.T) {
+func TestWire05RoundTripAlongside04(t *testing.T) {
 	h := startReceiver(t)
-	fixtures := append(append(loadFixtures(t), wire04Fixtures(t)...), wire05Fixtures(t)...)
+	fixtures := append(wire04Fixtures(t), wire05Fixtures(t)...)
 
 	req, ordered := exportRequest(t, fixtures)
 
@@ -116,7 +116,6 @@ func TestWire05RoundTripAlongside03And04(t *testing.T) {
 
 	require.Positive(t, versions[pq.SchemaVersion05])
 	require.Positive(t, versions[pq.SchemaVersion04])
-	require.Positive(t, versions[pq.SchemaVersion])
 }
 
 func TestWire05InvalidFixturesAreRejected(t *testing.T) {

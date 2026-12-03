@@ -212,24 +212,14 @@ func dutyScheduled(o *otlp.Object, r *otlp.Record) *pq.DutyScheduled {
 		Slot:     o.UInt("slot", true, 0),
 		Known:    timeOf(o, "known", true),
 	}
-	if r.Envelope.GetSchemaVersion() != SchemaVersion {
-		e.ScheduledPublishUnixNs = o.UnixNano("scheduled_publish_unix_ns", true)
-		committee := e.GetKind() == "committee"
-		e.CollectionUnixNs = o.UnixNano("collection_unix_ns", committee)
-		e.CommitteeIndex = o.UInt("committee_index", committee, 0)
-		e.CommitteeMembers = o.UInt("committee_members", committee, 1)
-		e.CommitteesPerSlot = o.UInt("committees_per_slot", committee, 1)
-		e.AggregatorPosition = o.UInt("aggregator_position", false, 0)
-	} else {
-		e.CollectionUnixNs = o.UnixNano("collection_unix_ns", false)
-		e.BroadcastUnixNs = o.UnixNano("broadcast_unix_ns", false)
-		e.ProposalUnixNs = o.UnixNano("proposal_unix_ns", false)
-		e.CommitteeIndex = o.UInt("committee_index", false, 0)
-		e.CommitteeMembers = o.UInt("committee_members", false, 1)
-		e.CommitteesPerSlot = o.UInt("committees_per_slot", false, 1)
-		e.AggregatorPosition = o.UInt("aggregator_position", false, 0)
-	}
-	// Done rejects old schedule attributes in 0.4 and new attributes in 0.3.
+	committee := e.GetKind() == "committee"
+	e.ScheduledPublishUnixNs = o.UnixNano("scheduled_publish_unix_ns", true)
+	e.CollectionUnixNs = o.UnixNano("collection_unix_ns", committee)
+	e.CommitteeIndex = o.UInt("committee_index", committee, 0)
+	e.CommitteeMembers = o.UInt("committee_members", committee, 1)
+	e.CommitteesPerSlot = o.UInt("committees_per_slot", committee, 1)
+	e.AggregatorPosition = o.UInt("aggregator_position", false, 0)
+
 	return e
 }
 
@@ -253,36 +243,31 @@ func dutyCompleted(o *otlp.Object, r *otlp.Record) *pq.DutyCompleted {
 		AttestationRecords: o.UInt("attestation_records", false, 0),
 	}
 
-	if r.Envelope.GetSchemaVersion() != SchemaVersion {
-		if e.GetOutcome() == "missed_deadline" {
-			e.DeadlineUnixNs = o.UnixNano("deadline_unix_ns", true)
-			if e.GetReason() != "deadline" {
-				o.Decoder().Fail(o.Path("reason"), "missed_deadline requires deadline")
-			}
-
-			if o.Has("published_at") || o.Has("publication") {
-				o.Decoder().Fail(o.Path("outcome"), "abandoned duty cannot have a publication")
-			}
+	if e.GetOutcome() == "missed_deadline" {
+		e.DeadlineUnixNs = o.UnixNano("deadline_unix_ns", true)
+		if e.GetReason() != "deadline" {
+			o.Decoder().Fail(o.Path("reason"), "missed_deadline requires deadline")
 		}
 
-		if e.GetKind() == "committee" && !o.Has("collection_closed") {
-			o.Decoder().Fail(o.Path("collection_closed"), "required for committee duty")
+		if o.Has("published_at") || o.Has("publication") {
+			o.Decoder().Fail(o.Path("outcome"), "abandoned duty cannot have a publication")
 		}
+	}
 
-		if e.GetKind() == "proposal" {
-			for _, key := range []string{"selection_time", "selected_operations", "reused_messages"} {
-				if !o.Has(key) {
-					o.Decoder().Fail(o.Path(key), "required for proposal duty")
-				}
+	if e.GetKind() == "committee" && !o.Has("collection_closed") {
+		o.Decoder().Fail(o.Path("collection_closed"), "required for committee duty")
+	}
+
+	if e.GetKind() == "proposal" {
+		for _, key := range []string{"selection_time", "selected_operations", "reused_messages"} {
+			if !o.Has(key) {
+				o.Decoder().Fail(o.Path(key), "required for proposal duty")
 			}
 		}
+	}
 
-		if e.GetOutcome() == "published" && e.GetPublishedAt().GetTime() == nil {
-			o.Decoder().Fail(o.Path("published_at"), "published duty requires an observed publication time")
-		}
-		// Unconsumed late and inapplicable deadline fields are rejected by Done.
-	} else {
-		e.Late = o.Bool("late")
+	if e.GetOutcome() == "published" && e.GetPublishedAt().GetTime() == nil {
+		o.Decoder().Fail(o.Path("published_at"), "published duty requires an observed publication time")
 	}
 
 	if refs, present := refList(o, "selected_operations", false); present {

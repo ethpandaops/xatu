@@ -369,8 +369,6 @@ var dataFromRow = map[string]func(t *testing.T, r row, d object){
 		d.num("slot", r, "slot")
 		d.set("known", timeAt(r, "known"))
 		d.decimal("collection_unix_ns", r, "collection_date_time")
-		d.decimal("broadcast_unix_ns", r, "broadcast_date_time")
-		d.decimal("proposal_unix_ns", r, "proposal_date_time")
 		d.decimal("scheduled_publish_unix_ns", r, "scheduled_publish_date_time")
 
 		for _, key := range append(committeeKeys, "aggregator_position") {
@@ -548,10 +546,6 @@ func dutyCompletedFromRow(t *testing.T, r row, d object) {
 	d.set("terminal", timeAt(r, "terminal"))
 	d.str(outcomeKey, r, outcomeKey)
 	d.str(reasonKey, r, reasonKey)
-
-	if r["late"] != nil {
-		d["late"] = r["late"]
-	}
 
 	d.decimal("deadline_unix_ns", r, "deadline_date_time")
 

@@ -268,23 +268,6 @@ func (o *Object) UnixNano(key string, required bool) *wrapperspb.UInt64Value {
 	return n
 }
 
-// Bool decodes the required field key as a boolean.
-func (o *Object) Bool(key string) bool {
-	v := o.Value(key, true)
-	if v == nil {
-		return false
-	}
-
-	b, ok := v.GetValue().(*commonv1.AnyValue_BoolValue)
-	if !ok {
-		o.d.Fail(o.Path(key), "want a boolean, got %s", kind(v))
-
-		return false
-	}
-
-	return b.BoolValue
-}
-
 // Object decodes the field key as a map, or nil when an optional field is
 // absent.
 func (o *Object) Object(key string, required bool) *Object {

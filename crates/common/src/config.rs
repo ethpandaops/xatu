@@ -129,7 +129,7 @@ fn split_int(int: &str) -> (bool, u32, String) {
 /// unquoted address such as `DEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa`
 /// in a consensus `config.yaml` would otherwise fail the whole document.
 /// Only `key: value` lines are rewritten.
-pub fn parse_go_yaml(data: &[u8]) -> Result<serde_yaml::Value> {
+pub fn parse_yaml_wide_ints(data: &[u8]) -> Result<serde_yaml::Value> {
     let text = String::from_utf8_lossy(data);
     let text = PLAIN_INT_VALUE.replace_all(&text, |c: &regex::Captures<'_>| {
         let (key, int, rest) = (&c[1], &c[2], &c[3]);
@@ -193,7 +193,7 @@ mod tests {
 
     #[test]
     fn keeps_integers_wider_than_64_bits() {
-        let v = parse_go_yaml(
+        let v = parse_yaml_wide_ints(
             b"DEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa # deposit\n\
               TERMINAL_TOTAL_DIFFICULTY: 58750000000000000000000\n\
               DEPOSIT_CHAIN_ID: 7032118028\n\

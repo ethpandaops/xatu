@@ -130,7 +130,7 @@ pub(crate) fn parse(
     let genesis_chain_id = genesis.config.chain_id;
     let genesis_hash = ChainSpec::from_genesis(genesis).genesis_hash();
     let config: Mapping =
-        match xatu_common::config::parse_go_yaml(config).context("failed to parse config.yaml")? {
+        match xatu_common::config::parse_yaml_wide_ints(config).context("failed to parse config.yaml")? {
             Value::Mapping(m) => m,
             _ => Mapping::new(),
         };

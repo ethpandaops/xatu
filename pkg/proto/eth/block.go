@@ -1,6 +1,7 @@
 package eth
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 
@@ -49,13 +50,34 @@ func NewEventBlockV2FromVersionedProposal(proposal *api.VersionedProposal) (*v2.
 		data = NewEventBlockFromElectra(proposal.Electra.Block, nil)
 	case spec.DataVersionFulu:
 		data = NewEventBlockFromFulu(proposal.Fulu.Block, nil)
-	case spec.DataVersionGloas:
-		data = NewEventBlockFromGloas(proposal.Gloas, nil)
 	default:
 		return nil, fmt.Errorf("unsupported block version: %v", proposal.Version)
 	}
 
 	return data, nil
+}
+
+// NewEventBlockV2FromEPBSProposal converts an ePBS (Gloas onwards) proposal.
+func NewEventBlockV2FromEPBSProposal(proposal *api.VersionedEPBSProposal) (*v2.EventBlockV2, error) {
+	if proposal.Version != spec.DataVersionGloas {
+		return nil, fmt.Errorf("unsupported block version: %v", proposal.Version)
+	}
+
+	var block *gloas.BeaconBlock
+
+	if proposal.ExecutionPayloadIncluded {
+		if proposal.GloasContents != nil {
+			block = proposal.GloasContents.Block
+		}
+	} else {
+		block = proposal.Gloas
+	}
+
+	if block == nil {
+		return nil, errors.New("no gloas block in proposal")
+	}
+
+	return NewEventBlockFromGloas(block, nil), nil
 }
 
 func NewEventBlockV2FromVersionSignedBeaconBlock(block *spec.VersionedSignedBeaconBlock) (*v2.EventBlockV2, error) {

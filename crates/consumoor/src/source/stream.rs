@@ -83,8 +83,8 @@ impl TopicStream {
         let (mut c, context) = base_client_config(&cfg)?;
         let session_timeout_ms = u128::try_from(cfg.session_timeout_ms).unwrap_or(0);
         c.set("group.id", &group)
-            // franz-go, which Go consumoor uses, only offers cooperative-sticky; a member offering librdkafka's
-            // default range,roundrobin cannot join a group that still has Go members.
+            // Existing consumer groups use cooperative-sticky only; a member offering librdkafka's default
+            // range,roundrobin cannot join them.
             .set("partition.assignment.strategy", "cooperative-sticky")
             .set("enable.auto.commit", "true")
             .set("enable.auto.offset.store", "false")

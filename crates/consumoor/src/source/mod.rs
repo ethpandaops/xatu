@@ -20,8 +20,7 @@ const METADATA_TIMEOUT: Duration = Duration::from_secs(10);
 const OAUTH_TOKEN_LIFETIME: Duration = Duration::from_hours(365 * 24);
 
 /// Client context for every Kafka client consumoor creates. With SASL
-/// `OAUTHBEARER` it hands librdkafka the configured static token, as franz-go
-/// does with `oauth.Auth{Token: ...}`.
+/// `OAUTHBEARER` it hands librdkafka the configured static token.
 #[derive(Default)]
 pub struct KafkaContext {
     oauth_token: Option<String>,

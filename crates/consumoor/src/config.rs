@@ -444,7 +444,7 @@ mod tests {
     }
 
     #[test]
-    fn negative_durations_fail_validation_with_go_messages() {
+    fn negative_durations_fail_validation() {
         for (kafka, clickhouse, want) in [
             (
                 "topicRefreshInterval: -1s",

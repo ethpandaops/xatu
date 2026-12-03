@@ -619,6 +619,15 @@ pub(crate) struct FastConfirmation {
     pub(crate) current_slot: Option<u64>,
 }
 
+impl FastConfirmation {
+    pub(crate) fn dedup_key(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::hash::DefaultHasher::new();
+        (self.slot, self.block).hash(&mut h);
+        h.finish()
+    }
+}
+
 pub(crate) fn fast_confirmation(w: &Wallclock, now: SystemTime, f: &FastConfirmation) -> Converted {
     let (wallclock_slot, wallclock_epoch) = wallclock_now(w);
     Converted {
@@ -837,6 +846,25 @@ mod tests {
             panic!()
         };
         assert_eq!(p.signature, "0xaba...babab");
+    }
+
+    #[test]
+    fn a_reconfirmed_block_has_one_dedup_key() {
+        let block = "0x1111111111111111111111111111111111111111111111111111111111111111";
+        let at = |current: u64| {
+            serde_json::from_str::<FastConfirmation>(&format!(
+                r#"{{"block":"{block}","slot":"70","current_slot":"{current}"}}"#
+            ))
+            .unwrap()
+            .dedup_key()
+        };
+        let other_slot = serde_json::from_str::<FastConfirmation>(&format!(
+            r#"{{"block":"{block}","slot":"71","current_slot":"72"}}"#
+        ))
+        .unwrap()
+        .dedup_key();
+        assert_eq!(at(71), at(73));
+        assert_ne!(at(71), other_slot);
     }
 
     #[test]

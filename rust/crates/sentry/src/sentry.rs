@@ -546,7 +546,7 @@ impl Sentry {
             }
             "fast_confirmation" => {
                 let f: events::FastConfirmation = serde_json::from_str(data)?;
-                if c.fast_confirmation.seen_bytes(data.as_bytes()) {
+                if c.fast_confirmation.seen(f.dedup_key()) {
                     return Ok(());
                 }
                 events::fast_confirmation(&w, now, &f)

@@ -1,0 +1,313 @@
+use std::{collections::HashMap, sync::Arc};
+
+use anyhow::{Context, Result, anyhow, bail};
+use eth2::{
+    mixin::{RequestAccept, ResponseOptional},
+    types::{Accept, BlockId},
+};
+use reqwest::header::CONTENT_TYPE;
+use ssz::Encode;
+use tree_hash::TreeHash;
+use types::Slot;
+use xatu_proto::xatu::{
+    DecoratedEvent,
+    client_meta::{self as cm, AdditionalData as AD},
+    decorated_event::Data as D,
+    eth::v1,
+    event::Name,
+};
+
+use super::Deriver;
+use crate::{
+    beacon::{Block, E, err, gloas_bid, is_status},
+    convert::{root, ssz_hex},
+    util::{count_consecutive_empty_bytes, hex0x, kzg_to_versioned_hash, u64v},
+};
+
+pub(super) struct GloasBlob {
+    pub(super) blob: Vec<u8>,
+    pub(super) commitment: types::KzgCommitment,
+}
+
+// A block can commit to the same blob more than once, and some beacon nodes (Teku) return such a blob
+// once, so when the counts differ each returned blob's commitment is computed and matched.
+fn blobs_by_commitment(commitments: &[types::KzgCommitment], blobs: Vec<Vec<u8>>) -> Result<Vec<GloasBlob>> {
+    if blobs.len() == commitments.len() {
+        return Ok(blobs
+            .into_iter()
+            .zip(commitments)
+            .map(|(blob, commitment)| GloasBlob {
+                blob,
+                commitment: *commitment,
+            })
+            .collect());
+    }
+    let returned = blobs.len();
+    let mut by_commitment = HashMap::with_capacity(returned);
+    for blob in blobs {
+        let bytes: &[u8; kzg::BYTES_PER_BLOB] = blob
+            .as_slice()
+            .try_into()
+            .map_err(|_| anyhow!("beacon node returned a blob of {} bytes", blob.len()))?;
+        let commitment = kzg_settings()?
+            .blob_to_kzg_commitment(bytes)
+            .map_err(|e| anyhow!("failed to compute blob kzg commitment: {e:?}"))?;
+        by_commitment.insert(commitment, blob);
+    }
+    commitments
+        .iter()
+        .enumerate()
+        .map(|(i, commitment)| {
+            let blob = by_commitment.get(commitment).ok_or_else(|| {
+                anyhow!(
+                    "beacon node returned {returned} blobs for {} commitments, none for commitment {i}",
+                    commitments.len()
+                )
+            })?;
+            Ok(GloasBlob {
+                blob: blob.clone(),
+                commitment: *commitment,
+            })
+        })
+        .collect()
+}
+
+fn kzg_settings() -> Result<&'static kzg::Kzg> {
+    static KZG: std::sync::LazyLock<std::result::Result<kzg::Kzg, String>> = std::sync::LazyLock::new(|| {
+        kzg::Kzg::new_from_trusted_setup_no_precomp(kzg::trusted_setup::TRUSTED_SETUP_BYTES)
+            .map_err(|e| format!("{e:?}"))
+    });
+    KZG.as_ref()
+        .map_err(|e| anyhow!("failed to load the kzg trusted setup: {e}"))
+}
+impl Deriver {
+    pub(super) async fn fetch_blob_sidecars(
+        &self,
+        slot: u64,
+    ) -> std::result::Result<Option<types::BlobSidecarList<E>>, eth2::Error> {
+        let spec = match self.ctx.beacon.meta() {
+            Ok(m) => Arc::clone(&m.spec),
+            Err(_) => Arc::new(types::ChainSpec::mainnet()),
+        };
+        let client = &self.ctx.beacon.client;
+        let block = BlockId::Slot(Slot::new(slot));
+        let ssz = client
+            .get_response(client.get_blob_sidecars_path(block)?, |b| b.accept(Accept::Ssz))
+            .await
+            .optional()?;
+        let Some(response) = ssz else {
+            return Ok(None);
+        };
+        if response
+            .headers()
+            .get(CONTENT_TYPE)
+            .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"))
+        {
+            let max = spec.max_blobs_per_block_within_fork(spec.fork_name_at_slot::<E>(Slot::new(slot)));
+            let bytes = response.bytes().await?;
+            return types::BlobSidecarList::<E>::from_ssz_bytes(&bytes, max as usize)
+                .map(Some)
+                .map_err(eth2::Error::InvalidSsz);
+        }
+        client
+            .get_blob_sidecars::<E>(block, None, &spec)
+            .await
+            .map(|r| r.map(eth2::BeaconResponse::into_data))
+    }
+
+    // Beacon nodes do not serve blob sidecars from Gloas, so blobs are rebuilt from the blobs endpoint and
+    // the bid's commitments.
+    pub(super) async fn gloas_blobs(
+        &self,
+        block: &Block,
+        slot: u64,
+    ) -> Result<std::result::Result<Vec<GloasBlob>, eth2::Error>> {
+        let bid = gloas_bid(&block.block).context("failed to read execution payload bid")?;
+        let commitments = &bid.blob_kzg_commitments;
+        if commitments.is_empty() {
+            return Ok(Ok(Vec::new()));
+        }
+        let envelope = self
+            .ctx
+            .beacon
+            .execution_payload_envelope(&slot.to_string())
+            .await
+            .context("failed to get execution payload envelope")?;
+        if envelope.is_none() {
+            return Ok(Ok(Vec::new()));
+        }
+        let blobs = match self.ctx.beacon.blobs(&slot.to_string()).await {
+            Ok(b) => b,
+            Err(e) => return Ok(Err(e)),
+        };
+        blobs_by_commitment(commitments, blobs).map(Ok)
+    }
+
+    async fn gloas_blob_sidecars(&self, block: &Block, slot: u64) -> Result<Vec<DecoratedEvent>> {
+        let blobs = match self.gloas_blobs(block, slot).await {
+            Ok(Ok(b)) => b,
+            Ok(Err(e)) if is_status(&e, &[404]) => return Ok(Vec::new()),
+            Ok(Err(e)) if is_status(&e, &[503]) => bail!("beacon node is syncing"),
+            Ok(Err(e)) => {
+                return Err(err(e))
+                    .with_context(|| format!("failed to get beacon blob sidecars for slot {slot}"));
+            }
+            Err(e) => {
+                return Err(e).with_context(|| format!("failed to get beacon blob sidecars for slot {slot}"));
+            }
+        };
+        let ctx = &*self.ctx;
+        let message = block.block.message();
+        Ok(blobs
+            .iter()
+            .enumerate()
+            .map(|(index, b)| {
+                ctx.event(
+                    Name::BeaconApiEthV1BeaconBlobSidecar,
+                    D::EthV1BeaconBlockBlobSidecar(v1::BlobSidecar {
+                        slot: u64v(slot),
+                        blob: hex0x(&b.blob),
+                        index: u64v(index as u64),
+                        block_root: root(&block.root),
+                        block_parent_root: root(&message.parent_root()),
+                        proposer_index: u64v(message.proposer_index()),
+                        kzg_commitment: ssz_hex(&b.commitment),
+                        kzg_proof: hex0x(&[0u8; 48]),
+                    }),
+                    AD::EthV1BeaconBlobSidecar(cm::AdditionalEthV1BeaconBlobSidecarData {
+                        epoch: ctx.epoch_v2(slot / ctx.slots_per_epoch()),
+                        slot: ctx.slot_v2(slot),
+                        data_size: u64v(b.blob.len() as u64),
+                        versioned_hash: hex0x(&kzg_to_versioned_hash(&b.commitment.as_ssz_bytes())),
+                        data_empty_size: u64v(count_consecutive_empty_bytes(&b.blob, 4) as u64),
+                    }),
+                )
+            })
+            .collect())
+    }
+
+    pub(super) async fn blob_sidecars(&self, block: &Block, slot: u64) -> Result<Vec<DecoratedEvent>> {
+        if block.block.fork_name_unchecked().gloas_enabled() {
+            return self.gloas_blob_sidecars(block, slot).await;
+        }
+        let sidecars = match self.fetch_blob_sidecars(slot).await {
+            Ok(Some(s)) => s,
+            Ok(None) => return self.no_blob_sidecars(block, slot, anyhow!("blob sidecars not found")),
+            Err(e) if is_status(&e, &[404]) => return self.no_blob_sidecars(block, slot, err(e)),
+            Err(e) if is_status(&e, &[503]) => bail!("beacon node is syncing"),
+            Err(e) => {
+                return Err(err(e))
+                    .with_context(|| format!("failed to get beacon blob sidecars for slot {slot}"));
+            }
+        };
+        let ctx = &*self.ctx;
+        let spe = ctx.slots_per_epoch();
+        Ok(sidecars
+            .iter()
+            .map(|s| {
+                let header = &s.signed_block_header.message;
+                let slot = header.slot.as_u64();
+                let blob = &s.blob[..];
+                ctx.event(
+                    Name::BeaconApiEthV1BeaconBlobSidecar,
+                    D::EthV1BeaconBlockBlobSidecar(v1::BlobSidecar {
+                        slot: u64v(slot),
+                        blob: hex0x(blob),
+                        index: u64v(s.index),
+                        block_root: root(&header.tree_hash_root()),
+                        block_parent_root: root(&header.parent_root),
+                        proposer_index: u64v(header.proposer_index),
+                        kzg_commitment: ssz_hex(&s.kzg_commitment),
+                        kzg_proof: ssz_hex(&s.kzg_proof),
+                    }),
+                    AD::EthV1BeaconBlobSidecar(cm::AdditionalEthV1BeaconBlobSidecarData {
+                        epoch: ctx.epoch_v2(slot / spe),
+                        slot: ctx.slot_v2(slot),
+                        data_size: u64v(blob.len() as u64),
+                        versioned_hash: hex0x(&kzg_to_versioned_hash(&s.kzg_commitment.as_ssz_bytes())),
+                        data_empty_size: u64v(count_consecutive_empty_bytes(blob, 4) as u64),
+                    }),
+                )
+            })
+            .collect())
+    }
+
+    pub(super) fn blobs_retained(&self, block: &Block, slot: u64) -> Result<bool> {
+        let meta = self.ctx.beacon.meta()?;
+        let key = if block.block.fork_name_unchecked().fulu_enabled() {
+            "MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS"
+        } else {
+            "MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS"
+        };
+        let window = meta.spec_u64(key).ok_or_else(|| anyhow!("spec has no {key}"))?;
+        let epoch = slot / meta.slots_per_epoch;
+        Ok(epoch + window >= self.ctx.beacon.current_epoch())
+    }
+
+    fn no_blob_sidecars(
+        &self,
+        block: &Block,
+        slot: u64,
+        cause: anyhow::Error,
+    ) -> Result<Vec<DecoratedEvent>> {
+        let commitments = match block.block.message().body().blob_kzg_commitments() {
+            Ok(c) => c.len(),
+            Err(_) => 0,
+        };
+        if commitments == 0 || !self.blobs_retained(block, slot)? {
+            return Ok(Vec::new());
+        }
+        Err(cause).with_context(|| {
+            format!(
+                "failed to get beacon blob sidecars for slot {slot}: block has {commitments} blob commitments"
+            )
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn blob(seed: u8) -> (Vec<u8>, types::KzgCommitment) {
+        let mut blob = vec![0u8; kzg::BYTES_PER_BLOB];
+        for (i, element) in blob.chunks_mut(32).enumerate() {
+            element[31] = seed.wrapping_add(i as u8);
+        }
+        let bytes: &[u8; kzg::BYTES_PER_BLOB] = blob.as_slice().try_into().unwrap();
+        let commitment = kzg_settings().unwrap().blob_to_kzg_commitment(bytes).unwrap();
+        (blob, commitment)
+    }
+
+    fn matched(commitments: &[types::KzgCommitment], blobs: &[&Vec<u8>]) -> Result<Vec<Vec<u8>>> {
+        let blobs = blobs.iter().map(|b| (*b).clone()).collect();
+        let matched = blobs_by_commitment(commitments, blobs)?;
+        for (m, c) in matched.iter().zip(commitments) {
+            assert_eq!(m.commitment, *c);
+        }
+        Ok(matched.into_iter().map(|m| m.blob).collect())
+    }
+
+    #[test]
+    fn blobs_match_commitments_when_a_block_commits_to_a_blob_twice() {
+        let (a, commit_a) = blob(1);
+        let (b, commit_b) = blob(2);
+        let (c, commit_c) = blob(3);
+
+        assert_eq!(
+            matched(&[commit_a, commit_b], &[&a, &b]).unwrap(),
+            vec![a.clone(), b.clone()]
+        );
+        assert_eq!(
+            matched(&[commit_a, commit_b, commit_a, commit_c], &[&c, &a, &b]).unwrap(),
+            vec![a.clone(), b.clone(), a.clone(), c]
+        );
+        assert_eq!(
+            matched(&[commit_a, commit_b, commit_a], &[&a])
+                .unwrap_err()
+                .to_string(),
+            "beacon node returned 1 blobs for 3 commitments, none for commitment 1"
+        );
+        assert!(matched(&[commit_a], &[]).is_err());
+    }
+}

@@ -303,7 +303,7 @@ fn serve_metrics(addr: &str) {
     tokio::spawn(async move {
         let listener = match tokio::net::TcpListener::bind(&listen).await {
             Ok(l) => l,
-            Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", go_error_text(&e))),
+            Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", os_error_text(&e))),
         };
         if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
             xatu_common::logging::fatal(&e.to_string());
@@ -311,7 +311,7 @@ fn serve_metrics(addr: &str) {
     });
 }
 
-fn go_error_text(e: &std::io::Error) -> String {
+fn os_error_text(e: &std::io::Error) -> String {
     let text = e.to_string();
     let text = text.split(" (os error").next().unwrap_or(&text);
     let mut chars = text.chars();
@@ -674,8 +674,8 @@ fn build_derivers(
         .collect()
 }
 
-/// Effective config after defaults, plus keys the YAML set that Rust ignores,
-/// for the Go-versus-Rust config parity check.
+/// Effective config after defaults, plus keys the YAML set that the config
+/// ignores.
 pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
     let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
     let config: Config = xatu_common::config::load(path)?;

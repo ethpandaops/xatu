@@ -867,7 +867,7 @@ struct Batch {
     cols: HashMap<&'static str, Col>,
 }
 
-// Like parquet-go reading into the Go row structs, a null or absent column reads as the zero value.
+// A null or absent column reads as the zero value.
 pub(crate) struct Rows {
     batches: Vec<Batch>,
 }
@@ -1019,7 +1019,7 @@ mod tests {
     }
 
     #[test]
-    fn blocks_map_like_the_go_deriver() {
+    fn blocks_map_to_events() {
         let dir = temp_dir();
         let file = write(
             &dir,

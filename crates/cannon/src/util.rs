@@ -129,39 +129,12 @@ pub(crate) fn client_from_version(version: &str) -> String {
     "unknown".to_string()
 }
 
-pub(crate) fn go_duration(d: Duration) -> String {
-    fn decimal(value: u128, unit: u128) -> String {
-        let frac = value % unit;
-        if frac == 0 {
-            return (value / unit).to_string();
-        }
-        let width = unit.ilog10() as usize;
-        let digits = format!("{frac:0width$}");
-        format!("{}.{}", value / unit, digits.trim_end_matches('0'))
-    }
-    match d.as_nanos() {
-        0 => "0s".to_string(),
-        n if n < 1_000 => format!("{n}ns"),
-        n if n < 1_000_000 => format!("{}µs", decimal(n, 1_000)),
-        n if n < 1_000_000_000 => format!("{}ms", decimal(n, 1_000_000)),
-        n => {
-            let secs = n / 1_000_000_000;
-            let seconds = decimal(n % 60_000_000_000, 1_000_000_000);
-            match (secs / 3600, secs % 3600 / 60) {
-                (0, 0) => format!("{seconds}s"),
-                (0, m) => format!("{m}m{seconds}s"),
-                (h, m) => format!("{h}h{m}m{seconds}s"),
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn go_formatting_helpers() {
+    fn hex_and_client_name_helpers() {
         assert_eq!(hex0x(&[]), "0x");
         assert_eq!(hex0x(&[0xab, 0x01]), "0xab01");
         assert_eq!(count_consecutive_empty_bytes(&[1, 0, 0, 0, 0, 0, 1, 0, 0], 4), 5);

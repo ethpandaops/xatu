@@ -715,7 +715,7 @@ impl Archive {
             proven = slots.len(),
             mode,
             bytes = size,
-            duration = %crate::util::go_duration(start.elapsed()),
+            duration = %xatu_common::duration::format(start.elapsed()),
             "Loaded blocks from era archive"
         );
         Ok(slots)

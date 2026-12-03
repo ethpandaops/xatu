@@ -10331,6 +10331,7 @@ dependencies = [
  "clickhouse",
  "clickhouse-c-rs",
  "clickhouse-types",
+ "futures",
  "hyper-rustls",
  "hyper-util",
  "pbjson-types",

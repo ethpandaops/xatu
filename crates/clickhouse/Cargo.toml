@@ -18,6 +18,7 @@ base64.workspace = true
 clickhouse.workspace = true
 clickhouse-types.workspace = true
 clickhouse-c-rs.workspace = true
+futures.workspace = true
 hyper-rustls.workspace = true
 hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
 pbjson-types.workspace = true

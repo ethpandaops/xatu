@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures::FutureExt;
+
 use clickhouse_c::{
     Allocator, AsyncClient, BlockBuilder, BoxedAsyncClient, ClientOpts, ColumnBuilder, Compression,
     ErrorKind, Event, PreparedBlock, QueryOpts, QuerySetting, TypeAst,
@@ -130,6 +132,12 @@ impl Conn {
                 _ => {}
             }
         }
+    }
+
+    /// Whether the connection can run another query: the server has neither
+    /// sent anything since the last query ended nor closed the connection.
+    pub(crate) fn is_idle(&mut self) -> bool {
+        self.client.recv_event().now_or_never().is_none()
     }
 
     /// Runs `sql`, an `INSERT` of `columns` without inline data, sending `block`

@@ -149,7 +149,7 @@ impl Client {
         let start = Instant::now();
         let mut cancelled = CancelGuard(&pool.canceled_acquire_count, true);
         let permit = pool.permits.acquire().await.map_err(|_| WriteError::Cancelled)?;
-        let (conn, created) = if let Some(idle) = pool.take_idle() {
+        let (conn, created) = if let Some(idle) = pool.take_reusable() {
             (idle.conn, idle.created)
         } else {
             let constructing = Constructing::new(&pool.constructing);
@@ -464,6 +464,19 @@ impl Pool {
         let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
         self.expire(&mut idle);
         idle.pop()
+    }
+
+    fn take_reusable(&self) -> Option<Idle> {
+        while let Some(mut idle) = self.take_idle() {
+            if let Conn::Native(c) = &mut idle.conn
+                && !c.is_idle()
+            {
+                self.open.fetch_sub(1, Ordering::Relaxed);
+                continue;
+            }
+            return Some(idle);
+        }
+        None
     }
 
     fn clear_idle(&self) {

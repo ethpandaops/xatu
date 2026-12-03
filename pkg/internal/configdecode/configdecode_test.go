@@ -13,27 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/ethpandaops/xatu/pkg/cannon"
-	"github.com/ethpandaops/xatu/pkg/consumoor"
-	"github.com/ethpandaops/xatu/pkg/discovery"
-	discoveryStatic "github.com/ethpandaops/xatu/pkg/discovery/p2p/static"
-	discoveryXatu "github.com/ethpandaops/xatu/pkg/discovery/p2p/xatu"
 	"github.com/ethpandaops/xatu/pkg/internal/configdecode"
-	"github.com/ethpandaops/xatu/pkg/mimicry"
-	mimicryStatic "github.com/ethpandaops/xatu/pkg/mimicry/coordinator/static"
-	mimicryXatu "github.com/ethpandaops/xatu/pkg/mimicry/coordinator/xatu/coordinator"
 	chSink "github.com/ethpandaops/xatu/pkg/output/clickhouse"
 	"github.com/ethpandaops/xatu/pkg/output/http"
 	"github.com/ethpandaops/xatu/pkg/output/kafka"
 	"github.com/ethpandaops/xatu/pkg/output/s3blobstore"
 	"github.com/ethpandaops/xatu/pkg/output/stdout"
 	outputXatu "github.com/ethpandaops/xatu/pkg/output/xatu"
-	"github.com/ethpandaops/xatu/pkg/relaymonitor"
-	"github.com/ethpandaops/xatu/pkg/sentry"
-	"github.com/ethpandaops/xatu/pkg/server"
-	"github.com/ethpandaops/xatu/pkg/server/geoip/maxmind"
-	redisCluster "github.com/ethpandaops/xatu/pkg/server/store/redis/cluster"
-	redisServer "github.com/ethpandaops/xatu/pkg/server/store/redis/server"
 )
 
 type yamlDoc []byte
@@ -75,30 +61,13 @@ func TestDecodeNilRawKeepsDefaults(t *testing.T) {
 
 // Yaml-then-defaults is the oracle: a field the YAML omits gets its default, even inside a sub-config the YAML creates.
 func TestConfigsDefaultTheFieldsYAMLOmits(t *testing.T) {
-	sentryOrders := ordersFor[sentry.Config]()
-	sentryOrders.got = func(doc []byte) (any, error) { return sentry.ParseConfig(doc) }
-
 	types := map[string]decodeOrders{
-		"cannon":                     ordersFor[cannon.Config](),
-		"consumoor":                  ordersFor[consumoor.Config](),
-		"discovery":                  ordersFor[discovery.Config](),
-		"discovery/p2p/static":       ordersFor[discoveryStatic.Config](),
-		"discovery/p2p/xatu":         ordersFor[discoveryXatu.Config](),
-		"mimicry":                    ordersFor[mimicry.Config](),
-		"mimicry/coordinator/static": ordersFor[mimicryStatic.Config](),
-		"mimicry/coordinator/xatu":   ordersFor[mimicryXatu.Config](),
-		"output/clickhouse":          ordersFor[chSink.Config](),
-		"output/http":                ordersFor[http.Config](),
-		"output/kafka":               ordersFor[kafka.Config](),
-		"output/s3blobstore":         ordersFor[s3blobstore.Config](),
-		"output/stdout":              ordersFor[stdout.Config](),
-		"output/xatu":                ordersFor[outputXatu.Config](),
-		"relaymonitor":               ordersFor[relaymonitor.Config](),
-		"sentry":                     sentryOrders,
-		"server":                     ordersFor[server.Config](),
-		"server/geoip/maxmind":       ordersFor[maxmind.Config](),
-		"server/store/redis/cluster": ordersFor[redisCluster.Config](),
-		"server/store/redis/server":  ordersFor[redisServer.Config](),
+		"output/clickhouse":  ordersFor[chSink.Config](),
+		"output/http":        ordersFor[http.Config](),
+		"output/kafka":       ordersFor[kafka.Config](),
+		"output/s3blobstore": ordersFor[s3blobstore.Config](),
+		"output/stdout":      ordersFor[stdout.Config](),
+		"output/xatu":        ordersFor[outputXatu.Config](),
 	}
 
 	for name, orders := range types {

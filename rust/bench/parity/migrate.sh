@@ -24,7 +24,7 @@ done
 
 schema() {
   ch --query "SELECT name FROM system.tables WHERE database = '$1' ORDER BY name" | while read -r t; do
-    printf '%s\n' "$(ch --query "SHOW CREATE TABLE $1.\`$t\`" --format TSVRaw | sed "s/$1/DB/g")"
+    printf '%s\n' "$(ch --query "SHOW CREATE TABLE $1.\`$t\`" --format TSVRaw </dev/null | sed "s/$1/DB/g")"
   done
 }
 history() {

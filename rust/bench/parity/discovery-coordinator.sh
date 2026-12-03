@@ -88,6 +88,12 @@ for f in table records connected execution consensus; do
     status=1
   fi
 done
+for f in execution consensus; do
+  common=$(join -t $'\t' <(cut -f1 "$OUT/disc_coord_go.$f" | sort -u) <(cut -f1 "$OUT/disc_coord_rust.$f" | sort -u) | wc -l)
+  same=$(comm -12 "$OUT/disc_coord_go.$f" "$OUT/disc_coord_rust.$f" | cut -f1 | sort -u | wc -l)
+  echo "$f: $same of $common records both found have identical rows"
+  [ "$same" -eq "$common" ] || status=1
+done
 head -1 "$OUT/disc_coord_go.execution"
 
 stop_pid "$RUN_DIR/net-a.pid"

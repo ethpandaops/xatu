@@ -43,6 +43,12 @@ pub trait Sink: Send + Sync {
     async fn handle_new_decorated_event(&self, event: Event) -> Result<()> {
         self.handle_new_decorated_events(vec![event]).await
     }
+
+    /// Counts `items` events the caller received but dropped before handing
+    /// them to this sink, such as at shutdown, in the sink's
+    /// `xatu_processor_items_dropped_total`. Sinks without a batch processor
+    /// have no such counter and ignore it.
+    fn record_dropped(&self, _items: u64) {}
 }
 
 /// A sink is an event filter in front of a batch processor in front of an exporter.
@@ -97,6 +103,10 @@ impl Sink for BatchSink {
 
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn record_dropped(&self, items: u64) {
+        self.proc.record_dropped(items);
     }
 
     async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {

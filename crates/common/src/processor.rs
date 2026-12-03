@@ -464,6 +464,15 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
         Ok(())
     }
 
+    /// Counts `items` that never reached this processor because the caller
+    /// dropped them, in `xatu_processor_items_dropped_total`.
+    pub fn record_dropped(&self, items: u64) {
+        METRICS
+            .dropped
+            .with_label_values(&[&self.name])
+            .inc_by(items as f64);
+    }
+
     /// Rejects new writes, waits until every queued item has been exported, then
     /// shuts the exporter down, like Go's `Shutdown(ctx)`. There is no deadline of
     /// its own: a caller bounds it by dropping the future (for example with

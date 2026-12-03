@@ -173,7 +173,10 @@ func objectProcessed05(o *otlp.Object, r *otlp.Record) *cl.ObjectProcessed {
 	}
 
 	checkProcessed05(o, p)
-	ordered(o, p.GetClosed().GetAt(), p.GetSubmitted().GetTime(), p.GetAdmission().GetAt().GetTime(), p.GetDecodeStarted().GetTime(), p.GetDecodeFinished().GetTime(), p.GetValidationStarted().GetTime(), p.GetValidationFinished().GetTime())
+
+	closed, validationStarted, validationFinished := p.GetClosed().GetAt(), p.GetValidationStarted().GetTime(), p.GetValidationFinished().GetTime()
+	ordered(o, closed, p.GetSubmitted().GetTime(), p.GetAdmission().GetAt().GetTime(), validationStarted, validationFinished)
+	ordered(o, closed, p.GetDecodeStarted().GetTime(), p.GetDecodeFinished().GetTime(), validationStarted, validationFinished)
 
 	return p
 }
@@ -219,7 +222,7 @@ func checkProcessed05(o *otlp.Object, p *cl.ObjectProcessed) {
 			fail("object", "a decode failure has no decoded object")
 		}
 
-		if p.GetValidationStarted().GetTime() != nil || p.GetValidationFinished().GetTime() != nil {
+		if p.GetValidationStarted().GetMissing() != notReached || p.GetValidationFinished().GetMissing() != notReached {
 			fail("validation_started", "a decode failure has no validation")
 		}
 	case slices.Contains(unresolvedOutcomes, outcome):
@@ -234,13 +237,7 @@ func checkProcessed05(o *otlp.Object, p *cl.ObjectProcessed) {
 		fail("reason", "a failed attempt needs a reason")
 	}
 
-	if (admitted == accepted || admitted == rejected) && !timed(p.GetSubmitted()) {
-		fail("submitted", "an admission decision has a submission time or not_exposed")
-	}
-
-	if admitted == rejected && (outcome != notReached || p.GetClosed().GetCause() != resolved || p.GetValidationStarted().GetMissing() != notReached) {
-		fail("admission", "a refused submission resolves without reaching validation")
-	}
+	checkAdmission05(o, p)
 
 	if cause := p.GetClosed().GetCause(); cause != "" && outcome != "" && slices.Contains(openOutcomes, outcome) == (cause == resolved) {
 		fail("closed.cause", "resolved exactly when the decision is known")
@@ -249,6 +246,24 @@ func checkProcessed05(o *otlp.Object, p *cl.ObjectProcessed) {
 	executed := outcome == accepted || p.GetValidationStarted().GetTime() != nil || p.GetValidationFinished().GetTime() != nil
 	if executed && !slices.Contains([]string{accepted, unknown, notApplicable}, admitted) {
 		fail("admission", "executed work was admitted")
+	}
+}
+
+func checkAdmission05(o *otlp.Object, p *cl.ObjectProcessed) {
+	fail := func(key, format string, args ...any) { o.Decoder().Fail(o.Path(key), format, args...) }
+	admitted := p.GetAdmission().GetOutcome()
+	submitted := p.GetSubmitted()
+
+	if (admitted == accepted || admitted == rejected) && submitted.GetTime() == nil && submitted.GetMissing() != notExposed {
+		fail("submitted", "an admission decision has a submission time or not_exposed")
+	}
+
+	if submitted.GetMissing() == notReached && admitted != notReached {
+		fail("admission", "an unreached submission has no admission")
+	}
+
+	if admitted == rejected && (p.GetOutcome() != notReached || p.GetClosed().GetCause() != resolved || p.GetValidationStarted().GetMissing() != notReached || p.GetValidationFinished().GetMissing() != notReached) {
+		fail("admission", "a refused submission resolves without reaching validation")
 	}
 }
 

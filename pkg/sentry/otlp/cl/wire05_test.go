@@ -371,3 +371,267 @@ func reflectIndex(t *testing.T, column any, i int) string {
 
 	return fmt.Sprint(values.Index(i).Interface())
 }
+
+const (
+	submittedKey          = "submitted"
+	admissionKey          = "admission"
+	decodeStartedKey      = "decode_started"
+	decodeFinishedKey     = "decode_finished"
+	validationStartedKey  = "validation_started"
+	validationFinishedKey = "validation_finished"
+	outcomeKey            = "outcome"
+	reasonKey             = "reason"
+	atKey                 = "at"
+	processIDKey          = "process_id"
+	unixNsKey             = "unix_ns"
+	monoNsKey             = "mono_ns"
+	acceptedName          = "accepted"
+	unknownName           = "unknown"
+	noneName              = "none"
+	notReachedName        = "not_reached"
+	notExposedName        = "not_exposed"
+
+	// Records of testdata/lifecycle-05.json, with their monotonic times in ms.
+	// Queue before decode: submitted 1010, admission 1015, decode 1020..1025,
+	// validation 1030..1040, closed 1050.
+	queueThenDecode = "deferred_attempt"
+	// Decode before queue: decode 1320..1325, submitted 1327, admission 1328,
+	// validation 1330..1340, closed 1350.
+	decodeThenQueue = "invalid_attempt"
+	// Refusal after decode: decode 1501..1506, submitted 1510, refused 1511,
+	// closed 1512.
+	refusedAfterDecode = "queue_full_attempt"
+	// Decode failure before submission: decode 1420..1427, closed 1430.
+	decodeFailedUnsubmitted = "decode_error_attempt"
+)
+
+// lifecycle05 returns a fresh copy of one processing summary of
+// testdata/lifecycle-05.json.
+func lifecycle05(t *testing.T, key string) fixture {
+	t.Helper()
+
+	var lifecycle map[string]fixture
+
+	decodeFile(t, "testdata/lifecycle-05.json", &lifecycle)
+
+	f, ok := lifecycle[key]
+	require.True(t, ok, key)
+	require.Equal(t, processed, f.EventName, key)
+
+	return f
+}
+
+// boundary returns the object holding the processing point key and the name
+// of the point within it.
+func boundary(f fixture, key string) (holder map[string]any, name string) {
+	if key == admissionKey {
+		return field(f.Data, admissionKey), atKey
+	}
+
+	return f.Data, key
+}
+
+func missingPoint(reason string) map[string]any { return map[string]any{missingKey: reason} }
+
+// stamp sets the processing point key to mono on the clock of the fixture,
+// whose wall and monotonic clocks differ by the offset of its closure.
+func stamp(t *testing.T, f fixture, key string, mono int64) {
+	t.Helper()
+
+	closed := field(field(f.Data, "closed"), atKey)
+
+	var unix, base int64
+
+	_, err := fmt.Sscan(fmt.Sprint(closed[unixNsKey]), &unix)
+	require.NoError(t, err)
+
+	_, err = fmt.Sscan(fmt.Sprint(closed[monoNsKey]), &base)
+	require.NoError(t, err)
+
+	holder, name := boundary(f, key)
+	holder[name] = map[string]any{
+		processIDKey: f.ProcessID,
+		unixNsKey:    fmt.Sprint(unix - base + mono),
+		monoNsKey:    fmt.Sprint(mono),
+	}
+}
+
+func unstamp(f fixture, key, reason string) {
+	holder, name := boundary(f, key)
+	holder[name] = missingPoint(reason)
+}
+
+type processedCase struct {
+	name   string
+	base   string
+	mutate func(t *testing.T, f fixture)
+	want   string
+}
+
+func runProcessed(t *testing.T, cases []processedCase) {
+	t.Helper()
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := lifecycle05(t, c.base)
+			if c.mutate != nil {
+				c.mutate(t, f)
+			}
+
+			event, err := convert(t, record05(t, f))
+			if c.want != "" {
+				require.ErrorContains(t, err, c.want)
+
+				return
+			}
+
+			require.NoError(t, err)
+			requireStored(t, f, snapshot(t, event), nil, f.Data)
+		})
+	}
+}
+
+// Decode may precede submission or follow admission. The queue chain
+// (submitted, admission.at) and the decode chain (decode_started,
+// decode_finished) each lead to validation and closure independently.
+func TestWire05ProcessedAcceptsDecodeOnEitherSideOfTheQueue(t *testing.T) {
+	runProcessed(t, []processedCase{
+		{name: "queue before decode", base: queueThenDecode},
+		{name: "decode before queue", base: decodeThenQueue},
+		{name: "refused submission after a successful decode", base: refusedAfterDecode},
+		{name: "decode failure before submission", base: decodeFailedUnsubmitted},
+		{name: "decode finishing while admission is pending", base: decodeThenQueue, mutate: func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, submittedKey, 1_319_999_999)
+		}},
+		{name: "decode before queue with an unknown admission", base: decodeThenQueue, mutate: func(_ *testing.T, f fixture) {
+			f.Data[admissionKey] = map[string]any{outcomeKey: unknownName}
+			f.Data[outcomeKey], f.Data[reasonKey] = acceptedName, noneName
+		}},
+		{name: "decode before queue with an unexposed admission time", base: decodeThenQueue, mutate: func(_ *testing.T, f fixture) {
+			unstamp(f, admissionKey, notExposedName)
+			f.Data[outcomeKey], f.Data[reasonKey] = acceptedName, noneName
+		}},
+	})
+}
+
+func TestWire05ProcessedRejectsImpossibleOrders(t *testing.T) {
+	const outOfOrder = "monotonic boundaries are out of order"
+
+	points := []string{submittedKey, admissionKey, decodeStartedKey, decodeFinishedKey, validationStartedKey, validationFinishedKey}
+
+	cases := make([]processedCase, 0, 10+2*len(points))
+	cases = append(cases, []processedCase{
+		{"decode finished before it started", decodeThenQueue, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, decodeStartedKey, 1_325_000_001)
+		}, outOfOrder},
+		{"failed decode finished before it started", decodeFailedUnsubmitted, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, decodeStartedKey, 1_427_000_001)
+		}, outOfOrder},
+		{"admission before submission", decodeThenQueue, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, admissionKey, 1_326_999_999)
+		}, outOfOrder},
+		{"refusal before submission", refusedAfterDecode, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, admissionKey, 1_509_999_999)
+		}, outOfOrder},
+		{"validation before admission", decodeThenQueue, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, validationStartedKey, 1_327_999_999)
+		}, outOfOrder},
+		{"validation before submission", decodeThenQueue, func(t *testing.T, f fixture) {
+			t.Helper()
+			unstamp(f, admissionKey, notExposedName)
+			stamp(t, f, validationStartedKey, 1_326_999_999)
+		}, outOfOrder},
+		{"validation before decode finished", queueThenDecode, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, validationStartedKey, 1_024_999_999)
+		}, outOfOrder},
+		{"validation before decode started", queueThenDecode, func(t *testing.T, f fixture) {
+			t.Helper()
+			unstamp(f, decodeFinishedKey, notExposedName)
+			stamp(t, f, validationStartedKey, 1_019_999_999)
+		}, outOfOrder},
+		{"validation finished before decode with an unexposed start", queueThenDecode, func(t *testing.T, f fixture) {
+			t.Helper()
+			unstamp(f, validationStartedKey, notExposedName)
+			stamp(t, f, validationFinishedKey, 1_024_999_999)
+		}, outOfOrder},
+		{"validation finished before it started", decodeThenQueue, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, validationFinishedKey, 1_329_999_999)
+		}, outOfOrder},
+	}...)
+
+	sparse := func(t *testing.T, f fixture) {
+		t.Helper()
+
+		for _, key := range points {
+			unstamp(f, key, notExposedName)
+		}
+	}
+
+	for _, key := range points {
+		cases = append(cases,
+			processedCase{key + " after closure", decodeThenQueue, func(t *testing.T, f fixture) {
+				t.Helper()
+				sparse(t, f)
+				stamp(t, f, key, 1_350_000_001)
+			}, outOfOrder},
+			processedCase{key + " on the clock of another process", decodeThenQueue, func(t *testing.T, f fixture) {
+				t.Helper()
+
+				holder, name := boundary(f, key)
+				field(holder, name)[processIDKey] = "99999999-9999-4999-8999-999999999999"
+			}, notEmittingProcess},
+		)
+	}
+
+	runProcessed(t, cases)
+}
+
+func TestWire05ProcessedKeepsQueueAndDecodeDependencies(t *testing.T) {
+	const (
+		unreached  = "an unreached submission has no admission"
+		untimed    = "an admission decision has a submission time or not_exposed"
+		refused    = "a refused submission resolves without reaching validation"
+		undecoded  = "a decode failure has no validation"
+		unadmitted = "executed work was admitted"
+	)
+
+	runProcessed(t, []processedCase{
+		{"decode failure with an unreached submission and unknown admission", decodeFailedUnsubmitted, func(_ *testing.T, f fixture) {
+			f.Data[admissionKey] = map[string]any{outcomeKey: unknownName}
+		}, unreached},
+		{"refusal of an unreached submission", refusedAfterDecode, func(_ *testing.T, f fixture) {
+			unstamp(f, submittedKey, notReachedName)
+		}, untimed},
+		{"refused submission that starts validation", refusedAfterDecode, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, validationStartedKey, 1_511_500_000)
+		}, refused},
+		{"refused submission with an unexposed validation finish", refusedAfterDecode, func(_ *testing.T, f fixture) {
+			unstamp(f, validationFinishedKey, notExposedName)
+		}, refused},
+		{"submitted decode failure that starts validation", decodeFailedUnsubmitted, func(t *testing.T, f fixture) {
+			t.Helper()
+			stamp(t, f, submittedKey, 1_419_999_999)
+			f.Data[admissionKey] = map[string]any{outcomeKey: acceptedName, atKey: missingPoint(notExposedName)}
+			stamp(t, f, validationStartedKey, 1_427_000_000)
+		}, undecoded},
+		{"decode failure with an unexposed validation start", decodeFailedUnsubmitted, func(_ *testing.T, f fixture) {
+			unstamp(f, validationStartedKey, notExposedName)
+		}, undecoded},
+		{"decode failure with an unexposed validation finish", decodeFailedUnsubmitted, func(_ *testing.T, f fixture) {
+			unstamp(f, validationFinishedKey, notExposedName)
+		}, undecoded},
+		{"validation without a submission", decodeThenQueue, func(_ *testing.T, f fixture) {
+			unstamp(f, submittedKey, notReachedName)
+			f.Data[admissionKey] = map[string]any{outcomeKey: notReachedName}
+		}, unadmitted},
+	})
+}

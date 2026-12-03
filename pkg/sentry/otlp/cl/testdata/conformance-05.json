@@ -2375,7 +2375,7 @@
       }
     },
     {
-      "name": "attempt cannot execute before submission",
+      "name": "validation cannot start before submission",
       "record": {
         "schema_version": "eth.telemetry/0.5",
         "event_name": "eth.cl.object_processed",
@@ -2435,8 +2435,8 @@
           "outcome": "accepted",
           "submitted": {
             "process_id": "44444444-4444-4444-8444-444444444444",
-            "unix_ns": "1800000000300500000",
-            "mono_ns": "1330000001"
+            "unix_ns": "1800000000315000000",
+            "mono_ns": "1315000000"
           },
           "admission": {
             "outcome": "accepted",

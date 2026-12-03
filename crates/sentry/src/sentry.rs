@@ -40,11 +40,11 @@ use crate::{
     config::Config,
     events::{self, Converted, Stamp, decorate, root},
     forkchoice::ForkChoice,
-    godur::go_duration,
     hexfmt::prefixed,
     networks::NETWORK_NAME_UNKNOWN,
     sse,
 };
+use xatu_common::duration;
 
 const DEFAULT_TOPICS: &[&str] = &[
     "attestation",
@@ -999,7 +999,7 @@ impl Sentry {
             node_is_syncing = %syncing,
             event_stream_events = %stream,
             "Summary of the last {}",
-            go_duration(interval)
+            duration::format(interval)
         );
     }
 

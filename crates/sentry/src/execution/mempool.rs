@@ -19,7 +19,8 @@ use super::{
     metrics::Metrics,
     removals::{PoolTracker, RemovedTx},
 };
-use crate::{config::ExecutionConfig, godur::go_duration};
+use crate::config::ExecutionConfig;
+use xatu_common::duration;
 
 const COMPONENT: &str = "execution/mempool_watcher";
 const SUB_NEW_PENDING: &str = "newPendingTransactions";
@@ -409,9 +410,9 @@ impl MempoolWatcher {
             updated_with_data = 0,
             duplicate_txs = duplicates,
             removed_pruned_txs = to_remove.len(),
-            fetch_time = %go_duration(fetch_time),
-            process_time = %go_duration(process_time),
-            total_time = %go_duration(total_time),
+            fetch_time = %duration::format(fetch_time),
+            process_time = %duration::format(process_time),
+            total_time = %duration::format(total_time),
             "[txpool_content] Processed mempool transactions"
         );
         Ok(())
@@ -522,9 +523,9 @@ impl MempoolWatcher {
             processed_txs = processed,
             duplicate_txs = duplicates,
             new_txs = processed,
-            fetch_time = %go_duration(fetch_time),
-            process_time = %go_duration(process_time),
-            total_time = %go_duration(start.elapsed()),
+            fetch_time = %duration::format(fetch_time),
+            process_time = %duration::format(process_time),
+            total_time = %duration::format(start.elapsed()),
             "[eth_pendingTransactions] Processed mempool transactions"
         );
         Ok(())

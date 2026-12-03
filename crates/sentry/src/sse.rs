@@ -5,10 +5,10 @@ use std::{
 
 const BOM: &[u8] = b"\xEF\xBB\xBF";
 
-/// The reconnect policy of Go's events client: r3labs/sse retries a failed or dropped stream with
-/// cenkalti/backoff's default `ExponentialBackOff` (0.5 s growing by 1.5x to 60 s, each delay
-/// randomised by ±50%) until 15 minutes after the first attempt, then go-eth2-client logs the
-/// error and starts over a second later. A stream that ends cleanly also starts over.
+/// The event stream reconnect policy: a failed or dropped stream is retried with exponential backoff
+/// (0.5 s growing by 1.5x to 60 s, each delay randomised by ±50%) until 15 minutes after the first
+/// attempt; then the error is logged and the stream starts over a second later. A stream that ends
+/// cleanly also starts over.
 pub(crate) struct Backoff {
     interval: Duration,
     started: Instant,
@@ -118,7 +118,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn backoff_follows_go_schedule_and_gives_up_after_fifteen_minutes() {
+    fn backoff_grows_and_gives_up_after_fifteen_minutes() {
         let start = Instant::now();
         let mut now = start;
         let mut backoff = Backoff::new(start);

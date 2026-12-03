@@ -10,8 +10,7 @@ pub(crate) fn prefixed(b: &[u8]) -> String {
     s
 }
 
-// Go's `%#x` prints an empty byte slice as "".
-pub(crate) fn go_sharp(b: &[u8]) -> String {
+pub(crate) fn prefixed_or_empty(b: &[u8]) -> String {
     if b.is_empty() { String::new() } else { prefixed(b) }
 }
 
@@ -27,10 +26,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn formats_like_go() {
+    fn hex_formats() {
         assert_eq!(prefixed(&[]), "0x");
-        assert_eq!(go_sharp(&[]), "");
-        assert_eq!(go_sharp(&[0xab, 0x01]), "0xab01");
+        assert_eq!(prefixed_or_empty(&[]), "");
+        assert_eq!(prefixed_or_empty(&[0xab, 0x01]), "0xab01");
         assert_eq!(trimmed("0x0123456789abcdef".into()), "0x012...bcdef");
         assert_eq!(trimmed("0x0123".into()), "0x0123");
     }

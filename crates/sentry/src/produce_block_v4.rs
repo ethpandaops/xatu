@@ -43,7 +43,7 @@ struct Contents {
     execution_payload_envelope: Option<ExecutionPayloadEnvelope<Spec>>,
 }
 
-// The low 64 bits, as Go's `big.Int.SetString(s, 10)` followed by `Uint64()` gives them.
+// The low 64 bits of a decimal integer of any size.
 fn low_u64(s: &str) -> Option<u64> {
     let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -127,7 +127,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn values_keep_the_low_64_bits_like_go() {
+    fn values_keep_the_low_64_bits() {
         assert_eq!(low_u64("12345"), Some(12345));
         assert_eq!(low_u64("18446744073709551617"), Some(1));
         assert_eq!(low_u64(""), None);

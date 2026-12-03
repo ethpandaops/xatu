@@ -436,7 +436,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn removed_transactions_are_classified_like_go() {
+    async fn removed_transactions_are_classified() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move {
@@ -485,7 +485,7 @@ mod tests {
     }
 
     #[test]
-    fn pool_transactions_parse_like_go() {
+    fn pool_transactions_parse() {
         let fields = serde_json::json!({
             "hash": "0xAB00000000000000000000000000000000000000000000000000000000000001",
             "from": "0x00000000000000000000000000000000000000bb",

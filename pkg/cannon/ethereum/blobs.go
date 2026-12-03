@@ -3,6 +3,7 @@ package ethereum
 import (
 	"context"
 
+	"github.com/ethereum/go-ethereum/crypto/kzg4844"
 	client "github.com/ethpandaops/go-eth2-client"
 	"github.com/ethpandaops/go-eth2-client/api"
 	"github.com/ethpandaops/go-eth2-client/spec"
@@ -54,13 +55,14 @@ func (b *BeaconNode) GetBlobSidecars(ctx context.Context, block *spec.VersionedS
 		return nil, err
 	}
 
-	if resp == nil || len(resp.Data) != len(commitments) {
-		got := 0
-		if resp != nil {
-			got = len(resp.Data)
-		}
+	var returned []*deneb.Blob
+	if resp != nil {
+		returned = resp.Data
+	}
 
-		return nil, errors.Errorf("beacon node returned %d blobs for %d commitments", got, len(commitments))
+	blobs, err := blobsByCommitment(commitments, returned)
+	if err != nil {
+		return nil, err
 	}
 
 	header, err := blockHeader(block)
@@ -69,7 +71,7 @@ func (b *BeaconNode) GetBlobSidecars(ctx context.Context, block *spec.VersionedS
 	}
 
 	sidecars := make([]*deneb.BlobSidecar, len(commitments))
-	for i, blob := range resp.Data {
+	for i, blob := range blobs {
 		sidecars[i] = &deneb.BlobSidecar{
 			Index:             deneb.BlobIndex(i),
 			Blob:              *blob,
@@ -79,6 +81,40 @@ func (b *BeaconNode) GetBlobSidecars(ctx context.Context, block *spec.VersionedS
 	}
 
 	return sidecars, nil
+}
+
+// blobsByCommitment returns the blob for each commitment, in commitment order.
+// A block can commit to the same blob more than once, and some beacon nodes
+// (Teku) return such a blob once, so when the counts differ each returned
+// blob's commitment is computed and matched.
+func blobsByCommitment(commitments []deneb.KZGCommitment, blobs []*deneb.Blob) ([]*deneb.Blob, error) {
+	if len(blobs) == len(commitments) {
+		return blobs, nil
+	}
+
+	byCommitment := make(map[deneb.KZGCommitment]*deneb.Blob, len(blobs))
+
+	for _, blob := range blobs {
+		commitment, err := kzg4844.BlobToCommitment((*kzg4844.Blob)(blob))
+		if err != nil {
+			return nil, errors.Wrap(err, "failed to compute blob kzg commitment")
+		}
+
+		byCommitment[deneb.KZGCommitment(commitment)] = blob
+	}
+
+	matched := make([]*deneb.Blob, len(commitments))
+
+	for i, commitment := range commitments {
+		blob, ok := byCommitment[commitment]
+		if !ok {
+			return nil, errors.Errorf("beacon node returned %d blobs for %d commitments, none for commitment %d", len(blobs), len(commitments), i)
+		}
+
+		matched[i] = blob
+	}
+
+	return matched, nil
 }
 
 func blockHeader(block *spec.VersionedSignedBeaconBlock) (*phase0.BeaconBlockHeader, error) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 SCENARIO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCENARIO_DIR/../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCENARIO_DIR/../../.." && pwd)"
 STATE_DIR=/tmp/bench/cannon
 BIN_DIR=/tmp/bin
 MOCK_ADDR=127.0.0.1:19132

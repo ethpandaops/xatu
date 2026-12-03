@@ -4,12 +4,12 @@
 
 `runtime.py <component>` runs the component's benchmark scenario under both implementations, then compares the HTTP endpoints (status per path on `metricsAddr`, `probeAddr`, `pprofAddr`), the shutdown exit code, every metric family after load (type, help, label names, histogram buckets, and label values Go has that Rust lacks), and the log lines (messages only one side logs, and differing field sets per message). Go and Prometheus runtime families (`go_*`, `process_*`, `promhttp_*`) are listed separately.
 
-The Go side is the Go baseline pinned in `rust/bench/go.mod` (see `rust/bench/README.md` for the version and how to move it): `goconfig` and the `<go-binary>` the scripts take are built from that module, not from this repository's root. Build the Go binary and dumpers first:
+The Go side is the Go baseline pinned in `bench/go.mod` (see `bench/README.md` for the version and how to move it): `goconfig` and the `<go-binary>` the scripts take are built from that module, not from this repository's root. Build the Go binary and dumpers first:
 
 ```sh
-(cd rust/bench && CGO_ENABLED=1 go build -o /tmp/bin/xatu-go github.com/ethpandaops/xatu)
-(cd rust/bench && go build -o /tmp/bin/goconfig ./parity/goconfig)
-(cd rust/bench && go build -o /tmp/bin/goconfig-clmimicry ./parity/goconfig/clmimicry)
+(cd bench && CGO_ENABLED=1 go build -o /tmp/bin/xatu-go github.com/ethpandaops/xatu)
+(cd bench && go build -o /tmp/bin/goconfig ./parity/goconfig)
+(cd bench && go build -o /tmp/bin/goconfig-clmimicry ./parity/goconfig/clmimicry)
 ```
 
 A Rust crate supports the config check by exposing `parity_config(path) -> Result<(serde_json::Value, Vec<String>)>` (effective config with `Serialize`, plus `xatu_common::parity::ignored_keys`) and an `examples/parity_config.rs` that prints it with `xatu_common::parity::print`.

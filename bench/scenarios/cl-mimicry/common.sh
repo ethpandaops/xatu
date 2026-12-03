@@ -2,7 +2,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="$(cd "$HERE/../../../.." && pwd)"
+REPO="$(cd "$HERE/../../.." && pwd)"
 STATE=/tmp/bench/cl-mimicry
 SINK_ADDR=127.0.0.1:19197
 INPUT_ADDR=127.0.0.1:19196

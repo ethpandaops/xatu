@@ -44,9 +44,9 @@ def port_open(addr):
 
 
 def build(repo, pkg, out):
-    bench = "./rust/bench/"
+    bench = "./bench/"
     if pkg.startswith(bench):
-        repo, pkg = os.path.join(repo, "rust", "bench"), "./" + pkg[len(bench):]
+        repo, pkg = os.path.join(repo, "bench"), "./" + pkg[len(bench):]
     subprocess.run(["go", "build", "-o", out, pkg], cwd=repo, check=True)
 
 

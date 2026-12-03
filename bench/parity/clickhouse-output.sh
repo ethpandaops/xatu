@@ -24,7 +24,7 @@ rm -f "$OUT"/*.tsv "$OUT"/*.diff
 
 ch() { docker exec -i xatu-clickhouse-01 clickhouse client "$@"; }
 
-(cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/bench-sink" ./tools/sink && go build -o "$BIN_DIR/beacon-chain-mock" ./mocks/beacon-chain)
+(cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/bench-sink" ./tools/sink && go build -o "$BIN_DIR/beacon-chain-mock" ./mocks/beacon-chain)
 start beacon-mock "$BIN_DIR/beacon-chain-mock" -addr "$MOCK_ADDR" -seconds-per-slot 1 \
   -head-epoch "$HEAD_EPOCH" -anchor-epoch "$ANCHOR_EPOCH" -finalized-epoch "$FINALIZED_EPOCH" -validators 100000
 wait_http "http://$MOCK_ADDR/eth/v1/node/version" 600

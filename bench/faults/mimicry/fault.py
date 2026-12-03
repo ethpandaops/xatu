@@ -33,7 +33,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, "../../../.."))
+REPO = os.path.abspath(os.path.join(HERE, "../../.."))
 sys.path.insert(0, os.path.join(HERE, "../keysink"))
 import harness as h  # noqa: E402
 
@@ -184,8 +184,8 @@ def main():
     a = ap.parse_args()
 
     os.makedirs(RUN, exist_ok=True)
-    h.build(REPO, "./rust/bench/mocks/el-peer", f"{h.BIN}/el-peer-mock")
-    h.build(REPO, "./rust/bench/faults/keysink", f"{h.BIN}/keysink")
+    h.build(REPO, "./bench/mocks/el-peer", f"{h.BIN}/el-peer-mock")
+    h.build(REPO, "./bench/faults/keysink", f"{h.BIN}/keysink")
 
     xatu_mode = a.scenario.startswith("coordinator")
     config = os.path.join(RUN, "config.yaml")

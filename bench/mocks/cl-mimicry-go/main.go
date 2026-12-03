@@ -26,11 +26,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/sirupsen/logrus"
 
+	"github.com/ethpandaops/xatu/bench/mocks/cl-mimicry-go/harness"
 	"github.com/ethpandaops/xatu/pkg/clmimicry"
 	"github.com/ethpandaops/xatu/pkg/configenv"
 	"github.com/ethpandaops/xatu/pkg/output"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
-	"github.com/ethpandaops/xatu/rust/bench/mocks/cl-mimicry-go/harness"
 )
 
 var knownNetworks = map[string]struct {

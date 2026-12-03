@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-REPO=$(cd "$HERE/../../../.." && pwd)
+REPO=$(cd "$HERE/../../.." && pwd)
 D=/tmp/bench/relay-monitor
 mkdir -p "$D" /tmp/bin
 
-[ -x /tmp/bin/mev-relay-mock ] || (cd "$REPO/rust/bench" && go build -o /tmp/bin/mev-relay-mock "./mocks/mev-relay")
-[ -x /tmp/bin/bench-sink ] || (cd "$REPO/rust/bench" && go build -o /tmp/bin/bench-sink "./tools/sink")
+[ -x /tmp/bin/mev-relay-mock ] || (cd "$REPO/bench" && go build -o /tmp/bin/mev-relay-mock "./mocks/mev-relay")
+[ -x /tmp/bin/bench-sink ] || (cd "$REPO/bench" && go build -o /tmp/bin/bench-sink "./tools/sink")
 
 start() {
   local name=$1

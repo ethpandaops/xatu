@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 HERE = Path(__file__).resolve().parent
-RUST = HERE.parent.parent
+ROOT = HERE.parent.parent
 CRATES = {
     "server": "xatu-server",
     "sentry": "xatu-sentry",
@@ -37,8 +37,8 @@ def go(component, path):
 
 
 def rust(component, path):
-    cmd = ["cargo", "run", "-q", "-p", CRATES[component], "--example", "parity_config", "--", path]
-    res = subprocess.run(cmd, cwd=RUST, capture_output=True, text=True)
+    cmd = ["cargo", "run", "-q", "-p", CRATES[component], "--example", "parity_config", "--", os.path.abspath(path)]
+    res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if res.returncode != 0:
         raise RuntimeError(f"rust parity_config failed: {res.stderr.strip()[-2000:]}")
     return json.loads(res.stdout)

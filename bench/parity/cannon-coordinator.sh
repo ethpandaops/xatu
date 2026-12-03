@@ -22,7 +22,7 @@ mkdir -p "$OUT" "$STATE_DIR" "$BIN_DIR"
 
 ch() { docker exec -i xatu-clickhouse-01 clickhouse client "$@"; }
 
-(cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/bench-sink" ./tools/sink && go build -o "$BIN_DIR/beacon-chain-mock" ./mocks/beacon-chain)
+(cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/bench-sink" ./tools/sink && go build -o "$BIN_DIR/beacon-chain-mock" ./mocks/beacon-chain)
 start beacon-mock "$BIN_DIR/beacon-chain-mock" -addr "$MOCK_ADDR" -seconds-per-slot 1 \
   -head-epoch "$HEAD_EPOCH" -anchor-epoch "$ANCHOR_EPOCH" -finalized-epoch "$FINALIZED_EPOCH" -validators 100000
 start bench-sink "$BIN_DIR/bench-sink" -addr "$SINK_ADDR"

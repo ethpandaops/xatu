@@ -19,7 +19,7 @@ import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, "../../../.."))
+ROOT = os.path.abspath(os.path.join(HERE, "../../.."))
 TOOL = os.environ.get("FAULTS_TOOL", "/tmp/bin/consumoor-faults")
 CH_CONTAINER = "xatu-clickhouse-01"
 KAFKA_CONTAINER = "xatu-kafka"

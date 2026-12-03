@@ -6,7 +6,7 @@ Each directory drives one component through failures (signals, kill and restart,
 
 `summary.py results.ndjson...` prints one Markdown table per component with every run's values for the mimicry, cl-mimicry and discovery scripts.
 
-Build the binaries first: `/tmp/bin/xatu-go` from the Go baseline pinned in `rust/bench/go.mod` (`(cd rust/bench && CGO_ENABLED=1 go build -o /tmp/bin/xatu-go github.com/ethpandaops/xatu)`; `rust/bench/README.md` says how to move the pin), and `/tmp/bin/xatu-rust` from `rust/target/release/xatu`. The scripts build the mocks and tools they need into `/tmp/bin` and keep logs under `/tmp/faults/<component>/`.
+Build the binaries first: `/tmp/bin/xatu-go` from the Go baseline pinned in `bench/go.mod` (`(cd bench && CGO_ENABLED=1 go build -o /tmp/bin/xatu-go github.com/ethpandaops/xatu)`; `bench/README.md` says how to move the pin), and `/tmp/bin/xatu-rust` from `target/release/xatu`. The scripts build the mocks and tools they need into `/tmp/bin` and keep logs under `/tmp/faults/<component>/`.
 
 ### keysink
 
@@ -22,7 +22,7 @@ Events are recorded only when the sink answers 200 to a client that is still wai
 `tools/idsink` is an http-output sink that identifies every event and can be switched into failure modes:
 
 ```sh
-(cd rust/bench && go build -o /tmp/bin/idsink ./faults/tools/idsink)
+(cd bench && go build -o /tmp/bin/idsink ./faults/tools/idsink)
 /tmp/bin/idsink -addr 127.0.0.1:25181 -control 127.0.0.1:25182 [-identity data|scrubbed]
 ```
 
@@ -68,7 +68,7 @@ The el-peer mock's control API also takes `POST /disconnect?peer=<n|all>&on=now|
 
 ## cl-mimicry
 
-`cl-mimicry/fault.py <binary> <scenario>` streams the `production` Hermes corpus (`rust/bench/scenarios/cl-mimicry`) at `--rate` trace events per second over TCP. `produced` is `xatu_cl_mimicry_decorated_event_total` (sampled until the process exits), `delivered` the unique event ids at the sink, `lost` the difference. Use `/tmp/bin/cl-mimicry-go` as the Go binary. Scenarios: `baseline`, `sink-refuse`, `sink-fail`, `sink-hang`, `sink-slow`, `sigterm` (slow sink, so the output queue holds events at the signal while input keeps streaming), `sigkill` and `input-disconnect`. `--variant` adds a suffix to the scenario name in the result, to tell runs with different settings apart.
+`cl-mimicry/fault.py <binary> <scenario>` streams the `production` Hermes corpus (`bench/scenarios/cl-mimicry`) at `--rate` trace events per second over TCP. `produced` is `xatu_cl_mimicry_decorated_event_total` (sampled until the process exits), `delivered` the unique event ids at the sink, `lost` the difference. Use `/tmp/bin/cl-mimicry-go` as the Go binary. Scenarios: `baseline`, `sink-refuse`, `sink-fail`, `sink-hang`, `sink-slow`, `sigterm` (slow sink, so the output queue holds events at the signal while input keeps streaming), `sigkill` and `input-disconnect`. `--variant` adds a suffix to the scenario name in the result, to tell runs with different settings apart.
 
 ## discovery
 
@@ -139,12 +139,12 @@ it, and `/mock/stats` adds `unique_bids_served` and `unique_bid_hashes_served`.
 
 `consumoor/run.py <scenario> <binary> [--to <binary>]` drives consumoor (Kafka to ClickHouse) and counts every event exactly:
 
-- `consumoor/tool` (`cd rust/bench && go build -o /tmp/bin/consumoor-faults ./faults/consumoor/tool`) produces numbered `BEACON_API_ETH_V1_EVENTS_HEAD_V2` events (the id is the slot and the block root) into a 4-partition topic at a fixed rate, records each event's partition and offset, reads committed offsets and decodes the DLQ topic.
+- `consumoor/tool` (`cd bench && go build -o /tmp/bin/consumoor-faults ./faults/consumoor/tool`) produces numbered `BEACON_API_ETH_V1_EVENTS_HEAD_V2` events (the id is the slot and the block root) into a 4-partition topic at a fixed rate, records each event's partition and offset, reads committed offsets and decodes the DLQ topic.
 - Rows go to `faults.beacon_api_eth_v1_events_head`, a plain `MergeTree` copy of the head table, so ClickHouse neither replicates nor deduplicates and every inserted row is counted by id (`failOnMissingTables: false` lets consumoor start with only that table in the database).
 - After a stop, `committed_snapshots` checks that every event below the committed offsets is in ClickHouse or the DLQ (`committed_not_durable` must be 0).
 - The result has produced, delivered, `dlq_valid` (valid events that ended in the DLQ), `lost` (valid events in neither), `dup_rows`, the consumoor counters summed over every instance, each instance's exit code, shutdown time and peak RSS, and a timeline. `duplicates.tsv` and `lost.tsv` in the run directory list the ids.
 
-Requirements: Kafka on `localhost:9092` (`docker compose -f docker-compose.yml -f rust/bench/scenarios/consumoor/kafka.yaml up -d xatu-kafka`), ClickHouse from `rust/bench/scenarios/consumoor/up.sh` (or the compose ClickHouse services plus the migrator), and the faults table:
+Requirements: Kafka on `localhost:9092` (`docker compose -f docker-compose.yml -f bench/scenarios/consumoor/kafka.yaml up -d xatu-kafka`), ClickHouse from `bench/scenarios/consumoor/up.sh` (or the compose ClickHouse services plus the migrator), and the faults table:
 
 ```sh
 docker exec -i xatu-clickhouse-01 clickhouse client -q "CREATE DATABASE IF NOT EXISTS faults"

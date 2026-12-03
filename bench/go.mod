@@ -1,4 +1,4 @@
-module github.com/ethpandaops/xatu/rust/bench
+module github.com/ethpandaops/xatu/bench
 
 go 1.26.11
 

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/ethpandaops/xatu/rust/bench/mocks/cl-mimicry-go/harness"
-	"github.com/ethpandaops/xatu/rust/bench/parity/goconfig/walk"
+	"github.com/ethpandaops/xatu/bench/mocks/cl-mimicry-go/harness"
+	"github.com/ethpandaops/xatu/bench/parity/goconfig/walk"
 )
 
 func main() {

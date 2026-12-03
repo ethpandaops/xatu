@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 SCENARIO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCENARIO_DIR/../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCENARIO_DIR/../../.." && pwd)"
 RUN_DIR=/tmp/bench/discovery
 BIN_DIR=/tmp/bin
 

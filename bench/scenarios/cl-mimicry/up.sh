@@ -3,13 +3,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 mkdir -p /tmp/bin
 if [[ ! -x /tmp/bin/hermes-corpus ]]; then
-  (cd "$REPO/rust/bench" && go build -o /tmp/bin/hermes-corpus "./mocks/hermes-corpus")
+  (cd "$REPO/bench" && go build -o /tmp/bin/hermes-corpus "./mocks/hermes-corpus")
 fi
 if [[ ! -x /tmp/bin/cl-mimicry-go ]]; then
-  (cd "$REPO/rust/bench" && go build -o /tmp/bin/cl-mimicry-go "./mocks/cl-mimicry-go")
+  (cd "$REPO/bench" && go build -o /tmp/bin/cl-mimicry-go "./mocks/cl-mimicry-go")
 fi
 if [[ ! -x /tmp/bin/bench-sink ]]; then
-  (cd "$REPO/rust/bench" && go build -o /tmp/bin/bench-sink "./tools/sink")
+  (cd "$REPO/bench" && go build -o /tmp/bin/bench-sink "./tools/sink")
 fi
 
 if [[ ! -s "$STATE/corpus.ndjson" || ! -s "$STATE/committees.json" || "$(cat "$STATE/corpus.mode" 2>/dev/null)" != "$CORPUS_MODE" ]]; then

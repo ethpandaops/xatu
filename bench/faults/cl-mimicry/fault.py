@@ -3,7 +3,7 @@
 
 usage: fault.py <binary> <scenario> [--rate N] [--secs N] [--at N] [--outage N] [--delay D]
 
-The Go binary is the harness at rust/bench/mocks/cl-mimicry-go; the Rust one is `xatu`.
+The Go binary is the harness at bench/mocks/cl-mimicry-go; the Rust one is `xatu`.
 Both read Hermes trace events from TCP and write decorated events to keysink, which counts
 each event id, so produced (xatu_cl_mimicry_decorated_event_total) minus delivered is exact.
 
@@ -27,7 +27,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, "../../../.."))
+REPO = os.path.abspath(os.path.join(HERE, "../../.."))
 sys.path.insert(0, os.path.join(HERE, "../keysink"))
 import harness as h  # noqa: E402
 
@@ -40,7 +40,7 @@ METRICS = "127.0.0.1:19295"
 
 
 def config():
-    src = open(os.path.join(REPO, "rust/bench/scenarios/cl-mimicry/config.yaml")).read()
+    src = open(os.path.join(REPO, "bench/scenarios/cl-mimicry/config.yaml")).read()
     src = src.replace("127.0.0.1:19195", METRICS).replace("http://127.0.0.1:19197/", f"http://{SINK}/")
     src = src.replace("127.0.0.1:19196", INPUT).replace("/tmp/bench/cl-mimicry/committees.json",
                                                         f"{CORPUS_DIR}/committees.json")
@@ -105,9 +105,9 @@ def main():
     a = ap.parse_args()
 
     os.makedirs(RUN, exist_ok=True)
-    h.build(REPO, "./rust/bench/faults/keysink", f"{h.BIN}/keysink")
-    for pkg, out in (("./rust/bench/mocks/hermes-corpus", "hermes-corpus"),
-                     ("./rust/bench/mocks/cl-mimicry-go", "cl-mimicry-go")):
+    h.build(REPO, "./bench/faults/keysink", f"{h.BIN}/keysink")
+    for pkg, out in (("./bench/mocks/hermes-corpus", "hermes-corpus"),
+                     ("./bench/mocks/cl-mimicry-go", "cl-mimicry-go")):
         if not os.path.exists(f"{h.BIN}/{out}"):
             h.build(REPO, pkg, f"{h.BIN}/{out}")
     if not os.path.exists(f"{CORPUS_DIR}/corpus.ndjson"):

@@ -7,6 +7,7 @@ import (
 
 	"github.com/ethpandaops/go-eth2-client/spec/phase0"
 
+	"github.com/ethpandaops/xatu/bench/parity/goconfig/walk"
 	"github.com/ethpandaops/xatu/pkg/cannon"
 	"github.com/ethpandaops/xatu/pkg/consumoor"
 	"github.com/ethpandaops/xatu/pkg/discovery"
@@ -26,7 +27,6 @@ import (
 	"github.com/ethpandaops/xatu/pkg/server/store/memory"
 	redisCluster "github.com/ethpandaops/xatu/pkg/server/store/redis/cluster"
 	redisServer "github.com/ethpandaops/xatu/pkg/server/store/redis/server"
-	"github.com/ethpandaops/xatu/rust/bench/parity/goconfig/walk"
 )
 
 func load(component, file string) (any, error) {

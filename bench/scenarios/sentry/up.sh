@@ -3,10 +3,10 @@ set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
 if [ ! -x "$MOCK_BIN" ]; then
-	(cd "$REPO_ROOT/rust/bench" && go build -o "$MOCK_BIN" "./mocks/beacon-sse")
+	(cd "$REPO_ROOT/bench" && go build -o "$MOCK_BIN" "./mocks/beacon-sse")
 fi
 if [ ! -x "$SINK_BIN" ]; then
-	(cd "$REPO_ROOT/rust/bench" && go build -o "$SINK_BIN" "./tools/sink")
+	(cd "$REPO_ROOT/bench" && go build -o "$SINK_BIN" "./tools/sink")
 fi
 
 if ! alive "$BENCH_DIR/mock.pid"; then

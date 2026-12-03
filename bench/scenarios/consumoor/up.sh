@@ -10,9 +10,9 @@ if [ "$(ch -q "EXISTS TABLE default.beacon_api_eth_v1_events_attestation_local")
   docker compose up xatu-clickhouse-db-init xatu-clickhouse-migrator >/dev/null 2>&1
 fi
 
-SRC=rust/bench/mocks/consumoor-producer
+SRC=bench/mocks/consumoor-producer
 if [ ! -x "$PRODUCER" ] || [ -n "$(find "$SRC" -name '*.go' -newer "$PRODUCER")" ]; then
-  (cd rust/bench && go build -o "$PRODUCER" ./mocks/consumoor-producer)
+  (cd bench && go build -o "$PRODUCER" ./mocks/consumoor-producer)
 fi
 if [ ! -s "$CORPUS" ]; then
   "$PRODUCER" -mode encode -tables '^beacon_api_eth_' -topic "$TOPIC_PREFIX" -count "$EVENTS" -uniform \

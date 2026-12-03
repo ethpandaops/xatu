@@ -3,9 +3,9 @@ set -euo pipefail
 source "$(dirname "$0")/env.sh"
 mkdir -p "$STATE_DIR" "$BIN_DIR"
 
-[[ -x $BIN_DIR/xatu-go ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/xatu-go" github.com/ethpandaops/xatu)
-[[ -x $BIN_DIR/bench-sink ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/bench-sink" "./tools/sink")
-(cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/beacon-chain-mock" "./mocks/beacon-chain")
+[[ -x $BIN_DIR/xatu-go ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/xatu-go" github.com/ethpandaops/xatu)
+[[ -x $BIN_DIR/bench-sink ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/bench-sink" "./tools/sink")
+(cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/beacon-chain-mock" "./mocks/beacon-chain")
 
 start beacon-mock "$BIN_DIR/beacon-chain-mock" -addr "$MOCK_ADDR" -seconds-per-slot 1 \
   -head-epoch "$HEAD_EPOCH" -anchor-epoch "$ANCHOR_EPOCH" -finalized-epoch "$FINALIZED_EPOCH" -validators 100000

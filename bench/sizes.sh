@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/../.." && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-/tmp/bench/sizes}
 mkdir -p "$out"
 
-(cd "$root/rust/bench" && CGO_ENABLED=1 go build -ldflags "-s -w" -o "$out/xatu-go" github.com/ethpandaops/xatu)
-(cd "$root/rust" && cargo build --release -p xatu --locked)
-cp "$root/rust/target/release/xatu" "$out/xatu-rust"
+(cd "$root/bench" && CGO_ENABLED=1 go build -ldflags "-s -w" -o "$out/xatu-go" github.com/ethpandaops/xatu)
+(cd "$root" && cargo build --release -p xatu --locked)
+cp "$root/target/release/xatu" "$out/xatu-rust"
 
 for impl in go rust; do
   ctx=$(mktemp -d)
   cp "$out/xatu-$impl" "$ctx/xatu"
-  docker build -q -f "$root/rust/bench/images/Dockerfile" -t "xatu-bench:$impl" "$ctx" >/dev/null
+  docker build -q -f "$root/bench/images/Dockerfile" -t "xatu-bench:$impl" "$ctx" >/dev/null
   rm -rf "$ctx"
 done
 

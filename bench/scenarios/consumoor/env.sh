@@ -1,5 +1,5 @@
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../../../.." && pwd)"
+ROOT="$(cd "$HERE/../../.." && pwd)"
 STATE=/tmp/bench/consumoor
 PRODUCER="$STATE/consumoor-producer"
 METRICS="http://127.0.0.1:19100/metrics"

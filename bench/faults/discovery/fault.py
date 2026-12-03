@@ -3,7 +3,7 @@
 
 usage: fault.py <binary> <scenario> [--secs N] [--at N] [--outage N]
 
-A 300-node discv4/discv5 network (rust/bench/mocks/discv-net, seed 1) is crawled with the Go server
+A 300-node discv4/discv5 network (bench/mocks/discv-net, seed 1) is crawled with the Go server
 as coordinator, backed by the compose Postgres. Every mock node has a unique node id, so the node ids
 that reach node_record are an exact count of what discovery handed to the coordinator.
 
@@ -24,12 +24,12 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, "../../../.."))
+REPO = os.path.abspath(os.path.join(HERE, "../../.."))
 sys.path.insert(0, os.path.join(HERE, "../keysink"))
 import harness as h  # noqa: E402
 
 RUN = "/tmp/faults/discovery"
-SCENARIO = os.path.join(REPO, "rust/bench/scenarios/discovery")
+SCENARIO = os.path.join(REPO, "bench/scenarios/discovery")
 COORD = "127.0.0.1:27380"
 COORD_METRICS = "127.0.0.1:27390"
 METRICS = "127.0.0.1:27391"
@@ -99,9 +99,9 @@ def main():
     a = ap.parse_args()
 
     os.makedirs(RUN, exist_ok=True)
-    h.build(REPO, "./rust/bench/faults/keysink", f"{h.BIN}/keysink")
-    h.build(REPO, "./rust/bench/mocks/discv-net", f"{h.BIN}/discv-net")
-    h.build(REPO, "./rust/bench/faults/discovery/nodeid", f"{h.BIN}/disc-nodeid")
+    h.build(REPO, "./bench/faults/keysink", f"{h.BIN}/keysink")
+    h.build(REPO, "./bench/mocks/discv-net", f"{h.BIN}/discv-net")
+    h.build(REPO, "./bench/faults/discovery/nodeid", f"{h.BIN}/disc-nodeid")
     disc_cfg, server_cfg = configs(a.log)
     psql(open(os.path.join(SCENARIO, "reset.sql")).read())
 

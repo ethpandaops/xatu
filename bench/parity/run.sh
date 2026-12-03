@@ -11,7 +11,7 @@ GO="$1"
 RUST="$2"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCENARIOS="$HERE/../scenarios"
-REPO_ROOT="$(cd "$HERE/../../.." && pwd)"
+REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="${OUT:-/tmp/bench/parity/run}"
 RUN_SECONDS="${RUN_SECONDS:-120}"
 TARGET_EPOCH="${TARGET_EPOCH:-2588}"
@@ -31,7 +31,7 @@ trap cleanup EXIT
 
 source "$SCENARIOS/discovery/env.sh"
 if [ -z "${COMPARE_ONLY:-}" ]; then
-  (cd "$REPO_ROOT/rust/bench" && go build -o /tmp/bin/beacon-chain-mock ./mocks/beacon-chain && go build -o /tmp/bin/beacon-sse-mock ./mocks/beacon-sse \
+  (cd "$REPO_ROOT/bench" && go build -o /tmp/bin/beacon-chain-mock ./mocks/beacon-chain && go build -o /tmp/bin/beacon-sse-mock ./mocks/beacon-sse \
     && go build -o /tmp/bin/mev-relay-mock ./mocks/mev-relay && go build -o /tmp/bin/discv-net ./mocks/discv-net)
   mock beacon-chain /tmp/bin/beacon-chain-mock -addr 127.0.0.1:19132 -seconds-per-slot 1 -head-epoch 2600 -anchor-epoch 1000 -finalized-epoch 2590 -validators 100000
   mock beacon-sse /tmp/bin/beacon-sse-mock -addr 127.0.0.1:25052

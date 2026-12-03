@@ -2,7 +2,7 @@
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO=$(cd "$HERE/../../../.." && pwd)
+REPO=$(cd "$HERE/../../.." && pwd)
 WORK=${WORK:-/tmp/faults/relay-monitor}
 BIN_GO=${BIN_GO:-/tmp/bin/xatu-go}
 BIN_RUST=${BIN_RUST:-/tmp/bin/xatu-rust-rm}
@@ -120,7 +120,7 @@ write_config() {
     echo "      workers: $workers"
   } >"$RUN_DIR/config.yaml"
   sed -e "s/127.0.0.1:26120/127.0.0.1:$COORD_PORT/" -e "s/127.0.0.1:26121/127.0.0.1:$COORD_METRICS_PORT/" \
-    "$REPO/rust/bench/scenarios/relay-monitor/coordinator.yaml" >"$RUN_DIR/coordinator.yaml"
+    "$REPO/bench/scenarios/relay-monitor/coordinator.yaml" >"$RUN_DIR/coordinator.yaml"
 }
 
 relay_ports_csv() {

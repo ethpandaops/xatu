@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, "../../../.."))
+REPO = os.path.abspath(os.path.join(HERE, "../../.."))
 WORK = "/tmp/bench/faults/sentry"
 MOCK_ADDR = "127.0.0.1:25152"
 SINK_ADDR = "127.0.0.1:25181"

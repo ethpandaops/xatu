@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 FAULT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT=${REPO_ROOT:-"$(cd "$FAULT_DIR/../../../.." && pwd)"}
+REPO_ROOT=${REPO_ROOT:-"$(cd "$FAULT_DIR/../../.." && pwd)"}
 BIN_DIR=${BIN_DIR:-/tmp/bin}
 SLOT=${FAULT_SLOT:-0}
 STATE_DIR=${STATE_DIR:-/tmp/faults/cannon/slot$SLOT}
@@ -111,9 +111,9 @@ create_db() {
 
 up() {
   create_db
-  [[ -x $BIN_DIR/capsink ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/capsink" "./faults/cannon/capsink")
-  [[ -x $BIN_DIR/faultproxy ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/faultproxy" "./faults/cannon/faultproxy")
-  [[ -x $BIN_DIR/beacon-chain-mock ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/beacon-chain-mock" "./mocks/beacon-chain")
+  [[ -x $BIN_DIR/capsink ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/capsink" "./faults/cannon/capsink")
+  [[ -x $BIN_DIR/faultproxy ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/faultproxy" "./faults/cannon/faultproxy")
+  [[ -x $BIN_DIR/beacon-chain-mock ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/beacon-chain-mock" "./mocks/beacon-chain")
   curl -sf -o /dev/null "http://$MOCK_ADDR/eth/v1/node/version" || start_mock
   curl -sf -o /dev/null "http://$PROXY_ADDR/__fault" || start proxy "$BIN_DIR/faultproxy" -addr "$PROXY_ADDR" -upstream "http://$MOCK_ADDR"
   curl -sf -o /dev/null "http://$COORD_METRICS/metrics" || start_coordinator
@@ -145,7 +145,7 @@ start_el_mock() {
 
 el_up() {
   up
-  [[ -x $BIN_DIR/el-rpc-chain ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/el-rpc-chain" "./mocks/el-rpc-chain")
+  [[ -x $BIN_DIR/el-rpc-chain ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/el-rpc-chain" "./mocks/el-rpc-chain")
   curl -sf -o /dev/null "http://127.0.0.1:$FAULT_EL_MOCK_PORT/" || start_el_mock
   curl -sf -o /dev/null "http://127.0.0.1:$FAULT_EL_PROXY_PORT/__fault" ||
     start el-proxy "$BIN_DIR/faultproxy" -addr "127.0.0.1:$FAULT_EL_PROXY_PORT" -upstream "http://127.0.0.1:$FAULT_EL_MOCK_PORT"

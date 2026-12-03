@@ -2,11 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$(pwd)"
-ROOT="$(cd ../../../.. && pwd)"
+ROOT="$(cd ../../.. && pwd)"
 PER_EVENT="${1:-20}"
 TABLES="${2:-}"
 GO_BIN="${GO_BIN:-/tmp/bin/xatu-go}"
-RS_BIN="${RS_BIN:-$ROOT/rust/target/debug/xatu}"
+RS_BIN="${RS_BIN:-$ROOT/target/debug/xatu}"
 PRODUCER="${PRODUCER:-/tmp/bin/consumoor-producer}"
 OUT="${OUT:-/tmp/bench/consumoor/equiv}"
 RUN="$(date +%s)"
@@ -16,7 +16,7 @@ rm -f "$OUT"/*.tsv "$OUT"/*.diff
 
 ch() { docker exec -i xatu-clickhouse-01 clickhouse client "$@"; }
 
-[ -x "$PRODUCER" ] || (cd "$ROOT/rust/bench" && go build -o "$PRODUCER" "./mocks/consumoor-producer")
+[ -x "$PRODUCER" ] || (cd "$ROOT/bench" && go build -o "$PRODUCER" "./mocks/consumoor-producer")
 
 TABLE_LIST=$("$PRODUCER" -list ${TABLES:+-tables "$TABLES"} 2>/dev/null | cut -f1 | sort -u)
 echo "tables in corpus: $(echo "$TABLE_LIST" | wc -l)" >&2

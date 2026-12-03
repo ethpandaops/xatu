@@ -21,7 +21,7 @@ mkdir -p "$OUT" "$RUN_DIR"
 
 ch() { docker exec -i xatu-clickhouse-01 clickhouse client "$@"; }
 
-(cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/discv-net" ./mocks/discv-net)
+(cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/discv-net" ./mocks/discv-net)
 stop_pid "$RUN_DIR/net-a.pid"
 GOGC=50 "$BIN_DIR/discv-net" "${NET_A_ARGS[@]}" >"$RUN_DIR/net-a.log" 2>&1 &
 echo $! >"$RUN_DIR/net-a.pid"

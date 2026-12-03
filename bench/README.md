@@ -18,13 +18,13 @@ Each directory in `scenarios/` drives one component with the same config for bot
 The Go implementation is no longer in this repository. The Go side of every benchmark, parity and fault script is `github.com/ethpandaops/xatu` at the version pinned in `go.mod` (currently `v1.37.0`, the Go code as it was when it was removed from this repository), listed there as a `tool`. Mocks and tools that import Go packages (`pkg/proto`, `pkg/clmimicry`, the Go configs) use the same version. Build the Go binary from this module:
 
 ```sh
-(cd rust/bench && CGO_ENABLED=1 go build -ldflags "-s -w" -o /tmp/bin/xatu-go github.com/ethpandaops/xatu)
+(cd bench && CGO_ENABLED=1 go build -ldflags "-s -w" -o /tmp/bin/xatu-go github.com/ethpandaops/xatu)
 ```
 
 To compare against another Go version, move the pin to a tag or commit that still contains the Go commands, then rebuild:
 
 ```sh
-cd rust/bench
+cd bench
 go get -tool github.com/ethpandaops/xatu@<tag-or-commit>
 go mod tidy
 go build ./... && go vet ./...
@@ -34,7 +34,7 @@ Releases after the Go implementation was removed only ship `pkg/proto` and `pkg/
 
 ## Run
 
-From `rust/`:
+From the repository root:
 
 ```sh
 cargo build --release -p xatu

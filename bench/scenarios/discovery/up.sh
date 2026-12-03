@@ -3,9 +3,9 @@ set -euo pipefail
 source "$(dirname "$0")/env.sh"
 mkdir -p "$RUN_DIR"
 
-[[ -x "$BIN_DIR/xatu-go" ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/xatu-go" github.com/ethpandaops/xatu)
-[[ -x "$BIN_DIR/bench-sink" ]] || (cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/bench-sink" "./tools/sink")
-(cd "$REPO_ROOT/rust/bench" && go build -o "$BIN_DIR/discv-net" "./mocks/discv-net")
+[[ -x "$BIN_DIR/xatu-go" ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/xatu-go" github.com/ethpandaops/xatu)
+[[ -x "$BIN_DIR/bench-sink" ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/bench-sink" "./tools/sink")
+(cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/discv-net" "./mocks/discv-net")
 
 wait_port() {
   for _ in $(seq 1 100); do

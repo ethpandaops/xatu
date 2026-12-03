@@ -1,5 +1,5 @@
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$HERE/../../../.." && pwd)"
+REPO_ROOT="$(cd "$HERE/../../.." && pwd)"
 WORK="${FAULT_WORK:-/tmp/faults/server}"
 TOOL="$WORK/faulttool"
 GRPC_ADDR=127.0.0.1:19300
@@ -22,7 +22,7 @@ impl_bin() {
 
 build_tool() {
   if [ ! -x "$TOOL" ] || [ -n "$(find "$HERE/faulttool" -newer "$TOOL" -name '*.go')" ]; then
-    (cd "$REPO_ROOT/rust/bench" && go build -o "$TOOL" ./faults/server/faulttool)
+    (cd "$REPO_ROOT/bench" && go build -o "$TOOL" ./faults/server/faulttool)
   fi
 }
 

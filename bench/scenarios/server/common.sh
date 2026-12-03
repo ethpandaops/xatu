@@ -1,5 +1,5 @@
 BENCH_DIR=/tmp/bench/server
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 LOAD_BIN="$BENCH_DIR/server-load"
 PRODUCER_BIN="$BENCH_DIR/consumoor-producer"
 CORPUS="$BENCH_DIR/production-mix.pb"

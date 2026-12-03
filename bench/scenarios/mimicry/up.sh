@@ -3,11 +3,11 @@ set -euo pipefail
 source "$(dirname "$0")/common.sh"
 mkdir -p "$BENCH_DIR"
 
-if [ ! -x /tmp/bin/el-peer-mock ] || [ -n "$(find "$REPO_ROOT/rust/bench/mocks/el-peer" -newer /tmp/bin/el-peer-mock -name '*.go')" ]; then
-  (cd "$REPO_ROOT/rust/bench" && go build -o /tmp/bin/el-peer-mock "./mocks/el-peer")
+if [ ! -x /tmp/bin/el-peer-mock ] || [ -n "$(find "$REPO_ROOT/bench/mocks/el-peer" -newer /tmp/bin/el-peer-mock -name '*.go')" ]; then
+  (cd "$REPO_ROOT/bench" && go build -o /tmp/bin/el-peer-mock "./mocks/el-peer")
 fi
 if [ ! -x /tmp/bin/bench-sink ]; then
-  (cd "$REPO_ROOT/rust/bench" && go build -o /tmp/bin/bench-sink "./tools/sink")
+  (cd "$REPO_ROOT/bench" && go build -o /tmp/bin/bench-sink "./tools/sink")
 fi
 
 if ! alive "$BENCH_DIR/sink.pid"; then

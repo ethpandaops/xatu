@@ -1,6 +1,6 @@
 # cannon scenario
 
-- `up.sh` starts the synthetic beacon node (`rust/bench/mocks/beacon-chain`, 1s slots, Deneb, 100k validators, finality frozen at epoch 2590, blocks from epoch 1000), the bench sink and the Go server as coordinator (Postgres persistence), then writes caught-up coordinator locations for network `7011893082` (finalized 2590, backfill done at 1000). Building the chain's block roots takes ~30s.
+- `up.sh` starts the synthetic beacon node (`bench/mocks/beacon-chain`, 1s slots, Deneb, 100k validators, finality frozen at epoch 2590, blocks from epoch 1000), the bench sink and the Go server as coordinator (Postgres persistence), then writes caught-up coordinator locations for network `7011893082` (finalized 2590, backfill done at 1000). Building the chain's block roots takes ~30s.
 - Idle: every deriver is caught up and sleeps until the next epoch.
 - `load.sh N` moves every backfill marker back to 2590 and counts events delivered to the sink for N seconds from the first one; the 19 enabled consensus derivers backfill independently towards epoch 1000. `beaconValidators` and `attestationReward` are disabled (unless `CANNON_BENCH_ALL_DERIVERS=true`) because each epoch would emit one event per validator (100k).
 - `load.sh N` also reports `blocks_per_s` (BEACON_BLOCK_V2 events) and `blocks_fetched_per_s` (`xatu_cannon_ethereum_blocks_fetched_total`, which counts every deriver's block lookup including cache hits, the metric production dashboards show as blocks fetched).

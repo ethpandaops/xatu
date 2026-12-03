@@ -1,5 +1,5 @@
 BENCH_DIR=/tmp/bench/mimicry
-REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 MOCK_CONTROL=127.0.0.1:18546
 SINK_ADDR=127.0.0.1:18590
 METRICS_ADDR=127.0.0.1:19190

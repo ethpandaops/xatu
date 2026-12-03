@@ -10,6 +10,131 @@ use xatu_proto::Timestamp;
 
 type BoxedError = Box<dyn std::error::Error + Send + Sync>;
 
+/// Column data in `ClickHouse`'s Native layout, sent over the native protocol.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NativeData {
+    Fixed {
+        width: usize,
+        rows: usize,
+        data: Vec<u8>,
+    },
+    Strings {
+        ends: Vec<u64>,
+        data: Vec<u8>,
+    },
+    Nullable {
+        nulls: Vec<u8>,
+        inner: Box<NativeData>,
+    },
+    Array {
+        ends: Vec<u64>,
+        inner: Box<NativeData>,
+    },
+    Tuple(Vec<NativeData>),
+}
+
+impl NativeData {
+    fn fixed<const W: usize>(values: impl ExactSizeIterator<Item = [u8; W]>) -> Self {
+        let rows = values.len();
+        Self::Fixed {
+            width: W,
+            rows,
+            data: values.flatten().collect(),
+        }
+    }
+
+    fn array<T>(rows: &[&[T]], inner: impl FnOnce(&[&T]) -> Self) -> Self {
+        let mut ends = Vec::with_capacity(rows.len());
+        let mut items = Vec::new();
+        for row in rows {
+            items.extend(row.iter());
+            ends.push(items.len() as u64);
+        }
+        Self::Array {
+            ends,
+            inner: Box::new(inner(&items)),
+        }
+    }
+}
+
+/// A named column of a [`NativeBlock`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NativeColumn {
+    pub name: String,
+    pub data_type: String,
+    pub data: NativeData,
+}
+
+/// A batch's columns in `ClickHouse`'s Native layout, for the native protocol.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NativeBlock {
+    pub columns: Vec<NativeColumn>,
+}
+
+/// Receives a batch's columns: the `clickhouse` crate's [`BlockBuilder`] for the
+/// HTTP interface or a [`NativeBlock`] for the native protocol.
+pub trait Sink {
+    fn column<C: Column>(&mut self, name: &str, column: &C) -> anyhow::Result<()>;
+}
+
+impl Sink for BlockBuilder {
+    fn column<C: Column>(&mut self, name: &str, column: &C) -> anyhow::Result<()> {
+        self.upsert_column::<C::Item<'_>>(name)?
+            .add_all((0..column.len()).map(|i| column.item(i)))
+            .map_err(|e| anyhow::anyhow!("encoding column {name}: {e}"))?;
+        Ok(())
+    }
+}
+
+impl Sink for NativeBlock {
+    fn column<C: Column>(&mut self, name: &str, column: &C) -> anyhow::Result<()> {
+        self.columns.push(NativeColumn {
+            name: name.to_string(),
+            data_type: <C::Item<'_> as Encode>::produces().to_string(),
+            data: column.native(),
+        });
+        Ok(())
+    }
+}
+
+/// Values stored in the elements of `Array` and `Map` columns.
+pub trait NativeElem: Sized {
+    fn native(items: &[&Self]) -> NativeData;
+}
+
+macro_rules! native_elem {
+    ($($ty:ty),*) => {
+        $(
+            impl NativeElem for $ty {
+                fn native(items: &[&Self]) -> NativeData {
+                    NativeData::fixed(items.iter().map(|v| v.to_le_bytes()))
+                }
+            }
+        )*
+    };
+}
+
+native_elem!(u8, u16, u32, u64, i32, i64);
+
+impl NativeElem for String {
+    fn native(items: &[&Self]) -> NativeData {
+        let mut ends = Vec::with_capacity(items.len());
+        let mut data = Vec::new();
+        for s in items {
+            data.extend_from_slice(s.as_bytes());
+            ends.push(data.len() as u64);
+        }
+        NativeData::Strings { ends, data }
+    }
+}
+
+impl<T: NativeElem> NativeElem for Vec<T> {
+    fn native(items: &[&Self]) -> NativeData {
+        let rows: Vec<&[T]> = items.iter().map(|v| v.as_slice()).collect();
+        NativeData::array(&rows, T::native)
+    }
+}
+
 pub trait Column: Default + Send {
     type Item<'a>: Encode
     where
@@ -18,17 +143,14 @@ pub trait Column: Default + Send {
     fn len(&self) -> usize;
     fn item(&self, i: usize) -> Self::Item<'_>;
     fn push_default(&mut self);
+    fn native(&self) -> NativeData;
 
     fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
-    fn encode_into(&self, block: &mut BlockBuilder, name: &str) -> anyhow::Result<()> {
-        block
-            .upsert_column::<Self::Item<'_>>(name)?
-            .add_all((0..self.len()).map(|i| self.item(i)))
-            .map_err(|e| anyhow::anyhow!("encoding column {name}: {e}"))?;
-        Ok(())
+    fn encode_into<S: Sink>(&self, block: &mut S, name: &str) -> anyhow::Result<()> {
+        block.column(name, self)
     }
 }
 
@@ -68,6 +190,10 @@ macro_rules! scalar_column {
                 fn push_default(&mut self) {
                     self.0.push(<$ty>::default());
                 }
+
+                fn native(&self) -> NativeData {
+                    NativeData::fixed(self.0.iter().map(|v| v.to_le_bytes()))
+                }
             }
 
             impl Push<$ty> for Col<$ty> {
@@ -79,7 +205,33 @@ macro_rules! scalar_column {
     };
 }
 
-scalar_column!(bool, u8, u16, u32, u64, u128, i8, i16, i32, i64, f32, f64);
+scalar_column!(u8, u16, u32, u64, u128, i8, i16, i32, i64, f32, f64);
+
+impl Column for Col<bool> {
+    type Item<'a> = bool;
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn item(&self, i: usize) -> bool {
+        self.0[i]
+    }
+
+    fn push_default(&mut self) {
+        self.0.push(false);
+    }
+
+    fn native(&self) -> NativeData {
+        NativeData::fixed(self.0.iter().map(|v| [u8::from(*v)]))
+    }
+}
+
+impl Push<bool> for Col<bool> {
+    fn push(&mut self, value: bool) {
+        self.0.push(value);
+    }
+}
 
 impl Column for Col<Ipv6Addr> {
     type Item<'a> = Ipv6Addr;
@@ -94,6 +246,10 @@ impl Column for Col<Ipv6Addr> {
 
     fn push_default(&mut self) {
         self.0.push(Ipv6Addr::UNSPECIFIED);
+    }
+
+    fn native(&self) -> NativeData {
+        NativeData::fixed(self.0.iter().map(Ipv6Addr::octets))
     }
 }
 
@@ -117,6 +273,10 @@ impl Column for Col<Ipv4Addr> {
     fn push_default(&mut self) {
         self.0.push(Ipv4Addr::UNSPECIFIED);
     }
+
+    fn native(&self) -> NativeData {
+        NativeData::fixed(self.0.iter().map(|v| v.to_bits().to_le_bytes()))
+    }
 }
 
 impl Push<Ipv4Addr> for Col<Ipv4Addr> {
@@ -138,6 +298,16 @@ impl Column for Col<uuid::Uuid> {
 
     fn push_default(&mut self) {
         self.0.push(uuid::Uuid::nil());
+    }
+
+    fn native(&self) -> NativeData {
+        NativeData::fixed(self.0.iter().map(|v| {
+            let (hi, lo) = v.as_u64_pair();
+            let mut bytes = [0u8; 16];
+            bytes[..8].copy_from_slice(&hi.to_le_bytes());
+            bytes[8..].copy_from_slice(&lo.to_le_bytes());
+            bytes
+        }))
     }
 }
 
@@ -191,6 +361,13 @@ impl Column for StrCol {
 
     fn push_default(&mut self) {
         self.ends.push(self.data.len());
+    }
+
+    fn native(&self) -> NativeData {
+        NativeData::Strings {
+            ends: self.ends.iter().map(|e| *e as u64).collect(),
+            data: self.data.clone(),
+        }
     }
 }
 
@@ -268,6 +445,14 @@ impl<const N: usize> Column for FixedStr<N> {
     fn push_default(&mut self) {
         self.data.resize(self.data.len() + N, 0);
     }
+
+    fn native(&self) -> NativeData {
+        NativeData::Fixed {
+            width: N,
+            rows: self.len(),
+            data: self.data.clone(),
+        }
+    }
 }
 
 impl<const N: usize> Push<&str> for FixedStr<N> {
@@ -324,6 +509,10 @@ impl Column for DateTime {
 
     fn push_default(&mut self) {
         self.0.push(0);
+    }
+
+    fn native(&self) -> NativeData {
+        NativeData::fixed(self.0.iter().map(|v| v.to_le_bytes()))
     }
 }
 
@@ -419,6 +608,10 @@ impl<const P: u8> Column for DateTime64<P> {
     fn push_default(&mut self) {
         self.0.push(0);
     }
+
+    fn native(&self) -> NativeData {
+        NativeData::fixed(self.0.iter().map(|v| v.to_le_bytes()))
+    }
 }
 
 impl<const P: u8> Push<Option<&Timestamp>> for DateTime64<P> {
@@ -453,6 +646,12 @@ impl Encode for U256Le {
     }
 }
 
+impl NativeElem for U256Le {
+    fn native(items: &[&Self]) -> NativeData {
+        NativeData::fixed(items.iter().map(|v| v.0))
+    }
+}
+
 impl From<U256> for U256Le {
     fn from(v: U256) -> Self {
         Self(v.to_le_bytes())
@@ -475,6 +674,10 @@ impl Column for UInt256 {
 
     fn push_default(&mut self) {
         self.0.push(U256Le([0; 32]));
+    }
+
+    fn native(&self) -> NativeData {
+        NativeData::fixed(self.0.iter().map(|v| v.0))
     }
 }
 
@@ -520,6 +723,10 @@ impl<const P: u8, const S: u8> Column for Decimal<P, S> {
 
     fn push_default(&mut self) {
         self.0.push(0);
+    }
+
+    fn native(&self) -> NativeData {
+        NativeData::fixed(self.0.iter().map(|v| v.to_le_bytes()))
     }
 }
 
@@ -580,6 +787,13 @@ impl<C: Column> Column for Nullable<C> {
     fn push_default(&mut self) {
         self.push_null();
     }
+
+    fn native(&self) -> NativeData {
+        NativeData::Nullable {
+            nulls: self.nulls.iter().map(|n| u8::from(*n)).collect(),
+            inner: Box::new(self.inner.native()),
+        }
+    }
 }
 
 impl<C: Column + Push<V>, V> Push<Option<V>> for Nullable<C> {
@@ -616,6 +830,16 @@ impl<const N: usize> Encode for FixedOwned<N> {
     }
 }
 
+impl<const N: usize> NativeElem for FixedOwned<N> {
+    fn native(items: &[&Self]) -> NativeData {
+        NativeData::Fixed {
+            width: N,
+            rows: items.len(),
+            data: items.iter().flat_map(|v| v.0.iter().copied()).collect(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Arr<T>(pub Vec<Vec<T>>);
 
@@ -625,7 +849,7 @@ impl<T> Default for Arr<T> {
     }
 }
 
-impl<T: Encode + Send> Column for Arr<T> {
+impl<T: Encode + NativeElem + Send> Column for Arr<T> {
     type Item<'a>
         = &'a Vec<T>
     where
@@ -641,6 +865,11 @@ impl<T: Encode + Send> Column for Arr<T> {
 
     fn push_default(&mut self) {
         self.0.push(Vec::new());
+    }
+
+    fn native(&self) -> NativeData {
+        let rows: Vec<&[T]> = self.0.iter().map(Vec::as_slice).collect();
+        NativeData::array(&rows, T::native)
     }
 }
 
@@ -696,7 +925,7 @@ impl<K, V> Default for MapCol<K, V> {
     }
 }
 
-impl<K: Encode + Ord + Send, V: Encode + Send> Column for MapCol<K, V> {
+impl<K: Encode + NativeElem + Ord + Send, V: Encode + NativeElem + Send> Column for MapCol<K, V> {
     type Item<'a>
         = &'a BTreeMap<K, V>
     where
@@ -713,6 +942,23 @@ impl<K: Encode + Ord + Send, V: Encode + Send> Column for MapCol<K, V> {
 
     fn push_default(&mut self) {
         self.0.push(BTreeMap::new());
+    }
+
+    fn native(&self) -> NativeData {
+        let mut ends = Vec::with_capacity(self.0.len());
+        let mut keys = Vec::new();
+        let mut values = Vec::new();
+        for map in &self.0 {
+            for (k, v) in map {
+                keys.push(k);
+                values.push(v);
+            }
+            ends.push(keys.len() as u64);
+        }
+        NativeData::Array {
+            ends,
+            inner: Box::new(NativeData::Tuple(vec![K::native(&keys), V::native(&values)])),
+        }
     }
 }
 

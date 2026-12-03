@@ -24,6 +24,7 @@ use std::marker::PhantomData;
 use std::sync::LazyLock;
 
 use clickhouse::native::Block;
+use clickhouse::native::builder::BlockBuilder;
 use xatu_proto::xatu::{DecoratedEvent, event::Name};
 
 pub use all::all;
@@ -50,7 +51,7 @@ pub trait GeneratedBatch: Default + Send + 'static {
     const TABLE: &'static str;
     const COLUMNS: &'static [&'static str];
     fn rows(&self) -> usize;
-    fn input(&self) -> anyhow::Result<Block>;
+    fn input<S: column::Sink>(&self, block: S) -> anyhow::Result<S>;
     #[cfg(test)]
     fn snapshot(&self) -> Vec<snapshot::Row>;
 }
@@ -62,7 +63,10 @@ pub trait Flatten {
 pub trait ColumnarBatch: Send {
     fn flatten_to(&mut self, event: &DecoratedEvent) -> Result<(), FlattenError>;
     fn rows(&self) -> usize;
+    /// The batch as a block for the HTTP interface.
     fn input(&self) -> anyhow::Result<Block>;
+    /// The batch as a block for the native protocol.
+    fn native_input(&self) -> anyhow::Result<column::NativeBlock>;
     #[cfg(test)]
     fn snapshot(&self) -> Vec<snapshot::Row>;
 }
@@ -77,7 +81,11 @@ impl<B: GeneratedBatch + Flatten> ColumnarBatch for B {
     }
 
     fn input(&self) -> anyhow::Result<Block> {
-        GeneratedBatch::input(self)
+        Ok(GeneratedBatch::input(self, BlockBuilder::new())?.build()?)
+    }
+
+    fn native_input(&self) -> anyhow::Result<column::NativeBlock> {
+        GeneratedBatch::input(self, column::NativeBlock::default())
     }
 
     #[cfg(test)]

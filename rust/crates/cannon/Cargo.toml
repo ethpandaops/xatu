@@ -24,7 +24,6 @@ axum.workspace = true
 # point on SSZ decode, and cannon only re-encodes them, never verifies them.
 bls = { workspace = true, features = ["fake_crypto"] }
 clap.workspace = true
-clickhouse.workspace = true
 eth2.workspace = true
 ethereum_ssz.workspace = true
 futures.workspace = true

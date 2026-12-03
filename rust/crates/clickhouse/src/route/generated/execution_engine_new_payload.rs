@@ -2,10 +2,9 @@
 
 use std::net::Ipv6Addr;
 
-use clickhouse::native::{Block, builder::BlockBuilder};
 use xatu_proto::xatu::DecoratedEvent;
 
-use crate::route::column::{Col, Column, DateTime, DateTime64, FixedStr, Nullable, Push, StrCol};
+use crate::route::column::{Col, Column, DateTime, DateTime64, FixedStr, Nullable, Push, Sink, StrCol};
 use crate::route::convert::normalize_ip_to_ipv6_nullable;
 use crate::route::meta::MetaView;
 
@@ -153,8 +152,7 @@ impl crate::route::GeneratedBatch for Batch {
         self.rows
     }
 
-    fn input(&self) -> anyhow::Result<Block> {
-        let mut b = BlockBuilder::new();
+    fn input<S: Sink>(&self, mut b: S) -> anyhow::Result<S> {
         self.updated_date_time.encode_into(&mut b, "updated_date_time")?;
         self.event_date_time.encode_into(&mut b, "event_date_time")?;
         self.requested_date_time
@@ -208,7 +206,7 @@ impl crate::route::GeneratedBatch for Batch {
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
-        Ok(b.build()?)
+        Ok(b)
     }
 
     #[cfg(test)]

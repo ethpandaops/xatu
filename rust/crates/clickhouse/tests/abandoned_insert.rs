@@ -121,3 +121,106 @@ async fn an_insert_abandoned_on_timeout_is_killed_on_the_server() {
     }
     assert!(killed, "the abandoned insert's query_id is killed");
 }
+
+fn head_event() -> serde_json::Result<DecoratedEvent> {
+    serde_json::from_str(
+        r#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"},"eth_v1_events_head_v2":{"slot":"7","block":"0x01"}}"#,
+    )
+}
+
+async fn abandoned_insert_on_server(admin_dsn: &str) -> anyhow::Result<Vec<(String, String)>> {
+    let admin = xatu_clickhouse::dsn::client(admin_dsn)?;
+    let database = format!("xatu_abandoned_{}", uuid::Uuid::new_v4().simple());
+    admin.execute(&format!("CREATE DATABASE {database}")).await?;
+    let route = xatu_clickhouse::route::all()
+        .into_iter()
+        .find(|r| r.table_name() == "beacon_api_eth_v1_events_head")
+        .ok_or_else(|| anyhow::anyhow!("no head route"))?;
+    let mut batch = route.new_batch();
+    batch.flatten_to(&head_event()?)?;
+    let columns: Vec<String> = batch
+        .native_input()?
+        .columns
+        .iter()
+        .map(|c| format!("`{}` {}", c.name, c.data_type))
+        .collect();
+    let table = format!("{database}.beacon_api_eth_v1_events_head");
+    for sql in [
+        format!("CREATE TABLE {table} ({}) ENGINE = Null", columns.join(", ")),
+        format!("CREATE TABLE {database}.stored (slot UInt32) ENGINE = MergeTree ORDER BY tuple()"),
+        format!(
+            "CREATE MATERIALIZED VIEW {database}.slow TO {database}.stored AS SELECT slot FROM {table} WHERE sleepEachRow(2) = 0"
+        ),
+    ] {
+        admin.execute(&sql).await?;
+    }
+
+    let base = admin_dsn.rsplit_once('/').map_or(admin_dsn, |(b, _)| b);
+    let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
+        "dsn: {base}/{database}\nchgo: {{queryTimeout: 500ms, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+    ))?;
+    let mut writer = Writer::new(&cfg, Metrics::new("xatu", "abandoned_insert_server_test"))?;
+    writer.register_routes(&[Arc::from(route)]);
+    let writer = Arc::new(writer);
+    let result = writer
+        .flush_table_events(HashMap::from([(
+            "beacon_api_eth_v1_events_head",
+            vec![Arc::new(head_event()?)],
+        )]))
+        .await;
+    if result.is_ok() {
+        anyhow::bail!("the insert must fail with a timeout");
+    }
+    writer.stop().await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+
+    admin.execute("SYSTEM FLUSH LOGS").await?;
+    let mut rows: Vec<(String, String)> = admin
+        .fetch_all(&format!(
+            "SELECT 'rows', toString(count()) FROM {database}.stored \
+             UNION ALL SELECT 'insert', toString(exception_code) FROM system.query_log \
+             WHERE has(databases, '{database}') AND query_kind = 'Insert' AND type != 'QueryStart'"
+        ))
+        .await?;
+    admin.execute(&format!("DROP DATABASE {database} SYNC")).await?;
+    rows.sort();
+    Ok(rows)
+}
+
+fn cancelled_before_commit() -> Vec<(String, String)> {
+    [("insert", "394"), ("rows", "0")]
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .to_vec()
+}
+
+fn test_dsn(var: &str, default: &str) -> String {
+    std::env::var(var).unwrap_or_else(|_| default.into())
+}
+
+#[tokio::test]
+#[ignore = "needs ClickHouse with its native port at XATU_CLICKHOUSE_TEST_DSN (default clickhouse://default@127.0.0.1:9000/default)"]
+async fn an_insert_abandoned_on_timeout_is_cancelled_over_the_native_protocol() {
+    let dsn = test_dsn(
+        "XATU_CLICKHOUSE_TEST_DSN",
+        "clickhouse://default@127.0.0.1:9000/default",
+    );
+    assert_eq!(
+        abandoned_insert_on_server(&dsn).await.unwrap(),
+        cancelled_before_commit(),
+        "the insert was cancelled (QUERY_WAS_CANCELLED) before it committed any row"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs ClickHouse with its HTTP port at XATU_CLICKHOUSE_TEST_HTTP_DSN (default http://default@127.0.0.1:8123/default)"]
+async fn an_insert_abandoned_on_timeout_is_cancelled_over_http() {
+    let dsn = test_dsn(
+        "XATU_CLICKHOUSE_TEST_HTTP_DSN",
+        "http://default@127.0.0.1:8123/default",
+    );
+    assert_eq!(
+        abandoned_insert_on_server(&dsn).await.unwrap(),
+        cancelled_before_commit(),
+        "the insert was cancelled (QUERY_WAS_CANCELLED) before it committed any row"
+    );
+}

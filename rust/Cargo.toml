@@ -43,6 +43,7 @@ clap = { version = "4.5", features = ["derive", "env"] }
 clickhouse = { version = "0.15.3", default-features = false, features = ["lz4", "uuid", "rustls-tls-ring", "rustls-tls-webpki-roots"] }
 base64 = "0.22"
 clickhouse-types = "0.1.4"
+clickhouse-c-rs = { version = "0.4.0", default-features = false, features = ["tokio", "tls"] }
 ruint = "1.17"
 flate2 = { version = "1.1", features = ["zlib-rs"] }
 futures = "0.3.31"

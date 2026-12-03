@@ -5,9 +5,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Result, anyhow, bail};
-use clickhouse::Client;
 
-use crate::{config::TlsConfig, dsn};
+use crate::{Client, config::TlsConfig, dsn};
 
 const SET: &str = "xatu";
 const MIGRATIONS_TABLE: &str = "schema_migrations_xatu";
@@ -53,11 +52,6 @@ fn quote_backticks(name: &str) -> String {
     format!("`{}`", name.replace('`', "\\`"))
 }
 
-/// The `clickhouse` crate reads `?` as a bind placeholder; `??` is a literal `?`.
-fn literal(sql: &str) -> String {
-    sql.replace('?', "??")
-}
-
 /// Creates the database named in `dsn` on the `'{cluster}'` cluster if it is
 /// missing, then applies the embedded xatu migration set to it. `dsn` uses the
 /// `ClickHouse` writer format, such as `clickhouse://user:pass@host:9000/mainnet`.
@@ -66,18 +60,15 @@ fn literal(sql: &str) -> String {
 pub async fn up(dsn: &str) -> Result<()> {
     let endpoint = parse(dsn)?;
     let database = endpoint.database.clone();
-    let client = endpoint
-        .client(&TlsConfig::default())
+    let client = Client::new(&endpoint, &TlsConfig::default())
         .map_err(|e| anyhow!("connecting to clickhouse: {e}"))?;
 
     client
-        .clone()
         .with_database("default")
-        .query(&literal(&format!(
+        .execute(&format!(
             "CREATE DATABASE IF NOT EXISTS {} ON CLUSTER '{{cluster}}'",
             quote_backticks(&database)
-        )))
-        .execute()
+        ))
         .await
         .map_err(|e| anyhow!("creating clickhouse database {database:?}: {e}"))?;
 
@@ -99,30 +90,27 @@ pub async fn up(dsn: &str) -> Result<()> {
 
 async fn ensure_version_table(client: &Client, database: &str) -> Result<()> {
     let existing: Option<String> = client
-        .query(&literal(&format!(
+        .fetch_optional(&format!(
             "SHOW TABLES FROM \"{}\" LIKE '{MIGRATIONS_TABLE}'",
             database.replace('"', "\"\"")
-        )))
-        .fetch_optional()
+        ))
         .await?;
     if existing.is_some() {
         return Ok(());
     }
     client
-        .query(&format!(
+        .execute(&format!(
             "CREATE TABLE {MIGRATIONS_TABLE} (version Int64, dirty UInt8, sequence UInt64) Engine=TinyLog"
         ))
-        .execute()
         .await?;
     Ok(())
 }
 
 async fn current_version(client: &Client) -> Result<Option<(u64, bool)>> {
     let row: Option<(i64, u8)> = client
-        .query(&format!(
+        .fetch_optional(&format!(
             "SELECT version, dirty FROM `{MIGRATIONS_TABLE}` ORDER BY sequence DESC LIMIT 1"
         ))
-        .fetch_optional()
         .await?;
     Ok(row.map(|(v, dirty)| (u64::try_from(v).unwrap_or(0), dirty == 1)))
 }
@@ -132,13 +120,10 @@ async fn set_version(client: &Client, version: u64, dirty: bool) -> Result<()> {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos() as u64);
     client
-        .query(&format!(
-            "INSERT INTO {MIGRATIONS_TABLE} (version, dirty, sequence) VALUES (?, ?, ?)"
+        .execute(&format!(
+            "INSERT INTO {MIGRATIONS_TABLE} (version, dirty, sequence) VALUES ({version}, {}, {sequence})",
+            u8::from(dirty)
         ))
-        .bind(version)
-        .bind(u8::from(dirty))
-        .bind(sequence)
-        .execute()
         .await?;
     Ok(())
 }
@@ -164,8 +149,7 @@ async fn apply(client: &Client, migrations: &[Migration]) -> Result<()> {
                 continue;
             }
             client
-                .query(&literal(statement))
-                .execute()
+                .execute(statement)
                 .await
                 .map_err(|e| anyhow!("migration failed in line 0: {statement} (details: {e})"))?;
         }
@@ -194,8 +178,8 @@ mod tests {
         );
         let e = parse("default:pw@localhost:9000/mainnet").unwrap();
         assert_eq!(
-            (e.url.as_str(), e.database.as_str()),
-            ("http://localhost:8123", "mainnet")
+            (e.address(), e.database.as_str()),
+            ("localhost:9000".into(), "mainnet")
         );
     }
 }

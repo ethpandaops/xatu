@@ -13,7 +13,7 @@ use crate::config::TlsConfig;
 
 const TCP_KEEPALIVE: std::time::Duration = std::time::Duration::from_secs(60);
 
-fn client_config(tls: &TlsConfig) -> Result<ClientConfig> {
+pub(crate) fn client_config(tls: &TlsConfig) -> Result<ClientConfig> {
     let provider = Arc::new(ring::default_provider());
     let mut roots = RootCertStore::empty();
     if tls.enabled && !tls.ca_file.is_empty() {

@@ -1959,6 +1959,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "clickhouse-c-rs"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "88f1c7afa0f0ed7fdd9d38bf8014fc6e9630d21eb3c6e847ec2c8efca1bdcb4f"
+dependencies = [
+ "cc",
+ "pkg-config",
+ "rustls",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots 1.0.12",
+]
+
+[[package]]
 name = "clickhouse-macros"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10247,7 +10262,6 @@ dependencies = [
  "axum",
  "bls",
  "clap",
- "clickhouse",
  "eth2",
  "ethereum_ssz",
  "futures",
@@ -10314,6 +10328,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "clickhouse",
+ "clickhouse-c-rs",
  "clickhouse-types",
  "hyper-rustls",
  "hyper-util",
@@ -10429,7 +10444,6 @@ dependencies = [
  "async-trait",
  "axum",
  "clap",
- "clickhouse",
  "crc32fast",
  "discv5",
  "enr",

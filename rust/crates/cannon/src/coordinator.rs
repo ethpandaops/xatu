@@ -7,6 +7,7 @@ use tonic::{
     metadata::{Ascii, MetadataKey, MetadataValue},
     transport::Channel,
 };
+use xatu_clickhouse::quote;
 use xatu_common::output::xatu::{KeepAliveConfig, endpoint};
 use xatu_proto::xatu::{
     CannonLocation, CannonType, GetCannonLocationRequest, UpsertCannonLocationRequest,
@@ -27,7 +28,7 @@ const CREATE_CANNON_LOCATION_TABLE: &str = "CREATE TABLE IF NOT EXISTS cannon_lo
 #[derive(Clone)]
 pub(crate) enum Coordinator {
     Grpc(Grpc),
-    ClickHouse(clickhouse::Client),
+    ClickHouse(xatu_clickhouse::Client),
 }
 
 #[derive(Clone)]
@@ -42,8 +43,7 @@ impl Coordinator {
             let client = xatu_clickhouse::dsn::client(&config.clickhouse.dsn)
                 .map_err(|e| anyhow!("parsing clickhouse dsn: {e}"))?;
             client
-                .query(CREATE_CANNON_LOCATION_TABLE)
-                .execute()
+                .execute(CREATE_CANNON_LOCATION_TABLE)
                 .await
                 .map_err(|e| anyhow!("creating cannon_location table: {e}"))?;
             return Ok(Self::ClickHouse(client));
@@ -60,13 +60,12 @@ impl Coordinator {
             Self::Grpc(g) => g.get_cannon_location(typ, network_id).await,
             Self::ClickHouse(client) => {
                 let value: Option<String> = client
-                    .query(
-                        "SELECT value FROM cannon_location WHERE network_id = {network_id:String} AND type = {type:String} \
+                    .fetch_optional(&format!(
+                        "SELECT value FROM cannon_location WHERE network_id = {} AND type = {} \
                          ORDER BY version DESC LIMIT 1",
-                    )
-                    .param("network_id", network_id)
-                    .param("type", typ.as_str_name())
-                    .fetch_optional()
+                        quote(network_id),
+                        quote(typ.as_str_name())
+                    ))
                     .await
                     .map_err(|e| anyhow!("reading cannon location: {e}"))?;
                 value
@@ -88,14 +87,12 @@ impl Coordinator {
                 let typ = CannonType::try_from(location.r#type)
                     .map_or_else(|_| location.r#type.to_string(), |t| t.as_str_name().to_string());
                 client
-                    .query(
-                        "INSERT INTO cannon_location (network_id, type, value, version) VALUES (?, ?, ?, ?)",
-                    )
-                    .bind(&location.network_id)
-                    .bind(typ)
-                    .bind(value)
-                    .bind(version)
-                    .execute()
+                    .execute(&format!(
+                        "INSERT INTO cannon_location (network_id, type, value, version) VALUES ({}, {}, {}, {version})",
+                        quote(&location.network_id),
+                        quote(&typ),
+                        quote(&value)
+                    ))
                     .await
                     .map_err(|e| anyhow!("writing cannon location: {e}"))
             }

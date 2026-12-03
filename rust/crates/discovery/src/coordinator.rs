@@ -17,6 +17,7 @@ use tonic::{
     metadata::{AsciiMetadataKey, AsciiMetadataValue},
     transport::Channel,
 };
+use xatu_clickhouse::quote;
 use xatu_common::{
     output::xatu::{KeepAliveConfig, endpoint},
     processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod},
@@ -190,7 +191,7 @@ impl ItemExporter<String> for NodeRecordExporter {
 /// coordinator (`xatu`) or a `discovery_node_record` table in `ClickHouse`
 /// (`clickhouse`).
 pub(crate) enum Client {
-    Xatu(XatuClient),
+    Xatu(Box<XatuClient>),
     ClickHouse(ClickHouseStore),
 }
 
@@ -199,7 +200,7 @@ impl Client {
         if config.r#type == COORDINATOR_TYPE_CLICKHOUSE {
             return Ok(Self::ClickHouse(ClickHouseStore::new(config).await?));
         }
-        Ok(Self::Xatu(XatuClient::new(config, seen)?))
+        Ok(Self::Xatu(Box::new(XatuClient::new(config, seen)?)))
     }
 
     pub(crate) async fn start(&self) {
@@ -306,14 +307,19 @@ const CREATE_NODE_RECORD_TABLE: &str = "CREATE TABLE IF NOT EXISTS discovery_nod
 /// The xatu server coordinator's choice of records to dial: not dialed in the
 /// last minute, not connected in the last day, and dialed fewer than 1000 times
 /// in a row.
-const SELECT_STALE_NODE_RECORDS: &str = "SELECT enr, dial_attempts, toUnixTimestamp64Milli(last_connect_time)
+fn select_stale_node_records(consensus: bool, max_records: i32) -> String {
+    format!(
+        "SELECT enr, dial_attempts, toUnixTimestamp64Milli(last_connect_time)
 FROM discovery_node_record FINAL
-WHERE consensus = {consensus:UInt8}
+WHERE consensus = {}
 \tAND dial_attempts < 1000
 \tAND last_dial_time < now64(3) - INTERVAL 1 MINUTE
 \tAND last_connect_time < now64(3) - INTERVAL 1 DAY
 ORDER BY last_dial_time
-LIMIT {max_records:UInt32}";
+LIMIT {max_records}",
+        u8::from(consensus)
+    )
+}
 
 struct NodeRecordRow<'a> {
     enr: &'a str,
@@ -324,7 +330,7 @@ struct NodeRecordRow<'a> {
 }
 
 pub(crate) struct ClickHouseStore {
-    client: clickhouse::Client,
+    client: xatu_clickhouse::Client,
     concurrent_execution_peers: i32,
     concurrent_consensus_peers: i32,
 }
@@ -348,8 +354,7 @@ impl ClickHouseStore {
         let client = xatu_clickhouse::dsn::client(&config.clickhouse.dsn)
             .map_err(|e| anyhow!("parsing clickhouse dsn: {e}"))?;
         client
-            .query(CREATE_NODE_RECORD_TABLE)
-            .execute()
+            .execute(CREATE_NODE_RECORD_TABLE)
             .await
             .map_err(|e| anyhow!("creating discovery_node_record table: {e}"))?;
         Ok(Self {
@@ -383,10 +388,7 @@ impl ClickHouseStore {
         let now = SystemTime::now();
         let rows: Vec<(String, u32, i64)> = self
             .client
-            .query(SELECT_STALE_NODE_RECORDS)
-            .param("consensus", u8::from(consensus))
-            .param("max_records", limit)
-            .fetch_all()
+            .fetch_all(&select_stale_node_records(consensus, limit))
             .await
             .map_err(|e| anyhow!("reading stale node records: {e}"))?;
         if rows.is_empty() {
@@ -426,27 +428,22 @@ impl ClickHouseStore {
             "INSERT INTO discovery_node_record \
              (enr, consensus, dial_attempts, last_dial_time, last_connect_time, version) VALUES ",
         );
-        for (i, _) in rows.iter().enumerate() {
+        for (i, row) in rows.iter().enumerate() {
             if i > 0 {
                 sql.push_str(", ");
             }
             let _ = write!(
                 sql,
-                "(?, ?, ?, fromUnixTimestamp64Milli(?), fromUnixTimestamp64Milli(?), ?)"
+                "({}, {}, {}, fromUnixTimestamp64Milli({}), fromUnixTimestamp64Milli({}), {version})",
+                quote(row.enr),
+                u8::from(row.consensus),
+                row.dial_attempts,
+                row.last_dial_ms,
+                row.last_connect_ms
             );
         }
-        let mut query = self.client.query(&sql);
-        for row in rows {
-            query = query
-                .bind(row.enr)
-                .bind(u8::from(row.consensus))
-                .bind(row.dial_attempts)
-                .bind(row.last_dial_ms)
-                .bind(row.last_connect_ms)
-                .bind(version);
-        }
-        query
-            .execute()
+        self.client
+            .execute(&sql)
             .await
             .map_err(|e| anyhow!("writing node records: {e}"))
     }

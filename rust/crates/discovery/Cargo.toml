@@ -20,7 +20,6 @@ anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 clap.workspace = true
-clickhouse.workspace = true
 crc32fast.workspace = true
 discv5.workspace = true
 enr.workspace = true

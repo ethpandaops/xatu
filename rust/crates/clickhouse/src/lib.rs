@@ -1,10 +1,12 @@
 //! `ClickHouse` writer, route catalog and output sink shared by consumoor and the
 //! `clickhouse` output of every component (Go's `pkg/clickhouse` and `pkg/output/clickhouse`).
 
+mod client;
 pub mod config;
 pub mod dsn;
 pub mod limiter;
 pub mod migration;
+mod native;
 pub mod route;
 pub mod router;
 pub mod sink;
@@ -12,6 +14,8 @@ pub mod telemetry;
 mod tls;
 mod writer;
 
+pub use client::{Client, quote};
+pub use native::{Row, Value};
 pub use writer::{FlushResult, TableEvents, Writer};
 
 use std::sync::LazyLock;

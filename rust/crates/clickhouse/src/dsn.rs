@@ -1,38 +1,42 @@
-use std::time::Duration;
-
 use anyhow::{Result, bail};
-use clickhouse::Client;
 
+use crate::Client;
 use crate::config::TlsConfig;
 
-const HTTP_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(2);
+/// The `ClickHouse` interface a DSN names: the native TCP protocol (`clickhouse://`,
+/// `tcp://`, `clickhouses://` and DSNs without a scheme, as ch-go) or HTTP
+/// (`http://`, `https://`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protocol {
+    Native,
+    Http,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Endpoint {
-    pub url: String,
+    pub protocol: Protocol,
+    pub secure: bool,
+    pub host: String,
+    pub port: u16,
     pub database: String,
     pub user: String,
     pub password: String,
 }
 
 impl Endpoint {
-    /// A client for this endpoint with its database selected.
-    pub fn client(&self, tls: &TlsConfig) -> Result<Client> {
-        let client = if self.url.starts_with("https://") {
-            Client::with_http_client(
-                hyper_util::client::legacy::Client::builder(hyper_util::rt::TokioExecutor::new())
-                    .pool_idle_timeout(HTTP_POOL_IDLE_TIMEOUT)
-                    .build(crate::tls::connector(tls)?),
-            )
+    /// `host:port`, with an IPv6 host in brackets.
+    pub fn address(&self) -> String {
+        if self.host.contains(':') {
+            format!("[{}]:{}", self.host, self.port)
         } else {
-            Client::default()
-        };
-        Ok(client
-            .with_url(&self.url)
-            .with_user(&self.user)
-            .with_password(&self.password)
-            .with_database(&self.database)
-            .with_validation(false))
+            format!("{}:{}", self.host, self.port)
+        }
+    }
+
+    /// The HTTP interface's base URL.
+    pub fn url(&self) -> String {
+        let proto = if self.secure { "https" } else { "http" };
+        format!("{proto}://{}", self.address())
     }
 }
 
@@ -40,7 +44,7 @@ impl Endpoint {
 /// (Go's `clickhouse.ClientOptions`).
 pub fn client(dsn: &str) -> Result<Client> {
     let tls = TlsConfig::default();
-    parse(dsn, &tls)?.client(&tls)
+    Client::new(&parse(dsn, &tls)?, &tls)
 }
 
 fn is_true(v: &str) -> bool {
@@ -72,13 +76,12 @@ fn query_decode(s: &str) -> String {
     percent_decode(&s.replace('+', " "))
 }
 
-/// Parses the Go consumoor DSN (`clickhouse://user:pass@host:9000/db?secure=true`)
-/// the way `pkg/clickhouse/dsn.go` does. The Rust writer speaks `ClickHouse`'s
-/// Native format over the HTTP interface, so the native port is mapped to an
-/// HTTP port: 9000 to 8123 and 9440 to 8443 (`ClickHouse`'s defaults), or the
-/// `http_port` query parameter for any port, which ch-go ignores. Any other
-/// native port without `http_port` is an error. `http://` and `https://` DSNs
-/// are used as given.
+/// Parses the writer DSN (`clickhouse://user:pass@host:9000/db?secure=true`) the
+/// way `pkg/clickhouse/dsn.go` does: native DSNs default to port 9000, or 9440
+/// when the DSN asks for TLS (`clickhouses://`, `secure` or `tls`). `http://` and
+/// `https://` DSNs, which ch-go rejects, use `ClickHouse`'s HTTP interface on the
+/// given port, 8123 or 8443 by default. TLS is on when the DSN asks for it or
+/// `tls.enabled` is set.
 pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
     let dsn = dsn.split_once('#').map_or(dsn, |(d, _)| d);
     let dsn = if dsn.contains("://") {
@@ -111,20 +114,18 @@ pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
             .map_or("", |(_, v)| v.as_str())
     };
 
-    let native = match scheme.as_str() {
-        "clickhouse" | "tcp" | "clickhouses" => true,
-        "http" | "https" => false,
+    let protocol = match scheme.as_str() {
+        "clickhouse" | "tcp" | "clickhouses" => Protocol::Native,
+        "http" | "https" => Protocol::Http,
         other => bail!("unsupported DSN scheme {other:?} for ch-go backend"),
     };
-    let secure = scheme == "clickhouses"
-        || scheme == "https"
-        || is_true(param("secure"))
-        || is_true(param("tls"))
-        || tls.enabled;
+    let dsn_wants_tls =
+        scheme == "clickhouses" || scheme == "https" || is_true(param("secure")) || is_true(param("tls"));
+    let secure = dsn_wants_tls || tls.enabled;
 
     let (host, port) = if let Some(stripped) = host_port.strip_prefix('[') {
         let (h, p) = stripped.split_once(']').unwrap_or((stripped, ""));
-        (format!("[{h}]"), p)
+        (h.to_string(), p)
     } else {
         match host_port.rfind(':') {
             Some(i) => (host_port[..i].to_string(), &host_port[i..]),
@@ -141,20 +142,24 @@ pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
     if host.contains(',') {
         bail!("multiple hosts are not supported by ch-go backend");
     }
-    let http_port = param("http_port");
-    if !http_port.bytes().all(|b| b.is_ascii_digit()) {
-        bail!("invalid http_port {http_port:?} in DSN");
-    }
-    let port = match (native, http_port, port) {
-        (true, "", "") | (false, _, "") => if secure { "8443" } else { "8123" }.to_string(),
-        (true, "", "9000") => "8123".to_string(),
-        (true, "", "9440") => "8443".to_string(),
-        (true, "", p) => bail!(
-            "native port {p} has no known HTTP port: the Rust writer uses ClickHouse's HTTP interface \
-             and maps only 9000 to 8123 and 9440 to 8443; set http_port=<port> in the DSN query (ch-go ignores it)"
-        ),
-        (true, h, _) => h.to_string(),
-        (false, _, p) => p.to_string(),
+    let port = match (port, protocol) {
+        ("", Protocol::Native) => {
+            if dsn_wants_tls {
+                9440
+            } else {
+                9000
+            }
+        }
+        ("", Protocol::Http) => {
+            if secure {
+                8443
+            } else {
+                8123
+            }
+        }
+        (p, _) => p
+            .parse()
+            .map_err(|_| anyhow::anyhow!("parse {dsn:?}: invalid port \":{p}\" after host"))?,
     };
 
     let mut user = "default".to_string();
@@ -184,9 +189,11 @@ pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
     if !param("database").is_empty() {
         database = param("database").to_string();
     }
-    let proto = if secure { "https" } else { "http" };
     Ok(Endpoint {
-        url: format!("{proto}://{host}:{port}"),
+        protocol,
+        secure,
+        host,
+        port,
         database,
         user,
         password,
@@ -197,54 +204,71 @@ pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
 mod tests {
     use super::*;
 
+    fn endpoint(dsn: &str) -> Endpoint {
+        parse(dsn, &TlsConfig::default()).unwrap()
+    }
+
     #[test]
-    fn native_dsn_maps_to_http() {
-        let e = parse("clickhouse://u:p%40ss@localhost:9000/xatu", &TlsConfig::default()).unwrap();
+    fn native_dsns_keep_their_port() {
         assert_eq!(
-            e,
+            endpoint("clickhouse://u:p%40ss@localhost:9200/xatu"),
             Endpoint {
-                url: "http://localhost:8123".into(),
+                protocol: Protocol::Native,
+                secure: false,
+                host: "localhost".into(),
+                port: 9200,
                 database: "xatu".into(),
                 user: "u".into(),
                 password: "p@ss".into(),
             }
         );
-        let e = parse("localhost", &TlsConfig::default()).unwrap();
-        assert_eq!(e.url, "http://localhost:8123");
-        assert_eq!(e.database, "default");
-        let e = parse("clickhouses://h:9440/?database=d", &TlsConfig::default()).unwrap();
-        assert_eq!(e.url, "https://h:8443");
-        assert_eq!(e.database, "d");
+        let e = endpoint("localhost");
+        assert_eq!(
+            (e.protocol, e.address(), e.database.as_str()),
+            (Protocol::Native, "localhost:9000".into(), "default")
+        );
+        let e = endpoint("clickhouses://h/?database=d");
+        assert_eq!((e.secure, e.port, e.database.as_str()), (true, 9440, "d"));
+        let e = endpoint("tcp://h:19000/db?secure=true&http_port=18123");
+        assert_eq!((e.secure, e.port), (true, 19000));
         assert!(parse("ftp://h", &TlsConfig::default()).is_err());
         assert!(parse("clickhouse://a,b:9000", &TlsConfig::default()).is_err());
     }
 
     #[test]
-    fn other_native_ports_need_an_http_port() {
-        let tls = TlsConfig::default();
-        let err = parse("clickhouse://h:19000/db", &tls).unwrap_err().to_string();
-        assert!(err.contains("set http_port=<port>"), "{err}");
-        let e = parse("tcp://h:19000/db?http_port=18123", &tls).unwrap();
-        assert_eq!(e.url, "http://h:18123");
-        let e = parse("clickhouses://h:19440?http_port=18443&database=x", &tls).unwrap();
-        assert_eq!((e.url.as_str(), e.database.as_str()), ("https://h:18443", "x"));
+    fn tls_config_enables_tls_without_changing_the_default_port() {
+        let tls = TlsConfig {
+            enabled: true,
+            ..TlsConfig::default()
+        };
+        let e = parse("clickhouse://h/db", &tls).unwrap();
+        assert_eq!((e.secure, e.port), (true, 9000));
+        let e = parse("http://h/db", &tls).unwrap();
+        assert_eq!(e.url(), "https://h:8443");
+    }
+
+    #[test]
+    fn http_dsns_use_the_http_interface() {
+        let e = endpoint("http://h/db");
         assert_eq!(
-            parse("clickhouse://h:abc", &tls).unwrap_err().to_string(),
-            "parse \"clickhouse://h:abc\": invalid port \":abc\" after host"
+            (e.protocol, e.url(), e.database.as_str()),
+            (Protocol::Http, "http://h:8123".into(), "db")
         );
+        assert_eq!(endpoint("https://u:p@h:18443").url(), "https://h:18443");
     }
 
     #[test]
     fn follows_go_url_parsing() {
         let tls = TlsConfig::default();
         let e = parse("ClickHouse://u@[::1]:9000/db/?password=a+b%2Bc#frag", &tls).unwrap();
-        assert_eq!(e.url, "http://[::1]:8123");
+        assert_eq!((e.host.as_str(), e.address()), ("::1", "[::1]:9000".into()));
         assert_eq!(e.database, "db/");
         assert_eq!(e.password, "a b+c");
         let e = parse("h:/", &tls).unwrap();
+        assert_eq!((e.address(), e.database.as_str()), ("h:9000".into(), "default"));
         assert_eq!(
-            (e.url.as_str(), e.database.as_str()),
-            ("http://h:8123", "default")
+            parse("clickhouse://h:abc", &tls).unwrap_err().to_string(),
+            "parse \"clickhouse://h:abc\": invalid port \":abc\" after host"
         );
     }
 }

@@ -383,6 +383,7 @@ fn generate(table: &str, cols: &[(String, String)], with_metadata: bool) -> Stri
     let has_meta = with_metadata && cols.iter().any(|(n, _)| n.starts_with("meta_"));
     let mut imports = BTreeSet::new();
     imports.insert("Column");
+    imports.insert("Sink");
     for k in &kinds {
         k.imports(&mut imports);
     }
@@ -420,7 +421,6 @@ fn generate(table: &str, cols: &[(String, String)], with_metadata: bool) -> Stri
     if !std_net.is_empty() {
         let _ = writeln!(s, "use std::net::{{{}}};\n", std_net.join(", "));
     }
-    let _ = writeln!(s, "use clickhouse::native::{{Block, builder::BlockBuilder}};");
     if has_meta {
         let _ = writeln!(s, "use xatu_proto::xatu::DecoratedEvent;");
     }
@@ -498,8 +498,7 @@ fn generate(table: &str, cols: &[(String, String)], with_metadata: bool) -> Stri
     }
     s.push_str("    ];\n\n");
     s.push_str("    fn rows(&self) -> usize {\n        self.rows\n    }\n\n");
-    s.push_str("    fn input(&self) -> anyhow::Result<Block> {\n");
-    s.push_str("        let mut b = BlockBuilder::new();\n");
+    s.push_str("    fn input<S: Sink>(&self, mut b: S) -> anyhow::Result<S> {\n");
     for (name, _) in cols {
         let _ = writeln!(
             s,
@@ -507,7 +506,7 @@ fn generate(table: &str, cols: &[(String, String)], with_metadata: bool) -> Stri
             field_name(name)
         );
     }
-    s.push_str("        Ok(b.build()?)\n    }\n\n");
+    s.push_str("        Ok(b)\n    }\n\n");
     s.push_str("    #[cfg(test)]\n    fn snapshot(&self) -> Vec<crate::route::snapshot::Row> {\n");
     s.push_str("        use crate::route::snapshot::Snap;\n");
     s.push_str("        (0..self.rows)\n            .map(|i| {\n                let mut r = crate::route::snapshot::Row::new();\n");

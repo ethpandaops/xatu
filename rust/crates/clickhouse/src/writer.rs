@@ -1,17 +1,16 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
-use clickhouse::Client;
-use clickhouse::native::Block;
-use serde::Deserialize;
-use tokio::sync::{Semaphore, SemaphorePermit, watch};
+use tokio::sync::watch;
 use xatu_proto::xatu::DecoratedEvent;
 
+use crate::client::{Client, Payload, PoolStat, nanos, quote};
 use crate::config::{ChGoConfig, ClickHouseConfig, TableConfig, setting_value};
+use crate::dsn::Protocol;
 use crate::limiter::AdaptiveLimiter;
 use crate::route::{FlattenError, Route};
 use crate::router::event_name_str;
@@ -58,10 +57,8 @@ pub struct Writer {
     chgo: ChGoConfig,
     metrics: Arc<Metrics>,
     client: Client,
-    database: String,
     routes: HashMap<&'static str, Arc<dyn Route>>,
     tables: RwLock<HashMap<String, Arc<TableWriter>>>,
-    pool: Pool,
     stop: watch::Sender<bool>,
     stopped: AtomicBool,
     metrics_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
@@ -70,119 +67,13 @@ pub struct Writer {
 
 const COMPONENT: &str = "chgo_writer";
 
-// Statistics follow puddle's for the `chgo_pool_*` metrics: a connection counts as created when an acquire
-// finds none idle, and idle connections drop back to `minConns` after `connMaxIdleTime` without use.
-struct Pool {
-    conns: Semaphore,
-    max: usize,
-    min: usize,
-    idle_timeout: Duration,
-    created: Instant,
-    total: AtomicUsize,
-    last_used: AtomicU64,
-    acquire_count: AtomicU64,
-    acquire_nanos: AtomicU64,
-    empty_acquire_count: AtomicU64,
-    empty_wait_nanos: AtomicU64,
-    canceled_acquire_count: AtomicU64,
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-struct PoolStat {
-    acquired: usize,
-    total: usize,
-    max: usize,
-    acquire_count: u64,
-    acquire_duration: Duration,
-    empty_acquire_count: u64,
-    empty_wait: Duration,
-    canceled_acquire_count: u64,
-}
-
-struct CancelGuard<'a>(&'a AtomicU64, bool);
-
-impl Drop for CancelGuard<'_> {
-    fn drop(&mut self) {
-        if !self.1 {
-            self.0.fetch_add(1, Ordering::Relaxed);
-        }
-    }
-}
-
-fn nanos(d: Duration) -> u64 {
-    u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
-}
-
-impl Pool {
-    fn new(max: usize, min: usize, idle_timeout: Duration) -> Self {
-        let min = min.min(max);
-        Self {
-            conns: Semaphore::new(max),
-            max,
-            min,
-            idle_timeout,
-            created: Instant::now(),
-            total: AtomicUsize::new(min),
-            last_used: AtomicU64::new(0),
-            acquire_count: AtomicU64::new(0),
-            acquire_nanos: AtomicU64::new(0),
-            empty_acquire_count: AtomicU64::new(0),
-            empty_wait_nanos: AtomicU64::new(0),
-            canceled_acquire_count: AtomicU64::new(0),
-        }
-    }
-
-    async fn acquire(&self) -> Result<SemaphorePermit<'_>, WriteError> {
-        let start = Instant::now();
-        let exhausted = self.conns.available_permits() == 0;
-        let mut guard = CancelGuard(&self.canceled_acquire_count, false);
-        let permit = self.conns.acquire().await.map_err(|_| WriteError::Cancelled)?;
-        guard.1 = true;
-        let waited = nanos(start.elapsed());
-        let acquired = self.acquired();
-        let max = self.max;
-        let grew = self.total.fetch_max(acquired.min(max), Ordering::Relaxed) < acquired;
-        self.acquire_count.fetch_add(1, Ordering::Relaxed);
-        self.acquire_nanos.fetch_add(waited, Ordering::Relaxed);
-        if grew || exhausted {
-            self.empty_acquire_count.fetch_add(1, Ordering::Relaxed);
-            self.empty_wait_nanos.fetch_add(waited, Ordering::Relaxed);
-        }
-        self.last_used
-            .store(nanos(self.created.elapsed()), Ordering::Relaxed);
-        Ok(permit)
-    }
-
-    fn acquired(&self) -> usize {
-        self.max.saturating_sub(self.conns.available_permits())
-    }
-
-    fn stat(&self) -> PoolStat {
-        let acquired = self.acquired();
-        let idle_for = nanos(self.created.elapsed()).saturating_sub(self.last_used.load(Ordering::Relaxed));
-        if Duration::from_nanos(idle_for) >= self.idle_timeout {
-            self.total.store(self.min.max(acquired), Ordering::Relaxed);
-        }
-        PoolStat {
-            acquired,
-            total: self.total.load(Ordering::Relaxed).max(acquired),
-            max: self.max,
-            acquire_count: self.acquire_count.load(Ordering::Relaxed),
-            acquire_duration: Duration::from_nanos(self.acquire_nanos.load(Ordering::Relaxed)),
-            empty_acquire_count: self.empty_acquire_count.load(Ordering::Relaxed),
-            empty_wait: Duration::from_nanos(self.empty_wait_nanos.load(Ordering::Relaxed)),
-            canceled_acquire_count: self.canceled_acquire_count.load(Ordering::Relaxed),
-        }
-    }
-}
-
 const KILL_TIMEOUT: Duration = Duration::from_secs(5);
 
-// ClickHouse keeps executing an HTTP INSERT whose body it has received after the client goes away, so an attempt
+// ClickHouse keeps executing an INSERT whose data it has received after the client goes away, so an attempt
 // abandoned on timeout or shutdown would still commit and its retry would write the rows a second time. ch-go
-// cancels the query on the server instead, which this does with `KILL QUERY`. A server that stops reading its
-// sockets runs every request it has buffered once it resumes, so after an abandoned insert the next one waits for
-// a `SELECT 1` answer before sending its rows.
+// cancels the query on the server instead, which this does with `KILL QUERY` on either protocol. A server that
+// stops reading its sockets runs every request it has buffered once it resumes, so after an abandoned insert the
+// next one waits for a `SELECT 1` answer before sending its rows.
 #[derive(Default)]
 struct Abandoned {
     kills: Mutex<tokio::task::JoinSet<()>>,
@@ -221,11 +112,7 @@ impl Drop for KillOnDrop {
 }
 
 async fn kill_query(client: Client, query_id: String) {
-    let kill = client
-        .query("KILL QUERY WHERE query_id = ? SYNC")
-        .bind(query_id.as_str())
-        .execute();
-    match tokio::time::timeout(KILL_TIMEOUT, kill).await {
+    match tokio::time::timeout(KILL_TIMEOUT, client.kill_query(&query_id)).await {
         Ok(Ok(())) => tracing::debug!(component = COMPONENT, query_id, "Cancelled abandoned insert"),
         Ok(Err(e)) => {
             tracing::debug!(component = COMPONENT, query_id, error = %e, "Failed to cancel abandoned insert");
@@ -246,17 +133,7 @@ struct TableWriter {
     limiter: Option<AdaptiveLimiter>,
     sampler: LogSampler,
     insert_target: String,
-}
-
-#[derive(Debug, clickhouse::Row, Deserialize)]
-struct TableColumn {
-    table: String,
-    name: String,
-}
-
-#[derive(Debug, clickhouse::Row, Deserialize)]
-struct TableName {
-    name: String,
+    settings: Vec<(String, String)>,
 }
 
 fn quote_ident(s: &str) -> String {
@@ -270,20 +147,16 @@ impl Writer {
         cfg.chgo
             .validate()
             .map_err(|e| anyhow::anyhow!("validating clickhouse ch-go config: {e}"))?;
-        let client = endpoint.client(&cfg.tls).map_err(|e| {
+        let client = Client::with_config(&endpoint, &cfg.tls, &cfg.chgo).map_err(|e| {
             anyhow::anyhow!("parsing clickhouse DSN for ch-go backend: resolving TLS config: {e}")
         })?;
-        let max_conns = usize::try_from(cfg.chgo.max_conns).unwrap_or(64).max(1);
-        let min_conns = usize::try_from(cfg.chgo.min_conns).unwrap_or(0);
         Ok(Self {
             cfg: cfg.clone(),
             chgo: cfg.chgo.clone(),
             metrics,
             client,
-            database: endpoint.database,
             routes: HashMap::new(),
             tables: RwLock::new(HashMap::new()),
-            pool: Pool::new(max_conns, min_conns, cfg.chgo.conn_max_idle_time.get()),
             stop: watch::channel(false).0,
             stopped: AtomicBool::new(false),
             metrics_task: Mutex::new(None),
@@ -303,16 +176,9 @@ impl Writer {
     }
 
     pub async fn start(self: &Arc<Self>) -> Result<()> {
-        self.do_with_retry("dial_pool", || async {
-            let _conn = self.pool.acquire().await?;
-            self.client
-                .query("SELECT 1")
-                .execute()
-                .await
-                .map_err(|e| WriteError::from_client(&e))
-        })
-        .await
-        .map_err(|e| anyhow::anyhow!("opening ch-go connection pool: {e}"))?;
+        self.do_with_retry("dial_pool", || self.client.execute("SELECT 1"))
+            .await
+            .map_err(|e| anyhow::anyhow!("opening ch-go connection pool: {e}"))?;
         self.start_pool_metrics();
         tracing::info!(
             component = COMPONENT,
@@ -387,12 +253,11 @@ impl Writer {
     }
 
     fn collect_pool_metrics(&self, prev: PoolStat) -> PoolStat {
-        let stat = self.pool.stat();
+        let stat = self.client.pool_stat();
         let m = &self.metrics;
         m.chgo_pool_acquired_resources.set(stat.acquired as f64);
-        m.chgo_pool_idle_resources
-            .set(stat.total.saturating_sub(stat.acquired) as f64);
-        m.chgo_pool_constructing_resources.set(0.0);
+        m.chgo_pool_idle_resources.set(stat.idle as f64);
+        m.chgo_pool_constructing_resources.set(stat.constructing as f64);
         m.chgo_pool_total_resources.set(stat.total as f64);
         m.chgo_pool_max_resources.set(stat.max as f64);
         m.chgo_pool_acquire_duration
@@ -422,25 +287,20 @@ impl Writer {
     }
 
     pub async fn ping(&self) -> Result<()> {
-        let _conn = self.pool.acquire().await?;
-        self.client.query("SELECT 1").execute().await?;
+        self.client.execute("SELECT 1").await?;
         Ok(())
     }
 
     async fn validate_tables(&self) -> Result<()> {
+        let database = self.client.database();
+        let sql = format!(
+            "SELECT name FROM system.tables WHERE database = {}",
+            quote(database)
+        );
         let existing: HashSet<String> = self
-            .do_with_retry("validate_tables", || async {
-                let _conn = self.pool.acquire().await?;
-                self.client
-                    .query("SELECT name FROM system.tables WHERE database = ?")
-                    .bind(&self.database)
-                    .fetch_all::<TableName>()
-                    .await
-                    .map_err(|e| WriteError::from_client(&e))
-            })
+            .do_with_retry("validate_tables", || self.client.fetch_all::<String>(&sql))
             .await?
             .into_iter()
-            .map(|t| t.name)
             .collect();
         let mut missing: Vec<String> = self
             .routes
@@ -458,7 +318,7 @@ impl Writer {
             return Ok(());
         }
         for table in &missing {
-            tracing::warn!(component = COMPONENT, table = %table, table_suffix = %self.cfg.table_suffix, database = %self.database, "Registered route table does not exist in ClickHouse — INSERTs to this table will be permanently dropped");
+            tracing::warn!(component = COMPONENT, table = %table, table_suffix = %self.cfg.table_suffix, database = %database, "Registered route table does not exist in ClickHouse — INSERTs to this table will be permanently dropped");
         }
         if !self.cfg.fail_on_missing_tables {
             tracing::warn!(
@@ -472,7 +332,7 @@ impl Writer {
         bail!(
             "clickhouse: {} registered route table(s) missing in database {:?} (set failOnMissingTables: false to downgrade to warnings)",
             missing.len(),
-            self.database
+            database
         )
     }
 
@@ -480,26 +340,25 @@ impl Writer {
         if self.routes.is_empty() {
             return Ok(());
         }
+        let database = self.client.database();
         let targets: Vec<String> = self
             .routes
             .keys()
-            .map(|t| format!("{t}{}", self.cfg.table_suffix))
+            .map(|t| quote(&format!("{t}{}", self.cfg.table_suffix)))
             .collect();
+        let sql = format!(
+            "SELECT table, name FROM system.columns WHERE database = {} AND table IN ({})",
+            quote(database),
+            targets.join(", ")
+        );
         let rows = self
-            .do_with_retry("validate_columns", || async {
-                let _conn = self.pool.acquire().await?;
-                self.client
-                    .query("SELECT table, name FROM system.columns WHERE database = ? AND table IN ?")
-                    .bind(&self.database)
-                    .bind(&targets)
-                    .fetch_all::<TableColumn>()
-                    .await
-                    .map_err(|e| WriteError::from_client(&e))
+            .do_with_retry("validate_columns", || {
+                self.client.fetch_all::<(String, String)>(&sql)
             })
             .await?;
         let mut actual: HashMap<String, HashSet<String>> = HashMap::new();
-        for r in rows {
-            actual.entry(r.table).or_default().insert(r.name);
+        for (table, name) in rows {
+            actual.entry(table).or_default().insert(name);
         }
         let mut problems: Vec<(String, Vec<&str>)> = Vec::new();
         for (base, route) in &self.routes {
@@ -528,7 +387,7 @@ impl Writer {
             return Ok(());
         }
         for (table, missing) in &problems {
-            tracing::error!(component = COMPONENT, table = %table, missing_columns = ?missing, missing_count = missing.len(), database = %self.database, "Registered route writes columns that the target table is missing — INSERTs to this table will fail");
+            tracing::error!(component = COMPONENT, table = %table, missing_columns = ?missing, missing_count = missing.len(), database = %database, "Registered route writes columns that the target table is missing — INSERTs to this table will fail");
         }
         if !self.cfg.fail_on_missing_tables {
             tracing::warn!(
@@ -541,7 +400,7 @@ impl Writer {
         bail!(
             "clickhouse: {} table(s) have route columns missing from the target schema in database {:?} — apply the matching migration before deploying this binary (set failOnMissingTables: false to downgrade to warnings)",
             problems.len(),
-            self.database
+            database
         )
     }
 
@@ -570,11 +429,17 @@ impl Writer {
                 .collect::<Vec<_>>()
                 .join(", ")
         });
+        let config = self.cfg.table_config_for(base);
         let tw = Arc::new(TableWriter {
             insert_target: format!("{} ({columns})", quote_ident(&table)),
+            settings: config
+                .insert_settings
+                .iter()
+                .map(|(k, v)| (k.clone(), setting_value(v)))
+                .collect(),
             table: table.clone(),
             base_table: base,
-            config: self.cfg.table_config_for(base),
+            config,
             limiter: AdaptiveLimiter::new(&self.chgo.adaptive_limiter),
             route,
             sampler: LogSampler::new(Duration::from_secs(30)),
@@ -663,7 +528,7 @@ impl Writer {
             );
         };
         let canonical = tw.base_table.starts_with("canonical_");
-        let (block, rows) = {
+        let (payload, rows) = {
             let mut batch = route.new_batch();
             let mut flatten_errs = 0usize;
             let mut last_err: Option<FlattenError> = None;
@@ -738,8 +603,14 @@ impl Writer {
             if rows == 0 {
                 return (invalid, Ok(()));
             }
-            match batch.input() {
-                Ok(block) => (block, rows),
+            let payload = match self.client.protocol() {
+                Protocol::Http => batch.input().map(Payload::Http),
+                Protocol::Native => batch
+                    .native_input()
+                    .and_then(|block| Ok(Payload::Native(crate::native::prepare(&block)?))),
+            };
+            match payload {
+                Ok(payload) => (payload, rows),
                 Err(e) => {
                     self.metrics
                         .write_errors
@@ -760,7 +631,7 @@ impl Writer {
         let res = self
             .do_with_retry(&op, || async {
                 match &tw.limiter {
-                    None => self.insert(tw, &block).await,
+                    None => self.insert(tw, &payload).await,
                     Some(limiter) => {
                         let Ok(permit) = limiter.acquire().await else {
                             self.metrics
@@ -769,7 +640,7 @@ impl Writer {
                                 .inc();
                             return Err(WriteError::LimiterRejected);
                         };
-                        let r = self.insert(tw, &block).await;
+                        let r = self.insert(tw, &payload).await;
                         if r.is_ok() {
                             permit.record();
                         } else {
@@ -812,35 +683,21 @@ impl Writer {
         (invalid, Ok(()))
     }
 
-    async fn insert(&self, tw: &TableWriter, block: &Block) -> Result<(), WriteError> {
-        let _conn = self.pool.acquire().await?;
+    async fn insert(&self, tw: &TableWriter, payload: &Payload) -> Result<(), WriteError> {
+        let mut conn = self.client.acquire().await?;
         if self.abandoned.probe_first.load(Ordering::Relaxed) {
-            self.client
-                .query("SELECT 1")
-                .execute()
-                .await
-                .map_err(|e| WriteError::from_client(&e))?;
+            conn.execute("SELECT 1").await?;
             self.abandoned.probe_first.store(false, Ordering::Relaxed);
         }
         let query_id = uuid::Uuid::new_v4().to_string();
-        let mut insert = self.client.insert_native_unescaped(&tw.insert_target);
-        for (k, v) in &tw.config.insert_settings {
-            insert = insert.with_setting(k.clone(), setting_value(v));
-        }
-        insert = insert.with_setting("query_id", query_id.clone());
         let in_flight = KillOnDrop {
             client: self.client.clone(),
-            query_id: Some(query_id),
+            query_id: Some(query_id.clone()),
             abandoned: self.abandoned.clone(),
         };
-        let res = async {
-            insert
-                .write(block)
-                .await
-                .map_err(|e| WriteError::from_client(&e))?;
-            insert.end().await.map_err(|e| WriteError::from_client(&e))
-        }
-        .await;
+        let res = conn
+            .insert(&tw.insert_target, &tw.settings, &query_id, payload)
+            .await;
         in_flight.disarm();
         res
     }

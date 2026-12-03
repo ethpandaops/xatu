@@ -799,7 +799,7 @@ func NewExecutionPayloadEventFromAPIV1(ev *apiv1.ExecutionPayloadEvent) *Executi
 
 	return &ExecutionPayloadEvent{
 		Slot:                &wrapperspb.UInt64Value{Value: uint64(ev.Slot)},
-		BuilderIndex:        &wrapperspb.UInt64Value{Value: ev.BuilderIndex},
+		BuilderIndex:        &wrapperspb.UInt64Value{Value: uint64(ev.BuilderIndex)},
 		BlockHash:           ev.BlockHash.String(),
 		BlockRoot:           ev.BlockRoot.String(),
 		ExecutionOptimistic: ev.ExecutionOptimistic,

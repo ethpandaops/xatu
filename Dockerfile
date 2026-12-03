@@ -10,14 +10,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /src
 COPY pkg/proto pkg/proto
 COPY deploy/migrations/clickhouse deploy/migrations/clickhouse
-COPY rust rust
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY crates crates
 ARG VERSION=dev
 ARG GIT_COMMIT=unknown
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
   --mount=type=cache,target=/usr/local/cargo/git \
-  --mount=type=cache,target=/src/rust/target \
-  cd rust \
-  && XATU_RELEASE="${VERSION}" XATU_GIT_COMMIT="${GIT_COMMIT}" cargo build --release --locked -p xatu \
+  --mount=type=cache,target=/src/target \
+  XATU_RELEASE="${VERSION}" XATU_GIT_COMMIT="${GIT_COMMIT}" cargo build --release --locked -p xatu \
   && install -m 0755 target/release/xatu /bin/xatu
 
 # cryo is the execution-layer extractor used by EL cannon. We build from git

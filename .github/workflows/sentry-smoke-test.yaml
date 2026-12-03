@@ -3,7 +3,13 @@ name: Sentry Smoke Test
 on:
   pull_request:
     paths:
-      - 'rust/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'deny.toml'
+      - 'clippy.toml'
+      - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
       - 'Dockerfile'
@@ -74,7 +80,7 @@ jobs:
           ${{ runner.temp }}/cargo-registry
           ${{ runner.temp }}/cargo-git
           ${{ runner.temp }}/cargo-target
-        key: docker-cargo-${{ hashFiles('rust/Cargo.lock') }}
+        key: docker-cargo-${{ hashFiles('Cargo.lock') }}
         restore-keys: docker-cargo-
     - name: Inject Cargo caches into BuildKit
       if: steps.canary.outputs.skip != 'true'
@@ -85,7 +91,7 @@ jobs:
           {
             "${{ runner.temp }}/cargo-registry": "/usr/local/cargo/registry",
             "${{ runner.temp }}/cargo-git": "/usr/local/cargo/git",
-            "${{ runner.temp }}/cargo-target": "/src/rust/target"
+            "${{ runner.temp }}/cargo-target": "/src/target"
           }
         scratch-dir: ${{ runner.temp }}/dance-scratch
         skip-extraction: true

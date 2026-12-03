@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn example_config_parses_and_validates() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../example_consumoor.yaml");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_consumoor.yaml");
         let cfg: Config = xatu_common::config::load(&path).unwrap();
         cfg.validate().unwrap();
         assert_eq!(cfg.kafka.output_batch_count, 10_000);

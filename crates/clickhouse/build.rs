@@ -2,7 +2,7 @@ use std::{fmt::Write as _, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../deploy/migrations/clickhouse/xatu")
+        .join("../../deploy/migrations/clickhouse/xatu")
         .canonicalize()?;
     println!("cargo:rerun-if-changed={}", dir.display());
     let mut files = Vec::new();

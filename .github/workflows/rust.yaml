@@ -3,7 +3,13 @@ name: Rust
 on:
   pull_request:
     paths:
-      - 'rust/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'deny.toml'
+      - 'clippy.toml'
+      - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
       - '.github/workflows/rust.yaml'
@@ -11,7 +17,13 @@ on:
     branches:
       - master
     paths:
-      - 'rust/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'deny.toml'
+      - 'clippy.toml'
+      - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
       - '.github/workflows/rust.yaml'
@@ -23,10 +35,6 @@ concurrency:
 
 permissions:
   contents: read
-
-defaults:
-  run:
-    working-directory: rust
 
 env:
   CARGO_TERM_COLOR: always
@@ -54,7 +62,6 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: rust
           shared-key: lint
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
@@ -73,7 +80,6 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: rust
           shared-key: test
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
@@ -90,22 +96,4 @@ jobs:
           persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
-          manifest-path: rust/Cargo.toml
-
-  bench-go:
-    name: bench tooling (Go)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: rust/bench
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        with:
-          go-version-file: rust/bench/go.mod
-          cache-dependency-path: rust/bench/go.sum
-      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-      - run: go vet ./...
-      - run: go build ./...
+          manifest-path: Cargo.toml

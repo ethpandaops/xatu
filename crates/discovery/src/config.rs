@@ -455,7 +455,7 @@ mod tests {
 
     #[test]
     fn example_config_parses_with_go_defaults() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../example_discovery.yaml");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_discovery.yaml");
         let cfg: Config = xatu_common::config::load(std::path::Path::new(path)).unwrap();
         assert_eq!(cfg.coordinator.concurrent_consensus_peers, 100);
         assert_eq!(cfg.coordinator.batch_timeout, Duration::from_secs(5));

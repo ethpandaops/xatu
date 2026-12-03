@@ -68,12 +68,11 @@ Download the latest release from the [Releases page](https://github.com/ethpanda
 
 ### Build from source
 
-The `xatu` binary is written in Rust and lives in [`rust/`](./rust). Building it needs the toolchain pinned in `rust/rust-toolchain.toml`, `protoc` and `cmake`:
+The `xatu` binary is a Rust workspace at the repository root ([`crates/`](./crates)). Building it needs the toolchain pinned in `rust-toolchain.toml`, `protoc` and `cmake`:
 
 ```bash
-cd rust
 cargo build --release -p xatu
-./target/release/xatu sentry --config ../example_sentry.yaml
+./target/release/xatu sentry --config example_sentry.yaml
 ```
 
 Each mode is a cargo feature, so `cargo build --release -p xatu --no-default-features --features sentry` builds a binary with only the sentry.

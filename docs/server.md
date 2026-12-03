@@ -275,10 +275,10 @@ migrate -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disa
 ```bash
 # docker
 docker run -d --name xatu-server -v $HOST_DIR_CHANGE_ME/config.yaml:/opt/xatu/config.yaml -p 9090:9090 -p 8080:8080 -it ethpandaops/xatu:latest server --config /opt/xatu/config.yaml
-# build (from rust/)
+# build
 cargo build --release -p xatu
 ./target/release/xatu server --config server.yaml
-# dev (from rust/)
+# dev
 cargo run -p xatu -- server --config server.yaml
 ```
 
@@ -291,7 +291,7 @@ Requires postgres and [golange-migrate](https://github.com/golang-migrate/migrat
 psql -h localhost -U postgres -W -c "create database xatu;"
 # Run migrations (requires https://github.com/golang-migrate/migrate tool)
 migrate -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disable" -path ./migrations/postgres up
-# Run the server (from rust/)
+# Run the server
 cargo run --release -p xatu -- server --config server.yaml
 ```
 
@@ -306,6 +306,6 @@ docker run -p 5432:5432 --name xatupostgres -e POSTGRES_PASSWORD=password -d pos
 docker exec -it xatupostgres psql -U postgres -W -c "create database xatu;"
 # Run migrations
 docker run -v "$(pwd)/migrations/postgres":/migrations --network host migrate/migrate -path=/migrations/ -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disable" up
-# Run the server (from rust/)
+# Run the server
 cargo run --release -p xatu -- server --config server.yaml
 ```

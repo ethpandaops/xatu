@@ -3,7 +3,13 @@ name: test-build
 on:
   pull_request:
     paths:
-      - 'rust/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'deny.toml'
+      - 'clippy.toml'
+      - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
       - 'Dockerfile'

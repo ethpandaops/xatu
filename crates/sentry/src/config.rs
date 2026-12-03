@@ -512,11 +512,8 @@ mod tests {
 
     #[test]
     fn example_config_parses_with_go_defaults() {
-        let raw = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../example_sentry.yaml"
-        ))
-        .unwrap();
+        let raw = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_sentry.yaml"))
+            .unwrap();
         let (cfg, preset) = load(&raw, &Overrides::default()).unwrap();
         assert!(preset.is_none());
         assert_eq!(cfg.name, "example-instance");

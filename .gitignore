@@ -18,3 +18,7 @@ sage.yaml
 relay-monitor.yaml
 cities1000.txt
 countries.txt
+/target
+/bench/results/
+/bench/faults/*/results/
+__pycache__/

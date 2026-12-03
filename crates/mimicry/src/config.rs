@@ -252,11 +252,8 @@ mod tests {
 
     #[test]
     fn example_config_parses() {
-        let raw = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../example_mimicry.yaml"
-        ))
-        .unwrap_or_default();
+        let raw = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_mimicry.yaml"))
+            .unwrap_or_default();
         let cfg: Config = serde_yaml::from_str(&raw).unwrap_or_default();
         assert_eq!(cfg.name, "example-instance");
         assert_eq!(cfg.capture_delay, Duration::from_secs(180));

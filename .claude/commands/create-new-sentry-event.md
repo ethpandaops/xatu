@@ -1,6 +1,6 @@
 # Create New Sentry Event Command
 
-This command provides a step-by-step template for adding a new event type to the xatu sentry pipeline with complete end-to-end data flow. Every component is the Rust `xatu` binary under `rust/` (read `rust/AGENTS.md` for the crate layout and lint rules); the `.proto` files in `pkg/proto` are shared by the Rust crates and the remaining Go packages.
+This command provides a step-by-step template for adding a new event type to the xatu sentry pipeline with complete end-to-end data flow. Every component is the Rust `xatu` binary in the Cargo workspace at the repository root (read `AGENTS.md` for the crate layout and lint rules); the `.proto` files in `pkg/proto` are shared by the Rust crates and the remaining Go packages.
 
 ## Usage
 ```bash
@@ -70,7 +70,7 @@ AdditionalEth{ApiVersion}Events{EventName}Data eth_{api_version}_events_{event_n
 buf generate
 ```
 
-This regenerates the Go bindings (`*.pb.go`), which `pkg/clmimicry`, `pkg/output` and `pkg/clickhouse` still compile against. The Rust bindings need no command: `rust/crates/proto/build.rs` compiles every `.proto` in `pkg/proto/{eth/v1,eth/v2,libp2p,libp2p/gossipsub,mevrelay,noderecord,xatu}` with prost, tonic and pbjson on the next `cargo build`. Only a new proto directory needs adding to that list and to the modules in `rust/crates/proto/src/lib.rs`.
+This regenerates the Go bindings (`*.pb.go`), which `pkg/clmimicry`, `pkg/output` and `pkg/clickhouse` still compile against. The Rust bindings need no command: `crates/proto/build.rs` compiles every `.proto` in `pkg/proto/{eth/v1,eth/v2,libp2p,libp2p/gossipsub,mevrelay,noderecord,xatu}` with prost, tonic and pbjson on the next `cargo build`. Only a new proto directory needs adding to that list and to the modules in `crates/proto/src/lib.rs`.
 
 The generated Rust names used below are:
 
@@ -83,9 +83,9 @@ The generated Rust names used below are:
 | additional data message | `client_meta::AdditionalEth{ApiVersion}Events{EventName}Data` |
 
 ### 6. Decode and Decorate the Event in the Sentry
-**File**: `rust/crates/sentry/src/events.rs`
+**File**: `crates/sentry/src/events.rs`
 
-Each event has a conversion function that turns the beacon API payload into a `Converted` (event name, `Data` payload and client `AdditionalData`); `events::decorate` later wraps it in a `DecoratedEvent` with a fresh UUID, the corrected timestamp and the client meta. The `Wallclock` (`rust/crates/sentry/src/wallclock.rs`) builds the `SlotV2`, `EpochV2` and `PropagationV2` values.
+Each event has a conversion function that turns the beacon API payload into a `Converted` (event name, `Data` payload and client `AdditionalData`); `events::decorate` later wraps it in a `DecoratedEvent` with a fresh UUID, the corrected timestamp and the client meta. The `Wallclock` (`crates/sentry/src/wallclock.rs`) builds the `SlotV2`, `EpochV2` and `PropagationV2` values.
 
 If Lighthouse has no type for the payload, add a `Deserialize` struct. Beacon API numbers are quoted strings, so use the `quoted_u64`/`opt_quoted_u64` helpers. Add a `dedup_key` when the raw JSON is not a stable duplicate key (`FastConfirmation` and `RawAttestation` are examples):
 ```rust
@@ -132,7 +132,7 @@ pub(crate) fn {event_name}(w: &Wallclock, now: SystemTime, e: &{EventName}) -> C
 Events without a slot use the wall clock instead: `voluntary_exit` calls `wallclock_now(w)` for `wallclock_slot`/`wallclock_epoch` and `w.epoch_v2(epoch)` for the payload epoch.
 
 ### 7. Add a Duplicate Cache
-**File**: `rust/crates/sentry/src/cache.rs`
+**File**: `crates/sentry/src/cache.rs`
 
 Add a field to `DuplicateCache` and initialise it in `DuplicateCache::new()`:
 ```rust
@@ -155,7 +155,7 @@ impl DuplicateCache {
 `Duplicates` is a sharded TTL set (7 minutes, `CONSENSUS_TTL`) that sweeps expired keys as it is used, so there is nothing to start or stop. Use `seen(key)` with a `u64` key, or `seen_bytes(data)` to hash the raw payload.
 
 ### 8. Subscribe to the Topic in the Sentry
-**File**: `rust/crates/sentry/src/sentry.rs`
+**File**: `crates/sentry/src/sentry.rs`
 
 `spawn_subscriptions` opens one SSE stream per topic in `ethereum.beaconSubscriptions` (or `DEFAULT_TOPICS` when the config leaves it unset) and logs `unsupported event topic` for anything it does not know. Topics Lighthouse cannot decode take the raw path: `run_raw` reads `/eth/v1/events?topics={event_topic}` through the `sse` decoder and passes each message to `on_raw`.
 
@@ -194,9 +194,9 @@ EventKind::VoluntaryExit(e) => {
 Add the topic to `DEFAULT_TOPICS` only if every sentry should subscribe to it without a config change.
 
 ### 9. Accept the Event in the Server
-**File**: `rust/crates/server/src/events.rs`
+**File**: `crates/server/src/events.rs`
 
-The event ingester (`rust/crates/server/src/ingest.rs`) calls `events::validate`, `events::filter` and `events::append_server_meta` for every event. `validate` rejects names missing from the `routes!` table, and that error fails the **whole** request, so a sentry sending the new event to a server without this entry loses every event in the batch.
+The event ingester (`crates/server/src/ingest.rs`) calls `events::validate`, `events::filter` and `events::append_server_meta` for every event. `validate` rejects names missing from the `routes!` table, and that error fails the **whole** request, so a sentry sending the new event to a server without this entry loses every event in the batch.
 
 Add the name and its `Data` variant to `routes!` (alphabetical order):
 ```rust
@@ -229,7 +229,7 @@ Some(Data::Eth{ApiVersion}Events{EventName}(d)) if d.field_name.is_empty() => in
 >
 > `deploy/migrations/clickhouse/lint.sh` checks these rules. Use the number after the
 > highest existing migration (numbers can have gaps). `xatu migrate clickhouse` embeds
-> every `*.sql` in the set at build time (`rust/crates/clickhouse/build.rs`).
+> every `*.sql` in the set at build time (`crates/clickhouse/build.rs`).
 
 Follow `002_fast_confirmation.up.sql`:
 ```sql
@@ -290,9 +290,9 @@ DROP TABLE IF EXISTS beacon_api_eth_{api_version}_events_{event_name}_local ON C
 Then run `make .proto-clickhouse` (needs Docker and buf) to regenerate the typed read package `pkg/proto/clickhouse` from the migrations; the `ClickHouse protos` CI workflow fails when it drifts.
 
 ### 11. Add the ClickHouse Route
-There is no Vector Kafka-to-ClickHouse pipeline any more. The server's Kafka output writes protobuf to `xatu-protobuf-${event-name}` (`xatu-protobuf-beacon-api-eth-{api_version}-events-{event-name}`, see `deploy/local/docker-compose/xatu-server.yaml`), and consumoor (`rust/crates/consumoor`) and the `clickhouse` output sink write rows through the per-table routes in `rust/crates/clickhouse`. The router nacks an event with no route unless it is listed in `UNSUPPORTED` in `rust/crates/clickhouse/src/route/mod.rs`, so add the route before the event is shipped.
+There is no Vector Kafka-to-ClickHouse pipeline any more. The server's Kafka output writes protobuf to `xatu-protobuf-${event-name}` (`xatu-protobuf-beacon-api-eth-{api_version}-events-{event-name}`, see `deploy/local/docker-compose/xatu-server.yaml`), and consumoor (`crates/consumoor`) and the `clickhouse` output sink write rows through the per-table routes in `crates/clickhouse`. The router nacks an event with no route unless it is listed in `UNSUPPORTED` in `crates/clickhouse/src/route/mod.rs`, so add the route before the event is shipped.
 
-**File**: `rust/crates/clickhouse/routes.yaml`
+**File**: `crates/clickhouse/routes.yaml`
 
 Add the table under `tables:` (alphabetical), as `beacon_api_eth_v1_events_voluntary_exit` and `beacon_api_eth_v1_events_fast_confirmation` do:
 ```yaml
@@ -303,26 +303,26 @@ Add the table under `tables:` (alphabetical), as `beacon_api_eth_v1_events_volun
     columns:
       some_column: additional.some.path
 ```
-`require` lists paths whose absence makes the event invalid. Columns resolve by convention (the column name is split on `_` and matched as a field path against the event's additional data and payload; `SlotV2`/`EpochV2` give their number, timestamps become `DateTime`), so `slot`, `slot_start_date_time`, `propagation_slot_start_diff`, `epoch`, `epoch_start_date_time` and payload fields of the same name need no entry. Add a `columns:` entry only for a column that does not match. The expression language is documented at the top of `rust/crates/clickhouse/rowgen/src/main.rs`.
+`require` lists paths whose absence makes the event invalid. Columns resolve by convention (the column name is split on `_` and matched as a field path against the event's additional data and payload; `SlotV2`/`EpochV2` give their number, timestamps become `DateTime`), so `slot`, `slot_start_date_time`, `propagation_slot_start_diff`, `epoch`, `epoch_start_date_time` and payload fields of the same name need no entry. Add a `columns:` entry only for a column that does not match. The expression language is documented at the top of `crates/clickhouse/rowgen/src/main.rs`.
 
 Generate the route against a local ClickHouse with the migrations applied (`docker compose up -d xatu-clickhouse-01 ...` then `docker compose up xatu-clickhouse-migrator`):
 ```bash
 cd rust
 cargo run -p xatu-clickhouse-rowgen -- --url http://localhost:8123 --password "$CLICKHOUSE_PASSWORD"
 ```
-This writes `rust/crates/clickhouse/src/route/generated/beacon_api_eth_{api_version}_events_{event_name}.rs` (the columnar `Batch`, its `Flatten` impl and `route()`, compare `beacon_api_eth_v1_events_voluntary_exit.rs`) and registers it in `generated/mod.rs`. Never edit the generated files by hand; change `routes.yaml` and regenerate.
+This writes `crates/clickhouse/src/route/generated/beacon_api_eth_{api_version}_events_{event_name}.rs` (the columnar `Batch`, its `Flatten` impl and `route()`, compare `beacon_api_eth_v1_events_voluntary_exit.rs`) and registers it in `generated/mod.rs`. Never edit the generated files by hand; change `routes.yaml` and regenerate.
 
 **Go `pkg/clickhouse/route`**: still built for the Go `pkg/output/clickhouse` sink, and two of its tests (`TestRegistryCoversAllKnownEvents` in `routes_test.go`, `TestCompletenessEveryEventNameHasRoute` in `completeness_test.go`) fail for any `Event_Name` without a Go route or a documented exclusion. No remaining Go component emits sentry events, so add the new name with a reason to `intentionallyUnsupportedEvents` in `pkg/clickhouse/route/unsupported_events.go` and to `eventNamesWithoutRoute` in `pkg/clickhouse/route/completeness_test.go`. Mirror the Go route instead (`make clickhouse-routes`, then a hand-written file like `pkg/clickhouse/route/beacon/beacon_api_eth_v1_events_voluntary_exit.go`) only if the Go output must write this table.
 
 ## Testing Checklist
 
-- [ ] Sentry unit tests in the `tests` module of `rust/crates/sentry/src/events.rs`: decode a sample SSE payload, convert it and assert the `Data` fields and additional data (slot, epoch, propagation); assert equal payloads give one `dedup_key`
-- [ ] Server: extend `known_names_validate_their_payload_type` in `rust/crates/server/src/events.rs` (right payload validates, wrong payload is `RouteError::Invalid`) and test any extra `validate` rule
+- [ ] Sentry unit tests in the `tests` module of `crates/sentry/src/events.rs`: decode a sample SSE payload, convert it and assert the `Data` fields and additional data (slot, epoch, propagation); assert equal payloads give one `dedup_key`
+- [ ] Server: extend `known_names_validate_their_payload_type` in `crates/server/src/events.rs` (right payload validates, wrong payload is `RouteError::Invalid`) and test any extra `validate` rule
 - [ ] ClickHouse route: flatten a sample `DecoratedEvent` through `xatu_clickhouse::route::all()` and check the row count and values; a nil payload or missing `require` path must be rejected
 - [ ] Go route tests pass: `go test ./pkg/clickhouse/...`
 - [ ] ClickHouse migration up/down applies cleanly and `deploy/migrations/clickhouse/lint.sh` passes
-- [ ] `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` in `rust/` (no `unwrap`/`expect` outside tests)
-- [ ] `cargo nextest run --workspace` (or `cargo test --workspace`) in `rust/`
+- [ ] `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` (no `unwrap`/`expect` outside tests)
+- [ ] `cargo nextest run --workspace` (or `cargo test --workspace`)
 - [ ] End-to-end pipeline test: sentry with `{event_topic}` in `ethereum.beaconSubscriptions` → server → Kafka → consumoor → ClickHouse (`docker compose up`, then query the new table)
 - [ ] Performance test with high event volume
 
@@ -332,7 +332,7 @@ This writes `rust/crates/clickhouse/src/route/generated/beacon_api_eth_{api_vers
 2. **Event Names**: Use consistent naming: BEACON_API_ETH_{VERSION}_EVENTS_{NAME}
 3. **Topic Wiring**: A topic must be in the raw or typed list in `spawn_subscriptions` *and* handled in `on_raw`/`on_typed`; otherwise the sentry logs `unsupported event topic` or `unknown event topic`
 4. **Duplicate Cache**: Add the field to `DuplicateCache` in `cache.rs`; pick a dedup key that identical events from one beacon node share
-5. **Server Routes**: An event name missing from `routes!` in `rust/crates/server/src/events.rs` fails the whole batch it arrives in
+5. **Server Routes**: An event name missing from `routes!` in `crates/server/src/events.rs` fails the whole batch it arrives in
 6. **ClickHouse Route**: Without a `routes.yaml` entry and regenerated route, consumoor nacks the event; the table name in `routes.yaml` must match the migration exactly
 7. **Go Route Tests**: Every new `Event_Name` needs a Go route or an entry in both Go allowlists, or `go test ./pkg/clickhouse/...` fails
 8. **ClickHouse Types**: Use appropriate ClickHouse types for your data and include `meta_client_clock_drift`
@@ -343,21 +343,21 @@ This writes `rust/crates/clickhouse/src/route/generated/beacon_api_eth_{api_vers
 
 - [ ] `pkg/proto/eth/{api_version}/events.proto` - Event message
 - [ ] `pkg/proto/xatu/event_ingester.proto` - Enum, oneof, additional data
-- [ ] `rust/crates/sentry/src/events.rs` - Payload struct, dedup key and conversion function
-- [ ] `rust/crates/sentry/src/cache.rs` - Duplicate cache field and initialization
-- [ ] `rust/crates/sentry/src/sentry.rs` - Topic in `spawn_subscriptions` and arm in `on_raw`/`on_typed`
-- [ ] `rust/crates/server/src/events.rs` - `routes!` entry (and optional validation)
+- [ ] `crates/sentry/src/events.rs` - Payload struct, dedup key and conversion function
+- [ ] `crates/sentry/src/cache.rs` - Duplicate cache field and initialization
+- [ ] `crates/sentry/src/sentry.rs` - Topic in `spawn_subscriptions` and arm in `on_raw`/`on_typed`
+- [ ] `crates/server/src/events.rs` - `routes!` entry (and optional validation)
 - [ ] `deploy/migrations/clickhouse/xatu/{number}_{event_name}.up.sql` - Schema (database-agnostic: no db qualifiers, Distributed uses currentDatabase())
 - [ ] `deploy/migrations/clickhouse/xatu/{number}_{event_name}.down.sql` - Rollback
 - [ ] `pkg/proto/clickhouse/` - Regenerated with `make .proto-clickhouse`
-- [ ] `rust/crates/clickhouse/routes.yaml` - Table mapping
-- [ ] `rust/crates/clickhouse/src/route/generated/` - Regenerated route and `mod.rs`
+- [ ] `crates/clickhouse/routes.yaml` - Table mapping
+- [ ] `crates/clickhouse/src/route/generated/` - Regenerated route and `mod.rs`
 - [ ] `pkg/clickhouse/route/unsupported_events.go` and `pkg/clickhouse/route/completeness_test.go` - Go allowlists (or a Go route)
 
 ## Final Steps
 
 1. Run `buf generate` to generate the Go protobuf code (the Rust bindings regenerate on `cargo build`)
-2. Build and test locally (`cargo build`, the Rust lint gate and tests in `rust/`, `go test ./pkg/...`)
+2. Build and test locally (`cargo build`, the Rust lint gate and tests, `go test ./pkg/...`)
 3. Run database migrations and `make .proto-clickhouse`
 4. Generate the ClickHouse route with `clickhouse-rowgen`
 5. Deploy and monitor end-to-end data flow

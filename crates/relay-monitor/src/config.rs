@@ -308,7 +308,7 @@ mod tests {
     fn example_config_parses_with_go_defaults() {
         let raw = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../example_relay_monitor.yaml"
+            "/../../example_relay_monitor.yaml"
         ))
         .unwrap();
         let c = parse(&raw);

@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn example_config_parses_with_go_defaults() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../example_server.yaml");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_server.yaml");
         let cfg: Config = xatu_common::config::load(&path).unwrap();
         assert_eq!(cfg.addr, ":8080");
         assert!(cfg.services.event_ingester.enabled);

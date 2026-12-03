@@ -1,6 +1,6 @@
 # Xatu (Rust)
 
-A Rust implementation of every Xatu component. It reads the same YAML configs, speaks the same gRPC and HTTP APIs, and writes the same protobuf events (`pkg/proto`) as the Go implementation in the repository root, so either can replace the other.
+A Rust implementation of every Xatu component. It reads the same YAML configs, speaks the same gRPC and HTTP APIs, and writes the same protobuf events (`pkg/proto`) as the Go implementation it replaced, so either can replace the other. The Go implementation is no longer in this repository; `bench/` builds it from the version pinned in `bench/go.mod`.
 
 ## Layout
 
@@ -10,7 +10,7 @@ A Rust implementation of every Xatu component. It reads the same YAML configs, s
 - `crates/<component>`: one library crate per component exposing `Args` (clap) and `run(args, log_flags)`, plus `service(..)` for `xatu run`.
 - `crates/run`: `xatu run`, several components in one process writing to one `ClickHouse` database (Go's `pkg/run`). `xatu migrate clickhouse` lives in `crates/clickhouse` (`migration`).
 - `crates/xatu`: the single `xatu` binary. Each component is a cargo feature, so `cargo build -p xatu --no-default-features --features sentry` builds one component.
-- `bench/`: Go versus Rust benchmark scenarios, mocks and tooling.
+- `bench/`: Go versus Rust benchmark scenarios, mocks and tooling, a separate Go module whose Go baseline is pinned in `bench/go.mod` (see `bench/README.md`).
 
 ## Rules
 

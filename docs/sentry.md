@@ -223,9 +223,9 @@ outputs:
 ```bash
 # docker
 docker run -d --name xatu-sentry -v $HOST_DIR_CHANGE_ME/config.yaml:/opt/xatu/config.yaml -p 9090:9090 -it ethpandaops/xatu:latest sentry --config /opt/xatu/config.yaml
-# build
-go build -o dist/xatu main.go
-./dist/xatu sentry --config sentry.yaml
-# dev
-go run main.go sentry --config sentry.yaml
+# build (from rust/)
+cargo build --release -p xatu
+./target/release/xatu sentry --config sentry.yaml
+# dev (from rust/)
+cargo run -p xatu -- sentry --config sentry.yaml
 ```

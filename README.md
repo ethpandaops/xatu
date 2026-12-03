@@ -66,6 +66,22 @@ Download the latest release from the [Releases page](https://github.com/ethpanda
 ./xatu <server|sentry|discovery|mimicry> --config your-config.yaml
 ```
 
+### Build from source
+
+The `xatu` binary is written in Rust and lives in [`rust/`](./rust). Building it needs the toolchain pinned in `rust/rust-toolchain.toml`, `protoc` and `cmake`:
+
+```bash
+cd rust
+cargo build --release -p xatu
+./target/release/xatu sentry --config ../example_sentry.yaml
+```
+
+Each mode is a cargo feature, so `cargo build --release -p xatu --no-default-features --features sentry` builds a binary with only the sentry.
+
+### Go packages
+
+The repository root is still the Go module `github.com/ethpandaops/xatu`, as a library for other projects: [`pkg/proto`](./pkg/proto) holds the protobuf definitions and their generated Go bindings, and [`pkg/clmimicry`](./pkg/clmimicry) the consensus layer mimicry event processor, with the packages they depend on (`pkg/output`, `pkg/clickhouse` and others). The Go implementation of the `xatu` binary itself has been removed; earlier releases of the module still contain it.
+
 ### Environment variables in config files
 
 The `server`, `sentry`, `cannon`, `consumoor`, `mimicry`, `discovery` and `relay-monitor` config files can read values from environment variables, so credentials don't need to be written into the file:

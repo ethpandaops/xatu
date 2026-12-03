@@ -126,9 +126,9 @@ p2p:
 ```bash
 # docker
 docker run -d --name xatu-discovery -v $HOST_DIR_CHANGE_ME/config.yaml:/opt/xatu/config.yaml -p 9090:9090 -it ethpandaops/xatu:latest discovery --config /opt/xatu/config.yaml
-# build
-go build -o dist/xatu main.go
-./dist/xatu discovery --config discovery.yaml
-# dev
-go run main.go discovery --config discovery.yaml
+# build (from rust/)
+cargo build --release -p xatu
+./target/release/xatu discovery --config discovery.yaml
+# dev (from rust/)
+cargo run -p xatu -- discovery --config discovery.yaml
 ```

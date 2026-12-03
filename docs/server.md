@@ -275,11 +275,11 @@ migrate -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disa
 ```bash
 # docker
 docker run -d --name xatu-server -v $HOST_DIR_CHANGE_ME/config.yaml:/opt/xatu/config.yaml -p 9090:9090 -p 8080:8080 -it ethpandaops/xatu:latest server --config /opt/xatu/config.yaml
-# build
-go build -o dist/xatu main.go
-./dist/xatu server --config server.yaml
-# dev
-go run main.go server --config server.yaml
+# build (from rust/)
+cargo build --release -p xatu
+./target/release/xatu server --config server.yaml
+# dev (from rust/)
+cargo run -p xatu -- server --config server.yaml
 ```
 
 ### Running locally with persistence (native)
@@ -291,8 +291,8 @@ Requires postgres and [golange-migrate](https://github.com/golang-migrate/migrat
 psql -h localhost -U postgres -W -c "create database xatu;"
 # Run migrations (requires https://github.com/golang-migrate/migrate tool)
 migrate -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disable" -path ./migrations/postgres up
-# Run the server
-go run main.go server --config server.yaml
+# Run the server (from rust/)
+cargo run --release -p xatu -- server --config server.yaml
 ```
 
 ### Running locally with persistence (docker)
@@ -306,6 +306,6 @@ docker run -p 5432:5432 --name xatupostgres -e POSTGRES_PASSWORD=password -d pos
 docker exec -it xatupostgres psql -U postgres -W -c "create database xatu;"
 # Run migrations
 docker run -v "$(pwd)/migrations/postgres":/migrations --network host migrate/migrate -path=/migrations/ -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disable" up
-# Run the server
-go run main.go server --config server.yaml
+# Run the server (from rust/)
+cargo run --release -p xatu -- server --config server.yaml
 ```

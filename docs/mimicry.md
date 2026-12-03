@@ -270,9 +270,9 @@ outputs:
 ```bash
 # docker
 docker run -d --name xatu-mimicry -v $HOST_DIR_CHANGE_ME/config.yaml:/opt/xatu/config.yaml -p 9090:9090 -it ethpandaops/xatu:latest mimicry --config /opt/xatu/config.yaml
-# build
-go build -o dist/xatu main.go
-./dist/xatu mimicry --config mimicry.yaml
-# dev
-go run main.go mimicry --config mimicry.yaml
+# build (from rust/)
+cargo build --release -p xatu
+./target/release/xatu mimicry --config mimicry.yaml
+# dev (from rust/)
+cargo run -p xatu -- mimicry --config mimicry.yaml
 ```

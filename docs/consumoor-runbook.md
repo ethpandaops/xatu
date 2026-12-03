@@ -57,7 +57,7 @@ All metrics use the prefix `xatu_consumoor_`.
 | `messages_rejected_total` | Counter | `reason` | Permanently rejected messages (`decode_error`, `route_rejected`, `write_permanent`, `invalid_event`) | Any increase needs investigation |
 | `decode_errors_total` | Counter | `topic` | Failed to decode message payload | Rising = bad data on topic or encoding mismatch |
 | `kafka_consumer_lag` | Gauge | `topic`, `partition`, `consumer_group` | Committed-offset lag, polled every `lagPollInterval` | Growing = consumption falling behind (topics discovered after startup are not included until a restart) |
-| `flatten_errors_total` | Counter | `event_name`, `table` | Registered but not incremented by the Rust writer | Use `write_errors_total` and the flatten log lines instead |
+| `flatten_errors_total` | Counter | `event_name`, `table` | Registered but not incremented by the writer | Use `write_errors_total` and the flatten log lines instead |
 
 ### Write Path Metrics
 

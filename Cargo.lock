@@ -10267,6 +10267,7 @@ dependencies = [
  "eth2",
  "ethereum_ssz",
  "futures",
+ "kzg",
  "moka",
  "parquet",
  "prometheus 0.14.0",

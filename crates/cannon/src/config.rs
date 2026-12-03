@@ -284,7 +284,7 @@ impl IteratorConfig {
     }
 }
 
-/// What a consensus deriver runs with, whichever of the Go config shapes it was read from.
+/// What a consensus deriver runs with, whichever config shape it was read from.
 #[derive(Debug, Clone)]
 pub struct DeriverConfig {
     pub enabled: bool,

@@ -234,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn sink_type_errors_match_go() {
+    fn unknown_and_missing_sink_types_are_rejected() {
         assert_eq!(error("name: a\n"), "sink type  is unknown");
         assert_eq!(error("{}"), "sink type  is unknown");
         assert_eq!(error("type: unknown\n"), "sink type is required");

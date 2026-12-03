@@ -60,12 +60,9 @@ pub struct EthereumConfig {
     pub beacon_subscriptions: Option<Vec<String>>,
 }
 
-/// `execution.Config`: the execution client the mempool and state size watchers use.
+/// `execution`: the execution client the mempool and state size watchers use.
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "mirrors the Go execution.Config fields"
-)]
+#[expect(clippy::struct_excessive_bools, reason = "one switch per config key")]
 #[serde(rename_all = "camelCase", default)]
 pub struct ExecutionConfig {
     pub enabled: bool,
@@ -363,7 +360,7 @@ pub fn get_preset(name: &str) -> Result<&'static Preset> {
         .ok_or_else(|| anyhow!("preset {name} not found"))
 }
 
-// As yaml.v3 decodes into an existing struct: mappings merge key by key, every other value is replaced.
+// Mappings merge key by key; every other value is replaced.
 fn merge(base: &mut serde_yaml::Value, overlay: serde_yaml::Value) {
     match (base, overlay) {
         (serde_yaml::Value::Mapping(b), serde_yaml::Value::Mapping(o)) => {
@@ -380,7 +377,7 @@ fn merge(base: &mut serde_yaml::Value, overlay: serde_yaml::Value) {
     }
 }
 
-/// The config file as `sentry.ParseConfig` reads it, before presets and overrides.
+/// The config file as read, before presets and overrides.
 pub struct File {
     doc: serde_yaml::Value,
     pub config: Config,
@@ -388,7 +385,7 @@ pub struct File {
 
 impl File {
     /// A config block that is already expanded, such as a `xatu run`
-    /// service's `config` (Go's `sentry.ParseConfig`).
+    /// service's `config`.
     pub fn from_value(mut doc: serde_yaml::Value) -> Result<Self> {
         if doc.is_null() {
             doc = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
@@ -399,7 +396,7 @@ impl File {
     }
 }
 
-/// Reads the config file the way `loadSentryConfigFromFile` does: a missing
+/// Reads the config file: a missing
 /// file is only allowed when a preset was given on the command line.
 pub fn read(path: &Path, allow_missing: bool) -> Result<File> {
     let doc = match std::fs::read_to_string(path) {
@@ -418,7 +415,7 @@ pub fn read(path: &Path, allow_missing: bool) -> Result<File> {
 }
 
 impl File {
-    /// The `--preset` flag replaces the file's `preset` key, as `cmd/sentry.go` does.
+    /// The `--preset` flag replaces the file's `preset` key.
     pub fn set_preset(&mut self, name: &str) {
         if let serde_yaml::Value::Mapping(m) = &mut self.doc {
             m.insert("preset".into(), name.into());
@@ -426,8 +423,7 @@ impl File {
         name.clone_into(&mut self.config.preset);
     }
 
-    /// Applies the preset and the overrides and validates the result, like the
-    /// first half of `sentry.New`.
+    /// Applies the preset and the overrides and validates the result.
     pub fn resolve(mut self, overrides: &Overrides) -> Result<(Config, Option<&'static Preset>)> {
         let preset_name = overrides
             .preset
@@ -511,7 +507,7 @@ mod tests {
     }
 
     #[test]
-    fn example_config_parses_with_go_defaults() {
+    fn example_config_parses_with_defaults() {
         let raw = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_sentry.yaml"))
             .unwrap();
         let (cfg, preset) = load(&raw, &Overrides::default()).unwrap();

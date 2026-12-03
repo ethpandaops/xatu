@@ -100,10 +100,10 @@ impl Runner {
         let failure = match &output {
             Ok(out) if out.status.success() => None,
             Ok(out) => Some((
-                go_exit_status(out.status),
+                exit_status_text(out.status),
                 combined_output(&out.stdout, &out.stderr),
             )),
-            Err(e) => Some((go_exec_error(&self.cfg.binary_path, e), String::new())),
+            Err(e) => Some((exec_error_text(&self.cfg.binary_path, e), String::new())),
         };
         if let Some((status, out)) = failure {
             bail!(
@@ -165,7 +165,7 @@ fn combined_output(stdout: &[u8], stderr: &[u8]) -> String {
     }
 }
 
-fn go_exit_status(status: ExitStatus) -> String {
+fn exit_status_text(status: ExitStatus) -> String {
     if let Some(code) = status.code() {
         return format!("exit status {code}");
     }
@@ -185,7 +185,7 @@ fn go_exit_status(status: ExitStatus) -> String {
     status.to_string()
 }
 
-fn go_exec_error(binary: &str, e: &std::io::Error) -> String {
+fn exec_error_text(binary: &str, e: &std::io::Error) -> String {
     if e.kind() == std::io::ErrorKind::NotFound {
         if binary.contains('/') {
             return format!("fork/exec {binary}: no such file or directory");
@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn reports_missing_binary_like_go() {
+    async fn reports_missing_binary() {
         let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
         let runner = Runner::new(
             CryoConfig {

@@ -1,7 +1,10 @@
-use std::time::Duration;
+use std::{fmt::Write as _, time::Duration};
 
 use serde::{Deserialize, Deserializer, Serializer};
 
+/// Parses a duration such as `1h30m`, `1.5s` or `250ms`: a sequence of
+/// decimal numbers, each with a unit of `ns`, `us` (or `µs`), `ms`, `s`, `m` or
+/// `h`. A bare `0` is zero.
 pub fn parse(s: &str) -> Result<Duration, String> {
     let s = s.trim();
     if s == "0" || s.is_empty() {
@@ -34,6 +37,41 @@ pub fn parse(s: &str) -> Result<Duration, String> {
         total += value * mult;
     }
     Ok(Duration::from_secs_f64(total))
+}
+
+/// Formats `d` the way [`parse`] reads it, as in config files and log fields:
+/// `0s`, `42ns`, `1.5µs`, `250ms`, `12s`, `1m0s`, `1h2m3.5s`.
+pub fn format(d: Duration) -> String {
+    let nanos = d.as_nanos();
+    match nanos {
+        0 => "0s".to_string(),
+        1..1_000 => format!("{nanos}ns"),
+        1_000..1_000_000 => format!("{}µs", decimal(nanos, 1_000)),
+        1_000_000..1_000_000_000 => format!("{}ms", decimal(nanos, 1_000_000)),
+        _ => {
+            let secs = nanos / 1_000_000_000;
+            let (hours, minutes) = (secs / 3600, secs % 3600 / 60);
+            let mut out = String::new();
+            if hours > 0 {
+                let _ = write!(out, "{hours}h");
+            }
+            if hours > 0 || minutes > 0 {
+                let _ = write!(out, "{minutes}m");
+            }
+            let _ = write!(out, "{}s", decimal(nanos % 60_000_000_000, 1_000_000_000));
+            out
+        }
+    }
+}
+
+fn decimal(value: u128, unit: u128) -> String {
+    let (whole, rem) = (value / unit, value % unit);
+    if rem == 0 {
+        return whole.to_string();
+    }
+    let width = unit.ilog10() as usize;
+    let digits = format!("{rem:0width$}");
+    format!("{whole}.{}", digits.trim_end_matches('0'))
 }
 
 pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Duration, D::Error> {
@@ -69,8 +107,8 @@ pub mod option {
     }
 }
 
-/// A Go `time.Duration` that keeps its sign, so config validation can reject
-/// negative values with Go's message instead of failing to parse them.
+/// A duration that keeps its sign, so config validation can reject negative
+/// values with its own message instead of failing to parse them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Signed {
     negative: bool,
@@ -155,7 +193,27 @@ mod tests {
     }
 
     #[test]
-    fn parses_go_durations() {
+    fn formats_durations() {
+        assert_eq!(format(Duration::ZERO), "0s");
+        assert_eq!(format(Duration::from_nanos(42)), "42ns");
+        assert_eq!(format(Duration::from_micros(250)), "250µs");
+        assert_eq!(format(Duration::from_micros(1500)), "1.5ms");
+        assert_eq!(format(Duration::from_millis(250)), "250ms");
+        assert_eq!(format(Duration::from_millis(1500)), "1.5s");
+        assert_eq!(format(Duration::from_secs(12)), "12s");
+        assert_eq!(format(Duration::from_secs(60)), "1m0s");
+        assert_eq!(format(Duration::from_millis(351_187)), "5m51.187s");
+        assert_eq!(format(Duration::from_secs(3605)), "1h0m5s");
+        assert_eq!(format(Duration::from_secs(3723)), "1h2m3s");
+        assert_eq!(format(Duration::from_hours(336)), "336h0m0s");
+        assert_eq!(
+            format(Duration::from_nanos(7_200_000_000_001)),
+            "2h0m0.000000001s"
+        );
+    }
+
+    #[test]
+    fn parses_durations() {
         assert_eq!(parse("5s").unwrap(), Duration::from_secs(5));
         assert_eq!(parse("0.5s").unwrap(), Duration::from_millis(500));
         assert_eq!(parse("1m30s").unwrap(), Duration::from_secs(90));

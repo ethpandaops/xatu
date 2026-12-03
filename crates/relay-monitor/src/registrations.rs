@@ -11,9 +11,9 @@ use xatu_proto::xatu::mevrelay::ValidatorRegistration;
 use crate::{
     config::RegistrationsConfig,
     ethereum::{BeaconNode, Validator},
-    go_duration,
     relay::{RelayClient, RelayError},
 };
+use xatu_common::duration;
 
 const MONITOR: &str = "relaymonitor/validator_registration_monitor";
 const SCRAPER: &str = "relaymonitor/relay_validator_registration_scraper";
@@ -200,7 +200,7 @@ pub(crate) async fn start(
     )));
     tracing::info!(
         component = MONITOR,
-        interval = go_duration(config.active_validators_fetch_interval),
+        interval = duration::format(config.active_validators_fetch_interval),
         "Scheduling active validators fetch job"
     );
     update_active_validators(&beacon, &walker)
@@ -240,7 +240,7 @@ pub(crate) async fn start(
     let interval = config.target_sweep_duration / in_shard.max(1) as u32;
     tracing::info!(
         component = MONITOR,
-        target_sweep_duration = go_duration(config.target_sweep_duration),
+        target_sweep_duration = duration::format(config.target_sweep_duration),
         num_validators = in_shard,
         shard,
         num_shards,

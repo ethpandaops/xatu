@@ -501,7 +501,7 @@ mod tests {
     }
 
     #[test]
-    fn v1_rejects_nulls_go_rejects() {
+    fn v1_rejects_null_fields() {
         for field in ["block_root", "execution_block_hash", "validity", "slot"] {
             let mut node = lighthouse_node("1", "aa", None, None);
             node[field] = Value::Null;

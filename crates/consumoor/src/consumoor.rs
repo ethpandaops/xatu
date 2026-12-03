@@ -86,7 +86,7 @@ fn nanos(d: Duration) -> u64 {
     u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
 }
 
-fn go_listen_error(addr: &str, e: &std::io::Error) -> anyhow::Error {
+fn listen_error(addr: &str, e: &std::io::Error) -> anyhow::Error {
     let text = e.to_string();
     let text = text.split(" (os error").next().unwrap_or(&text).to_lowercase();
     let text = if e.kind() == std::io::ErrorKind::AddrInUse {
@@ -252,7 +252,7 @@ pub(crate) async fn run(config: Config) -> Result<()> {
     let addr = xatu_common::metrics::normalize_addr(&config.metrics_addr);
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
-        .map_err(|e| go_listen_error(&config.metrics_addr, &e))?;
+        .map_err(|e| listen_error(&config.metrics_addr, &e))?;
     let app = health_router(writer.clone());
     let mut http_shutdown = shutdown_rx.clone();
     tasks.spawn(async move {
@@ -403,7 +403,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn not_ready_body_matches_go_json_encoder() {
+    fn not_ready_body_escapes_html_characters() {
         assert_eq!(
             not_ready_body("writev tcp a->b: \"x\" & <y>"),
             "{\"status\":\"not ready\",\"error\":\"writev tcp a-\\u003eb: \\\"x\\\" \\u0026 \\u003cy\\u003e\"}\n"

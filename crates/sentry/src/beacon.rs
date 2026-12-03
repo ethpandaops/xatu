@@ -21,16 +21,16 @@ use types::Epoch;
 
 use crate::{
     config::EthereumConfig,
-    godur::go_duration,
     networks::{self, NETWORK_NAME_NONE, Network},
     wallclock::Wallclock,
 };
+use xatu_common::duration;
 
 pub(crate) type Spec = types::MainnetEthSpec;
 
 const DUTIES_TTL: Duration = Duration::from_hours(1);
 
-// go-eth2-client's forks in order. `GENESIS` is not one of them, so phase0 only counts when a spec names
+// Forks in order. `GENESIS` is not one of them, so phase0 only counts when a spec names
 // `PHASE0_FORK_EPOCH`.
 const FORK_ORDER: &[&str] = &[
     "phase0",
@@ -443,7 +443,7 @@ impl BeaconNode {
                         module = "consensus/beacon",
                         error = %e,
                         "failed to bootstrap node.. will retry in {}",
-                        go_duration(wait)
+                        duration::format(wait)
                     );
                     tokio::time::sleep(wait).await;
                 }
@@ -560,7 +560,7 @@ impl BeaconNode {
                         module = "sentry/ethereum/metadata",
                         error = %e,
                         "Failed to refresh metadata, retrying in {}",
-                        go_duration(wait)
+                        duration::format(wait)
                     );
                     tokio::time::sleep(wait).await;
                 }
@@ -616,7 +616,7 @@ impl BeaconNode {
                             module = "sentry/ethereum/duties",
                             error = %e,
                             "Failed to fetch epoch duties, retrying in {}",
-                            go_duration(wait)
+                            duration::format(wait)
                         );
                         tokio::time::sleep(wait).await;
                     }

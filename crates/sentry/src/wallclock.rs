@@ -90,7 +90,7 @@ impl Wallclock {
     }
 }
 
-// Go's `uint64(a.Sub(b).Milliseconds())`: negative differences wrap.
+// Negative differences wrap.
 pub(crate) fn millis_since(a: SystemTime, b: SystemTime) -> u64 {
     match a.duration_since(b) {
         Ok(d) => d.as_millis() as u64,
@@ -114,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn negative_millis_wrap_like_go() {
+    fn negative_millis_wrap() {
         let t = UNIX_EPOCH + Duration::from_secs(10);
         assert_eq!(millis_since(t, t + Duration::from_millis(5)), u64::MAX - 4);
     }

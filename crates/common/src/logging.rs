@@ -24,7 +24,7 @@ pub use tracing as __tracing;
 /// fields: they pass every level filter and are never exported as OpenTelemetry spans.
 pub const CONTEXT_TARGET: &str = "xatu_log";
 
-/// Go's `log.WithField(..)`/`WithFields(..)` logger context: returns a span whose
+/// A logger context: returns a span whose
 /// fields are added to every line logged inside it, at any log level. Fields of
 /// enclosing spans come first and the event's own fields win. Enter it with
 /// `.in_scope(|| ..)` or attach it to a future with `tracing::Instrument::instrument`;
@@ -44,7 +44,7 @@ macro_rules! log_context {
 
 const LIST_MARKER: char = '\u{1e}';
 
-/// A list field value, logged the way logrus logs a Go slice: a JSON array in JSON
+/// A list field value, logged as a JSON array in JSON
 /// mode and `[a b]` in text mode. Pass the result as a field value:
 /// `tracing::info!(peers = logging::list(&names), "Connected")`.
 pub fn list<T: Serialize>(items: &[T]) -> tracing::field::DisplayValue<List> {
@@ -88,9 +88,9 @@ static FORMAT: OnceLock<Format> = OnceLock::new();
 
 const NOISY_CRATES: &str = "h2=warn,hyper=warn,hyper_util=warn,tower=warn,rdkafka=off,librdkafka=off,reqwest=warn,tonic=warn,opentelemetry=warn,tokio_postgres=info,maxminddb=info,discv5=error,libp2p_swarm=warn";
 
-/// Initialises the global subscriber with logrus-compatible output on stderr,
-/// matching the Go implementation: JSON by default, the CLI flags win over the
-/// config file values, and an invalid level is fatal.
+/// Initialises the global subscriber with logrus-compatible output on stderr:
+/// JSON by default, the CLI flags win over the config file values, and an
+/// invalid level is fatal.
 pub fn init(flags: &Flags, config_level: &str, config_format: &str) {
     let level = flags
         .level
@@ -138,13 +138,13 @@ pub fn init(flags: &Flags, config_level: &str, config_format: &str) {
     }
 }
 
-/// Writes a fatal-level line in the active format (text before `init`, as logrus
-/// does before the formatter is configured) and exits with status 1.
+/// Writes a fatal-level line in the active format (text before `init`) and
+/// exits with status 1.
 pub fn fatal(message: &str) -> ! {
     fatal_with(message, &[])
 }
 
-/// [`fatal`] with fields, as Go's `log.WithField(k, v).Fatal(..)`.
+/// [`fatal`] with fields.
 pub fn fatal_with(message: &str, fields: &[(&str, serde_json::Value)]) -> ! {
     let format = FORMAT.get().copied().unwrap_or(Format::Text);
     let fields = fields
@@ -238,7 +238,7 @@ impl Value {
     }
 }
 
-// Go's `encoding/json` float64 format: shortest digits, exponent form only below 1e-6 or from 1e21, without
+// The logrus JSON float format: shortest digits, exponent form only below 1e-6 or from 1e21, without
 // zero-padded exponents.
 fn json_float(v: f64) -> String {
     if !v.is_finite() {
@@ -315,7 +315,7 @@ thread_local! {
 
 /// Adds `key = value` to every line logged from the current thread, below the
 /// fields of the event and its spans. `xatu run` sets `service` on the threads
-/// of each service's runtime, as Go passes each service a logger with that field.
+/// of each service's runtime.
 pub fn set_thread_field(key: &str, value: &str) {
     THREAD_FIELDS.with(|f| {
         f.borrow_mut()
@@ -524,7 +524,7 @@ fn append(line: &mut String, key: &str, value: &str) {
     line.push_str(key);
     line.push('=');
     if needs_quoting(value) {
-        let _ = write!(line, "{}", go_quote(value));
+        let _ = write!(line, "{}", quote(value));
     } else {
         line.push_str(value);
     }
@@ -536,7 +536,7 @@ fn needs_quoting(text: &str) -> bool {
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '/' | '@' | '^' | '+'))
 }
 
-fn go_quote(s: &str) -> String {
+fn quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     for c in s.chars() {

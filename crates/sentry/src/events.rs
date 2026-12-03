@@ -38,7 +38,7 @@ use xatu_proto::{
 use crate::{
     beacon::{BeaconNode, Spec},
     block,
-    hexfmt::{go_sharp, prefixed, trimmed},
+    hexfmt::{prefixed, prefixed_or_empty, trimmed},
     wallclock::Wallclock,
 };
 
@@ -227,7 +227,7 @@ pub(crate) fn attestation(
     Ok(Converted {
         name: Name::BeaconApiEthV1EventsAttestationV2,
         data: Data::EthV1EventsAttestationV2(ev1::AttestationV2 {
-            aggregation_bits: go_sharp(&bits),
+            aggregation_bits: prefixed_or_empty(&bits),
             signature: if electra {
                 String::new()
             } else {
@@ -393,7 +393,7 @@ pub(crate) fn contribution_and_proof(
                 contribution: Some(ev1::SyncCommitteeContributionV2 {
                     slot: u64v(slot),
                     subcommittee_index: u64v(contribution.subcommittee_index),
-                    aggregation_bits: go_sharp(&contribution.aggregation_bits.as_ssz_bytes()),
+                    aggregation_bits: prefixed_or_empty(&contribution.aggregation_bits.as_ssz_bytes()),
                     signature: trimmed(prefixed(&contribution.signature.serialize())),
                     beacon_block_root: root(&contribution.beacon_block_root),
                 }),
@@ -519,7 +519,7 @@ fn opt_quoted_u64<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Err
     Ok(Option::<W>::deserialize(d)?.map(|w| w.0))
 }
 
-// Go accepts a missing `epoch` (and derives it from the slot) where Lighthouse's `SseChainReorg` requires it.
+// A missing `epoch` is derived from the slot; Lighthouse's `SseChainReorg` requires it.
 #[derive(Debug, Deserialize)]
 pub(crate) struct ChainReorg {
     #[serde(deserialize_with = "quoted_u64")]
@@ -575,7 +575,7 @@ pub(crate) fn chain_reorg(w: &Wallclock, now: SystemTime, r: &ChainReorg) -> Con
     }
 }
 
-// Lighthouse's `SseDataColumnSidecar` drops the optional `kzg_commitments` Go counts.
+// Lighthouse's `SseDataColumnSidecar` drops the optional `kzg_commitments`, which the event counts.
 #[derive(Debug, Deserialize)]
 pub(crate) struct DataColumnSidecar {
     pub(crate) block_root: Hash256,
@@ -649,7 +649,7 @@ pub(crate) fn fast_confirmation(w: &Wallclock, now: SystemTime, f: &FastConfirma
     }
 }
 
-// Go accepts both the versioned wrapper and a bare object (Prysm) and keeps `payload_status` as the raw
+// Accepts both the versioned wrapper and a bare object (Prysm) and keeps `payload_status` as the raw
 // string.
 #[derive(Debug, Deserialize)]
 pub(crate) struct HeadV2 {
@@ -812,7 +812,7 @@ mod tests {
     }
 
     #[test]
-    fn electra_and_phase0_attestations_match_go_formatting() {
+    fn electra_and_phase0_attestations_format_aggregation_bits() {
         let w = Wallclock::new(1000, Duration::from_secs(12), 32);
         let now = UNIX_EPOCH + Duration::from_millis(1000 * 1000 + 70 * 12 * 1000 + 1500);
         let electra = format!(

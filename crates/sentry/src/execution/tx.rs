@@ -464,7 +464,7 @@ pub(crate) fn decode(m: &Map<String, Value>) -> Result<Envelope> {
     })
 }
 
-// Go's `common.HexToHash`: lenient, keeping the last 32 bytes of what decodes.
+// Lenient: decodes hex digits up to the first invalid one and keeps the last 32 bytes, left-padded.
 pub(crate) fn hex_to_hash(s: &str) -> B256 {
     let digits = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
     let padded = if digits.len() % 2 == 1 {
@@ -603,7 +603,7 @@ mod tests {
     }
 
     #[test]
-    fn transactions_decode_and_describe_like_go_ethereum() {
+    fn transactions_decode_and_describe() {
         let cases: Vec<Value> =
             serde_json::from_str(include_str!("testdata/mempool_transactions.json")).unwrap();
         assert_eq!(cases.len(), 8);
@@ -627,7 +627,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_fields_are_rejected_like_go_ethereum() {
+    fn missing_fields_are_rejected() {
         let tx = serde_json::json!({"type": "0x2", "chainId": "0x1", "nonce": "0x1"});
         let err = decode(tx.as_object().unwrap()).unwrap_err();
         assert_eq!(err.to_string(), "missing required field 'gas' for txdata");

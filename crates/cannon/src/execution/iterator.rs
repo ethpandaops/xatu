@@ -18,8 +18,8 @@ use crate::{
     beacon::{BeaconNode, E, err},
     config::BlockIteratorConfig,
     coordinator::Coordinator,
-    util::go_duration,
 };
+use xatu_common::duration;
 
 struct BlockMetrics {
     backfill_block: GaugeVec,
@@ -361,7 +361,7 @@ impl BackfillingBlock {
                 finalized_block = finalized,
                 backfill_block = backfill,
                 ceiling_block = ceiling,
-                sleep_for = go_duration(sleep),
+                sleep_for = duration::format(sleep),
                 "Caught up to CL-finalized ceiling, sleeping until next epoch"
             );
             tokio::time::sleep(sleep).await;
@@ -485,13 +485,5 @@ mod tests {
         };
         assert_eq!(marker(&empty).unwrap().backfill_block, -1);
         assert!(new_location(CannonType::BeaconApiEthV2BeaconBlock, "1", 0, 0).is_err());
-    }
-
-    #[test]
-    fn formats_durations_like_go() {
-        assert_eq!(go_duration(Duration::from_millis(351_187)), "5m51.187s");
-        assert_eq!(go_duration(Duration::from_secs(3605)), "1h0m5s");
-        assert_eq!(go_duration(Duration::from_millis(1500)), "1.5s");
-        assert_eq!(go_duration(Duration::from_micros(250)), "250µs");
     }
 }

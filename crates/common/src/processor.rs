@@ -100,8 +100,8 @@ struct Metrics {
     in_progress: GaugeVec,
 }
 
-// Go's `prometheus.ExponentialBucketsRange(1, 50000, 10)` bit for bit, so `le` labels match across Go and
-// Rust instances.
+// `prometheus.ExponentialBucketsRange(1, 50000, 10)` of the Prometheus Go client, bit for bit, so the `le`
+// labels of existing series stay the same.
 const BATCH_SIZE_BUCKETS: [f64; 10] = [
     1.0,
     3.327_421_191_989_242_5,
@@ -153,11 +153,11 @@ struct Item<T> {
     flush: bool,
 }
 
-/// Queue-backed batcher with the same contract as the Go `BatchItemProcessor`:
+/// Queue-backed batcher:
 /// writes never block (a full queue drops the rest of the write, counts all of
 /// it in `items_dropped_total` and errors), batches flush on size or
 /// when the batch timer fires, `workers` exports run concurrently, and `Sync`
-/// shipping waits for the export result of every written item. As in Go, the
+/// shipping waits for the export result of every written item. The
 /// timer is re-armed only when a worker picks up a batch, so batches keep
 /// growing while every worker is busy. A `Sync` write's batch also flushes as
 /// soon as the write has queued its last item while no export is in progress,
@@ -474,7 +474,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
     }
 
     /// Rejects new writes, waits until every queued item has been exported, then
-    /// shuts the exporter down, like Go's `Shutdown(ctx)`. There is no deadline of
+    /// shuts the exporter down. There is no deadline of
     /// its own: a caller bounds it by dropping the future (for example with
     /// `tokio::time::timeout`), which stops the workers and counts every item not
     /// yet exported in `xatu_processor_items_dropped_total`.

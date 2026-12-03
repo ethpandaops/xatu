@@ -25,7 +25,7 @@ pub(crate) struct Coordinator {
     closed: Arc<AtomicBool>,
 }
 
-fn go_status(status: &Status) -> anyhow::Error {
+fn status_error(status: &Status) -> anyhow::Error {
     let code = match status.code() {
         Code::Ok => "OK".to_string(),
         Code::Cancelled => "Canceled".to_string(),
@@ -64,7 +64,7 @@ impl Coordinator {
 
     fn request<T>(&self, msg: T) -> Result<Request<T>> {
         if self.closed.load(Ordering::Relaxed) {
-            return Err(go_status(&Status::cancelled(
+            return Err(status_error(&Status::cancelled(
                 "grpc: the client connection is closing",
             )));
         }
@@ -93,7 +93,7 @@ impl Coordinator {
             .clone()
             .get_relay_monitor_location(req)
             .await
-            .map_err(|s| go_status(&s))?;
+            .map_err(|s| status_error(&s))?;
         Ok(res.into_inner().location)
     }
 
@@ -105,7 +105,7 @@ impl Coordinator {
             .clone()
             .upsert_relay_monitor_location(req)
             .await
-            .map_err(|s| go_status(&s))?;
+            .map_err(|s| status_error(&s))?;
         Ok(())
     }
 }

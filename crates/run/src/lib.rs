@@ -1,5 +1,5 @@
 //! `xatu run`: several services in one process from one config file, all
-//! writing to one `ClickHouse` database (Go's `pkg/run`).
+//! writing to one `ClickHouse` database.
 
 use std::{path::PathBuf, pin::Pin};
 
@@ -323,9 +323,9 @@ fn new_service(clickhouse: &ClickHouseConfig, service: &ServiceConfig) -> Result
     }
 }
 
-/// Effective config after defaults, plus keys the YAML set that Rust ignores,
-/// for the Go-versus-Rust config parity check. Service `config` blocks are
-/// compared by each component's own check.
+/// Effective config after defaults, plus keys the YAML set that the config
+/// ignores. Service `config` blocks are checked by each component's own
+/// `parity_config`.
 pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
     let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
     let config: Config = xatu_common::config::load(path)?;
@@ -341,7 +341,7 @@ mod tests {
     }
 
     #[test]
-    fn validation_errors_follow_go() {
+    fn validation_errors() {
         let cases = [
             (
                 "services: [{name: a, type: server}]",

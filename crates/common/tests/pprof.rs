@@ -17,7 +17,7 @@ async fn get(url: &str) -> Result<(u16, String)> {
 }
 
 #[tokio::test]
-async fn status_codes_match_go() -> Result<()> {
+async fn serves_the_index_and_rejects_unknown_profiles() -> Result<()> {
     let base = start().await?;
     let (status, body) = get(&format!("{base}/debug/pprof/")).await?;
     assert_eq!(status, 200);
@@ -58,7 +58,7 @@ async fn cpu_profile_is_gzipped_pprof() -> Result<()> {
 }
 
 #[tokio::test]
-async fn bind_error_matches_go() -> Result<()> {
+async fn reports_bind_errors() -> Result<()> {
     let held = std::net::TcpListener::bind("127.0.0.1:0")?;
     let addr = held.local_addr()?.to_string();
     let err = xatu_common::pprof::serve(&addr)

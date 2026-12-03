@@ -14,7 +14,6 @@ pub mod config;
 mod events;
 mod execution;
 mod forkchoice;
-mod godur;
 mod hexfmt;
 mod networks;
 mod produce_block_v4;
@@ -148,7 +147,7 @@ async fn start(
         let addr = xatu_common::metrics::normalize_addr(&config.metrics_addr);
         let listener = tokio::net::TcpListener::bind(&addr)
             .await
-            .map_err(|e| anyhow!("listen tcp {}: bind: {}", config.metrics_addr, go_errno(&e)))?;
+            .map_err(|e| anyhow!("listen tcp {}: bind: {}", config.metrics_addr, os_error_text(&e)))?;
         tokio::spawn(async move {
             if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
                 tracing::error!(module = "sentry", error = %e, "metrics server failed");
@@ -258,7 +257,7 @@ const SUMMARY_INTERVAL: Duration = Duration::from_secs(60);
 
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(240);
 
-fn go_errno(e: &std::io::Error) -> String {
+fn os_error_text(e: &std::io::Error) -> String {
     let text = e.to_string();
     let text = text.split(" (os error").next().unwrap_or(&text);
     let mut chars = text.chars();
@@ -268,7 +267,7 @@ fn go_errno(e: &std::io::Error) -> String {
 }
 
 /// Effective config after defaults and the preset, plus keys the YAML set
-/// that Rust ignores, for the Go-versus-Rust config parity check.
+/// that the config ignores.
 pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
     let ignored = xatu_common::parity::ignored_keys::<config::Config>(path)?;
     let (config, _) = config::read(path, false)?.resolve(&config::Overrides::default())?;

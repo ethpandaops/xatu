@@ -80,7 +80,7 @@ async fn shutdown_exports_everything_already_written() {
 }
 
 #[tokio::test]
-async fn batch_size_buckets_match_go_text() {
+async fn batch_size_bucket_labels() {
     let proc = BatchItemProcessor::<u64>::new(
         Arc::new(SlowExporter {
             delay: Duration::ZERO,

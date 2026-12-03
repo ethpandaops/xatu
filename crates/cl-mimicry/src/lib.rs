@@ -196,8 +196,8 @@ fn start_clock_drift_sync(server: String, drift: Arc<AtomicI64>) {
     });
 }
 
-/// Effective config after defaults, plus keys the YAML set that Rust ignores,
-/// for the Go-versus-Rust config parity check.
+/// Effective config after defaults, plus keys the YAML set that the config
+/// ignores.
 pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
     let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
     let config: Config = xatu_common::config::load(path)?;

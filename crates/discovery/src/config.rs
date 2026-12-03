@@ -316,7 +316,7 @@ impl XatuConfig {
     }
 }
 
-// YAML 1.1 reads an unquoted `0xf0afd0e3` as an integer, which the Go decoder then stringifies.
+// YAML 1.1 reads an unquoted `0xf0afd0e3` as an integer, which is turned back into its hex string.
 fn hex_strings<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Vec<String>, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
@@ -454,7 +454,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn example_config_parses_with_go_defaults() {
+    fn example_config_parses_with_defaults() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_discovery.yaml");
         let cfg: Config = xatu_common::config::load(std::path::Path::new(path)).unwrap();
         assert_eq!(cfg.coordinator.concurrent_consensus_peers, 100);

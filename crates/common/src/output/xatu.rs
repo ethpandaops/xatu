@@ -163,8 +163,7 @@ static CLIENT_METRICS: LazyLock<ClientMetrics> = LazyLock::new(|| {
 
 const UNARY: [&str; 3] = ["unary", GRPC_SERVICE, GRPC_METHOD];
 
-// Dropping an unfinished call (the batch processor's export timeout) reports `DeadlineExceeded`, as the
-// cancelled Go call would.
+// Dropping an unfinished call (the batch processor's export timeout) reports `DeadlineExceeded`.
 struct MonitoredCall(bool);
 
 impl MonitoredCall {
@@ -182,7 +181,7 @@ impl MonitoredCall {
             m.received.with_label_values(&UNARY).inc();
         }
         m.handled
-            .with_label_values(&["unary", GRPC_SERVICE, GRPC_METHOD, go_code(code)])
+            .with_label_values(&["unary", GRPC_SERVICE, GRPC_METHOD, code_label(code)])
             .inc();
     }
 }
@@ -195,7 +194,7 @@ impl Drop for MonitoredCall {
     }
 }
 
-fn go_code(code: Code) -> &'static str {
+fn code_label(code: Code) -> &'static str {
     match code {
         Code::Ok => "OK",
         Code::Cancelled => "Canceled",

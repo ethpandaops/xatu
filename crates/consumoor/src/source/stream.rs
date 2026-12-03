@@ -83,8 +83,8 @@ impl TopicStream {
         let (mut c, context) = base_client_config(&cfg)?;
         let session_timeout_ms = u128::try_from(cfg.session_timeout_ms).unwrap_or(0);
         c.set("group.id", &group)
-            // franz-go, which Go consumoor uses, only offers cooperative-sticky; a member offering librdkafka's
-            // default range,roundrobin cannot join a group that still has Go members.
+            // Existing consumer groups use cooperative-sticky only; a member offering librdkafka's default
+            // range,roundrobin cannot join them.
             .set("partition.assignment.strategy", "cooperative-sticky")
             .set("enable.auto.commit", "true")
             .set("enable.auto.offset.store", "false")
@@ -168,7 +168,7 @@ impl TopicStream {
                     break;
                 }
                 Err(e) => {
-                    tracing::debug!(topic = %self.topic, error = %e, "Kafka receive error");
+                    tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                     tokio::select! {
                         () = tokio::time::sleep(Duration::from_millis(100)) => {}
                         _ = shutdown.changed() => return Ok(None),
@@ -198,7 +198,7 @@ impl TopicStream {
             match msg {
                 Ok(m) => batch.push(to_message(&m)),
                 Err(e) => {
-                    tracing::debug!(topic = %self.topic, error = %e, "Kafka receive error");
+                    tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                     break;
                 }
             }
@@ -320,7 +320,7 @@ impl TopicStream {
                         stash.push(msg);
                     }
                     Err(e) => {
-                        tracing::debug!(topic = %self.topic, error = %e, "Kafka receive error");
+                        tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                         tokio::select! {
                             out = &mut fut => break out,
                             () = tokio::time::sleep(Duration::from_millis(100)) => {}

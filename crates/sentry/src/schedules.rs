@@ -28,12 +28,12 @@ use crate::{
     beacon::lh,
     events::{ChainReorg, Converted, Stamp, decorate, root},
     forkchoice::{Snapshot, reorg_converted},
-    godur::go_duration,
     hexfmt::prefixed,
     produce_block_v4,
     sentry::Sentry,
     wallclock::millis_since,
 };
+use xatu_common::duration;
 
 fn spawn_interval<F, Fut>(sentry: &Arc<Sentry>, every: Duration, what: &'static str, f: F)
 where
@@ -52,7 +52,7 @@ where
                     tracing::error!(
                         module = "sentry",
                         proccer = "interval",
-                        interval = %go_duration(every),
+                        interval = %duration::format(every),
                         error = %e,
                         "Failed to fetch {what}"
                     );
@@ -90,7 +90,7 @@ where
                         tracing::error!(
                             module = "sentry",
                             proccer = "at_slot_time",
-                            slot_time = %go_duration(offset),
+                            slot_time = %duration::format(offset),
                             error = %e,
                             "Failed to fetch {what}"
                         );

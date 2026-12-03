@@ -2,6 +2,7 @@
 //! progress through the Xatu coordinator.
 
 mod beacon;
+mod blockarchive;
 mod config;
 mod convert;
 mod coordinator;
@@ -148,11 +149,6 @@ pub fn service(
 
 async fn start(config: Config) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-cannon", &version::short())?;
-    if config.ethereum.block_archive.enabled {
-        tracing::warn!(
-            "ethereum.blockArchive is not supported by the Rust cannon; blocks are read from the beacon node"
-        );
-    }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
         xatu_common::pprof::serve(addr).await?;
@@ -162,6 +158,7 @@ async fn start(config: Config) -> Result<()> {
     let beacon = BeaconNode::new(
         &config.name,
         &config.ethereum.beacon,
+        &config.ethereum.block_archive,
         &config.ethereum.override_network_name,
     )?;
     let coordinator = Coordinator::new(&config.coordinator)

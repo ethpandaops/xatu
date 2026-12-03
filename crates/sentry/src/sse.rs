@@ -1,6 +1,41 @@
-use std::borrow::Cow;
+use std::{
+    borrow::Cow,
+    time::{Duration, Instant},
+};
 
 const BOM: &[u8] = b"\xEF\xBB\xBF";
+
+/// The reconnect policy of Go's events client: r3labs/sse retries a failed or dropped stream with
+/// cenkalti/backoff's default `ExponentialBackOff` (0.5 s growing by 1.5x to 60 s, each delay
+/// randomised by ±50%) until 15 minutes after the first attempt, then go-eth2-client logs the
+/// error and starts over a second later. A stream that ends cleanly also starts over.
+pub(crate) struct Backoff {
+    interval: Duration,
+    started: Instant,
+}
+
+impl Backoff {
+    const INITIAL: Duration = Duration::from_millis(500);
+    const MAX: Duration = Duration::from_secs(60);
+    const MAX_ELAPSED: Duration = Duration::from_mins(15);
+    const MULTIPLIER: f64 = 1.5;
+
+    pub(crate) const fn new(now: Instant) -> Self {
+        Self {
+            interval: Self::INITIAL,
+            started: now,
+        }
+    }
+
+    pub(crate) fn next(&mut self, now: Instant) -> Option<Duration> {
+        if now.saturating_duration_since(self.started) > Self::MAX_ELAPSED {
+            return None;
+        }
+        let current = self.interval;
+        self.interval = current.mul_f64(Self::MULTIPLIER).min(Self::MAX);
+        Some(current.mul_f64(0.5 + rand::random::<f64>()))
+    }
+}
 
 pub(crate) struct Message {
     pub(crate) event: String,
@@ -81,6 +116,25 @@ impl Decoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn backoff_follows_go_schedule_and_gives_up_after_fifteen_minutes() {
+        let start = Instant::now();
+        let mut now = start;
+        let mut backoff = Backoff::new(start);
+        let mut delays = Vec::new();
+        while let Some(delay) = backoff.next(now) {
+            delays.push(delay);
+            now += delay;
+        }
+        let elapsed = now - start;
+        assert!(delays[0] >= Duration::from_millis(250) && delays[0] <= Duration::from_millis(750));
+        assert!(delays.iter().all(|d| *d <= Duration::from_secs(90)));
+        assert!(
+            elapsed > Duration::from_mins(15) && elapsed <= Duration::from_mins(15) + Duration::from_secs(90)
+        );
+        assert!((15..=45).contains(&delays.len()), "{} attempts", delays.len());
+    }
 
     const STREAM: &[u8] = b"\xEF\xBB\xBF: keepalive\r\n\r\nevent: attestation\r\ndata: {\"a\":1}\r\n\r\nevent:head\rdata:x\rdata: y\r\rid: 7\nevent: ignored\n\ndata: plain\n\n";
 

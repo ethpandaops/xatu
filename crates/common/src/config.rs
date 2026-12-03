@@ -101,6 +101,49 @@ pub fn parse_yaml(text: &str) -> Result<serde_yaml::Value> {
     Ok(v)
 }
 
+static PLAIN_INT_VALUE: LazyLock<Regex> = LazyLock::new(|| {
+    #[expect(clippy::expect_used, reason = "constant pattern")]
+    Regex::new(
+        r"(?m)^([ \t]*[^\s#'\x22-][^:#\n]*:[ \t]+)([-+]?(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|[0-9][0-9_]*))([ \t]*(?:#[^\n]*)?)$",
+    )
+    .expect("valid regex")
+});
+
+fn split_int(int: &str) -> (bool, u32, String) {
+    let digits = int.replace('_', "");
+    let (negative, digits) = match digits.strip_prefix('-') {
+        Some(d) => (true, d),
+        None => (false, digits.strip_prefix('+').unwrap_or(&digits)),
+    };
+    let (radix, digits) = match digits.get(..2).map(str::to_ascii_lowercase).as_deref() {
+        Some("0x") => (16, &digits[2..]),
+        Some("0o") => (8, &digits[2..]),
+        Some("0b") => (2, &digits[2..]),
+        _ => (10, digits),
+    };
+    (negative, radix, digits.to_string())
+}
+
+/// Parses YAML the way go-yaml (yaml.v3) resolves plain integer scalars that do
+/// not fit in 64 bits: hexadecimal, octal and binary ones become strings and
+/// decimal ones become floats. `serde_yaml` cannot represent them at all, so an
+/// unquoted address such as `DEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa`
+/// in a consensus `config.yaml` would otherwise fail the whole document.
+/// Only `key: value` lines are rewritten.
+pub fn parse_go_yaml(data: &[u8]) -> Result<serde_yaml::Value> {
+    let text = String::from_utf8_lossy(data);
+    let text = PLAIN_INT_VALUE.replace_all(&text, |c: &regex::Captures<'_>| {
+        let (key, int, rest) = (&c[1], &c[2], &c[3]);
+        let (negative, radix, digits) = split_int(int);
+        match u64::from_str_radix(&digits, radix) {
+            Ok(v) if !negative || v <= i64::MIN.unsigned_abs() => format!("{key}{int}{rest}"),
+            _ if radix == 10 => format!("{key}{}{digits}.0{rest}", if negative { "-" } else { "" }),
+            _ => format!("{key}'{int}'{rest}"),
+        }
+    });
+    Ok(serde_yaml::from_str(&text)?)
+}
+
 /// Sets `path` in a config block to `value` unless the block already sets it,
 /// the way a field set before Go's YAML decoder runs is kept unless the YAML
 /// overrides it. Missing (or `null`) parent mappings are created.
@@ -149,6 +192,30 @@ pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn go_yaml_keeps_integers_wider_than_64_bits() {
+        let v = parse_go_yaml(
+            b"DEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa # deposit\n\
+              TERMINAL_TOTAL_DIFFICULTY: 58750000000000000000000\n\
+              DEPOSIT_CHAIN_ID: 7032118028\n\
+              GENESIS_FORK_VERSION: 0x10000038\n\
+              FAR_FUTURE: 18446744073709551615\n\
+              NEGATIVE: -9223372036854775809\n\
+              NAME: '0x1234'\n",
+        )
+        .unwrap();
+        assert_eq!(
+            v["DEPOSIT_CONTRACT_ADDRESS"].as_str(),
+            Some("0x00000000219ab540356cBB839Cbe05303d7705Fa")
+        );
+        assert_eq!(v["TERMINAL_TOTAL_DIFFICULTY"].as_f64(), Some(5.875e22));
+        assert_eq!(v["DEPOSIT_CHAIN_ID"].as_u64(), Some(7_032_118_028));
+        assert_eq!(v["GENESIS_FORK_VERSION"].as_u64(), Some(0x1000_0038));
+        assert_eq!(v["FAR_FUTURE"].as_u64(), Some(u64::MAX));
+        assert_eq!(v["NEGATIVE"].as_f64(), Some(-9_223_372_036_854_775_809.0));
+        assert_eq!(v["NAME"].as_str(), Some("0x1234"));
+    }
 
     #[test]
     fn expands_defaults_and_keeps_topic_variables() {

@@ -70,7 +70,7 @@ pub(crate) fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], enodes: Option<&[
         serde_json::from_slice(genesis).context("failed to parse genesis.json")?;
     let genesis_chain_id = genesis.config.chain_id;
     let genesis_hash = ChainSpec::from_genesis(genesis).genesis_hash();
-    let config: serde_yaml::Value = serde_yaml::from_slice(config).context("failed to parse config.yaml")?;
+    let config = xatu_common::config::parse_go_yaml(config).context("failed to parse config.yaml")?;
     let chain_id = match config.get("DEPOSIT_CHAIN_ID") {
         Some(serde_yaml::Value::Number(n)) => n.as_u64().unwrap_or_default(),
         Some(serde_yaml::Value::String(s)) => s.parse().unwrap_or_default(),
@@ -110,7 +110,7 @@ mod tests {
         let gvr = format!("0x{}\n", "ab".repeat(32));
         let devnet = parse(
             genesis,
-            b"DEPOSIT_CHAIN_ID: 7032118028\n",
+            b"DEPOSIT_CHAIN_ID: 7032118028\nDEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa\n",
             gvr.as_bytes(),
             Some(b"enode://abc@1.2.3.4:30303\nenr:-skip\n"),
         )

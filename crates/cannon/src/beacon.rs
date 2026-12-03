@@ -27,7 +27,12 @@ use types::{
 };
 use xatu_common::metrics;
 
-use crate::{config::BeaconConfig, gloas::GloasEpochState, util};
+use crate::{
+    blockarchive::{self, Archive},
+    config::{BeaconConfig, BlockArchiveConfig},
+    gloas::GloasEpochState,
+    util,
+};
 
 pub(crate) type E = MainnetEthSpec;
 
@@ -161,10 +166,17 @@ pub(crate) struct BeaconNode {
     gloas_states: Cache<String, Arc<GloasEpochState>>,
     state_sem: Semaphore,
     metrics: Metrics,
+    archive: Option<Arc<Archive>>,
+    archive_network: String,
 }
 
 impl BeaconNode {
-    pub(crate) fn new(name: &str, cfg: &BeaconConfig, override_network_name: &str) -> Result<Arc<Self>> {
+    pub(crate) fn new(
+        name: &str,
+        cfg: &BeaconConfig,
+        archive: &BlockArchiveConfig,
+        override_network_name: &str,
+    ) -> Result<Arc<Self>> {
         let url =
             SensitiveUrl::parse(&cfg.address).map_err(|e| anyhow!("invalid beacon node address: {e:?}"))?;
         let mut headers = reqwest::header::HeaderMap::new();
@@ -179,8 +191,13 @@ impl BeaconNode {
             BeaconNodeHttpClient::from_components(url, http, Timeouts::set_all(Duration::from_secs(360)));
         let (preload_tx, preload_rx) = mpsc::channel(cfg.block_preload_queue_size.max(1) as usize);
         let (validators_tx, validators_rx) = mpsc::channel(2);
+        let (mut block_cache_size, mut envelope_cache_size) = (cfg.block_cache_size, 256);
+        if archive.enabled {
+            block_cache_size = block_cache_size.max(blockarchive::max_fetch_slots(archive));
+            envelope_cache_size = block_cache_size.max(envelope_cache_size);
+        }
         let mut blocks = Cache::builder()
-            .max_capacity(cfg.block_cache_size)
+            .max_capacity(block_cache_size)
             .eviction_policy(EvictionPolicy::lru());
         if !cfg.block_cache_ttl.is_zero() {
             blocks = blocks.time_to_live(cfg.block_cache_ttl.min(Duration::from_hours(100 * 365 * 24)));
@@ -193,6 +210,11 @@ impl BeaconNode {
                 "Overriding network name"
             );
         }
+        let archive_network = archive.network.clone();
+        let archive = archive
+            .enabled
+            .then(|| Archive::new(archive, canonical_block(client.clone())))
+            .transpose()?;
         Ok(Arc::new(Self {
             client,
             name: name.to_string(),
@@ -223,7 +245,7 @@ impl BeaconNode {
             validators_tx,
             validators_rx: Mutex::new(Some(validators_rx)),
             envelopes: Cache::builder()
-                .max_capacity(256)
+                .max_capacity(envelope_cache_size)
                 .time_to_live(Duration::from_hours(1))
                 .build(),
             gloas_states: Cache::builder()
@@ -232,6 +254,8 @@ impl BeaconNode {
                 .build(),
             state_sem: Semaphore::new(1),
             metrics: Metrics::new(),
+            archive,
+            archive_network,
         }))
     }
 
@@ -562,6 +586,9 @@ impl BeaconNode {
         let res = self
             .blocks
             .try_get_with(slot, async {
+                if let Some(content) = self.archive_slot(slot).await {
+                    return Ok(content.block);
+                }
                 let _permit = self.fetch_sem.acquire().await?;
                 let block = self.fetch_block(slot).await?;
                 if block.is_none() {
@@ -741,9 +768,74 @@ impl BeaconNode {
             return Ok(e);
         }
         self.envelopes
-            .try_get_with(block_id.to_string(), self.fetch_envelope(block_id))
+            .try_get_with(block_id.to_string(), async {
+                if let Some(envelope) = self.envelope_from_archive(block_id).await {
+                    return Ok(envelope);
+                }
+                self.fetch_envelope(block_id).await
+            })
             .await
             .map_err(|e| anyhow!("{e:#}"))
+    }
+
+    fn archive_network(&self) -> String {
+        if self.archive_network.is_empty() {
+            self.network_name().to_string()
+        } else {
+            self.archive_network.clone()
+        }
+    }
+
+    fn archive_chain(&self) -> Result<blockarchive::Chain> {
+        let meta = self.meta()?;
+        Ok(blockarchive::Chain {
+            spec: Arc::clone(&meta.spec),
+            slots_per_epoch: meta.slots_per_epoch,
+            slots_per_era: meta
+                .spec_u64("SLOTS_PER_HISTORICAL_ROOT")
+                .ok_or_else(|| anyhow!("spec has no SLOTS_PER_HISTORICAL_ROOT"))?,
+        })
+    }
+
+    async fn archive_slot(&self, slot: u64) -> Option<blockarchive::Slot> {
+        let archive = self.archive.as_ref()?;
+        let slots = match archive
+            .slots(&self.archive_network(), || self.archive_chain(), slot)
+            .await
+        {
+            Ok(slots) => slots?,
+            Err(e) => {
+                tracing::warn!(module = BEACON_MODULE, error = %e, slot, "Block archive fetch failed, falling back to beacon node");
+                return None;
+            }
+        };
+        for (s, content) in slots.iter() {
+            self.blocks.insert(*s, content.block.clone()).await;
+            if content.envelope_known {
+                self.envelopes
+                    .insert(s.to_string(), content.envelope.clone())
+                    .await;
+            }
+        }
+        slots.get(&slot).cloned()
+    }
+
+    async fn envelope_from_archive(&self, block_id: &str) -> Option<SharedEnvelope> {
+        let archive = self.archive.as_ref()?;
+        let slot = block_id.parse::<u64>().ok()?;
+        match archive
+            .has_envelopes(&self.archive_network(), || self.archive_chain(), slot)
+            .await
+        {
+            Ok(true) => {}
+            Ok(false) => return None,
+            Err(e) => {
+                tracing::warn!(module = BEACON_MODULE, error = %e, slot, "Block archive lookup failed, falling back to beacon node");
+                return None;
+            }
+        }
+        let content = self.archive_slot(slot).await?;
+        content.envelope_known.then_some(content.envelope)
     }
 
     async fn fetch_envelope(&self, block_id: &str) -> Result<SharedEnvelope> {
@@ -953,9 +1045,26 @@ pub(crate) fn gloas_bid(block: &SignedBeaconBlock<E>) -> Result<&types::Executio
     crate::gloas::bid(block).ok_or_else(|| anyhow!("gloas block is missing its execution payload bid"))
 }
 
+fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::CanonicalBlock {
+    Box::new(move |slot| {
+        let client = client.clone();
+        Box::pin(async move {
+            let header = client
+                .get_beacon_headers_block_id(BlockId::Slot(Slot::new(slot)))
+                .await
+                .map_err(err)
+                .with_context(|| format!("failed to fetch block header at slot {slot}"))?;
+            Ok(header.map(|h| blockarchive::BlockId {
+                root: h.data.root,
+                signature: h.data.header.signature.serialize().to_vec(),
+            }))
+        })
+    })
+}
+
 // `ssz_types` hashes byte lists one byte at a time, so the transactions root is computed from whole
 // transactions and spliced into the blinded block, whose root equals the full block's.
-fn block_root(block: &mut SignedBeaconBlock<E>) -> Hash256 {
+pub(crate) fn block_root(block: &mut SignedBeaconBlock<E>) -> Hash256 {
     let Some(transactions) = transactions_mut(block).map(std::mem::take) else {
         return block.canonical_root();
     };

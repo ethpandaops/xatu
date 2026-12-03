@@ -9,7 +9,7 @@ use std::{
 };
 
 use anyhow::{Result, anyhow};
-use eth2::types::{BlockId, EventKind, EventTopic};
+use eth2::types::{BlockId, EventKind};
 use futures::{FutureExt, Stream, StreamExt};
 use prometheus::{CounterVec, GaugeVec};
 use tokio_util::sync::CancellationToken;
@@ -294,7 +294,7 @@ impl Sentry {
                 | "execution_payload_bid"
                 | "proposer_preferences"
                 | "payload_attestation_message" => {
-                    self.spawn_subscription(me.run_raw(topic, counter));
+                    self.spawn_subscription(me.run_subscription(topic, false, counter));
                 }
                 "head"
                 | "block"
@@ -306,10 +306,7 @@ impl Sentry {
                 | "execution_payload"
                 | "execution_payload_gossip"
                 | "execution_payload_available" => {
-                    let Ok(t) = topic.parse::<EventTopic>() else {
-                        continue;
-                    };
-                    self.spawn_subscription(me.run_typed(t, counter));
+                    self.spawn_subscription(me.run_subscription(topic, true, counter));
                 }
                 other => {
                     tracing::error!(
@@ -322,114 +319,82 @@ impl Sentry {
         }
     }
 
-    async fn run_typed(self: Arc<Self>, topic: EventTopic, counter: Arc<AtomicU64>) {
-        let topics = [topic];
+    async fn run_subscription(self: Arc<Self>, topic: String, typed: bool, counter: Arc<AtomicU64>) {
+        let url = self.beacon.url(&format!("/eth/v1/events?topics={topic}"));
+        tracing::info!(module = "consensus/beacon", topic = %topic, "Subscribing to event");
         while !self.stopping.is_cancelled() {
-            tracing::info!(module = "consensus/beacon", topic = %topic, "Subscribing to event");
-            let subscribed = tokio::select! {
-                () = self.stopping.cancelled() => return,
-                subscribed = self.beacon.client.get_events::<Spec>(&topics) => subscribed,
+            let mut backoff = sse::Backoff::new(Instant::now());
+            let error = loop {
+                match self.stream_events(&url, &topic, typed, &counter).await {
+                    Attempt::Stopped => return,
+                    Attempt::Ended => break None,
+                    Attempt::Failed(error) => match backoff.next(Instant::now()) {
+                        Some(delay) => self.pause(delay).await,
+                        None => break Some(error),
+                    },
+                }
             };
-            match subscribed {
-                Ok(stream) => {
-                    let mut stream = stream.fuse();
-                    let mut last_err: Option<Instant> = None;
-                    while let Some(item) = self.next_until_stopping(&mut stream).await {
-                        match item {
-                            Ok(ev) => self.on_typed_counted(ev, &topic, &counter).await,
-                            Err(e) => {
-                                if last_err.is_none_or(|t| t.elapsed() > Duration::from_secs(10)) {
-                                    tracing::error!(module = "consensus/beacon", error = ?e, topic = %topic, "Event stream error");
-                                    last_err = Some(Instant::now());
-                                }
-                            }
-                        }
-                    }
-                    if self.stopping.is_cancelled() {
-                        while !self.drain_expired()
-                            && let Some(Some(item)) = stream.next().now_or_never()
-                        {
-                            if let Ok(ev) = item {
-                                self.on_typed_counted(ev, &topic, &counter).await;
-                            }
-                        }
-                        return;
-                    }
-                }
-                Err(e) => {
-                    tracing::error!(module = "consensus/beacon", error = ?e, topic = %topic, "Failed to subscribe to event stream");
-                }
+            if let Some(error) = error {
+                tracing::error!(module = "consensus/beacon", error = %error, topic = %topic, "Failed to subscribe to event stream");
             }
-            self.pause().await;
+            self.pause(Duration::from_secs(1)).await;
         }
     }
 
-    async fn on_typed_counted(
+    async fn stream_events(
         self: &Arc<Self>,
-        ev: EventKind<Spec>,
-        topic: &EventTopic,
+        url: &str,
+        topic: &str,
+        typed: bool,
+        counter: &AtomicU64,
+    ) -> Attempt {
+        if self.stopping.is_cancelled() {
+            return Attempt::Stopped;
+        }
+        let request = self
+            .beacon
+            .http
+            .get(url)
+            .header("Accept", "text/event-stream")
+            .send();
+        let rsp = tokio::select! {
+            () = self.stopping.cancelled() => return Attempt::Stopped,
+            rsp = request => rsp.and_then(reqwest::Response::error_for_status),
+        };
+        let rsp = match rsp {
+            Ok(rsp) => rsp,
+            Err(e) => return Attempt::Failed(e.to_string()),
+        };
+        let mut stream = rsp.bytes_stream().fuse();
+        let mut decoder = sse::Decoder::default();
+        loop {
+            match self.next_until_stopping(&mut stream).await {
+                Some(Ok(chunk)) => {
+                    decoder.push(&chunk);
+                    self.on_messages(&mut decoder, topic, typed, counter).await;
+                }
+                Some(Err(e)) => return Attempt::Failed(e.to_string()),
+                None if self.stopping.is_cancelled() => {
+                    while !self.drain_expired()
+                        && let Some(Some(Ok(chunk))) = stream.next().now_or_never()
+                    {
+                        decoder.push(&chunk);
+                        self.on_messages(&mut decoder, topic, typed, counter).await;
+                    }
+                    return Attempt::Stopped;
+                }
+                None => return Attempt::Ended,
+            }
+        }
+    }
+
+    async fn on_messages(
+        self: &Arc<Self>,
+        decoder: &mut sse::Decoder,
+        topic: &str,
+        typed: bool,
         counter: &AtomicU64,
     ) {
-        let stamp = self.stamp();
-        counter.fetch_add(1, Ordering::Relaxed);
-        if let Err(e) = self.on_typed(ev, stamp).await {
-            subscriber_error(&e, &topic.to_string());
-        }
-    }
-
-    async fn run_raw(self: Arc<Self>, topic: String, counter: Arc<AtomicU64>) {
-        let url = self.beacon.url(&format!("/eth/v1/events?topics={topic}"));
-        let mut last_err: Option<Instant> = None;
-        while !self.stopping.is_cancelled() {
-            tracing::info!(module = "consensus/beacon", topic = %topic, "Subscribing to event");
-            let request = self
-                .beacon
-                .http
-                .get(&url)
-                .header("Accept", "text/event-stream")
-                .send();
-            let rsp = tokio::select! {
-                () = self.stopping.cancelled() => return,
-                rsp = request => rsp.and_then(reqwest::Response::error_for_status),
-            };
-            let rsp = match rsp {
-                Ok(rsp) => rsp,
-                Err(e) => {
-                    tracing::error!(module = "consensus/beacon", error = %e, "Failed to subscribe to event stream");
-                    self.pause().await;
-                    continue;
-                }
-            };
-            let mut stream = rsp.bytes_stream().fuse();
-            let mut decoder = sse::Decoder::default();
-            let error = loop {
-                match self.next_until_stopping(&mut stream).await {
-                    Some(Ok(chunk)) => {
-                        decoder.push(&chunk);
-                        self.on_raw_messages(&mut decoder, &topic, &counter).await;
-                    }
-                    Some(Err(e)) => break e.to_string(),
-                    None if self.stopping.is_cancelled() => {
-                        while !self.drain_expired()
-                            && let Some(Some(Ok(chunk))) = stream.next().now_or_never()
-                        {
-                            decoder.push(&chunk);
-                            self.on_raw_messages(&mut decoder, &topic, &counter).await;
-                        }
-                        return;
-                    }
-                    None => break "stream ended".to_string(),
-                }
-            };
-            if last_err.is_none_or(|t| t.elapsed() > Duration::from_secs(10)) {
-                tracing::error!(module = "consensus/beacon", error = %error, topic = %topic, "Event stream error");
-                last_err = Some(Instant::now());
-            }
-            self.pause().await;
-        }
-    }
-
-    async fn on_raw_messages(self: &Arc<Self>, decoder: &mut sse::Decoder, topic: &str, counter: &AtomicU64) {
         let mut dropped = 0;
         while let Some(m) = decoder.next_message() {
             if self.drain_expired() {
@@ -437,8 +402,22 @@ impl Sentry {
                 continue;
             }
             let stamp = self.stamp();
-            counter.fetch_add(1, Ordering::Relaxed);
-            if let Err(e) = self.on_raw(&m.event, &m.data, stamp).await {
+            let handled = if typed {
+                match EventKind::<Spec>::from_sse_bytes(&m.event, &m.data) {
+                    Ok(ev) => {
+                        counter.fetch_add(1, Ordering::Relaxed);
+                        self.on_typed(ev, stamp).await
+                    }
+                    Err(e) => {
+                        tracing::error!(module = "consensus/beacon", error = ?e, topic, "Failed to handle event");
+                        continue;
+                    }
+                }
+            } else {
+                counter.fetch_add(1, Ordering::Relaxed);
+                self.on_raw(&m.event, &m.data, stamp).await
+            };
+            if let Err(e) = handled {
                 subscriber_error(&e, topic);
             }
         }
@@ -469,10 +448,10 @@ impl Sentry {
             .is_some_and(|deadline| Instant::now() >= *deadline)
     }
 
-    async fn pause(&self) {
+    async fn pause(&self, delay: Duration) {
         tokio::select! {
             () = self.stopping.cancelled() => {}
-            () = tokio::time::sleep(Duration::from_secs(1)) => {}
+            () = tokio::time::sleep(delay) => {}
         }
     }
 
@@ -1108,6 +1087,12 @@ impl Sentry {
 const BLOCK_FETCH_ATTEMPTS: u32 = 3;
 
 const SUBSCRIPTION_DRAIN: Duration = Duration::from_secs(1);
+
+enum Attempt {
+    Stopped,
+    Ended,
+    Failed(String),
+}
 
 fn subscriber_error(e: &anyhow::Error, topic: &str) {
     if e.downcast_ref::<serde_json::Error>().is_some() {

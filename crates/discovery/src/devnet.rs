@@ -131,7 +131,7 @@ pub(crate) fn parse(
     let genesis_chain_id = genesis.config.chain_id;
     let genesis_hash = ChainSpec::from_genesis(genesis).genesis_hash();
     let config: Mapping =
-        match serde_yaml::from_slice::<Value>(config).context("failed to parse config.yaml")? {
+        match xatu_common::config::parse_go_yaml(config).context("failed to parse config.yaml")? {
             Value::Mapping(m) => m,
             _ => Mapping::new(),
         };
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn derives_network_parameters_like_go() {
-        let config = b"DEPOSIT_CHAIN_ID: 7032118028\nGENESIS_FORK_VERSION: 0x10000038\nALTAIR_FORK_VERSION: 0x20000038\nALTAIR_FORK_EPOCH: 0\nBELLATRIX_FORK_VERSION: '0x30000038'\nBELLATRIX_FORK_EPOCH: 5\nGLOAS_FORK_VERSION: 0x70000038\nGLOAS_FORK_EPOCH: 18446744073709551615\nPHASE0_FORK_VERSION: 0x00000001\n";
+        let config = b"DEPOSIT_CHAIN_ID: 7032118028\nDEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa\nGENESIS_FORK_VERSION: 0x10000038\nALTAIR_FORK_VERSION: 0x20000038\nALTAIR_FORK_EPOCH: 0\nBELLATRIX_FORK_VERSION: '0x30000038'\nBELLATRIX_FORK_EPOCH: 5\nGLOAS_FORK_VERSION: 0x70000038\nGLOAS_FORK_EPOCH: 18446744073709551615\nPHASE0_FORK_VERSION: 0x00000001\n";
         let gvr = format!("0x{}\n", "ab".repeat(32));
         let devnet = parse(
             GENESIS,

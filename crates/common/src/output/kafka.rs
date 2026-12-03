@@ -282,6 +282,7 @@ impl Exporter {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
         let mut backoff = Duration::from_millis(250);
         loop {
+            let queue_timeout = deadline.saturating_duration_since(tokio::time::Instant::now());
             let results = join_all(msgs.iter().map(|(topic, key, payload, headers)| {
                 let mut record = FutureRecord::to(topic)
                     .key(key.as_bytes())
@@ -289,7 +290,7 @@ impl Exporter {
                 if let Some(h) = headers {
                     record = record.headers(h.clone());
                 }
-                self.producer.send(record, Duration::from_secs(0))
+                self.producer.send(record, queue_timeout)
             }))
             .await;
             let mut retry = Vec::new();

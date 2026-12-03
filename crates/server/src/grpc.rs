@@ -144,8 +144,8 @@ pub fn descriptor_methods(service: &str) -> Result<Vec<(String, &'static str)>> 
         .collect())
 }
 
-/// Records a unary RPC the client gave up on (deadline or cancellation) before it finished. Go's handler
-/// sees its context end and fails the call with `Internal`, so the call is counted and logged that way.
+/// Records a unary RPC the client gave up on (deadline or cancellation) before it finished, counted and
+/// logged as an `Internal` error with `context canceled`.
 struct Abandoned<'a> {
     service: &'a str,
     method: &'a str,
@@ -176,7 +176,7 @@ impl Drop for Abandoned<'_> {
     }
 }
 
-/// Records grpc-prometheus style metrics for a unary RPC and logs failures like the Go interceptor.
+/// Records grpc-prometheus style metrics for a unary RPC and logs failures.
 pub async fn observe<T, F>(service: &str, method: &str, fut: F) -> Result<Response<T>, Status>
 where
     F: Future<Output = Result<Response<T>, Status>>,
@@ -292,7 +292,8 @@ impl<T> Drop for ObservedStream<T> {
     }
 }
 
-/// Answers calls to services that are not registered the way grpc-go does.
+/// Answers calls to services that are not registered with `Unimplemented` and
+/// `unknown service <name>`.
 pub async fn unknown_service(
     uri: tonic::codegen::http::Uri,
 ) -> tonic::codegen::http::Response<axum::body::Body> {
@@ -309,8 +310,9 @@ pub async fn unknown_service(
 /// Method names of every registered service, keyed by full service name.
 pub type KnownMethods = HashMap<String, Vec<(String, &'static str)>>;
 
-/// Answers calls to unregistered methods of registered services the way
-/// grpc-go does; tonic's generated servers reply without a message.
+/// Answers calls to unregistered methods of registered services with
+/// `Unimplemented` and a message naming the method; tonic's generated servers
+/// reply without a message.
 pub async fn unknown_method(
     State(known): State<Arc<KnownMethods>>,
     req: axum::extract::Request,

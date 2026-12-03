@@ -125,8 +125,8 @@ impl User {
     }
 }
 
-/// Go's `auth.ComputeClientName` is called with its salt and client name
-/// arguments swapped, so the hash input is `salt || client_name`.
+/// The hash input is `salt || client_name`; existing obscured client names
+/// depend on that order.
 pub fn hashed_client_name(group: &str, user: &str, salt: &str, client_name: &str) -> String {
     let mut h = Sha256::new();
     h.update(salt.as_bytes());
@@ -263,7 +263,7 @@ impl Authorization {
         })
     }
 
-    /// Rejects a user configured in more than one group and logs each group, as Go does on start.
+    /// Rejects a user configured in more than one group and logs each group.
     pub fn start(&self) -> Result<()> {
         let mut seen = HashSet::new();
         for g in &self.groups {
@@ -350,7 +350,7 @@ mod tests {
     }
 
     #[test]
-    fn obscured_client_name_matches_go() {
+    fn obscured_client_name_hashes_salt_then_client_name() {
         let (_, g) = auth().user_and_group("alice").unwrap();
         let name = g.compute_client_name("alice", "salt", "client");
         let mut h = Sha256::new();

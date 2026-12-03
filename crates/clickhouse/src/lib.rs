@@ -4,7 +4,7 @@
 mod client;
 pub mod config;
 pub mod dsn;
-pub mod limiter;
+mod limiter;
 pub mod migration;
 mod native;
 pub mod route;

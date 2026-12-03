@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 use tokio::sync::watch;
+use tower_resilience_adaptive::AdaptiveError;
 use xatu_proto::xatu::DecoratedEvent;
 
 use crate::client::{Client, Payload, PoolStat, nanos, quote};
@@ -507,8 +508,8 @@ impl Writer {
     }
 
     async fn flush_table(
-        &self,
-        tw: &TableWriter,
+        self: &Arc<Self>,
+        tw: &Arc<TableWriter>,
         events: &[Arc<DecoratedEvent>],
     ) -> (Vec<Arc<DecoratedEvent>>, Result<(), TableWriteError>) {
         let start = Instant::now();
@@ -610,7 +611,7 @@ impl Writer {
                     .and_then(|block| Ok(Payload::Native(crate::native::prepare(&block)?))),
             };
             match payload {
-                Ok(payload) => (payload, rows),
+                Ok(payload) => (Arc::new(payload), rows),
                 Err(e) => {
                     self.metrics
                         .write_errors
@@ -630,23 +631,22 @@ impl Writer {
         let op = format!("insert_{}", tw.table);
         let res = self
             .do_with_retry(&op, || async {
-                match &tw.limiter {
-                    None => self.insert(tw, &payload).await,
-                    Some(limiter) => {
-                        let Ok(permit) = limiter.acquire().await else {
-                            self.metrics
-                                .adaptive_limiter_rejections
-                                .with_label_values(&[tw.table.as_str()])
-                                .inc();
-                            return Err(WriteError::LimiterRejected);
-                        };
-                        let r = self.insert(tw, &payload).await;
-                        if r.is_ok() {
-                            permit.record();
-                        } else {
-                            permit.drop_failed();
-                        }
-                        r
+                let Some(limiter) = &tw.limiter else {
+                    return self.insert(tw, &payload).await;
+                };
+                let (writer, table, payload) = (self.clone(), tw.clone(), payload.clone());
+                match limiter
+                    .run(Box::pin(async move { writer.insert(&table, &payload).await }))
+                    .await
+                {
+                    Ok(()) => Ok(()),
+                    Err(AdaptiveError::Service(e)) => Err(e),
+                    Err(AdaptiveError::LimitReached) => {
+                        self.metrics
+                            .adaptive_limiter_rejections
+                            .with_label_values(&[tw.table.as_str()])
+                            .inc();
+                        Err(WriteError::LimiterRejected)
                     }
                 }
             })

@@ -70,12 +70,12 @@ clickhouse:
   #   groupRetryBaseDelay: 1s
   #   groupRetryMaxDelay: 30s
   #   adaptiveLimiter:
-  #     enabled: true        # per-table adaptive concurrency limiting (AIMD)
+  #     enabled: true        # per-table adaptive concurrency limiting (Gradient2); INSERTs over the limit wait for a slot
   #     minLimit: 1          # minimum concurrent INSERTs per table
   #     maxLimit: 50         # maximum concurrent INSERTs per table
   #     initialLimit: 8      # starting concurrency before adaptation
-  #     queueInitialRejectionFactor: 2
-  #     queueMaxRejectionFactor: 3
+  #     queueInitialRejectionFactor: 2  # accepted and validated for Go config compatibility; no effect
+  #     queueMaxRejectionFactor: 3      # accepted and validated for Go config compatibility; no effect
   # tables:
     # Canonical tables default to insertSettings.insert_quorum: auto (majority).
     # Set insertSettings.insert_quorum explicitly to override that behavior.

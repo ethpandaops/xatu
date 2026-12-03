@@ -308,7 +308,7 @@ Common causes of startup failure:
 | `groupRetryMaxAttempts` | `clickhouse.chgo.groupRetryMaxAttempts` | 0 | 0 retries transient write failures in place until they succeed, so backpressure pauses the Kafka input. N > 0 NAKs the messages after N retries; the stream then replays them with backoff (100ms up to 5s) until they succeed, rewriting them to every table they route to, so keep it at 0 unless you need that |
 | `groupRetryMaxDelay` | `clickhouse.chgo.groupRetryMaxDelay` | 30s | Cap on the in-place retry backoff (starts at `groupRetryBaseDelay`, default 1s); lower it to resume sooner after ClickHouse recovers |
 | `sessionTimeoutMs` | `kafka.sessionTimeoutMs` | 30000 | Increase if rebalances are frequent due to missed heartbeats |
-| `adaptiveLimiter.enabled` | `clickhouse.chgo.adaptiveLimiter.enabled` | true | Per-table AIMD concurrency limiting; disable if all tables have uniform latency |
+| `adaptiveLimiter.enabled` | `clickhouse.chgo.adaptiveLimiter.enabled` | true | Per-table adaptive (Gradient2) concurrency limiting; INSERTs over the limit wait for a slot. Disable if all tables have uniform latency. `queueInitialRejectionFactor` and `queueMaxRejectionFactor` are validated but have no effect |
 | `adaptiveLimiter.initialLimit` | `clickhouse.chgo.adaptiveLimiter.initialLimit` | 8 | Starting concurrent INSERTs per table before adaptation |
 | `adaptiveLimiter.maxLimit` | `clickhouse.chgo.adaptiveLimiter.maxLimit` | 50 | Upper bound on concurrent INSERTs per table |
 | `topicOverrides` | `kafka.topicOverrides.<topic>` | (none) | Per-topic overrides for `outputBatchCount`, `outputBatchPeriod`, and `maxInFlight`; matched by exact topic name |

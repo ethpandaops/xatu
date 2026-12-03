@@ -80,6 +80,28 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!("Config loaded");
 
     let (config, preset) = file.resolve(&overrides)?;
+    start(config, preset, overrides.xatu_output_auth.is_some()).await?;
+    tracing::info!("Xatu sentry exited - cya!");
+    Ok(())
+}
+
+/// Builds the sentry of a `xatu run` service from its `config` block, with the
+/// service `name` as the default name. The returned future runs it until a
+/// shutdown signal; `xatu run` serves its metrics.
+pub fn service(name: &str, config: serde_yaml::Value) -> Result<impl Future<Output = Result<()>> + use<>> {
+    let (mut config, preset) = config::File::from_value(config)?.resolve(&config::Overrides::default())?;
+    if config.name.is_empty() {
+        config.name = name.to_string();
+    }
+    config.metrics_addr.clear();
+    Ok(start(config, preset, false))
+}
+
+async fn start(
+    config: config::Config,
+    preset: Option<&'static config::Preset>,
+    output_auth_overridden: bool,
+) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&config.tracing, "xatu-sentry", &xatu_common::version::short())?;
 
@@ -117,7 +139,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let (beacon, duty_rx) =
         beacon::BeaconNode::new(&config.ethereum, committees, config.proposer_duty_enabled())?;
 
-    if overrides.xatu_output_auth.is_some() {
+    if output_auth_overridden {
         tracing::info!(module = "sentry", "Overriding output authorization");
     }
 
@@ -227,7 +249,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tokio::time::timeout(SHUTDOWN_TIMEOUT, s.shutdown())
         .await
         .map_err(|_| anyhow!("context deadline exceeded"))??;
-    tracing::info!("Xatu sentry exited - cya!");
     Ok(())
 }
 

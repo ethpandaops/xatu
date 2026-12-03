@@ -118,6 +118,35 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&args.overrides());
+    start(config).await?;
+    tracing::info!("Xatu cannon exited - cya!");
+    Ok(())
+}
+
+/// Builds the cannon of a `xatu run` service from its `config` block, with the
+/// service `name` as the default name and deriver positions kept in
+/// `ClickHouse` at `dsn` unless the block sets another coordinator. The
+/// returned future runs it until a shutdown signal; `xatu run` serves its
+/// metrics.
+pub fn service(
+    name: &str,
+    dsn: &str,
+    mut config: serde_yaml::Value,
+) -> Result<impl Future<Output = Result<()>> + use<>> {
+    xatu_common::config::set_default(&mut config, &["name"], name.into());
+    xatu_common::config::set_default(
+        &mut config,
+        &["coordinator", "type"],
+        config::COORDINATOR_TYPE_CLICKHOUSE.into(),
+    );
+    xatu_common::config::set_default(&mut config, &["coordinator", "clickhouse", "dsn"], dsn.into());
+    let mut config: Config = xatu_common::config::from_value(config)?;
+    config.metrics_addr.clear();
+    config.validate()?;
+    Ok(start(config))
+}
+
+async fn start(config: Config) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-cannon", &version::short())?;
     if config.ethereum.block_archive.enabled {
         tracing::warn!(
@@ -190,7 +219,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         () = shutdown_signal() => {
             tracing::info!("Shutting down");
             stop_sinks(&sinks).await?;
-            tracing::info!("Xatu cannon exited - cya!");
             return Ok(());
         }
     };
@@ -222,7 +250,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let stopped = stop_sinks(&sinks).await;
     result?;
     stopped?;
-    tracing::info!("Xatu cannon exited - cya!");
     Ok(())
 }
 

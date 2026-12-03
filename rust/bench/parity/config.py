@@ -21,6 +21,7 @@ CRATES = {
     "relay-monitor": "xatu-relay-monitor",
     "consumoor": "xatu-consumoor",
     "cl-mimicry": "xatu-cl-mimicry",
+    "run": "xatu-run",
 }
 GO_DURATION = re.compile(r"^(-?)((?:\d+(?:\.\d+)?(?:ns|us|µs|ms|s|m|h))+)$")
 UNITS = {"ns": 1e-9, "us": 1e-6, "µs": 1e-6, "ms": 1e-3, "s": 1.0, "m": 60.0, "h": 3600.0}

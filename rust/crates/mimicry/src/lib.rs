@@ -51,6 +51,26 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
+    start(config).await?;
+    tracing::info!("Xatu mimicry exited - cya!");
+    Ok(())
+}
+
+/// Builds the mimicry of a `xatu run` service from its `config` block, with
+/// the service `name` as the default name. The returned future runs it until a
+/// shutdown signal; `xatu run` serves its metrics.
+pub fn service(
+    name: &str,
+    mut config: serde_yaml::Value,
+) -> Result<impl Future<Output = Result<()>> + use<>> {
+    xatu_common::config::set_default(&mut config, &["name"], name.into());
+    let mut config: Config = xatu_common::config::from_value(config)?;
+    config.metrics_addr.clear();
+    config.validate()?;
+    Ok(start(config))
+}
+
+async fn start(config: Config) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-el-mimicry", &version::short())?;
     let bootstrap = match config.ethereum.bootstrap_rpc_url.as_str() {
         "" => None,
@@ -116,7 +136,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     for sink in ctx.sinks() {
         sink.stop().await?;
     }
-    tracing::info!("Xatu mimicry exited - cya!");
     Ok(())
 }
 

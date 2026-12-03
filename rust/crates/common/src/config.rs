@@ -101,6 +101,44 @@ pub fn parse_yaml(text: &str) -> Result<serde_yaml::Value> {
     Ok(v)
 }
 
+/// Sets `path` in a config block to `value` unless the block already sets it,
+/// the way a field set before Go's YAML decoder runs is kept unless the YAML
+/// overrides it. Missing (or `null`) parent mappings are created.
+pub fn set_default(root: &mut serde_yaml::Value, path: &[&str], value: serde_yaml::Value) {
+    let Some((last, parents)) = path.split_last() else {
+        return;
+    };
+    let mut node = root;
+    for key in parents {
+        if node.is_null() {
+            *node = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
+        }
+        let serde_yaml::Value::Mapping(m) = node else {
+            return;
+        };
+        node = m.entry((*key).into()).or_insert(serde_yaml::Value::Null);
+    }
+    if node.is_null() {
+        *node = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
+    }
+    if let serde_yaml::Value::Mapping(m) = node {
+        let entry = m.entry((*last).into()).or_insert(serde_yaml::Value::Null);
+        if entry.is_null() {
+            *entry = value;
+        }
+    }
+}
+
+/// Decodes an already expanded config block (a `xatu run` service's `config`)
+/// the way [`load`] decodes a file; a missing block decodes to the defaults.
+pub fn from_value<T: DeserializeOwned>(mut value: serde_yaml::Value) -> Result<T> {
+    if value.is_null() {
+        value = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
+    }
+    strip_nulls(&mut value);
+    Ok(serde_yaml::from_value(value)?)
+}
+
 pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
     let raw = read(path)?;
     let expanded = expand_env(&raw)?;

@@ -1,0 +1,37 @@
+[package]
+name = "xatu-run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["server", "sentry", "cannon", "mimicry", "discovery", "relay-monitor"]
+server = ["dep:xatu-server"]
+sentry = ["dep:xatu-sentry"]
+cannon = ["dep:xatu-cannon"]
+mimicry = ["dep:xatu-mimicry"]
+discovery = ["dep:xatu-discovery"]
+relay-monitor = ["dep:xatu-relay-monitor"]
+
+[dependencies]
+xatu-clickhouse.workspace = true
+xatu-common.workspace = true
+xatu-server = { workspace = true, optional = true }
+xatu-sentry = { workspace = true, optional = true }
+xatu-cannon = { workspace = true, optional = true }
+xatu-mimicry = { workspace = true, optional = true }
+xatu-discovery = { workspace = true, optional = true }
+xatu-relay-monitor = { workspace = true, optional = true }
+anyhow.workspace = true
+axum.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+tokio.workspace = true
+tracing.workspace = true

@@ -156,6 +156,36 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     cfg.validate()?;
     cfg.apply_overrides(&args.overrides())
         .map_err(|e| anyhow!("failed to apply overrides: {e}"))?;
+    start(cfg).await?;
+    tracing::info!("Xatu server exited - cya!");
+    Ok(())
+}
+
+/// Builds the server of a `xatu run` service from its `config` block, with
+/// the event ingester enabled and the service `name` as its client name salt
+/// unless the block sets them. The returned future runs it until a shutdown
+/// signal; `xatu run` serves its metrics.
+pub fn service(
+    name: &str,
+    mut config: serde_yaml::Value,
+) -> Result<impl Future<Output = Result<()>> + use<>> {
+    xatu_common::config::set_default(
+        &mut config,
+        &["services", "eventIngester", "enabled"],
+        true.into(),
+    );
+    xatu_common::config::set_default(
+        &mut config,
+        &["services", "eventIngester", "clientNameSalt"],
+        name.into(),
+    );
+    let mut cfg: Config = xatu_common::config::from_value(config)?;
+    cfg.metrics_addr.clear();
+    cfg.validate()?;
+    Ok(start(cfg))
+}
+
+async fn start(cfg: Config) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&cfg.tracing, "xatu-server", &xatu_common::version::short())?;
 
@@ -375,6 +405,5 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         t.await??;
     }
     tracing::info!(component = "server", "Server stopped");
-    tracing::info!("Xatu server exited - cya!");
     Ok(())
 }

@@ -27,6 +27,7 @@ rsntp.workspace = true
 sensitive_url.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_yaml.workspace = true
 thiserror.workspace = true
 slot_clock.workspace = true
 tokio.workspace = true

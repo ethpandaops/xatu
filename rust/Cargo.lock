@@ -10229,6 +10229,7 @@ dependencies = [
  "xatu-discovery",
  "xatu-mimicry",
  "xatu-relay-monitor",
+ "xatu-run",
  "xatu-sentry",
  "xatu-server",
 ]
@@ -10547,6 +10548,28 @@ dependencies = [
  "uuid",
  "xatu-common",
  "xatu-proto",
+]
+
+[[package]]
+name = "xatu-run"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "clap",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "tokio",
+ "tracing",
+ "xatu-cannon",
+ "xatu-clickhouse",
+ "xatu-common",
+ "xatu-discovery",
+ "xatu-mimicry",
+ "xatu-relay-monitor",
+ "xatu-sentry",
+ "xatu-server",
 ]
 
 [[package]]

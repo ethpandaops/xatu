@@ -58,6 +58,27 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&overrides(&args));
+    start(config).await?;
+    tracing::info!("Xatu relay monitor exited - cya!");
+    Ok(())
+}
+
+/// Builds the relay monitor of a `xatu run` service from its `config` block,
+/// with the service `name` as the default name. The returned future runs it
+/// until a shutdown signal; `xatu run` serves its metrics.
+pub fn service(
+    name: &str,
+    mut config: serde_yaml::Value,
+) -> Result<impl Future<Output = Result<()>> + use<>> {
+    xatu_common::config::set_default(&mut config, &["name"], name.into());
+    let mut config: Config = xatu_common::config::from_value(config)?;
+    config.apply_defaults();
+    config.metrics_addr.clear();
+    config.validate()?;
+    Ok(start(config))
+}
+
+async fn start(config: Config) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-relay-monitor", &version::short())?;
 
     let sinks = output::new_sinks(&config.outputs, ShippingMethod::Async)?;
@@ -155,7 +176,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     for sink in &sinks {
         sink.stop().await?;
     }
-    tracing::info!("Xatu relay monitor exited - cya!");
     Ok(())
 }
 

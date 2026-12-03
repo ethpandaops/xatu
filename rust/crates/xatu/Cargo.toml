@@ -11,12 +11,12 @@ workspace = true
 
 [features]
 default = ["server", "sentry", "cannon", "mimicry", "discovery", "relay-monitor", "consumoor", "cl-mimicry"]
-server = ["dep:xatu-server"]
-sentry = ["dep:xatu-sentry"]
-cannon = ["dep:xatu-cannon"]
-mimicry = ["dep:xatu-mimicry"]
-discovery = ["dep:xatu-discovery"]
-relay-monitor = ["dep:xatu-relay-monitor"]
+server = ["dep:xatu-server", "xatu-run/server"]
+sentry = ["dep:xatu-sentry", "xatu-run/sentry"]
+cannon = ["dep:xatu-cannon", "xatu-run/cannon"]
+mimicry = ["dep:xatu-mimicry", "xatu-run/mimicry"]
+discovery = ["dep:xatu-discovery", "xatu-run/discovery"]
+relay-monitor = ["dep:xatu-relay-monitor", "xatu-run/relay-monitor"]
 consumoor = ["dep:xatu-consumoor"]
 cl-mimicry = ["dep:xatu-cl-mimicry"]
 heap-profiling = ["tikv-jemallocator/profiling", "xatu-common/heap-profiling"]
@@ -24,6 +24,7 @@ heap-profiling = ["tikv-jemallocator/profiling", "xatu-common/heap-profiling"]
 [dependencies]
 xatu-clickhouse.workspace = true
 xatu-common.workspace = true
+xatu-run.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 tikv-jemallocator.workspace = true

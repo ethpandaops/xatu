@@ -72,6 +72,29 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
+    start(config).await?;
+    tracing::info!("Xatu discovery exited - cya!");
+    Ok(())
+}
+
+/// Builds the discovery of a `xatu run` service from its `config` block,
+/// keeping node records in `ClickHouse` at `dsn` unless the block sets another
+/// coordinator. The returned future runs it until a shutdown signal; `xatu run`
+/// serves its metrics.
+pub fn service(dsn: &str, mut config: serde_yaml::Value) -> Result<impl Future<Output = Result<()>> + use<>> {
+    xatu_common::config::set_default(
+        &mut config,
+        &["coordinator", "type"],
+        config::COORDINATOR_TYPE_CLICKHOUSE.into(),
+    );
+    xatu_common::config::set_default(&mut config, &["coordinator", "clickhouse", "dsn"], dsn.into());
+    let mut config: Config = xatu_common::config::from_value(config)?;
+    config.metrics_addr.clear();
+    config.validate()?;
+    Ok(start(config))
+}
+
+async fn start(config: Config) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&config.tracing, "xatu-discovery", &xatu_common::version::short())?;
     if let Some(addr) = &config.pprof_addr {
@@ -169,7 +192,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         );
     }
     coordinator.stop().await?;
-    tracing::info!("Xatu discovery exited - cya!");
     Ok(())
 }
 

@@ -386,6 +386,19 @@ pub struct File {
     pub config: Config,
 }
 
+impl File {
+    /// A config block that is already expanded, such as a `xatu run`
+    /// service's `config` (Go's `sentry.ParseConfig`).
+    pub fn from_value(mut doc: serde_yaml::Value) -> Result<Self> {
+        if doc.is_null() {
+            doc = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
+        }
+        xatu_common::config::strip_nulls(&mut doc);
+        let config = serde_yaml::from_value(doc.clone()).context("parsing config")?;
+        Ok(Self { doc, config })
+    }
+}
+
 /// Reads the config file the way `loadSentryConfigFromFile` does: a missing
 /// file is only allowed when a preset was given on the command line.
 pub fn read(path: &Path, allow_missing: bool) -> Result<File> {

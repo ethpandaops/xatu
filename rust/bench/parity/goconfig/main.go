@@ -18,6 +18,7 @@ import (
 	mimicryStatic "github.com/ethpandaops/xatu/pkg/mimicry/coordinator/static"
 	mimicryXatu "github.com/ethpandaops/xatu/pkg/mimicry/coordinator/xatu/coordinator"
 	"github.com/ethpandaops/xatu/pkg/relaymonitor"
+	"github.com/ethpandaops/xatu/pkg/run"
 	"github.com/ethpandaops/xatu/pkg/server"
 	"github.com/ethpandaops/xatu/pkg/server/geoip"
 	"github.com/ethpandaops/xatu/pkg/server/geoip/maxmind"
@@ -74,6 +75,10 @@ func load(component, file string) (any, error) {
 		type plain consumoor.Config
 
 		return walk.DecodeInto(file, &plain{}, true, false)
+	case "run":
+		type plain run.Config
+
+		return walk.DecodeInto(file, &plain{}, false, false)
 	default:
 		return nil, fmt.Errorf("unknown component %q", component)
 	}

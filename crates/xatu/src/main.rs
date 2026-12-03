@@ -4,13 +4,21 @@ use xatu_common::{logging, version};
 #[global_allocator]
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
+#[cfg(not(feature = "heap-profiling"))]
+#[expect(
+    unsafe_code,
+    reason = "jemalloc reads its startup options from this exported C symbol; without background threads an arena whose thread goes idle keeps its freed pages resident"
+)]
+#[unsafe(export_name = "_rjem_malloc_conf")]
+static MALLOC_CONF: &[u8; 23] = b"background_thread:true\0";
+
 #[cfg(feature = "heap-profiling")]
 #[expect(
     unsafe_code,
     reason = "jemalloc reads its startup options from this exported C symbol; heap profiling stays inactive until pprofAddr activates it"
 )]
 #[unsafe(export_name = "_rjem_malloc_conf")]
-static MALLOC_CONF: &[u8; 28] = b"prof:true,prof_active:false\0";
+static MALLOC_CONF: &[u8; 51] = b"prof:true,prof_active:false,background_thread:true\0";
 
 #[derive(Debug, Parser)]
 #[command(name = "xatu", version = version::RELEASE)]

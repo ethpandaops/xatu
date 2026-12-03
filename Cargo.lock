@@ -2968,6 +2968,8 @@ dependencies = [
 [[package]]
 name = "enr"
 version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7401327556f645a74cbcde3f95916ec8f989a46da39152d9cfe89d5ff036b8f"
 dependencies = [
  "alloy-rlp",
  "base64 0.23.1",

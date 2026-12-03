@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "crates/clickhouse/rowgen"]
-exclude = ["patches/enr"]
 
 [workspace.package]
 version = "0.1.0"
@@ -88,7 +87,7 @@ zstd = "0.13"
 alloy-rlp = "0.3.12"
 bs58 = "0.5.1"
 deadpool-postgres = "0.14.1"
-enr = { version = "0.14.0", default-features = false, features = ["k256", "rust-secp256k1"] }
+enr = { version = "0.14.0", default-features = false, features = ["k256"] }
 hex = "0.4.3"
 foldhash = "0.2.0"
 maxminddb = "0.27.0"
@@ -164,8 +163,6 @@ ethereum_ssz = { git = "https://github.com/sigp/ethereum_ssz", rev = "974f78f421
 ethereum_ssz_derive = { git = "https://github.com/sigp/ethereum_ssz", rev = "974f78f421fbf70cba4e8f84e0fa28c23ad54f34" }
 tree_hash = { git = "https://github.com/sigp/tree_hash", rev = "e5ea1875edddf12438506c3751cbb313f9c52d08" }
 tree_hash_derive = { git = "https://github.com/sigp/tree_hash", rev = "e5ea1875edddf12438506c3751cbb313f9c52d08" }
-# enr 0.14.0 plus patches/enr.diff: with `rust-secp256k1`, ENR signatures are verified by libsecp256k1 instead of k256, and decoding decompresses the public key once.
-enr = { path = "patches/enr" }
 
 [profile.release]
 lto = "thin"

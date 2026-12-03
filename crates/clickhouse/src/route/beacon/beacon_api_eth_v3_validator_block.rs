@@ -75,9 +75,9 @@ impl Flatten for Batch {
             .push(u32_opt(a.and_then(|a| a.total_bytes_compressed.as_ref())));
         if a.is_some() {
             self.consensus_payload_value
-                .push(parse_u64_go(a.map_or("", |a| a.consensus_value.as_str())));
+                .push(parse_u64_strict(a.map_or("", |a| a.consensus_value.as_str())));
             self.execution_payload_value
-                .push(parse_u64_go(a.map_or("", |a| a.execution_value.as_str())));
+                .push(parse_u64_strict(a.map_or("", |a| a.execution_value.as_str())));
         } else {
             self.consensus_payload_value.push_null();
             self.execution_payload_value.push_null();

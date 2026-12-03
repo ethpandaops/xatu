@@ -37,7 +37,7 @@ impl Snap for Col<u128> {
     }
 }
 
-fn go_string(raw: &[u8]) -> Value {
+fn lossy_string(raw: &[u8]) -> Value {
     let mut out = String::with_capacity(raw.len());
     for chunk in raw.utf8_chunks() {
         out.push_str(chunk.valid());
@@ -46,7 +46,7 @@ fn go_string(raw: &[u8]) -> Value {
     Value::String(out)
 }
 
-fn go_ip(ip: Ipv6Addr) -> String {
+fn ip_text(ip: Ipv6Addr) -> String {
     ip.to_ipv4_mapped()
         .map_or_else(|| ip.to_string(), |v4| v4.to_string())
 }
@@ -57,7 +57,7 @@ impl Snap for Col<Ipv6Addr> {
     }
 
     fn snap_nullable(&self, i: usize) -> Value {
-        Value::String(go_ip(self.0[i]))
+        Value::String(ip_text(self.0[i]))
     }
 }
 
@@ -75,13 +75,13 @@ impl Snap for Col<uuid::Uuid> {
 
 impl Snap for StrCol {
     fn snap(&self, i: usize) -> Value {
-        go_string(self.get(i))
+        lossy_string(self.get(i))
     }
 }
 
 impl<const N: usize> Snap for FixedStr<N> {
     fn snap(&self, i: usize) -> Value {
-        go_string(self.get(i))
+        lossy_string(self.get(i))
     }
 }
 
@@ -163,7 +163,7 @@ impl SnapElem for String {
 
 impl<const N: usize> SnapElem for FixedOwned<N> {
     fn snap_elem(&self) -> Value {
-        go_string(&self.0)
+        lossy_string(&self.0)
     }
 }
 

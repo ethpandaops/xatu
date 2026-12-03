@@ -1,7 +1,7 @@
 use pbjson_types::UInt64Value;
 use ruint::aliases::U256;
 
-use crate::route::convert::{parse_u64_go, parse_u256, seahash_i64};
+use crate::route::convert::{parse_u64_strict, parse_u256, seahash_i64};
 
 pub(crate) fn nonempty(s: &str) -> Option<&str> {
     (!s.is_empty()).then_some(s)
@@ -11,8 +11,8 @@ pub(crate) fn first_nonempty<'a>(a: &'a str, b: &'a str) -> &'a str {
     if a.is_empty() { b } else { a }
 }
 
-pub(crate) fn parse_u32_go(s: &str) -> Option<u32> {
-    parse_u64_go(s).and_then(|v| u32::try_from(v).ok())
+pub(crate) fn parse_u32_strict(s: &str) -> Option<u32> {
+    parse_u64_strict(s).and_then(|v| u32::try_from(v).ok())
 }
 
 pub(crate) fn wrapped_u32s(values: &[UInt64Value]) -> Vec<u32> {
@@ -62,7 +62,7 @@ pub(crate) fn depth_map(src: &std::collections::HashMap<u32, u64>) -> std::colle
         .collect()
 }
 
-// Go's `strconv.ParseUint`: overflow saturates, anything else is zero.
+// Overflow saturates; anything but decimal digits is zero.
 pub(crate) fn u64_digits(s: &str) -> u64 {
     if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) {
         s.parse::<u64>().unwrap_or(u64::MAX)

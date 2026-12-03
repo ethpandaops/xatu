@@ -24,7 +24,7 @@ impl Flatten for Batch {
         let remote_peer = strv(p.remote_peer.as_ref());
         self.direction.push(strv(p.direction.as_ref()));
         self.opened.push(p.opened.as_ref());
-        #[expect(deprecated, reason = "Go still writes the deprecated transient flag")]
+        #[expect(deprecated, reason = "the event still carries the deprecated transient flag")]
         self.transient.push(boolv(p.transient.as_ref()));
         let maddrs = strv(p.remote_maddrs.as_ref());
         if maddrs.is_empty() {

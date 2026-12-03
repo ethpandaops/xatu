@@ -5,8 +5,8 @@ pub(crate) fn route() -> Box<dyn Route> {
     StaticRoute::<Batch>::boxed(&[Name::MempoolTransaction, Name::MempoolTransactionV2])
 }
 
-fn u32_go(s: &str) -> u32 {
-    parse_u64_go(s)
+fn u32_or_zero(s: &str) -> u32 {
+    parse_u64_strict(s)
         .filter(|v| u32::try_from(*v).is_ok())
         .map_or(0, |v| v as u32)
 }
@@ -74,15 +74,15 @@ impl Flatten for Batch {
             self.gas_fee_cap.push(opt_u128(&v2.gas_fee_cap));
             self.value.push(value);
             self.r#type.push(v2.r#type.as_ref().map(|t| t.value as u8));
-            self.size.push(u32_go(&v2.size));
-            self.call_data_size.push(u32_go(&v2.call_data_size));
+            self.size.push(u32_or_zero(&v2.size));
+            self.call_data_size.push(u32_or_zero(&v2.call_data_size));
             self.blob_gas.push(v2.blob_gas.as_ref().map(|v| v.value));
             self.blob_gas_fee_cap.push(opt_u128(&v2.blob_gas_fee_cap));
             self.blob_hashes.push(&v2.blob_hashes);
             self.blob_sidecars_size
-                .push((!v2.blob_sidecars_size.is_empty()).then(|| u32_go(&v2.blob_sidecars_size)));
+                .push((!v2.blob_sidecars_size.is_empty()).then(|| u32_or_zero(&v2.blob_sidecars_size)));
             self.blob_sidecars_empty_size.push(
-                (!v2.blob_sidecars_empty_size.is_empty()).then(|| u32_go(&v2.blob_sidecars_empty_size)),
+                (!v2.blob_sidecars_empty_size.is_empty()).then(|| u32_or_zero(&v2.blob_sidecars_empty_size)),
             );
         } else if let Some(v1) = v1 {
             self.hash.push(&v1.hash);
@@ -95,8 +95,8 @@ impl Flatten for Batch {
             self.gas_fee_cap.push_null();
             self.value.push(value);
             self.r#type.push_null();
-            self.size.push(u32_go(&v1.size));
-            self.call_data_size.push(u32_go(&v1.call_data_size));
+            self.size.push(u32_or_zero(&v1.size));
+            self.call_data_size.push(u32_or_zero(&v1.call_data_size));
             self.blob_gas.push_null();
             self.blob_gas_fee_cap.push_null();
             self.blob_hashes.push_default();

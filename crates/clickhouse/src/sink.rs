@@ -18,7 +18,7 @@ use crate::{TableEvents, Writer};
 
 pub const SINK_TYPE: &str = "clickhouse";
 
-/// The Go `clickhouse` output config: the writer settings inline, plus the
+/// The `clickhouse` output config: the writer settings inline, plus the
 /// metrics subsystem (`xatu_<subsystem>_*`, `clickhouse` when empty) and the
 /// table prefixes the route catalog is restricted to (all routes when empty).
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -258,7 +258,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sink_config_inlines_the_writer_config_with_go_defaults() {
+    fn sink_config_inlines_the_writer_config_with_defaults() {
         let raw = serde_yaml::from_str(
             "dsn: clickhouse://default:@localhost:9000/default\nmetricsSubsystem: cannon\nrestrictToTablePrefixes: [canonical_]\nchgo: {adaptiveLimiter: {enabled: false}}\ndefaults: {insertSettings: {insert_quorum: 0}}\nunknownKey: 1",
         )

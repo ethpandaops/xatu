@@ -92,7 +92,7 @@ pub fn parse_consensus_version(raw: &str) -> (&str, &str, &str, &str) {
     (normalized, major, minor, patch)
 }
 
-pub fn parse_u64_go(s: &str) -> Option<u64> {
+pub fn parse_u64_strict(s: &str) -> Option<u64> {
     if s.starts_with('+') {
         return None;
     }
@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn seahash_matches_go() {
+    fn seahash_matches_the_reference() {
         assert_eq!(seahash64("to be or not to be"), 1_988_685_042_348_123_509);
     }
 

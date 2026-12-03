@@ -313,16 +313,16 @@ impl Flatten for Batch {
         self.r#type
             .push(p.r#type.as_ref().map(|v| v.value).unwrap_or_default() as u8);
         self.size
-            .push(parse_u32_go(a.map_or("", |x| x.size.as_str())).unwrap_or_default());
+            .push(parse_u32_strict(a.map_or("", |x| x.size.as_str())).unwrap_or_default());
         self.call_data_size
-            .push(parse_u32_go(a.map_or("", |x| x.call_data_size.as_str())).unwrap_or_default());
+            .push(parse_u32_strict(a.map_or("", |x| x.call_data_size.as_str())).unwrap_or_default());
         self.blob_gas.push(p.blob_gas.as_ref().map(|v| v.value));
         self.blob_gas_fee_cap
             .push(nonempty(p.blob_gas_fee_cap.as_str()).and_then(|s| parse_u128(s).ok()));
         self.blob_hashes.push(p.blob_hashes.as_slice());
         self.blob_sidecars_size
-            .push(parse_u32_go(a.map_or("", |x| x.blob_sidecars_size.as_str())));
-        self.blob_sidecars_empty_size.push(parse_u32_go(
+            .push(parse_u32_strict(a.map_or("", |x| x.blob_sidecars_size.as_str())));
+        self.blob_sidecars_empty_size.push(parse_u32_strict(
             a.map_or("", |x| x.blob_sidecars_empty_size.as_str()),
         ));
         self.authorization_chain_ids.push(v2);

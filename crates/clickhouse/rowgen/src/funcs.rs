@@ -111,7 +111,7 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
         "hex_null" => f(&[P::Any], opt_str, false, "{0}.filter(|v| *v != \"0x\")"),
         "nonempty_opt" => f(&[P::Any], opt_str, false, "{0}.filter(|v| !v.is_empty())"),
         "u256_list" => invalid(&[P::Any], raw, "u256_list(&{0})"),
-        "parse_u32" => f(&[P::Str], opt_u32, false, "parse_u32_go({0})"),
+        "parse_u32" => f(&[P::Str], opt_u32, false, "parse_u32_strict({0})"),
         "u8s_saturating" => f(
             &[P::Any],
             raw,

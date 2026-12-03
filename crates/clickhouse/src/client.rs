@@ -14,7 +14,7 @@ const HTTP_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// A `ClickHouse` client for a writer DSN: the native protocol for native DSNs and
 /// the HTTP interface for `http://` and `https://` DSNs. Queries run on pooled
-/// connections, with ch-go's pool limits and statistics.
+/// connections, with the `chgo` block's pool limits and the `chgo_pool_*` statistics.
 #[derive(Clone)]
 pub struct Client {
     inner: Arc<Inner>,
@@ -70,7 +70,7 @@ fn http_sql(sql: &str) -> String {
 }
 
 impl Client {
-    /// A client for `endpoint` with ch-go's default pool and timeouts.
+    /// A client for `endpoint` with the default pool and timeouts.
     pub fn new(endpoint: &Endpoint, tls: &TlsConfig) -> Result<Self> {
         Self::with_config(endpoint, tls, &ChGoConfig::default())
     }
@@ -342,7 +342,7 @@ struct Idle {
     last_used: Instant,
 }
 
-// Follows ch-go's chpool (puddle) for the `chgo_pool_*` metrics: an acquire
+// For the `chgo_pool_*` metrics: an acquire
 // that finds no idle connection dials one (an empty acquire), connections older
 // than `connMaxLifetime` close, and connections idle for `connMaxIdleTime`
 // close down to `minConns`.

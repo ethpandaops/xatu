@@ -1,5 +1,5 @@
 //! `ClickHouse` writer, route catalog and output sink shared by consumoor and the
-//! `clickhouse` output of every component (Go's `pkg/clickhouse` and `pkg/output/clickhouse`).
+//! `clickhouse` output of every component.
 
 mod client;
 pub mod config;

@@ -3,7 +3,7 @@
 //! Inputs: the live `ClickHouse` schema (`system.columns` of the `*_local`
 //! tables, optionally cached with `--schema-cache`), the proto descriptors
 //! (`xatu_proto::FILE_DESCRIPTOR_SET`) and the mapping spec `routes.yaml`.
-//! Every table gets a columnar `Batch` (Go's `chgo-rowgen` type mapping) and
+//! Every table gets a columnar `Batch` (one typed column per table column) and
 //! the shared `meta_*` metadata appends; tables not marked `custom` also get
 //! their route, predicate and `Flatten` impl.
 //!
@@ -28,8 +28,8 @@
 //! `client`, `item` or a `$let`; string and integer literals; and calls to
 //! the transform library in `funcs.rs` (`some`, `when`, `or_default`, `pluck`,
 //! `is_set`, `enum_short`, plus the named helpers in `route/transform.rs`).
-//! `require` lists paths that make the event invalid when nil or empty (Go's
-//! `validate()`); `a?.b` only checks `b` when `a` is present.
+//! `require` lists paths that make the event invalid when nil or empty;
+//! `a?.b` only checks `b` when `a` is present.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -653,7 +653,7 @@ async fn main() -> Result<()> {
              clippy::obfuscated_if_else,\n    \
              clippy::unnecessary_lazy_evaluations,\n    \
              clippy::wildcard_imports,\n    \
-             reason = \"generated getter chains mirror Go's nil-safe accessors and type conversions\"\n\
+             reason = \"generated getter chains apply null-safe accessors and type conversions uniformly\"\n\
          )]\n\n",
     );
     for (table, src) in &outputs {

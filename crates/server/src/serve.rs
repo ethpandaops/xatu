@@ -23,13 +23,12 @@ use tonic::{
 
 const DEFAULT_KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(20);
 
-// grpc-go follows its heads-up GOAWAY with the final one after the client acks the ping or after 5 seconds,
-// then closes the connection once its last RPC ends. h2 waits for the ack indefinitely, so a client that has
+// The heads-up GOAWAY is followed by the final one after the client acks its ping or after 5 seconds, and
+// the connection closes once its last RPC ends. h2 waits for the ack indefinitely, so a client that has
 // stopped reading would otherwise hold the connection, and the server's shutdown, open forever.
 const GOAWAY_PING_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Per-connection limits from the `keepalive` config, applied like grpc-go's
-/// `keepalive.ServerParameters`.
+/// Per-connection limits from the `keepalive` config.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Limits {
     pub keepalive_interval: Option<Duration>,
@@ -77,7 +76,7 @@ async fn idle_for(activity: &Activity, limit: Duration) {
     }
 }
 
-// grpc-go adds a random jitter of +/-10% to `MaxConnectionAge`.
+// `MaxConnectionAge` gets a random jitter of +/-10%, so connections opened together do not close together.
 fn with_jitter(age: Duration) -> Duration {
     let r = age.as_nanos() / 10;
     if r == 0 {
@@ -174,7 +173,7 @@ fn serve_connection(
     });
 }
 
-/// Serves `routes` over HTTP/2 like tonic's server, adding grpc-go's
+/// Serves `routes` over HTTP/2 like tonic's server, adding
 /// `MaxConnectionIdle`, which tonic does not implement: a connection with no
 /// active RPC for that long is sent a GOAWAY and closed.
 pub async fn serve(

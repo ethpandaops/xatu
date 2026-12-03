@@ -4,7 +4,7 @@ use crate::Client;
 use crate::config::TlsConfig;
 
 /// The `ClickHouse` interface a DSN names: the native TCP protocol (`clickhouse://`,
-/// `tcp://`, `clickhouses://` and DSNs without a scheme, as ch-go) or HTTP
+/// `tcp://`, `clickhouses://` and DSNs without a scheme) or HTTP
 /// (`http://`, `https://`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Protocol {
@@ -40,8 +40,7 @@ impl Endpoint {
     }
 }
 
-/// A client for `dsn`, parsed and connected the same way as the writer's DSN
-/// (Go's `clickhouse.ClientOptions`).
+/// A client for `dsn`, parsed and connected the same way as the writer's DSN.
 pub fn client(dsn: &str) -> Result<Client> {
     let tls = TlsConfig::default();
     Client::new(&parse(dsn, &tls)?, &tls)
@@ -76,11 +75,10 @@ fn query_decode(s: &str) -> String {
     percent_decode(&s.replace('+', " "))
 }
 
-/// Parses the writer DSN (`clickhouse://user:pass@host:9000/db?secure=true`) the
-/// way `pkg/clickhouse/dsn.go` does: native DSNs default to port 9000, or 9440
-/// when the DSN asks for TLS (`clickhouses://`, `secure` or `tls`). `http://` and
-/// `https://` DSNs, which ch-go rejects, use `ClickHouse`'s HTTP interface on the
-/// given port, 8123 or 8443 by default. TLS is on when the DSN asks for it or
+/// Parses the writer DSN (`clickhouse://user:pass@host:9000/db?secure=true`):
+/// native DSNs default to port 9000, or 9440 when the DSN asks for TLS
+/// (`clickhouses://`, `secure` or `tls`). `http://` and `https://` DSNs use
+/// `ClickHouse`'s HTTP interface on the given port, 8123 or 8443 by default. TLS is on when the DSN asks for it or
 /// `tls.enabled` is set.
 pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
     let dsn = dsn.split_once('#').map_or(dsn, |(d, _)| d);
@@ -258,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn follows_go_url_parsing() {
+    fn parses_hosts_paths_and_escapes() {
         let tls = TlsConfig::default();
         let e = parse("ClickHouse://u@[::1]:9000/db/?password=a+b%2Bc#frag", &tls).unwrap();
         assert_eq!((e.host.as_str(), e.address()), ("::1", "[::1]:9000".into()));

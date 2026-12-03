@@ -9,7 +9,7 @@ pub(super) fn parse_multiaddr(addr: &str) -> (&str, &str, &str, u64) {
     if parts.len() < 5 {
         return ("", "", "", 0);
     }
-    let port = crate::route::convert::parse_u64_go(parts[4]).unwrap_or(0);
+    let port = crate::route::convert::parse_u64_strict(parts[4]).unwrap_or(0);
     (parts[1], parts[2], parts[3], port)
 }
 

@@ -525,10 +525,7 @@ impl Coordinator for CoordinatorService {
         .await
     }
 
-    #[allow(
-        deprecated,
-        reason = "total_difficulty is still persisted like the Go coordinator"
-    )]
+    #[allow(deprecated, reason = "total_difficulty is still persisted")]
     async fn create_execution_node_record_status(
         &self,
         request: Request<CreateExecutionNodeRecordStatusRequest>,
@@ -907,7 +904,7 @@ mod tests {
     }
 
     #[test]
-    fn limits_follow_go_rules() {
+    fn limits_default_and_cap() {
         assert_eq!(clamp_limit(0, 10), 90);
         assert_eq!(clamp_limit(5000, 0), 1000);
     }

@@ -20,7 +20,7 @@ use crate::{
     store::Cache,
 };
 
-/// Why an event was rejected; either aborts the whole request like the Go router does.
+/// Why an event was rejected; either aborts the whole request.
 #[derive(Debug)]
 pub enum RouteError {
     Unknown(String),
@@ -39,7 +39,7 @@ impl std::fmt::Display for RouteError {
     }
 }
 
-/// Returns the Go `Event_Name.String()` value for an event.
+/// The event's proto enum name, or its number when the name is unknown.
 pub fn event_name(ev: &Event) -> std::borrow::Cow<'static, str> {
     event::Name::try_from(ev.name).map_or_else(|_| ev.name.to_string().into(), |n| n.as_str_name().into())
 }

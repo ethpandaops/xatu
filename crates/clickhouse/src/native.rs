@@ -168,8 +168,8 @@ impl Conn {
     }
 }
 
-/// Serializes `block` once as an uncompressed Data packet body, as ch-go sends
-/// by default; retries resend the same bytes.
+/// Serializes `block` once as an uncompressed Data packet body; retries resend
+/// the same bytes.
 pub(crate) fn prepare(block: &NativeBlock) -> Result<PreparedBlock, WriteError> {
     let types = block
         .columns

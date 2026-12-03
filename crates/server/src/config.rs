@@ -86,39 +86,12 @@ impl Default for KeepaliveParams {
     }
 }
 
-fn go_duration(duration: Duration) -> String {
-    fn frac(nanos: u128, unit: u128) -> String {
-        let (whole, rem) = (nanos / unit, nanos % unit);
-        if rem == 0 {
-            return whole.to_string();
-        }
-        let width = unit.to_string().len() - 1;
-        format!("{whole}.{rem:0width$}").trim_end_matches('0').to_string()
-    }
-    let nanos = duration.as_nanos();
-    match nanos {
-        0 => "0s".into(),
-        1..1_000 => format!("{nanos}ns"),
-        1_000..1_000_000 => format!("{}µs", frac(nanos, 1_000)),
-        1_000_000..1_000_000_000 => format!("{}ms", frac(nanos, 1_000_000)),
-        _ => {
-            let total_secs = nanos / 1_000_000_000;
-            let secs = format!("{}s", frac(nanos % 60_000_000_000, 1_000_000_000));
-            match (total_secs / 3600, total_secs / 60 % 60) {
-                (0, 0) => secs,
-                (0, minutes) => format!("{minutes}m{secs}"),
-                (hours, minutes) => format!("{hours}h{minutes}m{secs}"),
-            }
-        }
-    }
-}
-
 impl KeepaliveParams {
     pub fn describe(&self) -> String {
         let mut parts = Vec::new();
         let mut push = |name: &str, v: Option<Duration>| {
             if let Some(v) = v {
-                parts.push(format!("{name}: {}", go_duration(v)));
+                parts.push(format!("{name}: {}", xatu_common::duration::format(v)));
             }
         };
         push("time", self.time);
@@ -130,8 +103,8 @@ impl KeepaliveParams {
     }
 }
 
-/// CLI and environment overrides, mirroring `cmd/server.go`. As in Go, the
-/// coordinator auth secret override is accepted but never enables coordinator auth.
+/// CLI and environment overrides. The coordinator auth secret override is
+/// accepted but never enables coordinator auth.
 #[derive(Debug, Clone, Default)]
 pub struct Override {
     pub basic_auth_username: String,
@@ -205,7 +178,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keepalive_params_render_like_go() {
+    fn keepalive_params_render_as_durations() {
         let k: KeepaliveParams = serde_yaml::from_str(
             "time: 10s\ntimeout: 1500ms\nmaxConnectionAge: 1h30m\nmaxConnectionAgeGrace: 90s",
         )
@@ -217,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    fn example_config_parses_with_go_defaults() {
+    fn example_config_parses_with_defaults() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_server.yaml");
         let cfg: Config = xatu_common::config::load(&path).unwrap();
         assert_eq!(cfg.addr, ":8080");

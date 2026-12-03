@@ -1,6 +1,6 @@
 //! Applies the embedded xatu `ClickHouse` schema (`deploy/migrations/clickhouse/xatu`),
 //! keeping its state in the same table and format as golang-migrate's `ClickHouse`
-//! driver, so either implementation can continue from the other.
+//! driver, so the golang-migrate CLI can read and continue it.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -38,8 +38,7 @@ fn migrations() -> Result<Vec<Migration>> {
     Ok(out)
 }
 
-/// Parses `dsn` the way Go's `migration.parseDSN` validates it: only the native
-/// protocol schemes are accepted.
+/// Parses `dsn`, accepting only the native protocol schemes.
 fn parse(dsn: &str) -> Result<dsn::Endpoint> {
     let scheme = dsn.split_once("://").map_or("clickhouse", |(s, _)| s);
     if !matches!(scheme, "clickhouse" | "tcp" | "clickhouses") {

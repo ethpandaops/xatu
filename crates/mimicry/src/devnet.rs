@@ -70,7 +70,7 @@ pub(crate) fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], enodes: Option<&[
         serde_json::from_slice(genesis).context("failed to parse genesis.json")?;
     let genesis_chain_id = genesis.config.chain_id;
     let genesis_hash = ChainSpec::from_genesis(genesis).genesis_hash();
-    let config = xatu_common::config::parse_go_yaml(config).context("failed to parse config.yaml")?;
+    let config = xatu_common::config::parse_yaml_wide_ints(config).context("failed to parse config.yaml")?;
     let chain_id = match config.get("DEPOSIT_CHAIN_ID") {
         Some(serde_yaml::Value::Number(n)) => n.as_u64().unwrap_or_default(),
         Some(serde_yaml::Value::String(s)) => s.parse().unwrap_or_default(),

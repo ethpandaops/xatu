@@ -386,7 +386,7 @@ impl Provider {
     }
 }
 
-/// Parses an IP address the way Go's `net.ParseIP` does (no zones, no brackets).
+/// Parses a bare IP address (no zones, no brackets).
 pub fn parse_ip(s: &str) -> Option<IpAddr> {
     s.parse().ok()
 }

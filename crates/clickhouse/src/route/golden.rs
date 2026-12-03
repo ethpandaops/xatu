@@ -18,11 +18,11 @@ struct Record {
     cleared: String,
     event: String,
     #[serde(default)]
-    results: Vec<GoResult>,
+    results: Vec<Expected>,
 }
 
 #[derive(Deserialize)]
-struct GoResult {
+struct Expected {
     table: String,
     process: bool,
     #[serde(default)]
@@ -40,8 +40,8 @@ struct TableStats {
     diffs: Vec<String>,
 }
 
-fn same(go: &Value, rs: &Value) -> bool {
-    match (go, rs) {
+fn same(want: &Value, got: &Value) -> bool {
+    match (want, got) {
         (Value::Null, Value::Array(a)) | (Value::Array(a), Value::Null) => a.is_empty(),
         (Value::Null, Value::Object(o)) | (Value::Object(o), Value::Null) => o.is_empty(),
         (Value::Number(a), Value::Number(b)) => {
@@ -58,18 +58,18 @@ fn same(go: &Value, rs: &Value) -> bool {
         (Value::Object(a), Value::Object(b)) => {
             a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w)))
         }
-        _ => go == rs,
+        _ => want == got,
     }
 }
 
 fn compare_rows(
-    go: &[serde_json::Map<String, Value>],
-    rs: &[serde_json::Map<String, Value>],
+    want: &[serde_json::Map<String, Value>],
+    got: &[serde_json::Map<String, Value>],
 ) -> Option<String> {
-    if go.len() != rs.len() {
-        return Some(format!("rows go={} rust={}", go.len(), rs.len()));
+    if want.len() != got.len() {
+        return Some(format!("rows want={} got={}", want.len(), got.len()));
     }
-    for (i, (g, r)) in go.iter().zip(rs).enumerate() {
+    for (i, (g, r)) in want.iter().zip(got).enumerate() {
         let mut keys: Vec<&String> = g.keys().chain(r.keys()).collect();
         keys.sort();
         keys.dedup();
@@ -80,7 +80,7 @@ fn compare_rows(
             let gv = g.get(k).unwrap_or(&Value::Null);
             let rv = r.get(k).unwrap_or(&Value::Null);
             if !same(gv, rv) {
-                return Some(format!("row {i} column {k}: go={gv} rust={rv}"));
+                return Some(format!("row {i} column {k}: want={gv} got={rv}"));
             }
         }
     }
@@ -114,14 +114,16 @@ fn golden() {
             let st = stats.entry(res.table.clone()).or_default();
             st.total += 1;
             let Some(route) = routes.get(res.table.as_str()) else {
-                st.diffs.push("no rust route".into());
+                st.diffs.push("no route".into());
                 continue;
             };
             let ctx = format!("#{} {} [{}]", rec.id, rec.kind, rec.cleared);
             let process = route.should_process(&event);
             if process != res.process {
-                st.diffs
-                    .push(format!("{ctx}: should_process go={} rust={process}", res.process));
+                st.diffs.push(format!(
+                    "{ctx}: should_process want={} got={process}",
+                    res.process
+                ));
                 continue;
             }
             if !process {
@@ -135,8 +137,8 @@ fn golden() {
                 ("invalid", Err(e)) if e.is_invalid() => None,
                 ("other", Err(e)) if !e.is_invalid() => None,
                 ("panic", _) => None,
-                (go, Ok(())) => Some(format!("go error {go} ({}) but rust ok", res.message)),
-                (go, Err(e)) => Some(format!("go error `{go}` ({}) rust error {e}", res.message)),
+                (want, Ok(())) => Some(format!("want error {want} ({}) but got ok", res.message)),
+                (want, Err(e)) => Some(format!("want error `{want}` ({}) got error {e}", res.message)),
             };
             match diff {
                 None => st.ok += 1,

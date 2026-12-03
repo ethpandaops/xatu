@@ -35,7 +35,7 @@ pub struct HealthListResponse {
     pub statuses: HashMap<String, HealthCheckResponse>,
 }
 
-/// The gRPC health service with grpc-go's semantics: `Check`, `Watch` (unknown
+/// The gRPC health service: `Check`, `Watch` (unknown
 /// services stream `SERVICE_UNKNOWN`) and `List`, each instrumented with the
 /// `grpc_server_*` metrics.
 #[derive(Clone)]

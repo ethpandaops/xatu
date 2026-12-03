@@ -9,7 +9,7 @@
     clippy::obfuscated_if_else,
     clippy::unnecessary_lazy_evaluations,
     clippy::wildcard_imports,
-    reason = "generated getter chains mirror Go's nil-safe accessors and type conversions"
+    reason = "generated getter chains apply null-safe accessors and type conversions uniformly"
 )]
 
 pub(crate) mod beacon_api_eth_v1_beacon_blob;

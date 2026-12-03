@@ -17,7 +17,7 @@ pub fn message_descriptor(name: &str) -> Result<MessageDescriptor> {
         .ok_or_else(|| anyhow!("message {name} not found in descriptor set"))
 }
 
-/// Clears protobuf fields addressed by dotted proto field-name paths, like Go's `xatu.Redacter`.
+/// Clears protobuf fields addressed by dotted proto field-name paths.
 pub struct Redacter {
     paths: Vec<String>,
     desc: MessageDescriptor,

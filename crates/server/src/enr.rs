@@ -238,7 +238,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_basic_record_like_go() {
+    fn parses_basic_record() {
         let r = parse("enr:-Iq4QCxbKw-XHdkvUcbd5-bJ8vEtyJr5jD3sg3XCwnkWXWwOEcuWWTrev8TnIcSsatTVd2LseQy1wH8u97vPGlxismiGAZerck1AgmlkgnY0gmlwhKdHDm2Jc2VjcDI1NmsxoQJJ3h8aUO3GJHv-bdvHtsQZ2OEisutelYfGjXO4lSg8BYN1ZHCCIzI").unwrap();
         assert_eq!(r.id.as_deref(), Some("v4"));
         assert_eq!(r.ip4.as_deref(), Some("167.71.14.109"));

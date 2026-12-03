@@ -1,9 +1,19 @@
 // Package frametx decodes EIP-8141 frame transactions (type 0x06), which go-ethereum cannot decode.
 //
-// The encoding and gas rules are bogota-devnet-2's: EIP-8141 at commit f1bcca1b with EIP-8250 keyed
-// nonces at commit 1a086d5c, which replaces nonce with nonce_keys and nonce_seq.
+// Two encodings are decoded, told apart by their field count. Both carry EIP-8250 keyed nonces, which
+// replace nonce with nonce_keys and nonce_seq.
+//
+// The signature-list encoding is bogota-devnet-2's: EIP-8141 at commit f1bcca1b with EIP-8250 at
+// commit 1a086d5c. Its hash is keccak256(0x06 || payload).
 // https://github.com/ethereum/EIPs/blob/f1bcca1b56ee91fe115d2a8d8fd731fd6ca38bb3/EIPS/eip-8141.md
 // https://github.com/ethereum/EIPs/blob/1a086d5c67cdcf3a134cc571eb4bb4b9bed6fb02/EIPS/eip-8250.md
+//
+// The proof-frame encoding is bogota-devnet-3's: EIP-8141 with PROOF frames (EIPs pull request 12714 at
+// commit 040e94a4) with EIP-8250 at commit 247fb3ff. It drops the signature list, carries signatures
+// and other proofs in PROOF frames, and is identified by a hash that binds the signature hash to the
+// proofs.
+// https://github.com/lightclient/EIPs/blob/040e94a4/EIPS/eip-8141.md
+// https://github.com/ethereum/EIPs/blob/247fb3ff/EIPS/eip-8250.md
 package frametx
 
 import (
@@ -32,10 +42,18 @@ const (
 	schemeArbitrary = 0
 	schemeSecp256k1 = 1
 	schemeP256      = 2
+
+	modeProof       = 4
+	proofCommitFlag = 0x8
+	proofClaimSize  = 64 // key (32) || msg (32)
+
+	signatureListFields = 8
+	proofFrameFields    = 7
 )
 
-// Transaction is a decoded frame transaction:
-// [chain_id, nonce_keys, nonce_seq, sender, frames, signatures, fees, blob_versioned_hashes].
+// Transaction is a decoded frame transaction, in the signature-list encoding
+// [chain_id, nonce_keys, nonce_seq, sender, frames, signatures, fees, blob_versioned_hashes]
+// or the proof-frame encoding, which has no signatures and leaves Signatures empty.
 type Transaction struct {
 	ChainID *big.Int
 	// NonceKeys selects keyed nonce domains; empty selects the sender's account nonce.
@@ -47,12 +65,25 @@ type Transaction struct {
 	Fees                Fees
 	BlobVersionedHashes []common.Hash
 
-	// Hash is keccak256(0x06 || payload), the transaction hash.
+	// Hash is the transaction hash: keccak256(0x06 || payload) in the signature-list encoding, the
+	// identifying hash in the proof-frame encoding.
 	Hash common.Hash `rlp:"-"`
 	// Size is the length of the typed envelope, without any blob sidecar.
 	Size uint64 `rlp:"-"`
 	// Blobs holds the sidecar blobs when the transaction came in the EIP-7594 network wrapper.
 	Blobs [][]byte `rlp:"-"`
+}
+
+// proofFrameTransaction is the proof-frame encoding:
+// [chain_id, nonce_keys, nonce_seq, sender, frames, fees, blob_versioned_hashes].
+type proofFrameTransaction struct {
+	ChainID             *big.Int
+	NonceKeys           []*big.Int
+	NonceSeq            uint64
+	Sender              common.Address
+	Frames              []Frame
+	Fees                Fees
+	BlobVersionedHashes []common.Hash
 }
 
 // Frame is [mode, flags, target, limits, value, data].
@@ -112,29 +143,147 @@ func Decode(raw []byte) (*Transaction, error) {
 	var blobs [][]byte
 
 	// The plain payload starts with chain_id, a string; the wrapper starts with the payload, a list.
-	if kind, _, _, err := rlp.Split(elems); err == nil && kind == rlp.List {
+	if kind, _, _, splitErr := rlp.Split(elems); splitErr == nil && kind == rlp.List {
 		var wrapper networkWrapper
-		if err := rlp.DecodeBytes(payload, &wrapper); err != nil {
+		if err = rlp.DecodeBytes(payload, &wrapper); err != nil {
 			return nil, fmt.Errorf("decoding frame transaction network wrapper: %w", err)
 		}
 
 		payload, blobs = wrapper.Payload, wrapper.Blobs
 	}
 
+	fields, _, err := rlp.SplitList(payload)
+	if err != nil {
+		return nil, fmt.Errorf("frame transaction payload is not an RLP list: %w", err)
+	}
+
+	count, err := rlp.CountValues(fields)
+	if err != nil {
+		return nil, fmt.Errorf("frame transaction payload: %w", err)
+	}
+
 	tx := new(Transaction)
-	if err := rlp.DecodeBytes(payload, tx); err != nil {
-		return nil, fmt.Errorf("decoding frame transaction: %w", err)
+
+	switch count {
+	case signatureListFields:
+		if err = rlp.DecodeBytes(payload, tx); err != nil {
+			return nil, fmt.Errorf("decoding frame transaction: %w", err)
+		}
+
+		tx.Hash = crypto.Keccak256Hash([]byte{TxType}, payload)
+	case proofFrameFields:
+		var proofTx proofFrameTransaction
+		if err = rlp.DecodeBytes(payload, &proofTx); err != nil {
+			return nil, fmt.Errorf("decoding frame transaction: %w", err)
+		}
+
+		tx = &Transaction{
+			ChainID:             proofTx.ChainID,
+			NonceKeys:           proofTx.NonceKeys,
+			NonceSeq:            proofTx.NonceSeq,
+			Sender:              proofTx.Sender,
+			Frames:              proofTx.Frames,
+			Fees:                proofTx.Fees,
+			BlobVersionedHashes: proofTx.BlobVersionedHashes,
+		}
+
+		if tx.Hash, err = identifyingHash(payload); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, fmt.Errorf("frame transaction has %d fields", count)
 	}
 
 	if len(tx.Frames) == 0 || tx.Fees.MaxFee == nil || tx.Fees.MaxPriorityFeePerGas == nil {
 		return nil, errors.New("frame transaction has no frames or fees")
 	}
 
-	tx.Hash = crypto.Keccak256Hash([]byte{TxType}, payload)
 	tx.Size = uint64(1 + len(payload))
 	tx.Blobs = blobs
 
 	return tx, nil
+}
+
+// identifyingHash is a proof-frame transaction's hash:
+// keccak256(0x06 || rlp([signature_hash, keccak256(proof digests in frame order)])).
+// The signature hash is keccak256(0x06 || payload) with each PROOF frame's data replaced by
+// rlp([claim, len(proof)]), plus keccak256(proof) when the frame sets PROOF_COMMIT_FLAG.
+func identifyingHash(payload []byte) (common.Hash, error) {
+	var fields []rlp.RawValue
+	if err := rlp.DecodeBytes(payload, &fields); err != nil {
+		return common.Hash{}, fmt.Errorf("decoding frame transaction fields: %w", err)
+	}
+
+	framesIndex := len(fields) - 3 // frames, fees, blob_versioned_hashes end the payload
+
+	var frames []rlp.RawValue
+	if err := rlp.DecodeBytes(fields[framesIndex], &frames); err != nil {
+		return common.Hash{}, fmt.Errorf("decoding frames: %w", err)
+	}
+
+	var digests []byte
+
+	for i, raw := range frames {
+		var frame Frame
+		if err := rlp.DecodeBytes(raw, &frame); err != nil {
+			return common.Hash{}, fmt.Errorf("decoding frame %d: %w", i, err)
+		}
+
+		if frame.Mode != modeProof {
+			continue
+		}
+
+		if len(frame.Data) < proofClaimSize {
+			return common.Hash{}, fmt.Errorf("proof frame %d has %d data bytes", i, len(frame.Data))
+		}
+
+		proof := frame.Data[proofClaimSize:]
+		digest := crypto.Keccak256(proof)
+		digests = append(digests, digest...)
+
+		elidedData := []any{frame.Data[:proofClaimSize], uint64(len(proof))}
+		if frame.Flags&proofCommitFlag != 0 {
+			elidedData = append(elidedData, digest)
+		}
+
+		var frameFields []rlp.RawValue
+		if err := rlp.DecodeBytes(raw, &frameFields); err != nil {
+			return common.Hash{}, fmt.Errorf("decoding frame %d fields: %w", i, err)
+		}
+
+		encodedData, err := rlp.EncodeToBytes(elidedData)
+		if err != nil {
+			return common.Hash{}, err
+		}
+
+		frameFields[len(frameFields)-1] = encodedData
+
+		if frames[i], err = rlp.EncodeToBytes(frameFields); err != nil {
+			return common.Hash{}, err
+		}
+	}
+
+	encodedFrames, err := rlp.EncodeToBytes(frames)
+	if err != nil {
+		return common.Hash{}, err
+	}
+
+	fields[framesIndex] = encodedFrames
+
+	elided, err := rlp.EncodeToBytes(fields)
+	if err != nil {
+		return common.Hash{}, err
+	}
+
+	preimage, err := rlp.EncodeToBytes([]common.Hash{
+		crypto.Keccak256Hash([]byte{TxType}, elided),
+		crypto.Keccak256Hash(digests),
+	})
+	if err != nil {
+		return common.Hash{}, err
+	}
+
+	return crypto.Keccak256Hash([]byte{TxType}, preimage), nil
 }
 
 // BlobGas is the transaction's blob gas: GAS_PER_BLOB per versioned hash.
@@ -205,7 +354,7 @@ func (tx *Transaction) MaxGas() (uint64, error) {
 
 		frameLimits += limits
 		stateLimits += frame.Limits.State
-		dataCost += standardTokenCost * tokens(frame.Data)
+		dataCost += standardTokenCost * frameDataTokens(&frame)
 		floorCount += floorTokens(frame.Data)
 	}
 
@@ -265,6 +414,16 @@ func tokens(data []byte) uint64 {
 	}
 
 	return n
+}
+
+// frameDataTokens prices a frame's data. A PROOF frame's proof is elided from the signature hash,
+// which commits only to its length, so it is priced as if every byte were non-zero.
+func frameDataTokens(frame *Frame) uint64 {
+	if frame.Mode != modeProof || len(frame.Data) < proofClaimSize {
+		return tokens(frame.Data)
+	}
+
+	return tokens(frame.Data[:proofClaimSize]) + floorTokens(frame.Data[proofClaimSize:])
 }
 
 // floorTokens counts every byte as four tokens.

@@ -21,4 +21,5 @@ countries.txt
 /target
 /bench/results/
 /bench/faults/*/results/
+!/bench/faults/cannon/cannon.yaml
 __pycache__/

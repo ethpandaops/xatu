@@ -297,15 +297,14 @@ func (s *server) handleBlobSidecars(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p := s.c.pools
-	n := s.c.blobCount(slot)
-	start := int(mix(5, slot) % uint64(len(p.blobs)))
+	entries := s.c.blobs(slot)
+	n := len(entries)
 	sig := p.sigs[(slot+9)%uint64(len(p.sigs))]
 
 	if ssz {
 		out := make([]byte, 0, n*(blobSize+1024))
 
-		for i := range n {
-			e := p.blobs[(start+i)%len(p.blobs)]
+		for i, e := range entries {
 			proof := make(deneb.KZGCommitmentInclusionProof, 17)
 
 			for j := range proof {
@@ -344,8 +343,7 @@ func (s *server) handleBlobSidecars(w http.ResponseWriter, r *http.Request) {
 	buf.Grow(n*(2*blobSize+1024) + 64)
 	buf.WriteString(`{"data":[`)
 
-	for i := range n {
-		e := p.blobs[(start+i)%len(p.blobs)]
+	for i, e := range entries {
 		if i > 0 {
 			buf.WriteByte(',')
 		}

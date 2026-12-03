@@ -4,7 +4,7 @@ Cannon derives events per epoch (consensus) or block range (execution) and only 
 
 ## Setup
 
-- `env.sh` starts, per slot (`FAULT_SLOT`, ports `19230 + 20 * slot`), a beacon chain mock (`bench/mocks/beacon-chain`, 12 s slots, 2000 validators, Electra from epoch 90, finality frozen at epoch 110, genesis fixed in `/tmp/faults/cannon/genesis` so every mock serves the same chain), `faultproxy` in front of it, the Go server as coordinator with its own Postgres database (`xatu_faults<slot>`) and `capsink`. Execution scenarios (`FAULT_LAYER=el`) add `bench/mocks/el-rpc-chain` (1500 blocks below the CL-finalized ceiling) behind a second `faultproxy`, and run cryo through `cryo-fault.sh`.
+- `env.sh` starts, per slot (`FAULT_SLOT`, ports `19230 + 20 * slot`), a beacon chain mock (`bench/mocks/beacon-chain`, 12 s slots, 2000 validators, Electra from epoch 90, finality frozen at epoch 110, genesis fixed in `/tmp/faults/cannon/genesis` so every mock serves the same chain), `faultproxy` in front of it, the Go server as coordinator with its own Postgres database (`xatu_faults<slot>`) and `capsink`. Execution scenarios (`FAULT_LAYER=el`) add `bench/mocks/el-rpc-chain` (1500 blocks below the CL-finalized ceiling) behind a second `faultproxy`, and run cryo through `cryo-fault.sh`. `FAULT_MOCK_ARGS` adds flags to the mock, such as `-fulu-epoch 95 -gloas-epoch 100 -duplicate-blob-commitments` for Gloas blocks that commit to a blob twice, whose `/eth/v1/beacon/blobs` returns it once as Teku does.
 - `cannon.yaml` enables the 27 consensus derivers of the equivalence check, backfilling from epoch 110 to `FAULT_TO_EPOCH` (80), or following head from `FAULT_TO_EPOCH` to 110 with `FAULT_BACKFILL=false`. `cannon-el.yaml` enables the 16 execution derivers, backfilling from the ceiling down 1500 blocks.
 - `capsink` is an HTTP output sink that records one line per event: name, epoch, slot and a hash of the event without its id, time and client id. Validators events and execution rows are recorded per validator and per row, since their chunking is not stable. `POST /__mode?m=ok|fail|delay|hang&ms=N` makes it answer 503 or wait.
 - `faultproxy` forwards to a mock. `POST /__fault?mode=5xx|404|reset|delay&rate=0.3&ms=5000&match=REGEX` fails that share of matching requests.
@@ -21,5 +21,6 @@ Scenarios: `sigterm`, `sigkill`, `sigterm-sink-hang` (SIGTERM while the sink is 
 ./matrix.sh /tmp/faults/cannon/base.txt 3 sigkill sigterm sink-down coord-down
 FAULT_BACKFILL=false FAULT_TO_EPOCH=90 ./scenario.sh /tmp/bin/xatu-go none /tmp/faults/cannon/base-head.txt
 FAULT_LAYER=el ./scenario.sh /tmp/bin/xatu-go none /tmp/faults/cannon/base-el.txt
+FAULT_MOCK_ARGS="-fulu-epoch 95 -gloas-epoch 100 -duplicate-blob-commitments" ./scenario.sh /tmp/bin/xatu-go none /tmp/faults/cannon/base-dup.txt
 FAULT_LAYER=el ./scenario.sh /tmp/bin/xatu-rust el-5xx /tmp/faults/cannon/base-el.txt
 ```

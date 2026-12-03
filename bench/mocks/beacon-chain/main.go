@@ -23,6 +23,7 @@ func main() {
 	fuluEpoch := flag.Uint64("fulu-epoch", farFutureEpoch, "FULU_FORK_EPOCH")
 	altairEpoch := flag.Uint64("altair-epoch", 0, "ALTAIR to DENEB_FORK_EPOCH: phase0 blocks and states before it, Deneb from it")
 	gloasEpoch := flag.Uint64("gloas-epoch", farFutureEpoch, "GLOAS_FORK_EPOCH")
+	duplicateBlobs := flag.Bool("duplicate-blob-commitments", false, "some Gloas blocks commit to a blob twice, and /eth/v1/beacon/blobs returns it once, as Teku does")
 	missingEnvelope := flag.Uint64("missing-envelope-slot", 0, "a slot whose revealed payload envelope the mock fails to serve (404)")
 	chainID := flag.Uint64("chain-id", 7011893082, "DEPOSIT_CHAIN_ID")
 	version := flag.String("node-version", "Lighthouse/v8.0.0-mock/x86_64-linux", "node version")
@@ -41,6 +42,7 @@ func main() {
 	forks := forkEpochs{altair: *altairEpoch, electra: *electraEpoch, fulu: *fuluEpoch, gloas: *gloasEpoch}
 	c := newChain(genesis, *secondsPerSlot, *validators, *chainID, *anchorEpoch*slotsPerEpoch, forks, p)
 	c.finalized.Store(*finalized)
+	c.duplicateBlobs = *duplicateBlobs
 	log.Printf("pools ready in %s", time.Since(start))
 
 	c.ensure(c.currentSlot())

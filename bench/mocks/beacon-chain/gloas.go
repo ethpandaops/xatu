@@ -428,14 +428,12 @@ func (s *server) handleBlobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p := s.c.pools
-	n := s.c.blobCount(slot)
-	start := int(mix(5, slot) % uint64(len(p.blobs)))
+	entries := uniqueBlobs(s.c.blobs(slot))
 
 	if strings.Contains(r.Header.Get("Accept"), "application/octet-stream") {
-		out := make([]byte, 0, n*blobSize)
-		for i := range n {
-			out = append(out, p.blobs[(start+i)%len(p.blobs)].blob[:]...)
+		out := make([]byte, 0, len(entries)*blobSize)
+		for _, e := range entries {
+			out = append(out, e.blob[:]...)
 		}
 
 		writeBlobSidecars(w, string(s.c.fork(slot)), out, true)
@@ -443,9 +441,9 @@ func (s *server) handleBlobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	blobs := make([]string, n)
-	for i := range n {
-		blobs[i] = hexs(p.blobs[(start+i)%len(p.blobs)].blob[:])
+	blobs := make([]string, len(entries))
+	for i, e := range entries {
+		blobs[i] = hexs(e.blob[:])
 	}
 
 	writeData(w, string(s.c.fork(slot)), blobs)

@@ -56,7 +56,7 @@ wait_http() {
 start_mock() {
   start beacon-mock "$BIN_DIR/beacon-chain-mock" -addr "$MOCK_ADDR" -seconds-per-slot "$SECONDS_PER_SLOT" \
     -genesis-time "$GENESIS_TIME" -anchor-epoch 0 -finalized-epoch "$FINALIZED_EPOCH" -electra-epoch 90 \
-    -validators 2000 -chain-id "$NETWORK_ID"
+    -validators 2000 -chain-id "$NETWORK_ID" ${FAULT_MOCK_ARGS:-}
   wait_http "http://$MOCK_ADDR/eth/v1/node/version" 300
 }
 

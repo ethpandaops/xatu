@@ -57,6 +57,8 @@ type chain struct {
 	shuffles    *lru.Cache[uint64, []uint32]
 	phase0Comms *lru.Cache[uint64, [][][]zcommon.ValidatorIndex]
 	pools       *pools
+
+	duplicateBlobs bool
 }
 
 func newChain(genesis time.Time, secondsPerSlot, validators, chainID, anchorSlot uint64, f forkEpochs, p *pools) *chain {

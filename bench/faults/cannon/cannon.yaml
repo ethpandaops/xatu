@@ -1,0 +1,196 @@
+logging: info
+metricsAddr: "127.0.0.1:${FAULT_CANNON_METRICS_PORT:-19234}"
+name: xatu-faults-cannon
+ntpServer: time.google.com
+labels:
+  bench: faults-cannon
+coordinator:
+  address: 127.0.0.1:${FAULT_COORD_PORT:-19230}
+ethereum:
+  overrideNetworkName: xatu-faults-cannon
+  beacon:
+    address: http://127.0.0.1:${FAULT_PROXY_PORT:-19233}
+derivers:
+  consensus:
+    attesterSlashing:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    proposerSlashing:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    voluntaryExit:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    deposit:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    blsToExecutionChange:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    executionTransaction:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    withdrawal:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconBlock:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconBlobSidecar:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    proposerDuty:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    elaboratedAttestation:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconValidators:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconCommittee:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconSyncCommittee:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconBlockSyncAggregate:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconBlockGraffiti:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    executionRequestDeposit:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    executionRequestWithdrawal:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    executionRequestConsolidation:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    blockReward:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    attestationReward:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    syncCommitteeReward:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    randao:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    finalityCheckpoint:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconStatePendingDeposit:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconStatePendingPartialWithdrawal:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    beaconStatePendingConsolidation:
+      enabled: true
+      iterator:
+        backfill:
+          enabled: ${FAULT_BACKFILL:-true}
+          toEpoch: ${FAULT_TO_EPOCH:-80}
+    phase0Reward: {enabled: false}
+    beaconStatePtcMember: {enabled: false}
+    beaconStateBuilder: {enabled: false}
+    beaconStateBuilderPendingPayment: {enabled: false}
+    beaconStateBuilderPendingWithdrawal: {enabled: false}
+    beaconStateExecutionPayloadAvailability: {enabled: false}
+    blockAccessList: {enabled: false}
+    payloadAttestation: {enabled: false}
+    executionPayloadBid: {enabled: false}
+    executionRequestBuilderDeposit: {enabled: false}
+    executionRequestBuilderExit: {enabled: false}
+    blockAccessListSummary: {enabled: false}
+outputs:
+  - name: capture
+    type: http
+    config:
+      address: http://127.0.0.1:${FAULT_SINK_PORT:-19235}/
+      batchTimeout: 1s
+      maxExportBatchSize: 512
+      exportTimeout: ${FAULT_EXPORT_TIMEOUT:-30s}

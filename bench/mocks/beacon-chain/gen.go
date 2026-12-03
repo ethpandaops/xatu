@@ -11,6 +11,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/crypto/kzg4844"
 	"github.com/ethpandaops/go-eth2-client/spec/altair"
 	"github.com/ethpandaops/go-eth2-client/spec/bellatrix"
 	"github.com/ethpandaops/go-eth2-client/spec/capella"
@@ -146,7 +147,12 @@ func newPools(chainID uint64) *pools {
 			fill(r, e.blob[off+1:off+32])
 		}
 
-		fill(r, e.commitment[:])
+		commitment, err := kzg4844.BlobToCommitment((*kzg4844.Blob)(&e.blob))
+		if err != nil {
+			panic(err)
+		}
+
+		e.commitment = deneb.KZGCommitment(commitment)
 		fill(r, e.proof[:])
 
 		vh := sha256.Sum256(e.commitment[:])
@@ -202,6 +208,38 @@ func (b *body) hashTreeRoot() (phase0.Root, error) {
 	}
 
 	return b.electra.HashTreeRoot()
+}
+
+func (c *chain) blobs(slot uint64) []*blobEntry {
+	p := c.pools
+	n := c.blobCount(slot)
+	start := int(mix(5, slot) % uint64(len(p.blobs)))
+	entries := make([]*blobEntry, n)
+
+	for i := range n {
+		entries[i] = p.blobs[(start+i)%len(p.blobs)]
+	}
+
+	if c.duplicateBlobs && c.fork(slot) == forkGloas && n >= 2 && mix(11, slot)%3 == 0 {
+		entries[n-1] = entries[0]
+	}
+
+	return entries
+}
+
+// Teku's /eth/v1/beacon/blobs returns a blob committed to twice once.
+func uniqueBlobs(entries []*blobEntry) []*blobEntry {
+	seen := make(map[*blobEntry]bool, len(entries))
+	unique := make([]*blobEntry, 0, len(entries))
+
+	for _, e := range entries {
+		if !seen[e] {
+			seen[e] = true
+			unique = append(unique, e)
+		}
+	}
+
+	return unique
 }
 
 func (c *chain) blobCount(slot uint64) int {
@@ -279,8 +317,8 @@ func (c *chain) buildBody(slot uint64) *body {
 
 	sync := &altair.SyncAggregate{SyncCommitteeBits: syncBits, SyncCommitteeSignature: p.sigs[(slot+1)%uint64(len(p.sigs))]}
 
-	nBlobs := c.blobCount(slot)
-	commitments := make([]deneb.KZGCommitment, 0, nBlobs)
+	blobs := c.blobs(slot)
+	commitments := make([]deneb.KZGCommitment, 0, len(blobs))
 	txs := make([]bellatrix.Transaction, 0, 220)
 	nTx := 150 + int(mix(3, slot)%70)
 	start := int(mix(4, slot) % uint64(len(p.txs)))
@@ -293,10 +331,11 @@ func (c *chain) buildBody(slot uint64) *body {
 		}
 	}
 
-	blobStart := int(mix(5, slot) % uint64(len(p.blobs)))
-	for i := range nBlobs {
-		e := p.blobs[(blobStart+i)%len(p.blobs)]
+	for _, e := range blobs {
 		commitments = append(commitments, e.commitment)
+	}
+
+	for _, e := range uniqueBlobs(blobs) {
 		txs = append(txs, e.tx)
 	}
 
@@ -327,7 +366,7 @@ func (c *chain) buildBody(slot uint64) *body {
 		BlockHash:     hashU64("el", slot),
 		Transactions:  txs,
 		Withdrawals:   withdrawals,
-		BlobGasUsed:   uint64(nBlobs) * blobSize,
+		BlobGasUsed:   uint64(len(blobs)) * blobSize,
 		ExcessBlobGas: 0,
 	}
 	copy(payload.LogsBloom[:], hashBytes("bloom", slot))

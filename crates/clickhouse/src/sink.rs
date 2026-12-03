@@ -187,6 +187,12 @@ impl Sink for ClickHouseSink {
         &self.name
     }
 
+    fn record_dropped(&self, items: u64) {
+        if let Some(proc) = &self.proc {
+            proc.record_dropped(items);
+        }
+    }
+
     async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {
         if events.is_empty() {
             return Ok(());

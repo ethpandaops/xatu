@@ -18,6 +18,7 @@ use crate::{
     beacon::{BeaconNode, E, err},
     config::BlockIteratorConfig,
     coordinator::Coordinator,
+    util::go_duration,
 };
 
 struct BlockMetrics {
@@ -409,33 +410,6 @@ impl BackfillingBlock {
             .with_label_values(&labels)
             .set(marker.backfill_block as f64);
         Ok(())
-    }
-}
-
-fn go_duration(d: Duration) -> String {
-    fn decimal(value: u128, unit: u128) -> String {
-        let frac = value % unit;
-        if frac == 0 {
-            return (value / unit).to_string();
-        }
-        let width = unit.ilog10() as usize;
-        let digits = format!("{frac:0width$}");
-        format!("{}.{}", value / unit, digits.trim_end_matches('0'))
-    }
-    match d.as_nanos() {
-        0 => "0s".to_string(),
-        n if n < 1_000 => format!("{n}ns"),
-        n if n < 1_000_000 => format!("{}µs", decimal(n, 1_000)),
-        n if n < 1_000_000_000 => format!("{}ms", decimal(n, 1_000_000)),
-        n => {
-            let secs = n / 1_000_000_000;
-            let seconds = decimal(n % 60_000_000_000, 1_000_000_000);
-            match (secs / 3600, secs % 3600 / 60) {
-                (0, 0) => format!("{seconds}s"),
-                (0, m) => format!("{m}m{seconds}s"),
-                (h, m) => format!("{h}h{m}m{seconds}s"),
-            }
-        }
     }
 }
 

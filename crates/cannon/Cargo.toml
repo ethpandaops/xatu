@@ -31,6 +31,7 @@ kzg.workspace = true
 moka.workspace = true
 parquet.workspace = true
 prometheus.workspace = true
+regex.workspace = true
 reqwest.workspace = true
 rsntp.workspace = true
 sensitive_url.workspace = true

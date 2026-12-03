@@ -33,6 +33,7 @@ parquet.workspace = true
 prometheus.workspace = true
 regex.workspace = true
 reqwest.workspace = true
+tokio-util = { workspace = true, features = ["io-util"] }
 rsntp.workspace = true
 sensitive_url.workspace = true
 serde.workspace = true

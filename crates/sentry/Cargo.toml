@@ -46,3 +46,6 @@ alloy-json-rpc.workspace = true
 tokio-util.workspace = true
 rand.workspace = true
 memchr.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true

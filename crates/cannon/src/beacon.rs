@@ -8,12 +8,13 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::{
     BeaconNodeHttpClient, Timeouts,
-    mixin::RequestAccept,
+    mixin::{RequestAccept, ResponseOptional},
     types::{
         Accept, BlockId, CommitteeData, FinalityCheckpointsData, GenericResponse, GenesisData, StateId,
         SyncingData, ValidatorData,
     },
 };
+use futures::TryStreamExt;
 use moka::{future::Cache, policy::EvictionPolicy};
 use prometheus::{CounterVec, GaugeVec, HistogramVec};
 use sensitive_url::SensitiveUrl;
@@ -21,6 +22,7 @@ use serde_json::Value;
 use slot_clock::{SlotClock, SystemTimeSlotClock};
 use ssz::Decode;
 use tokio::sync::{Mutex, Semaphore, mpsc};
+use tokio_util::io::{StreamReader, SyncIoBridge};
 use types::{
     BeaconState, ChainSpec, Epoch, EthSpec, Hash256, MainnetEthSpec, SignedBeaconBlock,
     SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Transactions,
@@ -549,14 +551,7 @@ impl BeaconNode {
             .map_err(|_| anyhow!("lock poisoned"))?
             .clone()
             .ok_or_else(|| anyhow!("missing beacon node status sync state"))?;
-        if syncing.sync_distance.as_u64() > 3 {
-            bail!("beacon node is not synced");
-        }
-        let current = self.clock()?.now().map_or(0, |s| s.as_u64());
-        let head = syncing.head_slot.as_u64();
-        if current.saturating_sub(head) > 32 {
-            bail!("beacon node is too far behind head, head slot is {head}, current slot is {current}");
-        }
+        sync_gate(&syncing, self.clock()?.now().map_or(0, |s| s.as_u64()))?;
         self.meta()?;
         if self.node_version().is_empty() {
             bail!("node version is not available");
@@ -721,18 +716,36 @@ impl BeaconNode {
             .validators
             .try_get_with(state.to_string(), async {
                 let _permit = self.validators_sem.acquire().await?;
-                let id = StateId::from_str(state).map_err(|e| anyhow!(e))?;
-                let data = self
-                    .client
-                    .get_beacon_states_validators(id, None, None)
-                    .await
-                    .map_err(err)?
-                    .ok_or_else(|| anyhow!("validators for state {state} not found"))?
-                    .data;
-                Ok::<_, anyhow::Error>(Arc::new(data))
+                Ok::<_, anyhow::Error>(Arc::new(self.fetch_validators(state).await?))
             })
             .await;
         res.map_err(|e| anyhow!("{e:#}"))
+    }
+
+    async fn fetch_validators(&self, state: &str) -> Result<Vec<ValidatorData>> {
+        let id = StateId::from_str(state).map_err(|e| anyhow!(e))?;
+        let mut url = self.client.server().expose_full().clone();
+        url.path_segments_mut()
+            .map_err(|()| anyhow!("invalid beacon node url"))?
+            .pop_if_empty()
+            .extend(["eth", "v1", "beacon", "states", &id.to_string(), "validators"]);
+        let response = self
+            .client
+            .get_response(url, |b| b.accept(Accept::Json))
+            .await
+            .optional()
+            .map_err(err)?
+            .ok_or_else(|| anyhow!("validators for state {state} not found"))?;
+        let body = SyncIoBridge::new(StreamReader::new(
+            response.bytes_stream().map_err(std::io::Error::other),
+        ));
+        let decoded = tokio::task::spawn_blocking(move || {
+            serde_json::from_reader::<_, GenericResponse<Vec<ValidatorData>>>(std::io::BufReader::new(body))
+        })
+        .await?;
+        Ok(decoded
+            .with_context(|| format!("failed to decode validators for state {state}"))?
+            .data)
     }
 
     pub(crate) async fn lazy_load_validators(&self, state: String) {
@@ -1180,12 +1193,51 @@ fn network_name(id: u64) -> Option<&'static str> {
     }
 }
 
+fn sync_gate(syncing: &SyncingData, current_slot: u64) -> Result<()> {
+    if syncing.is_syncing && syncing.sync_distance.as_u64() > 3 {
+        bail!("beacon node is not synced");
+    }
+    let head = syncing.head_slot.as_u64();
+    if current_slot.saturating_sub(head) > 32 {
+        bail!("beacon node is too far behind head, head slot is {head}, current slot is {current_slot}");
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use bls::Signature;
     use types::{BeaconBlock, ForkName};
 
     use super::*;
+
+    fn syncing(is_syncing: bool, head_slot: u64, current_slot: u64) -> SyncingData {
+        SyncingData {
+            is_syncing,
+            is_optimistic: false,
+            el_offline: false,
+            head_slot: Slot::new(head_slot),
+            sync_distance: Slot::new(current_slot - head_slot),
+        }
+    }
+
+    #[test]
+    fn sync_gate_passes_empty_slots_and_blocks_syncing_or_stalled_nodes() {
+        let gate = |is_syncing, head, current| {
+            sync_gate(&syncing(is_syncing, head, current), current).map_err(|e| e.to_string())
+        };
+        assert_eq!(gate(false, 4_506_790, 4_506_795), Ok(()));
+        assert_eq!(gate(true, 4_506_790, 4_506_793), Ok(()));
+        assert_eq!(
+            gate(true, 4_506_790, 4_506_794),
+            Err("beacon node is not synced".to_string())
+        );
+        assert_eq!(gate(false, 100, 132), Ok(()));
+        assert_eq!(
+            gate(false, 100, 133),
+            Err("beacon node is too far behind head, head slot is 100, current slot is 133".to_string())
+        );
+    }
 
     #[test]
     fn block_root_matches_canonical_root_for_every_fork() {

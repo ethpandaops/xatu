@@ -510,7 +510,7 @@ impl Writer {
             let tw = self.table_writer(base);
             let writer = self.clone();
             tasks.spawn(async move {
-                let out = writer.flush_table(&tw, &events).await;
+                let out = writer.flush_table(&tw, events).await;
                 (tw.base_table, out)
             });
         }
@@ -547,7 +547,7 @@ impl Writer {
     async fn flush_table(
         self: &Arc<Self>,
         tw: &Arc<TableWriter>,
-        events: &[Arc<DecoratedEvent>],
+        events: Vec<Arc<DecoratedEvent>>,
     ) -> (Vec<Arc<DecoratedEvent>>, Result<(), TableWriteError>) {
         let start = Instant::now();
         let mut invalid = Vec::new();
@@ -570,7 +570,7 @@ impl Writer {
             let mut batch = route.new_batch();
             let mut flatten_errs = 0usize;
             let mut last_err: Option<FlattenError> = None;
-            for event in events {
+            for event in &events {
                 let Err(err) = batch.flatten_to(event) else {
                     continue;
                 };
@@ -643,9 +643,10 @@ impl Writer {
             }
             let payload = match self.client.protocol() {
                 Protocol::Http => batch.input().map(Payload::Http),
-                Protocol::Native => batch
-                    .native_input()
-                    .and_then(|block| Ok(Payload::Native(crate::native::prepare(&block)?))),
+                Protocol::Native => batch.native_input().and_then(|block| {
+                    drop(batch);
+                    Ok(Payload::Native(crate::native::prepare(&block)?))
+                }),
             };
             match payload {
                 Ok(payload) => (Arc::new(payload), rows),
@@ -665,6 +666,8 @@ impl Writer {
             }
         };
 
+        let event_count = events.len();
+        drop(events);
         let op = format!("insert_{}", tw.table);
         let res = self
             .do_with_retry(&op, |deadline| {
@@ -721,7 +724,7 @@ impl Writer {
             .batch_size
             .with_label_values(&[tw.table.as_str()])
             .observe(rows as f64);
-        tracing::debug!(component = COMPONENT, table = %tw.table, rows, events = events.len(), duration = nanos(elapsed), "Flushed ch-go batch");
+        tracing::debug!(component = COMPONENT, table = %tw.table, rows, events = event_count, duration = nanos(elapsed), "Flushed ch-go batch");
         (invalid, Ok(()))
     }
 

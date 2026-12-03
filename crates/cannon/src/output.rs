@@ -57,13 +57,23 @@ impl Output {
     }
 
     pub(crate) async fn send(&self, events: Vec<DecoratedEvent>) -> Result<()> {
+        let names: Vec<&str> = events
+            .iter()
+            .map(|e| {
+                e.event
+                    .as_ref()
+                    .and_then(|ev| Name::try_from(ev.name).ok())
+                    .map_or("", |n| n.as_str_name())
+            })
+            .collect();
         let events: Vec<Arc<DecoratedEvent>> = events.into_iter().map(Arc::new).collect();
-        let results = futures::future::join_all(
-            self.sinks
-                .iter()
-                .map(|s| s.handle_new_decorated_events(events.clone())),
-        )
-        .await;
+        let sends: Vec<_> = self
+            .sinks
+            .iter()
+            .map(|s| s.handle_new_decorated_events(events.clone()))
+            .collect();
+        drop(events);
+        let results = futures::future::join_all(sends).await;
         let mut errors = Vec::new();
         for (sink, res) in self.sinks.iter().zip(results) {
             if let Err(e) = res {
@@ -76,12 +86,7 @@ impl Output {
         if !errors.is_empty() {
             return Err(anyhow!(errors.join("\n")));
         }
-        for e in &events {
-            let name = e
-                .event
-                .as_ref()
-                .and_then(|ev| Name::try_from(ev.name).ok())
-                .map_or("", |n| n.as_str_name());
+        for name in names {
             self.decorated.with_label_values(&[name, &self.network]).inc();
         }
         Ok(())

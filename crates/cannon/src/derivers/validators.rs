@@ -63,6 +63,7 @@ impl Deriver {
                 )
             })
             .collect();
+        drop(validators);
         for e in &position.look_aheads {
             ctx.beacon.lazy_load_validators((e * spe).to_string()).await;
         }

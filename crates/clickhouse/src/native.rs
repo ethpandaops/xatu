@@ -132,23 +132,29 @@ impl Conn {
         }
     }
 
-    /// Runs `sql`, an `INSERT` without inline data, sending `block` as its data.
+    /// Runs `sql`, an `INSERT` of `columns` without inline data, sending `block`
+    /// as its data. It succeeds only when the server answers with the structure
+    /// of exactly these columns and then ends the query.
     pub(crate) async fn insert(
         &mut self,
         sql: &str,
         query_id: &str,
         settings: &[(String, String)],
+        columns: &[&str],
         block: &PreparedBlock,
     ) -> Result<(), WriteError> {
         self.send_query(sql, Some(query_id), settings).await?;
         loop {
             match self.recv().await? {
-                Event::Data(_) => break,
+                Event::Data(header) if has_columns(&header, columns) => break,
                 Event::Exception(e) => return Err(exception(&e)),
                 Event::EndOfStream => {
                     return Err(WriteError::Other(
                         "insert ended before the server asked for data".into(),
                     ));
+                }
+                Event::Data(_) | Event::Totals(_) | Event::Extremes(_) => {
+                    return Err(self.out_of_sync("asked for data of other columns"));
                 }
                 _ => {}
             }
@@ -162,10 +168,28 @@ impl Conn {
             match self.recv().await? {
                 Event::Exception(e) => return Err(exception(&e)),
                 Event::EndOfStream => return Ok(()),
+                Event::Data(_) | Event::Totals(_) | Event::Extremes(_) => {
+                    return Err(self.out_of_sync("sent result rows"));
+                }
                 _ => {}
             }
         }
     }
+
+    fn out_of_sync(&self, what: &str) -> WriteError {
+        WriteError::Transport(format!(
+            "connection to {} is out of sync: the server {what} in answer to an insert",
+            self.address
+        ))
+    }
+}
+
+fn has_columns(block: &clickhouse_c::Block, columns: &[&str]) -> bool {
+    block.n_columns() == columns.len()
+        && columns
+            .iter()
+            .enumerate()
+            .all(|(i, c)| block.column_name(i) == Some(c.as_bytes()))
 }
 
 /// Serializes `block` once as an uncompressed Data packet body; retries resend

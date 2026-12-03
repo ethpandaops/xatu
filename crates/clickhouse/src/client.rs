@@ -274,11 +274,12 @@ impl Lease<'_> {
         self.finish(res)
     }
 
-    /// Inserts `payload` into `target` (`table (columns)`) with `settings`, as
+    /// Inserts `payload` into `target` (`table (columns)`, listing `columns`) with `settings`, as
     /// query `query_id`.
     pub(crate) async fn insert(
         &mut self,
         target: &str,
+        columns: &[&str],
         settings: &[(String, String)],
         query_id: &str,
         payload: &Payload,
@@ -302,8 +303,14 @@ impl Lease<'_> {
             }
             (None, Payload::Native(block)) => match self.native() {
                 Ok(conn) => {
-                    conn.insert(&format!("INSERT INTO {target} VALUES"), query_id, settings, block)
-                        .await
+                    conn.insert(
+                        &format!("INSERT INTO {target} VALUES"),
+                        query_id,
+                        settings,
+                        columns,
+                        block,
+                    )
+                    .await
                 }
                 Err(e) => Err(e),
             },

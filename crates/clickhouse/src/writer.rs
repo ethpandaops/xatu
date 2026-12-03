@@ -754,7 +754,13 @@ impl Writer {
         };
         let res = in_flight
             .lease
-            .insert(&tw.insert_target, &settings, &query_id, payload)
+            .insert(
+                &tw.insert_target,
+                tw.route.as_ref().map_or(&[], |r| r.columns()),
+                &settings,
+                &query_id,
+                payload,
+            )
             .await;
         in_flight.finished();
         res

@@ -306,3 +306,62 @@ async fn a_connection_abandoned_mid_insert_is_not_reused_over_the_native_protoco
         "the next insert gets a connection without the abandoned insert's answer"
     );
 }
+
+fn from_hex(hex: &str) -> Result<Vec<u8>, std::num::ParseIntError> {
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16))
+        .collect()
+}
+
+const SERVER_HELLO: &str = "000a436c69636b486f7573651908cfa903035554430466616b652100b2f5ea9976177c1204";
+const SELECT_ONE_ANSWER: &str = concat!(
+    "0100010002ffffffff00010001310555496e743800",
+    "0100010002ffffffff00010101310555496e74380001",
+    "05",
+);
+
+async fn answer_insert_with(mut conn: TcpStream, hello: Vec<u8>, answer: Vec<u8>) {
+    let mut chunk = [0u8; 8192];
+    if !matches!(conn.read(&mut chunk).await, Ok(n) if n > 0) {
+        return;
+    }
+    let _ = conn.write_all(&hello).await;
+    let mut received = Vec::new();
+    while let Ok(n) = conn.read(&mut chunk).await {
+        if n == 0 {
+            return;
+        }
+        received.extend_from_slice(&chunk[..n]);
+        if received.windows(6).any(|w| w == b"INSERT") {
+            break;
+        }
+    }
+    let _ = conn.write_all(&answer).await;
+    while matches!(conn.read(&mut chunk).await, Ok(n) if n > 0) {}
+}
+
+#[tokio::test]
+async fn an_insert_answered_with_another_querys_result_fails_over_the_native_protocol() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let hello = from_hex(SERVER_HELLO).unwrap();
+    let answer = from_hex(SELECT_ONE_ANSWER).unwrap();
+    tokio::spawn(async move {
+        while let Ok((conn, _)) = listener.accept().await {
+            tokio::spawn(answer_insert_with(conn, hello.clone(), answer.clone()));
+        }
+    });
+    let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
+        "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{queryTimeout: 5s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+    ))
+    .unwrap();
+    let mut writer = Writer::new(&cfg, Metrics::new("xatu", "out_of_sync_insert_test")).unwrap();
+    let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
+    writer.register_routes(&routes);
+    let writer = Arc::new(writer);
+    assert!(
+        !flush_head(&writer).await.unwrap(),
+        "an insert whose answer is a SELECT 1 result followed by the end of the query must not count as written"
+    );
+}

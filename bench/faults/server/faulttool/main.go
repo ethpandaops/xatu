@@ -12,7 +12,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: faulttool load|sink|coord|kafka-topic|kafka-ids|tally [flags]")
+		fmt.Fprintln(os.Stderr, "usage: faulttool load|sink|coord|records|kafka-topic|kafka-ids|tally [flags]")
 		os.Exit(2)
 	}
 
@@ -31,6 +31,8 @@ func main() {
 		err = runKafkaIDs(args)
 	case "coord":
 		err = runCoord(args)
+	case "records":
+		err = runRecords(args)
 	case "tally":
 		err = runTally(args)
 	default:

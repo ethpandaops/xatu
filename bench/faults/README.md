@@ -32,12 +32,13 @@ Events are recorded only when the sink answers 200 to a client that is still wai
 
 ## server
 
-`server/faulttool` (Go, built on first use into `$FAULT_WORK`, default `/tmp/faults/server`) has four parts:
+`server/faulttool` (Go, built on first use into `$FAULT_WORK`, default `/tmp/faults/server`) has five parts:
 
 - `load`: CreateEvents over gRPC (or the HTTP ingester with `LOAD_VIA=http HTTP_INGESTER=true`) at a fixed offered rate. Every event gets a unique id (`<run>-<sequence>`), and every request is logged with its status, so acknowledged, failed and offered events are exact. Requests are retried like the `xatu` output does by default (3 attempts on Unavailable, Internal, ResourceExhausted, Unknown and Canceled, 0.5s exponential backoff, within a 30s deadline); `ATTEMPTS` and `REQUEST_TIMEOUT` change that.
 - `sink`: an HTTP output destination that records every event id it accepts. `/mode?status=500`, `?delay=2s` and `?down=1` make it fail, slow or unreachable.
 - `kafka-ids`: reads every message key (the event id) from a topic.
 - `coord`: a coordinator client that upserts a cannon location with a strictly increasing epoch and creates fresh node records.
+- `records`: one CreateNodeRecords batch of valid records with an enode URL whose public key is not on secp256k1 in the middle; it also reports go-ethereum's `enode.Parse` error for that record.
 
 Each run writes to its own topic and directory, and `tally` compares the delivered ids with the request log. The result line reports, per sink: `delivered_unique`, `duplicated`, `lost_acked` (acknowledged to the caller but never delivered), `lost_offered` minus `lost_acked` (refused to the caller and not delivered), `delivered_unacked` (delivered although the caller saw a failure); plus the summed `xatu_processor_items_{dropped,failed,exported}_total`, the server's `grpc_server_handled_total` codes for CreateEvents, peak RSS, exit code and shutdown time.
 
@@ -51,6 +52,7 @@ Each run writes to its own topic and directory, and `tally` compares the deliver
 | `conn-age.sh <impl> [sinks]` | `keepAlive.maxConnectionAge` recycling connections with requests in flight. |
 | `clickhouse.sh <impl> <sigterm\|sigkill\|outage\|pause>` | The `clickhouse` output (HEAD_V2 rows matched back to event ids through the block root) under restarts and a stopped or frozen ClickHouse node. Needs the compose ClickHouse cluster and its migrations. `CLICKHOUSE_DSN` overrides the output's DSN (default `clickhouse://default@127.0.0.1:9000/default`). |
 | `coordinator.sh <impl> <sigterm\|sigkill\|pg-stop\|pg-pause>` | Coordinator persistence: cannon location and node records under server restarts and Postgres outages. |
+| `invalid-records.sh <impl>` | One invalid record in a CreateNodeRecords batch: the gRPC result, `valid_stored` of `valid_offered` (and which positions), and the `xatu_server_coordinator_node_records_invalid_total` count. |
 
 `sinks` is `kafka`, `http`, or both in write order (`kafka,http`). `SHIPPING=async` switches the outputs from the server's default sync shipping. `RATE`, `BATCH`, `WORKERS` and `LOAD_SECONDS` shape the load.
 
@@ -79,6 +81,8 @@ The el-peer mock's control API also takes `POST /disconnect?peer=<n|all>&on=now|
 ## discovery
 
 `discovery/fault.py <binary> <scenario>` crawls a 300-node `discv-net` network with the Go server as coordinator (compose Postgres, `docker compose up -d xatu-postgres xatu-postgres-migrator`). `stored_nodes` counts the mock's node ids that reached `node_record`, `lost_nodes` the rest. Scenarios: `baseline`, `coordinator-down`, `coordinator-hang` (from `--at`, default the start, for `--outage` seconds), `sigterm`, `sigkill`.
+
+`discovery/invalid-neighbours.sh <binary> [server binary]` runs discv4 discovery against `discovery/badpeer`, a discv4 node whose Neighbours replies carry one valid node and one whose public key is not on secp256k1, with the Rust server (default `/tmp/bin/xatu-rust`) as coordinator. `valid_neighbour_stored` and `invalid_neighbour_sent` say which of the two discovery handed to the coordinator; go-ethereum's discv4 drops the invalid one when it decodes the reply.
 
 ## sentry
 

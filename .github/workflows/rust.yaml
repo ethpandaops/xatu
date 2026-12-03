@@ -12,6 +12,9 @@ on:
       - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
+      - 'deploy/local/docker-compose/clickhouse/**'
+      - 'docker-compose.yml'
+      - '.env'
       - '.github/workflows/rust.yaml'
   push:
     branches:
@@ -26,6 +29,9 @@ on:
       - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
+      - 'deploy/local/docker-compose/clickhouse/**'
+      - 'docker-compose.yml'
+      - '.env'
       - '.github/workflows/rust.yaml'
   workflow_dispatch:
 
@@ -86,6 +92,28 @@ jobs:
           tool: cargo-nextest
       - run: cargo nextest run --workspace --locked --no-fail-fast
       - run: cargo test --workspace --locked --doc
+
+  routes:
+    name: generated ClickHouse routes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: routes
+      - run: docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
+      - run: cargo run --locked -p xatu --no-default-features -- migrate clickhouse --dsn clickhouse://default@localhost:9000/default
+      - run: cargo run --locked -p xatu-clickhouse-rowgen
+      - run: |
+          git diff --exit-code -- crates/clickhouse/src/route/generated
+          untracked=$(git ls-files --others --exclude-standard -- crates/clickhouse/src/route/generated)
+          if [ -n "$untracked" ]; then
+            echo "::error::rowgen created files that are not committed: $untracked"
+            exit 1
+          fi
 
   deny:
     name: cargo-deny

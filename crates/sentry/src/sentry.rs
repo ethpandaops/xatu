@@ -63,6 +63,7 @@ const DEFAULT_TOPICS: &[&str] = &[
 
 struct Metrics {
     decorated: CounterVec,
+    stream_reconnects: CounterVec,
     execution_watcher_up: GaugeVec,
 }
 
@@ -109,6 +110,11 @@ impl Sentry {
                     "xatu_sentry_decorated_event_total",
                     "Total number of decorated events received",
                     &["type", "network_id"],
+                ),
+                stream_reconnects: xatu_common::metrics::counter_vec(
+                    "xatu_sentry_event_stream_reconnects_total",
+                    "Total number of beacon node event stream connections that ended or failed and were retried",
+                    &["topic", "reason"],
                 ),
                 execution_watcher_up: xatu_common::metrics::gauge_vec(
                     "xatu_sentry_execution_watcher_up",
@@ -335,11 +341,19 @@ impl Sentry {
             let mut backoff = sse::Backoff::new(Instant::now());
             let error = loop {
                 match self.stream_events(&url, &topic, &queue, &mut overflow).await {
-                    Attempt::Stopped | Attempt::Ended => break None,
-                    Attempt::Failed(error) => match backoff.next(Instant::now()) {
-                        Some(delay) => self.pause(delay).await,
-                        None => break Some(error),
-                    },
+                    Attempt::Stopped => break None,
+                    Attempt::Ended => {
+                        self.count_reconnect(&topic, "ended");
+                        tracing::debug!(module = "consensus/beacon", topic = %topic, "Event stream ended, resubscribing");
+                        break None;
+                    }
+                    Attempt::Failed(error) => {
+                        self.count_reconnect(&topic, "failed");
+                        match backoff.next(Instant::now()) {
+                            Some(delay) => self.pause(delay).await,
+                            None => break Some(error),
+                        }
+                    }
                 }
             };
             if let Some(error) = error {
@@ -353,6 +367,13 @@ impl Sentry {
         self.report_overflow(&topic, &mut overflow);
         drop(queue);
         let _ = handler.await;
+    }
+
+    fn count_reconnect(&self, topic: &str, reason: &str) {
+        self.metrics
+            .stream_reconnects
+            .with_label_values(&[topic, reason])
+            .inc();
     }
 
     async fn stream_events(

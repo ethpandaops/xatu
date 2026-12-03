@@ -549,14 +549,7 @@ impl BeaconNode {
             .map_err(|_| anyhow!("lock poisoned"))?
             .clone()
             .ok_or_else(|| anyhow!("missing beacon node status sync state"))?;
-        if syncing.sync_distance.as_u64() > 3 {
-            bail!("beacon node is not synced");
-        }
-        let current = self.clock()?.now().map_or(0, |s| s.as_u64());
-        let head = syncing.head_slot.as_u64();
-        if current.saturating_sub(head) > 32 {
-            bail!("beacon node is too far behind head, head slot is {head}, current slot is {current}");
-        }
+        sync_gate(&syncing, self.clock()?.now().map_or(0, |s| s.as_u64()))?;
         self.meta()?;
         if self.node_version().is_empty() {
             bail!("node version is not available");
@@ -1180,12 +1173,51 @@ fn network_name(id: u64) -> Option<&'static str> {
     }
 }
 
+fn sync_gate(syncing: &SyncingData, current_slot: u64) -> Result<()> {
+    if syncing.is_syncing && syncing.sync_distance.as_u64() > 3 {
+        bail!("beacon node is not synced");
+    }
+    let head = syncing.head_slot.as_u64();
+    if current_slot.saturating_sub(head) > 32 {
+        bail!("beacon node is too far behind head, head slot is {head}, current slot is {current_slot}");
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use bls::Signature;
     use types::{BeaconBlock, ForkName};
 
     use super::*;
+
+    fn syncing(is_syncing: bool, head_slot: u64, current_slot: u64) -> SyncingData {
+        SyncingData {
+            is_syncing,
+            is_optimistic: false,
+            el_offline: false,
+            head_slot: Slot::new(head_slot),
+            sync_distance: Slot::new(current_slot - head_slot),
+        }
+    }
+
+    #[test]
+    fn sync_gate_passes_empty_slots_and_blocks_syncing_or_stalled_nodes() {
+        let gate = |is_syncing, head, current| {
+            sync_gate(&syncing(is_syncing, head, current), current).map_err(|e| e.to_string())
+        };
+        assert_eq!(gate(false, 4_506_790, 4_506_795), Ok(()));
+        assert_eq!(gate(true, 4_506_790, 4_506_793), Ok(()));
+        assert_eq!(
+            gate(true, 4_506_790, 4_506_794),
+            Err("beacon node is not synced".to_string())
+        );
+        assert_eq!(gate(false, 100, 132), Ok(()));
+        assert_eq!(
+            gate(false, 100, 133),
+            Err("beacon node is too far behind head, head slot is 100, current slot is 133".to_string())
+        );
+    }
 
     #[test]
     fn block_root_matches_canonical_root_for_every_fork() {

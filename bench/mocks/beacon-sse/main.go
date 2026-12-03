@@ -1193,6 +1193,9 @@ type server struct {
 
 	failMu sync.RWMutex
 	fail   map[string]int
+
+	refused              map[string]*atomic.Uint64
+	lighthouseForkChoice bool
 }
 
 func (s *server) failure(path string) (int, bool) {
@@ -1227,6 +1230,17 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 	var topics []string
 	for _, t := range r.URL.Query()["topics"] {
 		topics = append(topics, strings.Split(t, ",")...)
+	}
+
+	for _, t := range topics {
+		if c, refused := s.refused[t]; refused {
+			c.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = fmt.Fprintf(w, `{"code":400,"message":"Invalid topics value: %s"}`, t)
+
+			return
+		}
 	}
 
 	flusher, ok := w.(http.Flusher)
@@ -1453,12 +1467,58 @@ func (s *server) control(w http.ResponseWriter, r *http.Request) {
 	s.failMu.RUnlock()
 	out["open"] = s.b.open.Load()
 	out["slot"] = s.c.currentSlot()
+	out["refused"] = load(s.refused)
 
 	body, _ := json.Marshal(out)
 	writeJSON(w, body)
 }
 
+// lighthouseForkChoiceJSON is Lighthouse's v1 fork choice: a null parent root on the oldest node, its own
+// extra_data with null unrealized checkpoints on some nodes and a null best child and descendant on the
+// head, and no top-level extra_data.
+func (s *server) lighthouseForkChoiceJSON() []byte {
+	c := s.c
+	head := c.currentSlot()
+	epoch := head / slotsPerEpoch
+	optional := func(root phase0.Root, present bool) string {
+		if !present {
+			return "null"
+		}
+
+		return strconv.Quote(rootHex(root))
+	}
+	buf := []byte(`{"justified_checkpoint":`)
+	buf = c.checkpointJSON(buf, epoch-1)
+	buf = append(buf, `,"finalized_checkpoint":`...)
+	buf = c.checkpointJSON(buf, epoch-2)
+	buf = append(buf, `,"fork_choice_nodes":[`...)
+
+	for slot := head - 64; slot <= head; slot++ {
+		if slot != head-64 {
+			buf = append(buf, ',')
+		}
+
+		unrealized := slot%3 != 0
+		unrealizedEpoch := "null"
+		if unrealized {
+			unrealizedEpoch = strconv.Quote(strconv.FormatUint(epoch-1, 10))
+		}
+
+		buf = fmt.Appendf(buf, `{"slot":"%d","block_root":"%s","parent_root":%s,"justified_epoch":"%d","finalized_epoch":"%d","weight":"%d","validity":"valid","execution_block_hash":"%s","extra_data":{"target_root":"%s","justified_root":"%s","finalized_root":"%s","unrealized_justified_root":%s,"unrealized_finalized_root":%s,"unrealized_justified_epoch":%s,"unrealized_finalized_epoch":%s,"execution_status":"valid","best_child":%s,"best_descendant":%s}}`,
+			slot, rootHex(c.slotRoot(slot)), optional(c.slotRoot(slot-1), slot != head-64), epoch-1, epoch-2, (head-slot+1)*32_000_000_000_000,
+			rootHex(hashRoot(18, slot)), rootHex(c.epochBoundaryRoot(slot/slotsPerEpoch)), rootHex(c.epochBoundaryRoot(epoch-1)), rootHex(c.epochBoundaryRoot(epoch-2)),
+			optional(c.epochBoundaryRoot(epoch-1), unrealized), optional(c.epochBoundaryRoot(epoch-2), unrealized), unrealizedEpoch, unrealizedEpoch,
+			optional(c.slotRoot(slot+1), slot != head), optional(c.slotRoot(head), slot != head))
+	}
+
+	return append(buf, `]}`...)
+}
+
 func (s *server) forkChoice() []byte {
+	if s.lighthouseForkChoice {
+		return s.lighthouseForkChoiceJSON()
+	}
+
 	c := s.c
 	head := c.currentSlot()
 	epoch := head / slotsPerEpoch
@@ -1622,6 +1682,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, proposal)
 	case p == "/eth/v1/debug/fork_choice":
 		writeJSON(w, s.forkChoice())
+	case p == "/eth/v2/debug/fork_choice" && s.lighthouseForkChoice:
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"code":400,"message":"BAD_REQUEST: unsupported endpoint","stacktraces":[]}`))
 	case strings.HasPrefix(p, "/eth/v2/beacon/blocks/"):
 		id := lastSegment(p)
 		var body []byte
@@ -1825,7 +1889,16 @@ func main() {
 	uniqueAttestations := flag.Bool("unique-attestations", false, "derive the beacon_block_root of every attestation and single_attestation from its sequence number, so no two decorated attestation events are identical")
 	seqBase := flag.Uint64("seq-base", 0, "first event sequence number, so a restarted mock does not repeat earlier events")
 	fork := flag.String("fork", "fulu", "fork of the served chain: "+strings.Join(forks, ", ")+"; any but fulu activates it and every earlier fork at genesis")
+	refuseTopics := flag.String("refuse-topics", "", "comma-separated event topics whose subscription is refused with 400, as Nimbus refuses attestation and blob_sidecar")
+	lighthouseForkChoice := flag.Bool("lighthouse-fork-choice", false, "serve /eth/v1/debug/fork_choice in Lighthouse's shape, with null roots, and refuse /eth/v2/debug/fork_choice with 400")
 	flag.Parse()
+
+	refused := map[string]*atomic.Uint64{}
+	for _, t := range strings.Split(*refuseTopics, ",") {
+		if t != "" {
+			refused[t] = &atomic.Uint64{}
+		}
+	}
 
 	if forkIndex(*fork) < 0 {
 		log.Fatalf("unknown fork %q", *fork)
@@ -1891,7 +1964,7 @@ func main() {
 	go g.runChain()
 
 	enrStr, peerID := nodeIdentity()
-	s := &server{c: c, b: b, enr: enrStr, peerID: peerID, spec: buildSpec(*slotSeconds, *fork), forkSchedule: forkSchedule(*fork), fail: map[string]int{}}
+	s := &server{c: c, b: b, enr: enrStr, peerID: peerID, spec: buildSpec(*slotSeconds, *fork), forkSchedule: forkSchedule(*fork), fail: map[string]int{}, refused: refused, lighthouseForkChoice: *lighthouseForkChoice}
 
 	log.Printf("mock beacon node on %s (slot %d, committee size %d)", *addr, cur, committeeSize)
 

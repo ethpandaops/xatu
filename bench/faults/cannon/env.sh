@@ -15,6 +15,7 @@ export FAULT_CANNON_METRICS_PORT=$((BASE_PORT + 4))
 export FAULT_SINK_PORT=$((BASE_PORT + 5))
 export FAULT_EL_MOCK_PORT=$((BASE_PORT + 6))
 export FAULT_EL_PROXY_PORT=$((BASE_PORT + 7))
+export FAULT_ARCHIVE_PORT=$((BASE_PORT + 8))
 MOCK_ADDR=127.0.0.1:$FAULT_MOCK_PORT
 PROXY_ADDR=127.0.0.1:$FAULT_PROXY_PORT
 CANNON_METRICS=127.0.0.1:$FAULT_CANNON_METRICS_PORT
@@ -121,8 +122,17 @@ up() {
   beacon_fault mode=ok
 }
 
+archive_up() {
+  [[ -x $BIN_DIR/eraarchive ]] || (cd "$REPO_ROOT/bench" && go build -o "$BIN_DIR/eraarchive" "./tools/eraarchive")
+  curl -sf -o /dev/null "http://127.0.0.1:$FAULT_ARCHIVE_PORT/" && return 0
+  rm -rf "$STATE_DIR/era"
+  start archive "$BIN_DIR/eraarchive" -beacon "http://$MOCK_ADDR" -network xatu-faults-cannon \
+    -to-slot $((HEAD_EPOCH * 32 - 1)) -dir "$STATE_DIR/era" -serve "127.0.0.1:$FAULT_ARCHIVE_PORT"
+  wait_http "http://127.0.0.1:$FAULT_ARCHIVE_PORT/" 600
+}
+
 down() {
-  for name in cannon sink el-proxy el-mock proxy beacon-mock coordinator; do stop "$name"; done
+  for name in cannon sink archive el-proxy el-mock proxy beacon-mock coordinator; do stop "$name"; done
 }
 
 EL_TYPES=(BLOCK TRANSACTION LOGS TRACES NATIVE_TRANSFERS ERC20_TRANSFERS ERC721_TRANSFERS CONTRACTS BALANCE_DIFFS

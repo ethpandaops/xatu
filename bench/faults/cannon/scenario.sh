@@ -18,6 +18,7 @@ if [[ ${FAULT_LAYER:-cl} == el ]]; then
 else
   CONFIG=$FAULT_DIR/cannon.yaml
   up
+  [[ ${FAULT_ARCHIVE:-false} == true ]] && archive_up
   if [[ ${FAULT_BACKFILL:-true} == true ]]; then
     set_locations "$FINALIZED_EPOCH" "$FINALIZED_EPOCH"
   else
@@ -136,6 +137,11 @@ case $SCENARIO in
     echo "${SCENARIO#cryo-}" >"$FAULT_CRYO_MODE_FILE"
     sleep "$FAULT_FOR"
     echo ok >"$FAULT_CRYO_MODE_FILE"
+    ;;
+  archive-down)
+    stop archive KILL
+    sleep "$FAULT_FOR"
+    archive_up
     ;;
   coord-down)
     stop coordinator KILL

@@ -10,6 +10,9 @@ ethereum:
   overrideNetworkName: xatu-faults-cannon
   beacon:
     address: http://127.0.0.1:${FAULT_PROXY_PORT:-19233}
+  blockArchive:
+    enabled: ${FAULT_ARCHIVE:-false}
+    url: http://127.0.0.1:${FAULT_ARCHIVE_PORT:-19238}
 derivers:
   consensus:
     attesterSlashing:

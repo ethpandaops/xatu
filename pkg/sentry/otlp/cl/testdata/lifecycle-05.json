@@ -45,11 +45,11 @@
             },
             "decode": {
               "status": "available",
-              "description": "fixture/decode: initial validation decoder and return. Block retries are predecoded. The envelope predecode adapter is uninstrumented."
+              "description": "fixture/decode: capture block decode and return on either side of the processor queue. Block retries are predecoded."
             },
             "validation": {
               "status": "available",
-              "description": "fixture/validate: initial gossip validation and block retries."
+              "description": "fixture/validate: initial gossip validation and block retries after the processor queue handoff."
             },
             "import": {
               "status": "not_exposed",
@@ -177,7 +177,9 @@
       "admission": {
         "outcome": "accepted",
         "at": {
-          "missing": "not_exposed"
+          "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+          "unix_ns": "1800000001015000000",
+          "mono_ns": "1015000000"
         }
       },
       "closed": {
@@ -285,13 +287,15 @@
       "outcome": "rejected",
       "submitted": {
         "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
-        "unix_ns": "1800000001310000000",
-        "mono_ns": "1310000000"
+        "unix_ns": "1800000001327000000",
+        "mono_ns": "1327000000"
       },
       "admission": {
         "outcome": "accepted",
         "at": {
-          "missing": "not_exposed"
+          "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+          "unix_ns": "1800000001328000000",
+          "mono_ns": "1328000000"
         }
       },
       "closed": {
@@ -349,17 +353,8 @@
         "execution": "not_applicable"
       },
       "outcome": "decode_error",
-      "submitted": {
-        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
-        "unix_ns": "1800000001410000000",
-        "mono_ns": "1410000000"
-      },
-      "admission": {
-        "outcome": "accepted",
-        "at": {
-          "missing": "not_exposed"
-        }
-      },
+      "submitted": {"missing": "not_reached"},
+      "admission": {"outcome": "not_reached"},
       "closed": {
         "at": {
           "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
@@ -396,16 +391,16 @@
     "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
     "event_seq": 9,
     "context_id": "cl-lifecycle-fixture",
-    "timestamp_unix_ns": "1800000001510000000",
+    "timestamp_unix_ns": "1800000001512000000",
     "mode": "production",
     "data": {
       "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "queue_full_attempt"},
       "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "queue_full_receipt"},
       "object_kind": "beacon_block",
-      "object": {"missing": "not_decoded"},
+      "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x000000000000000000000000000000000000000000000000000000000000000f", "proposer_index": 4},
       "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0x0000000000000000000000000000000000000008"},
-      "decode_started": {"missing": "not_reached"},
-      "decode_finished": {"missing": "not_reached"},
+      "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001501000000", "mono_ns": "1501000000"},
+      "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001506000000", "mono_ns": "1506000000"},
       "validation_started": {"missing": "not_reached"},
       "validation_finished": {"missing": "not_reached"},
       "reason": "none",
@@ -423,15 +418,17 @@
       "admission": {
         "outcome": "rejected",
         "at": {
-          "missing": "not_exposed"
+          "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+          "unix_ns": "1800000001511000000",
+          "mono_ns": "1511000000"
         },
         "reason": "queue_full"
       },
       "closed": {
         "at": {
           "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
-          "unix_ns": "1800000001510000000",
-          "mono_ns": "1510000000"
+          "unix_ns": "1800000001512000000",
+          "mono_ns": "1512000000"
         },
         "cause": "resolved"
       }

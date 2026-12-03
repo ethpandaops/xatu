@@ -44,8 +44,8 @@ jobs:
           persist-credentials: false
       - run: cargo fmt --all --check
 
-  clippy:
-    name: clippy
+  lint:
+    name: clippy, rustdoc and component features
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -55,8 +55,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-          save-if: ${{ github.ref == 'refs/heads/master' }}
+          shared-key: lint
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-hack
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo hack check -p xatu --each-feature --locked
+      - run: cargo doc --workspace --no-deps --locked
 
   test:
     name: test
@@ -69,43 +74,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-          save-if: ${{ github.ref == 'refs/heads/master' }}
+          shared-key: test
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest
       - run: cargo nextest run --workspace --locked --no-fail-fast
       - run: cargo test --workspace --locked --doc
-
-  docs:
-    name: rustdoc
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust
-          save-if: ${{ github.ref == 'refs/heads/master' }}
-      - run: cargo doc --workspace --no-deps --locked
-
-  features:
-    name: component features
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust
-          save-if: ${{ github.ref == 'refs/heads/master' }}
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-hack
-      - run: cargo hack check -p xatu --each-feature --locked
 
   deny:
     name: cargo-deny

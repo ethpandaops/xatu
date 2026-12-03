@@ -65,7 +65,6 @@ jobs:
         with:
           workspaces: rust
           shared-key: release-${{ matrix.arch }}
-          save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Build
         working-directory: rust
         env:

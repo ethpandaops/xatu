@@ -94,6 +94,7 @@ impl Config {
 
 struct Metrics {
     node_records: CounterVec,
+    invalid_node_records: CounterVec,
     execution_statuses: CounterVec,
     consensus_statuses: CounterVec,
 }
@@ -102,6 +103,11 @@ static METRICS: LazyLock<Metrics> = LazyLock::new(|| Metrics {
     node_records: xatu_common::metrics::counter_vec(
         "xatu_server_coordinator_node_records_received_total",
         "Total number of node records received",
+        &["sentry_id"],
+    ),
+    invalid_node_records: xatu_common::metrics::counter_vec(
+        "xatu_server_coordinator_node_records_invalid_total",
+        "Total number of node records skipped because they failed to parse",
         &["sentry_id"],
     ),
     execution_statuses: xatu_common::metrics::counter_vec(
@@ -478,8 +484,14 @@ impl Coordinator for CoordinatorService {
             self.check_auth(&request)?;
             for record in &request.get_ref().node_records {
                 METRICS.node_records.with_label_values(&["unknown"]).inc();
-                let parsed = crate::enr::parse(record)
-                    .map_err(|e| Status::invalid_argument(format!("failed to parse node record: {e}")))?;
+                let parsed = match crate::enr::parse(record) {
+                    Ok(parsed) => parsed,
+                    Err(e) => {
+                        METRICS.invalid_node_records.with_label_values(&["unknown"]).inc();
+                        tracing::warn!(record = %record, error = %format!("{e:#}"), "Skipping invalid node record");
+                        continue;
+                    }
+                };
                 let mut row = NodeRecord::from_enr(parsed);
                 self.enrich(&mut row);
                 if let Err(e) = self.node_records.write(vec![Arc::new(row)]).await {

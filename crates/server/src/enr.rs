@@ -4,7 +4,7 @@ use alloy_rlp::{Decodable, Header};
 use anyhow::{Result, anyhow};
 use enr::{Enr, k256::ecdsa::SigningKey};
 
-/// The fields go-ethereum's `enode` and ethcore's ENR parser expose for a node record.
+/// The fields of a node record, as stored by the coordinator.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParsedEnr {
     pub enr: String,
@@ -69,7 +69,7 @@ fn locality_score(ip: IpAddr) -> u8 {
     }
 }
 
-fn go_ip_string(ip: IpAddr) -> String {
+fn ip_string(ip: IpAddr) -> String {
     ip.to_canonical().to_string()
 }
 
@@ -83,8 +83,58 @@ fn peer_id(compressed: &[u8]) -> String {
     bs58::encode(mh).into_string()
 }
 
-/// Parses and verifies an `enr:` record with go-ethereum's endpoint selection rules.
+struct Ports {
+    udp: Option<u16>,
+    tcp: Option<u16>,
+    udp6: Option<u16>,
+    tcp6: Option<u16>,
+    quic: Option<u16>,
+    quic6: Option<u16>,
+}
+
+fn with_endpoints(
+    mut parsed: ParsedEnr,
+    ip4: Option<Ipv4Addr>,
+    ip6: Option<Ipv6Addr>,
+    ports: &Ports,
+) -> ParsedEnr {
+    let valid = |ip: IpAddr| !ip.is_multicast();
+    let v4 = ip4.map(IpAddr::V4).filter(|ip| valid(*ip));
+    let v6 = ip6.map(IpAddr::V6).filter(|ip| valid(*ip));
+    let (chosen, udp_chosen, tcp_chosen) = match (v4, v6) {
+        (Some(a), Some(b)) if locality_score(a) >= locality_score(b) => (Some(a), ports.udp, ports.tcp),
+        (Some(a), None) => (Some(a), ports.udp, ports.tcp),
+        (_, Some(b)) => {
+            if let IpAddr::V6(v6addr) = b
+                && v6addr.to_ipv4_mapped().is_some()
+            {
+                (Some(b), ports.udp, ports.tcp)
+            } else {
+                (Some(b), ports.udp6.or(ports.udp), ports.tcp6.or(ports.tcp))
+            }
+        }
+        (None, None) => (None, ports.udp, ports.tcp),
+    };
+    parsed.ip4 = chosen.filter(|ip| !ip.is_unspecified()).map(ip_string);
+    parsed.ip6 = ip6
+        .map(IpAddr::V6)
+        .filter(|ip| !ip.to_canonical().is_unspecified())
+        .map(ip_string);
+    parsed.tcp4 = nonzero(tcp_chosen);
+    parsed.tcp6 = nonzero(ports.tcp6);
+    parsed.udp4 = nonzero(udp_chosen);
+    parsed.udp6 = nonzero(ports.udp6);
+    parsed.quic4 = nonzero(ports.quic);
+    parsed.quic6 = nonzero(ports.quic6);
+    parsed
+}
+
+/// Parses a node record: a signed `enr:` record, or an `enode://<pubkey>@<host>:<tcp>[?discport=<udp>]`
+/// URL, which carries no signature, sequence number or identity scheme.
 pub fn parse(record: &str) -> Result<ParsedEnr> {
+    if let Some(url) = record.strip_prefix("enode://") {
+        return parse_enode(record, url).map_err(|e| anyhow!("failed to parse enr: {e}"));
+    }
     if !record.starts_with("enr:") {
         return Err(anyhow!(
             "failed to parse enr: missing 'enr:' prefix for base64-encoded record"
@@ -94,27 +144,16 @@ pub fn parse(record: &str) -> Result<ParsedEnr> {
     let ip4 = raw_bytes(&enr, "ip").and_then(|b| <[u8; 4]>::try_from(b.as_slice()).ok().map(Ipv4Addr::from));
     let ip6 =
         raw_bytes(&enr, "ip6").and_then(|b| <[u8; 16]>::try_from(b.as_slice()).ok().map(Ipv6Addr::from));
-    let valid = |ip: IpAddr| !ip.is_multicast();
-    let v4 = ip4.map(IpAddr::V4).filter(|ip| valid(*ip));
-    let v6 = ip6.map(IpAddr::V6).filter(|ip| valid(*ip));
-    let udp = port(&enr, "udp");
-    let tcp = port(&enr, "tcp");
-    let (chosen, udp_chosen, tcp_chosen) = match (v4, v6) {
-        (Some(a), Some(b)) if locality_score(a) >= locality_score(b) => (Some(a), udp, tcp),
-        (Some(a), None) => (Some(a), udp, tcp),
-        (_, Some(b)) => {
-            if let IpAddr::V6(v6addr) = b
-                && v6addr.to_ipv4_mapped().is_some()
-            {
-                (Some(b), udp, tcp)
-            } else {
-                (Some(b), port(&enr, "udp6").or(udp), port(&enr, "tcp6").or(tcp))
-            }
-        }
-        (None, None) => (None, udp, tcp),
+    let ports = Ports {
+        udp: port(&enr, "udp"),
+        tcp: port(&enr, "tcp"),
+        udp6: port(&enr, "udp6"),
+        tcp6: port(&enr, "tcp6"),
+        quic: port(&enr, "quic"),
+        quic6: port(&enr, "quic6"),
     };
     let secp256k1 = raw_bytes(&enr, "secp256k1");
-    Ok(ParsedEnr {
+    let parsed = ParsedEnr {
         enr: record.to_string(),
         signature: enr.signature().to_vec(),
         seq: enr.seq(),
@@ -122,23 +161,76 @@ pub fn parse(record: &str) -> Result<ParsedEnr> {
         node_id: hex::encode(enr.node_id().raw()),
         peer_id: secp256k1.as_deref().map(peer_id),
         secp256k1,
-        ip4: chosen.filter(|ip| !ip.is_unspecified()).map(go_ip_string),
-        ip6: ip6
-            .map(IpAddr::V6)
-            .filter(|ip| !ip.to_canonical().is_unspecified())
-            .map(go_ip_string),
-        tcp4: nonzero(tcp_chosen),
-        tcp6: nonzero(port(&enr, "tcp6")),
-        udp4: nonzero(udp_chosen),
-        udp6: nonzero(port(&enr, "udp6")),
-        quic4: nonzero(port(&enr, "quic")),
-        quic6: nonzero(port(&enr, "quic6")),
         eth2: raw_bytes(&enr, "eth2"),
         attnets: raw_bytes(&enr, "attnets"),
         syncnets: raw_bytes(&enr, "syncnets"),
         cgc: raw_bytes(&enr, "cgc"),
         nfd: raw_bytes(&enr, "nfd"),
-    })
+        ..ParsedEnr::default()
+    };
+    Ok(with_endpoints(parsed, ip4, ip6, &ports))
+}
+
+fn parse_enode(record: &str, url: &str) -> Result<ParsedEnr> {
+    let (pubkey, address) = match url.split_once('@') {
+        Some((pubkey, address)) => (pubkey, Some(address)),
+        None => (url, None),
+    };
+    let key = hex::decode(pubkey).map_err(|e| anyhow!("invalid public key ({e})"))?;
+    if key.len() != 64 {
+        return Err(anyhow!("invalid public key (wrong length, want 128 hex chars)"));
+    }
+    let mut sec1 = Vec::with_capacity(65);
+    sec1.push(0x04);
+    sec1.extend_from_slice(&key);
+    let key = enr::k256::ecdsa::VerifyingKey::from_sec1_bytes(&sec1)
+        .map_err(|_| anyhow!("invalid public key (invalid secp256k1 public key)"))?;
+    let compressed = key.to_sec1_point(true).as_bytes().to_vec();
+    let mut parsed = ParsedEnr {
+        enr: record.to_string(),
+        id: Some(String::new()),
+        node_id: hex::encode(enr::NodeId::from(key).raw()),
+        peer_id: Some(peer_id(&compressed)),
+        secp256k1: Some(compressed),
+        ..ParsedEnr::default()
+    };
+    let Some(address) = address else {
+        return Ok(parsed);
+    };
+    let (host_port, query) = address.split_once('?').unwrap_or((address, ""));
+    let (host, tcp) = match host_port.rsplit_once(':') {
+        Some((host, port)) => (host.trim_start_matches('[').trim_end_matches(']'), port),
+        None => (host_port, ""),
+    };
+    let tcp: u16 = tcp.parse().map_err(|_| anyhow!("invalid port"))?;
+    let mut udp = tcp;
+    for pair in query.split('&') {
+        if let Some(discport) = pair.strip_prefix("discport=")
+            && !discport.is_empty()
+        {
+            udp = discport
+                .parse()
+                .map_err(|_| anyhow!("invalid discport in query"))?;
+        }
+    }
+    let (ip4, ip6) = match host.parse::<IpAddr>() {
+        Ok(IpAddr::V4(v4)) => (Some(v4), None),
+        Ok(IpAddr::V6(v6)) => match v6.to_ipv4_mapped() {
+            Some(v4) => (Some(v4), None),
+            None => (None, Some(v6)),
+        },
+        Err(_) => (None, None),
+    };
+    let ports = Ports {
+        udp: Some(udp),
+        tcp: Some(tcp),
+        udp6: None,
+        tcp6: None,
+        quic: None,
+        quic6: None,
+    };
+    parsed = with_endpoints(parsed, ip4, ip6, &ports);
+    Ok(parsed)
 }
 
 #[cfg(test)]
@@ -154,6 +246,44 @@ mod tests {
         assert_eq!(r.tcp4, None);
         assert!(r.peer_id.unwrap().starts_with("16Uiu2"));
         assert_eq!(r.node_id.len(), 64);
+    }
+
+    #[test]
+    fn parses_enode_urls() {
+        let key = "6c5d1b2f4f1b0f1d6a9c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6";
+        let secret = SigningKey::from_slice(&hex::decode(key).unwrap()).unwrap();
+        let point = secret.verifying_key().to_sec1_point(false);
+        let pubkey = hex::encode(&point.as_bytes()[1..]);
+        let record: Enr<SigningKey> = Enr::builder()
+            .ip4(Ipv4Addr::new(10, 3, 58, 6))
+            .tcp4(30303)
+            .udp4(30301)
+            .build(&secret)
+            .unwrap();
+        let signed = parse(&record.to_base64()).unwrap();
+
+        let r = parse(&format!("enode://{pubkey}@10.3.58.6:30303?discport=30301")).unwrap();
+        assert_eq!(r.node_id, signed.node_id);
+        assert_eq!(r.secp256k1, signed.secp256k1);
+        assert_eq!(r.peer_id, signed.peer_id);
+        assert_eq!(
+            (r.ip4.as_deref(), r.tcp4, r.udp4),
+            (Some("10.3.58.6"), Some(30303), Some(30301))
+        );
+        assert_eq!((r.seq, r.signature.len(), r.id.as_deref()), (0, 0, Some("")));
+
+        let r = parse(&format!("enode://{pubkey}@[2001:db8::1]:30303")).unwrap();
+        assert_eq!(
+            (r.ip4.as_deref(), r.ip6.as_deref()),
+            (Some("2001:db8::1"), Some("2001:db8::1"))
+        );
+        assert_eq!((r.tcp4, r.udp4), (Some(30303), Some(30303)));
+
+        let r = parse(&format!("enode://{pubkey}")).unwrap();
+        assert_eq!((r.ip4, r.tcp4), (None, None));
+
+        assert!(parse(&format!("enode://{pubkey}@10.3.58.6")).is_err());
+        assert!(parse("enode://abcd@10.3.58.6:30303").is_err());
     }
 
     #[test]

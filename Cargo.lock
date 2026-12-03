@@ -10278,6 +10278,7 @@ dependencies = [
  "snap",
  "state_processing",
  "tokio",
+ "tokio-util",
  "tonic",
  "tracing",
  "tree_hash",

@@ -9,7 +9,6 @@ import (
 	eth2client "github.com/ethpandaops/go-eth2-client"
 	"github.com/ethpandaops/go-eth2-client/api"
 	"github.com/ethpandaops/go-eth2-client/spec"
-	"github.com/ethpandaops/go-eth2-client/spec/gloas"
 	"github.com/ethpandaops/go-eth2-client/spec/phase0"
 	"github.com/go-co-op/gocron/v2"
 
@@ -92,11 +91,11 @@ func (s *Sentry) fetchValidatorBlock(ctx context.Context, slot phase0.Slot) (*v3
 
 	var (
 		proposedBlock *api.VersionedProposal
-		envelope      *gloas.ExecutionPayloadEnvelope
+		epbsProposal  *api.VersionedEPBSProposal
 	)
 
 	if postGloas {
-		proposedBlock, envelope, err = s.produceBlockV4(ctx, slot, &infinityRandaoReveal)
+		epbsProposal, err = s.produceBlockV4(ctx, slot)
 	} else {
 		proposedBlock, err = s.produceBlockV3(ctx, slot)
 	}
@@ -114,7 +113,7 @@ func (s *Sentry) fetchValidatorBlock(ctx context.Context, slot phase0.Slot) (*v3
 
 	snapshot.RequestDuration = time.Since(snapshot.RequestAt)
 
-	return v3.NewValidatorBlock(s.log, proposedBlock, envelope, snapshot, s.beacon, meta), nil
+	return v3.NewValidatorBlock(s.log, proposedBlock, epbsProposal, snapshot, s.beacon, meta), nil
 }
 
 func (s *Sentry) produceBlockV3(ctx context.Context, slot phase0.Slot) (*api.VersionedProposal, error) {

@@ -9,6 +9,7 @@ import (
 	apiv1deneb "github.com/ethpandaops/go-eth2-client/api/v1/deneb"
 	apiv1electra "github.com/ethpandaops/go-eth2-client/api/v1/electra"
 	apiv1fulu "github.com/ethpandaops/go-eth2-client/api/v1/fulu"
+	apiv1gloas "github.com/ethpandaops/go-eth2-client/api/v1/gloas"
 	"github.com/ethpandaops/go-eth2-client/spec"
 	"github.com/ethpandaops/go-eth2-client/spec/altair"
 	"github.com/ethpandaops/go-eth2-client/spec/bellatrix"
@@ -105,15 +106,6 @@ func TestNewEventBlockV2FromVersionedProposal(t *testing.T) {
 			expectedError:   false,
 			expectedVersion: v2.BlockVersion_FULU,
 		},
-		{
-			name: "gloas proposal",
-			proposal: &api.VersionedProposal{
-				Version: spec.DataVersionGloas,
-				Gloas:   mockGloasBlock(),
-			},
-			expectedError:   false,
-			expectedVersion: v2.BlockVersion_GLOAS,
-		},
 	}
 
 	for _, tt := range tests {
@@ -126,6 +118,69 @@ func TestNewEventBlockV2FromVersionedProposal(t *testing.T) {
 
 			if result != nil && result.Version != tt.expectedVersion {
 				t.Errorf("expected version %v, got %v", tt.expectedVersion, result.Version)
+			}
+		})
+	}
+}
+
+func TestNewEventBlockV2FromEPBSProposal(t *testing.T) {
+	block := mockGloasBlock()
+
+	tests := []struct {
+		name     string
+		proposal *api.VersionedEPBSProposal
+		wantErr  bool
+	}{
+		{
+			name:     "block only",
+			proposal: &api.VersionedEPBSProposal{Version: spec.DataVersionGloas, Gloas: block},
+		},
+		{
+			name: "block contents",
+			proposal: &api.VersionedEPBSProposal{
+				Version:                  spec.DataVersionGloas,
+				ExecutionPayloadIncluded: true,
+				GloasContents:            &apiv1gloas.BlockContents{Block: block},
+			},
+		},
+		{
+			// The included flag selects the arm: a block in the other arm is not used.
+			name: "included without contents",
+			proposal: &api.VersionedEPBSProposal{
+				Version:                  spec.DataVersionGloas,
+				ExecutionPayloadIncluded: true,
+				Gloas:                    block,
+			},
+			wantErr: true,
+		},
+		{
+			name:     "pre-gloas version",
+			proposal: &api.VersionedEPBSProposal{Version: spec.DataVersionFulu, Gloas: block},
+			wantErr:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := NewEventBlockV2FromEPBSProposal(tt.proposal)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected an error")
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if result.GetVersion() != v2.BlockVersion_GLOAS {
+				t.Errorf("expected version %v, got %v", v2.BlockVersion_GLOAS, result.GetVersion())
+			}
+
+			if got := result.GetGloasBlock().GetSlot().GetValue(); got != uint64(block.Slot) {
+				t.Errorf("expected slot %d, got %d", block.Slot, got)
 			}
 		})
 	}

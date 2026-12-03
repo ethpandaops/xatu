@@ -12,6 +12,7 @@ use anyhow::{Result, anyhow};
 use eth2::types::{BlockId, EventKind};
 use futures::{FutureExt, Stream, StreamExt};
 use prometheus::{CounterVec, GaugeVec};
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 use types::{
@@ -322,12 +323,18 @@ impl Sentry {
     async fn run_subscription(self: Arc<Self>, topic: String, typed: bool, counter: Arc<AtomicU64>) {
         let url = self.beacon.url(&format!("/eth/v1/events?topics={topic}"));
         tracing::info!(module = "consensus/beacon", topic = %topic, "Subscribing to event");
+        let (queue, received) = mpsc::channel(EVENT_QUEUE);
+        let handler = tokio::spawn(
+            self.clone()
+                .handle_received(received, topic.clone(), typed, counter)
+                .in_current_span(),
+        );
+        let mut overflow = Overflow::new();
         while !self.stopping.is_cancelled() {
             let mut backoff = sse::Backoff::new(Instant::now());
             let error = loop {
-                match self.stream_events(&url, &topic, typed, &counter).await {
-                    Attempt::Stopped => return,
-                    Attempt::Ended => break None,
+                match self.stream_events(&url, &topic, &queue, &mut overflow).await {
+                    Attempt::Stopped | Attempt::Ended => break None,
                     Attempt::Failed(error) => match backoff.next(Instant::now()) {
                         Some(delay) => self.pause(delay).await,
                         None => break Some(error),
@@ -337,16 +344,22 @@ impl Sentry {
             if let Some(error) = error {
                 tracing::error!(module = "consensus/beacon", error = %error, topic = %topic, "Failed to subscribe to event stream");
             }
+            if self.stopping.is_cancelled() {
+                break;
+            }
             self.pause(Duration::from_secs(1)).await;
         }
+        self.report_overflow(&topic, &mut overflow);
+        drop(queue);
+        let _ = handler.await;
     }
 
     async fn stream_events(
         self: &Arc<Self>,
         url: &str,
         topic: &str,
-        typed: bool,
-        counter: &AtomicU64,
+        queue: &Queue,
+        overflow: &mut Overflow,
     ) -> Attempt {
         if self.stopping.is_cancelled() {
             return Attempt::Stopped;
@@ -371,7 +384,7 @@ impl Sentry {
             match self.next_until_stopping(&mut stream).await {
                 Some(Ok(chunk)) => {
                     decoder.push(&chunk);
-                    self.on_messages(&mut decoder, topic, typed, counter).await;
+                    self.enqueue(&mut decoder, topic, queue, overflow);
                 }
                 Some(Err(e)) => return Attempt::Failed(e.to_string()),
                 None if self.stopping.is_cancelled() => {
@@ -379,7 +392,7 @@ impl Sentry {
                         && let Some(Some(Ok(chunk))) = stream.next().now_or_never()
                     {
                         decoder.push(&chunk);
-                        self.on_messages(&mut decoder, topic, typed, counter).await;
+                        self.enqueue(&mut decoder, topic, queue, overflow);
                     }
                     return Attempt::Stopped;
                 }
@@ -388,20 +401,46 @@ impl Sentry {
         }
     }
 
-    async fn on_messages(
-        self: &Arc<Self>,
-        decoder: &mut sse::Decoder,
-        topic: &str,
+    fn enqueue(&self, decoder: &mut sse::Decoder, topic: &str, queue: &Queue, overflow: &mut Overflow) {
+        while let Some(m) = decoder.next_message() {
+            if queue.try_send((m, self.stamp())).is_err() {
+                overflow.dropped += 1;
+            }
+        }
+        if overflow.dropped > 0 && overflow.reported.elapsed() >= OVERFLOW_REPORT_INTERVAL {
+            self.report_overflow(topic, overflow);
+        }
+    }
+
+    fn report_overflow(&self, topic: &str, overflow: &mut Overflow) {
+        if overflow.dropped == 0 {
+            return;
+        }
+        for sink in &self.sinks {
+            sink.record_dropped(overflow.dropped);
+        }
+        tracing::warn!(
+            module = "consensus/beacon",
+            topic,
+            events = overflow.dropped,
+            "Dropped received events because processing fell behind the event stream"
+        );
+        *overflow = Overflow::new();
+    }
+
+    async fn handle_received(
+        self: Arc<Self>,
+        mut received: mpsc::Receiver<(sse::Message, Stamp)>,
+        topic: String,
         typed: bool,
-        counter: &AtomicU64,
+        counter: Arc<AtomicU64>,
     ) {
         let mut dropped = 0;
-        while let Some(m) = decoder.next_message() {
+        while let Some((m, stamp)) = received.recv().await {
             if self.drain_expired() {
                 dropped += 1;
                 continue;
             }
-            let stamp = self.stamp();
             let handled = if typed {
                 match EventKind::<Spec>::from_sse_bytes(&m.event, &m.data) {
                     Ok(ev) => {
@@ -418,7 +457,7 @@ impl Sentry {
                 self.on_raw(&m.event, &m.data, stamp).await
             };
             if let Err(e) = handled {
-                subscriber_error(&e, topic);
+                subscriber_error(&e, &topic);
             }
         }
         if dropped > 0 {
@@ -882,7 +921,7 @@ impl Sentry {
 
     pub(crate) fn spawn_duty_watcher(
         self: &Arc<Self>,
-        mut rx: tokio::sync::mpsc::UnboundedReceiver<DutyUpdate>,
+        mut rx: mpsc::UnboundedReceiver<DutyUpdate>,
         is_ready: Arc<std::sync::atomic::AtomicBool>,
     ) {
         let me = self.clone();
@@ -1087,6 +1126,26 @@ impl Sentry {
 const BLOCK_FETCH_ATTEMPTS: u32 = 3;
 
 const SUBSCRIPTION_DRAIN: Duration = Duration::from_secs(1);
+
+const EVENT_QUEUE: usize = 65_536;
+
+const OVERFLOW_REPORT_INTERVAL: Duration = Duration::from_secs(10);
+
+type Queue = mpsc::Sender<(sse::Message, Stamp)>;
+
+struct Overflow {
+    dropped: u64,
+    reported: Instant,
+}
+
+impl Overflow {
+    fn new() -> Self {
+        Self {
+            dropped: 0,
+            reported: Instant::now(),
+        }
+    }
+}
 
 enum Attempt {
     Stopped,

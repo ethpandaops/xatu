@@ -176,7 +176,14 @@ func objectProcessed05(o *otlp.Object, r *otlp.Record) *cl.ObjectProcessed {
 
 	closed, validationStarted, validationFinished := p.GetClosed().GetAt(), p.GetValidationStarted().GetTime(), p.GetValidationFinished().GetTime()
 	ordered(o, closed, p.GetSubmitted().GetTime(), p.GetAdmission().GetAt().GetTime(), validationStarted, validationFinished)
-	ordered(o, closed, p.GetDecodeStarted().GetTime(), p.GetDecodeFinished().GetTime(), validationStarted, validationFinished)
+
+	decodeStarted, decodeFinished := p.GetDecodeStarted().GetTime(), p.GetDecodeFinished().GetTime()
+	if p.GetOutcome() == decodeErr {
+		// Any validation on a failed decode began on serialized data.
+		ordered(o, closed, validationStarted, decodeStarted, decodeFinished, validationFinished)
+	} else {
+		ordered(o, closed, decodeStarted, decodeFinished, validationFinished)
+	}
 
 	return p
 }
@@ -218,13 +225,7 @@ func checkProcessed05(o *otlp.Object, p *cl.ObjectProcessed) {
 
 		requireReason(o, p.GetReason(), reasonNone)
 	case outcome == decodeErr:
-		if p.GetObject().GetMissing() != notDecoded {
-			fail("object", "a decode failure has no decoded object")
-		}
-
-		if p.GetValidationStarted().GetMissing() != notReached || p.GetValidationFinished().GetMissing() != notReached {
-			fail("validation_started", "a decode failure has no validation")
-		}
+		checkDecodeFailure05(o, p)
 	case slices.Contains(unresolvedOutcomes, outcome):
 		if p.GetValidationFinished().GetTime() != nil {
 			fail("validation_finished", "an unresolved decision has no finish time")
@@ -246,6 +247,27 @@ func checkProcessed05(o *otlp.Object, p *cl.ObjectProcessed) {
 	executed := outcome == accepted || p.GetValidationStarted().GetTime() != nil || p.GetValidationFinished().GetTime() != nil
 	if executed && !slices.Contains([]string{accepted, unknown, notApplicable}, admitted) {
 		fail("admission", "executed work was admitted")
+	}
+}
+
+func checkDecodeFailure05(o *otlp.Object, p *cl.ObjectProcessed) {
+	check := o.Decoder()
+	if p.GetObject().GetMissing() != notDecoded {
+		check.Fail(o.Path("object"), "a decode failure has no decoded object")
+	}
+
+	started, finished := p.GetValidationStarted(), p.GetValidationFinished()
+	switch started.GetMissing() {
+	case notReached:
+		if finished.GetMissing() != notReached {
+			check.Fail(o.Path("validation_finished"), "validation finished without starting")
+		}
+	case notApplicable:
+		check.Fail(o.Path("validation_started"), "use not_reached if validation did not start")
+	default:
+		if finished.GetTime() == nil && finished.GetMissing() != notExposed {
+			check.Fail(o.Path("validation_finished"), "a decode failure must preserve the started validation operation")
+		}
 	}
 }
 

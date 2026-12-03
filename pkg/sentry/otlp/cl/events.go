@@ -28,6 +28,10 @@ const (
 	accepted      = "accepted"
 	notObserved   = "not_observed"
 	errorOutcome  = "error"
+
+	stageImport           = "import"
+	stageDataAvailability = "data_availability"
+	invalidObject         = "invalid_object"
 )
 
 var (
@@ -311,10 +315,10 @@ func objectStage(o *otlp.Object, r *otlp.Record) *cl.ObjectStage {
 		Envelope:   r.Envelope,
 		StageId:    localID(o, r, "stage_id"),
 		ObjectKind: o.Enum("object_kind", true, objectKinds...),
-		Stage:      o.Enum("stage", true, "import", "data_availability", "execution"),
+		Stage:      o.Enum("stage", true, stageImport, stageDataAvailability, "execution"),
 		Observed:   timeOf(o, r, "observed"),
 		Outcome:    o.Enum("outcome", true, "success", "valid", "invalid", "syncing", accepted, errorOutcome, cancelled),
-		Reason:     o.Enum("reason", true, reasonNone, "invalid_object", "invalid_block_hash", "storage_error", "rpc_error", "timeout", cancelled, "other"),
+		Reason:     o.Enum("reason", true, reasonNone, invalidObject, "invalid_block_hash", "storage_error", "rpc_error", "timeout", cancelled, "other"),
 	}
 	p.Object = object(o, p.GetObjectKind())
 	p.Message = message(o)
@@ -327,7 +331,7 @@ func objectStage(o *otlp.Object, r *otlp.Record) *cl.ObjectStage {
 		check.Fail(o.Path("object"), "a stage result needs a decoded object")
 	}
 
-	if p.GetObjectKind() == beaconBlock && p.GetStage() != "" && p.GetStage() != "import" {
+	if p.GetObjectKind() == beaconBlock && p.GetStage() != "" && p.GetStage() != stageImport {
 		check.Fail(o.Path("stage"), "blocks only have an import stage")
 	}
 
@@ -344,9 +348,14 @@ func objectStage(o *otlp.Object, r *otlp.Record) *cl.ObjectStage {
 	case "success", "valid", "syncing", accepted:
 		requireReason(o, p.GetReason(), reasonNone)
 	case "invalid":
-		requireReason(o, p.GetReason(), "invalid_object", "invalid_block_hash")
+		requireReason(o, p.GetReason(), invalidObject, "invalid_block_hash")
 	case errorOutcome:
-		requireReason(o, p.GetReason(), "storage_error", "rpc_error", "timeout", "other")
+		reasons := []string{"storage_error", "rpc_error", "timeout", "other"}
+		if r.Envelope.GetSchemaVersion() == SchemaVersion05 && (p.GetStage() == stageImport || p.GetStage() == stageDataAvailability) {
+			reasons = append(reasons, invalidObject)
+		}
+
+		requireReason(o, p.GetReason(), reasons...)
 	case cancelled:
 		requireReason(o, p.GetReason(), cancelled)
 	}

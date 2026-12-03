@@ -7,35 +7,35 @@ use xatu_proto::xatu::libp2p::{
 };
 
 use crate::{
-    event::{CustodyProbe, GoMap, GoValue, Payload, RpcMeta, TraceEvent},
+    event::{CustodyProbe, Payload, RpcMeta, TraceEvent, TypedMap, TypedValue},
     processor::invalid,
     util::{boolv, f32v, i64v, sv, timestamp, u32v, u64v},
 };
 
-fn map<'a>(event: &'a TraceEvent, what: &str) -> Result<&'a GoMap> {
+fn map<'a>(event: &'a TraceEvent, what: &str) -> Result<&'a TypedMap> {
     match &event.payload {
         Payload::Map(m) => Ok(m),
         _ => Err(invalid(what)),
     }
 }
 
-fn string<'a>(m: &'a GoMap, key: &str) -> Option<&'a str> {
+fn string<'a>(m: &'a TypedMap, key: &str) -> Option<&'a str> {
     match m.get(key) {
-        Some(GoValue::String(s)) => Some(s),
+        Some(TypedValue::String(s)) => Some(s),
         _ => None,
     }
 }
 
-fn peer_id<'a>(m: &'a GoMap, key: &str) -> Option<&'a str> {
+fn peer_id<'a>(m: &'a TypedMap, key: &str) -> Option<&'a str> {
     match m.get(key) {
-        Some(GoValue::PeerId(s)) => Some(s),
+        Some(TypedValue::PeerId(s)) => Some(s),
         _ => None,
     }
 }
 
-fn uint64(m: &GoMap, key: &str) -> Option<u64> {
+fn uint64(m: &TypedMap, key: &str) -> Option<u64> {
     match m.get(key) {
-        Some(GoValue::Uint64(v)) => Some(*v),
+        Some(TypedValue::Uint64(v)) => Some(*v),
         _ => None,
     }
 }
@@ -98,7 +98,7 @@ struct MessageFields<'a> {
     seq: u64,
 }
 
-fn message_fields<'a>(m: &'a GoMap, what: &str, with_reason: bool) -> Result<MessageFields<'a>> {
+fn message_fields<'a>(m: &'a TypedMap, what: &str, with_reason: bool) -> Result<MessageFields<'a>> {
     let msg_id = required(string(m, "MsgID"), &format!("msgID is required for {what}"))?;
     let topic = required(string(m, "Topic"), &format!("topic is required for {what}"))?;
     let peer_id = required(peer_id(m, "PeerID"), &format!("peerID is required for {what}"))?;
@@ -111,11 +111,11 @@ fn message_fields<'a>(m: &'a GoMap, what: &str, with_reason: bool) -> Result<Mes
         None
     };
     let local = match m.get("Local") {
-        Some(GoValue::Bool(b)) => *b,
+        Some(TypedValue::Bool(b)) => *b,
         _ => return Err(anyhow!("local is required for {what}")),
     };
     let msg_size = match m.get("MsgSize") {
-        Some(GoValue::Int(v)) => *v,
+        Some(TypedValue::Int(v)) => *v,
         _ => return Err(anyhow!("msgSize is required for {what}")),
     };
     let seq_hex = required(string(m, "Seq"), &format!("seq is required for {what}"))?;
@@ -263,10 +263,10 @@ pub(super) fn handle_metadata(event: &TraceEvent) -> Result<HandleMetadata> {
     if let Some(p) = peer_id(m, "PeerID") {
         out.peer_id = sv(p);
     }
-    if let Some(GoValue::ProtocolId(p)) = m.get("ProtocolID") {
+    if let Some(TypedValue::ProtocolId(p)) = m.get("ProtocolID") {
         out.protocol_id = sv(p.clone());
     }
-    if let Some(GoValue::Float64(l)) = m.get("LatencyS") {
+    if let Some(TypedValue::Float64(l)) = m.get("LatencyS") {
         out.latency = f32v(*l as f32);
     }
     let mut metadata = Metadata::default();
@@ -309,13 +309,13 @@ pub(super) fn goodbye(event: &TraceEvent) -> Result<Goodbye> {
     Ok(out)
 }
 
-fn parse_status(m: &GoMap) -> Status {
+fn parse_status(m: &TypedMap) -> Status {
     let slot = |key: &str| match m.get(key) {
-        Some(GoValue::Slot(v)) => *v,
+        Some(TypedValue::Slot(v)) => *v,
         _ => 0,
     };
     let epoch = match m.get("FinalizedEpoch") {
-        Some(GoValue::Epoch(v)) => *v,
+        Some(TypedValue::Epoch(v)) => *v,
         _ => 0,
     };
     Status {
@@ -334,19 +334,19 @@ pub(super) fn handle_status(event: &TraceEvent) -> Result<HandleStatus> {
     if let Some(p) = peer_id(m, "PeerID") {
         out.peer_id = sv(p);
     }
-    if let Some(GoValue::ProtocolId(p)) = m.get("ProtocolID") {
+    if let Some(TypedValue::ProtocolId(p)) = m.get("ProtocolID") {
         out.protocol_id = sv(p.clone());
     }
-    if let Some(GoValue::Float64(l)) = m.get("LatencyS") {
+    if let Some(TypedValue::Float64(l)) = m.get("LatencyS") {
         out.latency = f32v(*l as f32);
     }
     if let Some(v) = string(m, "Direction") {
         out.direction = sv(v);
     }
-    if let Some(GoValue::Map(req)) = m.get("Request") {
+    if let Some(TypedValue::Map(req)) = m.get("Request") {
         out.request = Some(parse_status(req));
     }
-    if let Some(GoValue::Map(resp)) = m.get("Response") {
+    if let Some(TypedValue::Map(resp)) = m.get("Response") {
         out.response = Some(parse_status(resp));
     }
     if let Some(v) = string(m, "Error") {
@@ -384,9 +384,9 @@ fn typed_custody_probe(p: &CustodyProbe) -> DataColumnCustodyProbe {
     }
 }
 
-fn map_custody_probe(m: &GoMap) -> DataColumnCustodyProbe {
+fn map_custody_probe(m: &TypedMap) -> DataColumnCustodyProbe {
     let mut probe = DataColumnCustodyProbe::default();
-    if let Some(GoValue::Time(t)) = m.get("JobStartTimestamp") {
+    if let Some(TypedValue::Time(t)) = m.get("JobStartTimestamp") {
         probe.job_start_timestamp = Some(timestamp(*t));
     }
     if let Some(v) = string(m, "PeerID") {
@@ -404,7 +404,7 @@ fn map_custody_probe(m: &GoMap) -> DataColumnCustodyProbe {
     if let Some(v) = string(m, "Result") {
         probe.result = sv(v);
     }
-    if let Some(GoValue::Int64(v)) = m.get("DurationMs") {
+    if let Some(TypedValue::Int64(v)) = m.get("DurationMs") {
         probe.response_time_ms = i64v(*v);
     }
     if let Some(v) = string(m, "Error") {
@@ -413,7 +413,7 @@ fn map_custody_probe(m: &GoMap) -> DataColumnCustodyProbe {
     if let Some(v) = string(m, "BlockHash") {
         probe.beacon_block_root = sv(v);
     }
-    if let Some(GoValue::Int(v)) = m.get("ColumnSize") {
+    if let Some(TypedValue::Int(v)) = m.get("ColumnSize") {
         probe.column_rows_count = u32v(*v as u32);
     }
     probe

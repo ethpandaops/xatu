@@ -18,11 +18,11 @@ pub struct TraceEvent {
     pub payload: Payload,
 }
 
-/// The concrete Go payload types Hermes attaches to trace events.
+/// The payload types Hermes attaches to trace events.
 #[derive(Debug)]
 pub enum Payload {
     None,
-    Map(GoMap),
+    Map(TypedMap),
     RpcMeta(RpcMeta),
     Connection(Connection),
     Heartbeat(Heartbeat),
@@ -80,10 +80,10 @@ pub struct GossipMeta {
     pub msg_size: i64,
 }
 
-/// A value of a `map[string]any` payload, tagged with its Go dynamic type so that the
-/// processor's type assertions behave as they do on Hermes' values.
+/// A value of a Hermes `map[string]any` payload, tagged with the Go type name Hermes reports for it
+/// (`peer.ID`, `primitives.Slot`, `time.Time`, ...), so a field of an unexpected type is skipped.
 #[derive(Debug, Clone)]
-pub enum GoValue {
+pub enum TypedValue {
     String(String),
     PeerId(String),
     ProtocolId(String),
@@ -97,20 +97,20 @@ pub enum GoValue {
     Slot(u64),
     Epoch(u64),
     Time(i128),
-    Map(GoMap),
+    Map(TypedMap),
     Other(String),
 }
 
-pub type GoMap = HashMap<String, GoValue>;
+pub type TypedMap = HashMap<String, TypedValue>;
 
-impl<'de> Deserialize<'de> for GoValue {
+impl<'de> Deserialize<'de> for TypedValue {
     fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
         let (kind, value): (String, serde_json::Value) = Deserialize::deserialize(d)?;
-        go_value(&kind, value).map_err(serde::de::Error::custom)
+        typed_value(&kind, value).map_err(serde::de::Error::custom)
     }
 }
 
-fn go_value(kind: &str, value: serde_json::Value) -> Result<GoValue> {
+fn typed_value(kind: &str, value: serde_json::Value) -> Result<TypedValue> {
     let as_u64 = |v: &serde_json::Value| {
         v.as_u64()
             .ok_or_else(|| anyhow!("expected unsigned integer for {kind}"))
@@ -121,25 +121,25 @@ fn go_value(kind: &str, value: serde_json::Value) -> Result<GoValue> {
         _ => Err(anyhow!("expected string for {kind}")),
     };
     Ok(match kind {
-        "string" => GoValue::String(as_str(value)?),
-        "peer.ID" => GoValue::PeerId(as_str(value)?),
-        "protocol.ID" => GoValue::ProtocolId(as_str(value)?),
-        "int" => GoValue::Int(as_i64(&value)?),
-        "int64" => GoValue::Int64(as_i64(&value)?),
-        "uint64" => GoValue::Uint64(as_u64(&value)?),
-        "uint32" => GoValue::Uint32(u32::try_from(as_u64(&value)?)?),
-        "float64" => GoValue::Float64(
+        "string" => TypedValue::String(as_str(value)?),
+        "peer.ID" => TypedValue::PeerId(as_str(value)?),
+        "protocol.ID" => TypedValue::ProtocolId(as_str(value)?),
+        "int" => TypedValue::Int(as_i64(&value)?),
+        "int64" => TypedValue::Int64(as_i64(&value)?),
+        "uint64" => TypedValue::Uint64(as_u64(&value)?),
+        "uint32" => TypedValue::Uint32(u32::try_from(as_u64(&value)?)?),
+        "float64" => TypedValue::Float64(
             value
                 .as_f64()
                 .ok_or_else(|| anyhow!("expected number for float64"))?,
         ),
-        "bool" => GoValue::Bool(value.as_bool().ok_or_else(|| anyhow!("expected bool"))?),
-        "nil" => GoValue::Nil,
-        "primitives.Slot" => GoValue::Slot(as_u64(&value)?),
-        "primitives.Epoch" => GoValue::Epoch(as_u64(&value)?),
-        "time.Time" => GoValue::Time(parse_time(&as_str(value)?)?),
-        "map" => GoValue::Map(serde_json::from_value(value)?),
-        other => GoValue::Other(other.to_string()),
+        "bool" => TypedValue::Bool(value.as_bool().ok_or_else(|| anyhow!("expected bool"))?),
+        "nil" => TypedValue::Nil,
+        "primitives.Slot" => TypedValue::Slot(as_u64(&value)?),
+        "primitives.Epoch" => TypedValue::Epoch(as_u64(&value)?),
+        "time.Time" => TypedValue::Time(parse_time(&as_str(value)?)?),
+        "map" => TypedValue::Map(serde_json::from_value(value)?),
+        other => TypedValue::Other(other.to_string()),
     })
 }
 
@@ -148,7 +148,7 @@ pub fn parse_time(s: &str) -> Result<i128> {
     Ok(i128::from(dt.timestamp()) * 1_000_000_000 + i128::from(dt.timestamp_subsec_nanos()))
 }
 
-fn go_time<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<i128, D::Error> {
+fn rfc3339_nanos<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<i128, D::Error> {
     let s: String = Deserialize::deserialize(d)?;
     parse_time(&s).map_err(serde::de::Error::custom)
 }
@@ -247,7 +247,7 @@ pub struct Connection {
     pub remote_maddrs: String,
     pub agent_version: String,
     pub direction: String,
-    #[serde(deserialize_with = "go_time")]
+    #[serde(deserialize_with = "rfc3339_nanos")]
     pub opened: i128,
     pub limited: bool,
 }
@@ -382,7 +382,7 @@ pub struct CustodyProbe {
 pub struct EngineNewPayload {
     #[serde(flatten)]
     pub meta: GossipMeta,
-    #[serde(deserialize_with = "go_time")]
+    #[serde(deserialize_with = "rfc3339_nanos")]
     pub requested_at: i128,
     pub duration: i64,
     pub slot: u64,
@@ -407,7 +407,7 @@ pub struct EngineNewPayload {
 pub struct EngineGetBlobs {
     #[serde(flatten)]
     pub meta: GossipMeta,
-    #[serde(deserialize_with = "go_time")]
+    #[serde(deserialize_with = "rfc3339_nanos")]
     pub requested_at: i128,
     pub duration: i64,
     pub slot: u64,
@@ -427,7 +427,7 @@ pub struct EngineGetBlobs {
 pub struct PayloadStatusResolved {
     #[serde(flatten)]
     pub meta: GossipMeta,
-    #[serde(deserialize_with = "go_time")]
+    #[serde(deserialize_with = "rfc3339_nanos")]
     pub resolved_at: i128,
     pub slot: u64,
     pub block_root: String,
@@ -451,9 +451,9 @@ pub struct PayloadStatusResolved {
 pub struct PayloadAttestationProcessed {
     #[serde(flatten)]
     pub meta: GossipMeta,
-    #[serde(deserialize_with = "go_time")]
+    #[serde(deserialize_with = "rfc3339_nanos")]
     pub received_at: i128,
-    #[serde(deserialize_with = "go_time")]
+    #[serde(deserialize_with = "rfc3339_nanos")]
     pub processed_at: i128,
     pub slot: u64,
     pub beacon_block_root: String,
@@ -468,7 +468,7 @@ pub struct PayloadAttestationProcessed {
 pub struct BuilderPendingPaymentSettlement {
     #[serde(flatten)]
     pub meta: GossipMeta,
-    #[serde(deserialize_with = "go_time")]
+    #[serde(deserialize_with = "rfc3339_nanos")]
     pub resolved_at: i128,
     pub epoch: u64,
     pub builder_index: u64,
@@ -555,7 +555,7 @@ fn decode_payload(payload_type: &str, data: Option<&RawValue>) -> Result<Payload
         "" => Payload::None,
         "map" => match data {
             Some(d) if d.get() != "null" => Payload::Map(serde_json::from_str(d.get())?),
-            _ => Payload::Map(GoMap::new()),
+            _ => Payload::Map(TypedMap::new()),
         },
         "RpcMeta" => Payload::RpcMeta(json(data)?),
         "Connection" => Payload::Connection(json(data)?),
@@ -605,7 +605,7 @@ impl TraceEvent {
     pub fn msg_id(&self) -> &str {
         match &self.payload {
             Payload::Map(m) => match m.get("MsgID") {
-                Some(GoValue::String(s)) => s,
+                Some(TypedValue::String(s)) => s,
                 _ => "",
             },
             Payload::Gossip(meta, _) | Payload::Other(_, Some(meta)) => &meta.msg_id,
@@ -623,18 +623,14 @@ impl TraceEvent {
         }
     }
 
-    /// The topic `ShouldTraceMessage` shards on: the first of `GetGossipTopics`.
-    ///
-    /// Go collects the topics into a map and takes whichever it iterates first, so an event
-    /// with several distinct topics is sharded on an arbitrary one; this returns the first
-    /// topic in event order instead.
+    /// The topic the event is sharded on: its first gossip topic, in event order.
     pub fn first_topic(&self) -> String {
         if !self.topic.is_empty() {
             return self.topic.clone();
         }
         match &self.payload {
             Payload::Map(m) => match m.get("Topic") {
-                Some(GoValue::String(s)) => s.clone(),
+                Some(TypedValue::String(s)) => s.clone(),
                 _ => String::new(),
             },
             Payload::RpcMeta(meta) => rpc_meta_first_topic(meta),

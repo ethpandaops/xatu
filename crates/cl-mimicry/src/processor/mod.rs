@@ -29,7 +29,7 @@ use crate::{
 
 pub const UNKNOWN: &str = "unknown";
 
-/// Port of `clmimicry.Processor`: turns Hermes trace events into decorated events.
+/// Turns Hermes trace events into decorated events.
 pub struct Processor {
     duties: Arc<Duties>,
     metrics: Metrics,
@@ -294,7 +294,7 @@ pub fn new_id() -> String {
 
 #[expect(
     clippy::unnecessary_wraps,
-    reason = "lets every handler end in the emitted event like the Go handlers"
+    reason = "lets every handler end in the emitted event"
 )]
 pub(crate) fn single(event: DecoratedEvent) -> Result<Vec<Emitted>> {
     Ok(vec![vec![event]])

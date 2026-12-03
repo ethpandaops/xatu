@@ -44,9 +44,9 @@ pub(crate) fn hex0x(bytes: &[u8]) -> String {
 }
 
 pub(crate) fn diff_ms(a_ns: i128, b_ns: i128) -> i64 {
-    go_sub(a_ns, b_ns) / 1_000_000
+    saturating_diff_ns(a_ns, b_ns) / 1_000_000
 }
 
-pub(crate) fn go_sub(a_ns: i128, b_ns: i128) -> i64 {
+pub(crate) fn saturating_diff_ns(a_ns: i128, b_ns: i128) -> i64 {
     (a_ns - b_ns).clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64
 }

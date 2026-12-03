@@ -864,7 +864,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn maps_gossip_topics_like_go() {
+    fn maps_gossip_topics() {
         assert_eq!(
             map_gossip_topic("/eth2/abcd/execution_payload_bid/ssz_snappy"),
             Some(Name::Libp2pTraceGossipsubExecutionPayloadBid)

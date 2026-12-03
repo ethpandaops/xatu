@@ -460,7 +460,10 @@ impl Processor {
         out
     }
 
-    #[expect(deprecated, reason = "Go still populates the deprecated transient flag")]
+    #[expect(
+        deprecated,
+        reason = "the event still populates the deprecated transient flag"
+    )]
     pub(super) fn handle_libp2p_core_event(
         &self,
         event: &TraceEvent,

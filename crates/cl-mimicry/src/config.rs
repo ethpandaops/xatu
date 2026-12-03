@@ -89,7 +89,7 @@ impl EthereumConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
-#[expect(clippy::struct_excessive_bools, reason = "mirrors the Go EventConfig")]
+#[expect(clippy::struct_excessive_bools, reason = "one switch per event type")]
 pub struct EventConfig {
     pub recv_rpc_enabled: bool,
     pub send_rpc_enabled: bool,
@@ -381,7 +381,7 @@ mod tests {
     }
 
     #[test]
-    fn event_defaults_follow_go() {
+    fn event_defaults() {
         let cfg: EventConfig = serde_yaml::from_str("recvRpcEnabled: true\n").unwrap();
         assert!(cfg.recv_rpc_enabled);
         assert!(cfg.connected_enabled);

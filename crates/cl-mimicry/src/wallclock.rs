@@ -3,10 +3,10 @@ use xatu_proto::{
     xatu::{EpochV2, SlotV2},
 };
 
-use crate::util::{go_sub, timestamp, u64v};
+use crate::util::{saturating_diff_ns, timestamp, u64v};
 
-/// Port of `ethwallclock.EthereumBeaconChain` slot and epoch arithmetic, including
-/// its `time.Duration` (int64 nanosecond) wrapping behaviour.
+/// Slot and epoch arithmetic on nanosecond timestamps. Differences saturate at
+/// the int64 nanosecond range.
 #[derive(Debug, Clone, Copy)]
 pub struct Wallclock {
     genesis_ns: i128,
@@ -57,7 +57,7 @@ impl Wallclock {
     }
 
     pub fn slot_at(&self, t_ns: i128) -> Window {
-        self.slot((go_sub(t_ns, self.genesis_ns) / self.slot_ns.max(1)) as u64)
+        self.slot((saturating_diff_ns(t_ns, self.genesis_ns) / self.slot_ns.max(1)) as u64)
     }
 
     pub fn epoch(&self, number: u64) -> Window {
@@ -70,7 +70,7 @@ impl Wallclock {
 
     pub fn epoch_at(&self, t_ns: i128) -> Window {
         let epoch_ns = self.slot_ns.wrapping_mul(self.slots_per_epoch as i64).max(1);
-        self.epoch((go_sub(t_ns, self.genesis_ns) / epoch_ns) as u64)
+        self.epoch((saturating_diff_ns(t_ns, self.genesis_ns) / epoch_ns) as u64)
     }
 
     pub fn epoch_of_slot(&self, slot: u64) -> Window {

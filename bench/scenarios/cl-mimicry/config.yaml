@@ -1,0 +1,66 @@
+logging: "info"
+metricsAddr: "127.0.0.1:19195"
+
+name: bench-cl-mimicry
+
+ethereum:
+  network: mainnet
+node:
+  prysmHost: "127.0.0.1"
+  prysmPortHttp: 5052
+  maxPeers: 30
+  dataStreamType: "callback"
+
+outputs:
+  - name: bench-sink
+    type: http
+    config:
+      address: http://127.0.0.1:19197/
+      batchTimeout: 1s
+      maxQueueSize: 200000
+      maxExportBatchSize: 2048
+      workers: 4
+      compression: none
+
+sharding:
+  topics:
+    "LIBP2P_TRACE_GOSSIPSUB_*:.*":
+      totalShards: 512
+      activeShards: ["0-511"]
+    "LIBP2P_TRACE_DUPLICATE_MESSAGE:.*":
+      totalShards: 512
+      activeShards: ["0-127"]
+    "LIBP2P_TRACE_DELIVER_MESSAGE:.*":
+      totalShards: 512
+      activeShards: ["0-127"]
+    "LIBP2P_TRACE_REJECT_MESSAGE:.*":
+      totalShards: 512
+      activeShards: ["0-127"]
+    ".*":
+      totalShards: 512
+      activeShards: ["0-1"]
+  noShardingKeyEvents:
+    enabled: true
+
+events:
+  recvRpcEnabled: true
+  sendRpcEnabled: true
+  rpcMetaControlIHaveEnabled: true
+  rpcMetaControlIWantEnabled: true
+  rpcMetaControlIDontWantEnabled: true
+  rpcMetaControlGraftEnabled: true
+  rpcMetaControlPruneEnabled: true
+  rpcMetaSubscriptionEnabled: true
+  rpcMetaMessageEnabled: true
+  leaveEnabled: true
+  graftEnabled: true
+  pruneEnabled: true
+  duplicateMessageEnabled: true
+  deliverMessageEnabled: true
+  rejectMessageEnabled: true
+  gossipSubMessagePayloadEnabled: true
+
+input:
+  type: tcp
+  address: 127.0.0.1:19196
+  committeesFile: /tmp/bench/cl-mimicry/committees.json

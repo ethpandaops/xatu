@@ -12,6 +12,7 @@ on:
       - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
+      - 'bench/**'
       - 'deploy/local/docker-compose/clickhouse/**'
       - 'docker-compose.yml'
       - '.env'
@@ -29,6 +30,7 @@ on:
       - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
+      - 'bench/**'
       - 'deploy/local/docker-compose/clickhouse/**'
       - 'docker-compose.yml'
       - '.env'
@@ -125,3 +127,21 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           manifest-path: Cargo.toml
+
+  bench-go:
+    name: bench tooling (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bench
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: bench/go.mod
+          cache-dependency-path: bench/go.sum
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go build ./...

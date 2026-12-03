@@ -1,0 +1,36 @@
+logging: info
+metricsAddr: 127.0.0.1:19190
+name: bench-mimicry
+
+labels:
+  bench: mimicry
+
+ntpServer: 127.0.0.1
+
+captureDelay: 0s
+
+ethereum:
+  transactionBatchSize: 10
+  blobTransactionBatchSize: 1
+
+coordinator:
+  type: static
+  config:
+    retryInterval: 2s
+    maxConcurrentPeers: 0
+    nodeRecords:
+      - enode://d0b8bd864254f32d97cf641fd046688ca5a3fb31f67277bf7d0b6080e8343f9c3ca412e7198d4b206babcdfe794bb1f4be09478bc6bcb087c7dc1b2b7adaa048@127.0.0.1:30401
+      - enode://49da79e838e762baa459e257f0c12d092448bafb998e6249bdacaab5a7dc18e7d5b5246ed2995589deba7fc4a7075e0dc4688fb853a195f6e6c09cca53a33d1c@127.0.0.1:30402
+      - enode://e626af8830e065947e39ad08df757fc5847ac7f0e5ba65bc08c0b8af6a9c14e18ab06dae9f6b81e2669b563904ca37119334a446fc73d2511459d37e69886788@127.0.0.1:30403
+      - enode://18a81681d5fb74dd0b8bd69c63d4a1a4d13aebddfe31f0551b0f734a10d75dbeff0f595191c286eed4cbc3a5a292e559552a75af8f581c4d066c5d6d10020208@127.0.0.1:30404
+
+outputs:
+  - name: bench-sink
+    type: http
+    config:
+      address: http://127.0.0.1:18590/events
+      maxQueueSize: 200000
+      batchTimeout: 1s
+      exportTimeout: 30s
+      maxExportBatchSize: 512
+      compression: none

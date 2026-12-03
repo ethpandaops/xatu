@@ -189,6 +189,9 @@ pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<S
 }
 
 fn serve_metrics(addr: &str) {
+    if addr.is_empty() {
+        return;
+    }
     tracing::info!("Serving metrics at {addr}");
     let addr = xatu_common::metrics::normalize_addr(addr);
     tokio::spawn(async move {

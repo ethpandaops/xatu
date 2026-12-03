@@ -77,11 +77,13 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         .context("failed to create coordinator client")?;
     let id = uuid::Uuid::new_v4().to_string();
 
-    serve(
-        config.metrics_addr.clone(),
-        "metrics",
-        xatu_common::metrics::router(),
-    );
+    if !config.metrics_addr.is_empty() {
+        serve(
+            config.metrics_addr.clone(),
+            "metrics",
+            xatu_common::metrics::router(),
+        );
+    }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
         xatu_common::pprof::serve(addr).await?;

@@ -165,6 +165,9 @@ async fn wait_for_signal() -> &'static str {
 }
 
 fn spawn_metrics(addr: String) {
+    if addr.is_empty() {
+        return;
+    }
     tokio::spawn(async move {
         tracing::info!("Serving metrics at {addr}");
         serve(&addr, xatu_common::metrics::router()).await;

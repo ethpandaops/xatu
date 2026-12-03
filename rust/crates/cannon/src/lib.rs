@@ -270,6 +270,9 @@ async fn shutdown_signal() {
 }
 
 fn serve_metrics(addr: &str) {
+    if addr.is_empty() {
+        return;
+    }
     tracing::info!("Serving metrics at {addr}");
     let listen = xatu_common::metrics::normalize_addr(addr);
     let addr = addr.to_string();

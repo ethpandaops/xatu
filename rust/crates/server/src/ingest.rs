@@ -56,6 +56,10 @@ impl Config {
     }
 }
 
+fn log_context(module: &'static str) -> tracing::Span {
+    xatu_common::log_context!("server/module" = module, component = "pipeline")
+}
+
 struct Metrics {
     events: CounterVec,
     from_user: CounterVec,
@@ -127,7 +131,8 @@ impl Pipeline {
     ) -> Result<Self> {
         let auth = Authorization::new(&config.authorization)
             .map_err(|e| anyhow!("failed to create authorization: {e}"))?;
-        let sinks = output::new_sinks(&config.outputs, ShippingMethod::Sync)
+        let sinks = log_context(module)
+            .in_scope(|| output::new_sinks(&config.outputs, ShippingMethod::Sync))
             .map_err(|e| anyhow!("failed to create sinks: {e}"))?;
         Ok(Self {
             module,
@@ -141,11 +146,13 @@ impl Pipeline {
     }
 
     pub async fn start(&self) -> Result<()> {
+        use tracing::Instrument as _;
         self.auth
             .start()
             .map_err(|e| anyhow!("failed to start authorization: {e}"))?;
         for s in &self.sinks {
             s.start()
+                .instrument(log_context(self.module))
                 .await
                 .map_err(|e| anyhow!("failed to start sink {}: {e}", s.name()))?;
         }
@@ -153,8 +160,10 @@ impl Pipeline {
     }
 
     pub async fn stop(&self) -> Result<()> {
+        use tracing::Instrument as _;
         for s in &self.sinks {
             s.stop()
+                .instrument(log_context(self.module))
                 .await
                 .map_err(|e| anyhow!("failed to stop sink {}: {e}", s.name()))?;
         }

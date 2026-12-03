@@ -215,8 +215,10 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     };
 
     spawn_clock_drift(cfg.ntp_server.clone(), drift.clone());
-    tracing::info!(component = "server", addr = %cfg.metrics_addr, "Starting metrics server");
-    xatu_common::metrics::spawn(&cfg.metrics_addr);
+    if !cfg.metrics_addr.is_empty() {
+        tracing::info!(component = "server", addr = %cfg.metrics_addr, "Starting metrics server");
+        xatu_common::metrics::spawn(&cfg.metrics_addr);
+    }
     if let Some(addr) = &cfg.pprof_addr {
         tracing::info!(component = "server", addr = %addr, "Starting pprof server");
         xatu_common::pprof::serve(addr).await?;

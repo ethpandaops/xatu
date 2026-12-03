@@ -4,9 +4,11 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use tracing::Instrument;
 use xatu_common::filter::EventFilter;
 use xatu_common::output::{self, Event, Sink};
-use xatu_common::processor::ShippingMethod;
+use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod};
+use xatu_proto::xatu::DecoratedEvent;
 
 use crate::config::ClickHouseConfig;
 use crate::route::Route;
@@ -30,10 +32,18 @@ pub struct SinkConfig {
     pub restrict_to_table_prefixes: Vec<String>,
 }
 
-/// Writes events straight to `ClickHouse`: one INSERT per affected table per
-/// call, returning only after `ClickHouse` acknowledged every table.
+/// Writes events straight to `ClickHouse`. With the sync shipping method each
+/// call is one INSERT per affected table and returns only after `ClickHouse`
+/// acknowledged every table. With the async shipping method events are queued
+/// and flushed in batches, for producers that hand over one event at a time.
 pub struct ClickHouseSink {
     name: String,
+    span: tracing::Span,
+    flusher: Arc<Flusher>,
+    proc: Option<Arc<BatchItemProcessor<DecoratedEvent>>>,
+}
+
+struct Flusher {
     writer: Arc<Writer>,
     router: Engine,
     filter: EventFilter,
@@ -68,13 +78,22 @@ impl ClickHouseSink {
         filter: &xatu_common::filter::EventFilterConfig,
         shipping: ShippingMethod,
     ) -> Result<Self> {
+        let span = xatu_common::log_context!(output_name = name, output_type = SINK_TYPE);
+        span.clone()
+            .in_scope(|| Self::build(name, config, filter, shipping, span))
+    }
+
+    fn build(
+        name: &str,
+        config: &SinkConfig,
+        filter: &xatu_common::filter::EventFilterConfig,
+        shipping: ShippingMethod,
+        span: tracing::Span,
+    ) -> Result<Self> {
         config
             .clickhouse
             .validate()
             .map_err(|e| anyhow!("clickhouse sink: {e}"))?;
-        if shipping != ShippingMethod::Sync {
-            tracing::warn!(output_name = name, shipping_method = ?shipping, "clickhouse sink ignores shippingMethod — flushes are inline per call to preserve per-batch atomicity");
-        }
         let metrics = Metrics::new("xatu", &config.metrics_subsystem);
         let mut writer = Writer::new(&config.clickhouse, metrics.clone())
             .map_err(|e| anyhow!("creating clickhouse writer: {e}"))?;
@@ -96,25 +115,68 @@ impl ClickHouseSink {
         }
         let router = Engine::new(&routes, &[], Some(metrics));
         writer.register_routes(&routes);
-        Ok(Self {
-            name: name.to_string(),
+        let flusher = Arc::new(Flusher {
             writer: Arc::new(writer),
             router,
             filter: EventFilter::new(filter)?,
             restrict_prefixes: config.restrict_to_table_prefixes.clone(),
+        });
+        let proc = match shipping {
+            ShippingMethod::Sync => None,
+            ShippingMethod::Async => Some(BatchItemProcessor::new(
+                flusher.clone(),
+                format!(
+                    "{}_output_{SINK_TYPE}_{name}",
+                    xatu_common::version::implementation_lower()
+                ),
+                Options {
+                    shipping_method: ShippingMethod::Async,
+                    ..Options::default()
+                },
+            )?),
+        };
+        Ok(Self {
+            name: name.to_string(),
+            span,
+            flusher,
+            proc,
         })
+    }
+}
+
+#[async_trait]
+impl ItemExporter<DecoratedEvent> for Flusher {
+    async fn export_items(&self, items: &[Arc<DecoratedEvent>]) -> Result<()> {
+        self.flush(items.to_vec()).await
     }
 }
 
 #[async_trait]
 impl Sink for ClickHouseSink {
     async fn start(&self) -> Result<()> {
-        self.writer.start().await
+        async {
+            self.flusher.writer.start().await?;
+            if let Some(proc) = &self.proc {
+                proc.start().await;
+            }
+            Ok(())
+        }
+        .instrument(self.span.clone())
+        .await
     }
 
     async fn stop(&self) -> Result<()> {
-        self.writer.stop().await;
-        Ok(())
+        async {
+            if let Some(proc) = &self.proc
+                && let Err(e) = proc.shutdown().await
+            {
+                tracing::warn!(error = %e, "Failed to flush queued events");
+            }
+            self.flusher.writer.stop().await;
+            Ok(())
+        }
+        .instrument(self.span.clone())
+        .await
     }
 
     fn sink_type(&self) -> &str {
@@ -126,6 +188,18 @@ impl Sink for ClickHouseSink {
     }
 
     async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {
+        if events.is_empty() {
+            return Ok(());
+        }
+        match &self.proc {
+            Some(proc) => proc.write(events).await,
+            None => self.flusher.flush(events).instrument(self.span.clone()).await,
+        }
+    }
+}
+
+impl Flusher {
+    async fn flush(&self, events: Vec<Event>) -> Result<()> {
         let mut table_events: TableEvents = HashMap::new();
         for event in events {
             if self.filter.should_be_dropped(&event)? {

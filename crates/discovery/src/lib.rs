@@ -187,15 +187,11 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         () = shutdown.cancelled() => {}
     }
     cancel.cancel();
-    tracing::info!("Flushing sinks");
-    for sink in &sinks {
-        sink.stop().await?;
-    }
+    v4.stop().await;
+    v5.stop().await;
     tracing::info!(module = MODULE_CACHE, "Stopping duplicate cache");
     let _ = records.await;
     tracing::info!(module = MODULE_CACHE, "Duplicate cache stopped");
-    v4.stop().await;
-    v5.stop().await;
     if status.wait_idle(WORKERS_STOP_TIMEOUT).await {
         tracing::info!(module = MODULE_P2P, "All active workers finished");
     } else {
@@ -203,6 +199,10 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
             module = MODULE_P2P,
             "Timeout waiting for active workers to finish"
         );
+    }
+    tracing::info!("Flushing sinks");
+    for sink in &sinks {
+        sink.stop().await?;
     }
     coordinator.stop().await?;
     Ok(())

@@ -14,6 +14,7 @@ use xatu_common::output;
 use xatu_proto::xatu::{CoordinateExecutionNodeRecordsRequest, CoordinateExecutionNodeRecordsResponse};
 
 use crate::{
+    Tasks,
     cache::SharedCache,
     config::{CoordinatorConfig, StaticConfig, XatuCoordinatorConfig},
     context::{Context, CoordinatorRpc, record},
@@ -76,15 +77,15 @@ impl Coordinator {
         }
     }
 
-    pub(crate) fn start(self, ctx: Arc<Context>, name: String) {
+    pub(crate) fn start(self, ctx: Arc<Context>, name: String, tasks: &Tasks) {
         match self {
-            Self::Static(cfg) => start_static(&cfg, &ctx),
-            Self::Xatu(cfg, rpc) => start_xatu(cfg, rpc, ctx, name),
+            Self::Static(cfg) => start_static(&cfg, &ctx, tasks),
+            Self::Xatu(cfg, rpc) => start_xatu(cfg, rpc, ctx, name, tasks),
         }
     }
 }
 
-fn start_static(cfg: &StaticConfig, ctx: &Arc<Context>) {
+fn start_static(cfg: &StaticConfig, ctx: &Arc<Context>, tasks: &Tasks) {
     let cache = SharedCache::new();
     let slots = usize::try_from(cfg.max_concurrent_peers)
         .ok()
@@ -96,7 +97,7 @@ fn start_static(cfg: &StaticConfig, ctx: &Arc<Context>) {
     for record in cfg.node_records.clone() {
         let (ctx, cache, slots, connected) = (ctx.clone(), cache.clone(), slots.clone(), connected.clone());
         let retry = cfg.retry_interval;
-        tokio::spawn(async move {
+        tasks.spawn(async move {
             loop {
                 let permit = match &slots {
                     Some(s) => s.clone().acquire_owned().await.ok(),
@@ -118,7 +119,7 @@ fn start_static(cfg: &StaticConfig, ctx: &Arc<Context>) {
             }
         });
     }
-    tokio::spawn(async move {
+    tasks.spawn(async move {
         let mut tick = tokio::time::interval(METRICS_INTERVAL);
         loop {
             tick.tick().await;
@@ -156,7 +157,7 @@ struct XatuPeer {
 }
 
 impl XatuPeer {
-    fn start(record: &str, seed: bool, retry: Duration, session: &Session) -> Arc<Self> {
+    fn start(record: &str, seed: bool, retry: Duration, session: &Session, tasks: &Tasks) -> Arc<Self> {
         let peer = Arc::new(Self {
             record: record.to_string(),
             seed,
@@ -165,7 +166,7 @@ impl XatuPeer {
             retry_delay: AtomicU64::new(retry.as_secs()),
             stopped: AtomicBool::new(false),
         });
-        tokio::spawn(peer.clone().retry(session.clone()));
+        tasks.spawn(peer.clone().retry(session.clone()));
         peer
     }
 
@@ -219,6 +220,7 @@ fn apply_coordination(
     peers: &mut HashMap<String, Arc<XatuPeer>>,
     res: &CoordinateExecutionNodeRecordsResponse,
     session: &Session,
+    tasks: &Tasks,
 ) {
     let retry = Duration::from_secs(u64::from(res.retry_delay));
     peers.retain(|record, peer| {
@@ -232,14 +234,23 @@ fn apply_coordination(
     });
     for record in &res.node_records {
         if !peers.contains_key(record) {
-            peers.insert(record.clone(), XatuPeer::start(record, false, retry, session));
+            peers.insert(
+                record.clone(),
+                XatuPeer::start(record, false, retry, session, tasks),
+            );
         }
     }
 }
 
-fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Context>, name: String) {
+fn start_xatu(
+    cfg: XatuCoordinatorConfig,
+    rpc: Arc<CoordinatorRpc>,
+    ctx: Arc<Context>,
+    name: String,
+    tasks: &Tasks,
+) {
     let cache = SharedCache::new();
-    cache.spawn_metrics();
+    cache.spawn_metrics(tasks);
     let session = dial(ctx, cache);
     let peers: Arc<Mutex<HashMap<String, Arc<XatuPeer>>>> = Arc::default();
     if !cfg.enodes.is_empty() {
@@ -252,7 +263,7 @@ fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Con
             if !map.contains_key(enode) {
                 map.insert(
                     enode.clone(),
-                    XatuPeer::start(enode, true, SEED_PEER_RETRY, &session),
+                    XatuPeer::start(enode, true, SEED_PEER_RETRY, &session, tasks),
                 );
             }
         }
@@ -263,7 +274,7 @@ fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Con
         );
     }
     let metrics_peers = peers.clone();
-    tokio::spawn(async move {
+    tasks.spawn(async move {
         let mut tick = tokio::time::interval(METRICS_INTERVAL);
         loop {
             tick.tick().await;
@@ -295,7 +306,8 @@ fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Con
         .iter()
         .map(|h| hex::decode(h.get(2..).unwrap_or_default()).unwrap_or_default())
         .collect();
-    tokio::spawn(async move {
+    let coordinate_tasks = tasks.clone();
+    tasks.spawn(async move {
         let mut tick = tokio::time::interval(COORDINATE_INTERVAL);
         loop {
             tick.tick().await;
@@ -327,7 +339,7 @@ fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Con
                 }
             };
             let mut map = peers.lock().unwrap_or_else(PoisonError::into_inner);
-            apply_coordination(&mut map, &res, &session);
+            apply_coordination(&mut map, &res, &session, &coordinate_tasks);
         }
     });
 }
@@ -382,14 +394,15 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn seed_peer_keeps_retrying_with_growing_delays_after_the_coordinator_drops_it() {
         let (session, dials) = scripted(None);
+        let tasks = Tasks::default();
         let mut peers = HashMap::from([(
             SEED.to_string(),
-            XatuPeer::start(SEED, true, SEED_PEER_RETRY, &session),
+            XatuPeer::start(SEED, true, SEED_PEER_RETRY, &session, &tasks),
         )]);
-        apply_coordination(&mut peers, &response(&[SEED]), &session);
+        apply_coordination(&mut peers, &response(&[SEED]), &session, &tasks);
 
         tokio::time::sleep(COORDINATE_INTERVAL).await;
-        apply_coordination(&mut peers, &response(&[OTHER]), &session);
+        apply_coordination(&mut peers, &response(&[OTHER]), &session, &tasks);
         tokio::time::sleep(Duration::from_mins(15)).await;
 
         assert!(peers.contains_key(SEED));
@@ -399,11 +412,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn coordinator_drops_peers_it_assigned() {
         let (session, dials) = scripted(None);
+        let tasks = Tasks::default();
         let mut peers = HashMap::new();
-        apply_coordination(&mut peers, &response(&[OTHER]), &session);
+        apply_coordination(&mut peers, &response(&[OTHER]), &session, &tasks);
 
         tokio::time::sleep(Duration::from_secs(1)).await;
-        apply_coordination(&mut peers, &response(&[]), &session);
+        apply_coordination(&mut peers, &response(&[]), &session, &tasks);
         tokio::time::sleep(Duration::from_mins(15)).await;
 
         assert!(peers.is_empty());
@@ -413,10 +427,52 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn status_resets_the_backoff() {
         let (session, dials) = scripted(Some(4));
-        let _peer = XatuPeer::start(OTHER, false, Duration::from_secs(5), &session);
+        let tasks = Tasks::default();
+        let _peer = XatuPeer::start(OTHER, false, Duration::from_secs(5), &session, &tasks);
 
         tokio::time::sleep(Duration::from_secs(60)).await;
 
         assert_eq!(gaps(&dials, OTHER), [5, 10, 20, 5, 5, 10]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stopping_the_tasks_ends_every_static_peer_loop() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let dials = Arc::new(AtomicU32::new(0));
+        let accepted = dials.clone();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                accepted.fetch_add(1, Ordering::Relaxed);
+                drop(stream);
+            }
+        });
+        let key = SEED.trim_start_matches("enode://").split('@').next().unwrap();
+        let config = StaticConfig {
+            retry_interval: Duration::from_secs(1),
+            max_concurrent_peers: 0,
+            node_records: vec![format!("enode://{key}@127.0.0.1:{port}")],
+        };
+        let ctx = Arc::new(Context::new(
+            xatu_proto::xatu::ClientMeta::default(),
+            Vec::new(),
+            crate::config::EthereumConfig::default(),
+            Duration::ZERO,
+            secp256k1::SecretKey::new(&mut rand::rng()),
+            None,
+            None,
+        ));
+        let tasks = Tasks::default();
+        Coordinator::Static(config).start(ctx, "test".into(), &tasks);
+        tokio::time::sleep(Duration::from_secs(10)).await;
+
+        let stopped = tokio::time::timeout(Duration::from_secs(60), tasks.stop()).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let before = dials.load(Ordering::Relaxed);
+        tokio::time::sleep(Duration::from_secs(60)).await;
+
+        assert!(stopped.is_ok());
+        assert!(before > 0);
+        assert_eq!(dials.load(Ordering::Relaxed), before);
     }
 }

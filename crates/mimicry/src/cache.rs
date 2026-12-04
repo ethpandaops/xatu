@@ -9,7 +9,7 @@ use std::{
 use alloy_primitives::B256;
 use moka::{notification::RemovalCause, sync::Cache};
 
-use crate::metrics::CACHE_METRICS;
+use crate::{Tasks, metrics::CACHE_METRICS};
 
 #[derive(Default)]
 struct Counters {
@@ -66,9 +66,9 @@ impl SharedCache {
         }
     }
 
-    pub(crate) fn spawn_metrics(&self) {
+    pub(crate) fn spawn_metrics(&self, tasks: &Tasks) {
         let this = self.clone();
-        tokio::spawn(async move {
+        tasks.spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(5));
             loop {
                 tick.tick().await;

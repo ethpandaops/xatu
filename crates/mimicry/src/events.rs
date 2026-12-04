@@ -155,30 +155,14 @@ fn transaction_data<T: MempoolTransaction>(
             bail!("no sidecars found for a type 3 transaction {hash:#x}");
         };
         let size: usize = blobs.iter().map(|b| b.len()).sum();
-        let empty: usize = blobs.iter().map(|b| count_consecutive_empty_bytes(b, 4)).sum();
+        let empty: usize = blobs
+            .iter()
+            .map(|b| xatu_common::bytes::count_consecutive_empty_bytes(b, 4))
+            .sum();
         extra.blob_sidecars_size = size.to_string();
         extra.blob_sidecars_empty_size = empty.to_string();
     }
     Ok(extra)
-}
-
-pub(crate) fn count_consecutive_empty_bytes(bytes: &[u8], threshold: usize) -> usize {
-    let mut count = 0;
-    let mut zeros = 0;
-    for b in bytes {
-        if *b == 0 {
-            zeros += 1;
-        } else {
-            if zeros > threshold {
-                count += zeros;
-            }
-            zeros = 0;
-        }
-    }
-    if zeros > threshold {
-        count += zeros;
-    }
-    count
 }
 
 pub(crate) fn node_record_event(status: &ExecutionNodeStatus, mut meta: ClientMeta) -> DecoratedEvent {
@@ -256,13 +240,6 @@ mod tests {
     fn semver_keeps_release_only() {
         assert_eq!(peer_semver("v1.16.0-stable-abc123/linux-amd64/go1.24"), "1.16.0");
         assert_eq!(peer_semver("nothing"), "");
-    }
-
-    #[test]
-    fn counts_runs_longer_than_threshold() {
-        assert_eq!(count_consecutive_empty_bytes(&[0, 0, 0, 0, 0, 1, 0, 0, 1], 4), 5);
-        assert_eq!(count_consecutive_empty_bytes(&[1, 0, 0, 0, 0, 0, 0], 4), 6);
-        assert_eq!(count_consecutive_empty_bytes(&[0, 0, 0, 0], 4), 0);
     }
 
     #[test]

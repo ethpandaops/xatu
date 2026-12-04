@@ -9,7 +9,7 @@ use types::{
     Withdrawal,
 };
 use xatu_proto::{
-    pbjson_types::{StringValue, UInt64Value},
+    wrappers::{sv, u64v},
     xatu::eth::{
         v1 as ev1,
         v2::{self as ev2, BlockVersion, event_block_v2::Message},
@@ -17,16 +17,6 @@ use xatu_proto::{
 };
 
 use crate::{beacon::Spec, events::root, hexfmt::prefixed};
-
-#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
-fn u64v(value: u64) -> Option<UInt64Value> {
-    Some(UInt64Value { value })
-}
-
-#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
-fn sv(value: String) -> Option<StringValue> {
-    Some(StringValue { value })
-}
 
 fn checksum(a: &Address) -> String {
     a.to_checksum(None)

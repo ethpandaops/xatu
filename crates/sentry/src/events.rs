@@ -12,7 +12,8 @@ use types::{
 };
 use xatu_proto::{
     Timestamp,
-    pbjson_types::{UInt32Value, UInt64Value},
+    pbjson_types::UInt32Value,
+    wrappers::u64v,
     xatu::{
         AttestingValidatorV2, ClientMeta, DecoratedEvent, Event, Meta,
         client_meta::{
@@ -92,11 +93,6 @@ pub(crate) fn decorate(c: Converted, now: SystemTime, mut meta: ClientMeta) -> D
 
 pub(crate) fn root(h: &Hash256) -> String {
     prefixed(h.as_slice())
-}
-
-#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
-fn u64v(value: u64) -> Option<UInt64Value> {
-    Some(UInt64Value { value })
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]

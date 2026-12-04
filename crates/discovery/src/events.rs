@@ -1,6 +1,8 @@
+use xatu_common::bytes::hex0x;
 use xatu_proto::{
     Timestamp,
-    pbjson_types::{Int64Value, StringValue, UInt64Value},
+    pbjson_types::{Int64Value, UInt64Value},
+    wrappers::sv,
     xatu::noderecord::{Consensus, Execution},
     xatu::{
         ClientMeta, ConsensusNodeStatus, DecoratedEvent, Event, ExecutionNodeStatus, Meta, ModuleName,
@@ -9,14 +11,6 @@ use xatu_proto::{
         event::Name,
     },
 };
-
-fn sv(v: impl Into<String>) -> StringValue {
-    StringValue { value: v.into() }
-}
-
-fn hex0x(b: &[u8]) -> String {
-    format!("0x{}", hex::encode(b))
-}
 
 fn u64_from_be(b: &[u8]) -> u64 {
     <[u8; 8]>::try_from(b).map_or(0, u64::from_be_bytes)
@@ -63,16 +57,16 @@ impl EventBuilder {
             .collect();
         let fork = status.fork_id.clone().unwrap_or_default();
         let data = Execution {
-            enr: Some(sv(&status.node_record)),
+            enr: sv(&status.node_record),
             timestamp: Some(now),
-            name: Some(sv(&status.name)),
-            capabilities: Some(sv(capabilities.join(","))),
-            protocol_version: Some(sv(status.protocol_version.to_string())),
-            total_difficulty: Some(sv(&status.total_difficulty)),
-            head: Some(sv(hex0x(&status.head))),
-            genesis: Some(sv(hex0x(&status.genesis))),
-            fork_id_hash: Some(sv(hex0x(&fork.hash))),
-            fork_id_next: Some(sv(fork.next.to_string())),
+            name: sv(&status.name),
+            capabilities: sv(capabilities.join(",")),
+            protocol_version: sv(status.protocol_version.to_string()),
+            total_difficulty: sv(&status.total_difficulty),
+            head: sv(hex0x(&status.head)),
+            genesis: sv(hex0x(&status.genesis)),
+            fork_id_hash: sv(hex0x(&fork.hash)),
+            fork_id_next: sv(fork.next.to_string()),
             ..Default::default()
         };
         DecoratedEvent {
@@ -92,25 +86,26 @@ impl EventBuilder {
     pub(crate) fn consensus(&self, status: &ConsensusNodeStatus) -> DecoratedEvent {
         let now = Timestamp::now();
         let data = Consensus {
-            enr: Some(sv(&status.node_record)),
-            node_id: Some(sv(&status.node_id)),
-            peer_id: Some(sv(&status.peer_id)),
+            enr: sv(&status.node_record),
+            node_id: sv(&status.node_id),
+            peer_id: sv(&status.peer_id),
             timestamp: Some(Int64Value { value: now.seconds }),
-            name: Some(sv(&status.name)),
-            fork_digest: Some(sv(hex0x(&status.fork_digest))),
+            name: sv(&status.name),
+            fork_digest: sv(hex0x(&status.fork_digest)),
             next_fork_digest: (!status.next_fork_digest.is_empty())
-                .then(|| sv(hex0x(&status.next_fork_digest))),
-            finalized_root: Some(sv(hex0x(&status.finalized_root))),
+                .then(|| hex0x(&status.next_fork_digest))
+                .and_then(sv),
+            finalized_root: sv(hex0x(&status.finalized_root)),
             finalized_epoch: Some(UInt64Value {
                 value: u64_from_be(&status.finalized_epoch),
             }),
             finalized_epoch_start_date_time: status.finalized_epoch_start_date_time,
-            head_root: Some(sv(hex0x(&status.head_root))),
+            head_root: sv(hex0x(&status.head_root)),
             head_slot: Some(UInt64Value {
                 value: u64_from_be(&status.head_slot),
             }),
             head_slot_start_date_time: status.head_slot_start_date_time,
-            cgc: (!status.cgc.is_empty()).then(|| sv(hex0x(&status.cgc))),
+            cgc: (!status.cgc.is_empty()).then(|| hex0x(&status.cgc)).and_then(sv),
             ..Default::default()
         };
         DecoratedEvent {

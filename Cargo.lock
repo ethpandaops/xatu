@@ -10385,6 +10385,7 @@ dependencies = [
  "clap",
  "flate2",
  "futures",
+ "hex",
  "jemalloc_pprof",
  "object_store",
  "opentelemetry",

@@ -18,6 +18,7 @@ clap.workspace = true
 axum.workspace = true
 flate2.workspace = true
 futures.workspace = true
+hex.workspace = true
 object_store.workspace = true
 jemalloc_pprof = { workspace = true, optional = true }
 tikv-jemalloc-ctl = { workspace = true, optional = true }

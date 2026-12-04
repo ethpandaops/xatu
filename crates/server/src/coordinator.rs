@@ -9,7 +9,10 @@ use prometheus::CounterVec;
 use rand::Rng;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tonic::{Request, Response, Status};
-use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod};
+use xatu_common::{
+    bytes::hex0x,
+    processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod},
+};
 use xatu_proto::xatu::{
     CannonLocation, CannonType, ConsensusNodeStatus, CoordinateConsensusNodeRecordsRequest,
     CoordinateConsensusNodeRecordsResponse, CoordinateExecutionNodeRecordsRequest,
@@ -304,10 +307,6 @@ fn consensus_status(st: &ConsensusNodeStatus) -> ConsensusStatus {
         cgc: st.cgc.clone(),
         network_id: st.network_id.to_string(),
     }
-}
-
-fn hex0x(b: &[u8]) -> String {
-    format!("0x{}", hex::encode(b))
 }
 
 fn clamp_limit(limit: u32, targeted: usize) -> u32 {

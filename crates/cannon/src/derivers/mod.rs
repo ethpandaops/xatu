@@ -24,7 +24,7 @@ use anyhow::{Context, Result, anyhow};
 use eth2::types::SyncCommitteeByValidatorIndices;
 use futures::{StreamExt, TryStreamExt};
 use tokio::sync::Mutex;
-use types::{ListRef, SignedBeaconBlock};
+use types::{ForkName, ListRef, SignedBeaconBlock};
 use xatu_proto::xatu::{CannonType, DecoratedEvent};
 
 use crate::{
@@ -299,17 +299,7 @@ fn identity(t: CannonType) -> (&'static str, Option<&'static str>) {
 }
 
 fn fork_version(fork: &str) -> u64 {
-    match fork {
-        "phase0" => 1,
-        "altair" => 2,
-        "bellatrix" => 3,
-        "capella" => 4,
-        "deneb" => 5,
-        "electra" => 6,
-        "fulu" => 7,
-        "gloas" => 8,
-        _ => 0,
-    }
+    fork.parse::<ForkName>().map_or(0, |f| f as u64 + 1)
 }
 
 pub(crate) async fn retry_steps<F, Fut>(module: &'static str, name: &'static str, mut step: F) -> Result<()>

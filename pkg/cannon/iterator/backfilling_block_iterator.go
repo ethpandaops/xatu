@@ -303,7 +303,7 @@ func (b *BackfillingBlock) Next(ctx context.Context) (*BackFillingBlockNextRespo
 		finalized := marker.GetFinalizedBlock()
 		backfill := marker.GetBackfillBlock()
 
-		if finalized == 0 && backfill <= 0 {
+		if finalized == 0 && backfill < 0 {
 			return &BackFillingBlockNextResponse{From: ceiling, To: ceiling, Direction: BackfillingBlockDirectionHead}, nil
 		}
 
@@ -386,7 +386,7 @@ func (b *BackfillingBlock) UpdateLocation(ctx context.Context, from, to uint64, 
 	case BackfillingBlockDirectionHead:
 		marker.FinalizedBlock = to
 		// Seed the backfill cursor on the very first head advance.
-		if marker.GetBackfillBlock() <= 0 {
+		if marker.GetBackfillBlock() < 0 {
 			//nolint:gosec // block numbers are far below int64 max.
 			marker.BackfillBlock = int64(from)
 		}

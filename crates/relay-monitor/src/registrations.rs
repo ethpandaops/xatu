@@ -6,6 +6,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use tokio::{sync::mpsc, time::Instant};
+use tokio_util::sync::CancellationToken;
 use xatu_proto::xatu::mevrelay::ValidatorRegistration;
 
 use crate::{
@@ -100,7 +101,12 @@ struct Scraper {
 }
 
 impl Scraper {
-    fn start(relay: &Arc<RelayClient>, workers: usize, events: &mpsc::Sender<RegistrationEvent>) -> Self {
+    fn start(
+        relay: &Arc<RelayClient>,
+        workers: usize,
+        events: &mpsc::Sender<RegistrationEvent>,
+        cancel: &CancellationToken,
+    ) -> Self {
         tracing::info!(
             component = SCRAPER,
             relay = relay.name(),
@@ -115,15 +121,23 @@ impl Scraper {
             let relay = relay.clone();
             let events = events.clone();
             let rate_limited_till = rate_limited_till.clone();
+            let cancel = cancel.clone();
             tokio::spawn(async move {
                 loop {
-                    let Some(validator) = rx.lock().await.recv().await else {
+                    let next = async { rx.lock().await.recv().await };
+                    let Some(Some(validator)) = cancel.run_until_cancelled(next).await else {
                         return;
                     };
                     if rate_limited(&rate_limited_till) {
                         continue;
                     }
-                    match relay.get_validator_registration(&validator.pubkey).await {
+                    let Some(registration) = cancel
+                        .run_until_cancelled(relay.get_validator_registration(&validator.pubkey))
+                        .await
+                    else {
+                        return;
+                    };
+                    match registration {
                         Ok(registration) => {
                             let ev = RegistrationEvent {
                                 validator,
@@ -187,6 +201,7 @@ pub(crate) async fn start(
     relays: &[Arc<RelayClient>],
     beacon: Arc<BeaconNode>,
     events: mpsc::Sender<RegistrationEvent>,
+    cancel: &CancellationToken,
 ) -> Result<()> {
     if config.enabled != Some(true) {
         tracing::info!(
@@ -218,15 +233,18 @@ pub(crate) async fn start(
     );
     let scrapers: Vec<Scraper> = relays
         .iter()
-        .map(|r| Scraper::start(r, config.workers.max(0) as usize, &events))
+        .map(|r| Scraper::start(r, config.workers.max(0) as usize, &events, cancel))
         .collect();
     {
         let walker = walker.clone();
         let interval = config.active_validators_fetch_interval;
+        let cancel = cancel.clone();
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(interval);
             loop {
-                ticker.tick().await;
+                if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
+                    return;
+                }
                 if let Err(e) = update_active_validators(&beacon, &walker).await {
                     tracing::error!(
                         component = MONITOR,
@@ -252,11 +270,15 @@ pub(crate) async fn start(
         validators_per_second = (1.0 / interval.as_secs_f64() * 100.0).round() / 100.0,
         "Starting validator feeder"
     );
+    let cancel = cancel.clone();
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(interval.max(Duration::from_nanos(1)));
         ticker.tick().await;
         loop {
-            ticker.tick().await;
+            if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
+                tracing::info!(component = MONITOR, "Stopping validator feeder");
+                return;
+            }
             let next = walker
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -272,10 +294,6 @@ pub(crate) async fn start(
                     error = format!("{e:#}"),
                     "Failed to get next validator index"
                 ),
-            }
-            if scrapers.iter().all(|s| s.tx.is_closed()) {
-                tracing::info!(component = MONITOR, "Stopping validator feeder");
-                return;
             }
         }
     });
@@ -395,7 +413,15 @@ mod tests {
         let (relay, requests) = relay_limiting_first_request(answer_after).await;
         let (events, mut received) = mpsc::channel(100);
         tokio::spawn(async move { while received.recv().await.is_some() {} });
-        start(&config(), &[relay], beacon(3).await, events).await.unwrap();
+        start(
+            &config(),
+            &[relay],
+            beacon(3).await,
+            events,
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
 
         tokio::time::sleep(Duration::from_secs(60)).await;
 
@@ -406,6 +432,26 @@ mod tests {
             quiet >= answer_after + RATE_LIMIT_BACKOFF,
             "second request {quiet:?} after the first"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancelling_stops_the_scrapers_and_the_feeder() {
+        let (relay, requests) = relay_limiting_first_request(Duration::ZERO).await;
+        let (events, mut received) = mpsc::channel(100);
+        let cancel = CancellationToken::new();
+        start(&config(), &[relay], beacon(3).await, events, &cancel)
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        let before = requests.lock().unwrap().len();
+
+        cancel.cancel();
+        let drained = async { while received.recv().await.is_some() {} };
+        let workers_ended = tokio::time::timeout(Duration::from_secs(60), drained).await;
+
+        assert!(before > 0);
+        assert!(workers_ended.is_ok());
+        assert_eq!(requests.lock().unwrap().len(), before);
     }
 
     #[test]

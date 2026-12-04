@@ -156,15 +156,25 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         drift.clone(),
     ));
 
+    let tasks = CancellationToken::new();
+    let _stop_tasks = tasks.clone().drop_guard();
     let (reg_tx, reg_rx) = mpsc::channel::<RegistrationEvent>(10_000);
-    tokio::spawn(handle_registration_events(monitor.clone(), reg_rx));
+    let registration_events = tokio::spawn(handle_registration_events(monitor.clone(), reg_rx));
 
-    start_crons(&monitor, &config.ntp_server, &drift);
+    start_crons(&monitor, &config.ntp_server, &drift, &tasks);
 
     if config.registrations_enabled() {
-        registrations::start(&config.validator_registrations, &relays, beacon.clone(), reg_tx)
-            .await
-            .map_err(|e| anyhow!("{e:#}\nfailed to start validator registration"))?;
+        registrations::start(
+            &config.validator_registrations,
+            &relays,
+            beacon.clone(),
+            reg_tx,
+            &tasks,
+        )
+        .await
+        .map_err(|e| anyhow!("{e:#}\nfailed to start validator registration"))?;
+    } else {
+        drop(reg_tx);
     }
 
     if let Some(coordinator) = &coordinator
@@ -178,6 +188,8 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         signal = wait_for_signal() => tracing::info!("Caught signal: {signal}"),
         () = shutdown.cancelled() => {}
     }
+    tasks.cancel();
+    let _ = registration_events.await;
     monitor.inflight.drain().await;
     if let Some(coordinator) = &coordinator {
         coordinator.stop();
@@ -244,14 +256,17 @@ async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
     Ok(())
 }
 
-fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>) {
+fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>, cancel: &CancellationToken) {
     {
         let server = ntp_server.to_string();
         let drift = drift.clone();
+        let cancel = cancel.clone();
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(CLOCK_DRIFT_INTERVAL);
             loop {
-                ticker.tick().await;
+                if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
+                    return;
+                }
                 if let Err(e) = sync_clock_drift(&server, &drift).await {
                     tracing::error!(error = format!("{e:#}"), "Failed to sync clock drift");
                 }

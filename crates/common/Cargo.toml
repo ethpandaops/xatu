@@ -51,9 +51,12 @@ alloy-rlp = { workspace = true, optional = true }
 reth-chainspec = { workspace = true, optional = true }
 reth-eth-wire = { workspace = true, optional = true }
 slot_clock = { workspace = true, optional = true }
+types = { workspace = true, optional = true }
+ethereum_ssz = { workspace = true, optional = true }
 
 [features]
 heap-profiling = ["dep:jemalloc_pprof", "dep:tikv-jemalloc-ctl"]
+beacon-block = ["dep:types", "dep:ethereum_ssz"]
 rpcbootstrap = [
     "dep:alloy-consensus",
     "dep:alloy-eips",

@@ -10384,6 +10384,7 @@ dependencies = [
  "axum",
  "chrono",
  "clap",
+ "ethereum_ssz",
  "flate2",
  "futures",
  "hex",
@@ -10413,6 +10414,7 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "types",
  "xatu-proto",
  "zstd 0.13.6",
 ]

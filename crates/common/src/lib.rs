@@ -1,3 +1,5 @@
+#[cfg(feature = "beacon-block")]
+pub mod beacon_block;
 pub mod bytes;
 pub mod config;
 pub mod devnet;

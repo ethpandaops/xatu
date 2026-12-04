@@ -89,30 +89,7 @@ impl Deriver {
             Ok(m) => Arc::clone(&m.spec),
             Err(_) => Arc::new(types::ChainSpec::mainnet()),
         };
-        let client = &self.ctx.beacon.client;
-        let block = BlockId::Slot(Slot::new(slot));
-        let ssz = client
-            .get_response(client.get_blob_sidecars_path(block)?, |b| b.accept(Accept::Ssz))
-            .await
-            .optional()?;
-        let Some(response) = ssz else {
-            return Ok(None);
-        };
-        if response
-            .headers()
-            .get(CONTENT_TYPE)
-            .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"))
-        {
-            let max = spec.max_blobs_per_block_within_fork(spec.fork_name_at_slot::<E>(Slot::new(slot)));
-            let bytes = response.bytes().await?;
-            return types::BlobSidecarList::<E>::from_ssz_bytes(&bytes, max as usize)
-                .map(Some)
-                .map_err(eth2::Error::InvalidSsz);
-        }
-        client
-            .get_blob_sidecars::<E>(block, None, &spec)
-            .await
-            .map(|r| r.map(eth2::BeaconResponse::into_data))
+        fetch_blob_sidecars(&self.ctx.beacon.client, &spec, slot).await
     }
 
     // Beacon nodes do not serve blob sidecars from Gloas, so blobs are rebuilt from the blobs endpoint and
@@ -265,6 +242,40 @@ impl Deriver {
     }
 }
 
+async fn fetch_blob_sidecars(
+    client: &eth2::BeaconNodeHttpClient,
+    spec: &types::ChainSpec,
+    slot: u64,
+) -> std::result::Result<Option<types::BlobSidecarList<E>>, eth2::Error> {
+    let block = BlockId::Slot(Slot::new(slot));
+    let ssz = match client
+        .get_response(client.get_blob_sidecars_path(block)?, |b| b.accept(Accept::Ssz))
+        .await
+        .optional()
+    {
+        Err(e) if is_status(&e, &[400, 406, 415, 500]) => None,
+        other => match other? {
+            Some(response) => Some(response),
+            None => return Ok(None),
+        },
+    };
+    if let Some(response) = ssz.filter(|r| {
+        r.headers()
+            .get(CONTENT_TYPE)
+            .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"))
+    }) {
+        let max = spec.max_blobs_per_block_within_fork(spec.fork_name_at_slot::<E>(Slot::new(slot)));
+        let bytes = response.bytes().await?;
+        if let Ok(sidecars) = types::BlobSidecarList::<E>::from_ssz_bytes(&bytes, max as usize) {
+            return Ok(Some(sidecars));
+        }
+    }
+    client
+        .get_blob_sidecars::<E>(block, None, spec)
+        .await
+        .map(|r| r.map(eth2::BeaconResponse::into_data))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,5 +320,42 @@ mod tests {
             "beacon node returned 1 blobs for 3 commitments, none for commitment 1"
         );
         assert!(matched(&[commit_a], &[]).is_err());
+    }
+
+    #[tokio::test]
+    async fn blob_sidecars_fall_back_to_json_when_the_node_refuses_ssz() {
+        use axum::{
+            Router,
+            http::{HeaderMap, StatusCode, header::ACCEPT},
+            routing::get,
+        };
+        let app = Router::new().route(
+            "/eth/v1/beacon/blob_sidecars/{block}",
+            get(|headers: HeaderMap| async move {
+                if headers
+                    .get(ACCEPT)
+                    .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"))
+                {
+                    (
+                        StatusCode::BAD_REQUEST,
+                        r#"{"code":400,"message":"Too many elements"}"#.to_string(),
+                    )
+                } else {
+                    (StatusCode::OK, r#"{"data":[]}"#.to_string())
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client = eth2::BeaconNodeHttpClient::new(
+            sensitive_url::SensitiveUrl::parse(&format!("http://{addr}")).unwrap(),
+            eth2::Timeouts::set_all(std::time::Duration::from_secs(5)),
+        );
+        let sidecars = fetch_blob_sidecars(&client, &types::ChainSpec::mainnet(), 11_717_632)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(sidecars.is_empty());
     }
 }

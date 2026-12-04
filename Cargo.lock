@@ -10303,6 +10303,7 @@ dependencies = [
  "ethereum_ssz",
  "ethereum_ssz_derive",
  "hex",
+ "parking_lot",
  "prometheus 0.14.0",
  "regex",
  "rsntp",

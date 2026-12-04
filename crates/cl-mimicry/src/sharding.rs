@@ -1,11 +1,7 @@
-use std::{
-    borrow::Cow,
-    collections::HashMap,
-    hash::Hasher,
-    sync::{Arc, RwLock},
-};
+use std::{borrow::Cow, collections::HashMap, hash::Hasher, sync::Arc};
 
 use anyhow::{Result, anyhow};
+use parking_lot::RwLock;
 use regex::Regex;
 use siphasher::sip::SipHasher24;
 use xatu_proto::xatu::event::Name;
@@ -278,19 +274,11 @@ impl UnifiedSharder {
 
     fn find_topic_config(&self, topic: &str, event_type: Name) -> Option<Arc<TopicShardingConfig>> {
         let key = (event_type, topic.to_string());
-        if let Some(cached) = self
-            .cache
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&key)
-        {
+        if let Some(cached) = self.cache.read().get(&key) {
             return cached.clone();
         }
         let config = self.match_topic_config(topic, event_type);
-        let mut cache = self
-            .cache
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut cache = self.cache.write();
         if cache.len() < MAX_TOPIC_CONFIG_CACHE_ENTRIES {
             cache.entry(key).or_insert_with(|| config.clone());
         }

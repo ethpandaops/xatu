@@ -21,6 +21,7 @@ clap.workspace = true
 ethereum_ssz.workspace = true
 ethereum_ssz_derive.workspace = true
 hex.workspace = true
+parking_lot.workspace = true
 prometheus.workspace = true
 regex.workspace = true
 rsntp.workspace = true

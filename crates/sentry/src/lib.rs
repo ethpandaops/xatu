@@ -16,6 +16,7 @@ mod execution;
 mod forkchoice;
 mod hexfmt;
 mod networks;
+pub mod otlp;
 mod produce_block_v4;
 mod schedules;
 mod sentry;
@@ -197,6 +198,8 @@ async fn start(
             .await
             .context("starting sink")?;
     }
+
+    s.start_otlp_receiver().await?;
 
     let summary = s.clone();
     tracing::info!(

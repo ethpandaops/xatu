@@ -1,0 +1,10 @@
+`lighthouse-traffic-context.json` holds the `eth.cl.traffic_context` records of `lighthouse-bandwidth.json` and `lighthouse-partial.json` from ethpandaops/xatu#1008, without the bucket, clock anchor and legacy aggregate fields that the spec drops now that traffic counts are OTLP metrics, relabeled as eth.telemetry/0.4.
+
+The original 0.5 CL and bandwidth fixtures match the measurement spec's
+`tests/fixtures/` at [efdd060](https://github.com/ethDreamer/pq-measurement-spec/tree/efdd060bd5814c10c31f2d1bef6e9a2e7fa8843c/tests/fixtures).
+`cross-client-conformance-05.json` includes individual records exercised by
+`check_serialized_validation`, `check_holding_store`,
+`check_publication_closure`, and `validate_readiness` at that revision.
+Additional decode-error records exercise unavailable timing and the independent
+order of validation start and failed decode. The spec's per-record reference
+checker accepts or rejects each of these records as indicated.

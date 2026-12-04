@@ -20,7 +20,7 @@ use types::{
     Hash256, PayloadAttestationMessage, SignedBeaconBlock, SignedExecutionPayloadBidGloas,
     SignedProposerPreferences,
 };
-use xatu_common::output::Sink;
+use xatu_common::output::{Admission, Sink};
 use xatu_proto::{
     pbjson_types::{Int64Value, UInt64Value},
     xatu::{
@@ -44,7 +44,7 @@ use crate::{
     forkchoice::ForkChoice,
     hexfmt::prefixed,
     networks::NETWORK_NAME_UNKNOWN,
-    sse,
+    otlp, sse,
 };
 use xatu_common::duration;
 
@@ -86,6 +86,7 @@ pub(crate) struct Sentry {
     drain_deadline: OnceLock<Instant>,
     pub(crate) fork_choice: ForkChoice,
     pub(crate) execution: crate::execution::Execution,
+    otlp: Mutex<Option<Arc<otlp::Receiver>>>,
 }
 
 impl Sentry {
@@ -131,6 +132,7 @@ impl Sentry {
             drain_deadline: OnceLock::new(),
             fork_choice: ForkChoice::new(),
             execution: crate::execution::Execution::default(),
+            otlp: Mutex::new(None),
         })
     }
 
@@ -214,6 +216,19 @@ impl Sentry {
 
     pub(crate) async fn handle(&self, event: DecoratedEvent) -> Result<()> {
         self.beacon.synced()?;
+        let event_type = self.record_decorated_event(&event);
+        let event = Arc::new(event);
+        for (i, sink) in self.sinks.iter().enumerate() {
+            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await {
+                self.log_sink_error(i, event_type, &e);
+            }
+        }
+        Ok(())
+    }
+
+    /// Counts `event` in the decorated event metric and the summary, returning
+    /// its event type.
+    fn record_decorated_event(&self, event: &DecoratedEvent) -> i32 {
         let network = event
             .meta
             .as_ref()
@@ -230,27 +245,117 @@ impl Sentry {
         let name = Name::try_from(event_type).map_or(NETWORK_NAME_UNKNOWN, |n| n.as_str_name());
         self.metrics.decorated.with_label_values(&[name, &network]).inc();
         self.exported.fetch_add(1, Ordering::Relaxed);
+        event_type
+    }
+
+    fn log_sink_error(&self, i: usize, event_type: i32, e: &anyhow::Error) {
+        let mut s = self.sink_suppress[i]
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if s.0.is_some_and(|t| t.elapsed() < Duration::from_secs(10)) {
+            s.1 += 1;
+            return;
+        }
+        tracing::error!(
+            module = "sentry",
+            error = %e,
+            sink = self.sinks[i].sink_type(),
+            event_type = event_type,
+            suppressed = s.1,
+            "Failed to send event to sink"
+        );
+        *s = (Some(Instant::now()), 0);
+    }
+
+    /// The client meta of an OTLP event, once the beacon node metadata is
+    /// ready. Its timestamps come from the sender, so no clock drift applies.
+    pub(crate) fn otlp_client_meta(&self) -> Result<ClientMeta> {
+        self.beacon.metadata_ready()?;
+        if self.config.name.is_empty() {
+            self.beacon.node_id_hash()?;
+        }
+        let mut meta = self.client_meta(0);
+        meta.clock_drift = 0;
+        Ok(meta)
+    }
+
+    /// Hands an OTLP event to every sink, skipping the synced check, and
+    /// combines what the sinks report into the event's admission.
+    pub(crate) async fn admit_otlp_event(
+        &self,
+        event: DecoratedEvent,
+        cancel: CancellationToken,
+    ) -> otlp::Admission {
+        let event_type = self.record_decorated_event(&event);
         let event = Arc::new(event);
+        let (mut admitted, mut unknown, mut rejected, mut retryable) = (false, false, false, false);
         for (i, sink) in self.sinks.iter().enumerate() {
-            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await {
-                let mut s = self.sink_suppress[i]
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if s.0.is_some_and(|t| t.elapsed() < Duration::from_secs(10)) {
-                    s.1 += 1;
-                    continue;
+            if cancel.is_cancelled() {
+                (rejected, retryable) = (true, true);
+                break;
+            }
+            let (admission, result) = sink.admit_decorated_event(event.clone()).await;
+            let transient = result
+                .as_ref()
+                .err()
+                .is_some_and(xatu_common::output::is_transient_write_error);
+            if let Err(e) = &result {
+                self.log_sink_error(i, event_type, e);
+            }
+            match admission {
+                Admission::Admitted => admitted = true,
+                Admission::Filtered => {}
+                Admission::Rejected => {
+                    rejected = true;
+                    retryable = retryable || transient;
                 }
-                tracing::error!(
-                    module = "sentry",
-                    error = %e,
-                    sink = sink.sink_type(),
-                    event_type = event_type,
-                    suppressed = s.1,
-                    "Failed to send event to sink"
-                );
-                *s = (Some(Instant::now()), 0);
+                Admission::Unknown => unknown = true,
             }
         }
+        if rejected && (admitted || unknown) {
+            otlp::Admission::Incomplete
+        } else if retryable {
+            otlp::Admission::Unavailable
+        } else if rejected {
+            otlp::Admission::Rejected
+        } else if unknown || self.sinks.is_empty() {
+            otlp::Admission::Unknown
+        } else if admitted {
+            otlp::Admission::Admitted
+        } else {
+            otlp::Admission::Filtered
+        }
+    }
+
+    /// Starts the OTLP receiver when `otlp.enabled` is set.
+    pub(crate) async fn start_otlp_receiver(self: &Arc<Self>) -> Result<()> {
+        let Some(config) = self.config.otlp.clone().filter(|c| c.enabled) else {
+            return Ok(());
+        };
+        let meta = Arc::downgrade(self);
+        let emit = Arc::downgrade(self);
+        let receiver = otlp::Receiver::new(
+            config,
+            Arc::new(move || {
+                meta.upgrade()
+                    .ok_or_else(|| anyhow!("sentry is stopped"))?
+                    .otlp_client_meta()
+            }),
+            Arc::new(move |event, cancel| {
+                let sentry = emit.upgrade();
+                Box::pin(async move {
+                    match sentry {
+                        Some(s) => s.admit_otlp_event(event, cancel).await,
+                        None => otlp::Admission::Unavailable,
+                    }
+                })
+            }),
+        )?;
+        receiver.start().await?;
+        *self
+            .otlp
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(receiver));
         Ok(())
     }
 
@@ -1136,6 +1241,14 @@ impl Sentry {
             handle.abort();
         }
         self.execution.shutdown().await;
+        let receiver = self
+            .otlp
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(receiver) = receiver {
+            receiver.stop().await;
+        }
         tracing::info!(module = "sentry", "Flushing sinks");
         let mut errs = Vec::new();
         for sink in &self.sinks {
@@ -1261,6 +1374,107 @@ mod tests {
             self.0.lock().unwrap().extend(events);
             Ok(())
         }
+    }
+
+    struct Admits(Admission, Option<xatu_common::processor::WriteError>);
+
+    #[async_trait::async_trait]
+    impl Sink for Admits {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "admits"
+        }
+        fn name(&self) -> &'static str {
+            "admits"
+        }
+        async fn handle_new_decorated_events(&self, _: Vec<xatu_common::output::Event>) -> Result<()> {
+            Ok(())
+        }
+        async fn admit_decorated_event(&self, _: xatu_common::output::Event) -> (Admission, Result<()>) {
+            let result = match (self.0, self.1) {
+                (_, Some(e)) => Err(e.into()),
+                (Admission::Rejected, None) => Err(anyhow!("export failed")),
+                _ => Ok(()),
+            };
+            (self.0, result)
+        }
+    }
+
+    #[tokio::test]
+    async fn otlp_admission_combines_every_sink() {
+        use xatu_common::processor::WriteError::{QueueFull, ShuttingDown};
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: "http://127.0.0.1:1".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        let sink = |a, e| Arc::new(Admits(a, e)) as Arc<dyn Sink>;
+        let cases = [
+            (vec![], otlp::Admission::Unknown),
+            (vec![sink(Admission::Admitted, None)], otlp::Admission::Admitted),
+            (
+                vec![sink(Admission::Admitted, None), sink(Admission::Filtered, None)],
+                otlp::Admission::Admitted,
+            ),
+            (vec![sink(Admission::Filtered, None)], otlp::Admission::Filtered),
+            (
+                vec![sink(Admission::Admitted, None), sink(Admission::Unknown, None)],
+                otlp::Admission::Unknown,
+            ),
+            (vec![sink(Admission::Rejected, None)], otlp::Admission::Rejected),
+            (
+                vec![
+                    sink(Admission::Rejected, Some(QueueFull)),
+                    sink(Admission::Filtered, None),
+                ],
+                otlp::Admission::Unavailable,
+            ),
+            (
+                vec![sink(Admission::Rejected, Some(ShuttingDown))],
+                otlp::Admission::Unavailable,
+            ),
+            (
+                vec![
+                    sink(Admission::Rejected, Some(QueueFull)),
+                    sink(Admission::Admitted, None),
+                ],
+                otlp::Admission::Incomplete,
+            ),
+            (
+                vec![sink(Admission::Unknown, None), sink(Admission::Rejected, None)],
+                otlp::Admission::Incomplete,
+            ),
+        ];
+        for (sinks, want) in cases {
+            let n = sinks.len();
+            let sentry = Sentry::new(config.clone(), String::new(), beacon.clone(), sinks);
+            let got = sentry
+                .admit_otlp_event(DecoratedEvent::default(), CancellationToken::new())
+                .await;
+            assert_eq!(got, want, "{n} sinks");
+        }
+        let sentry = Sentry::new(
+            config.clone(),
+            String::new(),
+            beacon.clone(),
+            vec![sink(Admission::Admitted, None)],
+        );
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        assert_eq!(
+            sentry
+                .admit_otlp_event(DecoratedEvent::default(), cancelled)
+                .await,
+            otlp::Admission::Unavailable
+        );
     }
 
     #[tokio::test]

@@ -6597,6 +6597,8 @@ dependencies = [
  "opentelemetry 0.33.1",
  "opentelemetry_sdk 0.33.1",
  "prost 0.14.6",
+ "tonic 0.14.9",
+ "tonic-prost",
 ]
 
 [[package]]
@@ -11518,10 +11520,14 @@ dependencies = [
  "enr",
  "eth2",
  "ethereum_ssz",
+ "flate2",
  "futures",
  "hex",
+ "http-body-util",
  "memchr",
+ "opentelemetry-proto 0.33.1",
  "prometheus 0.14.0",
+ "prost 0.14.6",
  "rand 0.9.5",
  "reqwest 0.12.28",
  "rsntp",
@@ -11534,6 +11540,7 @@ dependencies = [
  "snap",
  "tokio",
  "tokio-util",
+ "tonic 0.14.9",
  "tracing",
  "types",
  "uuid",

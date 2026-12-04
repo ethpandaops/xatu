@@ -46,6 +46,11 @@ alloy-json-rpc.workspace = true
 tokio-util.workspace = true
 rand.workspace = true
 memchr.workspace = true
+opentelemetry-proto.workspace = true
+tonic.workspace = true
+prost.workspace = true
+flate2.workspace = true
+http-body-util.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true

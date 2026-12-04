@@ -4,8 +4,8 @@ use std::sync::{
 };
 
 use anyhow::{Result, anyhow, bail};
-use tonic::{Code, Request, Status};
-use xatu_common::output::xatu::CoordinatorRpc;
+use tonic::{Request, Status};
+use xatu_common::output::xatu::{CoordinatorRpc, code_name};
 use xatu_proto::xatu::{
     GetRelayMonitorLocationRequest, RelayMonitorLocation, RelayMonitorType, UpsertRelayMonitorLocationRequest,
 };
@@ -19,12 +19,11 @@ pub(crate) struct Coordinator {
 }
 
 fn status_error(status: &Status) -> anyhow::Error {
-    let code = match status.code() {
-        Code::Ok => "OK".to_string(),
-        Code::Cancelled => "Canceled".to_string(),
-        other => format!("{other:?}"),
-    };
-    anyhow!("rpc error: code = {code} desc = {}", status.message())
+    anyhow!(
+        "rpc error: code = {} desc = {}",
+        code_name(status.code()),
+        status.message()
+    )
 }
 
 impl Coordinator {

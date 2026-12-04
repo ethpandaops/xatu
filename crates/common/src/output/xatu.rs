@@ -226,7 +226,7 @@ impl MonitoredCall {
             m.received.with_label_values(&UNARY).inc();
         }
         m.handled
-            .with_label_values(&["unary", GRPC_SERVICE, GRPC_METHOD, code_label(code)])
+            .with_label_values(&["unary", GRPC_SERVICE, GRPC_METHOD, code_name(code)])
             .inc();
     }
 }
@@ -239,7 +239,8 @@ impl Drop for MonitoredCall {
     }
 }
 
-fn code_label(code: Code) -> &'static str {
+/// The gRPC name of `code`, as in `grpc_code` metric labels and `rpc error: code = <name>` texts.
+pub fn code_name(code: Code) -> &'static str {
     match code {
         Code::Ok => "OK",
         Code::Cancelled => "Canceled",

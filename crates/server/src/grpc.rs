@@ -12,6 +12,7 @@ use axum::extract::State;
 use futures::Stream;
 use prometheus::{CounterVec, HistogramVec};
 use tonic::{Code, Request, Response, Status};
+use xatu_common::output::xatu::code_name;
 use xatu_proto::xatu::{CreateEventsRequest, CreateEventsResponse, event_ingester_server::EventIngester};
 
 use crate::ingest::{AuthError, Origin, Pipeline};
@@ -77,28 +78,6 @@ const CODES: [Code; 17] = [
     Code::DataLoss,
     Code::Unauthenticated,
 ];
-
-fn code_name(code: Code) -> &'static str {
-    match code {
-        Code::Ok => "OK",
-        Code::Cancelled => "Canceled",
-        Code::Unknown => "Unknown",
-        Code::InvalidArgument => "InvalidArgument",
-        Code::DeadlineExceeded => "DeadlineExceeded",
-        Code::NotFound => "NotFound",
-        Code::AlreadyExists => "AlreadyExists",
-        Code::PermissionDenied => "PermissionDenied",
-        Code::ResourceExhausted => "ResourceExhausted",
-        Code::FailedPrecondition => "FailedPrecondition",
-        Code::Aborted => "Aborted",
-        Code::OutOfRange => "OutOfRange",
-        Code::Unimplemented => "Unimplemented",
-        Code::Internal => "Internal",
-        Code::Unavailable => "Unavailable",
-        Code::DataLoss => "DataLoss",
-        Code::Unauthenticated => "Unauthenticated",
-    }
-}
 
 /// gRPC method type label, as `grpc_prometheus` derives it from the stream flags.
 pub fn method_type(client_streaming: bool, server_streaming: bool) -> &'static str {

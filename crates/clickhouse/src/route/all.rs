@@ -7,7 +7,6 @@ pub fn all() -> Vec<Box<dyn Route>> {
         beacon::beacon_api_eth_v2_beacon_block::route(),
         beacon::beacon_api_eth_v3_validator_block::route(),
         canonical::canonical_beacon_block::route(),
-        canonical::canonical_beacon_sync_committee::route(),
         execution::mempool_transaction::route(),
         libp2p::libp2p_peer::route(),
     ]);

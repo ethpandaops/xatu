@@ -221,6 +221,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_state_pending_partial_withdrawal::route(),
         canonical_beacon_state_ptc_member::route(),
         canonical_beacon_state_randao::route(),
+        canonical_beacon_sync_committee::route(),
         canonical_beacon_sync_committee_reward::route(),
         canonical_beacon_validators::route(),
         canonical_beacon_validators_pubkeys::route(),

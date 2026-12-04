@@ -153,6 +153,12 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
             false,
             "nonempty({0}).map_or_else(Vec::new, |s| s.split(',').map(str::to_string).collect::<Vec<_>>())",
         ),
+        "validator_aggregates" => f(
+            &[P::Any],
+            raw,
+            false,
+            "{0}.iter().map(|agg| wrapped_u32s(&agg.validators)).collect::<Vec<_>>()",
+        ),
         "conn_direction" => f(&[P::Any], str_, false, "conn_direction({0})"),
         "ns_to_ms" => f(&[P::Any], raw, false, "{0}.map(|v| v / 1_000_000)"),
         "peer_key_or_zero" => f(&[P::Str, P::Str], i64_, false, "peer_key_or_zero({0}, {1})"),

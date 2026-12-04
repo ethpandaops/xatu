@@ -526,8 +526,9 @@ tables:
       - additional.epoch.number
       - additional.epoch.start_date_time
   canonical_beacon_sync_committee:
-    custom: true
     events: [BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE]
+    columns:
+      validator_aggregates: 'validator_aggregates(payload.sync_committee.validator_aggregates)'
   canonical_beacon_sync_committee_reward:
     events: [BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE_REWARD]
     require:

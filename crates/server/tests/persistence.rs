@@ -3,11 +3,12 @@ use std::sync::Arc;
 use tonic::Request;
 use xatu_proto::xatu::{
     BackfillingCheckpointMarker, CannonLocation, CannonLocationEthV2BeaconBlock, CannonType,
+    CoordinateConsensusNodeRecordsRequest, CoordinatedNodeRecord, CreateNodeRecordsRequest,
     GetCannonLocationRequest, ListStalledConsensusNodeRecordsRequest, UpsertCannonLocationRequest,
     cannon_location, coordinator_server::Coordinator,
 };
 use xatu_server::{
-    coordinator::{self, CoordinatorService},
+    coordinator::{self, CoordinatorService, NodeRecordConfig},
     persistence,
 };
 
@@ -148,4 +149,119 @@ async fn stalled_node_record_checkouts_skip_records_another_checkout_holds() {
 
     assert_eq!(while_held, ["b", "c"]);
     assert_eq!(after, ["a"]);
+}
+
+fn coordinated(enrs: impl IntoIterator<Item = (String, bool)>) -> CoordinateConsensusNodeRecordsRequest {
+    CoordinateConsensusNodeRecordsRequest {
+        client_id: "client".into(),
+        node_records: enrs
+            .into_iter()
+            .map(|(node_record, connected)| CoordinatedNodeRecord {
+                node_record,
+                connected,
+                connection_attempts: 0,
+            })
+            .collect(),
+        limit: 1,
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn coordinate_keeps_the_last_activity_of_a_repeated_record() {
+    let db = Database::new().await.unwrap();
+    db.admin
+        .batch_execute("INSERT INTO node_record (enr, id) VALUES ('a', 'v4')")
+        .await
+        .unwrap();
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), db.client().unwrap(), None).unwrap();
+
+    service
+        .coordinate_consensus_node_records(Request::new(coordinated([
+            ("a".to_string(), false),
+            ("a".to_string(), true),
+        ])))
+        .await
+        .unwrap();
+    let connected: bool = db
+        .admin
+        .query_one("SELECT connected FROM node_record_activity WHERE enr = 'a'", &[])
+        .await
+        .unwrap()
+        .get(0);
+
+    assert!(connected);
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn coordinate_records_activity_for_more_records_than_one_statement_can_bind() {
+    let db = Database::new().await.unwrap();
+    db.admin
+        .batch_execute(
+            "INSERT INTO node_record (enr, id) SELECT 'enr:' || g, 'v4' FROM generate_series(1, 14000) g",
+        )
+        .await
+        .unwrap();
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), db.client().unwrap(), None).unwrap();
+
+    service
+        .coordinate_consensus_node_records(Request::new(coordinated(
+            (1..=14000).map(|i| (format!("enr:{i}"), true)),
+        )))
+        .await
+        .unwrap();
+    let activities: i64 = db
+        .admin
+        .query_one("SELECT count(*) FROM node_record_activity", &[])
+        .await
+        .unwrap()
+        .get(0);
+
+    assert_eq!(activities, 14000);
+}
+
+fn signed_enr(i: u32) -> anyhow::Result<String> {
+    let mut secret = [1_u8; 32];
+    secret[28..].copy_from_slice(&i.to_be_bytes());
+    let key = enr::k256::ecdsa::SigningKey::from_slice(&secret)?;
+    let record = enr::Enr::builder()
+        .ip4(std::net::Ipv4Addr::new(10, 0, 0, 1))
+        .udp4(30303)
+        .build(&key)?;
+    Ok(record.to_base64())
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn node_record_batches_larger_than_one_statement_can_bind_are_stored() {
+    let db = Database::new().await.unwrap();
+    let config = coordinator::Config {
+        node_record: NodeRecordConfig {
+            max_queue_size: 3000,
+            max_export_batch_size: 3000,
+            ..NodeRecordConfig::default()
+        },
+        ..coordinator::Config::default()
+    };
+    let service = CoordinatorService::new(config, db.client().unwrap(), None).unwrap();
+    let node_records = (1..=3000).map(signed_enr).collect::<anyhow::Result<_>>().unwrap();
+
+    service.start().await;
+    service
+        .create_node_records(Request::new(CreateNodeRecordsRequest { node_records }))
+        .await
+        .unwrap();
+    service.stop().await;
+    let stored: i64 = db
+        .admin
+        .query_one("SELECT count(*) FROM node_record", &[])
+        .await
+        .unwrap()
+        .get(0);
+
+    assert_eq!(stored, 3000);
 }

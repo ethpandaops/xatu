@@ -1,4 +1,4 @@
-use std::{net::IpAddr, str::FromStr, time::SystemTime};
+use std::{collections::HashSet, net::IpAddr, str::FromStr, time::SystemTime};
 
 use anyhow::{Result, anyhow, bail};
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
@@ -155,6 +155,8 @@ pub struct Client {
 
 const NODE_RECORD_COLUMNS: &str = "enr, signature, seq, consecutive_dial_attempts, id, secp256k1, ip4, ip6, geo_city, geo_country, geo_country_code, geo_continent_code, geo_longitude, geo_latitude, geo_autonomous_system_number, geo_autonomous_system_organization, tcp4, tcp6, udp4, udp6, eth2, attnets, syncnets, node_id, peer_id, cgc, next_fork_digest";
 
+const ROWS_PER_STATEMENT: usize = 1000;
+
 const CONSENSUS_COLUMNS: &str = "consensus_id, enr, node_id, peer_id, create_time, name, fork_digest, next_fork_digest, finalized_root, finalized_epoch, head_root, head_slot, cgc, network_id";
 
 fn db_error(e: tokio_postgres::Error) -> anyhow::Error {
@@ -207,47 +209,46 @@ impl Client {
     }
 
     pub async fn insert_node_records(&self, records: &[NodeRecord]) -> Result<()> {
-        if records.is_empty() {
-            return Ok(());
+        for batch in records.chunks(ROWS_PER_STATEMENT) {
+            let mut params: Vec<Param> = Vec::with_capacity(batch.len() * 27);
+            let mut rows = Vec::with_capacity(batch.len());
+            for r in batch {
+                let start = params.len() + 1;
+                params.push(Box::new(r.enr.clone()));
+                params.push(Box::new(r.signature.clone()));
+                params.push(Box::new(r.seq));
+                params.push(Box::new(0_i32));
+                params.push(Box::new(r.id.clone()));
+                params.push(Box::new(r.secp256k1.clone()));
+                params.push(Box::new(r.ip4));
+                params.push(Box::new(r.ip6));
+                params.push(Box::new(r.geo_city.clone()));
+                params.push(Box::new(r.geo_country.clone()));
+                params.push(Box::new(r.geo_country_code.clone()));
+                params.push(Box::new(r.geo_continent_code.clone()));
+                params.push(Box::new(r.geo_longitude));
+                params.push(Box::new(r.geo_latitude));
+                params.push(Box::new(r.geo_autonomous_system_number));
+                params.push(Box::new(r.geo_autonomous_system_organization.clone()));
+                params.push(Box::new(r.tcp4));
+                params.push(Box::new(r.tcp6));
+                params.push(Box::new(r.udp4));
+                params.push(Box::new(r.udp6));
+                params.push(Box::new(r.eth2.clone()));
+                params.push(Box::new(r.attnets.clone()));
+                params.push(Box::new(r.syncnets.clone()));
+                params.push(Box::new(r.node_id.clone()));
+                params.push(Box::new(r.peer_id.clone()));
+                params.push(Box::new(r.cgc.clone()));
+                params.push(Box::new(r.next_fork_digest.clone()));
+                rows.push(format!("({})", placeholders(start, params.len() + 1 - start)));
+            }
+            let sql = format!(
+                "INSERT INTO node_record ({NODE_RECORD_COLUMNS}) VALUES {} ON CONFLICT (enr) DO NOTHING",
+                rows.join(", ")
+            );
+            self.exec(&sql, &params).await?;
         }
-        let mut params: Vec<Param> = Vec::with_capacity(records.len() * 27);
-        let mut rows = Vec::with_capacity(records.len());
-        for r in records {
-            let start = params.len() + 1;
-            params.push(Box::new(r.enr.clone()));
-            params.push(Box::new(r.signature.clone()));
-            params.push(Box::new(r.seq));
-            params.push(Box::new(0_i32));
-            params.push(Box::new(r.id.clone()));
-            params.push(Box::new(r.secp256k1.clone()));
-            params.push(Box::new(r.ip4));
-            params.push(Box::new(r.ip6));
-            params.push(Box::new(r.geo_city.clone()));
-            params.push(Box::new(r.geo_country.clone()));
-            params.push(Box::new(r.geo_country_code.clone()));
-            params.push(Box::new(r.geo_continent_code.clone()));
-            params.push(Box::new(r.geo_longitude));
-            params.push(Box::new(r.geo_latitude));
-            params.push(Box::new(r.geo_autonomous_system_number));
-            params.push(Box::new(r.geo_autonomous_system_organization.clone()));
-            params.push(Box::new(r.tcp4));
-            params.push(Box::new(r.tcp6));
-            params.push(Box::new(r.udp4));
-            params.push(Box::new(r.udp6));
-            params.push(Box::new(r.eth2.clone()));
-            params.push(Box::new(r.attnets.clone()));
-            params.push(Box::new(r.syncnets.clone()));
-            params.push(Box::new(r.node_id.clone()));
-            params.push(Box::new(r.peer_id.clone()));
-            params.push(Box::new(r.cgc.clone()));
-            params.push(Box::new(r.next_fork_digest.clone()));
-            rows.push(format!("({})", placeholders(start, params.len() + 1 - start)));
-        }
-        let sql = format!(
-            "INSERT INTO node_record ({NODE_RECORD_COLUMNS}) VALUES {} ON CONFLICT (enr) DO NOTHING",
-            rows.join(", ")
-        );
-        self.exec(&sql, &params).await?;
         Ok(())
     }
 
@@ -407,28 +408,35 @@ impl Client {
         Ok(())
     }
 
+    /// Of the activities with the same ENR and client, the last one wins.
     pub async fn upsert_node_record_activities(&self, activities: &[Activity]) -> Result<()> {
-        if activities.is_empty() {
-            return Ok(());
-        }
+        let mut seen = HashSet::new();
+        let mut latest: Vec<&Activity> = activities
+            .iter()
+            .rev()
+            .filter(|a| seen.insert((a.enr.as_str(), a.client_id.as_str())))
+            .collect();
+        latest.reverse();
         let now = SystemTime::now();
-        let mut params: Vec<Param> = Vec::with_capacity(activities.len() * 5);
-        let mut rows = Vec::with_capacity(activities.len());
-        for a in activities {
-            let start = params.len() + 1;
-            params.push(Box::new(a.enr.clone()));
-            params.push(Box::new(a.client_id.clone()));
-            params.push(Box::new(now));
-            params.push(Box::new(now));
-            params.push(Box::new(a.connected));
-            rows.push(format!("(DEFAULT, {})", placeholders(start, 5)));
+        for batch in latest.chunks(ROWS_PER_STATEMENT) {
+            let mut params: Vec<Param> = Vec::with_capacity(batch.len() * 5);
+            let mut rows = Vec::with_capacity(batch.len());
+            for a in batch {
+                let start = params.len() + 1;
+                params.push(Box::new(a.enr.clone()));
+                params.push(Box::new(a.client_id.clone()));
+                params.push(Box::new(now));
+                params.push(Box::new(now));
+                params.push(Box::new(a.connected));
+                rows.push(format!("(DEFAULT, {})", placeholders(start, 5)));
+            }
+            let sql = format!(
+                "INSERT INTO node_record_activity (activity_id, enr, client_id, create_time, update_time, connected) VALUES {} \
+                 ON CONFLICT ON CONSTRAINT c_unique DO UPDATE SET update_time = EXCLUDED.update_time, connected = EXCLUDED.connected",
+                rows.join(", ")
+            );
+            self.exec(&sql, &params).await?;
         }
-        let sql = format!(
-            "INSERT INTO node_record_activity (activity_id, enr, client_id, create_time, update_time, connected) VALUES {} \
-             ON CONFLICT ON CONSTRAINT c_unique DO UPDATE SET update_time = EXCLUDED.update_time, connected = EXCLUDED.connected",
-            rows.join(", ")
-        );
-        self.exec(&sql, &params).await?;
         Ok(())
     }
 

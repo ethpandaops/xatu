@@ -1,0 +1,12 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+disallowed-methods = [
+    { path = "bls::generics::GenericSignature::verify", reason = "cannon enables bls/fake_crypto, which makes BLS verification always succeed" },
+    { path = "bls::generics::GenericAggregateSignature::fast_aggregate_verify", reason = "cannon enables bls/fake_crypto, which makes BLS verification always succeed" },
+    { path = "bls::generics::GenericAggregateSignature::eth_fast_aggregate_verify", reason = "cannon enables bls/fake_crypto, which makes BLS verification always succeed" },
+    { path = "bls::generics::GenericAggregateSignature::aggregate_verify", reason = "cannon enables bls/fake_crypto, which makes BLS verification always succeed" },
+    { path = "bls::impls::blst::verify_signature_sets", reason = "cannon enables bls/fake_crypto, which makes BLS verification always succeed" },
+    { path = "bls::impls::fake_crypto::verify_signature_sets", reason = "cannon enables bls/fake_crypto, which makes BLS verification always succeed" },
+]

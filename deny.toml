@@ -1,0 +1,139 @@
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 via elliptic-curve 0.13 (k256); no compatible fixed release, and its only secrets here are devp2p/libp2p node identity keys" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono is required by Lighthouse crates; no maintained drop-in replacement upstream yet" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "GPL-3.0-only",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "OpenSSL",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+[[licenses.clarify]]
+crate = "bls"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "builder_types"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "eth2"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "eth2_interop_keypairs"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fixed_bytes"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fork_choice"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "int_to_bytes"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "kzg"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "logging"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "merkle_proof"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "metrics"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "pretty_reqwest_error"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "proto_array"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "slot_clock"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "state_processing"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "swap_or_not_shuffle"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "types"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "workspace_members"
+expression = "Apache-2.0"
+license-files = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = [
+    "https://github.com/sigp/lighthouse",
+    "https://github.com/sigp/ssz_types",
+    "https://github.com/sigp/milhouse",
+    "https://github.com/sigp/ethereum_ssz",
+    "https://github.com/sigp/tree_hash",
+    "https://github.com/paradigmxyz/reth",
+]

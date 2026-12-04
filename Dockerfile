@@ -1,29 +1,24 @@
-FROM golang:1.26.11 AS builder
+FROM rust:1.100-bookworm AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  cmake \
+  protobuf-compiler \
+  libprotobuf-dev \
+  libssl-dev \
+  libzstd-dev \
+  zlib1g-dev \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY go.sum go.mod ./
-# Module and build caches live in cache mounts, not layers, so a source change
-# recompiles only the packages it touched. CI persists them across runs with
-# buildkit-cache-dance (see .github/workflows/build-cache.yaml).
-RUN --mount=type=cache,target=/go/pkg/mod \
-  go mod download
-COPY . .
-# Version metadata is injected at release time (see .github/workflows/goreleaser.yaml);
-# local/CI builds fall back to dev defaults. GOOS/GOARCH come from BuildKit's
-# predefined platform args so the multi-arch release build stamps the right
-# values under QEMU emulation.
-ARG TARGETOS
-ARG TARGETARCH
+COPY pkg/proto pkg/proto
+COPY deploy/migrations/clickhouse deploy/migrations/clickhouse
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY crates crates
 ARG VERSION=dev
 ARG GIT_COMMIT=unknown
-RUN --mount=type=cache,target=/go/pkg/mod \
-  --mount=type=cache,target=/root/.cache/go-build \
-  go build \
-  -ldflags="-s -w \
-  -X github.com/ethpandaops/xatu/pkg/proto/xatu.Release=${VERSION} \
-  -X github.com/ethpandaops/xatu/pkg/proto/xatu.GitCommit=${GIT_COMMIT} \
-  -X github.com/ethpandaops/xatu/pkg/proto/xatu.GOOS=${TARGETOS} \
-  -X github.com/ethpandaops/xatu/pkg/proto/xatu.GOARCH=${TARGETARCH}" \
-  -o /bin/app .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+  --mount=type=cache,target=/usr/local/cargo/git \
+  --mount=type=cache,target=/src/target \
+  XATU_RELEASE="${VERSION}" XATU_GIT_COMMIT="${GIT_COMMIT}" cargo build --release --locked -p xatu \
+  && install -m 0755 target/release/xatu /bin/xatu
 
 # cryo is the execution-layer extractor used by EL cannon. We build from git
 # (matching ethpandaops/base-images clickhouse-tools, the source of the legacy
@@ -44,14 +39,19 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # fails the whole block on a larger one; the patch saturates it (cryo never outputs it).
 # cryo's `blocks` dataset has no blob gas columns; the second patch adds
 # blob_gas_used and excess_blob_gas.
+# cryo's `transactions` dataset decodes blocks and receipts with alloy's Ethereum
+# envelope and fails a whole block on a transaction type it does not know, such as
+# an EIP-8141 frame transaction; the third patch decodes those with AnyNetwork.
 FROM rust:1.96-bookworm AS cryo-builder
 ARG CRYO_GIT_REF=559b65455d7ef6b03e8e9e96a0e50fd4fe8a9c86
 COPY deploy/cryo/alloy-eip7702-uint256-auth-chain-id.patch /tmp/alloy-eip7702.patch
 COPY deploy/cryo/cryo-blocks-blob-gas.patch /tmp/cryo-blocks-blob-gas.patch
+COPY deploy/cryo/cryo-transactions-any-tx-type.patch /tmp/cryo-transactions-any-tx-type.patch
 RUN git clone --quiet https://github.com/paradigmxyz/cryo /src/cryo \
   && git -C /src/cryo checkout --quiet "${CRYO_GIT_REF}" \
   && cd /src/cryo \
   && git apply /tmp/cryo-blocks-blob-gas.patch \
+  && git apply /tmp/cryo-transactions-any-tx-type.patch \
   && cargo fetch --locked \
   && cp -R "${CARGO_HOME}"/registry/src/*/alloy-eip7702-0.4.1 alloy-eip7702 \
   && git apply --directory=alloy-eip7702 /tmp/alloy-eip7702.patch \
@@ -61,13 +61,13 @@ RUN git clone --quiet https://github.com/paradigmxyz/cryo /src/cryo \
   && install -m 0755 target/release/cryo /usr/local/cargo/bin/cryo \
   && rm -rf /src/cryo
 
-FROM ubuntu:latest
+FROM debian:bookworm-slim
 RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends \
-  libssl-dev \
+  libssl3 \
   ca-certificates \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
-COPY --from=builder /bin/app /xatu
+COPY --from=builder /bin/xatu /xatu
 COPY --from=cryo-builder /usr/local/cargo/bin/cryo /usr/local/bin/cryo
 EXPOSE 5555
 ENTRYPOINT ["/xatu"]

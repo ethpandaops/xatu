@@ -84,7 +84,7 @@ Store configuration for Redis server.
 
 | Name| Type | Default | Description |
 | --- | --- | --- | --- |
-| store.config.address | string |  | The address of the redis server. [Details on the address format](https://github.com/redis/go-redis/blob/97b491aaceafb0078fa31ee23d26b439bdc78387/options.go#L222) |
+| store.config.address | string |  | The address of the redis server, a URL such as `redis://[user:password@]host:port/db` |
 | store.config.prefix | string | `xatu` | The redis key prefix to use |
 
 ### Store `redis-cluster` configuration
@@ -93,7 +93,7 @@ Store configuration for Redis cluster.
 
 | Name| Type | Default | Description |
 | --- | --- | --- | --- |
-| store.config.address | string |  | The address of the redis cluster. [Details on the address format](https://github.com/redis/go-redis/blob/97b491aaceafb0078fa31ee23d26b439bdc78387/cluster.go#L137) |
+| store.config.address | string |  | The address of the redis cluster: the URL of one node, with every other node as an `addr` query parameter, such as `redis://[user:password@]host1:port1?addr=host2:port2&addr=host3:port3` |
 | store.config.prefix | string | `xatu` | The redis key prefix to use |
 
 ### GeoIP `maxmind` configuration
@@ -218,6 +218,8 @@ The HTTP ingester provides an HTTP endpoint for receiving events, as an alternat
 
 The HTTP ingester reuses the `services.eventIngester` configuration for authorization, outputs, and other settings.
 
+Like the gRPC services, it accepts requests of up to 100 MiB: a body larger than that on the wire, or after gzip decompression, is rejected with `413 Payload Too Large`.
+
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
 | httpIngester.enabled | bool | `false` | Enable the HTTP ingester |
@@ -276,10 +278,10 @@ migrate -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disa
 # docker
 docker run -d --name xatu-server -v $HOST_DIR_CHANGE_ME/config.yaml:/opt/xatu/config.yaml -p 9090:9090 -p 8080:8080 -it ethpandaops/xatu:latest server --config /opt/xatu/config.yaml
 # build
-go build -o dist/xatu main.go
-./dist/xatu server --config server.yaml
+cargo build --release -p xatu
+./target/release/xatu server --config server.yaml
 # dev
-go run main.go server --config server.yaml
+cargo run -p xatu -- server --config server.yaml
 ```
 
 ### Running locally with persistence (native)
@@ -292,7 +294,7 @@ psql -h localhost -U postgres -W -c "create database xatu;"
 # Run migrations (requires https://github.com/golang-migrate/migrate tool)
 migrate -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disable" -path ./migrations/postgres up
 # Run the server
-go run main.go server --config server.yaml
+cargo run --release -p xatu -- server --config server.yaml
 ```
 
 ### Running locally with persistence (docker)
@@ -307,5 +309,5 @@ docker exec -it xatupostgres psql -U postgres -W -c "create database xatu;"
 # Run migrations
 docker run -v "$(pwd)/migrations/postgres":/migrations --network host migrate/migrate -path=/migrations/ -database "postgres://postgres:password@localhost:5432/xatu?sslmode=disable" up
 # Run the server
-go run main.go server --config server.yaml
+cargo run --release -p xatu -- server --config server.yaml
 ```

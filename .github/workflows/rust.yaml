@@ -1,0 +1,194 @@
+name: Rust
+
+on:
+  pull_request:
+    paths:
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'deny.toml'
+      - 'clippy.toml'
+      - 'rustfmt.toml'
+      - 'pkg/proto/**'
+      - 'deploy/migrations/clickhouse/**'
+      - 'migrations/postgres/**'
+      - 'deploy/local/docker-compose/clickhouse/**'
+      - 'docker-compose.yml'
+      - '.env'
+      - '.github/workflows/rust.yaml'
+  push:
+    branches:
+      - master
+    paths:
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'deny.toml'
+      - 'clippy.toml'
+      - 'rustfmt.toml'
+      - 'pkg/proto/**'
+      - 'deploy/migrations/clickhouse/**'
+      - 'migrations/postgres/**'
+      - 'deploy/local/docker-compose/clickhouse/**'
+      - 'docker-compose.yml'
+      - '.env'
+      - '.github/workflows/rust.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all --check
+
+  lint:
+    name: clippy, rustdoc and component features
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: lint
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-hack
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo hack check -p xatu --each-feature --locked
+      - run: cargo doc --workspace --no-deps --locked
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --workspace --locked --no-fail-fast
+      - run: cargo test --workspace --locked --doc
+
+  routes:
+    name: generated ClickHouse routes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: routes
+      - run: docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
+      - run: cargo run --locked -p xatu --no-default-features -- migrate clickhouse --dsn clickhouse://default@localhost:9000/default
+      - name: write fixture rows through the writer and read them back
+        run: cargo test --locked -p xatu-clickhouse --test row_readback -- --ignored
+        env:
+          XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
+          XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
+      - name: end abandoned inserts on the server
+        run: cargo test --locked -p xatu-clickhouse --test abandoned_insert -- --ignored
+        env:
+          XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
+          XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
+      - run: cargo run --locked -p xatu-clickhouse-rowgen
+      - run: |
+          git diff --exit-code -- crates/clickhouse/src/route/generated
+          untracked=$(git ls-files --others --exclude-standard -- crates/clickhouse/src/route/generated)
+          if [ -n "$untracked" ]; then
+            echo "::error::rowgen created files that are not committed: $untracked"
+            exit 1
+          fi
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: Cargo.toml
+
+  heap-profiling:
+    name: test heap profiling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: heap-profiling
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run -p xatu --no-default-features --features heap-profiling,cannon --locked --no-fail-fast
+
+  server-databases:
+    name: server tests against PostgreSQL and Redis
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: xatu
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U user -d xatu"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: server-databases
+      - run: cargo test --locked -p xatu-server -- --ignored
+        env:
+          XATU_POSTGRES_TEST_URL: postgres://user:password@localhost:5432/xatu?sslmode=disable
+          XATU_REDIS_TEST_URL: redis://localhost:6379/0

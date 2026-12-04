@@ -1,0 +1,425 @@
+use std::{collections::HashMap, future::poll_fn, net::SocketAddr, sync::Arc, time::Duration};
+
+use alloy_primitives::{
+    B256,
+    bytes::{BufMut, Bytes, BytesMut},
+};
+use alloy_rlp::{Decodable, Encodable, Header};
+use anyhow::{Result, anyhow, bail};
+use futures::{SinkExt, StreamExt};
+use parking_lot::Mutex;
+use reth_ecies::stream::ECIESStream;
+use reth_eth_wire::{
+    BlockBodies, BlockHeaders, EthMessageID, EthVersion, GetBlockBodies, GetBlockHeaders,
+    GetPooledTransactions, GetReceipts, GetReceipts70, HelloMessage, HelloMessageWithProtocols,
+    NewPooledTransactionHashes68, P2PStream, PooledTransactions, Receipts69, Receipts70, Status, StatusEth69,
+    StatusMessage, Transactions, UnauthedP2PStream, errors::P2PHandshakeError, errors::P2PStreamError,
+    message::RequestPair,
+};
+use reth_network_peers::NodeRecord;
+use secp256k1::SecretKey;
+use tokio::{
+    net::TcpStream,
+    sync::{mpsc, oneshot},
+    time::{Instant, sleep_until, timeout},
+};
+
+use crate::{
+    bootstrap::{Bootstrap, WireReceipt, disconnect_reason},
+    events::{BroadcastTransaction, PooledTransaction},
+};
+
+const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
+const STATUS_TIMEOUT: Duration = Duration::from_secs(30);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+type Stream = P2PStream<ECIESStream<TcpStream>>;
+type PooledResult = std::result::Result<Vec<PooledTransaction>, String>;
+type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<PooledResult>>>>;
+
+pub(crate) trait SessionHandler: Send + Sync {
+    fn on_hello(&self, hello: &HelloMessage);
+    fn on_status(&self, status: &StatusMessage) -> impl Future<Output = ()> + Send;
+    fn on_announcement(&self, hashes: NewPooledTransactionHashes68) -> impl Future<Output = ()> + Send;
+    fn on_transactions(&self, txs: Vec<BroadcastTransaction>) -> impl Future<Output = ()> + Send;
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub(crate) struct DecodeError(String);
+
+#[derive(Clone)]
+pub(crate) struct ClientHandle {
+    outbound: mpsc::Sender<Bytes>,
+    pending: Pending,
+}
+
+impl ClientHandle {
+    pub(crate) async fn request_pooled_transactions(&self, hashes: Vec<B256>) -> PooledRequest {
+        let request_id: u64 = rand::random();
+        let (tx, rx) = oneshot::channel();
+        self.pending.lock().insert(request_id, tx);
+        let msg = encode(
+            EthMessageID::GetPooledTransactions,
+            &RequestPair {
+                request_id,
+                message: GetPooledTransactions(hashes),
+            },
+        );
+        let sent = self.outbound.send(msg).await.is_ok();
+        PooledRequest {
+            request_id,
+            pending: self.pending.clone(),
+            response: sent.then_some(rx),
+        }
+    }
+}
+
+pub(crate) struct PooledRequest {
+    request_id: u64,
+    pending: Pending,
+    response: Option<oneshot::Receiver<PooledResult>>,
+}
+
+impl PooledRequest {
+    pub(crate) async fn response(mut self) -> Result<Vec<PooledTransaction>> {
+        let Some(rx) = self.response.take() else {
+            return Err(anyhow!("connection closed"));
+        };
+        match timeout(REQUEST_TIMEOUT, rx).await {
+            Ok(Ok(Ok(txs))) => Ok(txs),
+            Ok(Ok(Err(e))) => Err(DecodeError(e).into()),
+            Ok(Err(_)) => Err(anyhow!("connection closed")),
+            Err(_) => Err(anyhow!("timeout")),
+        }
+    }
+}
+
+impl Drop for PooledRequest {
+    fn drop(&mut self) {
+        self.pending.lock().remove(&self.request_id);
+    }
+}
+
+pub(crate) struct Connection {
+    stream: ECIESStream<TcpStream>,
+    outbound_rx: mpsc::Receiver<Bytes>,
+    pending: Pending,
+}
+
+pub(crate) async fn dial(node: &NodeRecord, key: &SecretKey) -> Result<(Connection, ClientHandle)> {
+    let addr = SocketAddr::new(node.address, node.tcp_port);
+    let tcp = timeout(DIAL_TIMEOUT, TcpStream::connect(addr))
+        .await
+        .map_err(|_| anyhow!("dial tcp {addr}: i/o timeout"))??;
+    tcp.set_nodelay(true)?;
+    let stream = ECIESStream::connect_with_timeout(tcp, *key, node.id, DIAL_TIMEOUT).await?;
+    let (outbound, outbound_rx) = mpsc::channel(1024);
+    let pending = Pending::default();
+    Ok((
+        Connection {
+            stream,
+            outbound_rx,
+            pending: pending.clone(),
+        },
+        ClientHandle { outbound, pending },
+    ))
+}
+
+fn encode<T: Encodable>(id: EthMessageID, msg: &T) -> Bytes {
+    let mut buf = BytesMut::with_capacity(1 + msg.length());
+    buf.put_u8(id.to_u8());
+    msg.encode(&mut buf);
+    buf.freeze()
+}
+
+fn encode_status(status: &StatusMessage) -> Bytes {
+    match status {
+        StatusMessage::Legacy(s) => encode(EthMessageID::Status, s),
+        StatusMessage::Eth69(s) => encode(EthMessageID::Status, s),
+    }
+}
+
+enum Ended {
+    Disconnected(String),
+    Error(anyhow::Error),
+}
+
+impl From<anyhow::Error> for Ended {
+    fn from(e: anyhow::Error) -> Self {
+        Self::Error(e)
+    }
+}
+
+impl From<P2PStreamError> for Ended {
+    fn from(e: P2PStreamError) -> Self {
+        match e {
+            P2PStreamError::Disconnected(reason)
+            | P2PStreamError::HandshakeError(P2PHandshakeError::Disconnected(reason)) => {
+                Self::Disconnected(disconnect_reason(reason).to_string())
+            }
+            other => Self::Error(other.into()),
+        }
+    }
+}
+
+impl Connection {
+    pub(crate) async fn run<H: SessionHandler>(
+        self,
+        hello: HelloMessageWithProtocols,
+        handler: &H,
+        bootstrap: Option<Arc<Bootstrap>>,
+    ) -> Option<String> {
+        let pending = self.pending.clone();
+        let res = self.session(hello, handler, bootstrap).await;
+        pending.lock().clear();
+        match res {
+            Ok(()) => None,
+            Err(Ended::Disconnected(reason)) => Some(reason),
+            Err(Ended::Error(e)) => {
+                tracing::debug!(error = %e, "error handling session");
+                None
+            }
+        }
+    }
+
+    async fn session<H: SessionHandler>(
+        self,
+        hello: HelloMessageWithProtocols,
+        handler: &H,
+        bootstrap: Option<Arc<Bootstrap>>,
+    ) -> std::result::Result<(), Ended> {
+        let Self {
+            stream,
+            mut outbound_rx,
+            pending,
+        } = self;
+        let (mut stream, their_hello) = UnauthedP2PStream::new(stream).handshake(hello).await?;
+        let version = stream.shared_capabilities().eth_version()?;
+        handler.on_hello(&their_hello);
+        let mut session = Session {
+            version,
+            status_sent: false,
+            status_received: false,
+            pending,
+            bootstrap,
+        };
+        if let Some(bootstrap) = &session.bootstrap {
+            let status = bootstrap
+                .status(version, None)
+                .await
+                .map_err(|e| anyhow!("failed to build initial provided Status: {e:#}"))?;
+            stream.send(encode_status(&status)).await?;
+            session.status_sent = true;
+        }
+        let status_deadline = Instant::now() + STATUS_TIMEOUT;
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            tokio::select! {
+                msg = stream.next() => {
+                    let Some(msg) = msg else {
+                        return Err(anyhow!("connection closed").into());
+                    };
+                    let msg = msg?;
+                    session.handle(&mut stream, &msg, handler).await?;
+                    drive(&mut stream).await?;
+                }
+                Some(out) = outbound_rx.recv() => {
+                    stream.send(out).await?;
+                }
+                _ = tick.tick() => {
+                    drive(&mut stream).await?;
+                }
+                () = sleep_until(status_deadline), if !session.status_received => {
+                    return Err(anyhow!("error reading rlpx connection: i/o timeout").into());
+                }
+            }
+        }
+    }
+}
+
+async fn drive(stream: &mut Stream) -> std::result::Result<(), P2PStreamError> {
+    poll_fn(|cx| stream.poll_ready_unpin(cx)).await?;
+    stream.flush().await
+}
+
+struct Session {
+    version: EthVersion,
+    status_sent: bool,
+    status_received: bool,
+    pending: Pending,
+    bootstrap: Option<Arc<Bootstrap>>,
+}
+
+impl Session {
+    async fn handle<H: SessionHandler>(
+        &mut self,
+        stream: &mut Stream,
+        msg: &[u8],
+        handler: &H,
+    ) -> std::result::Result<(), Ended> {
+        let mut body = msg;
+        let Ok(id) = EthMessageID::decode(&mut body) else {
+            return Ok(());
+        };
+        let buf = &mut body;
+        match id {
+            EthMessageID::Status => {
+                let status = if self.version < EthVersion::Eth69 {
+                    StatusMessage::Legacy(
+                        Status::decode(buf).map_err(|e| anyhow!("error decoding status: {e}"))?,
+                    )
+                } else {
+                    StatusMessage::Eth69(
+                        StatusEth69::decode(buf).map_err(|e| anyhow!("error decoding status: {e}"))?,
+                    )
+                };
+                let response = match &self.bootstrap {
+                    Some(bootstrap) => bootstrap
+                        .status(self.version, Some(&status))
+                        .await
+                        .map_err(|e| anyhow!("failed to build provided Status: {e:#}"))?,
+                    None => status,
+                };
+                self.status_received = true;
+                handler.on_status(&status).await;
+                if !self.status_sent {
+                    stream.send(encode_status(&response)).await?;
+                    self.status_sent = true;
+                }
+            }
+            EthMessageID::Transactions => match Transactions::<BroadcastTransaction>::decode(buf) {
+                Ok(txs) => handler.on_transactions(txs.0).await,
+                Err(e) => tracing::error!(error = %e, "failed to decode transactions"),
+            },
+            EthMessageID::NewPooledTransactionHashes => {
+                let hashes = NewPooledTransactionHashes68::decode(buf)
+                    .map_err(|e| anyhow!("error decoding new pooled transaction hashes: {e}"))?;
+                handler.on_announcement(hashes).await;
+            }
+            EthMessageID::GetPooledTransactions => {
+                let req = RequestPair::<GetPooledTransactions>::decode(buf)
+                    .map_err(|e| anyhow!("error decoding get pooled transactions: {e}"))?;
+                let res = RequestPair {
+                    request_id: req.request_id,
+                    message: PooledTransactions::<PooledTransaction>(Vec::new()),
+                };
+                stream
+                    .send(encode(EthMessageID::PooledTransactions, &res))
+                    .await?;
+            }
+            EthMessageID::PooledTransactions => self.pooled_transactions(body),
+            EthMessageID::GetBlockHeaders => {
+                let req = RequestPair::<GetBlockHeaders>::decode(buf)
+                    .map_err(|e| anyhow!("error decoding get block headers: {e}"))?;
+                let headers = match &self.bootstrap {
+                    Some(bootstrap) => bootstrap.headers(&req.message).await.unwrap_or_else(|e| {
+                        tracing::debug!(error = %format!("{e:#}"), "failed to provide block headers");
+                        Vec::new()
+                    }),
+                    None => Vec::new(),
+                };
+                let res = RequestPair {
+                    request_id: req.request_id,
+                    message: BlockHeaders::<alloy_consensus::Header>(headers),
+                };
+                stream.send(encode(EthMessageID::BlockHeaders, &res)).await?;
+            }
+            EthMessageID::GetBlockBodies => {
+                let req = RequestPair::<GetBlockBodies>::decode(buf)
+                    .map_err(|e| anyhow!("error decoding get block bodies: {e}"))?;
+                let bodies = match &self.bootstrap {
+                    Some(bootstrap) => bootstrap
+                        .bodies(&req.message.0)
+                        .await
+                        .map_err(|e| anyhow!("fetch block bodies: {e:#}"))?,
+                    None => Vec::new(),
+                };
+                let res = RequestPair {
+                    request_id: req.request_id,
+                    message: BlockBodies::<alloy_consensus::BlockBody<BroadcastTransaction>>(bodies),
+                };
+                stream.send(encode(EthMessageID::BlockBodies, &res)).await?;
+            }
+            EthMessageID::GetReceipts => {
+                let out = if self.version >= EthVersion::Eth70 {
+                    let req = RequestPair::<GetReceipts70>::decode(buf)
+                        .map_err(|e| anyhow!("error decoding eth/70 get block receipts: {e}"))?;
+                    let receipts = self
+                        .receipts(&req.message.block_hashes, req.message.first_block_receipt_index)
+                        .await?;
+                    encode(
+                        EthMessageID::Receipts,
+                        &RequestPair {
+                            request_id: req.request_id,
+                            message: Receipts70::<WireReceipt> {
+                                last_block_incomplete: false,
+                                receipts,
+                            },
+                        },
+                    )
+                } else {
+                    let req = RequestPair::<GetReceipts>::decode(buf)
+                        .map_err(|e| anyhow!("error decoding get block receipts: {e}"))?;
+                    let receipts = self.receipts(&req.message.0, 0).await?;
+                    encode(
+                        EthMessageID::Receipts,
+                        &RequestPair {
+                            request_id: req.request_id,
+                            message: Receipts69::<WireReceipt>(receipts),
+                        },
+                    )
+                };
+                stream.send(out).await?;
+            }
+            EthMessageID::BlockHeaders | EthMessageID::BlockRangeUpdate => {
+                tracing::trace!(code = u64::from(id.to_u8()) + 0x10, "received message");
+            }
+            other => tracing::debug!(
+                code = u64::from(other.to_u8()) + 0x10,
+                "received unhandled message code"
+            ),
+        }
+        Ok(())
+    }
+
+    async fn receipts(
+        &self,
+        hashes: &[B256],
+        first_block_receipt_index: u64,
+    ) -> Result<Vec<Vec<WireReceipt>>> {
+        match &self.bootstrap {
+            Some(bootstrap) => bootstrap
+                .receipts(hashes, first_block_receipt_index)
+                .await
+                .map_err(|e| anyhow!("fetch receipts: {e:#}")),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    fn pooled_transactions(&self, body: &[u8]) {
+        let decoded = RequestPair::decode_with(&mut &body[..], Vec::<PooledTransaction>::decode);
+        let (request_id, result) = match decoded {
+            Ok(pair) => (pair.request_id, Ok(pair.message)),
+            Err(e) => {
+                let Ok(id) = request_id(body) else {
+                    tracing::warn!(error = %e, "failed to decode pooled transactions");
+                    return;
+                };
+                (id, Err(e.to_string()))
+            }
+        };
+        let waiter = self.pending.lock().remove(&request_id);
+        if let Some(waiter) = waiter {
+            let _ = waiter.send(result);
+        }
+    }
+}
+
+fn request_id(mut body: &[u8]) -> Result<u64> {
+    let header = Header::decode(&mut body)?;
+    if !header.list {
+        bail!("expected list");
+    }
+    Ok(u64::decode(&mut body)?)
+}

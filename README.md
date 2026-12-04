@@ -12,27 +12,26 @@ Xatu can run in multiple modes. Each mode can be run independently. The followin
 
 ```
 
-             ┌───────────┐
-             │ CONSENSUS │
-             │P2P NETWORK│
-             └─────▲─────┘
-                   │
-      ┌────────────┘─────────────┐
-      │                          │
-┌─────▲─────┐              ┌─────▲─────┐       ┌───────────┐
-│ CONSENSUS │              │ ARMIARMA  │       │ EXECUTION │
-│   CLIENT  ◄─────┐        │           │       │P2P NETWORK│
-└─────▲─────┘     │        └─────▲─────┘       └─────▲─────┘
-      │           │              │             ┌─────┘───────┐
-      │           │              │             │             │
-  ┌───▼────┐ ┌────▼─────┐  ┌─────▼─────┐ ┌─────▼─────┐ ┌─────▼─────┐
-  │  XATU  │ │   XATU   │  │   XATU    │ │   XATU    │ │   XATU    │
-  │ SENTRY │ │  CANNON  │  │   SAGE    │ │  MIMICRY  │ │ DISCOVERY │
-  └───┬────┘ └─────┬────┘  └─────┬─────┘ └─────┬─────┘ └─────┬─────┘
-      │            │             │             │             │
-      │            │             │             │             │
-      │       ┌────▼─────┐       │             │             │
-      └───────►          ◄───────┘─────────────┘─────────────┘
+             ┌───────────┐                      ┌───────────┐
+             │ CONSENSUS │                      │ EXECUTION │
+             │P2P NETWORK│                      │P2P NETWORK│
+             └─────▲─────┘                      └─────▲─────┘
+                   │                            ┌─────┘───────┐
+      ┌────────────┘                            │             │
+      │                                         │             │
+┌─────▲─────┐                                   │             │
+│ CONSENSUS │                                   │             │
+│   CLIENT  ◄─────┐                             │             │
+└─────▲─────┘     │                             │             │
+      │           │                             │             │
+  ┌───▼────┐ ┌────▼─────┐                 ┌─────▼─────┐ ┌─────▼─────┐
+  │  XATU  │ │   XATU   │                 │   XATU    │ │   XATU    │
+  │ SENTRY │ │  CANNON  │                 │  MIMICRY  │ │ DISCOVERY │
+  └───┬────┘ └─────┬────┘                 └─────┬─────┘ └─────┬─────┘
+      │            │                            │             │
+      │            │                            │             │
+      │       ┌────▼─────┐                      │             │
+      └───────►          ◄──────────────────────┘─────────────┘
               │   XATU   │
               │  SERVER  │    ┌─────────────┐
               │          ◄────► PERSISTENCE │
@@ -60,11 +59,27 @@ Follow the links for more information on each mode.
 
 ### Download a release
 
-Download the latest release from the [Releases page](https://github.com/ethpandaops/xatu/releases). Extract and run with:
+Download the latest `xatu_<version>_linux_<arch>.tar.gz` from the [Releases page](https://github.com/ethpandaops/xatu/releases). The archive holds the binary as `xatu-<version>`. Extract and run with:
 
 ```
-./xatu <server|sentry|discovery|mimicry> --config your-config.yaml
+tar -xzf xatu_<version>_linux_amd64.tar.gz
+./xatu-<version> <server|sentry|discovery|mimicry> --config your-config.yaml
 ```
+
+### Build from source
+
+The `xatu` binary is a Rust workspace at the repository root ([`crates/`](./crates)). Building it needs the toolchain pinned in `rust-toolchain.toml`, `protoc` and `cmake`:
+
+```bash
+cargo build --release -p xatu
+./target/release/xatu sentry --config example_sentry.yaml
+```
+
+Each mode is a cargo feature, so `cargo build --release -p xatu --no-default-features --features sentry` builds a binary with only the sentry.
+
+### Go packages
+
+The repository root is still the Go module `github.com/ethpandaops/xatu`, as a library for other projects: [`pkg/proto`](./pkg/proto) holds the protobuf definitions and their generated Go bindings, and [`pkg/clmimicry`](./pkg/clmimicry) the consensus layer mimicry event processor, with the packages they depend on (`pkg/output`, `pkg/clickhouse` and others). The Go implementation of the `xatu` binary itself has been removed; earlier releases of the module still contain it.
 
 ### Environment variables in config files
 
@@ -80,7 +95,7 @@ addr: "${XATU_ADDR:-:8080}"
 - `${VAR:-default}` is replaced with the value of `VAR`, or with `default` when `VAR` is unset or empty.
 - A bare `$VAR`, `$$` and an unclosed `${` are left as written.
 - Only values are expanded, after the YAML is parsed, so a variable's value is used exactly as set, whatever characters it contains. Keys and comments are not expanded.
-- An unquoted placeholder takes the type of its value, so `port: ${PORT}` can set a number. A quoted placeholder, or a value such as `null` that would otherwise decode as empty, is always a string.
+- An unquoted placeholder takes the type of its value, so `port: ${PORT}` can set a number, and an unquoted value that expands to nothing, such as `timeout: ${TIMEOUT:-}`, is unset and takes the field's default. A quoted placeholder, or a value such as `null`, is always a string.
 - `${EVENT_NAME}` and `${event-name}` are not expanded, because the kafka output's `topicPattern` uses them.
 
 ### Install via bash script
@@ -107,7 +122,7 @@ Available as a docker image at [ethpandaops/xatu](https://hub.docker.com/r/ethpa
 #### Images
 
 - `latest` - distroless, multiarch
-- `latest-debian` - debian, multiarch
+- `debian-latest` - debian, multiarch
 - `$version` - distroless, multiarch, pinned to a release (i.e. `0.4.0`)
 - `$version-debian` - debian, multiarch, pinned to a release (i.e. `0.4.0-debian`)
 

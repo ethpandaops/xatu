@@ -1,0 +1,17 @@
+preset: docker-compose
+outputs:
+- name: dockercompose
+  type: xatu
+  config:
+    address: localhost:8080
+    tls: false
+    retry:
+      enabled: true
+      scalar: 1s
+      maxAttempts: 5
+    maxExportBatchSize: 64
+    batchTimeout: 10s
+    workers: 10
+    maxQueueSize: 20000
+    headers:
+      Authorization: "Basic c2hhbmU6d2FybmU="

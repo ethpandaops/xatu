@@ -1,0 +1,229 @@
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use alloy_primitives::B256;
+use anyhow::Result;
+use tokio::{sync::broadcast::error::RecvError, task::JoinHandle};
+use tokio_util::sync::CancellationToken;
+
+use super::client::Client;
+use crate::{config::StateSizeConfig, sentry::Sentry};
+
+const COMPONENT: &str = "execution/state_size_watcher";
+
+pub(crate) struct StateSizeWatcher {
+    sentry: Arc<Sentry>,
+    client: Arc<Client>,
+    config: StateSizeConfig,
+    cancel: CancellationToken,
+    subscribed: Arc<AtomicBool>,
+    task: parking_lot::Mutex<Option<JoinHandle<()>>>,
+}
+
+impl StateSizeWatcher {
+    pub(crate) fn new(
+        sentry: Arc<Sentry>,
+        client: Arc<Client>,
+        config: StateSizeConfig,
+        cancel: CancellationToken,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            sentry,
+            client,
+            config,
+            cancel,
+            subscribed: Arc::new(AtomicBool::new(false)),
+            task: parking_lot::Mutex::new(None),
+        })
+    }
+
+    pub(crate) fn healthy(&self) -> bool {
+        self.config.trigger_mode != "block" || self.subscribed.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn start(self: &Arc<Self>) {
+        let task = match self.config.trigger_mode.as_str() {
+            "interval" => {
+                tracing::info!(
+                    module = "sentry",
+                    component = COMPONENT,
+                    interval_seconds = self.config.interval_seconds,
+                    "Starting state size watcher in interval mode"
+                );
+                let me = self.clone();
+                Some(tokio::spawn(async move { me.poll_interval().await }))
+            }
+            "block" => {
+                tracing::info!(
+                    module = "sentry",
+                    component = COMPONENT,
+                    "Starting state size watcher in block mode (subscribing to execution layer blocks)"
+                );
+                let me = self.clone();
+                Some(tokio::spawn(async move {
+                    me.follow_blocks().await;
+                    me.subscribed.store(false, Ordering::Relaxed);
+                }))
+            }
+            _ => {
+                tracing::info!(
+                    module = "sentry",
+                    component = COMPONENT,
+                    "State size watcher initialized in head mode (will be triggered by consensus head events)"
+                );
+                None
+            }
+        };
+        *self.task.lock() = task;
+    }
+
+    pub(crate) async fn stop(&self) {
+        self.cancel.cancel();
+        let task = self.task.lock().take();
+        if let Some(task) = task {
+            let _ = task.await;
+        }
+        tracing::info!(
+            module = "sentry",
+            component = COMPONENT,
+            "State size watcher stopped"
+        );
+    }
+
+    pub(crate) async fn on_head_event(&self) -> Result<()> {
+        if self.config.trigger_mode != "head" {
+            return Ok(());
+        }
+        self.fetch_and_report("latest").await
+    }
+
+    async fn poll_interval(&self) {
+        let every = Duration::from_secs(self.config.interval_seconds.max(1) as u64);
+        let mut t = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+        loop {
+            tokio::select! {
+                () = self.cancel.cancelled() => return,
+                _ = t.tick() => {}
+            }
+            if let Err(e) = self.fetch_and_report("latest").await {
+                tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to fetch and report state size");
+            }
+        }
+    }
+
+    async fn sleep(&self, d: Duration) -> bool {
+        tokio::select! {
+            () = self.cancel.cancelled() => false,
+            () = tokio::time::sleep(d) => true,
+        }
+    }
+
+    async fn follow_blocks(&self) {
+        const INITIAL: Duration = Duration::from_millis(500);
+        const MAX: Duration = Duration::from_secs(15);
+        let mut backoff = INITIAL;
+        while !self.cancel.is_cancelled() {
+            tracing::info!(
+                module = "sentry",
+                component = COMPONENT,
+                "Subscribing to execution layer blocks"
+            );
+            let subscribed = tokio::select! {
+                () = self.cancel.cancelled() => return,
+                r = self.client.subscribe("newHeads") => r,
+            };
+            match subscribed {
+                Ok((ws, id, mut sub)) => {
+                    backoff = INITIAL;
+                    self.subscribed.store(true, Ordering::Relaxed);
+                    tracing::info!(
+                        module = "sentry",
+                        component = COMPONENT,
+                        "Successfully subscribed to execution layer blocks"
+                    );
+                    let error = loop {
+                        let item = tokio::select! {
+                            () = self.cancel.cancelled() => {
+                                if let Some(f) = ws.pubsub_frontend() {
+                                    let _ = f.unsubscribe(id);
+                                }
+                                return;
+                            }
+                            item = sub.recv() => item,
+                        };
+                        let header = match item {
+                            Ok(raw) => match serde_json::from_str::<alloy_consensus::Header>(raw.get()) {
+                                Ok(h) => h,
+                                Err(e) => break e.to_string(),
+                            },
+                            Err(RecvError::Lagged(_)) => break "subscription queue overflow".to_string(),
+                            Err(RecvError::Closed) => break "websocket connection closed".to_string(),
+                        };
+                        let hash: B256 = header.hash_slow();
+                        tracing::debug!(
+                            module = "sentry",
+                            component = COMPONENT,
+                            block_number = %format!("{:#x}", header.number),
+                            block_hash = %hash,
+                            "Received new block, fetching state size"
+                        );
+                        if let Err(e) = self.fetch_and_report(&hash.to_string()).await {
+                            tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to fetch and report state size");
+                        }
+                    };
+                    self.subscribed.store(false, Ordering::Relaxed);
+                    if let Some(f) = ws.pubsub_frontend() {
+                        let _ = f.unsubscribe(id);
+                    }
+                    tracing::warn!(
+                        module = "sentry",
+                        component = COMPONENT,
+                        error,
+                        retry_in = backoff.as_nanos() as u64,
+                        "Block subscription error, reconnecting"
+                    );
+                }
+                Err(e) => {
+                    tracing::error!(
+                        module = "sentry",
+                        component = COMPONENT,
+                        error = %anyhow::anyhow!("failed to subscribe to new heads: {e}"),
+                        retry_in = backoff.as_nanos() as u64,
+                        "Failed to subscribe to new heads, will retry"
+                    );
+                }
+            }
+            if !self.sleep(backoff).await {
+                return;
+            }
+            backoff = (backoff * 2).min(MAX);
+        }
+    }
+
+    async fn fetch_and_report(&self, block: &str) -> Result<()> {
+        let result = match self.client.debug_state_size(block).await {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!(module = "sentry", component = COMPONENT, error = %e, "Failed to fetch state size from execution client");
+                return Err(e);
+            }
+        };
+        tracing::debug!(
+            module = "sentry",
+            component = COMPONENT,
+            block_number = %result.block_number,
+            state_root = %result.state_root,
+            "Fetched state size data"
+        );
+        if let Err(e) = super::process_state_size(&self.sentry, &self.client, result).await {
+            tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to process state size data");
+            return Err(e);
+        }
+        Ok(())
+    }
+}

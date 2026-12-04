@@ -28,6 +28,7 @@ An example file can be found [here](../example_run.yaml). Values can be read fro
 | logging | string | `info` | Log level (`panic`, `fatal`, `warn`, `info`, `debug`, `trace`) |
 | metricsAddr | string | `:9090` | The address the metrics of every service are served on |
 | clickhouse.dsn | string |  | The ClickHouse database every service writes to, such as `clickhouse://default:password@localhost:9000/mainnet`. ClickHouse needs a `{cluster}` macro and a Keeper, as the schema uses replicated tables |
+| clickhouse.tls | object |  | TLS for the DSN (`enabled`, `caFile`, `certFile`, `keyFile`, `insecureSkipVerify`), used by the migration, every service's ClickHouse output and the cannon and discovery coordinators |
 | clickhouse.migrate | bool | `true` | Apply the embedded schema to the database before starting |
 | clickhouse.insertSettings | object |  | ClickHouse settings added to every service's INSERTs. `canonical_*` tables default to `insert_quorum: auto`, which a single replica never satisfies, so set `insert_quorum: 0` on a single-node ClickHouse |
 | services | array<object> |  | The services to run. At most one of each type |
@@ -43,6 +44,14 @@ Each service gets these defaults, which its `config` can override:
 - `discovery`: the same output, and `coordinator.type: clickhouse`, which keeps node records in a `discovery_node_record` table in the same database instead of a xatu server's Postgres.
 
 A service's own `metricsAddr` is ignored; `metricsAddr` above serves them all.
+
+## Failures and restarts
+
+A service is ready once its config is valid and it is listening and connected: the server has bound its ports, the cannon's derivers are running, and the other services have started their outputs.
+
+- **Before every service is ready**, a service that fails stops the run: the other services are stopped as on SIGTERM, which flushes their outputs, and `xatu run` exits with the error. A wrong config, a port that is taken or a database that cannot be reached is reported at startup instead of being retried.
+- **After a service has been ready**, a failure restarts only that service, whether it returned an error or panicked. The other services keep running. The new instance is built from the service's config again, with a fresh runtime, so nothing of the failed instance is kept. Restarts go on until the process stops. The delay before a restart starts at 1s, doubles up to 60s, and is shortened by up to a quarter at random. It starts again from 1s once an instance has run for 10 minutes. Each failure is logged at error level as `Service failed, restarting`, with the `service`, the `error`, the restart `attempt` and the delay before it in nanoseconds as `next_attempt`. `xatu_run_service_restarts_total{service}` counts the restarts.
+- **On SIGTERM or SIGINT**, restarts stop and every service flushes its outputs and stops. `xatu run` exits once they have stopped, or after 5 minutes.
 
 ## Migrations
 

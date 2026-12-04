@@ -1,0 +1,36 @@
+[package]
+name = "xatu-consumoor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xatu-clickhouse.workspace = true
+xatu-common.workspace = true
+xatu-proto.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+clap.workspace = true
+futures.workspace = true
+parking_lot.workspace = true
+prometheus.workspace = true
+prost.workspace = true
+rdkafka.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+clickhouse.workspace = true
+tower.workspace = true

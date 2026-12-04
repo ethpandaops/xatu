@@ -1,0 +1,56 @@
+[package]
+name = "xatu-discovery"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xatu-clickhouse.workspace = true
+xatu-common = { workspace = true, features = ["rpcbootstrap"] }
+xatu-proto.workspace = true
+alloy-genesis.workspace = true
+alloy-primitives.workspace = true
+alloy-rlp.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+bls.workspace = true
+clap.workspace = true
+crc32fast.workspace = true
+discv5.workspace = true
+enr.workspace = true
+eth2.workspace = true
+ethereum_ssz.workspace = true
+ethereum_ssz_derive.workspace = true
+futures.workspace = true
+hex.workspace = true
+libp2p.workspace = true
+parking_lot.workspace = true
+prometheus.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+reth-chainspec.workspace = true
+reth-discv4.workspace = true
+reth-ecies.workspace = true
+reth-eth-wire.workspace = true
+reth-network-peers.workspace = true
+secp256k1.workspace = true
+sensitive_url.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+snap.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tonic.workspace = true
+tracing.workspace = true
+types.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

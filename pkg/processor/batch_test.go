@@ -428,7 +428,7 @@ type slowExporter[T TestItem] struct {
 	mu            sync.Mutex
 }
 
-func (slowExporter[T]) Shutdown(context.Context) error { return nil }
+func (*slowExporter[T]) Shutdown(context.Context) error { return nil }
 
 func (t *slowExporter[T]) ExportItems(ctx context.Context, items []*T) error {
 	time.Sleep(100 * time.Millisecond)

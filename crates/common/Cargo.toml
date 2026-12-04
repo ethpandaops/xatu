@@ -1,0 +1,78 @@
+[package]
+name = "xatu-common"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xatu-proto.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+async-trait.workspace = true
+clap.workspace = true
+axum.workspace = true
+flate2.workspace = true
+futures.workspace = true
+hex.workspace = true
+object_store.workspace = true
+jemalloc_pprof = { workspace = true, optional = true }
+tikv-jemalloc-ctl = { workspace = true, optional = true }
+pprof.workspace = true
+prometheus.workspace = true
+prost.workspace = true
+rdkafka.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+saphyr-parser.workspace = true
+serde_ignored.workspace = true
+snap.workspace = true
+tokio.workspace = true
+async-channel.workspace = true
+tonic.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-opentelemetry.workspace = true
+opentelemetry.workspace = true
+opentelemetry_sdk.workspace = true
+opentelemetry-otlp.workspace = true
+opentelemetry-http.workspace = true
+reqwest = { workspace = true, features = ["blocking"] }
+rustls.workspace = true
+webpki-roots.workspace = true
+http-body-util.workspace = true
+zstd.workspace = true
+alloy-consensus = { workspace = true, optional = true, features = ["serde"] }
+alloy-eips = { workspace = true, optional = true, features = ["serde"] }
+alloy-primitives = { workspace = true, optional = true, features = ["serde"] }
+alloy-rlp = { workspace = true, optional = true }
+reth-chainspec = { workspace = true, optional = true }
+reth-eth-wire = { workspace = true, optional = true }
+slot_clock = { workspace = true, optional = true }
+types = { workspace = true, optional = true }
+ethereum_ssz = { workspace = true, optional = true }
+parking_lot.workspace = true
+
+[features]
+heap-profiling = ["dep:jemalloc_pprof", "dep:tikv-jemalloc-ctl"]
+beacon-block = ["dep:types", "dep:ethereum_ssz"]
+rpcbootstrap = [
+    "dep:alloy-consensus",
+    "dep:alloy-eips",
+    "dep:alloy-primitives",
+    "dep:alloy-rlp",
+    "dep:reth-chainspec",
+    "dep:reth-eth-wire",
+]
+wallclock = ["dep:slot_clock"]
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+opentelemetry-proto.workspace = true
+tower.workspace = true

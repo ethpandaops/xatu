@@ -1,0 +1,1283 @@
+aliases:
+  meta_network_name: 'network_name()'
+
+synonyms:
+  message_id: msg_id
+  message_size: msg_size
+  local_delivery: local
+  beacon_block_root: block_root
+
+convert:
+  builder_index: builder_index
+
+tables:
+  beacon_api_eth_v1_beacon_blob:
+    events: [BEACON_API_ETH_V1_BEACON_BLOB]
+    require:
+      - payload.index
+      - payload.proposer_index
+      - payload.slot
+    columns:
+      blob_index: payload.index
+  beacon_api_eth_v1_beacon_committee:
+    events: [BEACON_API_ETH_V1_BEACON_COMMITTEE]
+    predicate: 'not(eq_fold(additional.state_id, "finalized"))'
+    require:
+      - payload.slot
+    columns:
+      committee_index: payload.index
+  beacon_api_eth_v1_events_attestation:
+    events: [BEACON_API_ETH_V1_EVENTS_ATTESTATION_V2]
+    require:
+      - payload.data.slot
+      - 'payload.data.source?.epoch'
+      - 'payload.data.target?.epoch'
+    columns:
+      committee_index: payload.data.index
+  beacon_api_eth_v1_events_blob_sidecar:
+    events: [BEACON_API_ETH_V1_EVENTS_BLOB_SIDECAR]
+    require:
+      - payload.index
+      - payload.slot
+    columns:
+      blob_index: payload.index
+  beacon_api_eth_v1_events_block:
+    events: [BEACON_API_ETH_V1_EVENTS_BLOCK_V2]
+    require:
+      - payload.slot
+  beacon_api_eth_v1_events_block_gossip:
+    events: [BEACON_API_ETH_V1_EVENTS_BLOCK_GOSSIP]
+    require:
+      - payload.slot
+  beacon_api_eth_v1_events_chain_reorg:
+    events: [BEACON_API_ETH_V1_EVENTS_CHAIN_REORG_V2]
+    require:
+      - payload.depth
+      - payload.slot
+    columns:
+      epoch: additional.epoch
+  beacon_api_eth_v1_events_contribution_and_proof:
+    events: [BEACON_API_ETH_V1_EVENTS_CONTRIBUTION_AND_PROOF_V2]
+    require:
+      - payload.message.aggregator_index
+      - 'payload.message.contribution?.slot'
+  beacon_api_eth_v1_events_data_column_sidecar:
+    events: [BEACON_API_ETH_V1_EVENTS_DATA_COLUMN_SIDECAR]
+    require:
+      - payload.index
+      - payload.slot
+    columns:
+      column_index: payload.index
+  beacon_api_eth_v1_events_execution_payload:
+    events: [BEACON_API_ETH_V1_EVENTS_EXECUTION_PAYLOAD]
+    additional_first: true
+  beacon_api_eth_v1_events_execution_payload_available:
+    events: [BEACON_API_ETH_V1_EVENTS_EXECUTION_PAYLOAD_AVAILABLE]
+    additional_first: true
+  beacon_api_eth_v1_events_execution_payload_bid:
+    events: [BEACON_API_ETH_V1_EVENTS_EXECUTION_PAYLOAD_BID]
+    additional_first: true
+    columns:
+      blob_kzg_commitment_count: 'len(payload.message.blob_kzg_commitments)'
+  beacon_api_eth_v1_events_execution_payload_gossip:
+    events: [BEACON_API_ETH_V1_EVENTS_EXECUTION_PAYLOAD_GOSSIP]
+    additional_first: true
+  beacon_api_eth_v1_events_fast_confirmation:
+    events: [BEACON_API_ETH_V1_EVENTS_FAST_CONFIRMATION]
+    require:
+      - payload.slot
+  beacon_api_eth_v1_events_finalized_checkpoint:
+    events: [BEACON_API_ETH_V1_EVENTS_FINALIZED_CHECKPOINT_V2]
+    require:
+      - payload.epoch
+  beacon_api_eth_v1_events_head:
+    events: [BEACON_API_ETH_V1_EVENTS_HEAD_V2]
+    require:
+      - payload.slot
+  beacon_api_eth_v1_events_head_v2:
+    events: [BEACON_API_ETH_V1_EVENTS_HEAD_V3]
+    require:
+      - payload.slot
+  beacon_api_eth_v1_events_payload_attestation:
+    events: [BEACON_API_ETH_V1_EVENTS_PAYLOAD_ATTESTATION]
+    additional_first: true
+  beacon_api_eth_v1_events_proposer_preferences:
+    events: [BEACON_API_ETH_V1_EVENTS_PROPOSER_PREFERENCES]
+  beacon_api_eth_v1_events_voluntary_exit:
+    events: [BEACON_API_ETH_V1_EVENTS_VOLUNTARY_EXIT_V2]
+    require:
+      - payload.message.epoch
+      - payload.message.validator_index
+    columns:
+      wallclock_epoch: additional.epoch.number
+  beacon_api_eth_v1_proposer_duty:
+    events: [BEACON_API_ETH_V1_PROPOSER_DUTY]
+    predicate: 'eq_fold(additional.state_id, "head")'
+    strip_prefix:
+      - proposer_
+    require:
+      - payload.slot
+      - payload.validator_index
+  beacon_api_eth_v1_validator_attestation_data:
+    events: [BEACON_API_ETH_V1_VALIDATOR_ATTESTATION_DATA]
+    roots:
+      - additional.snapshot
+    require:
+      - payload.slot
+      - 'payload.source?.epoch'
+      - 'payload.target?.epoch'
+    columns:
+      committee_index: payload.index
+      request_date_time: additional.snapshot.timestamp
+      request_duration: additional.snapshot.request_duration_ms
+      request_slot_start_diff: additional.snapshot.requested_at_slot_start_diff_ms
+  beacon_api_eth_v2_beacon_block:
+    custom: true
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_V2]
+  beacon_api_eth_v3_validator_block:
+    custom: true
+    events: [BEACON_API_ETH_V3_VALIDATOR_BLOCK]
+  beacon_synthetic_builder_pending_payment_settlement:
+    events: [BEACON_SYNTHETIC_BUILDER_PENDING_PAYMENT_SETTLEMENT]
+    additional_first: true
+    convert:
+      outcome: enum_short
+  beacon_synthetic_payload_attestation_processed:
+    events: [BEACON_SYNTHETIC_PAYLOAD_ATTESTATION_PROCESSED]
+  beacon_synthetic_payload_status_resolved:
+    events: [BEACON_SYNTHETIC_PAYLOAD_STATUS_RESOLVED]
+    convert:
+      status: enum_short
+      previous_status: enum_short
+  canonical_beacon_attestation_reward:
+    events: [BEACON_API_ETH_V1_BEACON_ATTESTATION_REWARD]
+    predicate: 'eq_fold(additional.state_id, "finalized")'
+    require:
+      - payload.head
+      - payload.inactivity
+      - payload.source
+      - payload.target
+      - payload.validator_index
+      - additional.epoch.number
+      - additional.epoch.start_date_time
+  canonical_beacon_blob_sidecar:
+    events: [BEACON_API_ETH_V1_BEACON_BLOB_SIDECAR]
+    payload: eth_v1_beacon_block_blob_sidecar
+    additional_first: true
+    require:
+      - payload.block_parent_root
+      - payload.block_root
+      - payload.index
+      - payload.kzg_commitment
+      - payload.kzg_proof
+      - payload.proposer_index
+      - payload.slot
+      - additional.epoch.number
+      - additional.epoch.start_date_time
+      - additional.slot.number
+      - additional.slot.start_date_time
+      - additional.versioned_hash
+    columns:
+      blob_index: payload.index
+      blob_size: additional.data_size
+      blob_empty_size: additional.data_empty_size
+  canonical_beacon_block:
+    custom: true
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_V2]
+  canonical_beacon_block_access_list:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_ACCESS_LIST]
+    require:
+      - payload.address
+  canonical_beacon_block_access_list_summary:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_ACCESS_LIST_SUMMARY]
+    require:
+      - payload.accounts_touched
+      - payload.bal_hash
+      - payload.bal_size_bytes
+      - payload.balance_changes
+      - payload.code_changes
+      - payload.nonce_changes
+      - payload.storage_changes
+      - payload.storage_reads
+      - payload.storage_slots_changed
+      - payload.total_changes
+      - additional.block_hash
+      - additional.block_number
+  canonical_beacon_block_attester_slashing:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_ATTESTER_SLASHING]
+    require:
+      - payload.attestation_1.data.beacon_block_root
+      - payload.attestation_1.signature
+      - payload.attestation_2.data.beacon_block_root
+      - payload.attestation_2.signature
+      - additional.block.epoch.start_date_time
+      - additional.block.root
+      - additional.block.slot.start_date_time
+      - additional.block.version
+  canonical_beacon_block_bls_to_execution_change:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_BLS_TO_EXECUTION_CHANGE]
+    strip_prefix:
+      - exchanging_message_
+      - exchanging_
+    require:
+      - payload.message.from_bls_pubkey
+      - payload.message.to_execution_address
+      - payload.signature
+      - additional.block.epoch.start_date_time
+      - additional.block.root
+      - additional.block.slot.start_date_time
+      - additional.block.version
+  canonical_beacon_block_deposit:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_DEPOSIT]
+    strip_prefix:
+      - deposit_
+    require:
+      - payload.data.amount
+      - payload.data.pubkey
+      - payload.data.signature
+      - payload.data.withdrawal_credentials
+      - payload.proof
+      - additional.block.epoch.start_date_time
+      - additional.block.root
+      - additional.block.slot.start_date_time
+      - additional.block.version
+  canonical_beacon_block_execution_payload_bid:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_PAYLOAD_BID]
+    columns:
+      blob_kzg_commitment_count: 'len(payload.message.blob_kzg_commitments)'
+  canonical_beacon_block_execution_request_builder_deposit:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_DEPOSIT]
+    require:
+      - payload.amount
+      - payload.pubkey
+      - payload.signature
+      - payload.withdrawal_credentials
+      - additional.block_hash
+      - additional.block_number
+      - additional.position_in_block
+  canonical_beacon_block_execution_request_builder_exit:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_EXIT]
+    require:
+      - payload.pubkey
+      - payload.source_address
+      - additional.block_hash
+      - additional.block_number
+      - additional.position_in_block
+  canonical_beacon_block_execution_request_consolidation:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_CONSOLIDATION]
+    require:
+      - payload.source_address
+      - payload.source_pubkey
+      - payload.target_pubkey
+      - additional.block.root
+      - additional.block.version
+      - additional.position_in_block
+  canonical_beacon_block_execution_request_deposit:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_DEPOSIT]
+    require:
+      - payload.amount
+      - payload.index
+      - payload.pubkey
+      - payload.signature
+      - payload.withdrawal_credentials
+      - additional.position_in_block
+  canonical_beacon_block_execution_request_withdrawal:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_WITHDRAWAL]
+    require:
+      - payload.amount
+      - payload.source_address
+      - payload.validator_pubkey
+      - additional.position_in_block
+  canonical_beacon_block_execution_transaction:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_TRANSACTION]
+    require:
+      - payload.from
+      - payload.gas
+      - payload.gas_price
+      - payload.hash
+      - payload.nonce
+      - payload.type
+      - additional.block.epoch.start_date_time
+      - additional.block.root
+      - additional.block.slot.start_date_time
+      - additional.block.version
+      - additional.size
+    columns:
+      position: additional.position_in_block
+      gas_price: 'u128(payload.gas_price)'
+      value: 'u128(payload.value)'
+      gas_tip_cap: 'u128_or_null(payload.gas_tip_cap)'
+      gas_fee_cap: 'u128_or_null(payload.gas_fee_cap)'
+      blob_gas_fee_cap: 'u128_or_null(payload.blob_gas_fee_cap)'
+      size: 'or_default(parse_u32(additional.size))'
+      call_data_size: 'or_default(parse_u32(additional.call_data_size))'
+      blob_sidecars_size: 'parse_u32(additional.blob_sidecars_size)'
+      blob_sidecars_empty_size: 'parse_u32(additional.blob_sidecars_empty_size)'
+      authorization_chain_ids: 'u256_list(pluck(payload.authorization_list, chain_id))'
+      authorization_addresses: 'pluck(payload.authorization_list, address)'
+      authorization_nonces: 'pluck(payload.authorization_list, nonce)'
+      authorization_authorities: 'pluck(payload.authorization_list, authority)'
+  canonical_beacon_block_graffiti:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_GRAFFITI]
+    require:
+      - payload.graffiti
+      - payload.proposer_index
+      - additional.block
+    columns:
+      graffiti_text: 'graffiti_text_invalid(payload.graffiti)'
+  canonical_beacon_block_payload_attestation:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_PAYLOAD_ATTESTATION]
+    columns:
+      attesting_validator_count: 'popcount(payload.aggregation_bits)'
+  canonical_beacon_block_proposer_slashing:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_PROPOSER_SLASHING]
+    require:
+      - payload.signed_header_1.message.body_root
+      - payload.signed_header_1.message.parent_root
+      - payload.signed_header_1.message.state_root
+      - payload.signed_header_1.signature
+      - payload.signed_header_2.message.body_root
+      - payload.signed_header_2.message.parent_root
+      - payload.signed_header_2.message.state_root
+      - payload.signed_header_2.signature
+      - additional.block.epoch.start_date_time
+      - additional.block.root
+      - additional.block.slot.start_date_time
+      - additional.block.version
+  canonical_beacon_block_reward:
+    events: [BEACON_API_ETH_V1_BEACON_BLOCK_REWARD]
+    require:
+      - payload.attestations
+      - payload.attester_slashings
+      - payload.proposer_index
+      - payload.proposer_slashings
+      - payload.sync_aggregate
+      - payload.total
+  canonical_beacon_block_sync_aggregate:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_SYNC_AGGREGATE]
+    require:
+      - payload.participation_count
+      - payload.sync_committee_bits
+      - payload.sync_committee_signature
+      - additional.block.epoch.start_date_time
+      - additional.block.root
+      - additional.block.slot.start_date_time
+      - additional.block.version
+  canonical_beacon_block_voluntary_exit:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_VOLUNTARY_EXIT]
+    strip_prefix:
+      - voluntary_exit_
+    require:
+      - payload.signature
+      - additional.block.epoch.start_date_time
+      - additional.block.root
+      - additional.block.slot.start_date_time
+      - additional.block.version
+  canonical_beacon_block_withdrawal:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_WITHDRAWAL]
+    strip_prefix:
+      - withdrawal_
+    require:
+      - payload.amount
+      - payload.index
+      - payload.validator_index
+  canonical_beacon_committee:
+    events: [BEACON_API_ETH_V1_BEACON_COMMITTEE]
+    predicate: 'eq_fold(additional.state_id, "finalized")'
+    require:
+      - payload.index
+    columns:
+      committee_index: payload.index
+  canonical_beacon_elaborated_attestation:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_ELABORATED_ATTESTATION]
+    additional_first: true
+    require:
+      - payload.data.beacon_block_root
+      - payload.data.source.root
+      - payload.data.target.root
+      - additional.block.epoch.start_date_time
+      - additional.block.root
+      - additional.block.slot.start_date_time
+      - additional.epoch.start_date_time
+      - additional.slot.start_date_time
+      - additional.source.epoch.start_date_time
+      - additional.target.epoch.start_date_time
+    columns:
+      slot: payload.data.slot
+      source_epoch: payload.data.source.epoch
+      target_epoch: payload.data.target.epoch
+      validators: 'u32s(payload.validator_indexes)'
+      committee_index: payload.data.index
+  canonical_beacon_phase0_attestation_reward:
+    events: [BEACON_API_ETH_V1_BEACON_PHASE0_ATTESTATION_REWARD]
+    require:
+      - payload.head
+      - payload.inactivity
+      - payload.inclusion_delay
+      - payload.source
+      - payload.target
+      - payload.validator_index
+      - additional.epoch.number
+      - additional.epoch.start_date_time
+  canonical_beacon_phase0_block_reward:
+    events: [BEACON_API_ETH_V1_BEACON_PHASE0_BLOCK_REWARD]
+    require:
+      - payload.attestations
+      - payload.attester_slashings
+      - payload.proposer_index
+      - payload.proposer_slashings
+      - payload.total
+      - additional.block
+  canonical_beacon_proposer_duty:
+    events: [BEACON_API_ETH_V1_PROPOSER_DUTY]
+    predicate: 'eq_fold(additional.state_id, "finalized")'
+    additional_first: true
+    strip_prefix:
+      - proposer_
+    require:
+      - payload.pubkey
+      - payload.validator_index
+      - additional.epoch.start_date_time
+      - additional.slot.start_date_time
+  canonical_beacon_state_builder:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_BUILDER]
+    require:
+      - payload.balance
+      - payload.deposit_epoch
+      - payload.execution_address
+      - payload.index
+      - payload.pubkey
+      - payload.status
+      - payload.version
+      - payload.withdrawable_epoch
+      - additional.epoch.number
+    columns:
+      builder_index: payload.index
+  canonical_beacon_state_builder_pending_payment:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_BUILDER_PENDING_PAYMENT]
+    require:
+      - payload.amount
+      - payload.builder_index
+      - payload.fee_recipient
+      - payload.payment_index
+      - payload.proposer_index
+      - payload.weight
+      - additional.epoch.number
+      - additional.slot.number
+  canonical_beacon_state_builder_pending_withdrawal:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_BUILDER_PENDING_WITHDRAWAL]
+    require:
+      - payload.amount
+      - payload.builder_index
+      - payload.fee_recipient
+      - additional.epoch.number
+      - additional.position_in_queue
+  canonical_beacon_state_execution_payload_availability:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_EXECUTION_PAYLOAD_AVAILABILITY]
+    require:
+      - payload.available
+      - additional.epoch.number
+      - additional.slot.number
+  canonical_beacon_state_finality_checkpoint:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_FINALITY_CHECKPOINT]
+    require:
+      - payload.current_justified.root
+      - payload.finalized.root
+      - payload.previous_justified.root
+      - additional.epoch.number
+      - additional.epoch.start_date_time
+      - additional.state_id
+  canonical_beacon_state_pending_consolidation:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_PENDING_CONSOLIDATION]
+    require:
+      - payload.source_index
+      - payload.target_index
+      - additional.epoch.number
+      - additional.position_in_queue
+  canonical_beacon_state_pending_deposit:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_PENDING_DEPOSIT]
+    require:
+      - payload.amount
+      - payload.pubkey
+      - payload.signature
+      - payload.slot
+      - payload.withdrawal_credentials
+      - additional.epoch.number
+      - additional.position_in_queue
+  canonical_beacon_state_pending_partial_withdrawal:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_PENDING_PARTIAL_WITHDRAWAL]
+    require:
+      - payload.amount
+      - payload.validator_index
+      - payload.withdrawable_epoch
+      - additional.epoch.number
+      - additional.position_in_queue
+  canonical_beacon_state_ptc_member:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_PTC_MEMBER]
+    require:
+      - payload.position
+      - payload.validator_index
+      - additional.epoch.number
+      - additional.slot.number
+  canonical_beacon_state_randao:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_RANDAO]
+    require:
+      - payload.randao
+      - additional.epoch.number
+      - additional.epoch.start_date_time
+  canonical_beacon_sync_committee:
+    events: [BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE]
+    columns:
+      validator_aggregates: 'validator_aggregates(payload.sync_committee.validator_aggregates)'
+  canonical_beacon_sync_committee_reward:
+    events: [BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE_REWARD]
+    require:
+      - payload.reward
+      - payload.validator_index
+  canonical_beacon_validators:
+    events: [BEACON_API_ETH_V1_BEACON_VALIDATORS]
+    payload: eth_v1_validators
+    additional: eth_v1_validators
+    each: payload.validators
+    require:
+      - additional.epoch.number
+      - item.index
+      - item.status
+      - item.data
+      - item.data.slashed
+    columns:
+      balance: 'some(or_default(item.balance))'
+      effective_balance: 'some(or_default(item.data.effective_balance))'
+      activation_epoch: 'some(or_default(item.data.activation_epoch))'
+      activation_eligibility_epoch: 'some(or_default(item.data.activation_eligibility_epoch))'
+      exit_epoch: 'some(or_default(item.data.exit_epoch))'
+      withdrawable_epoch: 'some(or_default(item.data.withdrawable_epoch))'
+  canonical_beacon_validators_pubkeys:
+    events: [BEACON_API_ETH_V1_BEACON_VALIDATORS]
+    payload: eth_v1_validators
+    additional: eth_v1_validators
+    each: payload.validators
+    require:
+      - additional.epoch.number
+      - item.index
+      - item.data.pubkey
+    columns:
+      pubkey: item.data.pubkey
+  canonical_beacon_validators_withdrawal_credentials:
+    events: [BEACON_API_ETH_V1_BEACON_VALIDATORS]
+    payload: eth_v1_validators
+    additional: eth_v1_validators
+    each: payload.validators
+    require:
+      - additional.epoch.number
+      - item.index
+      - item.data.withdrawal_credentials
+    columns:
+      withdrawal_credentials: item.data.withdrawal_credentials
+  canonical_execution_address_appearances:
+    events: [EXECUTION_CANONICAL_ADDRESS_APPEARANCES]
+    additional: eth_v2_beacon_block_execution_payload_bid
+    each: payload.address_appearances
+    convert:
+    columns:
+  canonical_execution_balance_diffs:
+    events: [EXECUTION_CANONICAL_BALANCE_DIFFS]
+    additional: eth_v2_beacon_block_bls_to_execution_change
+    each: payload.balance_diffs
+    convert:
+    columns:
+      from_value: 'u256_invalid(item.from_value)'
+      to_value: 'u256_invalid(item.to_value)'
+  canonical_execution_balance_reads:
+    events: [EXECUTION_CANONICAL_BALANCE_READS]
+    additional: eth_v2_beacon_block_execution_request_withdrawal
+    each: payload.balance_reads
+    convert:
+    columns:
+      balance: 'u256_invalid(item.balance)'
+  canonical_execution_block:
+    events: [EXECUTION_CANONICAL_BLOCK]
+    additional: eth_v1_events_chain_reorg
+    each: payload.blocks
+    convert:
+      author: hex_null
+      extra_data: hex_null
+      extra_data_string: hex_null
+      parent_hash: nonempty_opt
+      state_root: nonempty_opt
+    columns:
+  canonical_execution_contracts:
+    events: [EXECUTION_CANONICAL_CONTRACTS]
+    additional: eth_v1_debug_fork_choice
+    each: payload.contracts
+    convert:
+      code: hex_null
+    columns:
+  canonical_execution_erc20_transfers:
+    events: [EXECUTION_CANONICAL_ERC20_TRANSFERS]
+    additional: eth_v1_events_head
+    each: payload.erc20_transfers
+    convert:
+    columns:
+      value: 'u256_invalid(item.value)'
+  canonical_execution_erc721_transfers:
+    events: [EXECUTION_CANONICAL_ERC721_TRANSFERS]
+    additional: eth_v1_debug_fork_choice_reorg
+    each: payload.erc721_transfers
+    convert:
+    columns:
+      token: 'u256_invalid(item.token)'
+  canonical_execution_four_byte_counts:
+    events: [EXECUTION_CANONICAL_FOUR_BYTE_COUNTS]
+    additional: eth_v1_debug_fork_choice_v2
+    each: payload.four_byte_counts
+    convert:
+    columns:
+  canonical_execution_logs:
+    events: [EXECUTION_CANONICAL_LOGS]
+    additional: eth_v2_beacon_block_execution_request_deposit
+    each: payload.logs
+    convert:
+      topic1: hex_null
+      topic2: hex_null
+      topic3: hex_null
+      data: hex_null
+    columns:
+  canonical_execution_native_transfers:
+    events: [EXECUTION_CANONICAL_NATIVE_TRANSFERS]
+    additional: eth_v2_beacon_block_execution_request_builder_deposit
+    each: payload.native_transfers
+    convert:
+    columns:
+      value: 'u256_invalid(item.value)'
+  canonical_execution_nonce_diffs:
+    events: [EXECUTION_CANONICAL_NONCE_DIFFS]
+    additional: libp2p_trace_duplicate_message
+    each: payload.nonce_diffs
+    convert:
+    columns:
+  canonical_execution_nonce_reads:
+    events: [EXECUTION_CANONICAL_NONCE_READS]
+    additional: eth_v1_events_execution_payload_gossip
+    each: payload.nonce_reads
+    convert:
+    columns:
+  canonical_execution_storage_diffs:
+    events: [EXECUTION_CANONICAL_STORAGE_DIFFS]
+    additional: eth_v1_events_attestation
+    each: payload.storage_diffs
+    convert:
+    columns:
+  canonical_execution_storage_reads:
+    events: [EXECUTION_CANONICAL_STORAGE_READS]
+    additional: libp2p_trace_gossipsub_execution_payload_envelope
+    each: payload.storage_reads
+    convert:
+    columns:
+  canonical_execution_traces:
+    events: [EXECUTION_CANONICAL_TRACES]
+    additional: libp2p_trace_gossipsub_execution_payload_bid
+    each: payload.traces
+    convert:
+      action_to: hex_null
+      action_input: hex_null
+      action_init: hex_null
+      result_output: hex_null
+      result_code: hex_null
+      result_address: hex_null
+      trace_address: hex_null
+      error: hex_null
+    columns:
+      action_value: 'u256_invalid(item.action_value)'
+  canonical_execution_transaction:
+    events: [EXECUTION_CANONICAL_TRANSACTION]
+    additional: libp2p_trace_gossipsub_partial_data_column_outcome
+    each: payload.transactions
+    convert:
+      to_address: hex_null
+      input: hex_null
+    columns:
+      value: 'u256_invalid(item.value)'
+  consensus_engine_api_get_blobs:
+    events: [CONSENSUS_ENGINE_API_GET_BLOBS]
+    require:
+      - payload.duration_ms
+      - payload.requested_count
+      - payload.returned_count
+      - payload.slot
+    columns:
+      requested_date_time: payload.requested_at
+  consensus_engine_api_new_payload:
+    events: [CONSENSUS_ENGINE_API_NEW_PAYLOAD]
+    require:
+      - payload.blob_count
+      - payload.block_number
+      - payload.duration_ms
+      - payload.gas_limit
+      - payload.gas_used
+      - payload.proposer_index
+      - payload.slot
+      - payload.tx_count
+    columns:
+      requested_date_time: payload.requested_at
+  execution_block_metrics:
+    events: [EXECUTION_BLOCK_METRICS]
+    additional: eth_v2_beacon_block_bls_to_execution_change
+    require:
+      - payload.block_number
+      - payload.gas_used
+      - payload.tx_count
+  execution_engine_get_blobs:
+    events: [EXECUTION_ENGINE_GET_BLOBS]
+    additional: consensus_engine_api_get_blobs
+    require:
+      - payload.duration_ms
+      - payload.requested_count
+      - payload.returned_count
+    columns:
+      requested_date_time: payload.requested_at
+      returned_blob_indexes: 'u8s_saturating(payload.returned_blob_indexes)'
+  execution_engine_new_payload:
+    events: [EXECUTION_ENGINE_NEW_PAYLOAD]
+    additional: consensus_engine_api_new_payload
+    require:
+      - payload.blob_count
+      - payload.block_number
+      - payload.duration_ms
+      - payload.gas_limit
+      - payload.gas_used
+      - payload.tx_count
+    columns:
+      requested_date_time: payload.requested_at
+  execution_mpt_depth:
+    events: [EXECUTION_MPT_DEPTH]
+    additional: eth_v1_beacon_sync_committee_reward
+    require:
+      - payload.block_number
+      - payload.parent_state_root
+      - payload.state_root
+    columns:
+      account_written_nodes: 'depth_map(payload.account_written_nodes)'
+      account_written_bytes: 'depth_map(payload.account_written_bytes)'
+      account_deleted_nodes: 'depth_map(payload.account_deleted_nodes)'
+      account_deleted_bytes: 'depth_map(payload.account_deleted_bytes)'
+      storage_written_nodes: 'depth_map(payload.storage_written_nodes)'
+      storage_written_bytes: 'depth_map(payload.storage_written_bytes)'
+      storage_deleted_nodes: 'depth_map(payload.storage_deleted_nodes)'
+      storage_deleted_bytes: 'depth_map(payload.storage_deleted_bytes)'
+  execution_state_size:
+    events: [EXECUTION_STATE_SIZE]
+    additional: eth_v1_beacon_state_execution_payload_availability
+    require:
+      - payload.account_bytes
+      - payload.account_trienode_bytes
+      - payload.account_trienodes
+      - payload.accounts
+      - payload.block_number
+      - payload.contract_code_bytes
+      - payload.contract_codes
+      - payload.storage_bytes
+      - payload.storage_trienode_bytes
+      - payload.storage_trienodes
+      - payload.storages
+    convert:
+      block_number: u64_digits
+      accounts: u64_digits
+      account_bytes: u64_digits
+      account_trienodes: u64_digits
+      account_trienode_bytes: u64_digits
+      contract_codes: u64_digits
+      contract_code_bytes: u64_digits
+      storages: u64_digits
+      storage_bytes: u64_digits
+      storage_trienodes: u64_digits
+      storage_trienode_bytes: u64_digits
+  execution_state_size_delta:
+    events: [EXECUTION_STATE_SIZE_DELTA]
+    additional: eth_v1_beacon_state_execution_payload_availability
+    require:
+      - payload.block_number
+      - payload.parent_state_root
+      - payload.state_root
+  libp2p_add_peer:
+    events: [LIBP2P_TRACE_ADD_PEER]
+    require:
+      - payload.peer_id
+    columns:
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+  libp2p_connected:
+    events: [LIBP2P_TRACE_CONNECTED]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    require:
+      - payload.remote_peer => nil RemotePeer
+    columns:
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
+  libp2p_data_column_completed:
+    events: [LIBP2P_TRACE_DATA_COLUMN_COMPLETED]
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - payload.column_index
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      peer_id_unique_key: 'peer_key_or_zero(str(additional.metadata.peer_id), network_name())'
+  libp2p_deliver_message:
+    events: [LIBP2P_TRACE_DELIVER_MESSAGE]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    columns:
+      peer_id_unique_key: 'peer_key(first_nonempty(str(additional.metadata.peer_id), str(payload.peer_id)), network_name())'
+  libp2p_disconnected:
+    events: [LIBP2P_TRACE_DISCONNECTED]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    require:
+      - payload.remote_peer => nil RemotePeer
+    columns:
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
+  libp2p_drop_rpc:
+    events: [LIBP2P_TRACE_DROP_RPC]
+    columns:
+      unique_key: 'seahash_or_zero(event.id)'
+      peer_id_unique_key: 'peer_key(str(payload.meta.peer_id), network_name())'
+  libp2p_duplicate_message:
+    events: [LIBP2P_TRACE_DUPLICATE_MESSAGE]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    columns:
+      peer_id_unique_key: 'peer_key(first_nonempty(str(additional.metadata.peer_id), str(payload.peer_id)), network_name())'
+  libp2p_goodbye:
+    events: [LIBP2P_TRACE_GOODBYE]
+    let:
+      - remote_agent: 'agent(str(payload.agent_version))'
+    require:
+      - payload.code
+      - payload.remote_peer
+    columns:
+      remote_peer_id_unique_key: 'peer_key(str(payload.remote_peer), network_name())'
+  libp2p_gossipsub_aggregate_and_proof:
+    events: [LIBP2P_TRACE_GOSSIPSUB_AGGREGATE_AND_PROOF]
+    additional_first: true
+    roots:
+      - payload.message.aggregate
+      - payload.message.aggregate.data
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - additional.epoch
+      - additional.metadata.peer_id
+      - additional.propagation.slot_start_diff
+      - additional.slot
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      committee_index: payload.message.aggregate.data.index
+      peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_beacon_attestation:
+    events: [LIBP2P_TRACE_GOSSIPSUB_BEACON_ATTESTATION]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - additional.epoch
+      - additional.metadata.peer_id
+      - additional.propagation.slot_start_diff
+      - additional.slot
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      committee_index: 'nonzero_string(payload.data.index)'
+      source_epoch: payload.data.source.epoch
+      target_epoch: payload.data.target.epoch
+      peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_beacon_block:
+    events: [LIBP2P_TRACE_GOSSIPSUB_BEACON_BLOCK]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - payload.proposer_index
+      - additional.epoch
+      - additional.metadata.peer_id
+      - additional.propagation.slot_start_diff
+      - additional.slot
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_blob_sidecar:
+    events: [LIBP2P_TRACE_GOSSIPSUB_BLOB_SIDECAR]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - payload.index
+      - payload.proposer_index
+      - additional.epoch
+      - additional.metadata.peer_id
+      - additional.propagation.slot_start_diff
+      - additional.slot
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      blob_index: payload.index
+      peer_id_unique_key: 'peer_key(str(additional.metadata.peer_id), network_name())'
+  libp2p_gossipsub_data_column_sidecar:
+    events: [LIBP2P_TRACE_GOSSIPSUB_DATA_COLUMN_SIDECAR]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - payload.index
+      - additional.epoch
+      - additional.metadata.peer_id
+      - additional.propagation.slot_start_diff
+      - additional.slot
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      column_index: payload.index
+      peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_execution_payload_bid:
+    events: [LIBP2P_TRACE_GOSSIPSUB_EXECUTION_PAYLOAD_BID]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    columns:
+      peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_execution_payload_envelope:
+    events: [LIBP2P_TRACE_GOSSIPSUB_EXECUTION_PAYLOAD_ENVELOPE]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    columns:
+      block_root: payload.beacon_block_root
+      peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_message_payload:
+    events: [LIBP2P_TRACE_GOSSIPSUB_MESSAGE_PAYLOAD]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - additional.message_id
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      message_data: payload.data
+  libp2p_gossipsub_partial_data_column:
+    events: [LIBP2P_TRACE_GOSSIPSUB_PARTIAL_DATA_COLUMN]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - payload.column_index
+      - additional.metadata.peer_id
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      peer_id_unique_key: 'peer_key(str(additional.metadata.peer_id), network_name())'
+      unique_key: 'seahash(event.id)'
+  libp2p_gossipsub_partial_data_column_outcome:
+    events: [LIBP2P_TRACE_GOSSIPSUB_PARTIAL_DATA_COLUMN_OUTCOME]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - payload.column_index
+      - additional.metadata.peer_id
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+    columns:
+      peer_id_unique_key: 'peer_key(str(additional.metadata.peer_id), network_name())'
+      unique_key: 'seahash(event.id)'
+  libp2p_gossipsub_payload_attestation_message:
+    events: [LIBP2P_TRACE_GOSSIPSUB_PAYLOAD_ATTESTATION_MESSAGE]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    columns:
+      peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_proposer_preferences:
+    events: [LIBP2P_TRACE_GOSSIPSUB_PROPOSER_PREFERENCES]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    columns:
+      peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_graft:
+    events: [LIBP2P_TRACE_GRAFT]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    columns:
+      peer_id_unique_key: 'peer_key(first_nonempty(str(additional.metadata.peer_id), str(payload.peer_id)), network_name())'
+  libp2p_handle_metadata:
+    events: [LIBP2P_TRACE_HANDLE_METADATA]
+    roots:
+      - payload.metadata
+    columns:
+      peer_id_unique_key: 'peer_key(first_nonempty(str(payload.peer_id), str(additional.metadata.peer_id)), network_name())'
+      protocol: payload.protocol_id
+      latency_milliseconds: 'latency_dec(payload.latency)'
+  libp2p_handle_status:
+    events: [LIBP2P_TRACE_HANDLE_STATUS]
+    columns:
+      peer_id_unique_key: 'peer_key(first_nonempty(str(additional.metadata.peer_id), str(payload.peer_id)), network_name())'
+      protocol: payload.protocol_id
+      latency_milliseconds: 'latency_dec(payload.latency)'
+  libp2p_identify:
+    events: [LIBP2P_TRACE_IDENTIFY]
+    let:
+      - remote: 'multiaddr(str(payload.remote_multiaddr))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    columns:
+      error: 'nonempty_opt(payload.error)'
+      remote_peer_id_unique_key: 'peer_key(first_nonempty(str(payload.remote_peer), str(additional.metadata.peer_id)), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
+  libp2p_join:
+    events: [LIBP2P_TRACE_JOIN]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    require:
+      - additional.local_peer_id
+    columns:
+      local_peer_id_unique_key: 'peer_key(additional.local_peer_id, network_name())'
+  libp2p_leave:
+    events: [LIBP2P_TRACE_LEAVE]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    require:
+      - additional.local_peer_id
+    columns:
+      local_peer_id_unique_key: 'peer_key(additional.local_peer_id, network_name())'
+  libp2p_peer:
+    custom: true
+    events: [LIBP2P_TRACE_CONNECTED, LIBP2P_TRACE_DISCONNECTED, LIBP2P_TRACE_ADD_PEER, LIBP2P_TRACE_REMOVE_PEER, LIBP2P_TRACE_RECV_RPC, LIBP2P_TRACE_SEND_RPC, LIBP2P_TRACE_DROP_RPC, LIBP2P_TRACE_GRAFT, LIBP2P_TRACE_PRUNE]
+  libp2p_prune:
+    events: [LIBP2P_TRACE_PRUNE]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    columns:
+      peer_id_unique_key: 'peer_key(first_nonempty(str(additional.metadata.peer_id), str(payload.peer_id)), network_name())'
+  libp2p_publish_message:
+    events: [LIBP2P_TRACE_PUBLISH_MESSAGE]
+    let:
+      - topic: 'topic(str(payload.topic))'
+  libp2p_recv_rpc:
+    events: [LIBP2P_TRACE_RECV_RPC]
+    columns:
+      unique_key: 'seahash_or_zero(event.id)'
+      peer_id_unique_key: 'peer_key(str(payload.meta.peer_id), network_name())'
+  libp2p_reject_message:
+    events: [LIBP2P_TRACE_REJECT_MESSAGE]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    columns:
+      peer_id_unique_key: 'peer_key(first_nonempty(str(additional.metadata.peer_id), str(payload.peer_id)), network_name())'
+  libp2p_remove_peer:
+    events: [LIBP2P_TRACE_REMOVE_PEER]
+    require:
+      - payload.peer_id
+    columns:
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+  libp2p_rpc_data_column_custody_probe:
+    events: [LIBP2P_TRACE_RPC_DATA_COLUMN_CUSTODY_PROBE]
+    columns:
+      slot: 'or(additional.slot.number, payload.slot)'
+      slot_start_date_time: 'or(additional.slot.start_date_time, payload.slot_start_date_time)'
+      epoch: 'or(additional.epoch.number, payload.epoch)'
+      epoch_start_date_time: 'or(additional.epoch.start_date_time, payload.epoch_start_date_time)'
+      wallclock_request_slot: 'or(additional.wallclock_slot.number, payload.wallclock_request_slot)'
+      wallclock_request_slot_start_date_time: 'or(additional.wallclock_slot.start_date_time, payload.wallclock_request_slot_start_date_time)'
+      wallclock_request_epoch: 'or(additional.wallclock_epoch.number, payload.wallclock_request_epoch)'
+      wallclock_request_epoch_start_date_time: 'or(additional.wallclock_epoch.start_date_time, payload.wallclock_request_epoch_start_date_time)'
+      error: 'nonempty_opt(payload.error)'
+      peer_id_unique_key: 'peer_key_or_zero(str(additional.metadata.peer_id), network_name())'
+  libp2p_rpc_meta_control_graft:
+    events: [LIBP2P_TRACE_RPC_META_CONTROL_GRAFT]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    columns:
+      unique_key: 'rpc_key(str(payload.root_event_id), "rpc_meta_control_graft", or_default(payload.control_index), str(payload.topic))'
+      rpc_meta_unique_key: 'rpc_root_key(str(payload.root_event_id))'
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+  libp2p_rpc_meta_control_idontwant:
+    events: [LIBP2P_TRACE_RPC_META_CONTROL_IDONTWANT]
+    columns:
+      unique_key: 'rpc_key(str(payload.root_event_id), "rpc_meta_control_idontwant", or_default(payload.control_index), or_default(payload.message_index))'
+      rpc_meta_unique_key: 'rpc_root_key(str(payload.root_event_id))'
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+  libp2p_rpc_meta_control_ihave:
+    events: [LIBP2P_TRACE_RPC_META_CONTROL_IHAVE]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    columns:
+      unique_key: 'rpc_key(str(payload.root_event_id), "rpc_meta_control_ihave", or_default(payload.control_index), or_default(payload.message_index))'
+      rpc_meta_unique_key: 'rpc_root_key(str(payload.root_event_id))'
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+  libp2p_rpc_meta_control_iwant:
+    events: [LIBP2P_TRACE_RPC_META_CONTROL_IWANT]
+    columns:
+      unique_key: 'rpc_key(str(payload.root_event_id), "rpc_meta_control_iwant", or_default(payload.control_index), or_default(payload.message_index))'
+      rpc_meta_unique_key: 'rpc_root_key(str(payload.root_event_id))'
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+  libp2p_rpc_meta_control_prune:
+    events: [LIBP2P_TRACE_RPC_META_CONTROL_PRUNE]
+    let:
+      - topic: 'topic(str(payload.topic))'
+    columns:
+      unique_key: 'rpc_key(str(payload.root_event_id), "rpc_meta_control_prune", or_default(payload.control_index), or_default(payload.peer_index))'
+      rpc_meta_unique_key: 'rpc_root_key(str(payload.root_event_id))'
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+      peer_id_index: payload.peer_index
+      graft_peer_id_unique_key: 'when(is_set(str(payload.graft_peer_id)), peer_key(str(payload.graft_peer_id), network_name()))'
+  libp2p_rpc_meta_message:
+    events: [LIBP2P_TRACE_RPC_META_MESSAGE]
+    let:
+      - topic: 'topic(str(payload.topic_id))'
+    columns:
+      unique_key: 'rpc_key(str(payload.root_event_id), "rpc_meta_message", or_default(payload.control_index), str(payload.topic_id))'
+      rpc_meta_unique_key: 'rpc_root_key(str(payload.root_event_id))'
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+  libp2p_rpc_meta_subscription:
+    events: [LIBP2P_TRACE_RPC_META_SUBSCRIPTION]
+    let:
+      - topic: 'topic(str(payload.topic_id))'
+    columns:
+      unique_key: 'rpc_key(str(payload.root_event_id), "rpc_meta_subscription", or_default(payload.control_index), str(payload.topic_id))'
+      rpc_meta_unique_key: 'rpc_root_key(str(payload.root_event_id))'
+      peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
+  libp2p_send_rpc:
+    events: [LIBP2P_TRACE_SEND_RPC]
+    columns:
+      unique_key: 'seahash_or_zero(event.id)'
+      peer_id_unique_key: 'peer_key(str(payload.meta.peer_id), network_name())'
+  libp2p_synthetic_heartbeat:
+    events: [LIBP2P_TRACE_SYNTHETIC_HEARTBEAT]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    columns:
+      direction: 'conn_direction(payload.direction)'
+      connection_age_ms: 'ns_to_ms(payload.connection_age_ns)'
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
+  mempool_blob_transaction_announcement:
+    events: [MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT]
+    additional: mempool_transaction_v2
+    require:
+      - payload.hash
+  mempool_transaction:
+    custom: true
+    events: [MEMPOOL_TRANSACTION, MEMPOOL_TRANSACTION_V2]
+  mempool_transaction_removed:
+    events: [MEMPOOL_TRANSACTION_REMOVED]
+    additional: mempool_transaction
+    require:
+      - payload.from
+      - payload.hash
+      - payload.reason
+    columns:
+      first_seen_date_time: payload.first_seen
+      last_seen_date_time: payload.last_seen
+      gas_tip_cap: 'u128_invalid(payload.gas_tip_cap)'
+      gas_fee_cap: 'u128_invalid(payload.gas_fee_cap)'
+      blob_gas_fee_cap: 'when(is_set(payload.blob_gas_fee_cap), u128_invalid(payload.blob_gas_fee_cap))'
+      replacement_gas_tip_cap: 'when(is_set(payload.replacement_gas_tip_cap), u128_invalid(payload.replacement_gas_tip_cap))'
+      replacement_gas_fee_cap: 'when(is_set(payload.replacement_gas_fee_cap), u128_invalid(payload.replacement_gas_fee_cap))'
+  mev_relay_bid_trace:
+    events: [MEV_RELAY_BID_TRACE_BUILDER_BLOCK_SUBMISSION]
+    require:
+      - 'additional.epoch?.number'
+      - 'additional.wallclock_epoch?.number'
+      - 'additional.wallclock_slot?.number'
+      - payload.block_number
+      - payload.gas_limit
+      - payload.gas_used
+      - payload.num_tx
+      - payload.optimistic_submission
+      - payload.slot
+      - payload.timestamp
+      - payload.timestamp_ms
+    columns:
+      wallclock_request_slot: additional.wallclock_slot
+      wallclock_request_slot_start_date_time: additional.wallclock_slot.start_date_time
+      wallclock_request_epoch: additional.wallclock_epoch
+      wallclock_request_epoch_start_date_time: additional.wallclock_epoch.start_date_time
+      value: 'u256(payload.value)'
+  mev_relay_proposer_payload_delivered:
+    events: [MEV_RELAY_PROPOSER_PAYLOAD_DELIVERED]
+    payload: mev_relay_payload_delivered
+    additional: mev_relay_payload_delivered
+    require:
+      - 'additional.epoch?.number'
+      - 'additional.wallclock_epoch?.number'
+      - 'additional.wallclock_slot?.number'
+      - payload.block_number
+      - payload.gas_limit
+      - payload.gas_used
+      - payload.num_tx
+      - payload.slot
+    columns:
+      value: 'u256(payload.value)'
+  mev_relay_validator_registration:
+    events: [MEV_RELAY_VALIDATOR_REGISTRATION]
+    require:
+      - 'additional.epoch?.number'
+      - 'additional.slot?.number'
+      - 'additional?.validator_index'
+      - 'additional.wallclock_epoch?.number'
+      - 'additional.wallclock_slot?.number'
+      - 'payload.message?.gas_limit'
+      - 'payload.message?.timestamp'
+  node_record_consensus:
+    events: [NODE_RECORD_CONSENSUS]
+    let:
+      - client: 'consensus_client(str(payload.name))'
+      - geo: server.geo
+    require:
+      - payload.timestamp => nil Timestamp
+      - payload.finalized_epoch => nil FinalizedEpoch
+      - payload.head_slot => nil HeadSlot
+    columns:
+      peer_id_unique_key: 'when(is_set(str(payload.peer_id)), peer_key(str(payload.peer_id), network_name()))'
+      implementation: $client.implementation
+      version: $client.version
+      version_major: $client.version_major
+      version_minor: $client.version_minor
+      version_patch: $client.version_patch
+      next_fork_digest: 'nonempty_opt(payload.next_fork_digest)'
+      cgc: 'nonempty_opt(payload.cgc)'
+      finalized_epoch_start_date_time: 'or(additional.finalized_epoch.start_date_time, payload.finalized_epoch_start_date_time)'
+      head_slot_start_date_time: 'or(additional.head_slot.start_date_time, payload.head_slot_start_date_time)'
+      ip: 'when(is_set(str(payload.ip)), str(payload.ip))'
+      geo_longitude: 'some($geo.longitude)'
+      geo_latitude: 'some($geo.latitude)'
+      geo_autonomous_system_number: 'some($geo.autonomous_system_number)'
+      geo_autonomous_system_organization: 'some($geo.autonomous_system_organization)'
+  node_record_execution:
+    events: [NODE_RECORD_EXECUTION]
+    let:
+      - client: 'execution_client(str(payload.name))'
+      - geo: server.geo
+    columns:
+      implementation: $client.implementation
+      version: $client.version
+      version_major: $client.version_major
+      version_minor: $client.version_minor
+      version_patch: $client.version_patch
+      capabilities: 'csv(str(payload.capabilities))'
+      ip: 'when(is_set(str(payload.ip)), str(payload.ip))'
+      geo_longitude: 'some($geo.longitude)'
+      geo_latitude: 'some($geo.latitude)'
+      geo_autonomous_system_number: 'some($geo.autonomous_system_number)'
+      geo_autonomous_system_organization: 'some($geo.autonomous_system_organization)'

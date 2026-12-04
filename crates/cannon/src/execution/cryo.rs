@@ -56,7 +56,11 @@ impl Drop for OutputDir {
 impl Runner {
     pub(crate) fn new(cfg: CryoConfig, rpc: String) -> Self {
         let runs = (cfg.max_concurrent_runs > 0).then(|| {
-            Semaphore::new(usize::try_from(cfg.max_concurrent_runs).unwrap_or(Semaphore::MAX_PERMITS))
+            Semaphore::new(
+                usize::try_from(cfg.max_concurrent_runs)
+                    .unwrap_or(usize::MAX)
+                    .min(Semaphore::MAX_PERMITS),
+            )
         });
         Self { cfg, rpc, runs }
     }

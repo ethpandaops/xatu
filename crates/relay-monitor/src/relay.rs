@@ -1,6 +1,8 @@
 use std::{
     borrow::Cow,
     collections::BTreeMap,
+    num::ParseIntError,
+    str::FromStr,
     sync::LazyLock,
     time::{Duration, Instant},
 };
@@ -171,12 +173,7 @@ struct RawRegistration {
     signature: String,
 }
 
-fn parse_u64(field: &str, v: &str) -> Result<u64> {
-    v.parse()
-        .map_err(|e| anyhow!("failed to parse {field} {v:?}: {e}"))
-}
-
-fn parse_i64(field: &str, v: &str) -> Result<i64> {
+fn parse<T: FromStr<Err = ParseIntError>>(field: &str, v: &str) -> Result<T> {
     v.parse()
         .map_err(|e| anyhow!("failed to parse {field} {v:?}: {e}"))
 }
@@ -338,13 +335,13 @@ impl RelayClient {
         let mut out = Vec::with_capacity(raw.len());
         for bid in raw {
             out.push(BidTrace {
-                slot: Some(parse_u64("slot", &bid.slot)?.into()),
-                block_number: Some(parse_u64("block_number", &bid.block_number)?.into()),
-                gas_limit: Some(parse_u64("gas_limit", &bid.gas_limit)?.into()),
-                gas_used: Some(parse_u64("gas_used", &bid.gas_used)?.into()),
-                num_tx: Some(parse_u64("num_tx", &bid.num_tx)?.into()),
-                timestamp: Some(parse_i64("timestamp", &bid.timestamp)?.into()),
-                timestamp_ms: Some(parse_i64("timestamp_ms", &bid.timestamp_ms)?.into()),
+                slot: Some(parse::<u64>("slot", &bid.slot)?.into()),
+                block_number: Some(parse::<u64>("block_number", &bid.block_number)?.into()),
+                gas_limit: Some(parse::<u64>("gas_limit", &bid.gas_limit)?.into()),
+                gas_used: Some(parse::<u64>("gas_used", &bid.gas_used)?.into()),
+                num_tx: Some(parse::<u64>("num_tx", &bid.num_tx)?.into()),
+                timestamp: Some(parse::<i64>("timestamp", &bid.timestamp)?.into()),
+                timestamp_ms: Some(parse::<i64>("timestamp_ms", &bid.timestamp_ms)?.into()),
                 parent_hash: Some(bid.parent_hash.into()),
                 block_hash: Some(bid.block_hash.into()),
                 builder_pubkey: Some(bid.builder_pubkey.into()),
@@ -379,11 +376,11 @@ impl RelayClient {
             .with_label_values(&[self.name.as_str(), self.network.as_str()]);
         let mut out = Vec::with_capacity(raw.len());
         for p in raw {
-            let slot = parse_u64("slot", &p.slot)?;
-            let gas_limit = parse_u64("gas_limit", &p.gas_limit)?;
-            let gas_used = parse_u64("gas_used", &p.gas_used)?;
-            let block_number = parse_u64("block_number", &p.block_number)?;
-            let num_tx = parse_u64("num_tx", &p.num_tx)?;
+            let slot = parse::<u64>("slot", &p.slot)?;
+            let gas_limit = parse::<u64>("gas_limit", &p.gas_limit)?;
+            let gas_used = parse::<u64>("gas_used", &p.gas_used)?;
+            let block_number = parse::<u64>("block_number", &p.block_number)?;
+            let num_tx = parse::<u64>("num_tx", &p.num_tx)?;
             counter.inc();
             out.push(ProposerPayloadDelivered {
                 slot: Some(slot.into()),

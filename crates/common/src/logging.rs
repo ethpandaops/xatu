@@ -141,17 +141,8 @@ pub fn init(flags: &Flags, config_level: &str, config_format: &str) {
 /// Writes a fatal-level line in the active format (text before `init`) and
 /// exits with status 1.
 pub fn fatal(message: &str) -> ! {
-    fatal_with(message, &[])
-}
-
-/// [`fatal`] with fields.
-pub fn fatal_with(message: &str, fields: &[(&str, serde_json::Value)]) -> ! {
     let format = FORMAT.get().copied().unwrap_or(Format::Text);
-    let fields = fields
-        .iter()
-        .map(|(k, v)| ((*k).to_string(), Value::from_json(v)))
-        .collect();
-    let line = render(format, &timestamp(), "fatal", message, &fields);
+    let line = render(format, &timestamp(), "fatal", message, &BTreeMap::new());
     let _ = std::io::stderr().write_all(line.as_bytes());
     std::process::exit(1)
 }

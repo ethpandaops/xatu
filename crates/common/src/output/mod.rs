@@ -220,10 +220,6 @@ pub fn new_sinks(cfgs: &[Config], default_shipping: ShippingMethod) -> Result<Ve
     cfgs.iter().map(|c| new_sink(c, default_shipping)).collect()
 }
 
-pub fn to_json_line(event: &DecoratedEvent) -> Result<String> {
-    Ok(serde_json::to_string(event)?)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

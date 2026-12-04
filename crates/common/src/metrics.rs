@@ -1,12 +1,8 @@
 use std::{net::SocketAddr, sync::LazyLock};
 
 use axum::{Router, routing::get};
-use prometheus::{Encoder, Registry, TextEncoder};
+use prometheus::{Encoder, TextEncoder};
 use regex::Regex;
-
-pub fn registry() -> &'static Registry {
-    prometheus::default_registry()
-}
 
 /// The default registry in the Prometheus text format, with `le` and `quantile`
 /// label values in exponent form from 1e6 (`1e+06`, not `1000000`), so existing

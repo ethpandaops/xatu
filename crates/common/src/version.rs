@@ -28,10 +28,6 @@ pub fn with_component(component: &str) -> String {
     )
 }
 
-pub fn full_with_module(module: &str) -> String {
-    format!("{}/{}", with_component(module), short())
-}
-
 pub fn os() -> &'static str {
     std::env::consts::OS
 }

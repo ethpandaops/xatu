@@ -280,11 +280,6 @@ pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
-/// The components' tracer, with scope `Xatu/<version>/observability`.
-pub fn tracer() -> &'static SdkTracer {
-    &TRACER
-}
-
 /// Flushes and shuts the trace pipeline down (5 s budget) when dropped.
 #[must_use = "dropping the guard shuts tracing down"]
 pub struct Guard {
@@ -543,29 +538,6 @@ pub fn extract(carrier: &dyn Extractor) -> Context {
     PROPAGATOR.extract(carrier)
 }
 
-struct MetadataExtractor<'a>(&'a tonic::metadata::MetadataMap);
-
-impl Extractor for MetadataExtractor<'_> {
-    fn get(&self, key: &str) -> Option<&str> {
-        self.0.get(key).and_then(|v| v.to_str().ok())
-    }
-
-    fn keys(&self) -> Vec<&str> {
-        self.0
-            .keys()
-            .map(|k| match k {
-                tonic::metadata::KeyRef::Ascii(k) => k.as_str(),
-                tonic::metadata::KeyRef::Binary(k) => k.as_str(),
-            })
-            .collect()
-    }
-}
-
-/// The remote parent carried in incoming gRPC metadata (what otelgrpc's server handler extracts).
-pub fn extract_grpc(metadata: &tonic::metadata::MetadataMap) -> Context {
-    extract(&MetadataExtractor(metadata))
-}
-
 struct HeaderExtractor<'a>(&'a axum::http::HeaderMap);
 
 impl Extractor for HeaderExtractor<'_> {
@@ -581,14 +553,6 @@ impl Extractor for HeaderExtractor<'_> {
 /// The remote parent carried in incoming HTTP headers.
 pub fn extract_http(headers: &axum::http::HeaderMap) -> Context {
     extract(&HeaderExtractor(headers))
-}
-
-/// Makes `parent` (from `extract_grpc` or `extract_http`) the parent of a `tracing`
-/// span, as otelgrpc's server handler parents its span on the caller's.
-pub fn set_parent(span: &tracing::Span, parent: Context) {
-    if enabled() {
-        let _ = tracing_opentelemetry::OpenTelemetrySpanExt::set_parent(span, parent);
-    }
 }
 
 /// otelgrpc's server stats handler as axum middleware for a tonic router

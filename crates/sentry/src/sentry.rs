@@ -207,7 +207,7 @@ impl Sentry {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner))
         .clone();
-        meta.clock_drift = self.clock_drift_ms.load(Ordering::Relaxed) as u64;
+        meta.clock_drift = drift_ms as u64;
         meta.clock_drift_ms = Some(Int64Value { value: drift_ms });
         meta
     }

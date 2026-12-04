@@ -2,7 +2,7 @@ use std::{
     collections::HashMap,
     fmt::Write as _,
     str::FromStr,
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -10,6 +10,7 @@ use alloy_rlp::Bytes;
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use discv5::Enr;
+use parking_lot::Mutex;
 use reth_discv4::NodeRecord;
 use xatu_clickhouse::quote;
 use xatu_common::{
@@ -152,7 +153,7 @@ impl ItemExporter<String> for NodeRecordExporter {
             .create_node_records(items.iter().map(|i| i.as_str().to_string()).collect())
             .await;
         if res.is_err() {
-            let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut seen = self.seen.lock();
             for item in items {
                 if let Some(entry) = seen.get_mut(item.as_str()) {
                     entry.resend = true;

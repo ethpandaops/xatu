@@ -1,7 +1,6 @@
 use std::{
     collections::HashMap,
     str::FromStr,
-    sync::RwLock,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -10,6 +9,7 @@ use eth2::{
     BeaconNodeHttpClient, Timeouts,
     types::{BlockId, StateId},
 };
+use parking_lot::RwLock;
 use sensitive_url::SensitiveUrl;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -212,10 +212,7 @@ impl Beacon {
     }
 
     pub(crate) fn status(&self) -> ChainStatus {
-        *self
-            .status
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        *self.status.read()
     }
 
     pub(crate) async fn refresh(&self) -> Result<()> {
@@ -240,10 +237,7 @@ impl Beacon {
             head_root: header.root.0,
             head_slot: header.header.message.slot.as_u64(),
         };
-        *self
-            .status
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = status;
+        *self.status.write() = status;
         Ok(())
     }
 }

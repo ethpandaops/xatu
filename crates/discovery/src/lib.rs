@@ -12,7 +12,7 @@ mod status;
 
 use std::{
     path::PathBuf,
-    sync::{Arc, OnceLock, PoisonError},
+    sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -378,7 +378,7 @@ async fn handle_node_records(
                 return;
             }
             _ = purge.tick() => {
-                let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+                let mut seen = seen.lock();
                 let before = seen.len();
                 seen.retain(|_, entry| entry.at.elapsed() < DUPLICATE_TTL);
                 let evicted = before - seen.len();
@@ -397,7 +397,7 @@ async fn handle_node_records(
 
 async fn handle_node_record((record, source): Found, coordinator: &Client, seen: &SeenRecords) {
     {
-        let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut seen = seen.lock();
         match seen.get_mut(&record) {
             Some(entry) if entry.at.elapsed() < DUPLICATE_TTL && !entry.resend => {
                 tracing::debug!(enr = %record, time_since_first_item = ?entry.at.elapsed(), "Duplicate node received");
@@ -418,7 +418,7 @@ async fn handle_node_record((record, source): Found, coordinator: &Client, seen:
     }
     let res = coordinator.handle_new_node_record(record.clone()).await;
     let first_handoff = {
-        let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut seen = seen.lock();
         match (res.is_ok(), seen.get_mut(&record)) {
             (true, Some(entry)) => !std::mem::replace(&mut entry.counted, true),
             (false, Some(entry)) => {

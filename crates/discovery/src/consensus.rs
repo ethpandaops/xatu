@@ -2,7 +2,7 @@ use std::{
     collections::HashMap,
     str::FromStr,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc,
         atomic::{AtomicI64, Ordering},
     },
     time::{Duration, Instant},
@@ -19,6 +19,7 @@ use libp2p::{
     swarm::{ConnectionId, NetworkBehaviour, SwarmEvent, dial_opts::DialOpts},
     tcp, yamux,
 };
+use parking_lot::Mutex;
 use ssz::Encode;
 use tokio::{
     sync::{Semaphore, mpsc, oneshot},
@@ -195,10 +196,7 @@ impl Crawler {
         let enr = Enr::from_str(record).map_err(|e| anyhow!("failed to parse node record: {e}"))?;
         let target = Target::from_enr(&enr)?;
         let (tx, rx) = oneshot::channel();
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(record.to_string(), tx);
+        self.pending.lock().insert(record.to_string(), tx);
         let this = self.clone();
         let record = record.to_string();
         tokio::spawn(async move { this.run(record, enr, target).await });
@@ -206,10 +204,7 @@ impl Crawler {
     }
 
     pub(crate) fn forget(&self, record: &str) {
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(record);
+        self.pending.lock().remove(record);
     }
 
     fn on_our_network(&self, enr: &Enr) -> Result<(), String> {
@@ -237,7 +232,6 @@ impl Crawler {
     fn cooling_off(&self, peer: &PeerId) -> bool {
         self.cooloff
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
             .get(peer)
             .is_some_and(|at| at.elapsed() < self.config.cooloff_duration)
     }
@@ -277,11 +271,7 @@ impl Crawler {
                         .successful
                         .with_label_values(&[&xatu_common::version::client_from_version(&status.name)])
                         .inc();
-                    let tx = self
-                        .pending
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .remove(&record);
+                    let tx = self.pending.lock().remove(&record);
                     if let Some(tx) = tx {
                         let _ = tx.send(status);
                     }
@@ -295,10 +285,7 @@ impl Crawler {
                         return;
                     }
                     attempts += 1;
-                    self.cooloff
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .remove(&target.peer);
+                    self.cooloff.lock().remove(&target.peer);
                     sleep(self.config.retry_delay * attempts).await;
                 }
             }
@@ -364,7 +351,7 @@ impl Crawler {
             return Err(Failure::retry(ERR_IDENTIFY_TIMEOUT));
         }
         {
-            let mut cooloff = self.cooloff.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut cooloff = self.cooloff.lock();
             cooloff.retain(|_, at| at.elapsed() < self.config.cooloff_duration);
             cooloff.insert(target.peer, Instant::now());
         }

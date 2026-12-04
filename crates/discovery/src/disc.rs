@@ -1,13 +1,14 @@
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     str::FromStr,
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
     time::Duration,
 };
 
 use anyhow::{Result, anyhow};
 use discv5::{ConfigBuilder, Discv5, Enr, Event, ListenConfig};
 use enr::{CombinedKey, NodeId};
+use parking_lot::Mutex;
 use reth_discv4::{
     DiscoveryUpdate, Discv4, Discv4Config, IngressHandler, NodeRecord,
     proto::{Message, MessageId},
@@ -256,12 +257,12 @@ impl<P: Protocol> Disc<P> {
 
     pub(crate) fn update_boot_nodes(&self, records: &[String]) -> Result<()> {
         let parsed = P::parse(records)?;
-        *self.boot.lock().unwrap_or_else(PoisonError::into_inner) = parsed;
+        *self.boot.lock() = parsed;
         Ok(())
     }
 
     pub(crate) async fn stop(&self) {
-        let task = self.task.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let task = self.task.lock().take();
         if let Some(mut task) = task
             && tokio::time::timeout(STOP_TIMEOUT, &mut task).await.is_err()
         {
@@ -270,14 +271,14 @@ impl<P: Protocol> Disc<P> {
     }
 
     pub(crate) fn start(&self, restart: Duration, tx: mpsc::Sender<Found>, cancel: CancellationToken) {
-        let mut task = self.task.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut task = self.task.lock();
         if task.is_some() {
             return;
         }
         let boot = self.boot.clone();
         *task = Some(tokio::spawn(async move {
             loop {
-                let boot = boot.lock().unwrap_or_else(PoisonError::into_inner).clone();
+                let boot = boot.lock().clone();
                 let round = cancel.child_token();
                 let res = P::run(boot, tx.clone(), round.clone(), restart).await;
                 round.cancel();

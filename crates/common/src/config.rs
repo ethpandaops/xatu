@@ -55,6 +55,15 @@ pub fn expand_env(data: &str) -> Result<String> {
     Ok(out)
 }
 
+/// The `env` environment variable when it is set and not empty, else `flag`
+/// when it is not empty.
+pub fn env_or_flag(flag: Option<&str>, env: &str) -> Option<String> {
+    std::env::var(env)
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| flag.filter(|v| !v.is_empty()).map(str::to_string))
+}
+
 /// Reads a config file, reporting I/O errors as `open <path>: <errno text>`.
 pub fn read(path: &Path) -> Result<String> {
     std::fs::read_to_string(path).map_err(|e| open_error(path, &e))

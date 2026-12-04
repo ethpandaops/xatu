@@ -59,34 +59,25 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn override_value(flag: Option<&String>, env: &str) -> Option<String> {
-    let mut v = flag.cloned().unwrap_or_default();
-    if let Ok(e) = std::env::var(env)
-        && !e.is_empty()
-    {
-        v = e;
-    }
-    (!v.is_empty()).then_some(v)
-}
-
 impl Args {
     fn overrides(&self) -> config::Override {
+        use xatu_common::config::env_or_flag;
         config::Override {
-            basic_auth_username: override_value(
-                self.basic_auth_username.as_ref(),
+            basic_auth_username: env_or_flag(
+                self.basic_auth_username.as_deref(),
                 "SERVER_EVENT_INGESTER_BASIC_AUTH_USERNAME",
             )
             .unwrap_or_default(),
-            basic_auth_password: override_value(
-                self.basic_auth_password.as_ref(),
+            basic_auth_password: env_or_flag(
+                self.basic_auth_password.as_deref(),
                 "SERVER_EVENT_INGESTER_BASIC_AUTH_PASSWORD",
             )
             .unwrap_or_default(),
-            coordinator_auth_secret: override_value(
-                self.coordinator_auth_secret.as_ref(),
+            coordinator_auth_secret: env_or_flag(
+                self.coordinator_auth_secret.as_deref(),
                 "SERVER_COORDINATOR_AUTH_SECRET",
             ),
-            metrics_addr: override_value(self.metrics_addr.as_ref(), "METRICS_ADDR"),
+            metrics_addr: env_or_flag(self.metrics_addr.as_deref(), "METRICS_ADDR"),
         }
     }
 }

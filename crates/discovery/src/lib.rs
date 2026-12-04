@@ -64,11 +64,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
 
-    let metrics_override = std::env::var("METRICS_ADDR")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or(args.metrics_addr.filter(|v| !v.is_empty()));
-    if let Some(addr) = metrics_override {
+    if let Some(addr) = xatu_common::config::env_or_flag(args.metrics_addr.as_deref(), "METRICS_ADDR") {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }

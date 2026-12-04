@@ -52,18 +52,14 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn flag_or_env(flag: Option<&String>, env: &str) -> Option<String> {
-    let env = std::env::var(env).ok().filter(|v| !v.is_empty());
-    env.or_else(|| flag.filter(|v| !v.is_empty()).cloned())
-}
-
 impl Args {
     fn overrides(&self) -> config::Overrides {
+        use xatu_common::config::env_or_flag;
         config::Overrides {
-            xatu_output_auth: flag_or_env(self.output_authorization.as_ref(), "AUTHORIZATION"),
-            preset: flag_or_env(self.preset.as_ref(), "PRESET"),
-            beacon_node_url: flag_or_env(self.beacon_node_url.as_ref(), "BEACON_NODE_URL"),
-            metrics_addr: flag_or_env(self.metrics_addr.as_ref(), "METRICS_ADDR"),
+            xatu_output_auth: env_or_flag(self.output_authorization.as_deref(), "AUTHORIZATION"),
+            preset: env_or_flag(self.preset.as_deref(), "PRESET"),
+            beacon_node_url: env_or_flag(self.beacon_node_url.as_deref(), "BEACON_NODE_URL"),
+            metrics_addr: env_or_flag(self.metrics_addr.as_deref(), "METRICS_ADDR"),
         }
     }
 }

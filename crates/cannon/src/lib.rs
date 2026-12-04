@@ -83,32 +83,25 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn flag_or_env(flag: Option<&String>, env: &str) -> Option<String> {
-    let value = std::env::var(env)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or_else(|| flag.cloned())?;
-    (!value.is_empty()).then_some(value)
-}
-
 impl Args {
     fn overrides(&self) -> Overrides {
+        use xatu_common::config::env_or_flag;
         Overrides {
-            xatu_output_authorization: flag_or_env(
-                self.xatu_output_authorization.as_ref(),
+            xatu_output_authorization: env_or_flag(
+                self.xatu_output_authorization.as_deref(),
                 "CANNON_XATU_OUTPUT_AUTHORIZATION",
             ),
-            xatu_coordinator_authorization: flag_or_env(
-                self.xatu_coordinator_authorization.as_ref(),
+            xatu_coordinator_authorization: env_or_flag(
+                self.xatu_coordinator_authorization.as_deref(),
                 "CANNON_XATU_COORDINATOR_AUTHORIZATION",
             ),
-            beacon_node_url: flag_or_env(self.beacon_node_url.as_ref(), "CANNON_BEACON_NODE_URL"),
-            beacon_node_authorization_header: flag_or_env(
-                self.beacon_node_authorization_header.as_ref(),
+            beacon_node_url: env_or_flag(self.beacon_node_url.as_deref(), "CANNON_BEACON_NODE_URL"),
+            beacon_node_authorization_header: env_or_flag(
+                self.beacon_node_authorization_header.as_deref(),
                 "CANNON_BEACON_NODE_AUTHORIZATION_HEADER",
             ),
-            network_name: flag_or_env(self.network_name.as_ref(), "CANNON_NETWORK_NAME"),
-            metrics_addr: flag_or_env(self.metrics_addr.as_ref(), "METRICS_ADDR"),
+            network_name: env_or_flag(self.network_name.as_deref(), "CANNON_NETWORK_NAME"),
+            metrics_addr: env_or_flag(self.metrics_addr.as_deref(), "METRICS_ADDR"),
         }
     }
 }

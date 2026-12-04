@@ -59,13 +59,6 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn metrics_addr_override(args: &Args) -> Option<String> {
-    std::env::var("METRICS_ADDR")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or_else(|| args.metrics_addr.clone().filter(|v| !v.is_empty()))
-}
-
 fn known_network(name: &str) -> Option<(i64, u64)> {
     match name {
         "mainnet" => Some((1_606_824_023, 1)),
@@ -202,7 +195,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     xatu_common::logging::init(&log, &cfg.logging_level, "");
     tracing::info!(location = %args.config.display(), "Loaded config");
     cfg.validate()?;
-    if let Some(addr) = metrics_addr_override(&args) {
+    if let Some(addr) = xatu_common::config::env_or_flag(args.metrics_addr.as_deref(), "METRICS_ADDR") {
         tracing::info!(module = MODULE, address = %addr, "Overriding metrics address");
         cfg.metrics_addr = addr;
     }

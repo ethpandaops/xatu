@@ -46,9 +46,8 @@ pub struct Args {
 }
 
 fn overrides(args: &Args) -> Override {
-    let env = std::env::var("METRICS_ADDR").ok().filter(|v| !v.is_empty());
     Override {
-        metrics_addr: env.or_else(|| args.metrics_addr.clone().filter(|v| !v.is_empty())),
+        metrics_addr: xatu_common::config::env_or_flag(args.metrics_addr.as_deref(), "METRICS_ADDR"),
     }
 }
 

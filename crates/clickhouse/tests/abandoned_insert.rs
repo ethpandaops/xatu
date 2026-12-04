@@ -380,7 +380,7 @@ async fn flush_head(writer: &Arc<Writer>) -> anyhow::Result<bool> {
 }
 
 async fn abandoned_insert_on_server(admin_dsn: &str) -> anyhow::Result<Vec<(String, String)>> {
-    let admin = xatu_clickhouse::dsn::client(admin_dsn)?;
+    let admin = xatu_clickhouse::dsn::client(admin_dsn, &xatu_clickhouse::config::TlsConfig::default())?;
     let (database, writer) = slow_head_writer(
         admin_dsn,
         &admin,
@@ -461,7 +461,7 @@ async fn a_connection_abandoned_mid_insert_is_not_reused_over_the_native_protoco
         "XATU_CLICKHOUSE_TEST_DSN",
         "clickhouse://default@127.0.0.1:9000/default",
     );
-    let admin = xatu_clickhouse::dsn::client(&dsn).unwrap();
+    let admin = xatu_clickhouse::dsn::client(&dsn, &xatu_clickhouse::config::TlsConfig::default()).unwrap();
     let (database, writer) =
         slow_head_writer(
             &dsn,

@@ -28,7 +28,7 @@ pub(crate) struct Grpc(CoordinatorRpc);
 impl Coordinator {
     pub(crate) async fn new(config: &CoordinatorConfig) -> Result<Self> {
         if config.r#type == COORDINATOR_TYPE_CLICKHOUSE {
-            let client = xatu_clickhouse::dsn::client(&config.clickhouse.dsn)
+            let client = xatu_clickhouse::dsn::client(&config.clickhouse.dsn, &config.clickhouse.tls)
                 .map_err(|e| anyhow!("parsing clickhouse dsn: {e}"))?;
             client
                 .execute(CREATE_CANNON_LOCATION_TABLE)

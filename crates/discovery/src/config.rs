@@ -79,6 +79,7 @@ pub(crate) struct CoordinatorConfig {
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct CoordinatorClickHouseConfig {
     pub(crate) dsn: String,
+    pub(crate) tls: xatu_clickhouse::config::TlsConfig,
 }
 
 impl CoordinatorConfig {

@@ -133,25 +133,16 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 }
 
 /// Builds the cannon of a `xatu run` service from its `config` block, with the
-/// service `name` as the default name and deriver positions kept in
-/// `ClickHouse` at `dsn` unless the block sets another coordinator. The
-/// returned future sends `ready` once the derivers are running, and runs them
+/// service `name` as the default name. The returned future sends `ready` once the derivers are running, and runs them
 /// until `shutdown` is cancelled; `xatu run` serves its metrics and handles
 /// signals.
 pub fn service(
     name: &str,
-    dsn: &str,
     mut config: serde_yaml::Value,
     shutdown: CancellationToken,
     ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
-    xatu_common::config::set_default(
-        &mut config,
-        &["coordinator", "type"],
-        config::COORDINATOR_TYPE_CLICKHOUSE.into(),
-    );
-    xatu_common::config::set_default(&mut config, &["coordinator", "clickhouse", "dsn"], dsn.into());
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;

@@ -28,7 +28,7 @@ An example file can be found [here](../example_run.yaml). Values can be read fro
 | logging | string | `info` | Log level (`panic`, `fatal`, `warn`, `info`, `debug`, `trace`) |
 | metricsAddr | string | `:9090` | The address the metrics of every service are served on |
 | clickhouse.dsn | string |  | The ClickHouse database every service writes to, such as `clickhouse://default:password@localhost:9000/mainnet`. ClickHouse needs a `{cluster}` macro and a Keeper, as the schema uses replicated tables |
-| clickhouse.tls | object |  | TLS for the DSN (`enabled`, `caFile`, `certFile`, `keyFile`, `insecureSkipVerify`), used by the migration and every service's ClickHouse output |
+| clickhouse.tls | object |  | TLS for the DSN (`enabled`, `caFile`, `certFile`, `keyFile`, `insecureSkipVerify`), used by the migration, every service's ClickHouse output and the cannon and discovery coordinators |
 | clickhouse.migrate | bool | `true` | Apply the embedded schema to the database before starting |
 | clickhouse.insertSettings | object |  | ClickHouse settings added to every service's INSERTs. `canonical_*` tables default to `insert_quorum: auto`, which a single replica never satisfies, so set `insert_quorum: 0` on a single-node ClickHouse |
 | services | array<object> |  | The services to run. At most one of each type |

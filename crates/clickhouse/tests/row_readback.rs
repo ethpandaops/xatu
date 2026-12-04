@@ -41,7 +41,7 @@ fn fixture() -> anyhow::Result<Fixture> {
 async fn write_and_read_back(
     dsn: &str,
 ) -> anyhow::Result<BTreeMap<String, (Expected, Vec<BTreeMap<String, String>>)>> {
-    let admin = xatu_clickhouse::dsn::client(dsn)?;
+    let admin = xatu_clickhouse::dsn::client(dsn, &xatu_clickhouse::config::TlsConfig::default())?;
     let schema = admin.database().to_string();
     let database = format!("xatu_row_readback_{}", uuid::Uuid::new_v4().simple());
     admin.execute(&format!("CREATE DATABASE {database}")).await?;

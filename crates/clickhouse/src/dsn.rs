@@ -41,9 +41,8 @@ impl Endpoint {
 }
 
 /// A client for `dsn`, parsed and connected the same way as the writer's DSN.
-pub fn client(dsn: &str) -> Result<Client> {
-    let tls = TlsConfig::default();
-    Client::new(&parse(dsn, &tls)?, &tls)
+pub fn client(dsn: &str, tls: &TlsConfig) -> Result<Client> {
+    Client::new(&parse(dsn, tls)?, tls)
 }
 
 fn is_true(v: &str) -> bool {

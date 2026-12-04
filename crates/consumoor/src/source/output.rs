@@ -10,8 +10,9 @@ use tokio::sync::watch;
 use xatu_proto::xatu::DecoratedEvent;
 
 use super::dlq::{KafkaMeta, RejectSink, RejectedRecord};
+use crate::metrics::Metrics;
 use xatu_clickhouse::router::{Engine, Status, event_name_str};
-use xatu_clickhouse::telemetry::{LogSampler, Metrics};
+use xatu_clickhouse::telemetry::LogSampler;
 use xatu_clickhouse::{FlushResult, TableEvents, Writer};
 
 const REJECT_DECODE: &str = "decode_error";
@@ -415,9 +416,10 @@ mod tests {
             "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{maxRetries: 0, dialTimeout: 1s}}"
         ))
         .unwrap();
-        let metrics = Metrics::new("xatu", "retry_gate_test");
+        let metrics = Metrics::new("retry_gate_test");
+        let writer_metrics = xatu_clickhouse::telemetry::Metrics::new("xatu", "retry_gate_test");
         let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
-        let mut writer = Writer::new(&cfg, metrics.clone()).unwrap();
+        let mut writer = Writer::new(&cfg, writer_metrics.clone()).unwrap();
         writer.register_routes(&routes);
         let (stop, shutdown) = watch::channel(false);
         let output = Arc::new(Output {
@@ -454,7 +456,7 @@ mod tests {
         for b in batches {
             assert_eq!(b.await.unwrap().len(), 1, "the batch fails with the shutdown");
         }
-        let failed_writes = metrics
+        let failed_writes = writer_metrics
             .write_errors
             .with_label_values(&["beacon_api_eth_v1_events_head"])
             .get();
@@ -471,7 +473,7 @@ mod tests {
 
     fn unreachable_output(
         routes: &[Arc<dyn Route>],
-        metrics: Arc<Metrics>,
+        subsystem: &'static str,
         max_attempts: i64,
     ) -> (Output, watch::Sender<bool>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -481,7 +483,8 @@ mod tests {
             "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{maxRetries: 0, dialTimeout: 1s}}"
         ))
         .unwrap();
-        let mut writer = Writer::new(&cfg, metrics.clone()).unwrap();
+        let mut writer =
+            Writer::new(&cfg, xatu_clickhouse::telemetry::Metrics::new("xatu", subsystem)).unwrap();
         writer.register_routes(routes);
         let (stop, shutdown) = watch::channel(false);
         let output = Output {
@@ -489,7 +492,7 @@ mod tests {
             encoding: "json".into(),
             router: Arc::new(Engine::new(routes, &[], None)),
             writer: Arc::new(writer),
-            metrics,
+            metrics: Metrics::new(subsystem),
             reject: None,
             output_batch_count: 0,
             sampler: LogSampler::new(Duration::from_secs(30)),
@@ -525,9 +528,8 @@ mod tests {
 
     #[tokio::test]
     async fn an_invalid_event_beside_a_retried_one_is_rejected_once() {
-        let metrics = Metrics::new("xatu", "invalid_beside_retry_test");
         let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
-        let (output, _stop) = unreachable_output(&routes, metrics.clone(), 2);
+        let (output, _stop) = unreachable_output(&routes, "invalid_beside_retry_test", 2);
         let mut msgs = messages(&[
             HEAD,
             br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"}}"#,
@@ -541,14 +543,15 @@ mod tests {
             "only the valid event is replayed: {failures:?}"
         );
         assert_eq!(
-            metrics
+            output
+                .metrics
                 .messages_rejected
                 .with_label_values(&[REJECT_INVALID_EVENT])
                 .get(),
             1.0
         );
         assert_eq!(
-            metrics
+            xatu_clickhouse::telemetry::Metrics::new("xatu", "invalid_beside_retry_test")
                 .write_errors
                 .with_label_values(&["beacon_api_eth_v1_events_head"])
                 .get(),
@@ -606,11 +609,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_failed_table_task_never_acknowledges_the_batch() {
-        let (output, _stop) = unreachable_output(
-            &[Arc::new(PanickingRoute)],
-            Metrics::new("xatu", "failed_task_test"),
-            2,
-        );
+        let (output, _stop) = unreachable_output(&[Arc::new(PanickingRoute)], "failed_task_test", 2);
 
         let failures = output.write_batch(&mut messages(&[HEAD])).await;
 
@@ -701,7 +700,7 @@ mod tests {
     async fn a_replayed_message_is_not_written_again_to_a_table_that_took_it() {
         let (written, refused) = written_and_refused();
         let routes: Vec<Arc<dyn Route>> = vec![Arc::new(written.clone()), Arc::new(refused.clone())];
-        let (output, _stop) = unreachable_output(&routes, Metrics::new("xatu", "replay_written_test"), 1);
+        let (output, _stop) = unreachable_output(&routes, "replay_written_test", 1);
         let mut msgs = messages(&[HEAD]);
 
         let first = output.write_batch(&mut msgs).await;
@@ -721,7 +720,7 @@ mod tests {
     async fn a_table_that_keeps_failing_does_not_hold_back_the_others() {
         let (written, refused) = written_and_refused();
         let routes: Vec<Arc<dyn Route>> = vec![Arc::new(refused), Arc::new(written.clone())];
-        let (output, stop) = unreachable_output(&routes, Metrics::new("xatu", "failing_table_test"), 0);
+        let (output, stop) = unreachable_output(&routes, "failing_table_test", 0);
         let output = Arc::new(output);
         let batch = tokio::spawn({
             let output = output.clone();

@@ -19,6 +19,7 @@ base64.workspace = true
 chrono.workspace = true
 clap.workspace = true
 futures.workspace = true
+prometheus.workspace = true
 prost.workspace = true
 prost-reflect.workspace = true
 rdkafka.workspace = true

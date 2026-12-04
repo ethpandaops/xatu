@@ -5,7 +5,7 @@ use rdkafka::consumer::{Consumer, StreamConsumer};
 use rdkafka::topic_partition_list::Offset;
 use tokio::sync::watch;
 
-use xatu_clickhouse::telemetry::Metrics;
+use crate::metrics::Metrics;
 
 use super::KafkaContext;
 

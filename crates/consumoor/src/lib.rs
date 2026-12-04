@@ -1,5 +1,6 @@
 pub mod config;
 mod consumoor;
+pub mod metrics;
 pub mod source;
 
 use std::path::PathBuf;

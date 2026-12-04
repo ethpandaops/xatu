@@ -11,6 +11,7 @@ use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::config::Config;
+use crate::metrics::Metrics;
 use crate::source::dlq::RejectSink;
 use crate::source::lag::{self, LagTarget, LagTargets};
 use crate::source::output::{GroupRetryConfig, Output, RetryGates};
@@ -19,7 +20,7 @@ use crate::source::{discover_topics, start_offsets};
 use xatu_clickhouse::Writer;
 use xatu_clickhouse::route::Route;
 use xatu_clickhouse::router::Engine;
-use xatu_clickhouse::telemetry::{LogSampler, Metrics};
+use xatu_clickhouse::telemetry::{self, LogSampler};
 
 struct Shared {
     config: Config,
@@ -173,12 +174,13 @@ pub(crate) async fn run(config: Config) -> Result<()> {
         tracing::info!(component = COMPONENT, addr = %addr, "Starting pprof server");
         xatu_common::pprof::serve(addr).await?;
     }
-    let metrics = Metrics::new("xatu", "consumoor");
-    let mut writer = Writer::new(&config.clickhouse, metrics.clone())
+    let metrics = Metrics::new(COMPONENT);
+    let writer_metrics = telemetry::Metrics::new("xatu", COMPONENT);
+    let mut writer = Writer::new(&config.clickhouse, writer_metrics.clone())
         .map_err(|e| anyhow!("creating clickhouse writer: {e}"))?;
     let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
     let disabled = config.disabled_event_enums()?;
-    let router = Arc::new(Engine::new(&routes, &disabled, Some(metrics.clone())));
+    let router = Arc::new(Engine::new(&routes, &disabled, Some(writer_metrics)));
     writer.register_routes(&routes);
     let writer = Arc::new(writer);
 
@@ -438,7 +440,7 @@ mod tests {
             "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{maxRetries: 0, dialTimeout: 1s}}"
         ))
         .unwrap();
-        let writer = Arc::new(Writer::new(&cfg, Metrics::new("xatu", "readyz_test")).unwrap());
+        let writer = Arc::new(Writer::new(&cfg, telemetry::Metrics::new("xatu", "readyz_test")).unwrap());
         let ping_error = writer.ping().await.unwrap_err().to_string();
 
         let response = health_router(writer)

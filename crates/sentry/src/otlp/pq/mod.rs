@@ -119,7 +119,7 @@ fn convert(
     e: &mut DecoratedEvent,
     decode: impl FnOnce(&Object<'_>, &Record<'_>) -> Data,
 ) -> Result<(), String> {
-    let d = Decoder::with_strict_integers(r.envelope.schema_version == SCHEMA_VERSION_06);
+    let d = Decoder::with_strict_values(r.envelope.schema_version == SCHEMA_VERSION_06);
     let payload = d.object(
         "pq".into(),
         r.attributes.iter().filter_map(|kv| {

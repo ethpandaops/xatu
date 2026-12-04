@@ -1390,3 +1390,55 @@ async fn wire06_publication_keeps_actual_native_disposition_and_independent_disp
         "not_exposed"
     );
 }
+
+#[tokio::test]
+async fn wire06_rejects_valueless_attributes_but_keeps_explicit_zero() {
+    let h = Harness::start().await;
+    let mut client = h.logs().await;
+    let complete = wire06_fixture("pq.aggregate_received", |data| {
+        data["message"]["transport"] == "waggle"
+    });
+    for (key, nested) in [
+        ("pq.tracking", None),
+        ("pq.message", Some("slot")),
+        ("pq.reconstruction_ready", None),
+        ("pq.waggle_progress", None),
+        ("eth.telemetry.event_seq", None),
+    ] {
+        for empty_value in [None, Some(AnyValue::default())] {
+            let mut request = logs_request(&complete);
+            let attribute = request.resource_logs[0].scope_logs[0].log_records[0]
+                .attributes
+                .iter_mut()
+                .find(|entry| entry.key == key)
+                .unwrap();
+            let target = if let Some(nested) = nested {
+                let Some(Value::KvlistValue(map)) = attribute.value.as_mut().unwrap().value.as_mut() else {
+                    panic!("expected a nested map");
+                };
+                map.values.iter_mut().find(|entry| entry.key == nested).unwrap()
+            } else {
+                attribute
+            };
+            target.value = empty_value;
+            let reply = client.export(request).await.unwrap().into_inner();
+            let rejected = reply.partial_success.expect("malformed record must be rejected");
+            assert_eq!(rejected.rejected_log_records, 1, "{key} {nested:?}");
+            assert!(
+                rejected.error_message.contains("field has no value"),
+                "{rejected:?}"
+            );
+            assert!(h.take_events().is_empty(), "{key} {nested:?}");
+        }
+    }
+    let mut zero = complete.clone();
+    zero["event_seq"] = json!(0);
+    zero["data"]["message"]["slot"] = json!(0);
+    let response = client.export(logs_request(&zero)).await.unwrap().into_inner();
+    assert_eq!(response.partial_success, None);
+    let Some(EventData::OtelPqAggregateReceived(receipt)) = h.take_events().pop().unwrap().data else {
+        panic!("expected a receipt");
+    };
+    assert_eq!(receipt.envelope.unwrap().event_seq.unwrap().value, 0);
+    assert_eq!(receipt.message.unwrap().slot.unwrap().value, 0);
+}

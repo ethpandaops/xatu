@@ -56,7 +56,7 @@ pub(crate) fn new_record<'a>(
         return Err("timestamp is missing or out of range".into());
     }
 
-    let d = Decoder::with_strict_integers(schema_version(record) == SCHEMA_VERSION_06);
+    let d = Decoder::with_strict_values(schema_version(record) == SCHEMA_VERSION_06);
     let res = d.object(
         "resource".into(),
         key_values(resource.map_or(&[][..], |r| &r.attributes)),

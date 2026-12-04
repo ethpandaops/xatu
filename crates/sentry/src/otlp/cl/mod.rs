@@ -112,7 +112,7 @@ fn convert(
     e: &mut DecoratedEvent,
     decode: impl FnOnce(&Object<'_>, &Record<'_>) -> (Data, String),
 ) -> Result<(), String> {
-    let d = Decoder::with_strict_integers(r.envelope.schema_version == SCHEMA_VERSION_06);
+    let d = Decoder::with_strict_values(r.envelope.schema_version == SCHEMA_VERSION_06);
     let (attrs, error_type) = payload_attributes(&d, r, prefix);
     let payload = d.object("cl".into(), attrs);
     let (data, want_error_type) = decode(&payload, r);

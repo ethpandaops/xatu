@@ -2,11 +2,6 @@ module github.com/ethpandaops/xatu
 
 go 1.26.11
 
-// release-xatu branch.
-
-// Match tysm's tablewriter version requirement
-replace github.com/olekukonko/tablewriter => github.com/olekukonko/tablewriter v0.0.5
-
 require (
 	github.com/ClickHouse/ch-go v0.71.0
 	github.com/IBM/sarama v1.46.2

@@ -35,26 +35,19 @@ impl Shared {
     fn stream(&self, topic: &str, start_offset: &str, dynamic: bool) -> Result<TopicStream> {
         let kcfg = self.config.kafka.apply_topic_override(topic);
         if self.config.kafka.topic_overrides.contains_key(topic) {
-            let period = nanos(kcfg.output_batch_period.get());
-            if dynamic {
-                tracing::info!(
-                    component = COMPONENT,
-                    topic,
-                    outputBatchCount = kcfg.output_batch_count,
-                    outputBatchPeriod = period,
-                    maxInFlight = kcfg.max_in_flight,
+            tracing::info!(
+                component = COMPONENT,
+                topic,
+                outputBatchCount = kcfg.output_batch_count,
+                outputBatchPeriod = nanos(kcfg.output_batch_period.get()),
+                maxInFlight = kcfg.max_in_flight,
+                "{}",
+                if dynamic {
                     "Applied per-topic batch overrides for dynamically discovered topic"
-                );
-            } else {
-                tracing::info!(
-                    component = COMPONENT,
-                    topic,
-                    outputBatchCount = kcfg.output_batch_count,
-                    outputBatchPeriod = period,
-                    maxInFlight = kcfg.max_in_flight,
+                } else {
                     "Applied per-topic batch overrides"
-                );
-            }
+                }
+            );
         }
         let chgo = &self.config.clickhouse.chgo;
         let output = Arc::new(Output {
@@ -84,7 +77,7 @@ impl Shared {
 
 const COMPONENT: &str = "consumoor";
 
-fn nanos(d: Duration) -> u64 {
+pub(crate) fn nanos(d: Duration) -> u64 {
     u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
 }
 

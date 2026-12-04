@@ -10,6 +10,7 @@ use tokio::sync::watch;
 use xatu_proto::xatu::DecoratedEvent;
 
 use super::dlq::{KafkaMeta, RejectSink, RejectedRecord};
+use crate::consumoor::nanos;
 use xatu_clickhouse::router::{Engine, Status, event_name_str};
 use xatu_clickhouse::telemetry::{LogSampler, Metrics};
 use xatu_clickhouse::{FlushResult, TableEvents, Writer};
@@ -90,10 +91,6 @@ struct GroupMessage {
 }
 
 const COMPONENT: &str = "benthos_clickhouse_output";
-
-fn nanos(d: Duration) -> u64 {
-    u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
-}
 
 pub struct Output {
     pub topic: String,

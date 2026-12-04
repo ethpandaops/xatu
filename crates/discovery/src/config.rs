@@ -414,12 +414,12 @@ impl P2pConfig {
     pub(crate) fn kind(&self) -> Result<P2pKind> {
         match self.p2p_type.as_str() {
             "static" => {
-                let c: StaticConfig = serde_yaml::from_value(self.raw())?;
+                let c: StaticConfig = xatu_common::config::decode(&self.raw())?;
                 c.validate()?;
                 Ok(P2pKind::Static(c))
             }
             "xatu" => {
-                let c: XatuConfig = serde_yaml::from_value(self.raw())?;
+                let c: XatuConfig = xatu_common::config::decode(&self.raw())?;
                 c.validate()?;
                 Ok(P2pKind::Xatu(c))
             }

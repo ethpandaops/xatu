@@ -85,3 +85,59 @@ ${XATU_CONFIG_TEST_PORT}: key
         }
     );
 }
+
+#[derive(Debug, Deserialize, PartialEq)]
+struct Credentials {
+    password: String,
+    salt: String,
+    flag: String,
+    port: u16,
+    headers: std::collections::HashMap<String, String>,
+}
+
+#[test]
+fn number_and_boolean_scalars_load_into_string_fields() {
+    if std::env::var_os("XATU_CONFIG_TEST_NUMBER").is_none() {
+        let status = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "number_and_boolean_scalars_load_into_string_fields"])
+            .env("XATU_CONFIG_TEST_NUMBER", "123456")
+            .env("XATU_CONFIG_TEST_TRUE", "true")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    let yaml = "\
+password: ${XATU_CONFIG_TEST_NUMBER}
+salt: 0123
+flag: ${XATU_CONFIG_TEST_TRUE}
+port: 8080
+headers:
+  authorization: ${XATU_CONFIG_TEST_NUMBER}
+  retries: 3
+";
+    let value = config::parse_yaml(yaml, Path::new("test.yaml")).unwrap();
+    let credentials: Credentials = config::from_value(value).unwrap();
+    assert_eq!(
+        credentials,
+        Credentials {
+            password: "123456".into(),
+            salt: "0123".into(),
+            flag: "true".into(),
+            port: 8080,
+            headers: [("authorization", "123456"), ("retries", "3")]
+                .map(|(k, v)| (k.into(), v.into()))
+                .into(),
+        }
+    );
+
+    let value = config::parse_yaml(
+        "password: x\nsalt: y\nflag: z\nport: high\nheaders: {}\n",
+        Path::new("test.yaml"),
+    )
+    .unwrap();
+    assert_eq!(
+        config::from_value::<Credentials>(value).unwrap_err().to_string(),
+        "invalid type: string \"high\", expected u16"
+    );
+}

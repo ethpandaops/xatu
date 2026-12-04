@@ -11,6 +11,8 @@ use moka::{notification::RemovalCause, sync::Cache};
 
 use crate::{Tasks, metrics::CACHE_METRICS};
 
+const TRANSACTION_CAPACITY: u64 = 1_000_000;
+
 #[derive(Default)]
 struct Counters {
     insertions: AtomicU64,
@@ -30,9 +32,10 @@ impl SharedCache {
         let counters = Arc::new(Counters::default());
         let evictions = counters.clone();
         let transactions = Cache::builder()
+            .max_capacity(TRANSACTION_CAPACITY)
             .time_to_idle(Duration::from_secs(3600))
-            .eviction_listener(move |_, (), cause| {
-                if cause == RemovalCause::Expired {
+            .eviction_listener(move |_, (), cause: RemovalCause| {
+                if cause.was_evicted() {
                     evictions.evictions.fetch_add(1, Ordering::Relaxed);
                 }
             })

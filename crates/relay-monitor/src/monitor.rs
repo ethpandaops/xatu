@@ -628,7 +628,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn drain_abandons_requests_still_waiting_for_a_relay() {
         let m = Arc::new(monitor(Vec::new()));
         let waiting = tokio::spawn({
@@ -645,7 +645,7 @@ mod tests {
         assert!(waiting.await.unwrap().is_none());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn drain_waits_for_running_fetches_and_refuses_new_ones() {
         let m = Arc::new(monitor(Vec::new()));
         let running = m.inflight.begin().unwrap();

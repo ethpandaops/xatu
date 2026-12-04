@@ -20,7 +20,7 @@ use types::{
     Hash256, PayloadAttestationMessage, SignedBeaconBlock, SignedExecutionPayloadBidGloas,
     SignedProposerPreferences,
 };
-use xatu_common::output::Sink;
+use xatu_common::output::{Sink, SinkErrorLimiter};
 use xatu_proto::{
     pbjson_types::{Int64Value, UInt64Value},
     xatu::{
@@ -73,7 +73,7 @@ pub(crate) struct Sentry {
     id: String,
     pub(crate) beacon: Arc<BeaconNode>,
     sinks: Vec<Arc<dyn Sink>>,
-    sink_suppress: Vec<Mutex<(Option<Instant>, u64)>>,
+    sink_suppress: Vec<SinkErrorLimiter>,
     pub(crate) cache: DuplicateCache,
     clock_drift_ms: AtomicI64,
     metrics: Metrics,
@@ -95,7 +95,7 @@ impl Sentry {
         beacon: Arc<BeaconNode>,
         sinks: Vec<Arc<dyn Sink>>,
     ) -> Arc<Self> {
-        let sink_suppress = sinks.iter().map(|_| Mutex::new((None, 0))).collect();
+        let sink_suppress = sinks.iter().map(|_| SinkErrorLimiter::default()).collect();
         Arc::new(Self {
             config,
             preset_name,
@@ -232,23 +232,17 @@ impl Sentry {
         self.exported.fetch_add(1, Ordering::Relaxed);
         let event = Arc::new(event);
         for (i, sink) in self.sinks.iter().enumerate() {
-            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await {
-                let mut s = self.sink_suppress[i]
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if s.0.is_some_and(|t| t.elapsed() < Duration::from_secs(10)) {
-                    s.1 += 1;
-                    continue;
-                }
+            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await
+                && let Some(suppressed) = self.sink_suppress[i].allow()
+            {
                 tracing::error!(
                     module = "sentry",
                     error = %e,
                     sink = sink.sink_type(),
                     event_type = event_type,
-                    suppressed = s.1,
+                    suppressed,
                     "Failed to send event to sink"
                 );
-                *s = (Some(Instant::now()), 0);
             }
         }
         Ok(())

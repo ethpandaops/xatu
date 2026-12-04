@@ -10,7 +10,11 @@ use std::{
 use anyhow::Result;
 use prometheus::CounterVec;
 use tokio::sync::{mpsc, watch};
-use xatu_common::{metrics::counter_vec, output::Sink, version};
+use xatu_common::{
+    metrics::counter_vec,
+    output::{Sink, SinkErrorLimiter, send_to_sinks},
+    version,
+};
 use xatu_proto::{
     Timestamp,
     pbjson_types::Int64Value,
@@ -44,32 +48,6 @@ static DECORATED_EVENTS: LazyLock<CounterVec> = LazyLock::new(|| {
 });
 
 const DUPLICATE_TTL: Duration = Duration::from_mins(13);
-const SUPPRESS_WINDOW: Duration = Duration::from_secs(10);
-
-struct Suppressor {
-    state: Mutex<(Option<Instant>, u64)>,
-}
-
-impl Suppressor {
-    fn allow(&self) -> Option<u64> {
-        let mut s = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let now = Instant::now();
-        match s.0 {
-            Some(last) if now.duration_since(last) < SUPPRESS_WINDOW => {
-                s.1 += 1;
-                None
-            }
-            _ => {
-                let suppressed = s.1;
-                *s = (Some(now), 0);
-                Some(suppressed)
-            }
-        }
-    }
-}
 
 pub(crate) struct FetchSummary {
     pub(crate) highest_slot: u64,
@@ -85,7 +63,7 @@ pub(crate) struct Monitor {
     pub(crate) inflight: Inflight,
     clock_drift_nanos: Arc<AtomicI64>,
     sinks: Vec<Arc<dyn Sink>>,
-    suppress: Vec<Suppressor>,
+    suppress: Vec<SinkErrorLimiter>,
     bid_cache: HashMap<String, BidCache>,
 }
 
@@ -208,12 +186,7 @@ impl Monitor {
             .iter()
             .map(|r| (r.name().to_string(), BidCache::new()))
             .collect();
-        let suppress = sinks
-            .iter()
-            .map(|_| Suppressor {
-                state: Mutex::new((None, 0)),
-            })
-            .collect();
+        let suppress = sinks.iter().map(|_| SinkErrorLimiter::default()).collect();
         Self {
             config,
             id,
@@ -299,20 +272,7 @@ impl Monitor {
             .with_label_values(&[event_type])
             .inc_by(events.len() as f64);
         for event in events {
-            for (i, sink) in self.sinks.iter().enumerate() {
-                let Err(e) = sink.handle_new_decorated_event(event.clone()).await else {
-                    continue;
-                };
-                if let Some(suppressed) = self.suppress[i].allow() {
-                    tracing::error!(
-                        error = %e,
-                        sink = sink.sink_type(),
-                        event_type,
-                        suppressed,
-                        "Failed to send event to sink"
-                    );
-                }
-            }
+            send_to_sinks(&self.sinks, &self.suppress, &event, event_type).await;
         }
     }
 

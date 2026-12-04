@@ -4,13 +4,13 @@ use std::{
         Arc, Mutex, PoisonError, Weak,
         atomic::{AtomicBool, AtomicI64, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::Result;
 use secp256k1::SecretKey;
 use xatu_common::{
-    output::{Event, Sink, xatu::CoordinatorRpc as Rpc},
+    output::{Sink, SinkErrorLimiter, xatu::CoordinatorRpc as Rpc},
     processor::BatchItemProcessor,
 };
 use xatu_proto::pbjson_types::Int64Value;
@@ -28,7 +28,7 @@ pub(crate) struct Context {
     base_meta: ClientMeta,
     drift_ms: AtomicI64,
     sinks: Vec<Arc<dyn Sink>>,
-    suppressors: Vec<Mutex<Suppressor>>,
+    suppressors: Vec<SinkErrorLimiter>,
     pub(crate) ethereum: EthereumConfig,
     pub(crate) capture_delay: Duration,
     pub(crate) key: SecretKey,
@@ -49,7 +49,7 @@ impl Context {
         status_reporter: Option<Arc<CoordinatorRpc>>,
         bootstrap: Option<Arc<Bootstrap>>,
     ) -> Self {
-        let suppressors = sinks.iter().map(|_| Mutex::new(Suppressor::default())).collect();
+        let suppressors = sinks.iter().map(|_| SinkErrorLimiter::default()).collect();
         Self {
             base_meta,
             drift_ms: AtomicI64::new(0),
@@ -137,46 +137,7 @@ impl Context {
             .decorated_events
             .with_label_values(&[name, network.as_str()])
             .inc();
-        let event: Event = Arc::new(event);
-        for (sink, suppressor) in self.sinks.iter().zip(&self.suppressors) {
-            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await {
-                let allowed = suppressor
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .allow(Instant::now());
-                if let Some(suppressed) = allowed {
-                    tracing::error!(
-                        error = %e,
-                        sink = sink.sink_type(),
-                        event_type = name,
-                        suppressed,
-                        "Failed to send event to sink"
-                    );
-                }
-            }
-        }
-    }
-}
-
-#[derive(Default)]
-struct Suppressor {
-    last: Option<Instant>,
-    suppressed: u64,
-}
-
-impl Suppressor {
-    const WINDOW: Duration = Duration::from_secs(10);
-
-    fn allow(&mut self, now: Instant) -> Option<u64> {
-        if self
-            .last
-            .is_some_and(|last| now.duration_since(last) < Self::WINDOW)
-        {
-            self.suppressed += 1;
-            return None;
-        }
-        self.last = Some(now);
-        Some(std::mem::take(&mut self.suppressed))
+        xatu_common::output::send_to_sinks(&self.sinks, &self.suppressors, &Arc::new(event), name).await;
     }
 }
 

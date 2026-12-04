@@ -12,7 +12,7 @@ mod status;
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, OnceLock, PoisonError},
+    sync::{Arc, OnceLock, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -21,7 +21,7 @@ use futures::FutureExt;
 use tokio::{sync::mpsc, time::sleep};
 use tokio_util::sync::CancellationToken;
 use xatu_common::{
-    output::{self, Sink},
+    output::{self, Sink, SinkErrorLimiter},
     processor::ShippingMethod,
 };
 use xatu_proto::xatu::{ConsensusNodeStatus, DecoratedEvent, ExecutionNodeStatus};
@@ -52,7 +52,6 @@ pub struct Args {
 
 const DUPLICATE_TTL: Duration = Duration::from_hours(2);
 const CACHE_METRICS_INTERVAL: Duration = Duration::from_secs(5);
-const SINK_ERROR_LOG_WINDOW: Duration = Duration::from_secs(10);
 const WORKERS_STOP_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) const MODULE_CACHE: &str = "ethcore/cache";
 pub(crate) const MODULE_DISC: &str = "ethcore/discovery/discV5";
@@ -146,7 +145,8 @@ async fn start(config: Config) -> Result<()> {
         cancel.clone(),
     ));
 
-    let suppressors: Arc<Vec<Suppressor>> = Arc::new(sinks.iter().map(|_| Suppressor::default()).collect());
+    let suppressors: Arc<Vec<SinkErrorLimiter>> =
+        Arc::new(sinks.iter().map(|_| SinkErrorLimiter::default()).collect());
     let status = Arc::new(Status::new(
         kind.execution().clone(),
         kind.consensus().clone(),
@@ -435,48 +435,20 @@ async fn handle_node_record((record, source): Found, coordinator: &Client, seen:
     }
 }
 
-#[derive(Default)]
-struct Suppressor(Mutex<(Option<Instant>, u64)>);
-
-impl Suppressor {
-    fn allow(&self, now: Instant) -> Option<u64> {
-        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if state.0.is_some_and(|next| now < next) {
-            state.1 += 1;
-            return None;
-        }
-        state.0 = Some(now + SINK_ERROR_LOG_WINDOW);
-        Some(std::mem::take(&mut state.1))
-    }
-}
-
-async fn send_to_sinks(sinks: &[Arc<dyn Sink>], suppressors: &[Suppressor], event: DecoratedEvent) {
+async fn send_to_sinks(sinks: &[Arc<dyn Sink>], limiters: &[SinkErrorLimiter], event: DecoratedEvent) {
     let event_type = event
         .event
         .as_ref()
         .and_then(|e| xatu_proto::xatu::event::Name::try_from(e.name).ok())
-        .map_or_else(String::new, |n| n.as_str_name().to_string());
-    let event = Arc::new(event);
-    for (sink, suppressor) in sinks.iter().zip(suppressors) {
-        if let Err(e) = sink.handle_new_decorated_event(event.clone()).await
-            && let Some(suppressed) = suppressor.allow(Instant::now())
-        {
-            tracing::error!(
-                error = %e,
-                sink = sink.sink_type(),
-                event_type = %event_type,
-                suppressed,
-                "Failed to send event to sink"
-            );
-        }
-    }
+        .map_or("", |n| n.as_str_name());
+    output::send_to_sinks(sinks, limiters, &Arc::new(event), event_type).await;
 }
 
 fn execution_handler(
     kind: &P2pKind,
     coordinator: Arc<Client>,
     sinks: Vec<Arc<dyn Sink>>,
-    suppressors: Arc<Vec<Suppressor>>,
+    suppressors: Arc<Vec<SinkErrorLimiter>>,
     builder: Arc<EventBuilder>,
 ) -> status::ExecutionHandler {
     let network_ids = kind.network_ids().to_vec();
@@ -529,7 +501,7 @@ fn execution_handler(
 fn consensus_handler(
     coordinator: Arc<Client>,
     sinks: Vec<Arc<dyn Sink>>,
-    suppressors: Arc<Vec<Suppressor>>,
+    suppressors: Arc<Vec<SinkErrorLimiter>>,
     builder: Arc<EventBuilder>,
 ) -> status::ConsensusHandler {
     Arc::new(move |status: ConsensusNodeStatus| {

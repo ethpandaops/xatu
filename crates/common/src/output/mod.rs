@@ -192,7 +192,7 @@ pub fn new_sink(cfg: &Config, default_shipping: ShippingMethod) -> Result<Arc<dy
             &cfg.filter,
             shipping,
         )?),
-        "unknown" => bail!("sink type is required"),
+        "" => bail!("sink type is required"),
         other => match registered(other) {
             Some(factory) => factory(cfg, shipping)?,
             None => return Err(anyhow!("sink type {other} is unknown")),
@@ -243,9 +243,9 @@ mod tests {
 
     #[test]
     fn unknown_and_missing_sink_types_are_rejected() {
-        assert_eq!(error("name: a\n"), "sink type  is unknown");
-        assert_eq!(error("{}"), "sink type  is unknown");
-        assert_eq!(error("type: unknown\n"), "sink type is required");
+        assert_eq!(error("name: a\n"), "sink type is required");
+        assert_eq!(error("{}"), "sink type is required");
+        assert_eq!(error("type: unknown\n"), "sink type unknown is unknown");
         assert_eq!(error("type: s4\n"), "sink type s4 is unknown");
     }
 }

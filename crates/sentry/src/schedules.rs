@@ -356,6 +356,7 @@ impl Sentry {
                         }),
                         root: root(&d.target.root),
                     }),
+                    original_data_index: None,
                 }),
                 extra: Some(AdditionalData::EthV1ValidatorAttestationData(
                     AdditionalEthV1ValidatorAttestationDataData {

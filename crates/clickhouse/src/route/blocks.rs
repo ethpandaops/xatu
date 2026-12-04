@@ -104,5 +104,8 @@ pub(crate) fn view(message: Option<&Message>) -> Option<BlockView<'_>> {
         Message::GloasBlock(b) => header!(b, body => Exec::Bid(
             body.and_then(|x| x.signed_execution_payload_bid.as_ref())
         )),
+        Message::PqBlock(b) => header!(b, body => Exec::Bid(
+            body.and_then(|x| x.signed_execution_payload_bid.as_ref())
+        )),
     })
 }

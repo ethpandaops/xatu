@@ -50,6 +50,9 @@ type libp2pGossipsubExecutionPayloadEnvelopeBatch struct {
 	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
 	MetaNetworkID                             proto.ColInt32
 	MetaNetworkName                           proto.ColStr
+	MessageSizeCompressed                     *proto.ColNullable[uint32]
+	MessageSizeUncompressed                   *proto.ColNullable[uint32]
+	MessageSizeSource                         *proto.ColNullable[string]
 	MetaClientClockDrift                      *proto.ColNullable[int64]
 	rows                                      int
 }
@@ -65,6 +68,9 @@ func newlibp2pGossipsubExecutionPayloadEnvelopeBatch() *libp2pGossipsubExecution
 		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
+		MessageSizeCompressed:                     new(proto.ColUInt32).Nullable(),
+		MessageSizeUncompressed:                   new(proto.ColUInt32).Nullable(),
+		MessageSizeSource:                         new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 	}
 }
@@ -153,6 +159,9 @@ func (b *libp2pGossipsubExecutionPayloadEnvelopeBatch) Input() proto.Input {
 		{Name: "meta_client_geo_autonomous_system_organization", Data: b.MetaClientGeoAutonomousSystemOrganization},
 		{Name: "meta_network_id", Data: &b.MetaNetworkID},
 		{Name: "meta_network_name", Data: &b.MetaNetworkName},
+		{Name: "message_size_compressed", Data: b.MessageSizeCompressed},
+		{Name: "message_size_uncompressed", Data: b.MessageSizeUncompressed},
+		{Name: "message_size_source", Data: b.MessageSizeSource},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 	}
 }
@@ -195,6 +204,9 @@ func (b *libp2pGossipsubExecutionPayloadEnvelopeBatch) Reset() {
 	b.MetaClientGeoAutonomousSystemOrganization.Reset()
 	b.MetaNetworkID.Reset()
 	b.MetaNetworkName.Reset()
+	b.MessageSizeCompressed.Reset()
+	b.MessageSizeUncompressed.Reset()
+	b.MessageSizeSource.Reset()
 	b.MetaClientClockDrift.Reset()
 	b.rows = 0
 }
@@ -204,7 +216,7 @@ func (b *libp2pGossipsubExecutionPayloadEnvelopeBatch) Snapshot() []map[string]a
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 38)
+		row := make(map[string]any, 41)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixMilli()
 		row["slot"] = b.Slot.Row(i)
@@ -266,6 +278,21 @@ func (b *libp2pGossipsubExecutionPayloadEnvelopeBatch) Snapshot() []map[string]a
 		}
 		row["meta_network_id"] = b.MetaNetworkID.Row(i)
 		row["meta_network_name"] = b.MetaNetworkName.Row(i)
+		if v := b.MessageSizeCompressed.Row(i); v.Set {
+			row["message_size_compressed"] = v.Value
+		} else {
+			row["message_size_compressed"] = nil
+		}
+		if v := b.MessageSizeUncompressed.Row(i); v.Set {
+			row["message_size_uncompressed"] = v.Value
+		} else {
+			row["message_size_uncompressed"] = nil
+		}
+		if v := b.MessageSizeSource.Row(i); v.Set {
+			row["message_size_source"] = v.Value
+		} else {
+			row["message_size_source"] = nil
+		}
 		if v := b.MetaClientClockDrift.Row(i); v.Set {
 			row["meta_client_clock_drift"] = v.Value
 		} else {

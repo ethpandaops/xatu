@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/ClickHouse/ch-go/proto"
+
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 )
@@ -101,6 +103,12 @@ func (b *libp2pGossipsubAggregateAndProofBatch) appendRuntime(event *xatu.Decora
 func (b *libp2pGossipsubAggregateAndProofBatch) appendPayload(event *xatu.DecoratedEvent) {
 	payload := event.GetLibp2PTraceGossipsubAggregateAndProof()
 
+	if index := payload.GetMessage().GetAggregate().GetData().GetOriginalDataIndex(); index != nil {
+		b.AttestationDataIndex.Append(proto.NewNullable(index.GetValue()))
+	} else {
+		b.AttestationDataIndex.Append(proto.Nullable[uint64]{})
+	}
+
 	msg := payload.GetMessage()
 	if msg == nil {
 		b.AggregationBits.Append("")
@@ -177,6 +185,11 @@ func (b *libp2pGossipsubAggregateAndProofBatch) appendPayload(event *xatu.Decora
 func (b *libp2pGossipsubAggregateAndProofBatch) appendClientAdditionalData(
 	event *xatu.DecoratedEvent,
 ) {
+	sizes := event.GetMeta().GetClient().GetLibp2PTraceGossipsubAggregateAndProof()
+	b.MessageSizeCompressed.Append(nullableUInt32(sizes.GetMessageSizeCompressed()))
+	b.MessageSizeUncompressed.Append(nullableUInt32(sizes.GetMessageSizeUncompressed()))
+	b.MessageSizeSource.Append(nullableString(sizes.GetMessageSizeSource()))
+
 	if event == nil || event.GetMeta() == nil || event.GetMeta().GetClient() == nil {
 		b.Slot.Append(0)
 		b.SlotStartDateTime.Append(time.Time{})

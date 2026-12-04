@@ -11,6 +11,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "libp2p/gossipsub",
         "mevrelay",
         "noderecord",
+        "telemetry",
+        "telemetry/cl",
+        "telemetry/metrics",
+        "telemetry/pq",
         "xatu",
     ] {
         let d = root.join("pkg/proto").join(dir);

@@ -1,0 +1,379 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Each row is a pq.aggregate_publication event (wire 0.5): one eligible publication attempt of an aggregate, with its invocation, local or network result, summary close and decoded metadata.
+message OtelPqAggregatePublication {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_pq_context on (process_id, context_id)
+  string context_id = 17;
+  // production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // Full gossip topic of the message
+  string message_topic = 20;
+  // Gossip ID of the message, lowercase 0x hex from the networking stack, NULL when the publication failed before the ID was created (not_created)
+  google.protobuf.StringValue message_gossip_id = 21;
+  // This publication attempt: process that owns the referenced ID
+  string publication_process_id = 22;
+  // This publication attempt: process-local ID
+  string publication_id = 23;
+  // Immediately before the networking publish call: UTC time, nanosecond precision, NULL when the point is missing
+  google.protobuf.Int64Value invoked_date_time = 24;
+  // Immediately before the networking publish call: monotonic nanoseconds from a fixed origin within invoked_process_id, NULL when the point is missing
+  google.protobuf.UInt64Value invoked_mono_ns = 25;
+  // Immediately before the networking publish call: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string invoked_process_id = 26;
+  // Why immediately before the networking publish call has no time: not_reached, not_exposed or not_applicable, empty when the time was captured
+  string invoked_missing = 27;
+  // Proof operation that produced the aggregate: process that owns the referenced ID, empty when omitted
+  string operation_process_id = 28;
+  // Proof operation that produced the aggregate: process-local ID, empty when omitted
+  string operation_id = 29;
+  // Duty the publication serves: process that owns the referenced ID, empty when omitted
+  string duty_process_id = 30;
+  // Duty the publication serves: process-local ID, empty when omitted
+  string duty_id = 31;
+  // Revision of the duty, NULL when omitted
+  google.protobuf.UInt64Value duty_revision = 32;
+  // Whether vote and sizes metadata exist: decoded (vote_* and sizes_* describe the message claims), malformed, not_decoded or not_exposed
+  string metadata_status = 33;
+  // Slot of the original AttestationData of the decoded aggregate, NULL when not decoded (see metadata_status) or not_exposed
+  google.protobuf.UInt64Value vote_slot = 34;
+  // Single committee selected by the aggregate committee bits, NULL when not decoded or when vote_committee_index_missing is set
+  google.protobuf.UInt64Value vote_committee_index = 35;
+  // Why vote_committee_index is unknown for a decoded aggregate: not_exposed or invalid_committee_bits (zero or several committees selected), empty otherwise
+  string vote_committee_index_missing = 36;
+  // hash_tree_root of the complete original AttestationData, NULL when not decoded or not_exposed
+  google.protobuf.StringValue vote_attestation_data_root = 37;
+  // Popcount of the aggregation bits, excluding the SSZ delimiter, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value vote_signers = 38;
+  // Logical length of the decoded aggregation bitlist, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value vote_aggregation_bits_bit_length = 39;
+  // Canonical SSZ bitlist bytes including the delimiter, lowercase 0x hex, NULL when not decoded or when vote_aggregation_bits_missing is set
+  google.protobuf.StringValue vote_aggregation_bits_ssz = 40;
+  // Why vote_aggregation_bits_ssz is unknown for a decoded aggregate: limit_exceeded (more than 2048 data bits, the length is kept) or not_exposed, empty otherwise
+  string vote_aggregation_bits_missing = 41;
+  // Length of the ordered committee this attempt consulted, NULL when not decoded or when vote_committee_missing is set
+  google.protobuf.UInt64Value vote_committee_members = 42;
+  // Root of the exact state whose committee was consulted, NULL when not decoded, when vote_committee_missing is set, or not_exposed
+  google.protobuf.StringValue vote_committee_state_root = 43;
+  // Why no committee assignment is known for a decoded aggregate: not_checked, missing_state or not_exposed, empty otherwise
+  string vote_committee_missing = 44;
+  // Bytes of the full uncompressed SSZ gossip object, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value sizes_ssz_bytes = 45;
+  // Bytes of the compressed gossip payload observed on this path, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value sizes_compressed_payload_bytes = 46;
+  // Bytes of the inner aggregate proof, NULL when not decoded or not_exposed
+  google.protobuf.UInt64Value sizes_proof_bytes = 47;
+  // Application handoff of the complete aggregate: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value handoff_date_time = 48;
+  // Application handoff of the complete aggregate: monotonic nanoseconds from a fixed origin within handoff_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value handoff_mono_ns = 49;
+  // Application handoff of the complete aggregate: process identity of the clock, which can differ from process_id, empty when no time was captured or omitted
+  string handoff_process_id = 50;
+  // Why application handoff of the complete aggregate has no time: not_reached, not_exposed or not_applicable, empty when the time was captured or omitted
+  string handoff_missing = 51;
+  // Recipient count reported by the library, not confirmed delivery, NULL when omitted
+  google.protobuf.UInt64Value recipient_count = 52;
+  // Publication result: accepted, duplicate_suppressed, cancelled, failed, pending or unknown
+  string result_outcome = 53;
+  // Where the result was decided: local (before the networking call) or network, empty when the outcome is pending or unknown
+  string result_stage = 54;
+  // Result: UTC time, nanosecond precision, NULL when not exposed or the outcome is pending or unknown
+  google.protobuf.Int64Value result_date_time = 55;
+  // Result: monotonic nanoseconds from a fixed origin within result_process_id, NULL when not exposed or the outcome is pending or unknown
+  google.protobuf.UInt64Value result_mono_ns = 56;
+  // Result: process identity of the clock, empty when no time was captured
+  string result_process_id = 57;
+  // Why the result has no time: not_exposed, empty when the time was captured or the outcome is pending or unknown
+  string result_missing = 58;
+  // Result reason: none, accepted_zero_recipients, duplicate, cancelled, queue_full, encode_error, no_peers, invalid, timeout, shutdown or other, empty when omitted
+  string result_reason = 59;
+  // Actual close of the publication summary, its occurrence: UTC time, nanosecond precision
+  int64 closed_date_time = 60;
+  // Actual close of the publication summary: monotonic nanoseconds from a fixed origin within closed_process_id
+  uint64 closed_mono_ns = 61;
+  // Actual close of the publication summary: process identity of the clock
+  string closed_process_id = 62;
+  // Why the summary closed: resolved, expired (observation expiry) or interrupted
+  string closed_cause = 63;
+  // Name of the sentry that received the event
+  string meta_client_name = 64;
+  // Version of the sentry that received the event
+  string meta_client_version = 65;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 66;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 67;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 68;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 69;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 70;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 71;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 72;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 73;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 74;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 75;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 76;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 77;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 78;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 79;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 80;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 81;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 82;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 83;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; invoked_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value invoked_date_time_unix_nano = 200014;
+  // Exact signed Unix nanoseconds; handoff_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value handoff_date_time_unix_nano = 200038;
+  // Exact signed Unix nanoseconds; result_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value result_date_time_unix_nano = 200045;
+  // Exact signed Unix nanoseconds; closed_date_time retains its legacy microsecond units.
+  optional int64 closed_date_time_unix_nano = 200050;
+}
+
+// Request for listing otel_pq_aggregate_publication records
+message ListOtelPqAggregatePublicationRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client (ORDER BY column 3 - optional)
+  StringFilter node_id = 3;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 4 - optional)
+  StringFilter service_name = 4;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID (ORDER BY column 5 - optional)
+  StringFilter process_id = 5;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
+  UInt64Filter event_seq = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_pq_context on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 10;
+  // Filter by message_topic - Full gossip topic of the message (optional)
+  StringFilter message_topic = 11;
+  // Filter by message_gossip_id - Gossip ID of the message, lowercase 0x hex from the networking stack, NULL when the publication failed before the ID was created (not_created) (optional)
+  NullableStringFilter message_gossip_id = 12;
+  // Filter by publication_process_id - This publication attempt: process that owns the referenced ID (optional)
+  StringFilter publication_process_id = 13;
+  // Filter by publication_id - This publication attempt: process-local ID (optional)
+  StringFilter publication_id = 14;
+  // Filter by invoked_date_time - Immediately before the networking publish call: UTC time, nanosecond precision, NULL when the point is missing (optional)
+  NullableInt64Filter invoked_date_time = 15;
+  // Filter by invoked_mono_ns - Immediately before the networking publish call: monotonic nanoseconds from a fixed origin within invoked_process_id, NULL when the point is missing (optional)
+  NullableUInt64Filter invoked_mono_ns = 16;
+  // Filter by invoked_process_id - Immediately before the networking publish call: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter invoked_process_id = 17;
+  // Filter by invoked_missing - Why immediately before the networking publish call has no time: not_reached, not_exposed or not_applicable, empty when the time was captured (optional)
+  StringFilter invoked_missing = 18;
+  // Filter by operation_process_id - Proof operation that produced the aggregate: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter operation_process_id = 19;
+  // Filter by operation_id - Proof operation that produced the aggregate: process-local ID, empty when omitted (optional)
+  StringFilter operation_id = 20;
+  // Filter by duty_process_id - Duty the publication serves: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter duty_process_id = 21;
+  // Filter by duty_id - Duty the publication serves: process-local ID, empty when omitted (optional)
+  StringFilter duty_id = 22;
+  // Filter by duty_revision - Revision of the duty, NULL when omitted (optional)
+  NullableUInt64Filter duty_revision = 23;
+  // Filter by metadata_status - Whether vote and sizes metadata exist: decoded (vote_* and sizes_* describe the message claims), malformed, not_decoded or not_exposed (optional)
+  StringFilter metadata_status = 24;
+  // Filter by vote_slot - Slot of the original AttestationData of the decoded aggregate, NULL when not decoded (see metadata_status) or not_exposed (optional)
+  NullableUInt64Filter vote_slot = 25;
+  // Filter by vote_committee_index - Single committee selected by the aggregate committee bits, NULL when not decoded or when vote_committee_index_missing is set (optional)
+  NullableUInt64Filter vote_committee_index = 26;
+  // Filter by vote_committee_index_missing - Why vote_committee_index is unknown for a decoded aggregate: not_exposed or invalid_committee_bits (zero or several committees selected), empty otherwise (optional)
+  StringFilter vote_committee_index_missing = 27;
+  // Filter by vote_attestation_data_root - hash_tree_root of the complete original AttestationData, NULL when not decoded or not_exposed (optional)
+  NullableStringFilter vote_attestation_data_root = 28;
+  // Filter by vote_signers - Popcount of the aggregation bits, excluding the SSZ delimiter, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter vote_signers = 29;
+  // Filter by vote_aggregation_bits_bit_length - Logical length of the decoded aggregation bitlist, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter vote_aggregation_bits_bit_length = 30;
+  // Filter by vote_aggregation_bits_ssz - Canonical SSZ bitlist bytes including the delimiter, lowercase 0x hex, NULL when not decoded or when vote_aggregation_bits_missing is set (optional)
+  NullableStringFilter vote_aggregation_bits_ssz = 31;
+  // Filter by vote_aggregation_bits_missing - Why vote_aggregation_bits_ssz is unknown for a decoded aggregate: limit_exceeded (more than 2048 data bits, the length is kept) or not_exposed, empty otherwise (optional)
+  StringFilter vote_aggregation_bits_missing = 32;
+  // Filter by vote_committee_members - Length of the ordered committee this attempt consulted, NULL when not decoded or when vote_committee_missing is set (optional)
+  NullableUInt64Filter vote_committee_members = 33;
+  // Filter by vote_committee_state_root - Root of the exact state whose committee was consulted, NULL when not decoded, when vote_committee_missing is set, or not_exposed (optional)
+  NullableStringFilter vote_committee_state_root = 34;
+  // Filter by vote_committee_missing - Why no committee assignment is known for a decoded aggregate: not_checked, missing_state or not_exposed, empty otherwise (optional)
+  StringFilter vote_committee_missing = 35;
+  // Filter by sizes_ssz_bytes - Bytes of the full uncompressed SSZ gossip object, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter sizes_ssz_bytes = 36;
+  // Filter by sizes_compressed_payload_bytes - Bytes of the compressed gossip payload observed on this path, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter sizes_compressed_payload_bytes = 37;
+  // Filter by sizes_proof_bytes - Bytes of the inner aggregate proof, NULL when not decoded or not_exposed (optional)
+  NullableUInt64Filter sizes_proof_bytes = 38;
+  // Filter by handoff_date_time - Application handoff of the complete aggregate: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter handoff_date_time = 39;
+  // Filter by handoff_mono_ns - Application handoff of the complete aggregate: monotonic nanoseconds from a fixed origin within handoff_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter handoff_mono_ns = 40;
+  // Filter by handoff_process_id - Application handoff of the complete aggregate: process identity of the clock, which can differ from process_id, empty when no time was captured or omitted (optional)
+  StringFilter handoff_process_id = 41;
+  // Filter by handoff_missing - Why application handoff of the complete aggregate has no time: not_reached, not_exposed or not_applicable, empty when the time was captured or omitted (optional)
+  StringFilter handoff_missing = 42;
+  // Filter by recipient_count - Recipient count reported by the library, not confirmed delivery, NULL when omitted (optional)
+  NullableUInt64Filter recipient_count = 43;
+  // Filter by result_outcome - Publication result: accepted, duplicate_suppressed, cancelled, failed, pending or unknown (optional)
+  StringFilter result_outcome = 44;
+  // Filter by result_stage - Where the result was decided: local (before the networking call) or network, empty when the outcome is pending or unknown (optional)
+  StringFilter result_stage = 45;
+  // Filter by result_date_time - Result: UTC time, nanosecond precision, NULL when not exposed or the outcome is pending or unknown (optional)
+  NullableInt64Filter result_date_time = 46;
+  // Filter by result_mono_ns - Result: monotonic nanoseconds from a fixed origin within result_process_id, NULL when not exposed or the outcome is pending or unknown (optional)
+  NullableUInt64Filter result_mono_ns = 47;
+  // Filter by result_process_id - Result: process identity of the clock, empty when no time was captured (optional)
+  StringFilter result_process_id = 48;
+  // Filter by result_missing - Why the result has no time: not_exposed, empty when the time was captured or the outcome is pending or unknown (optional)
+  StringFilter result_missing = 49;
+  // Filter by result_reason - Result reason: none, accepted_zero_recipients, duplicate, cancelled, queue_full, encode_error, no_peers, invalid, timeout, shutdown or other, empty when omitted (optional)
+  StringFilter result_reason = 50;
+  // Filter by closed_date_time - Actual close of the publication summary, its occurrence: UTC time, nanosecond precision (optional)
+  Int64Filter closed_date_time = 51;
+  // Filter by closed_mono_ns - Actual close of the publication summary: monotonic nanoseconds from a fixed origin within closed_process_id (optional)
+  UInt64Filter closed_mono_ns = 52;
+  // Filter by closed_process_id - Actual close of the publication summary: process identity of the clock (optional)
+  StringFilter closed_process_id = 53;
+  // Filter by closed_cause - Why the summary closed: resolved, expired (observation expiry) or interrupted (optional)
+  StringFilter closed_cause = 54;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 55;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 56;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 57;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 58;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 59;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 60;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 61;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 62;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 63;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 64;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 65;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 66;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 67;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 68;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 69;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 70;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 71;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 72;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 73;
+
+  // The maximum number of otel_pq_aggregate_publication to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListOtelPqAggregatePublication` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for invoked_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter invoked_date_time_unix_nano = 200014;
+
+  // Exact signed Unix nanosecond filter for handoff_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter handoff_date_time_unix_nano = 200038;
+
+  // Exact signed Unix nanosecond filter for result_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter result_date_time_unix_nano = 200045;
+
+  // Exact signed Unix nanosecond filter for closed_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter closed_date_time_unix_nano = 200050;
+}
+
+// Response for listing otel_pq_aggregate_publication records
+message ListOtelPqAggregatePublicationResponse {
+  // The list of otel_pq_aggregate_publication.
+  repeated OtelPqAggregatePublication otel_pq_aggregate_publication = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_pq_aggregate_publication record by primary key
+message GetOtelPqAggregatePublicationRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_pq_aggregate_publication record
+message GetOtelPqAggregatePublicationResponse {
+  OtelPqAggregatePublication item = 1;
+}
+
+// Query otel_pq_aggregate_publication data
+service OtelPqAggregatePublicationService {
+  // List records | Each row is a pq.aggregate_publication event (wire 0.5): one eligible publication attempt of an aggregate, with its invocation, local or network result, summary close and decoded metadata.
+  rpc List(ListOtelPqAggregatePublicationRequest) returns (ListOtelPqAggregatePublicationResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelPqAggregatePublicationRequest) returns (GetOtelPqAggregatePublicationResponse);
+}

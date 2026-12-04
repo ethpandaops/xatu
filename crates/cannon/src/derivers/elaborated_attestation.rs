@@ -43,6 +43,7 @@ impl Deriver {
                             epoch: u64v(data.target.epoch.as_u64()),
                             root: root(&data.target.root),
                         }),
+                        original_data_index: None,
                     }),
                     validator_indexes: validators.into_iter().filter_map(u64v).collect(),
                     payload_present: payload_present.and_then(boolv),

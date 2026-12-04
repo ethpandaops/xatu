@@ -118,6 +118,7 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
                     epoch: u64v(data.target.epoch.as_u64()),
                     root: root(&data.target.root),
                 }),
+                original_data_index: None,
             }),
             signature: ssz_hex(sig),
         })

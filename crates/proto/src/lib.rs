@@ -7,6 +7,7 @@
     rust_2018_idioms,
     non_camel_case_types,
     deprecated,
+    rustdoc::invalid_html_tags,
     reason = "prost, tonic and pbjson generated code"
 )]
 
@@ -48,5 +49,21 @@ pub mod xatu {
     pub mod noderecord {
         include!(concat!(env!("OUT_DIR"), "/xatu.noderecord.rs"));
         include!(concat!(env!("OUT_DIR"), "/xatu.noderecord.serde.rs"));
+    }
+    pub mod telemetry {
+        include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.rs"));
+        include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.serde.rs"));
+        pub mod cl {
+            include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.cl.rs"));
+            include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.cl.serde.rs"));
+        }
+        pub mod metrics {
+            include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.metrics.rs"));
+            include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.metrics.serde.rs"));
+        }
+        pub mod pq {
+            include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.pq.rs"));
+            include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.pq.serde.rs"));
+        }
     }
 }

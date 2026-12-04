@@ -278,6 +278,9 @@ impl Processor {
             topic: sv(meta.topic.clone()),
             message_size: u32v(meta.msg_size as u32),
             message_id: sv(meta.msg_id.clone()),
+            message_size_compressed: None,
+            message_size_uncompressed: None,
+            message_size_source: None,
         };
         let client = self.meta_with(AD::Libp2pTraceGossipsubBeaconBlock(extra));
         single(self.decorated(
@@ -405,6 +408,7 @@ impl Processor {
                             epoch: u64v(data.target.epoch.as_u64()),
                             root: hex0x(data.target.root.as_slice()),
                         }),
+                        original_data_index: None,
                     }),
                     signature: hex0x(signature),
                 }),
@@ -430,6 +434,9 @@ impl Processor {
             topic: sv(meta.topic.clone()),
             message_size: u32v(meta.msg_size as u32),
             message_id: sv(meta.msg_id.clone()),
+            message_size_compressed: None,
+            message_size_uncompressed: None,
+            message_size_source: None,
         };
         let client = self.meta_with(AD::Libp2pTraceGossipsubAggregateAndProof(extra));
         single(self.decorated(
@@ -552,6 +559,9 @@ impl Processor {
             topic: sv(meta.topic.clone()),
             message_size: u32v(meta.msg_size as u32),
             message_id: sv(meta.msg_id.clone()),
+            message_size_compressed: None,
+            message_size_uncompressed: None,
+            message_size_source: None,
         };
         let client = self.meta_with(AD::Libp2pTraceGossipsubExecutionPayloadEnvelope(extra));
         single(self.decorated(

@@ -207,3 +207,5 @@ require (
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
+
+replace github.com/ethpandaops/go-eth2-client => github.com/ethpandaops/go-eth2-client v0.1.13-0.20261125010143-54650ed42315

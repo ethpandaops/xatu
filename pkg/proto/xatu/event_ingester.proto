@@ -39,6 +39,10 @@ import "pkg/proto/libp2p/peer.proto";
 import "pkg/proto/libp2p/trace.proto";
 import "pkg/proto/libp2p/gossipsub/eth.proto";
 
+import "pkg/proto/telemetry/cl/cl.proto";
+import "pkg/proto/telemetry/metrics/metrics.proto";
+import "pkg/proto/telemetry/pq/pq.proto";
+
 import "pkg/proto/noderecord/consensus.proto";
 import "pkg/proto/noderecord/execution.proto";
 
@@ -1531,6 +1535,9 @@ message ClientMeta {
     google.protobuf.StringValue topic = 7;
     google.protobuf.UInt32Value message_size = 8 [ json_name = "message_size" ];
     google.protobuf.StringValue message_id = 9 [ json_name = "message_id" ];
+    google.protobuf.UInt32Value message_size_compressed = 10 [ json_name = "message_size_compressed" ];
+    google.protobuf.UInt32Value message_size_uncompressed = 11 [ json_name = "message_size_uncompressed" ];
+    google.protobuf.StringValue message_size_source = 12 [ json_name = "message_size_source" ];
   }
 
   // AdditionalLibP2PTraceGossipSubExecutionPayloadBidData contains additional
@@ -1914,6 +1921,9 @@ message ClientMeta {
 
     // MessageID is a unique identifier for the beacon block message.
     google.protobuf.StringValue message_id = 9 [ json_name = "message_id" ];
+    google.protobuf.UInt32Value message_size_compressed = 10 [ json_name = "message_size_compressed" ];
+    google.protobuf.UInt32Value message_size_uncompressed = 11 [ json_name = "message_size_uncompressed" ];
+    google.protobuf.StringValue message_size_source = 12 [ json_name = "message_size_source" ];
   }
 
   message AdditionalLibP2PTraceGossipSubBeaconAttestationSourceData {
@@ -1998,6 +2008,9 @@ message ClientMeta {
 
     // MessageID is a unique identifier for the aggregate and proof message.
     google.protobuf.StringValue message_id = 10 [ json_name = "message_id" ];
+    google.protobuf.UInt32Value message_size_compressed = 11 [ json_name = "message_size_compressed" ];
+    google.protobuf.UInt32Value message_size_uncompressed = 12 [ json_name = "message_size_uncompressed" ];
+    google.protobuf.StringValue message_size_source = 13 [ json_name = "message_size_source" ];
   }
 
   message AdditionalLibP2PTraceGossipSubBlobSidecarData {
@@ -2910,6 +2923,35 @@ message Event {
     // unincluded, and per-peer blob transaction announcements seen by mimicry.
     MEMPOOL_TRANSACTION_REMOVED = 152;
     MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT = 153;
+
+    // Client telemetry events received over OTLP logs: OTEL_<FAMILY>_<NAME>
+    // for the registered event <family>.<name>.
+    OTEL_PQ_CONTEXT = 155;
+    OTEL_PQ_AGGREGATE_RECEIVED = 156;
+    OTEL_PQ_AGGREGATE_PROCESSED = 157;
+    OTEL_PQ_AGGREGATE_PUBLISHED = 158;
+    OTEL_PQ_VALIDATION_BATCH = 159;
+    OTEL_PQ_OPERATION_ADMITTED = 160;
+    OTEL_PQ_OPERATION_COMPLETED = 161;
+    OTEL_PQ_DUTY_SCHEDULED = 162;
+    OTEL_PQ_DUTY_COMPLETED = 163;
+    OTEL_PQ_AGGREGATE_TRAFFIC = 164;
+    OTEL_CL_CONTEXT = 174;
+    OTEL_CL_OBJECT_PUBLISHED = 175;
+    OTEL_CL_OBJECT_RECEIVED = 176;
+    OTEL_CL_OBJECT_PROCESSED = 177;
+    OTEL_CL_OBJECT_STAGE = 178;
+    OTEL_CL_TRAFFIC_CONTEXT = 179;
+
+    // Client metric data points received over OTLP metrics, one event per
+    // data point of an allowlisted metric.
+    OTEL_METRICS_SUM = 180;
+    OTEL_METRICS_GAUGE = 181;
+    OTEL_METRICS_HISTOGRAM = 182;
+
+    // Events renamed by telemetry wire 0.5.
+    OTEL_PQ_AGGREGATE_PUBLICATION = 185;
+    OTEL_CL_OBJECT_PUBLICATION = 186;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3754,6 +3796,51 @@ message DecoratedEvent {
         [ json_name = "MEMPOOL_TRANSACTION_REMOVED" ];
     MempoolBlobTransactionAnnouncement mempool_blob_transaction_announcement = 274
         [ json_name = "MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT" ];
+
+    xatu.telemetry.pq.Context otel_pq_context = 276
+        [ json_name = "OTEL_PQ_CONTEXT" ];
+    xatu.telemetry.pq.AggregateReceived otel_pq_aggregate_received = 277
+        [ json_name = "OTEL_PQ_AGGREGATE_RECEIVED" ];
+    xatu.telemetry.pq.AggregateProcessed otel_pq_aggregate_processed = 278
+        [ json_name = "OTEL_PQ_AGGREGATE_PROCESSED" ];
+    xatu.telemetry.pq.AggregatePublished otel_pq_aggregate_published = 279
+        [ json_name = "OTEL_PQ_AGGREGATE_PUBLISHED" ];
+    xatu.telemetry.pq.ValidationBatch otel_pq_validation_batch = 280
+        [ json_name = "OTEL_PQ_VALIDATION_BATCH" ];
+    xatu.telemetry.pq.OperationAdmitted otel_pq_operation_admitted = 281
+        [ json_name = "OTEL_PQ_OPERATION_ADMITTED" ];
+    xatu.telemetry.pq.OperationCompleted otel_pq_operation_completed = 282
+        [ json_name = "OTEL_PQ_OPERATION_COMPLETED" ];
+    xatu.telemetry.pq.DutyScheduled otel_pq_duty_scheduled = 283
+        [ json_name = "OTEL_PQ_DUTY_SCHEDULED" ];
+    xatu.telemetry.pq.DutyCompleted otel_pq_duty_completed = 284
+        [ json_name = "OTEL_PQ_DUTY_COMPLETED" ];
+    xatu.telemetry.pq.AggregateTraffic otel_pq_aggregate_traffic = 285
+        [ json_name = "OTEL_PQ_AGGREGATE_TRAFFIC" ];
+    xatu.telemetry.cl.Context otel_cl_context = 295
+        [ json_name = "OTEL_CL_CONTEXT" ];
+    xatu.telemetry.cl.ObjectPublished otel_cl_object_published = 296
+        [ json_name = "OTEL_CL_OBJECT_PUBLISHED" ];
+    xatu.telemetry.cl.ObjectReceived otel_cl_object_received = 297
+        [ json_name = "OTEL_CL_OBJECT_RECEIVED" ];
+    xatu.telemetry.cl.ObjectProcessed otel_cl_object_processed = 298
+        [ json_name = "OTEL_CL_OBJECT_PROCESSED" ];
+    xatu.telemetry.cl.ObjectStage otel_cl_object_stage = 299
+        [ json_name = "OTEL_CL_OBJECT_STAGE" ];
+    xatu.telemetry.cl.TrafficContext otel_cl_traffic_context = 300
+        [ json_name = "OTEL_CL_TRAFFIC_CONTEXT" ];
+
+    xatu.telemetry.metrics.Sum otel_metrics_sum = 301
+        [ json_name = "OTEL_METRICS_SUM" ];
+    xatu.telemetry.metrics.Gauge otel_metrics_gauge = 302
+        [ json_name = "OTEL_METRICS_GAUGE" ];
+    xatu.telemetry.metrics.Histogram otel_metrics_histogram = 303
+        [ json_name = "OTEL_METRICS_HISTOGRAM" ];
+
+    xatu.telemetry.pq.AggregatePublication otel_pq_aggregate_publication = 306
+        [ json_name = "OTEL_PQ_AGGREGATE_PUBLICATION" ];
+    xatu.telemetry.cl.ObjectPublication otel_cl_object_publication = 307
+        [ json_name = "OTEL_CL_OBJECT_PUBLICATION" ];
   };
 }
 

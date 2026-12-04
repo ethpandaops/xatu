@@ -1,0 +1,411 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Each row is an eth.cl.context event: the immutable chain, client, clock and hook coverage of one emitting process for consensus object timing, referenced by context_id from the other otel_cl_object_* tables.
+message OtelClContext {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id)
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID. Every clock point and local reference of the event belongs to this process
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context ID within process_id (eth.telemetry.context_id), the otel_cl_object_* tables reference this row on (process_id, context_id)
+  string context_id = 17;
+  // production for live traffic, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // Genesis validators root of the chain
+  string genesis_validators_root = 20;
+  // Genesis time of the chain
+  uint32 genesis_date_time = 21;
+  // Slot duration in nanoseconds
+  uint64 slot_duration_ns = 22;
+  // Client source revision
+  string client_revision = 23;
+  // Instrumentation revision
+  string instrumentation_revision = 24;
+  // Dissemination protocol, gossipsub for the initial control
+  string protocol = 25;
+  // Experiment configuration of the dissemination protocol
+  string protocol_variant = 26;
+  // Pinned gossip ID algorithm, version and encoding, or not_applicable
+  string gossip_id_rule = 27;
+  // Reference to the operator deployment metadata of the node
+  string deployment_ref = 28;
+  // Resolution of the wall clock in nanoseconds
+  uint64 wall_resolution_ns = 29;
+  // Resolution of the monotonic clock in nanoseconds
+  uint64 monotonic_resolution_ns = 30;
+  // Origin of the monotonic clock within process_id
+  string monotonic_origin = 31;
+  // Coverage of beacon_block publication handoff hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage
+  string block_handoff_status = 32;
+  // Code locations and semantics of the beacon_block publication handoff hooks
+  string block_handoff_description = 33;
+  // Coverage of beacon_block networking library publication result hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage
+  string block_network_result_status = 34;
+  // Code locations and semantics of the beacon_block networking library publication result hooks
+  string block_network_result_description = 35;
+  // Coverage of beacon_block first complete receipt hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage
+  string block_receipt_status = 36;
+  // Code locations and semantics of the beacon_block first complete receipt hooks
+  string block_receipt_description = 37;
+  // Coverage of beacon_block decode hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage
+  string block_decode_status = 38;
+  // Code locations and semantics of the beacon_block decode hooks
+  string block_decode_description = 39;
+  // Coverage of beacon_block application validation hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage
+  string block_validation_status = 40;
+  // Code locations and semantics of the beacon_block application validation hooks
+  string block_validation_description = 41;
+  // Coverage of beacon_block import hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage
+  string block_import_status = 42;
+  // Code locations and semantics of the beacon_block import hooks
+  string block_import_description = 43;
+  // Coverage of beacon_block payload availability hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage
+  string block_payload_available_status = 44;
+  // Code locations and semantics of the beacon_block payload availability hooks
+  string block_payload_available_description = 45;
+  // Coverage of beacon_block execution layer result hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage
+  string block_execution_validation_status = 46;
+  // Code locations and semantics of the beacon_block execution layer result hooks
+  string block_execution_validation_description = 47;
+  // Whether beacon_block receipt is captured after decompression: yes, no or unknown
+  string block_receipt_after_decompression = 48;
+  // Whether beacon_block receipt is captured after deduplication: yes, no or unknown
+  string block_receipt_after_deduplication = 49;
+  // Whether beacon_block receipt is captured after validation queue: yes, no or unknown
+  string block_receipt_after_validation_queue = 50;
+  // Instrumented beacon_block receive sources: gossip, rpc, api, self or replay
+  repeated string block_receive_sources = 51;
+  // Instrumented beacon_block publication roles: originator, api_submission, republication or unknown
+  repeated string block_publication_roles = 52;
+  // Coverage of execution_payload_envelope publication handoff hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage
+  string envelope_handoff_status = 53;
+  // Code locations and semantics of the execution_payload_envelope publication handoff hooks
+  string envelope_handoff_description = 54;
+  // Coverage of execution_payload_envelope networking library publication result hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage
+  string envelope_network_result_status = 55;
+  // Code locations and semantics of the execution_payload_envelope networking library publication result hooks
+  string envelope_network_result_description = 56;
+  // Coverage of execution_payload_envelope first complete receipt hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage
+  string envelope_receipt_status = 57;
+  // Code locations and semantics of the execution_payload_envelope first complete receipt hooks
+  string envelope_receipt_description = 58;
+  // Coverage of execution_payload_envelope decode hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage
+  string envelope_decode_status = 59;
+  // Code locations and semantics of the execution_payload_envelope decode hooks
+  string envelope_decode_description = 60;
+  // Coverage of execution_payload_envelope application validation hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage
+  string envelope_validation_status = 61;
+  // Code locations and semantics of the execution_payload_envelope application validation hooks
+  string envelope_validation_description = 62;
+  // Coverage of execution_payload_envelope import hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage
+  string envelope_import_status = 63;
+  // Code locations and semantics of the execution_payload_envelope import hooks
+  string envelope_import_description = 64;
+  // Coverage of execution_payload_envelope payload availability hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage
+  string envelope_payload_available_status = 65;
+  // Code locations and semantics of the execution_payload_envelope payload availability hooks
+  string envelope_payload_available_description = 66;
+  // Coverage of execution_payload_envelope execution layer result hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage
+  string envelope_execution_validation_status = 67;
+  // Code locations and semantics of the execution_payload_envelope execution layer result hooks
+  string envelope_execution_validation_description = 68;
+  // Whether execution_payload_envelope receipt is captured after decompression: yes, no or unknown
+  string envelope_receipt_after_decompression = 69;
+  // Whether execution_payload_envelope receipt is captured after deduplication: yes, no or unknown
+  string envelope_receipt_after_deduplication = 70;
+  // Whether execution_payload_envelope receipt is captured after validation queue: yes, no or unknown
+  string envelope_receipt_after_validation_queue = 71;
+  // Instrumented execution_payload_envelope receive sources: gossip, rpc, api, self or replay
+  repeated string envelope_receive_sources = 72;
+  // Instrumented execution_payload_envelope publication roles: originator, api_submission, republication or unknown
+  repeated string envelope_publication_roles = 73;
+  // Slots for which first receipts are deduplicated
+  uint64 dedup_slots = 74;
+  // Maximum receipts the process tracks
+  uint64 max_tracked_receipts = 75;
+  // Slots after admission or handoff by which a lifecycle summary closes
+  uint64 summary_timeout_slots = 76;
+  // Name of the sentry that received the event
+  string meta_client_name = 77;
+  // Version of the sentry that received the event
+  string meta_client_version = 78;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 79;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 80;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 81;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 82;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 83;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 84;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 85;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 86;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 87;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 88;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 89;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 90;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 91;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 92;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 93;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 94;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 95;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 96;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+}
+
+// Request for listing otel_cl_context records
+message ListOtelClContextRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id) (ORDER BY column 3 - optional)
+  StringFilter node_id = 3;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 4 - optional)
+  StringFilter service_name = 4;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID. Every clock point and local reference of the event belongs to this process (ORDER BY column 5 - optional)
+  StringFilter process_id = 5;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
+  UInt64Filter event_seq = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context ID within process_id (eth.telemetry.context_id), the otel_cl_object_* tables reference this row on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live traffic, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 10;
+  // Filter by genesis_validators_root - Genesis validators root of the chain (optional)
+  StringFilter genesis_validators_root = 11;
+  // Filter by genesis_date_time - Genesis time of the chain (optional)
+  UInt32Filter genesis_date_time = 12;
+  // Filter by slot_duration_ns - Slot duration in nanoseconds (optional)
+  UInt64Filter slot_duration_ns = 13;
+  // Filter by client_revision - Client source revision (optional)
+  StringFilter client_revision = 14;
+  // Filter by instrumentation_revision - Instrumentation revision (optional)
+  StringFilter instrumentation_revision = 15;
+  // Filter by protocol - Dissemination protocol, gossipsub for the initial control (optional)
+  StringFilter protocol = 16;
+  // Filter by protocol_variant - Experiment configuration of the dissemination protocol (optional)
+  StringFilter protocol_variant = 17;
+  // Filter by gossip_id_rule - Pinned gossip ID algorithm, version and encoding, or not_applicable (optional)
+  StringFilter gossip_id_rule = 18;
+  // Filter by deployment_ref - Reference to the operator deployment metadata of the node (optional)
+  StringFilter deployment_ref = 19;
+  // Filter by wall_resolution_ns - Resolution of the wall clock in nanoseconds (optional)
+  UInt64Filter wall_resolution_ns = 20;
+  // Filter by monotonic_resolution_ns - Resolution of the monotonic clock in nanoseconds (optional)
+  UInt64Filter monotonic_resolution_ns = 21;
+  // Filter by monotonic_origin - Origin of the monotonic clock within process_id (optional)
+  StringFilter monotonic_origin = 22;
+  // Filter by block_handoff_status - Coverage of beacon_block publication handoff hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage (optional)
+  StringFilter block_handoff_status = 23;
+  // Filter by block_handoff_description - Code locations and semantics of the beacon_block publication handoff hooks (optional)
+  StringFilter block_handoff_description = 24;
+  // Filter by block_network_result_status - Coverage of beacon_block networking library publication result hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage (optional)
+  StringFilter block_network_result_status = 25;
+  // Filter by block_network_result_description - Code locations and semantics of the beacon_block networking library publication result hooks (optional)
+  StringFilter block_network_result_description = 26;
+  // Filter by block_receipt_status - Coverage of beacon_block first complete receipt hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage (optional)
+  StringFilter block_receipt_status = 27;
+  // Filter by block_receipt_description - Code locations and semantics of the beacon_block first complete receipt hooks (optional)
+  StringFilter block_receipt_description = 28;
+  // Filter by block_decode_status - Coverage of beacon_block decode hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage (optional)
+  StringFilter block_decode_status = 29;
+  // Filter by block_decode_description - Code locations and semantics of the beacon_block decode hooks (optional)
+  StringFilter block_decode_description = 30;
+  // Filter by block_validation_status - Coverage of beacon_block application validation hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage (optional)
+  StringFilter block_validation_status = 31;
+  // Filter by block_validation_description - Code locations and semantics of the beacon_block application validation hooks (optional)
+  StringFilter block_validation_description = 32;
+  // Filter by block_import_status - Coverage of beacon_block import hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage (optional)
+  StringFilter block_import_status = 33;
+  // Filter by block_import_description - Code locations and semantics of the beacon_block import hooks (optional)
+  StringFilter block_import_description = 34;
+  // Filter by block_payload_available_status - Coverage of beacon_block payload availability hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage (optional)
+  StringFilter block_payload_available_status = 35;
+  // Filter by block_payload_available_description - Code locations and semantics of the beacon_block payload availability hooks (optional)
+  StringFilter block_payload_available_description = 36;
+  // Filter by block_execution_validation_status - Coverage of beacon_block execution layer result hooks: available, not_exposed or not_applicable, empty when the context declares no beacon_block coverage (optional)
+  StringFilter block_execution_validation_status = 37;
+  // Filter by block_execution_validation_description - Code locations and semantics of the beacon_block execution layer result hooks (optional)
+  StringFilter block_execution_validation_description = 38;
+  // Filter by block_receipt_after_decompression - Whether beacon_block receipt is captured after decompression: yes, no or unknown (optional)
+  StringFilter block_receipt_after_decompression = 39;
+  // Filter by block_receipt_after_deduplication - Whether beacon_block receipt is captured after deduplication: yes, no or unknown (optional)
+  StringFilter block_receipt_after_deduplication = 40;
+  // Filter by block_receipt_after_validation_queue - Whether beacon_block receipt is captured after validation queue: yes, no or unknown (optional)
+  StringFilter block_receipt_after_validation_queue = 41;
+  // Filter by block_receive_sources - Instrumented beacon_block receive sources: gossip, rpc, api, self or replay (optional)
+  ArrayStringFilter block_receive_sources = 42;
+  // Filter by block_publication_roles - Instrumented beacon_block publication roles: originator, api_submission, republication or unknown (optional)
+  ArrayStringFilter block_publication_roles = 43;
+  // Filter by envelope_handoff_status - Coverage of execution_payload_envelope publication handoff hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage (optional)
+  StringFilter envelope_handoff_status = 44;
+  // Filter by envelope_handoff_description - Code locations and semantics of the execution_payload_envelope publication handoff hooks (optional)
+  StringFilter envelope_handoff_description = 45;
+  // Filter by envelope_network_result_status - Coverage of execution_payload_envelope networking library publication result hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage (optional)
+  StringFilter envelope_network_result_status = 46;
+  // Filter by envelope_network_result_description - Code locations and semantics of the execution_payload_envelope networking library publication result hooks (optional)
+  StringFilter envelope_network_result_description = 47;
+  // Filter by envelope_receipt_status - Coverage of execution_payload_envelope first complete receipt hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage (optional)
+  StringFilter envelope_receipt_status = 48;
+  // Filter by envelope_receipt_description - Code locations and semantics of the execution_payload_envelope first complete receipt hooks (optional)
+  StringFilter envelope_receipt_description = 49;
+  // Filter by envelope_decode_status - Coverage of execution_payload_envelope decode hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage (optional)
+  StringFilter envelope_decode_status = 50;
+  // Filter by envelope_decode_description - Code locations and semantics of the execution_payload_envelope decode hooks (optional)
+  StringFilter envelope_decode_description = 51;
+  // Filter by envelope_validation_status - Coverage of execution_payload_envelope application validation hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage (optional)
+  StringFilter envelope_validation_status = 52;
+  // Filter by envelope_validation_description - Code locations and semantics of the execution_payload_envelope application validation hooks (optional)
+  StringFilter envelope_validation_description = 53;
+  // Filter by envelope_import_status - Coverage of execution_payload_envelope import hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage (optional)
+  StringFilter envelope_import_status = 54;
+  // Filter by envelope_import_description - Code locations and semantics of the execution_payload_envelope import hooks (optional)
+  StringFilter envelope_import_description = 55;
+  // Filter by envelope_payload_available_status - Coverage of execution_payload_envelope payload availability hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage (optional)
+  StringFilter envelope_payload_available_status = 56;
+  // Filter by envelope_payload_available_description - Code locations and semantics of the execution_payload_envelope payload availability hooks (optional)
+  StringFilter envelope_payload_available_description = 57;
+  // Filter by envelope_execution_validation_status - Coverage of execution_payload_envelope execution layer result hooks: available, not_exposed or not_applicable, empty when the context declares no execution_payload_envelope coverage (optional)
+  StringFilter envelope_execution_validation_status = 58;
+  // Filter by envelope_execution_validation_description - Code locations and semantics of the execution_payload_envelope execution layer result hooks (optional)
+  StringFilter envelope_execution_validation_description = 59;
+  // Filter by envelope_receipt_after_decompression - Whether execution_payload_envelope receipt is captured after decompression: yes, no or unknown (optional)
+  StringFilter envelope_receipt_after_decompression = 60;
+  // Filter by envelope_receipt_after_deduplication - Whether execution_payload_envelope receipt is captured after deduplication: yes, no or unknown (optional)
+  StringFilter envelope_receipt_after_deduplication = 61;
+  // Filter by envelope_receipt_after_validation_queue - Whether execution_payload_envelope receipt is captured after validation queue: yes, no or unknown (optional)
+  StringFilter envelope_receipt_after_validation_queue = 62;
+  // Filter by envelope_receive_sources - Instrumented execution_payload_envelope receive sources: gossip, rpc, api, self or replay (optional)
+  ArrayStringFilter envelope_receive_sources = 63;
+  // Filter by envelope_publication_roles - Instrumented execution_payload_envelope publication roles: originator, api_submission, republication or unknown (optional)
+  ArrayStringFilter envelope_publication_roles = 64;
+  // Filter by dedup_slots - Slots for which first receipts are deduplicated (optional)
+  UInt64Filter dedup_slots = 65;
+  // Filter by max_tracked_receipts - Maximum receipts the process tracks (optional)
+  UInt64Filter max_tracked_receipts = 66;
+  // Filter by summary_timeout_slots - Slots after admission or handoff by which a lifecycle summary closes (optional)
+  UInt64Filter summary_timeout_slots = 67;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 68;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 69;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 70;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 71;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 72;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 73;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 74;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 75;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 76;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 77;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 78;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 79;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 80;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 81;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 82;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 83;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 84;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 85;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 86;
+
+  // The maximum number of otel_cl_context to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListOtelClContext` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+}
+
+// Response for listing otel_cl_context records
+message ListOtelClContextResponse {
+  // The list of otel_cl_context.
+  repeated OtelClContext otel_cl_context = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_cl_context record by primary key
+message GetOtelClContextRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_cl_context record
+message GetOtelClContextResponse {
+  OtelClContext item = 1;
+}
+
+// Query otel_cl_context data
+service OtelClContextService {
+  // List records | Each row is an eth.cl.context event: the immutable chain, client, clock and hook coverage of one emitting process for consensus object timing, referenced by context_id from the other otel_cl_object_* tables.
+  rpc List(ListOtelClContextRequest) returns (ListOtelClContextResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelClContextRequest) returns (GetOtelClContextResponse);
+}

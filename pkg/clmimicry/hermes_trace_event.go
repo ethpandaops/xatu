@@ -32,4 +32,8 @@ type TraceEventPayloadMetaData struct {
 	Seq     []byte `json:"Seq"`
 	MsgID   string `json:"MsgID"`
 	MsgSize int    `json:"MsgSize"`
+
+	MsgSizeCompressed   *uint32 `json:"MsgSizeCompressed,omitempty"`
+	MsgSizeUncompressed *uint32 `json:"MsgSizeUncompressed,omitempty"`
+	MsgSizeSource       *string `json:"MsgSizeSource,omitempty"`
 }

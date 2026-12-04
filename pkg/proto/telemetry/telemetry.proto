@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package xatu.telemetry;
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/telemetry";
+
+import "google/protobuf/wrappers.proto";
+
+// Envelope identifies a client telemetry event received over OTLP logs. Every
+// telemetry event family carries it unchanged.
+message Envelope {
+  // NodeId is the operator-assigned logical node identity, from the resource
+  // attribute eth.node.id.
+  string node_id = 1 [ json_name = "node_id" ];
+  // ServiceName is the emitting service, from the resource attribute
+  // service.name.
+  string service_name = 2 [ json_name = "service_name" ];
+  // ProcessId is the UUID the emitting process generated at start, from the
+  // resource attribute service.instance.id.
+  string process_id = 3 [ json_name = "process_id" ];
+  // EventSeq is the event's sequence number within the process, from the log
+  // attribute eth.telemetry.event_seq.
+  google.protobuf.UInt64Value event_seq = 4 [ json_name = "event_seq" ];
+  // ContextId identifies an immutable context within the process, from the
+  // log attribute eth.telemetry.context_id.
+  string context_id = 5 [ json_name = "context_id" ];
+  // Mode is the log attribute eth.telemetry.mode.
+  string mode = 6 [ json_name = "mode" ];
+  // SchemaVersion is the log attribute eth.telemetry.schema_version.
+  string schema_version = 7 [ json_name = "schema_version" ];
+}

@@ -1,0 +1,364 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Each row is a pq.duty_completed event: the terminal outcome of one duty revision. Slots come from the emitting client chain context, not from the sentry wallclock, so the table has no slot_start_date_time or epoch columns.
+message OtelPqDutyCompleted {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_pq_context on (process_id, context_id)
+  string context_id = 17;
+  // production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3
+  string schema_version = 19;
+  // This duty: process that owns the referenced ID
+  string duty_process_id = 20;
+  // This duty: process-local ID
+  string duty_id = 21;
+  // Revision of the duty
+  uint64 revision = 22;
+  // Duty kind: committee or proposal
+  string kind = 23;
+  // Slot of the duty as the emitting client numbers it from its own chain context, not from the sentry wallclock
+  uint64 slot = 24;
+  // End of the duty revision: UTC time, nanosecond precision
+  int64 terminal_date_time = 25;
+  // End of the duty revision: monotonic nanoseconds from a fixed origin within terminal_process_id
+  uint64 terminal_mono_ns = 26;
+  // End of the duty revision: process identity of the clock, which can differ from process_id
+  string terminal_process_id = 27;
+  // Duty result: published, suppressed, no_inputs, empty, unavailable, failed, cancelled, superseded or missed_deadline
+  string outcome = 28;
+  // Reason for the outcome: none, invalid, duplicate, already_covered, missing_state, no_inputs, deadline, reorg, shutdown, backend_error, queue_full, decode_error, early_gate, dependency_timeout, pool_error, duplicate_suppressed, accepted_zero_recipients or other
+  string reason = 29;
+  // Historical wire 0.3 comparison only. NULL in wire 0.4
+  google.protobuf.BoolValue late = 30;
+  // Close of committee collection: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value collection_closed_date_time = 31;
+  // Close of committee collection: monotonic nanoseconds from a fixed origin within collection_closed_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value collection_closed_mono_ns = 32;
+  // Close of committee collection: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string collection_closed_process_id = 33;
+  // Why close of committee collection has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string collection_closed_missing = 34;
+  // Unique signers available for the selected vote data, NULL when omitted
+  google.protobuf.UInt64Value available_signers = 35;
+  // Unique signers selected for the selected vote data, NULL when omitted
+  google.protobuf.UInt64Value selected_signers = 36;
+  // Proposal selection: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value selection_time_date_time = 37;
+  // Proposal selection: monotonic nanoseconds from a fixed origin within selection_time_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value selection_time_mono_ns = 38;
+  // Proposal selection: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string selection_time_process_id = 39;
+  // Why proposal selection has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string selection_time_missing = 40;
+  // Parent root of the proposal selection, NULL when omitted
+  google.protobuf.StringValue parent_root = 41;
+  // Operations whose results the proposal selected: process of each reference, in emitted order
+  repeated string selected_operations_process_id = 42;
+  // Operations whose results the proposal selected: process-local ID of each reference, parallel to selected_operations_process_id
+  repeated string selected_operations_id = 43;
+  // Whether the record carried selected_operations, an empty list that was present means no referenced result
+  bool selected_operations_present = 44;
+  // Full gossip topic of each reused message, in emitted order
+  repeated string reused_messages_topic = 45;
+  // Gossip ID of each reused message, parallel to reused_messages_topic
+  repeated string reused_messages_gossip_id = 46;
+  // Whether the record carried reused_messages, an empty list that was present means no reused message
+  bool reused_messages_present = 47;
+  // Publication of the duty result: process that owns the referenced ID, empty when omitted
+  string publication_process_id = 48;
+  // Publication of the duty result: process-local ID, empty when omitted
+  string publication_id = 49;
+  // Accepted publish invocation: UTC time, nanosecond precision, NULL when the point is missing or omitted
+  google.protobuf.Int64Value published_at_date_time = 50;
+  // Accepted publish invocation: monotonic nanoseconds from a fixed origin within published_at_process_id, NULL when the point is missing or omitted
+  google.protobuf.UInt64Value published_at_mono_ns = 51;
+  // Accepted publish invocation: process identity of the clock, which can differ from process_id, empty when no time was captured
+  string published_at_process_id = 52;
+  // Why accepted publish invocation has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted
+  string published_at_missing = 53;
+  // Attestation records of the proposal, NULL when omitted
+  google.protobuf.UInt64Value attestation_records = 54;
+  // Vote slot of each claim group, in emitted order
+  repeated uint64 claims_by_slot_slot = 55;
+  // Claims of each vote slot, parallel to claims_by_slot_slot
+  repeated uint64 claims_by_slot_claims = 56;
+  // Whether the record carried claims_by_slot
+  bool claims_by_slot_present = 57;
+  // Name of the sentry that received the event
+  string meta_client_name = 58;
+  // Version of the sentry that received the event
+  string meta_client_version = 59;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 60;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 61;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 62;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 63;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 64;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 65;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 66;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 67;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 68;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 69;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 70;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 71;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 72;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 73;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 74;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 75;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 76;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 77;
+  // Actual cutoff causing wire 0.4 missed_deadline abandonment. NULL otherwise
+  google.protobuf.Int64Value deadline_date_time = 78;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Exact signed Unix nanoseconds; terminal_date_time retains its legacy microsecond units.
+  optional int64 terminal_date_time_unix_nano = 200015;
+  // Exact signed Unix nanoseconds; collection_closed_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value collection_closed_date_time_unix_nano = 200021;
+  // Exact signed Unix nanoseconds; selection_time_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value selection_time_date_time_unix_nano = 200027;
+  // Exact signed Unix nanoseconds; published_at_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value published_at_date_time_unix_nano = 200040;
+  // Exact signed Unix nanoseconds; deadline_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value deadline_date_time_unix_nano = 200068;
+}
+
+// Request for listing otel_pq_duty_completed records
+message ListOtelPqDutyCompletedRequest {
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client (ORDER BY column 3 - optional)
+  StringFilter node_id = 3;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 4 - optional)
+  StringFilter service_name = 4;
+
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID (ORDER BY column 5 - optional)
+  StringFilter process_id = 5;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
+  UInt64Filter event_seq = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_pq_context on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.3 (optional)
+  StringFilter schema_version = 10;
+  // Filter by duty_process_id - This duty: process that owns the referenced ID (optional)
+  StringFilter duty_process_id = 11;
+  // Filter by duty_id - This duty: process-local ID (optional)
+  StringFilter duty_id = 12;
+  // Filter by revision - Revision of the duty (optional)
+  UInt64Filter revision = 13;
+  // Filter by kind - Duty kind: committee or proposal (optional)
+  StringFilter kind = 14;
+  // Filter by slot - Slot of the duty as the emitting client numbers it from its own chain context, not from the sentry wallclock (optional)
+  UInt64Filter slot = 15;
+  // Filter by terminal_date_time - End of the duty revision: UTC time, nanosecond precision (optional)
+  Int64Filter terminal_date_time = 16;
+  // Filter by terminal_mono_ns - End of the duty revision: monotonic nanoseconds from a fixed origin within terminal_process_id (optional)
+  UInt64Filter terminal_mono_ns = 17;
+  // Filter by terminal_process_id - End of the duty revision: process identity of the clock, which can differ from process_id (optional)
+  StringFilter terminal_process_id = 18;
+  // Filter by outcome - Duty result: published, suppressed, no_inputs, empty, unavailable, failed, cancelled, superseded or missed_deadline (optional)
+  StringFilter outcome = 19;
+  // Filter by reason - Reason for the outcome: none, invalid, duplicate, already_covered, missing_state, no_inputs, deadline, reorg, shutdown, backend_error, queue_full, decode_error, early_gate, dependency_timeout, pool_error, duplicate_suppressed, accepted_zero_recipients or other (optional)
+  StringFilter reason = 20;
+  // Filter by late - Historical wire 0.3 comparison only. NULL in wire 0.4 (optional)
+  NullableBoolFilter late = 21;
+  // Filter by collection_closed_date_time - Close of committee collection: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter collection_closed_date_time = 22;
+  // Filter by collection_closed_mono_ns - Close of committee collection: monotonic nanoseconds from a fixed origin within collection_closed_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter collection_closed_mono_ns = 23;
+  // Filter by collection_closed_process_id - Close of committee collection: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter collection_closed_process_id = 24;
+  // Filter by collection_closed_missing - Why close of committee collection has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter collection_closed_missing = 25;
+  // Filter by available_signers - Unique signers available for the selected vote data, NULL when omitted (optional)
+  NullableUInt64Filter available_signers = 26;
+  // Filter by selected_signers - Unique signers selected for the selected vote data, NULL when omitted (optional)
+  NullableUInt64Filter selected_signers = 27;
+  // Filter by selection_time_date_time - Proposal selection: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter selection_time_date_time = 28;
+  // Filter by selection_time_mono_ns - Proposal selection: monotonic nanoseconds from a fixed origin within selection_time_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter selection_time_mono_ns = 29;
+  // Filter by selection_time_process_id - Proposal selection: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter selection_time_process_id = 30;
+  // Filter by selection_time_missing - Why proposal selection has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter selection_time_missing = 31;
+  // Filter by parent_root - Parent root of the proposal selection, NULL when omitted (optional)
+  NullableStringFilter parent_root = 32;
+  // Filter by selected_operations_process_id - Operations whose results the proposal selected: process of each reference, in emitted order (optional)
+  ArrayStringFilter selected_operations_process_id = 33;
+  // Filter by selected_operations_id - Operations whose results the proposal selected: process-local ID of each reference, parallel to selected_operations_process_id (optional)
+  ArrayStringFilter selected_operations_id = 34;
+  // Filter by selected_operations_present - Whether the record carried selected_operations, an empty list that was present means no referenced result (optional)
+  BoolFilter selected_operations_present = 35;
+  // Filter by reused_messages_topic - Full gossip topic of each reused message, in emitted order (optional)
+  ArrayStringFilter reused_messages_topic = 36;
+  // Filter by reused_messages_gossip_id - Gossip ID of each reused message, parallel to reused_messages_topic (optional)
+  ArrayStringFilter reused_messages_gossip_id = 37;
+  // Filter by reused_messages_present - Whether the record carried reused_messages, an empty list that was present means no reused message (optional)
+  BoolFilter reused_messages_present = 38;
+  // Filter by publication_process_id - Publication of the duty result: process that owns the referenced ID, empty when omitted (optional)
+  StringFilter publication_process_id = 39;
+  // Filter by publication_id - Publication of the duty result: process-local ID, empty when omitted (optional)
+  StringFilter publication_id = 40;
+  // Filter by published_at_date_time - Accepted publish invocation: UTC time, nanosecond precision, NULL when the point is missing or omitted (optional)
+  NullableInt64Filter published_at_date_time = 41;
+  // Filter by published_at_mono_ns - Accepted publish invocation: monotonic nanoseconds from a fixed origin within published_at_process_id, NULL when the point is missing or omitted (optional)
+  NullableUInt64Filter published_at_mono_ns = 42;
+  // Filter by published_at_process_id - Accepted publish invocation: process identity of the clock, which can differ from process_id, empty when no time was captured (optional)
+  StringFilter published_at_process_id = 43;
+  // Filter by published_at_missing - Why accepted publish invocation has no time: not_reached (execution never reached it), not_exposed (not observable by this client) or not_applicable (no such boundary on this path), empty when the time was captured or the field was omitted (optional)
+  StringFilter published_at_missing = 44;
+  // Filter by attestation_records - Attestation records of the proposal, NULL when omitted (optional)
+  NullableUInt64Filter attestation_records = 45;
+  // Filter by claims_by_slot_slot - Vote slot of each claim group, in emitted order (optional)
+  ArrayUInt64Filter claims_by_slot_slot = 46;
+  // Filter by claims_by_slot_claims - Claims of each vote slot, parallel to claims_by_slot_slot (optional)
+  ArrayUInt64Filter claims_by_slot_claims = 47;
+  // Filter by claims_by_slot_present - Whether the record carried claims_by_slot (optional)
+  BoolFilter claims_by_slot_present = 48;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 49;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 50;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 51;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 52;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 53;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 54;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 55;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 56;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 57;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 58;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 59;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 60;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 61;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 62;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 63;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 64;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 65;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 66;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 67;
+  // Filter by deadline_date_time - Actual cutoff causing wire 0.4 missed_deadline abandonment. NULL otherwise (optional)
+  NullableInt64Filter deadline_date_time = 68;
+
+  // The maximum number of otel_pq_duty_completed to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListOtelPqDutyCompleted` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+
+  // Exact signed Unix nanosecond filter for terminal_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter terminal_date_time_unix_nano = 200015;
+
+  // Exact signed Unix nanosecond filter for collection_closed_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter collection_closed_date_time_unix_nano = 200021;
+
+  // Exact signed Unix nanosecond filter for selection_time_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter selection_time_date_time_unix_nano = 200027;
+
+  // Exact signed Unix nanosecond filter for published_at_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter published_at_date_time_unix_nano = 200040;
+
+  // Exact signed Unix nanosecond filter for deadline_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter deadline_date_time_unix_nano = 200068;
+}
+
+// Response for listing otel_pq_duty_completed records
+message ListOtelPqDutyCompletedResponse {
+  // The list of otel_pq_duty_completed.
+  repeated OtelPqDutyCompleted otel_pq_duty_completed = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_pq_duty_completed record by primary key
+message GetOtelPqDutyCompletedRequest {
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_pq_duty_completed record
+message GetOtelPqDutyCompletedResponse {
+  OtelPqDutyCompleted item = 1;
+}
+
+// Query otel_pq_duty_completed data
+service OtelPqDutyCompletedService {
+  // List records | Each row is a pq.duty_completed event: the terminal outcome of one duty revision. Slots come from the emitting client chain context, not from the sentry wallclock, so the table has no slot_start_date_time or epoch columns.
+  rpc List(ListOtelPqDutyCompletedRequest) returns (ListOtelPqDutyCompletedResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelPqDutyCompletedRequest) returns (GetOtelPqDutyCompletedResponse);
+}

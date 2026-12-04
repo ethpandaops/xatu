@@ -50,6 +50,9 @@ type Libp2PGossipsubBeaconBlockRow struct {
 	MetaClientGeoAutonomousSystemNumber *uint32 `ch:"meta_client_geo_autonomous_system_number" json:"meta_client_geo_autonomous_system_number"`
 	MetaClientGeoAutonomousSystemOrganization *string `ch:"meta_client_geo_autonomous_system_organization" json:"meta_client_geo_autonomous_system_organization"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	MessageSizeCompressed *uint32 `ch:"message_size_compressed" json:"message_size_compressed"`
+	MessageSizeUncompressed *uint32 `ch:"message_size_uncompressed" json:"message_size_uncompressed"`
+	MessageSizeSource *string `ch:"message_size_source" json:"message_size_source"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 }
 
@@ -108,6 +111,15 @@ func (r *Libp2PGossipsubBeaconBlockRow) ToProto() *Libp2PGossipsubBeaconBlock {
 		p.MetaClientGeoAutonomousSystemOrganization = wrapperspb.String(*r.MetaClientGeoAutonomousSystemOrganization)
 	}
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.MessageSizeCompressed != nil {
+		p.MessageSizeCompressed = wrapperspb.UInt32(*r.MessageSizeCompressed)
+	}
+	if r.MessageSizeUncompressed != nil {
+		p.MessageSizeUncompressed = wrapperspb.UInt32(*r.MessageSizeUncompressed)
+	}
+	if r.MessageSizeSource != nil {
+		p.MessageSizeSource = wrapperspb.String(*r.MessageSizeSource)
+	}
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}

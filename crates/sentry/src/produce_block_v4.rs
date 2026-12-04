@@ -103,12 +103,7 @@ pub(crate) async fn produce(beacon: &BeaconNode, slot: u64, randao_reveal: &str)
         .await
         .map_err(|e| anyhow!("failed to request beacon block proposal v4: {}", e.without_url()))?;
     let status = rsp.status();
-    let mut body = rsp
-        .bytes()
-        .await
-        .map_err(|e| anyhow!("failed to read beacon block proposal v4: {e}"))?
-        .to_vec();
-    body.truncate(MAX_BODY);
+    let (body, complete) = read_limited(rsp, MAX_BODY).await?;
     if status != reqwest::StatusCode::OK {
         bail!(
             "beacon block proposal v4 failed with status {}: {}",
@@ -116,12 +111,61 @@ pub(crate) async fn produce(beacon: &BeaconNode, slot: u64, randao_reveal: &str)
             String::from_utf8_lossy(&body).trim()
         );
     }
+    if !complete {
+        bail!("beacon block proposal v4 is larger than {MAX_BODY} bytes");
+    }
     decode(&body)
+}
+
+async fn read_limited(mut rsp: reqwest::Response, limit: usize) -> Result<(Vec<u8>, bool)> {
+    let mut body = Vec::new();
+    if rsp.content_length().is_some_and(|n| n > limit as u64) {
+        return Ok((body, false));
+    }
+    while let Some(chunk) = rsp
+        .chunk()
+        .await
+        .map_err(|e| anyhow!("failed to read beacon block proposal v4: {e}"))?
+    {
+        if body.len() + chunk.len() > limit {
+            return Ok((body, false));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok((body, true))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn oversized_proposals_are_refused_before_reading_them() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let _ = stream.read(&mut [0u8; 4096]).await;
+            let header = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", MAX_BODY + 1);
+            stream.write_all(header.as_bytes()).await.unwrap();
+            std::future::pending::<()>().await;
+        });
+        let config = crate::config::EthereumConfig {
+            beacon_node_address: format!("http://127.0.0.1:{port}"),
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config, false, false).unwrap();
+
+        let err = produce(&beacon, 1, "0x00").await.err().map(|e| e.to_string());
+
+        assert_eq!(
+            err,
+            Some(format!(
+                "beacon block proposal v4 is larger than {MAX_BODY} bytes"
+            ))
+        );
+    }
 
     #[test]
     fn values_above_u64_are_kept_whole() {

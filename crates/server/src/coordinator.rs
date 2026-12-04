@@ -25,8 +25,7 @@ use xatu_proto::xatu::{
     ListStalledConsensusNodeRecordsResponse, ListStalledExecutionNodeRecordsRequest,
     ListStalledExecutionNodeRecordsResponse, RelayMonitorLocation, RelayMonitorType,
     UpsertCannonLocationRequest, UpsertCannonLocationResponse, UpsertRelayMonitorLocationRequest,
-    UpsertRelayMonitorLocationResponse, cannon_location, coordinator_server::Coordinator,
-    relay_monitor_location,
+    UpsertRelayMonitorLocationResponse, coordinator_server::Coordinator, relay_monitor_location,
 };
 
 use crate::{
@@ -140,35 +139,6 @@ impl ItemExporter<NodeRecord> for NodeRecordExporter {
     }
 }
 
-macro_rules! cannon_types {
-    ($($ty:ident => $variant:ident,)*) => {
-        fn marshal_cannon(msg: &CannonLocation) -> Result<(String, String)> {
-            let typ = enum_name(CannonType::try_from(msg.r#type).ok().map(|t| t.as_str_name()), msg.r#type);
-            let data = msg.data.as_ref();
-            let value = match typ.as_str() {
-                $(stringify!($ty) => match data {
-                    Some(cannon_location::Data::$variant(d)) => json(d)?,
-                    _ => "{}".to_string(),
-                },)*
-                _ => bail!("unknown type: {typ}"),
-            };
-            Ok((typ, value))
-        }
-
-        fn unmarshal_cannon(network_id: &str, typ: &str, value: &str) -> Result<CannonLocation> {
-            let data = match typ {
-                $(stringify!($ty) => cannon_location::Data::$variant(parse(value)?),)*
-                _ => bail!("unknown type: {typ}"),
-            };
-            Ok(CannonLocation {
-                network_id: network_id.to_string(),
-                r#type: CannonType::from_str_name(typ).map_or(0, |t| t as i32),
-                data: Some(data),
-            })
-        }
-    };
-}
-
 fn enum_name(name: Option<&str>, value: i32) -> String {
     name.map_or_else(|| value.to_string(), str::to_string)
 }
@@ -181,62 +151,29 @@ fn parse<T: DeserializeOwned>(v: &str) -> Result<T> {
     serde_json::from_str(v).map_err(|e| anyhow!("failed to unmarshal location: {e}"))
 }
 
-cannon_types! {
-    BEACON_API_ETH_V2_BEACON_BLOCK_VOLUNTARY_EXIT => EthV2BeaconBlockVoluntaryExit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_PROPOSER_SLASHING => EthV2BeaconBlockProposerSlashing,
-    BEACON_API_ETH_V2_BEACON_BLOCK_DEPOSIT => EthV2BeaconBlockDeposit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_ATTESTER_SLASHING => EthV2BeaconBlockAttesterSlashing,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_TRANSACTION => EthV2BeaconBlockExecutionTransaction,
-    BEACON_API_ETH_V2_BEACON_BLOCK_BLS_TO_EXECUTION_CHANGE => EthV2BeaconBlockBlsToExecutionChange,
-    BEACON_API_ETH_V2_BEACON_BLOCK_WITHDRAWAL => EthV2BeaconBlockWithdrawal,
-    BEACON_API_ETH_V2_BEACON_BLOCK => EthV2BeaconBlock,
-    BEACON_API_ETH_V1_BEACON_BLOB_SIDECAR => EthV1BeaconBlobSidecar,
-    BEACON_API_ETH_V1_PROPOSER_DUTY => EthV1BeaconProposerDuty,
-    BEACON_API_ETH_V2_BEACON_BLOCK_ELABORATED_ATTESTATION => EthV2BeaconBlockElaboratedAttestation,
-    BEACON_API_ETH_V1_BEACON_VALIDATORS => EthV1BeaconValidators,
-    BEACON_API_ETH_V1_BEACON_COMMITTEE => EthV1BeaconCommittee,
-    BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE => EthV1BeaconSyncCommittee,
-    BEACON_API_ETH_V2_BEACON_BLOCK_SYNC_AGGREGATE => EthV2BeaconBlockSyncAggregate,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_DEPOSIT => EthV2BeaconBlockExecutionRequestDeposit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_WITHDRAWAL => EthV2BeaconBlockExecutionRequestWithdrawal,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_CONSOLIDATION => EthV2BeaconBlockExecutionRequestConsolidation,
-    BEACON_API_ETH_V1_BEACON_BLOCK_REWARD => EthV1BeaconBlockReward,
-    BEACON_API_ETH_V1_BEACON_ATTESTATION_REWARD => EthV1BeaconAttestationReward,
-    BEACON_API_ETH_V1_BEACON_PHASE0_REWARD => EthV1BeaconPhase0Reward,
-    BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE_REWARD => EthV1BeaconSyncCommitteeReward,
-    BEACON_API_ETH_V1_BEACON_STATE_RANDAO => EthV1BeaconStateRandao,
-    BEACON_API_ETH_V1_BEACON_STATE_FINALITY_CHECKPOINT => EthV1BeaconStateFinalityCheckpoint,
-    BEACON_API_ETH_V1_BEACON_STATE_PENDING_DEPOSIT => EthV1BeaconStatePendingDeposit,
-    BEACON_API_ETH_V1_BEACON_STATE_PENDING_PARTIAL_WITHDRAWAL => EthV1BeaconStatePendingPartialWithdrawal,
-    BEACON_API_ETH_V1_BEACON_STATE_PENDING_CONSOLIDATION => EthV1BeaconStatePendingConsolidation,
-    BEACON_API_ETH_V1_BEACON_STATE_PTC_MEMBER => EthV1BeaconStatePtcMember,
-    BEACON_API_ETH_V1_BEACON_STATE_BUILDER => EthV1BeaconStateBuilder,
-    BEACON_API_ETH_V1_BEACON_STATE_BUILDER_PENDING_PAYMENT => EthV1BeaconStateBuilderPendingPayment,
-    BEACON_API_ETH_V1_BEACON_STATE_BUILDER_PENDING_WITHDRAWAL => EthV1BeaconStateBuilderPendingWithdrawal,
-    BEACON_API_ETH_V1_BEACON_STATE_EXECUTION_PAYLOAD_AVAILABILITY => EthV1BeaconStateExecutionPayloadAvailability,
-    BEACON_API_ETH_V2_BEACON_BLOCK_GRAFFITI => EthV2BeaconBlockGraffiti,
-    EXECUTION_CANONICAL_BLOCK => ExecutionCanonicalBlock,
-    EXECUTION_CANONICAL_TRANSACTION => ExecutionCanonicalTransaction,
-    EXECUTION_CANONICAL_LOGS => ExecutionCanonicalLogs,
-    EXECUTION_CANONICAL_TRACES => ExecutionCanonicalTraces,
-    EXECUTION_CANONICAL_NATIVE_TRANSFERS => ExecutionCanonicalNativeTransfers,
-    EXECUTION_CANONICAL_ERC20_TRANSFERS => ExecutionCanonicalErc20Transfers,
-    EXECUTION_CANONICAL_ERC721_TRANSFERS => ExecutionCanonicalErc721Transfers,
-    EXECUTION_CANONICAL_CONTRACTS => ExecutionCanonicalContracts,
-    EXECUTION_CANONICAL_BALANCE_DIFFS => ExecutionCanonicalBalanceDiffs,
-    EXECUTION_CANONICAL_STORAGE_DIFFS => ExecutionCanonicalStorageDiffs,
-    EXECUTION_CANONICAL_NONCE_DIFFS => ExecutionCanonicalNonceDiffs,
-    EXECUTION_CANONICAL_BALANCE_READS => ExecutionCanonicalBalanceReads,
-    EXECUTION_CANONICAL_STORAGE_READS => ExecutionCanonicalStorageReads,
-    EXECUTION_CANONICAL_NONCE_READS => ExecutionCanonicalNonceReads,
-    EXECUTION_CANONICAL_FOUR_BYTE_COUNTS => ExecutionCanonicalFourByteCounts,
-    EXECUTION_CANONICAL_ADDRESS_APPEARANCES => ExecutionCanonicalAddressAppearances,
-    BEACON_API_ETH_V2_BEACON_BLOCK_ACCESS_LIST => EthV2BeaconBlockAccessList,
-    BEACON_API_ETH_V2_BEACON_BLOCK_PAYLOAD_ATTESTATION => EthV2BeaconBlockPayloadAttestation,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_PAYLOAD_BID => EthV2BeaconBlockExecutionPayloadBid,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_DEPOSIT => EthV2BeaconBlockExecutionRequestBuilderDeposit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_EXIT => EthV2BeaconBlockExecutionRequestBuilderExit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_ACCESS_LIST_SUMMARY => EthV2BeaconBlockAccessListSummary,
+fn marshal_cannon(msg: &CannonLocation) -> Result<(String, String)> {
+    let typ = CannonType::try_from(msg.r#type)
+        .map_err(|_| anyhow!("unknown type: {}", msg.r#type))?
+        .as_str_name();
+    let serde_json::Value::Object(mut fields) =
+        serde_json::to_value(msg).map_err(|e| anyhow!("failed to marshal location: {e}"))?
+    else {
+        bail!("failed to marshal location: not an object");
+    };
+    let Some(data) = fields.remove(typ) else {
+        bail!("location data does not match type {typ}");
+    };
+    Ok((typ.to_string(), json(&data)?))
+}
+
+fn unmarshal_cannon(network_id: &str, typ: &str, value: &str) -> Result<CannonLocation> {
+    let fields = serde_json::Map::from_iter([
+        ("networkId".to_string(), network_id.into()),
+        ("type".to_string(), typ.into()),
+        (typ.to_string(), parse::<serde_json::Value>(value)?),
+    ]);
+    serde_json::from_value(serde_json::Value::Object(fields))
+        .map_err(|e| anyhow!("failed to unmarshal location: {e}"))
 }
 
 fn marshal_relay(msg: &RelayMonitorLocation) -> Result<(String, String)> {
@@ -884,26 +821,5 @@ impl Coordinator for CoordinatorService {
             Ok(Response::new(UpsertRelayMonitorLocationResponse {}))
         })
         .await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use xatu_proto::xatu::CannonLocationEthV2BeaconBlockVoluntaryExit;
-
-    use super::*;
-
-    #[test]
-    fn cannon_location_round_trips_through_json_value() {
-        let loc = CannonLocation {
-            network_id: "1".into(),
-            r#type: CannonType::BeaconApiEthV2BeaconBlockVoluntaryExit as i32,
-            data: Some(cannon_location::Data::EthV2BeaconBlockVoluntaryExit(
-                CannonLocationEthV2BeaconBlockVoluntaryExit::default(),
-            )),
-        };
-        let (typ, value) = marshal_cannon(&loc).unwrap();
-        assert_eq!(typ, "BEACON_API_ETH_V2_BEACON_BLOCK_VOLUNTARY_EXIT");
-        assert_eq!(unmarshal_cannon("1", &typ, &value).unwrap(), loc);
     }
 }

@@ -9,11 +9,12 @@
 // https://github.com/ethereum/EIPs/blob/1a086d5c67cdcf3a134cc571eb4bb4b9bed6fb02/EIPS/eip-8250.md
 //
 // The proof-frame encoding is bogota-devnet-3's: EIP-8141 with PROOF frames (EIPs pull request 12714 at
-// commit 040e94a4) with EIP-8250 at commit 247fb3ff. It drops the signature list, carries signatures
-// and other proofs in PROOF frames, and is identified by a hash that binds the signature hash to the
-// proofs.
-// https://github.com/lightclient/EIPs/blob/040e94a4/EIPS/eip-8141.md
-// https://github.com/ethereum/EIPs/blob/247fb3ff/EIPS/eip-8250.md
+// commit 75fa26cc, where PROOF is mode 3) with EIP-8250 at the same commit. It drops the signature
+// list, carries signatures and other proofs in PROOF frames, and is identified by a hash that binds
+// the signature hash to the proofs. In the signature-list encoding mode 3 is EIP-7906's ASSERT, so
+// only the proof-frame encoding treats it as PROOF.
+// https://github.com/lightclient/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md
+// https://github.com/lightclient/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8250.md
 package frametx
 
 import (
@@ -43,7 +44,7 @@ const (
 	schemeSecp256k1 = 1
 	schemeP256      = 2
 
-	modeProof       = 4
+	modeProof       = 3
 	proofCommitFlag = 0x8
 	proofClaimSize  = 64 // key (32) || msg (32)
 
@@ -72,6 +73,8 @@ type Transaction struct {
 	Size uint64 `rlp:"-"`
 	// Blobs holds the sidecar blobs when the transaction came in the EIP-7594 network wrapper.
 	Blobs [][]byte `rlp:"-"`
+
+	proofFrames bool
 }
 
 // proofFrameTransaction is the proof-frame encoding:
@@ -185,6 +188,7 @@ func Decode(raw []byte) (*Transaction, error) {
 			Frames:              proofTx.Frames,
 			Fees:                proofTx.Fees,
 			BlobVersionedHashes: proofTx.BlobVersionedHashes,
+			proofFrames:         true,
 		}
 
 		if tx.Hash, err = identifyingHash(payload); err != nil {
@@ -354,7 +358,7 @@ func (tx *Transaction) MaxGas() (uint64, error) {
 
 		frameLimits += limits
 		stateLimits += frame.Limits.State
-		dataCost += standardTokenCost * frameDataTokens(&frame)
+		dataCost += standardTokenCost * frameDataTokens(&frame, tx.proofFrames)
 		floorCount += floorTokens(frame.Data)
 	}
 
@@ -418,8 +422,8 @@ func tokens(data []byte) uint64 {
 
 // frameDataTokens prices a frame's data. A PROOF frame's proof is elided from the signature hash,
 // which commits only to its length, so it is priced as if every byte were non-zero.
-func frameDataTokens(frame *Frame) uint64 {
-	if frame.Mode != modeProof || len(frame.Data) < proofClaimSize {
+func frameDataTokens(frame *Frame, proofFrames bool) uint64 {
+	if !proofFrames || frame.Mode != modeProof || len(frame.Data) < proofClaimSize {
 		return tokens(frame.Data)
 	}
 

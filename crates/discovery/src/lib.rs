@@ -207,11 +207,23 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         );
     }
     tracing::info!("Flushing sinks");
+    let mut errs = Vec::new();
     for sink in &sinks {
-        sink.stop().await?;
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
-    coordinator.stop().await?;
-    Ok(())
+    if let Err(e) = coordinator.stop().await {
+        errs.push(format!("coordinator: {e:#}"));
+    }
+    for e in &errs {
+        tracing::error!(error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow::anyhow!(errs.join("\n")))
+    }
 }
 
 fn serve_metrics(addr: &str) {

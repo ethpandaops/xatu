@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
 use anyhow::{Context, Result, anyhow, bail};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use xatu_common::{observability::TracingConfig, output};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -190,20 +190,8 @@ impl Default for IntervalConfig {
 #[serde(rename_all = "camelCase", default)]
 pub struct AtConfig {
     pub enabled: bool,
-    #[serde(deserialize_with = "durations", serialize_with = "serialize_durations")]
+    #[serde(with = "xatu_common::duration::vec")]
     pub slot_times: Vec<Duration>,
-}
-
-fn durations<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Duration>, D::Error> {
-    let raw: Option<Vec<String>> = Option::deserialize(d)?;
-    raw.unwrap_or_default()
-        .iter()
-        .map(|s| xatu_common::duration::parse(s).map_err(serde::de::Error::custom))
-        .collect()
-}
-
-fn serialize_durations<S: Serializer>(v: &[Duration], s: S) -> Result<S::Ok, S::Error> {
-    s.collect_seq(v.iter().map(|d| format!("{}s", d.as_secs_f64())))
 }
 
 impl AtConfig {

@@ -107,6 +107,23 @@ pub mod option {
     }
 }
 
+/// A list of duration strings; `null` decodes to an empty list.
+pub mod vec {
+    use super::{Deserialize, Deserializer, Duration, Serializer, parse};
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Duration>, D::Error> {
+        let raw: Option<Vec<String>> = Option::deserialize(d)?;
+        raw.unwrap_or_default()
+            .iter()
+            .map(|s| parse(s).map_err(serde::de::Error::custom))
+            .collect()
+    }
+
+    pub fn serialize<S: Serializer>(v: &[Duration], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(v.iter().map(|d| format!("{}s", d.as_secs_f64())))
+    }
+}
+
 /// A duration that keeps its sign, so config validation can reject negative
 /// values with its own message instead of failing to parse them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

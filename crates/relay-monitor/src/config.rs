@@ -1,20 +1,8 @@
 use std::{collections::HashMap, time::Duration};
 
 use anyhow::{Result, bail};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use xatu_common::output;
-
-fn serialize_durations<S: Serializer>(v: &[Duration], s: S) -> Result<S::Ok, S::Error> {
-    s.collect_seq(v.iter().map(|d| format!("{}s", d.as_secs_f64())))
-}
-
-fn durations<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Duration>, D::Error> {
-    let raw: Option<Vec<String>> = Option::deserialize(d)?;
-    raw.unwrap_or_default()
-        .iter()
-        .map(|s| xatu_common::duration::parse(s).map_err(serde::de::Error::custom))
-        .collect()
-}
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -49,7 +37,7 @@ pub(crate) struct EthereumConfig {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct Schedule {
-    #[serde(deserialize_with = "durations", serialize_with = "serialize_durations")]
+    #[serde(with = "xatu_common::duration::vec")]
     pub(crate) at_slot_times: Vec<Duration>,
 }
 

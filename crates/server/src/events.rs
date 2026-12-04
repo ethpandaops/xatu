@@ -287,46 +287,58 @@ fn v2_state_root<'a>(version: &str, msg: Option<&'a event_block_v2::Message>) ->
 
 const BLOCK_TTL: Duration = Duration::from_mins(30);
 
-async fn seen_before(cache: &Cache, hash: &str, version: &str) -> bool {
-    match cache
-        .set_if_absent(&format!("beacon_block:{hash}"), version, BLOCK_TTL)
-        .await
-    {
-        Ok(set) => !set,
+/// What the ingester does with an event after block deduplication.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Keep,
+    /// Keep the event, the first copy of its block, which claimed this cache key. Release the
+    /// claim when the event is not stored, so a resent copy is not dropped as a duplicate.
+    KeepClaimed(String),
+    Drop,
+}
+
+async fn claim_block(cache: &Cache, hash: &str, version: &str) -> Verdict {
+    let key = format!("beacon_block:{hash}");
+    match cache.set_if_absent(&key, version, BLOCK_TTL).await {
+        Ok(true) => Verdict::KeepClaimed(key),
+        Ok(false) => Verdict::Drop,
         Err(e) => {
             tracing::error!(error = %e, "failed to retrieve from cache");
-            true
+            Verdict::Keep
         }
     }
 }
 
-/// Returns true when the event must be dropped (duplicate or malformed blocks).
+/// Drops duplicate and malformed blocks.
 #[allow(deprecated, reason = "deprecated event payloads are still ingested")]
-pub async fn filter(ev: &DecoratedEvent, cache: &Cache) -> bool {
+pub async fn filter(ev: &DecoratedEvent, cache: &Cache) -> Verdict {
     match (ev.data.as_ref(), client_data(ev)) {
         (Some(Data::EthV2BeaconBlock(d)), Some(ClientData::EthV2BeaconBlock(a))) => {
             let version = a.version.as_str();
             match v1_state_root(version, d.message.as_ref()) {
-                Some(hash) if !hash.is_empty() => seen_before(cache, hash, version).await,
-                _ => true,
+                Some(hash) if !hash.is_empty() => claim_block(cache, hash, version).await,
+                _ => Verdict::Drop,
             }
         }
         (Some(Data::EthV2BeaconBlockV2(d)), Some(ClientData::EthV2BeaconBlockV2(a))) => {
             let version = a.version.as_str();
             match v2_state_root(version, d.message.as_ref()) {
-                Some(hash) if !hash.is_empty() => {
-                    !a.finalized_when_requested && seen_before(cache, hash, version).await
-                }
-                _ => true,
+                Some(hash) if !hash.is_empty() && a.finalized_when_requested => Verdict::Keep,
+                Some(hash) if !hash.is_empty() => claim_block(cache, hash, version).await,
+                _ => Verdict::Drop,
             }
         }
         (Some(Data::EthV3ValidatorBlock(d)), Some(ClientData::EthV3ValidatorBlock(a))) => {
-            v2_state_root(&a.version, d.message.as_ref()).is_none_or(str::is_empty)
+            if v2_state_root(&a.version, d.message.as_ref()).is_none_or(str::is_empty) {
+                Verdict::Drop
+            } else {
+                Verdict::Keep
+            }
         }
         (Some(Data::EthV2BeaconBlock(_) | Data::EthV2BeaconBlockV2(_) | Data::EthV3ValidatorBlock(_)), _) => {
-            true
+            Verdict::Drop
         }
-        _ => false,
+        _ => Verdict::Keep,
     }
 }
 

@@ -110,6 +110,38 @@ async fn pipeline(sink: &str, store: &str) -> Result<Pipeline> {
 const BLOCK: &[u8] = br#"{"events":[{"event":{"name":"BEACON_API_ETH_V2_BEACON_BLOCK_V2"},"meta":{"client":{"name":"c","BEACON_API_ETH_V2_BEACON_BLOCK_V2":{"version":"deneb"}}},"BEACON_API_ETH_V2_BEACON_BLOCK_V2":{"DENEB":{"state_root":"0x01"}}}]}"#;
 
 #[tokio::test]
+async fn a_block_whose_write_failed_is_accepted_when_resent() {
+    let pipeline = pipeline("resent-block", "type: memory").await.unwrap();
+    let sink = sink_state("resent-block");
+    sink.failures.store(1, Ordering::SeqCst);
+    let origin = Origin::default();
+    let send = || pipeline.process_and_send(parse_json_body(BLOCK).unwrap(), None, &origin);
+
+    assert!(send().await.is_err());
+    assert_eq!(send().await.unwrap(), 1);
+    assert_eq!(send().await.unwrap(), 0);
+    assert_eq!(sink.received.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn blocks_are_kept_when_the_block_cache_is_unreachable() {
+    let pipeline = pipeline(
+        "unreachable-cache",
+        "type: redis-server\nconfig:\n  address: redis://127.0.0.1:1/0",
+    )
+    .await
+    .unwrap();
+
+    let ingested = pipeline
+        .process_and_send(parse_json_body(BLOCK).unwrap(), None, &Origin::default())
+        .await
+        .unwrap();
+
+    assert_eq!(ingested, 1);
+    assert_eq!(sink_state("unreachable-cache").received.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
 #[ignore = "needs Redis at XATU_REDIS_TEST_URL (default redis://127.0.0.1:6379/0)"]
 async fn concurrent_copies_of_a_block_are_stored_once_through_redis() {
     let url = std::env::var("XATU_REDIS_TEST_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379/0".into());

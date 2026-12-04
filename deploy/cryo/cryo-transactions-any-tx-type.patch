@@ -1,5 +1,5 @@
 diff --git a/crates/freeze/src/datasets/transactions.rs b/crates/freeze/src/datasets/transactions.rs
-index a2c7ac0..4f4f418 100644
+index a2c7ac0..baaf2bf 100644
 --- a/crates/freeze/src/datasets/transactions.rs
 +++ b/crates/freeze/src/datasets/transactions.rs
 @@ -1,9 +1,10 @@
@@ -257,7 +257,7 @@ index a2c7ac0..4f4f418 100644
      store!(schema, columns, gas_used, receipt.as_ref().map(|r| r.gas_used as u64));
      // store!(schema, columns, gas_price, Some(receipt.unwrap().effective_gas_price as u64));
      store!(schema, columns, gas_price, gas_price);
-@@ -269,13 +354,207 @@ pub(crate) fn process_transaction(
+@@ -269,13 +354,208 @@ pub(crate) fn process_transaction(
      store!(schema, columns, timestamp, timestamp);
      store!(schema, columns, block_hash, tx.block_hash.unwrap_or_default().to_vec());
  
@@ -271,8 +271,9 @@ index a2c7ac0..4f4f418 100644
      Ok(())
  }
  
-+/// An EIP-8141 frame transaction has no single recipient, value, input or ECDSA signature, and its
-+/// fee field is a total budget, so those columns stay empty and the gas price is the receipt's.
++/// An EIP-8141 frame transaction has no single recipient, value, input or ECDSA signature, so those
++/// columns stay empty. Its `maxFee` is a total budget, so its per-gas cap is `maxFee / gas_limit`,
++/// and its gas price is the receipt's.
 +fn process_unknown_transaction(
 +    tx: AnyRpcTransaction,
 +    receipt: Option<AnyTransactionReceipt>,
@@ -308,6 +309,11 @@ index a2c7ac0..4f4f418 100644
 +    } else {
 +        quantity("gas")
 +    };
++    let max_fee_per_gas = quantity("maxFeePerGas").or_else(|| {
++        let budget = fields.get_deserialized::<U256>("maxFee")?.ok()?;
++        let gas = gas_limit.filter(|gas| *gas > 0)?;
++        u64::try_from(budget / U256::from(gas)).ok()
++    });
 +
 +    columns.n_rows += 1;
 +    store!(schema, columns, block_number, tx.block_number.map(|x| x as u32));
@@ -332,12 +338,7 @@ index a2c7ac0..4f4f418 100644
 +    store!(schema, columns, gas_used, receipt.as_ref().map(|r| r.gas_used as u64));
 +    store!(schema, columns, gas_price, receipt.as_ref().map(|r| r.effective_gas_price as u64));
 +    store!(schema, columns, transaction_type, envelope.ty() as u32);
-+    store!(
-+        schema,
-+        columns,
-+        max_fee_per_gas,
-+        quantity("maxFeePerGas").or_else(|| quantity("maxFee"))
-+    );
++    store!(schema, columns, max_fee_per_gas, max_fee_per_gas);
 +    store!(schema, columns, max_priority_fee_per_gas, quantity("maxPriorityFeePerGas"));
 +    store!(schema, columns, timestamp, timestamp);
 +    store!(schema, columns, block_hash, tx.block_hash.unwrap_or_default().to_vec());
@@ -468,7 +469,7 @@ index a2c7ac0..4f4f418 100644
  fn get_max_fee_per_gas(tx: &Transaction) -> Option<u64> {
      match &tx.inner {
          alloy::consensus::TxEnvelope::Legacy(_) => None,
-@@ -284,7 +563,7 @@ fn get_max_fee_per_gas(tx: &Transaction) -> Option<u64> {
+@@ -284,7 +564,7 @@ fn get_max_fee_per_gas(tx: &Transaction) -> Option<u64> {
      }
  }
  

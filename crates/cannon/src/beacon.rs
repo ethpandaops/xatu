@@ -955,37 +955,7 @@ impl BeaconNode {
     }
 
     pub(crate) async fn blobs(&self, block_id: &str) -> std::result::Result<Vec<Vec<u8>>, eth2::Error> {
-        let mut url = self.client.server().expose_full().clone();
-        url.path_segments_mut()
-            .map_err(|()| eth2::Error::InvalidUrl(self.client.server().clone()))?
-            .pop_if_empty()
-            .extend(["eth", "v1", "beacon", "blobs", block_id]);
-        let response = self.client.get_response(url, |b| b.accept(Accept::Ssz)).await?;
-        let ssz = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"));
-        let bytes = response.bytes().await?;
-        if ssz {
-            let size = E::bytes_per_blob();
-            if bytes.len() % size != 0 {
-                return Err(eth2::Error::InvalidSsz(ssz::DecodeError::InvalidByteLength {
-                    len: bytes.len(),
-                    expected: bytes.len() / size * size + size,
-                }));
-            }
-            return Ok(bytes.chunks(size).map(<[u8]>::to_vec).collect());
-        }
-        let blobs: GenericResponse<Vec<String>> =
-            serde_json::from_slice(&bytes).map_err(eth2::Error::InvalidJson)?;
-        blobs
-            .data
-            .iter()
-            .map(|b| {
-                alloy_primitives::hex::decode(b)
-                    .map_err(|e| eth2::Error::InvalidSsz(ssz::DecodeError::BytesInvalid(e.to_string())))
-            })
-            .collect()
+        fetch_blobs(&self.client, block_id).await
     }
 
     async fn fetch_state(&self, state_id: &str, fork: &str) -> Result<BeaconState<E>> {
@@ -1167,6 +1137,48 @@ pub(crate) fn err(e: eth2::Error) -> anyhow::Error {
     anyhow!("{e}")
 }
 
+async fn fetch_blobs(
+    client: &BeaconNodeHttpClient,
+    block_id: &str,
+) -> std::result::Result<Vec<Vec<u8>>, eth2::Error> {
+    let mut url = client.server().expose_full().clone();
+    url.path_segments_mut()
+        .map_err(|()| eth2::Error::InvalidUrl(client.server().clone()))?
+        .pop_if_empty()
+        .extend(["eth", "v1", "beacon", "blobs", block_id]);
+    let response = match client.get_response(url.clone(), |b| b.accept(Accept::Ssz)).await {
+        Err(e) if is_status(&e, &[400, 406, 415, 500]) => {
+            client.get_response(url, |b| b.accept(Accept::Json)).await?
+        }
+        other => other?,
+    };
+    let ssz = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"));
+    let bytes = response.bytes().await?;
+    if ssz {
+        let size = E::bytes_per_blob();
+        if bytes.len() % size != 0 {
+            return Err(eth2::Error::InvalidSsz(ssz::DecodeError::InvalidByteLength {
+                len: bytes.len(),
+                expected: bytes.len() / size * size + size,
+            }));
+        }
+        return Ok(bytes.chunks(size).map(<[u8]>::to_vec).collect());
+    }
+    let blobs: GenericResponse<Vec<String>> =
+        serde_json::from_slice(&bytes).map_err(eth2::Error::InvalidJson)?;
+    blobs
+        .data
+        .iter()
+        .map(|b| {
+            alloy_primitives::hex::decode(b)
+                .map_err(|e| eth2::Error::InvalidSsz(ssz::DecodeError::BytesInvalid(e.to_string())))
+        })
+        .collect()
+}
+
 pub(crate) fn is_status(e: &eth2::Error, codes: &[u16]) -> bool {
     e.status().is_some_and(|s| codes.contains(&s.as_u16()))
 }
@@ -1219,6 +1231,43 @@ mod tests {
             head_slot: Slot::new(head_slot),
             sync_distance: Slot::new(current_slot - head_slot),
         }
+    }
+
+    #[tokio::test]
+    async fn blobs_are_read_as_json_when_the_node_refuses_ssz() {
+        use axum::{
+            Router,
+            http::{HeaderMap, StatusCode, header::ACCEPT},
+            routing::get,
+        };
+        let size = E::bytes_per_blob();
+        let blob = |byte: u8| format!("0x{}", alloy_primitives::hex::encode(vec![byte; size]));
+        let body = serde_json::json!({ "data": [blob(1), blob(2)] }).to_string();
+        let app = Router::new().route(
+            "/eth/v1/beacon/blobs/{block}",
+            get(move |headers: HeaderMap| async move {
+                if headers
+                    .get(ACCEPT)
+                    .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"))
+                {
+                    (
+                        StatusCode::BAD_REQUEST,
+                        r#"{"code":400,"message":"Too many elements for this collection type"}"#.to_string(),
+                    )
+                } else {
+                    (StatusCode::OK, body)
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client = BeaconNodeHttpClient::new(
+            SensitiveUrl::parse(&format!("http://{addr}")).unwrap(),
+            Timeouts::set_all(Duration::from_secs(5)),
+        );
+        let blobs = fetch_blobs(&client, "11718177").await.unwrap();
+        assert_eq!(blobs, vec![vec![1; size], vec![2; size]]);
     }
 
     #[test]

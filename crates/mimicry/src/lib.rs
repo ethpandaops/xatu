@@ -16,6 +16,8 @@ use std::{
 
 use anyhow::{Context as _, Result, anyhow};
 use axum::{Router, http::StatusCode};
+use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
 use xatu_common::{
     output,
     processor::ShippingMethod,
@@ -51,26 +53,29 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
-    start(config).await?;
+    start(config, CancellationToken::new(), oneshot::channel().0).await?;
     tracing::info!("Xatu mimicry exited - cya!");
     Ok(())
 }
 
 /// Builds the mimicry of a `xatu run` service from its `config` block, with
-/// the service `name` as the default name. The returned future runs it until a
-/// shutdown signal; `xatu run` serves its metrics.
+/// the service `name` as the default name. The returned future sends `ready`
+/// once it is up, and runs it until a shutdown signal or until `shutdown` is
+/// cancelled; `xatu run` serves its metrics.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config))
+    Ok(start(config, shutdown, ready))
 }
 
-async fn start(config: Config) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-el-mimicry", &version::short())?;
     let bootstrap = match config.ethereum.bootstrap_rpc_url.as_str() {
         "" => None,
@@ -129,8 +134,11 @@ async fn start(config: Config) -> Result<()> {
     }
     coordinator.start(ctx.clone(), config.name.clone());
 
-    let signal = wait_for_signal().await;
-    tracing::info!("Caught signal: {signal}");
+    let _ = ready.send(());
+    tokio::select! {
+        signal = wait_for_signal() => tracing::info!("Caught signal: {signal}"),
+        () = shutdown.cancelled() => {}
+    }
     ctx.flush_fetch_queues(FETCH_FLUSH_TIMEOUT).await;
     tracing::info!("Flushing sinks");
     for sink in ctx.sinks() {

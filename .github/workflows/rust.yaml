@@ -106,6 +106,11 @@ jobs:
           shared-key: routes
       - run: docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
       - run: cargo run --locked -p xatu --no-default-features -- migrate clickhouse --dsn clickhouse://default@localhost:9000/default
+      - name: write fixture rows through the writer and read them back
+        run: cargo test --locked -p xatu-clickhouse --test row_readback -- --ignored
+        env:
+          XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
+          XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
       - run: cargo run --locked -p xatu-clickhouse-rowgen
       - run: |
           git diff --exit-code -- crates/clickhouse/src/route/generated

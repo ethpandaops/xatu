@@ -226,7 +226,10 @@ pub struct Cache {
 fn cluster_nodes(address: &str) -> Result<Vec<String>> {
     let (base, query) = address.split_once('?').unwrap_or((address, ""));
     let Some((scheme, rest)) = base.split_once("://") else {
-        bail!("invalid redis cluster address: {address}");
+        bail!(
+            "invalid redis cluster address: {}",
+            xatu_common::redact::origin(address)
+        );
     };
     let (auth, hostpath) = match rest.rsplit_once('@') {
         Some((a, h)) => (format!("{a}@"), h),
@@ -358,6 +361,23 @@ mod tests {
             nodes,
             vec!["redis://u:p@h1:1", "redis://u:p@h2:2", "redis://u:p@h3:3"]
         );
+    }
+
+    #[test]
+    fn invalid_cluster_addresses_leave_out_the_credentials() {
+        let config = Config {
+            store_type: "redis-cluster".into(),
+            config: Some(
+                serde_yaml::from_str(
+                    "address: 'USERSECRET:PASSSECRET@h:6379/0?addr=h2:6379&password=QUERYSECRET'",
+                )
+                .unwrap(),
+            ),
+        };
+        let Err(err) = Cache::new(&config) else {
+            unreachable!("cluster address without a scheme");
+        };
+        assert_eq!(format!("{err:#}"), "invalid redis cluster address: h:6379");
     }
 
     #[tokio::test]

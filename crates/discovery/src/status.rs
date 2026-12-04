@@ -78,14 +78,7 @@ impl Status {
     }
 
     pub(crate) fn add_execution_node_records(&self, records: Vec<String>) {
-        let active = self
-            .active_execution
-            .fetch_add(records.len() as i64, Ordering::Relaxed)
-            + records.len() as i64;
-        METRICS
-            .active_dialing
-            .with_label_values(&["execution"])
-            .set(active as f64);
+        add_active(&self.active_execution, "execution", records.len() as i64);
         for record in records {
             let cfg = self.execution.clone();
             let key = self.key;
@@ -99,24 +92,13 @@ impl Status {
                         () = dial_execution(&record, &cfg, &key, &handler, &cancel) => {}
                     }
                 }
-                let now = active.fetch_sub(1, Ordering::Relaxed) - 1;
-                METRICS
-                    .active_dialing
-                    .with_label_values(&["execution"])
-                    .set(now as f64);
+                add_active(&active, "execution", -1);
             });
         }
     }
 
     pub(crate) fn add_consensus_node_records(&self, records: Vec<String>) {
-        let active = self
-            .active_consensus
-            .fetch_add(records.len() as i64, Ordering::Relaxed)
-            + records.len() as i64;
-        METRICS
-            .active_dialing
-            .with_label_values(&["consensus"])
-            .set(active as f64);
+        add_active(&self.active_consensus, "consensus", records.len() as i64);
         for record in records {
             let crawler = self.crawler.get().cloned();
             let handler = self.on_consensus.clone();
@@ -153,14 +135,15 @@ impl Status {
                 } else if !cancel.is_cancelled() {
                     tracing::error!(module = crate::MODULE_P2P, "consensus crawler not initialized");
                 }
-                let now = active.fetch_sub(1, Ordering::Relaxed) - 1;
-                METRICS
-                    .active_dialing
-                    .with_label_values(&["consensus"])
-                    .set(now as f64);
+                add_active(&active, "consensus", -1);
             });
         }
     }
+}
+
+fn add_active(active: &AtomicI64, layer: &str, delta: i64) {
+    let now = active.fetch_add(delta, Ordering::Relaxed) + delta;
+    METRICS.active_dialing.with_label_values(&[layer]).set(now as f64);
 }
 
 async fn dial_execution(

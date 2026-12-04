@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
-use alloy_consensus::{Transaction as _, TxEnvelope, transaction::SignerRecoverable};
-use alloy_eips::{
-    Typed2718,
-    eip2718::{Decodable2718, Eip2718Error},
-};
+use alloy_consensus::{Transaction as _, TxEnvelope, TxType, transaction::SignerRecoverable};
+use alloy_eips::{Typed2718, eip2718::Decodable2718};
 use anyhow::{Context, Result, anyhow, bail};
 use ssz::Encode;
 use xatu_proto::xatu::{
@@ -132,15 +129,14 @@ impl Deriver {
             )
         };
         for (index, raw) in transactions.into_iter().enumerate() {
-            let tx = match TxEnvelope::decode_2718(&mut &raw[..]) {
-                Ok(tx) => tx,
-                Err(Eip2718Error::UnexpectedType(ty)) => {
+            let tx = match decode_transaction(raw)? {
+                Decoded::Transaction(tx) => tx,
+                Decoded::UnsupportedType(ty) => {
                     if let Some((t, size)) = frame_transaction(raw, ty, index, base_fee, chain_id) {
                         events.push(event(t, index, size, String::new(), "0".into(), "0".into()));
                     }
                     continue;
                 }
-                Err(e) => bail!("failed to unmarshal transaction: {e}"),
             };
             let from = tx
                 .recover_signer()
@@ -230,6 +226,22 @@ impl Deriver {
     }
 }
 
+enum Decoded {
+    Transaction(Box<TxEnvelope>),
+    UnsupportedType(u8),
+}
+
+fn decode_transaction(raw: &[u8]) -> Result<Decoded> {
+    if let [ty @ 0..=0x7f, _, ..] = raw
+        && !matches!(TxType::try_from(*ty), Ok(t) if t != TxType::Legacy)
+    {
+        return Ok(Decoded::UnsupportedType(*ty));
+    }
+    TxEnvelope::decode_2718(&mut &raw[..])
+        .map(|tx| Decoded::Transaction(Box::new(tx)))
+        .map_err(|e| anyhow!("failed to unmarshal transaction: {e}"))
+}
+
 fn frame_transaction(
     raw: &[u8],
     ty: u8,
@@ -269,7 +281,7 @@ mod tests {
     use alloy_primitives::{U256, hex};
     use serde::Deserialize;
 
-    use super::frame_transaction;
+    use super::{Decoded, decode_transaction, frame_transaction};
 
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -294,6 +306,9 @@ mod tests {
     fn quantity(hex: &str) -> u64 {
         u64::from_str_radix(hex.trim_start_matches("0x"), 16).unwrap_or(u64::MAX)
     }
+
+    const DYNAMIC_FEE_TX: &str = "02f8698501a5cdc3058293490e0e825208944d713ded9ad1cf80e4a439f168fd79e8504536e28080c001a06501dfe3910a599a5d92368f8d64f9ce72d675a31ff436b8f3e8cebe881bb7e6a0419df4095d204b3f719ba942313621a1c3fe7e372208b600dba89d1ea1468ae5";
+    const FRAME_TX: &str = "06f8e18501a5cdc305c08301717f9487f4e342fa4a02ba22d2cceaf889e74897d464cef866ca010380c4821388808080de02049420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080dc02049420a518a530f6c882288b7eb134d5a67a02e7908cc201808080de02809420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080f848f846018080b84101257063ab5e3dc0bbbb13cd3a82121e324232051af202968a1686a0e5f4b028eb32623a330d787d0a9160a7a26a98c2b968960036daa5040278014fd03edd0ef3cd8705e28155b2e8008477359400c0";
 
     #[test]
     fn frame_transactions_carry_the_execution_client_fields() {
@@ -329,6 +344,30 @@ mod tests {
             );
             assert_eq!(size, raw.len().to_string());
         }
+    }
+
+    #[test]
+    fn transactions_of_types_alloy_lacks_are_set_aside_by_type_byte() {
+        let frame = hex::decode(FRAME_TX).unwrap_or_default();
+        assert!(matches!(
+            decode_transaction(&frame),
+            Ok(Decoded::UnsupportedType(6))
+        ));
+        assert!(matches!(
+            decode_transaction(&[0x7f, 0xc0]),
+            Ok(Decoded::UnsupportedType(0x7f))
+        ));
+        assert!(matches!(
+            decode_transaction(&[0x00, 0xc0]),
+            Ok(Decoded::UnsupportedType(0))
+        ));
+        let dynamic_fee = hex::decode(DYNAMIC_FEE_TX).unwrap_or_default();
+        assert!(matches!(
+            decode_transaction(&dynamic_fee),
+            Ok(Decoded::Transaction(_))
+        ));
+        assert!(decode_transaction(&[0x06]).is_err());
+        assert!(decode_transaction(&dynamic_fee[..dynamic_fee.len() - 1]).is_err());
     }
 
     #[test]

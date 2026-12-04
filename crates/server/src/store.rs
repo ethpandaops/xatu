@@ -392,22 +392,19 @@ mod tests {
             tokio::spawn(async move {
                 let (read, mut write) = stream.into_split();
                 let mut lines = BufReader::new(read).lines();
-                let mut args = Vec::new();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    if line.starts_with('*') || line.starts_with('$') {
-                        continue;
-                    }
-                    args.push(line.to_ascii_uppercase());
-                    let command = args.first().cloned().unwrap_or_default();
-                    let arity = match command.as_str() {
-                        "GET" => 2,
-                        "PSETEX" => 4,
-                        _ => 1,
+                while let Ok(Some(header)) = lines.next_line().await {
+                    let Some(argc) = header.strip_prefix('*').and_then(|n| n.parse::<usize>().ok()) else {
+                        return;
                     };
-                    if args.len() < arity {
-                        continue;
+                    let mut args = Vec::with_capacity(argc);
+                    for _ in 0..argc {
+                        let (Ok(Some(_)), Ok(Some(arg))) = (lines.next_line().await, lines.next_line().await)
+                        else {
+                            return;
+                        };
+                        args.push(arg.to_ascii_uppercase());
                     }
-                    args.clear();
+                    let command = args.first().cloned().unwrap_or_default();
                     let replica = connection < replicas;
                     let reply: &[u8] = match command.as_str() {
                         "ROLE" if replica => b"*1\r\n$5\r\nslave\r\n",

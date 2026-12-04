@@ -331,6 +331,33 @@ impl FrameTransaction {
         let priority = self.fees.max_priority_fee_per_gas.saturating_mul(gas).min(budget);
         Ok(priority / gas + base_fee)
     }
+
+    /// The gas Nethermind reports for the transaction (daisugi-devnet-0): the sum of every frame's
+    /// execution and state limits, saturating at `u64::MAX`.
+    #[must_use]
+    pub fn nethermind_gas(&self) -> u64 {
+        self.frames.iter().fold(0u64, |total, frame| {
+            total
+                .saturating_add(frame.limits.execution)
+                .saturating_add(frame.limits.state)
+        })
+    }
+
+    /// The gas price Nethermind reports for the transaction at `base_fee` (daisugi-devnet-0):
+    /// `min(max_fee / nethermind_gas, base_fee + max_priority_fee_per_gas)`, with `max_fee` itself when
+    /// the gas is zero.
+    #[must_use]
+    pub fn nethermind_gas_price(&self, base_fee: U256) -> U256 {
+        let gas = self.nethermind_gas();
+        let max_fee_per_gas = if gas == 0 {
+            self.fees.max_fee
+        } else {
+            self.fees.max_fee / U256::from(gas)
+        };
+        base_fee
+            .saturating_add(self.fees.max_priority_fee_per_gas)
+            .min(max_fee_per_gas)
+    }
 }
 
 fn rlp(context: &'static str) -> impl Fn(alloy_rlp::Error) -> Error + Copy {

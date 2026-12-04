@@ -250,24 +250,10 @@ fn frame_transaction(
             return None;
         }
     };
-    let gas = frame
-        .max_gas()
-        .and_then(|gas| Ok((gas, frame.gas_price(base_fee)?)));
-    let (gas, gas_price) = match gas {
-        Ok(gas) => gas,
-        Err(e) => {
-            tracing::warn!(
-                error = %e,
-                transaction = %hex0x(frame.hash.as_slice()),
-                "Skipping frame transaction whose gas cannot be derived"
-            );
-            return None;
-        }
-    };
     let t = v1::Transaction {
         nonce: u64v(frame.nonce_seq),
-        gas: u64v(gas),
-        gas_price: gas_price.to_string(),
+        gas: u64v(frame.nethermind_gas()),
+        gas_price: frame.nethermind_gas_price(base_fee).to_string(),
         gas_tip_cap: frame.fees.max_priority_fee_per_gas.to_string(),
         from: frame.sender.to_checksum(None),
         hash: hex0x(frame.hash.as_slice()),
@@ -281,40 +267,72 @@ fn frame_transaction(
 #[cfg(test)]
 mod tests {
     use alloy_primitives::{U256, hex};
+    use serde::Deserialize;
 
     use super::frame_transaction;
 
-    const FRAME_TX: &str = "06f8e18501a5cdc305c08301717f9487f4e342fa4a02ba22d2cceaf889e74897d464cef866ca010380c4821388808080de02049420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080dc02049420a518a530f6c882288b7eb134d5a67a02e7908cc201808080de02809420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080f848f846018080b84101257063ab5e3dc0bbbb13cd3a82121e324232051af202968a1686a0e5f4b028eb32623a330d787d0a9160a7a26a98c2b968960036daa5040278014fd03edd0ef3cd8705e28155b2e8008477359400c0";
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Block {
+        base_fee_per_gas: String,
+        transactions: Vec<String>,
+        frame_transactions: Vec<Frame>,
+    }
 
-    #[test]
-    fn frame_transactions_carry_the_execution_client_fields() {
-        let raw = hex::decode(FRAME_TX).unwrap_or_default();
-        let Some((tx, size)) = frame_transaction(&raw, 6, 31, U256::from(7), 0x1_a5cd_c305) else {
-            unreachable!("frame transaction")
-        };
-        assert_eq!(
-            tx.hash,
-            "0xf855ff365dc91ce3c2c928c49a6854cb31d177ea3b7f12145aa3b8468a204bcc"
-        );
-        assert_eq!(tx.from, "0x87F4e342FA4a02bA22D2CCeaF889E74897d464cE");
-        assert_eq!(tx.nonce.map(|n| n.value), Some(0x1717f));
-        assert_eq!(tx.gas.map(|g| g.value), Some(0x14385));
-        assert_eq!(tx.gas_price, "2000000007");
-        assert_eq!(tx.gas_tip_cap, "2000000000");
-        assert_eq!(tx.chain_id, "7076692741");
-        assert_eq!(tx.r#type.map(|t| t.value), Some(6));
-        assert_eq!(
-            (tx.gas_fee_cap.as_str(), tx.to.as_str(), tx.value.as_str()),
-            ("", "", "")
-        );
-        assert_eq!(tx.input, "");
-        assert_eq!(size, raw.len().to_string());
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Frame {
+        transaction_index: String,
+        hash: String,
+        from: String,
+        nonce: String,
+        gas: String,
+        gas_price: String,
+        max_priority_fee_per_gas: String,
+    }
+
+    fn quantity(hex: &str) -> u64 {
+        u64::from_str_radix(hex.trim_start_matches("0x"), 16).unwrap_or(u64::MAX)
     }
 
     #[test]
-    fn undecodable_and_unpriceable_frame_transactions_are_skipped() {
+    fn frame_transactions_carry_the_execution_client_fields() {
+        let block: Block = serde_json::from_str(include_str!("../../testdata/daisugi-devnet-0-7104.json"))
+            .unwrap_or_else(|e| unreachable!("fixture: {e}"));
+        let base_fee = U256::from(quantity(&block.base_fee_per_gas));
+        assert_eq!(block.frame_transactions.len(), 7);
+        for want in &block.frame_transactions {
+            let index = usize::try_from(quantity(&want.transaction_index)).unwrap_or(usize::MAX);
+            let raw = hex::decode(&block.transactions[index]).unwrap_or_default();
+            let Some((tx, size)) = frame_transaction(&raw, 6, index, base_fee, 0x29d1_03d8) else {
+                unreachable!("frame transaction {index}")
+            };
+            assert_eq!(tx.hash, want.hash);
+            assert_eq!(tx.from.to_lowercase(), want.from);
+            assert_eq!(tx.nonce.map(|n| n.value), Some(quantity(&want.nonce)));
+            assert_eq!(tx.gas.map(|g| g.value), Some(quantity(&want.gas)));
+            assert_eq!(tx.gas_price, quantity(&want.gas_price).to_string());
+            assert_eq!(
+                tx.gas_tip_cap,
+                quantity(&want.max_priority_fee_per_gas).to_string()
+            );
+            assert_eq!(tx.chain_id, "701563864");
+            assert_eq!(tx.r#type.map(|t| t.value), Some(6));
+            assert_eq!(
+                (
+                    tx.gas_fee_cap.as_str(),
+                    tx.to.as_str(),
+                    tx.value.as_str(),
+                    tx.input.as_str()
+                ),
+                ("", "", "", "")
+            );
+            assert_eq!(size, raw.len().to_string());
+        }
+    }
+
+    #[test]
+    fn undecodable_transactions_are_skipped() {
         assert!(frame_transaction(&[0x7f, 0xc0], 0x7f, 0, U256::from(7), 1).is_none());
-        let raw = hex::decode(FRAME_TX).unwrap_or_default();
-        assert!(frame_transaction(&raw, 6, 0, U256::from(u64::MAX), 1).is_none());
     }
 }

@@ -547,8 +547,8 @@ mod tests {
         assert_eq!(versions, vec![70, 69, 68]);
     }
 
-    const DYNAMIC_FEE_TX: &str = "02f8698501a5cdc3058293490e0e825208944d713ded9ad1cf80e4a439f168fd79e8504536e28080c001a06501dfe3910a599a5d92368f8d64f9ce72d675a31ff436b8f3e8cebe881bb7e6a0419df4095d204b3f719ba942313621a1c3fe7e372208b600dba89d1ea1468ae5";
-    const FRAME_TX: &str = "06f8e18501a5cdc305c08301717f9487f4e342fa4a02ba22d2cceaf889e74897d464cef866ca010380c4821388808080de02049420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080dc02049420a518a530f6c882288b7eb134d5a67a02e7908cc201808080de02809420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080f848f846018080b84101257063ab5e3dc0bbbb13cd3a82121e324232051af202968a1686a0e5f4b028eb32623a330d787d0a9160a7a26a98c2b968960036daa5040278014fd03edd0ef3cd8705e28155b2e8008477359400c0";
+    const DYNAMIC_FEE_TX: &str = "02f8798429d103d804847735940085010642ac07825b25947318bd88bfce048a0cab9bd0a8cd54214a8574918a14f6ccfe33851800000080c001a0a4e516cfd1ffb8329327cde8acfdc1b3b8faf8bcaf0cb56aeb0dea85add41c96a0547c78bf95f47b0d8f42da0f0e144d12d9eb2b2a806c1af44139fdeda1445d89";
+    const FRAME_TX: &str = "06f9012b8429d103d8c584ccbd53ec809405a20b6083bd71c58c10cbfa9db8036bf5a8e206f89bce010380c8830186a083017e808080f86b048080c48275308080b860000000000000000000000000000000000000000000000000000000000000001100000000000000000000000000000000000000000000000000000000000000004f0922a927365fec2cf13867145a3de76b3d26385681cd100c9b3d23c3c03d46de028094000000000000000000000000000000000000deadc482c350807b80f85cf85a019405a20b6083bd71c58c10cbfa9db8036bf5a8e20680b84101f9e4f70b43dcfddbd1ce7062d64373a45945d6772d68e28c35ca070c0fef77137420ebe89837279324ab8195934169a2b9f04542de1ec4eff441471a78c959c6cd8762bcad3f9900008477359400c0";
 
     fn hex(s: &str) -> Vec<u8> {
         alloy_primitives::hex::decode(s).unwrap_or_else(|e| unreachable!("{e}"))
@@ -629,33 +629,36 @@ mod tests {
         let events: Vec<_> = pair
             .message
             .iter()
-            .map(|tx| crate::events::transaction_event(tx, ClientMeta::default(), 0x1_a5cd_c305))
+            .map(|tx| crate::events::transaction_event(tx, ClientMeta::default(), 0x29d1_03d8))
             .collect();
         assert!(events.iter().all(|(_, err)| err.is_none()));
 
         let dynamic_fee = mempool(&events[0].0);
         assert_eq!(
             dynamic_fee.hash,
-            "0xd5fdc36e1076bc05ff7b397aeaece0395d5005236413fca57b88f8001e35f987"
+            "0x37077c661934ede49d96c490e50a511949de213c33e958936067ce16c744601e"
         );
         assert_eq!(dynamic_fee.r#type.map(|t| t.value), Some(2));
 
         let tx = mempool(&events[1].0);
         assert_eq!(
             tx.hash,
-            "0xf855ff365dc91ce3c2c928c49a6854cb31d177ea3b7f12145aa3b8468a204bcc"
+            "0x576438a5eff9cac236779606800c9ed4b172faf3e760557eef527c3739477f38"
         );
         assert_eq!(tx.r#type.map(|t| t.value), Some(6));
-        assert_eq!(tx.from, "0x87F4e342FA4a02bA22D2CCeaF889E74897d464cE");
-        assert_eq!(tx.nonce.map(|n| n.value), Some(0x1717f));
-        assert_eq!(tx.gas.map(|g| g.value), Some(0x14385));
+        assert_eq!(
+            tx.from.to_lowercase(),
+            "0x05a20b6083bd71c58c10cbfa9db8036bf5a8e206"
+        );
+        assert_eq!(tx.nonce.map(|n| n.value), Some(0));
+        assert_eq!(tx.gas.map(|g| g.value), Some(0x43da0));
         assert_eq!(tx.gas_tip_cap, "2000000000");
         assert_eq!(
             (tx.gas_price.as_str(), tx.gas_fee_cap.as_str(), tx.to.as_str()),
             ("", "", "")
         );
         assert_eq!((tx.value.as_str(), tx.call_data_size.as_str()), ("", ""));
-        assert_eq!(tx.size, "228");
+        assert_eq!(tx.size, "303");
         assert_eq!(
             events[1].0.data,
             Some(xatu_proto::xatu::decorated_event::Data::MempoolTransactionV2(

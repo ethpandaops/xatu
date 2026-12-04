@@ -191,7 +191,9 @@ fn frame_transaction_data(tx: &FrameTransaction, raw: &[u8]) -> AdditionalMempoo
         hash: format!("{:#x}", tx.hash),
         from: tx.sender.to_checksum(None),
         nonce: Some(UInt64Value { value: tx.nonce_seq }),
-        gas: tx.max_gas().ok().map(|value| UInt64Value { value }),
+        gas: Some(UInt64Value {
+            value: tx.nethermind_gas(),
+        }),
         size: raw.len().to_string(),
         r#type: Some(UInt32Value {
             value: u32::from(xatu_frametx::TX_TYPE),

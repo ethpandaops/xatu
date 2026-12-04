@@ -299,14 +299,8 @@ fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) ->
     let network = beacon.network();
     let version = beacon.node_version();
     ClientMeta {
-        name: config.name.clone(),
-        version: version::short(),
-        id: id.to_string(),
-        implementation: version::IMPLEMENTATION.to_string(),
-        os: version::os().to_string(),
         clock_drift: drift_ms as u64,
         clock_drift_ms: Some(Int64Value { value: 0 }),
-        module_name: ModuleName::Cannon as i32,
         ethereum: Some(client_meta::Ethereum {
             network: Some(client_meta::ethereum::Network {
                 name: network.name.clone(),
@@ -319,7 +313,7 @@ fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) ->
             }),
         }),
         labels: config.labels.clone(),
-        ..Default::default()
+        ..version::client_meta(&config.name, id.to_string(), ModuleName::Cannon)
     }
 }
 

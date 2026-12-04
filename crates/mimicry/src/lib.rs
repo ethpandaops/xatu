@@ -16,12 +16,7 @@ use std::{
 
 use anyhow::{Context as _, Result, anyhow};
 use axum::{Router, http::StatusCode};
-use xatu_common::{
-    output,
-    processor::ShippingMethod,
-    rpcbootstrap as bootstrap,
-    version::{self, IMPLEMENTATION},
-};
+use xatu_common::{output, processor::ShippingMethod, rpcbootstrap as bootstrap, version};
 use xatu_proto::xatu::{ClientMeta, ModuleName};
 
 use crate::{config::Config, context::Context, coordinator::Coordinator};
@@ -90,14 +85,8 @@ async fn start(config: Config) -> Result<()> {
     };
     let id = uuid::Uuid::new_v4().to_string();
     let base_meta = ClientMeta {
-        name: config.name.clone(),
-        version: version::short(),
-        id: id.clone(),
-        implementation: IMPLEMENTATION.to_string(),
-        os: version::os().to_string(),
-        module_name: ModuleName::ElMimicry as i32,
         labels: config.labels.clone(),
-        ..ClientMeta::default()
+        ..version::client_meta(&config.name, &id, ModuleName::ElMimicry)
     };
     let ctx = Arc::new(Context::new(
         base_meta,

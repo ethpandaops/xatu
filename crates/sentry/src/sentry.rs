@@ -159,12 +159,6 @@ impl Sentry {
         }
         let node_version = self.beacon.node_version();
         let meta = ClientMeta {
-            name,
-            version: xatu_common::version::short(),
-            id: self.id.clone(),
-            implementation: xatu_common::version::IMPLEMENTATION.to_string(),
-            module_name: ModuleName::Sentry as i32,
-            os: xatu_common::version::os().to_string(),
             clock_drift: 0,
             clock_drift_ms: None,
             ethereum: Some(client_meta::Ethereum {
@@ -181,6 +175,7 @@ impl Sentry {
             labels: self.config.labels.clone(),
             preset_name: self.preset_name.clone(),
             additional_data: None,
+            ..xatu_common::version::client_meta(name, &self.id, ModuleName::Sentry)
         };
         *self
             .base_meta

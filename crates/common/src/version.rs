@@ -1,3 +1,5 @@
+use xatu_proto::xatu::{ClientMeta, ModuleName};
+
 pub const IMPLEMENTATION: &str = "Xatu";
 pub const RELEASE: &str = match option_env!("XATU_RELEASE") {
     Some(v) => v,
@@ -42,6 +44,20 @@ pub fn arch() -> &'static str {
 
 pub fn full_with_platform() -> String {
     format!("{}/{}/{}", full(), os(), arch())
+}
+
+/// The client metadata every component sets: `name`, `id`, `module` and this
+/// build's version, implementation and OS.
+pub fn client_meta(name: impl Into<String>, id: impl Into<String>, module: ModuleName) -> ClientMeta {
+    ClientMeta {
+        name: name.into(),
+        version: short(),
+        id: id.into(),
+        implementation: IMPLEMENTATION.to_string(),
+        os: os().to_string(),
+        module_name: module as i32,
+        ..ClientMeta::default()
+    }
 }
 
 /// The client a node's version string names, such as `lighthouse` for

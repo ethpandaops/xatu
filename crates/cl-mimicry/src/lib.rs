@@ -254,11 +254,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     }
 
     let client_meta = ClientMeta {
-        name: cfg.name.clone(),
-        version: version::short(),
-        id,
-        implementation: version::IMPLEMENTATION.into(),
-        os: version::os().into(),
         clock_drift: 0,
         ethereum: Some(Ethereum {
             network: Some(Network {
@@ -269,8 +264,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
             consensus: Some(Consensus::default()),
         }),
         labels: cfg.labels.clone(),
-        module_name: ModuleName::ClMimicry as i32,
-        ..Default::default()
+        ..version::client_meta(&cfg.name, id, ModuleName::ClMimicry)
     };
     let metrics = Metrics::new();
     let processor = Arc::new(Processor::new(ProcessorParts {

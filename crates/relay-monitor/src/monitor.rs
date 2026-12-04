@@ -217,12 +217,6 @@ impl Monitor {
 
     fn client_meta(&self, drift_nanos: i64, additional_data: AdditionalData) -> ClientMeta {
         ClientMeta {
-            name: self.config.name.clone(),
-            version: version::short(),
-            id: self.id.clone(),
-            implementation: version::IMPLEMENTATION.to_string(),
-            module_name: ModuleName::RelayMonitor as i32,
-            os: version::os().to_string(),
             clock_drift: (self.drift_nanos() / 1_000_000) as u64,
             clock_drift_ms: Some(Int64Value {
                 value: drift_nanos / 1_000_000,
@@ -237,7 +231,7 @@ impl Monitor {
             }),
             labels: self.config.labels.clone(),
             additional_data: Some(additional_data),
-            ..ClientMeta::default()
+            ..version::client_meta(&self.config.name, &self.id, ModuleName::RelayMonitor)
         }
     }
 

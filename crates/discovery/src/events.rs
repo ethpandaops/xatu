@@ -30,17 +30,11 @@ impl EventBuilder {
             name.clone_from(&self.network_override);
         }
         ClientMeta {
-            name: "xatu-discovery".to_string(),
-            version: xatu_common::version::short(),
-            id: self.id.clone(),
-            implementation: xatu_common::version::IMPLEMENTATION.to_string(),
-            module_name: ModuleName::Discovery as i32,
-            os: xatu_common::version::os().to_string(),
             ethereum: Some(Ethereum {
                 network: Some(Network { name, id: network_id }),
                 ..Default::default()
             }),
-            ..Default::default()
+            ..xatu_common::version::client_meta("xatu-discovery", &self.id, ModuleName::Discovery)
         }
     }
 

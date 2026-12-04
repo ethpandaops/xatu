@@ -82,7 +82,7 @@ fn hex_bytes(s: &str, prefix: bool) -> Result<Vec<u8>> {
 
 fn string<'a>(v: &'a Value, ty: &str) -> Result<&'a str> {
     v.as_str()
-        .ok_or_else(|| anyhow!("json: cannot unmarshal non-string into Go value of type {ty}"))
+        .ok_or_else(|| anyhow!("expected a JSON string for {ty}"))
 }
 
 fn field<'a>(m: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
@@ -91,13 +91,13 @@ fn field<'a>(m: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
 
 fn opt_u64(m: &Map<String, Value>, key: &str) -> Result<Option<u64>> {
     field(m, key)
-        .map(|v| Ok(hex_number(string(v, "hexutil.Uint64")?, 64)?.to::<u64>()))
+        .map(|v| Ok(hex_number(string(v, "quantity")?, 64)?.to::<u64>()))
         .transpose()
 }
 
 fn opt_big(m: &Map<String, Value>, key: &str) -> Result<Option<U256>> {
     field(m, key)
-        .map(|v| hex_number(string(v, "*hexutil.Big")?, 256))
+        .map(|v| hex_number(string(v, "quantity")?, 256))
         .transpose()
 }
 
@@ -109,33 +109,33 @@ fn fixed<const N: usize>(v: &Value, ty: &str) -> Result<[u8; N]> {
 
 fn opt_address(m: &Map<String, Value>, key: &str) -> Result<Option<Address>> {
     field(m, key)
-        .map(|v| fixed::<20>(v, "common.Address").map(Address::from))
+        .map(|v| fixed::<20>(v, "address").map(Address::from))
         .transpose()
 }
 
 fn hashes(v: &Value) -> Result<Vec<B256>> {
     let list = v
         .as_array()
-        .ok_or_else(|| anyhow!("json: cannot unmarshal non-array into Go value of type []common.Hash"))?;
+        .ok_or_else(|| anyhow!("expected a JSON array of hashes"))?;
     list.iter()
-        .map(|h| fixed::<32>(h, "common.Hash").map(B256::from))
+        .map(|h| fixed::<32>(h, "hash").map(B256::from))
         .collect()
 }
 
 fn objects<'a>(v: &'a Value, ty: &str) -> Result<Vec<&'a Map<String, Value>>> {
     v.as_array()
-        .ok_or_else(|| anyhow!("json: cannot unmarshal non-array into Go value of type {ty}"))?
+        .ok_or_else(|| anyhow!("expected a JSON array for {ty}"))?
         .iter()
         .map(|item| {
             item.as_object()
-                .ok_or_else(|| anyhow!("json: cannot unmarshal non-object into Go value of type {ty}"))
+                .ok_or_else(|| anyhow!("expected JSON objects in {ty}"))
         })
         .collect()
 }
 
 fn access_list(v: &Value) -> Result<AccessList> {
     let mut items = Vec::new();
-    for tuple in objects(v, "types.AccessList")? {
+    for tuple in objects(v, "access list")? {
         let address = opt_address(tuple, "address")?
             .ok_or_else(|| anyhow!("missing required field 'address' for AccessTuple"))?;
         let storage_keys = field(tuple, "storageKeys")
@@ -152,7 +152,7 @@ fn access_list(v: &Value) -> Result<AccessList> {
 
 fn authorization_list(v: &Value) -> Result<Vec<SignedAuthorization>> {
     let mut out = Vec::new();
-    for auth in objects(v, "types.SetCodeAuthorization")? {
+    for auth in objects(v, "authorization list")? {
         let required = |key: &str| anyhow!("missing required field '{key}' for SetCodeAuthorization");
         let chain_id = opt_big(auth, "chainId")?.ok_or_else(|| required("chainId"))?;
         let address = opt_address(auth, "address")?.ok_or_else(|| required("address"))?;
@@ -198,14 +198,14 @@ struct TxJson {
 impl TxJson {
     fn parse(m: &Map<String, Value>) -> Result<Self> {
         for (key, ty, len) in [
-            ("blobs", "kzg4844.Blob", 131_072),
-            ("commitments", "kzg4844.Commitment", 48),
-            ("proofs", "kzg4844.Proof", 48),
+            ("blobs", "blob", 131_072),
+            ("commitments", "commitment", 48),
+            ("proofs", "proof", 48),
         ] {
             if let Some(v) = field(m, key) {
-                let list = v.as_array().ok_or_else(|| {
-                    anyhow!("json: cannot unmarshal non-array into Go value of type []{ty}")
-                })?;
+                let list = v
+                    .as_array()
+                    .ok_or_else(|| anyhow!("expected a JSON array of {ty}s"))?;
                 for item in list {
                     let raw = hex_bytes(string(item, ty)?, true)?;
                     if raw.len() != len {
@@ -219,7 +219,7 @@ impl TxJson {
             }
         }
         if let Some(h) = field(m, "hash") {
-            fixed::<32>(h, "common.Hash")?;
+            fixed::<32>(h, "hash")?;
         }
         Ok(Self {
             ty: opt_u64(m, "type")?.unwrap_or(0),
@@ -233,7 +233,7 @@ impl TxJson {
             max_fee_per_blob_gas: opt_big(m, "maxFeePerBlobGas")?,
             value: opt_big(m, "value")?,
             input: field(m, "input")
-                .map(|v| hex_bytes(string(v, "*hexutil.Bytes")?, true).map(Bytes::from))
+                .map(|v| hex_bytes(string(v, "data")?, true).map(Bytes::from))
                 .transpose()?,
             access_list: field(m, "accessList").map(access_list).transpose()?,
             blob_versioned_hashes: field(m, "blobVersionedHashes").map(hashes).transpose()?,
@@ -464,7 +464,6 @@ pub(crate) fn decode(m: &Map<String, Value>) -> Result<Envelope> {
     })
 }
 
-// Lenient: decodes hex digits up to the first invalid one and keeps the last 32 bytes, left-padded.
 pub(crate) fn hex_to_hash(s: &str) -> B256 {
     let digits = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
     let padded = if digits.len() % 2 == 1 {
@@ -591,7 +590,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hex_numbers_follow_hexutil() {
+    fn hex_numbers_must_be_canonical_quantities() {
         assert_eq!(hex_number("0x0", 64).unwrap(), U256::ZERO);
         assert_eq!(hex_number("", 64).unwrap(), U256::ZERO);
         assert_eq!(hex_number("0x1F", 64).unwrap(), U256::from(31));

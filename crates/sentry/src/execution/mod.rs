@@ -406,8 +406,7 @@ async fn process_mempool_transaction(
         Value::Object(m) => m,
         Value::Null => &empty,
         _ => {
-            let e =
-                anyhow!("json: cannot unmarshal non-object into Go value of type map[string]interface {{}}");
+            let e = anyhow!("expected a JSON object for the transaction");
             tracing::error!(module = "sentry", error = %e, tx_hash = %record.hash, "Failed to unmarshal transaction data");
             return Err(e);
         }

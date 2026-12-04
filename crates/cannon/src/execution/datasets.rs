@@ -2,7 +2,10 @@ use std::{collections::HashMap, fs::File, path::PathBuf};
 
 use anyhow::{Context, Result, bail};
 use arrow::{
-    array::{Array, ArrayRef, AsArray, BooleanArray, RecordBatch, StringArray, UInt64Array},
+    array::{
+        Array, ArrayRef, AsArray, BooleanArray, LargeStringArray, RecordBatch, StringArray, StringViewArray,
+        UInt64Array,
+    },
     compute::cast,
     datatypes::{DataType, UInt64Type},
 };
@@ -855,6 +858,8 @@ fn internal_index(rows: &[Row<'_>]) -> Vec<u32> {
 
 enum Col {
     Str(StringArray),
+    LargeStr(LargeStringArray),
+    StrView(StringViewArray),
     Int(UInt64Array),
     Bool(BooleanArray),
     Missing,
@@ -891,6 +896,8 @@ impl<'a> Row<'a> {
     fn str_ref(&self, name: &str) -> &'a str {
         match self.col(name) {
             Col::Str(a) if a.is_valid(self.i) => a.value(self.i),
+            Col::LargeStr(a) if a.is_valid(self.i) => a.value(self.i),
+            Col::StrView(a) if a.is_valid(self.i) => a.value(self.i),
             _ => "",
         }
     }
@@ -963,9 +970,9 @@ fn convert(batch: &RecordBatch, fields: &'static [(&'static str, Kind)]) -> Resu
 fn column(name: &str, array: &ArrayRef, kind: Kind) -> Result<Col> {
     let dt = array.data_type();
     let col = match kind {
-        Str if matches!(dt, DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View) => {
-            Col::Str(cast(array, &DataType::Utf8)?.as_string::<i32>().clone())
-        }
+        Str if *dt == DataType::Utf8 => Col::Str(array.as_string::<i32>().clone()),
+        Str if *dt == DataType::LargeUtf8 => Col::LargeStr(array.as_string::<i64>().clone()),
+        Str if *dt == DataType::Utf8View => Col::StrView(array.as_string_view().clone()),
         Int if dt.is_integer() => Col::Int(
             cast(array, &DataType::UInt64)?
                 .as_primitive::<UInt64Type>()

@@ -689,13 +689,3 @@ fn build_derivers(
         })
         .collect()
 }
-
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    Ok((effective, ignored))
-}

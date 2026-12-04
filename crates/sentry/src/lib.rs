@@ -284,13 +284,3 @@ fn os_error_text(e: &std::io::Error) -> String {
         .next()
         .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
-
-/// Effective config after defaults and the preset, plus keys the YAML set
-/// that the config ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<config::Config>(path)?;
-    let (config, _) = config::read(path, false)?.resolve(&config::Overrides::default())?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    Ok((effective, ignored))
-}

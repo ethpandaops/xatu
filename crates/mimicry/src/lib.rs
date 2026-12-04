@@ -147,37 +147,6 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     Ok(())
 }
 
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let mut ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    let raw = &config.coordinator.config;
-    let (typed, nested) = match config.coordinator.coordinator_type.as_str() {
-        "static" => typed_with_ignored::<config::StaticConfig>(raw.as_ref())?,
-        "xatu" => typed_with_ignored::<config::XatuCoordinatorConfig>(raw.as_ref())?,
-        _ => (serde_json::to_value(raw)?, Vec::new()),
-    };
-    effective["coordinator"]["config"] = typed;
-    ignored.extend(nested.into_iter().map(|k| format!("coordinator.config.{k}")));
-    Ok((effective, ignored))
-}
-
-fn typed_with_ignored<T: serde::de::DeserializeOwned + serde::Serialize>(
-    raw: Option<&serde_yaml::Value>,
-) -> Result<(serde_json::Value, Vec<String>)> {
-    let mut value = raw
-        .cloned()
-        .filter(|v| !v.is_null())
-        .unwrap_or(serde_yaml::Value::Mapping(serde_yaml::Mapping::default()));
-    xatu_common::config::strip_nulls(&mut value);
-    let mut ignored = Vec::new();
-    let typed: T = serde_ignored::deserialize(value, |p| ignored.push(p.to_string()))?;
-    Ok((serde_json::to_value(&typed)?, ignored))
-}
-
 async fn wait_for_signal() -> &'static str {
     use tokio::signal::unix::{SignalKind, signal};
     let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt()))

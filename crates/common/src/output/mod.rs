@@ -194,7 +194,7 @@ pub fn new_sink(cfg: &Config, default_shipping: ShippingMethod) -> Result<Arc<dy
         )?),
         "unknown" => bail!("sink type is required"),
         other => match registered(other) {
-            Some((factory, _)) => factory(cfg, shipping)?,
+            Some(factory) => factory(cfg, shipping)?,
             None => return Err(anyhow!("sink type {other} is unknown")),
         },
     };
@@ -203,23 +203,20 @@ pub fn new_sink(cfg: &Config, default_shipping: ShippingMethod) -> Result<Arc<dy
 
 pub type SinkFactory = fn(&Config, ShippingMethod) -> Result<Arc<dyn Sink>>;
 
-/// Decodes a sink's raw `config` block into its typed config with defaults applied.
-pub type ConfigResolver = fn(Option<&serde_yaml::Value>) -> Result<serde_json::Value>;
-
-type Registry = HashMap<&'static str, (SinkFactory, ConfigResolver)>;
+type Registry = HashMap<&'static str, SinkFactory>;
 
 static EXTRA_SINKS: std::sync::LazyLock<std::sync::RwLock<Registry>> =
     std::sync::LazyLock::new(Default::default);
 
 /// Registers a sink type implemented outside this crate, such as `clickhouse`.
-pub fn register_sink(sink_type: &'static str, factory: SinkFactory, resolve_config: ConfigResolver) {
+pub fn register_sink(sink_type: &'static str, factory: SinkFactory) {
     EXTRA_SINKS
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(sink_type, (factory, resolve_config));
+        .insert(sink_type, factory);
 }
 
-pub(crate) fn registered(sink_type: &str) -> Option<(SinkFactory, ConfigResolver)> {
+fn registered(sink_type: &str) -> Option<SinkFactory> {
     EXTRA_SINKS
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)

@@ -92,31 +92,6 @@ impl Args {
     }
 }
 
-/// Effective config and ignored keys for `bench/parity/config.py`, with the
-/// store, geoip and output `config` blocks resolved to their typed configs.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    if config.store.config.is_some() {
-        effective["store"]["config"] = match config.store.store_type.as_str() {
-            "memory" => serde_json::json!({}),
-            "redis-server" | "redis-cluster" => xatu_common::parity::to_json(
-                &xatu_common::output::decode::<store::RedisConfig>(&config.store.config)?,
-            )?,
-            _ => serde_json::to_value(&config.store.config)?,
-        };
-    }
-    if config.geoip.config.is_some() && config.geoip.provider_type == "maxmind" {
-        effective["geoip"]["config"] = xatu_common::parity::to_json(&xatu_common::output::decode::<
-            geoip::MaxmindConfig,
-        >(&config.geoip.config)?)?;
-    }
-    effective["services"]["eventIngester"]["outputs"] =
-        xatu_common::parity::outputs(&config.services.event_ingester.outputs)?;
-    Ok((effective, ignored))
-}
-
 fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) {
     tokio::spawn(async move {
         let client = rsntp::AsyncSntpClient::new();

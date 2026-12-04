@@ -196,16 +196,6 @@ fn start_clock_drift_sync(server: String, drift: Arc<AtomicI64>) {
     });
 }
 
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    Ok((effective, ignored))
-}
-
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let mut cfg: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &cfg.logging_level, "");

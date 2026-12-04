@@ -527,15 +527,6 @@ fn new_service(
     }
 }
 
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores. Service `config` blocks are checked by each component's own
-/// `parity_config`.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    Ok((serde_json::to_value(&config)?, ignored))
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::{

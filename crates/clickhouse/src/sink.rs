@@ -52,13 +52,7 @@ struct Flusher {
 
 /// Registers the `clickhouse` output type with `xatu_common::output`.
 pub fn register() {
-    output::register_sink(SINK_TYPE, new_sink, resolve_config);
-}
-
-fn resolve_config(raw: Option<&serde_yaml::Value>) -> Result<serde_json::Value> {
-    Ok(serde_json::to_value(output::decode::<SinkConfig>(
-        &raw.cloned(),
-    )?)?)
+    output::register_sink(SINK_TYPE, new_sink);
 }
 
 fn new_sink(cfg: &output::Config, shipping: ShippingMethod) -> Result<Arc<dyn Sink>> {

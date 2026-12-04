@@ -352,7 +352,12 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
         } else {
             tokio::time::timeout(self.opts.export_timeout, export)
                 .await
-                .unwrap_or_else(|_| Err(anyhow!("context deadline exceeded")))
+                .unwrap_or_else(|_| {
+                    Err(anyhow!(
+                        "export timed out after {}",
+                        crate::duration::format(self.opts.export_timeout)
+                    ))
+                })
         };
         m.export_duration
             .with_label_values(&[&self.name])

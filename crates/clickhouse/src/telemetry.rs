@@ -19,16 +19,16 @@ pub struct Metrics {
     pub adaptive_limiter_inflight: GaugeVec,
     pub adaptive_limiter_queued: GaugeVec,
     pub adaptive_limiter_rejections: CounterVec,
-    pub chgo_pool_acquired_resources: Gauge,
-    pub chgo_pool_idle_resources: Gauge,
-    pub chgo_pool_constructing_resources: Gauge,
-    pub chgo_pool_total_resources: Gauge,
-    pub chgo_pool_max_resources: Gauge,
-    pub chgo_pool_acquire_duration: Gauge,
-    pub chgo_pool_empty_acquire_wait_time: Gauge,
-    pub chgo_pool_acquire_total: Counter,
-    pub chgo_pool_empty_acquire_total: Counter,
-    pub chgo_pool_canceled_acquire_total: Counter,
+    pub pool_acquired_resources: Gauge,
+    pub pool_idle_resources: Gauge,
+    pub pool_constructing_resources: Gauge,
+    pub pool_total_resources: Gauge,
+    pub pool_max_resources: Gauge,
+    pub pool_acquire_duration: Gauge,
+    pub pool_empty_acquire_wait_time: Gauge,
+    pub pool_acquire_total: Counter,
+    pub pool_empty_acquire_total: Counter,
+    pub pool_canceled_acquire_total: Counter,
 }
 
 static CACHE: LazyLock<Mutex<HashMap<String, Arc<Metrics>>>> = LazyLock::new(Default::default);
@@ -133,7 +133,7 @@ impl Metrics {
             )?,
             write_retries: counter(
                 "write_retries_total",
-                "Total number of ch-go operation retry attempts after transient errors.",
+                "Total number of ClickHouse operation retry attempts after transient errors.",
                 &["operation"],
             )?,
             adaptive_limiter_limit: gauge(
@@ -156,45 +156,45 @@ impl Metrics {
                 "Total number of requests rejected by the adaptive concurrency limiter.",
                 &["table"],
             )?,
-            chgo_pool_acquired_resources: single_gauge(
+            pool_acquired_resources: single_gauge(
                 "chgo_pool_acquired_resources",
-                "Number of currently acquired ch-go pool connections.",
+                "Number of currently acquired ClickHouse pool connections.",
             )?,
-            chgo_pool_idle_resources: single_gauge(
+            pool_idle_resources: single_gauge(
                 "chgo_pool_idle_resources",
-                "Number of currently idle ch-go pool connections.",
+                "Number of currently idle ClickHouse pool connections.",
             )?,
-            chgo_pool_constructing_resources: single_gauge(
+            pool_constructing_resources: single_gauge(
                 "chgo_pool_constructing_resources",
-                "Number of currently constructing ch-go pool connections.",
+                "Number of currently constructing ClickHouse pool connections.",
             )?,
-            chgo_pool_total_resources: single_gauge(
+            pool_total_resources: single_gauge(
                 "chgo_pool_total_resources",
-                "Total number of ch-go pool connections.",
+                "Total number of ClickHouse pool connections.",
             )?,
-            chgo_pool_max_resources: single_gauge(
+            pool_max_resources: single_gauge(
                 "chgo_pool_max_resources",
-                "Configured maximum number of ch-go pool connections.",
+                "Configured maximum number of ClickHouse pool connections.",
             )?,
-            chgo_pool_acquire_duration: single_gauge(
+            pool_acquire_duration: single_gauge(
                 "chgo_pool_acquire_duration_seconds",
-                "Cumulative time spent acquiring ch-go pool connections.",
+                "Cumulative time spent acquiring ClickHouse pool connections.",
             )?,
-            chgo_pool_empty_acquire_wait_time: single_gauge(
+            pool_empty_acquire_wait_time: single_gauge(
                 "chgo_pool_empty_acquire_wait_time_seconds",
-                "Cumulative wait time when ch-go pool had no idle connections.",
+                "Cumulative wait time when the ClickHouse pool had no idle connections.",
             )?,
-            chgo_pool_acquire_total: single_counter(
+            pool_acquire_total: single_counter(
                 "chgo_pool_acquire_total",
-                "Total number of successful ch-go pool acquires.",
+                "Total number of successful ClickHouse pool acquires.",
             )?,
-            chgo_pool_empty_acquire_total: single_counter(
+            pool_empty_acquire_total: single_counter(
                 "chgo_pool_empty_acquire_total",
-                "Total number of acquires that waited for a ch-go pool connection.",
+                "Total number of acquires that waited for a ClickHouse pool connection.",
             )?,
-            chgo_pool_canceled_acquire_total: single_counter(
+            pool_canceled_acquire_total: single_counter(
                 "chgo_pool_canceled_acquire_total",
-                "Total number of canceled ch-go pool acquire attempts.",
+                "Total number of canceled ClickHouse pool acquire attempts.",
             )?,
         });
         cache.insert(key, m.clone());

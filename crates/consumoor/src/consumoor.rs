@@ -57,7 +57,7 @@ impl Shared {
                 );
             }
         }
-        let chgo = &self.config.clickhouse.chgo;
+        let writer = &self.config.clickhouse.writer;
         let output = Arc::new(Output {
             topic: topic.to_string(),
             encoding: kcfg.encoding.clone(),
@@ -68,9 +68,9 @@ impl Shared {
             output_batch_count: usize::try_from(kcfg.output_batch_count).unwrap_or(0),
             sampler: LogSampler::new(Duration::from_secs(30)),
             group_retry: GroupRetryConfig {
-                max_attempts: chgo.group_retry_max_attempts,
-                base_delay: chgo.group_retry_base_delay.get(),
-                max_delay: chgo.group_retry_max_delay.get(),
+                max_attempts: writer.group_retry_max_attempts,
+                base_delay: writer.group_retry_base_delay.get(),
+                max_delay: writer.group_retry_max_delay.get(),
             },
             retry_gates: self.retry_gates.clone(),
             shutdown: self.shutdown.clone(),
@@ -250,7 +250,7 @@ pub(crate) async fn run(config: Config) -> Result<()> {
     tracing::info!(
         component = COMPONENT,
         streams = streams.len(),
-        "Consumoor started (per-topic benthos streams)"
+        "Consumoor started (per-topic streams)"
     );
 
     let mut tasks: JoinSet<Result<()>> = JoinSet::new();

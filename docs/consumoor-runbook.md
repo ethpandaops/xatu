@@ -112,7 +112,7 @@ Refreshed every `clickhouse.chgo.poolMetricsInterval` (default 15s; 0 disables t
 
 **What happens internally:**
 1. An INSERT fails with a transient error (connection refused, timeout, etc.). Each attempt is bounded by `queryTimeout`, which the INSERT also carries as `max_execution_time` so ClickHouse ends it at the timeout instead of committing it after its retry started; `KILL QUERY` follows when the user is allowed to run it
-2. The INSERT is retried with exponential backoff (default 3 retries, 100ms base delay, 2s max delay; `write_retries_total`). Only network errors, timeouts and retryable ClickHouse codes are retried here; the final failure logs `Failed to send ch-go batch`
+2. The INSERT is retried with exponential backoff (default 3 retries, 100ms base delay, 2s max delay; `write_retries_total`). Only network errors, timeouts and retryable ClickHouse codes are retried here; the final failure logs `Failed to send ClickHouse batch`
 3. The batch then retries only the failed table in place with exponential backoff (`groupRetryBaseDelay` doubling up to `groupRetryMaxDelay`), logging `Retrying failed tables with backoff`, until it succeeds. While a table is failing, batches take turns: one retries it while the others wait for its outcome, so an outage costs about one failed write per backoff interval per table however many batches are in flight. Messages are NAK'd only on shutdown or after `groupRetryMaxAttempts` when that is set above 0
 4. Failing INSERTs shrink the table's adaptive limit; INSERTs over the limit wait for a slot
 5. Retrying batches hold their in-flight slots; once all `maxInFlight` slots of a topic are held, the stream pauses its partitions and Kafka consumption for that topic stops. Offsets do not advance past the oldest unfinished batch
@@ -227,7 +227,7 @@ A slow ClickHouse alone should not cause rebalances: the stream keeps polling Ka
 
 **Symptoms:**
 - Startup fails with `validating clickhouse tables` or `validating clickhouse columns` (default `failOnMissingTables: true`)
-- With `failOnMissingTables: false`: startup logs `Registered route table does not exist in ClickHouse — INSERTs to this table will be permanently dropped`, then at runtime `write_errors_total` rises for the table and logs show `Failed to send ch-go batch` with ClickHouse's unknown table error and `Retrying failed tables with backoff`
+- With `failOnMissingTables: false`: startup logs `Registered route table does not exist in ClickHouse — INSERTs to this table will be permanently dropped`, then at runtime `write_errors_total` rises for the table and logs show `Failed to send ClickHouse batch` with ClickHouse's unknown table error and `Retrying failed tables with backoff`
 - Despite the startup warning, the unknown table error is not classified as permanent: the batch is retried in place indefinitely (with `groupRetryMaxAttempts: 0`), stalling that topic's stream; nothing goes to the DLQ
 
 **Cause:**
@@ -250,7 +250,7 @@ Common causes of startup failure:
 | **Invalid config** | Process exits immediately with validation error | Check logs for `invalid config:` prefix; fix YAML. Unknown keys are rejected too (`parsing config` error naming the field) |
 | **Kafka unreachable** | `discovering kafka topics` error | Verify broker addresses; Kafka must be reachable at startup (no retry) |
 | **No topics match** | `no kafka topics matched patterns` error | Only fatal with `topicRefreshInterval: 0`; otherwise the topic watcher waits for matching topics |
-| **ClickHouse unreachable** | `opening ch-go connection pool` error after 3 retries | Verify DSN; ClickHouse must be reachable (retries `maxRetries` times with backoff, then exits) |
+| **ClickHouse unreachable** | `opening clickhouse connection pool` error after 3 retries | Verify DSN; ClickHouse must be reachable (retries `maxRetries` times with backoff, then exits) |
 | **Missing tables or columns** | `validating clickhouse tables` / `validating clickhouse columns` error | Apply migrations, or set `failOnMissingTables: false` to downgrade to warnings |
 | **Unknown disabled events** | `unknown disabledEvents:` error | Check event names in `disabledEvents` match proto enum names exactly |
 | **DSN parse error** | `parsing clickhouse DSN` error | Verify DSN format: `clickhouse://host:port/database` (native) or `http(s)://host:port/database` (HTTP) |
@@ -264,7 +264,7 @@ Common causes of startup failure:
    - In-flight batches finish their current INSERT (including its own retries); a table that still fails is not retried in place, so its messages stay uncommitted
    - If the window expires, the stream logs `Timed out waiting for in-flight batches during shutdown` and aborts the remaining batches (their INSERTs are cancelled with `KILL QUERY`)
 3. **Offsets are committed.** Each stream commits its stored offsets synchronously and leaves its consumer group. Consumoor waits up to `kafka.shutdownTimeout` for every stream and the topic watcher to stop; past it, it logs `Timed out waiting for streams to stop; abandoning them` and moves on
-4. **Writer stops.** Logs `Stopping consumoor` and `Stopping ch-go writer`, waiting for outstanding `KILL QUERY` cancellations
+4. **Writer stops.** Logs `Stopping consumoor` and `Stopping ClickHouse writer`, waiting for outstanding `KILL QUERY` cancellations
 5. **Process exits**
 
 **Monitor for:**

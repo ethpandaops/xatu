@@ -114,7 +114,7 @@ impl AdaptiveLimiterConfig {
         if !self.enabled {
             return Ok(());
         }
-        let p = "clickhouse.chgo.adaptiveLimiter";
+        let p = "clickhouse.writer.adaptiveLimiter";
         if self.min_limit == 0 {
             bail!("{p}: minLimit must be > 0");
         }
@@ -139,7 +139,7 @@ impl AdaptiveLimiterConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ChGoConfig {
+pub struct WriterConfig {
     #[serde(default = "default_dial_timeout")]
     pub dial_timeout: Signed,
     #[serde(default = "default_read_timeout")]
@@ -214,7 +214,7 @@ fn default_group_max() -> Signed {
     sd("30s")
 }
 
-impl Default for ChGoConfig {
+impl Default for WriterConfig {
     fn default() -> Self {
         Self {
             dial_timeout: default_dial_timeout(),
@@ -237,7 +237,7 @@ impl Default for ChGoConfig {
     }
 }
 
-impl ChGoConfig {
+impl WriterConfig {
     pub fn validate(&self) -> Result<()> {
         let p = "clickhouse.chgo";
         if self.dial_timeout.get().is_zero() {
@@ -301,8 +301,8 @@ pub struct ClickHouseConfig {
     pub defaults: TableConfig,
     #[serde(default)]
     pub tables: BTreeMap<String, TableConfig>,
-    #[serde(default)]
-    pub chgo: ChGoConfig,
+    #[serde(default, rename = "chgo")]
+    pub writer: WriterConfig,
 }
 
 impl Default for ClickHouseConfig {
@@ -314,7 +314,7 @@ impl Default for ClickHouseConfig {
             fail_on_missing_tables: true,
             defaults: TableConfig::default(),
             tables: BTreeMap::new(),
-            chgo: ChGoConfig::default(),
+            writer: WriterConfig::default(),
         }
     }
 }
@@ -357,7 +357,7 @@ impl ClickHouseConfig {
         self.tls
             .validate()
             .map_err(|e| anyhow::anyhow!("clickhouse.{e}"))?;
-        self.chgo.validate()?;
+        self.writer.validate()?;
         validate_insert_settings(
             &self.defaults.insert_settings,
             "clickhouse.defaults.insertSettings",

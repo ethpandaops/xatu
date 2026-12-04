@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use tokio::sync::{Semaphore, SemaphorePermit};
 
-use crate::config::{ChGoConfig, TlsConfig};
+use crate::config::{TlsConfig, WriterConfig};
 use crate::dsn::{Endpoint, Protocol};
 use crate::native::{self, Connector, Row};
 use crate::{WriteError, tls};
@@ -72,10 +72,10 @@ fn http_sql(sql: &str) -> String {
 impl Client {
     /// A client for `endpoint` with the default pool and timeouts.
     pub fn new(endpoint: &Endpoint, tls: &TlsConfig) -> Result<Self> {
-        Self::with_config(endpoint, tls, &ChGoConfig::default())
+        Self::with_config(endpoint, tls, &WriterConfig::default())
     }
 
-    pub(crate) fn with_config(endpoint: &Endpoint, tls: &TlsConfig, chgo: &ChGoConfig) -> Result<Self> {
+    pub(crate) fn with_config(endpoint: &Endpoint, tls: &TlsConfig, settings: &WriterConfig) -> Result<Self> {
         let backend = match endpoint.protocol {
             Protocol::Http => Backend::Http(http_client(endpoint, tls)?),
             Protocol::Native => Backend::Native(Connector {
@@ -89,15 +89,15 @@ impl Client {
                 database: endpoint.database.clone(),
                 user: endpoint.user.clone(),
                 password: endpoint.password.clone(),
-                dial_timeout: chgo.dial_timeout.get(),
-                read_timeout: chgo.read_timeout.get(),
+                dial_timeout: settings.dial_timeout.get(),
+                read_timeout: settings.read_timeout.get(),
             }),
         };
         Ok(Self {
             inner: Arc::new(Inner {
                 backend,
                 database: endpoint.database.clone(),
-                pool: Pool::new(chgo),
+                pool: Pool::new(settings),
             }),
         })
     }
@@ -413,14 +413,14 @@ pub(crate) fn nanos(d: Duration) -> u64 {
 }
 
 impl Pool {
-    fn new(chgo: &ChGoConfig) -> Self {
-        let max = usize::try_from(chgo.max_conns).unwrap_or(64).max(1);
-        let min = usize::try_from(chgo.min_conns).unwrap_or(0).min(max);
+    fn new(settings: &WriterConfig) -> Self {
+        let max = usize::try_from(settings.max_conns).unwrap_or(64).max(1);
+        let min = usize::try_from(settings.min_conns).unwrap_or(0).min(max);
         Self::with_limits(
             max,
             min,
-            chgo.conn_max_lifetime.get(),
-            chgo.conn_max_idle_time.get(),
+            settings.conn_max_lifetime.get(),
+            settings.conn_max_idle_time.get(),
         )
     }
 

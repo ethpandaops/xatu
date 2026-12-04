@@ -49,10 +49,10 @@ impl Config {
         }
         self.kafka.validate()?;
         self.clickhouse.validate()?;
-        if self.clickhouse.chgo.group_retry_base_delay.get().is_zero() {
+        if self.clickhouse.writer.group_retry_base_delay.get().is_zero() {
             bail!("clickhouse.chgo: groupRetryBaseDelay must be > 0");
         }
-        if self.clickhouse.chgo.group_retry_max_delay.get().is_zero() {
+        if self.clickhouse.writer.group_retry_max_delay.get().is_zero() {
             bail!("clickhouse.chgo: groupRetryMaxDelay must be > 0");
         }
         self.disabled_event_enums()?;

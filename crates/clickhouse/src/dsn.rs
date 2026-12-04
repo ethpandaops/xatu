@@ -115,7 +115,7 @@ pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
     let protocol = match scheme.as_str() {
         "clickhouse" | "tcp" | "clickhouses" => Protocol::Native,
         "http" | "https" => Protocol::Http,
-        other => bail!("unsupported DSN scheme {other:?} for ch-go backend"),
+        other => bail!("unsupported DSN scheme {other:?}"),
     };
     let dsn_wants_tls =
         scheme == "clickhouses" || scheme == "https" || is_true(param("secure")) || is_true(param("tls"));
@@ -138,7 +138,7 @@ pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
         bail!("missing host in DSN");
     }
     if host.contains(',') {
-        bail!("multiple hosts are not supported by ch-go backend");
+        bail!("multiple hosts are not supported");
     }
     let port = match (port, protocol) {
         ("", Protocol::Native) => {

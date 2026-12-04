@@ -82,7 +82,7 @@ struct GroupMessage {
     event: Arc<DecoratedEvent>,
 }
 
-const COMPONENT: &str = "benthos_clickhouse_output";
+const COMPONENT: &str = "clickhouse_output";
 
 fn nanos(d: Duration) -> u64 {
     u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
@@ -245,7 +245,7 @@ impl Output {
                     }
                     _ = shutdown.wait_for(|stop| *stop) => {
                         for g in group {
-                            failures.insert(g.index, "context canceled".into());
+                            failures.insert(g.index, "shutting down".into());
                         }
                         return failures;
                     }
@@ -268,7 +268,7 @@ impl Output {
                     () = tokio::time::sleep(delay) => {}
                     _ = shutdown.wait_for(|stop| *stop) => {
                         for g in group {
-                            failures.insert(g.index, "context canceled".into());
+                            failures.insert(g.index, "shutting down".into());
                         }
                         return failures;
                     }
@@ -303,7 +303,7 @@ impl Output {
             attempt += 1;
             if *shutdown.borrow() {
                 for g in group {
-                    failures.insert(g.index, "context canceled".into());
+                    failures.insert(g.index, "shutting down".into());
                 }
                 return failures;
             }

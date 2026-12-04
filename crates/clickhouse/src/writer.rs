@@ -10,7 +10,7 @@ use tower_resilience_adaptive::AdaptiveError;
 use xatu_proto::xatu::DecoratedEvent;
 
 use crate::client::{Client, Lease, Payload, PoolStat, nanos, quote};
-use crate::config::{ChGoConfig, ClickHouseConfig, TableConfig, setting_value};
+use crate::config::{ClickHouseConfig, TableConfig, WriterConfig, setting_value};
 use crate::dsn::Protocol;
 use crate::limiter::AdaptiveLimiter;
 use crate::route::{FlattenError, Route};
@@ -55,7 +55,7 @@ impl FlushResult {
 
 pub struct Writer {
     cfg: ClickHouseConfig,
-    chgo: ChGoConfig,
+    settings: WriterConfig,
     metrics: Arc<Metrics>,
     client: Client,
     routes: HashMap<&'static str, Arc<dyn Route>>,
@@ -66,7 +66,7 @@ pub struct Writer {
     abandoned: Arc<Abandoned>,
 }
 
-const COMPONENT: &str = "chgo_writer";
+const COMPONENT: &str = "clickhouse_writer";
 
 const KILL_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -186,17 +186,16 @@ fn quote_ident(s: &str) -> String {
 
 impl Writer {
     pub fn new(cfg: &ClickHouseConfig, metrics: Arc<Metrics>) -> Result<Self> {
-        let endpoint = dsn::parse(&cfg.dsn, &cfg.tls)
-            .map_err(|e| anyhow::anyhow!("parsing clickhouse DSN for ch-go backend: {e}"))?;
-        cfg.chgo
+        let endpoint =
+            dsn::parse(&cfg.dsn, &cfg.tls).map_err(|e| anyhow::anyhow!("parsing clickhouse DSN: {e}"))?;
+        cfg.writer
             .validate()
-            .map_err(|e| anyhow::anyhow!("validating clickhouse ch-go config: {e}"))?;
-        let client = Client::with_config(&endpoint, &cfg.tls, &cfg.chgo).map_err(|e| {
-            anyhow::anyhow!("parsing clickhouse DSN for ch-go backend: resolving TLS config: {e}")
-        })?;
+            .map_err(|e| anyhow::anyhow!("validating clickhouse config: {e}"))?;
+        let client = Client::with_config(&endpoint, &cfg.tls, &cfg.writer)
+            .map_err(|e| anyhow::anyhow!("parsing clickhouse DSN: resolving TLS config: {e}"))?;
         Ok(Self {
             cfg: cfg.clone(),
-            chgo: cfg.chgo.clone(),
+            settings: cfg.writer.clone(),
             metrics,
             client,
             routes: HashMap::new(),
@@ -222,13 +221,13 @@ impl Writer {
     pub async fn start(self: &Arc<Self>) -> Result<()> {
         self.do_with_retry("dial_pool", |_| self.client.execute("SELECT 1"))
             .await
-            .map_err(|e| anyhow::anyhow!("opening ch-go connection pool: {e}"))?;
+            .map_err(|e| anyhow::anyhow!("opening clickhouse connection pool: {e}"))?;
         self.start_pool_metrics();
         tracing::info!(
             component = COMPONENT,
-            max_conns = self.chgo.max_conns,
-            min_conns = self.chgo.min_conns,
-            "ch-go ClickHouse connection pool established"
+            max_conns = self.settings.max_conns,
+            min_conns = self.settings.min_conns,
+            "ClickHouse connection pool established"
         );
         if let Err(e) = self.validate_tables().await {
             self.stop_pool_metrics().await;
@@ -245,7 +244,7 @@ impl Writer {
         if self.stopped.swap(true, Ordering::SeqCst) {
             return;
         }
-        tracing::info!(component = COMPONENT, "Stopping ch-go writer");
+        tracing::info!(component = COMPONENT, "Stopping ClickHouse writer");
         self.stop_pool_metrics().await;
         let mut kills = std::mem::take(
             &mut *self
@@ -258,7 +257,7 @@ impl Writer {
     }
 
     fn start_pool_metrics(self: &Arc<Self>) {
-        let interval = self.chgo.pool_metrics_interval.get();
+        let interval = self.settings.pool_metrics_interval.get();
         if interval.is_zero() {
             return;
         }
@@ -299,20 +298,18 @@ impl Writer {
     fn collect_pool_metrics(&self, prev: PoolStat) -> PoolStat {
         let stat = self.client.pool_stat();
         let m = &self.metrics;
-        m.chgo_pool_acquired_resources.set(stat.acquired as f64);
-        m.chgo_pool_idle_resources.set(stat.idle as f64);
-        m.chgo_pool_constructing_resources.set(stat.constructing as f64);
-        m.chgo_pool_total_resources.set(stat.total as f64);
-        m.chgo_pool_max_resources.set(stat.max as f64);
-        m.chgo_pool_acquire_duration
-            .set(stat.acquire_duration.as_secs_f64());
-        m.chgo_pool_empty_acquire_wait_time
-            .set(stat.empty_wait.as_secs_f64());
-        m.chgo_pool_acquire_total
+        m.pool_acquired_resources.set(stat.acquired as f64);
+        m.pool_idle_resources.set(stat.idle as f64);
+        m.pool_constructing_resources.set(stat.constructing as f64);
+        m.pool_total_resources.set(stat.total as f64);
+        m.pool_max_resources.set(stat.max as f64);
+        m.pool_acquire_duration.set(stat.acquire_duration.as_secs_f64());
+        m.pool_empty_acquire_wait_time.set(stat.empty_wait.as_secs_f64());
+        m.pool_acquire_total
             .inc_by(stat.acquire_count.saturating_sub(prev.acquire_count) as f64);
-        m.chgo_pool_empty_acquire_total
+        m.pool_empty_acquire_total
             .inc_by(stat.empty_acquire_count.saturating_sub(prev.empty_acquire_count) as f64);
-        m.chgo_pool_canceled_acquire_total.inc_by(
+        m.pool_canceled_acquire_total.inc_by(
             stat.canceled_acquire_count
                 .saturating_sub(prev.canceled_acquire_count) as f64,
         );
@@ -484,11 +481,11 @@ impl Writer {
             table: table.clone(),
             base_table: base,
             config,
-            limiter: AdaptiveLimiter::new(&self.chgo.adaptive_limiter),
+            limiter: AdaptiveLimiter::new(&self.settings.adaptive_limiter),
             route,
             sampler: LogSampler::new(Duration::from_secs(30)),
         });
-        tracing::info!(component = COMPONENT, table = %table, has_batch_factory = tw.route.is_some(), "Created ch-go table writer");
+        tracing::info!(component = COMPONENT, table = %table, has_batch_factory = tw.route.is_some(), "Created ClickHouse table writer");
         tables.insert(table, tw.clone());
         tw
     }
@@ -703,7 +700,7 @@ impl Writer {
             })
             .await;
         if let Err(e) = res {
-            tracing::error!(component = COMPONENT, table = %tw.table, error = %e, rows, "Failed to send ch-go batch");
+            tracing::error!(component = COMPONENT, table = %tw.table, error = %e, rows, "Failed to send ClickHouse batch");
             self.metrics
                 .write_errors
                 .with_label_values(&[tw.table.as_str()])
@@ -711,7 +708,7 @@ impl Writer {
             let cause = match e {
                 WriteError::ClickHouse { code, message } => WriteError::ClickHouse {
                     code,
-                    message: format!("sending ch-go batch for {}: {message}", tw.table),
+                    message: format!("sending batch for {}: {message}", tw.table),
                 },
                 other => other,
             };
@@ -730,7 +727,7 @@ impl Writer {
             .batch_size
             .with_label_values(&[tw.table.as_str()])
             .observe(rows as f64);
-        tracing::debug!(component = COMPONENT, table = %tw.table, rows, events = event_count, duration = nanos(elapsed), "Flushed ch-go batch");
+        tracing::debug!(component = COMPONENT, table = %tw.table, rows, events = event_count, duration = nanos(elapsed), "Flushed ClickHouse batch");
         (invalid, Ok(()))
     }
 
@@ -781,17 +778,17 @@ impl Writer {
         F: FnMut(Option<Instant>) -> Fut,
         Fut: Future<Output = Result<T, WriteError>>,
     {
-        let max = u32::try_from(self.chgo.max_retries).unwrap_or(0);
+        let max = u32::try_from(self.settings.max_retries).unwrap_or(0);
         let mut last: Option<WriteError> = None;
         for attempt in 0..=max {
             if attempt > 0 {
                 self.metrics.write_retries.with_label_values(&[operation]).inc();
                 let delay = self
-                    .chgo
+                    .settings
                     .retry_base_delay
                     .get()
                     .saturating_mul(1 << (attempt - 1).min(30))
-                    .min(self.chgo.retry_max_delay.get());
+                    .min(self.settings.retry_max_delay.get());
                 tracing::debug!(
                     component = COMPONENT,
                     operation,
@@ -799,11 +796,11 @@ impl Writer {
                     max,
                     delay = nanos(delay),
                     error = last.as_ref().map(ToString::to_string),
-                    "Retrying ch-go operation after transient error"
+                    "Retrying ClickHouse operation after transient error"
                 );
                 tokio::time::sleep(delay).await;
             }
-            let timeout = self.chgo.query_timeout.get();
+            let timeout = self.settings.query_timeout.get();
             let res = if timeout.is_zero() {
                 f(None).await
             } else {
@@ -825,8 +822,8 @@ impl Writer {
         }
         let last = last.unwrap_or(WriteError::Other("unknown".into()));
         let message = format!(
-            "ch-go operation {operation:?} exceeded max retries ({}): {last}",
-            self.chgo.max_retries
+            "ClickHouse operation {operation:?} exceeded max retries ({}): {last}",
+            self.settings.max_retries
         );
         Err(match last {
             WriteError::ClickHouse { code, .. } => WriteError::ClickHouse { code, message },

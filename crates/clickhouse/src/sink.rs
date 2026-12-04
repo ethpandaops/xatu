@@ -354,8 +354,8 @@ mod tests {
         let cfg: SinkConfig = output::decode(&Some(raw)).unwrap();
         assert_eq!(cfg.metrics_subsystem, "cannon");
         assert_eq!(cfg.restrict_to_table_prefixes, ["canonical_"]);
-        assert!(!cfg.clickhouse.chgo.adaptive_limiter.enabled);
-        assert_eq!(cfg.clickhouse.chgo.max_conns, 64);
+        assert!(!cfg.clickhouse.writer.adaptive_limiter.enabled);
+        assert_eq!(cfg.clickhouse.writer.max_conns, 64);
         assert!(cfg.clickhouse.fail_on_missing_tables);
         let table = cfg.clickhouse.table_config_for("canonical_beacon_block");
         assert_eq!(

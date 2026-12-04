@@ -15,7 +15,6 @@ mod events;
 mod execution;
 mod forkchoice;
 mod hexfmt;
-mod networks;
 mod produce_block_v4;
 mod schedules;
 mod sentry;

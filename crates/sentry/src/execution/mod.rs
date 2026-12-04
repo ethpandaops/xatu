@@ -36,7 +36,7 @@ use self::{
     removals::RemovedTx,
     state_size::StateSizeWatcher,
 };
-use crate::{events::shift, hexfmt::prefixed, networks::NETWORK_NAME_UNKNOWN, sentry::Sentry};
+use crate::{beacon::NETWORK_NAME_UNKNOWN, events::shift, hexfmt::prefixed, sentry::Sentry};
 
 const WATCHER_MEMPOOL: &str = "mempool";
 const WATCHER_STATE_SIZE: &str = "state_size";

@@ -37,14 +37,13 @@ use xatu_proto::{
 };
 
 use crate::{
-    beacon::{BeaconNode, DutyUpdate, EpochCommittees, Spec},
+    beacon::{BeaconNode, DutyUpdate, EpochCommittees, NETWORK_NAME_UNKNOWN, Spec},
     block,
     cache::{DuplicateCache, hash_bytes},
     config::Config,
     events::{self, Converted, Stamp, decorate, root},
     forkchoice::ForkChoice,
     hexfmt::prefixed,
-    networks::NETWORK_NAME_UNKNOWN,
     sse,
 };
 use xatu_common::duration;

@@ -20,11 +20,7 @@ use sha2::Digest;
 use tokio::sync::{Mutex, Notify, mpsc};
 use types::Epoch;
 
-use crate::{
-    config::EthereumConfig,
-    networks::{self, NETWORK_NAME_NONE, Network},
-    wallclock::Wallclock,
-};
+use crate::{config::EthereumConfig, wallclock::Wallclock};
 use xatu_common::duration;
 
 pub(crate) type Spec = types::MainnetEthSpec;
@@ -93,6 +89,15 @@ impl ChainSpec {
                 .position(|f| *f == "gloas")
                 .unwrap_or(usize::MAX))
     }
+}
+
+pub(crate) const NETWORK_NAME_NONE: &str = "none";
+pub(crate) const NETWORK_NAME_UNKNOWN: &str = "unknown";
+
+#[derive(Debug, Clone)]
+pub(crate) struct Network {
+    pub(crate) name: String,
+    pub(crate) id: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -208,7 +213,10 @@ impl BeaconNode {
                 meta: RwLock::new(Metadata {
                     genesis: None,
                     spec: None,
-                    network: Network::none(),
+                    network: Network {
+                        name: NETWORK_NAME_NONE.to_string(),
+                        id: 0,
+                    },
                     node_version: String::new(),
                     node_id_hash: String::new(),
                     identity: false,
@@ -337,8 +345,12 @@ impl BeaconNode {
             .genesis
             .as_ref()
             .ok_or_else(|| anyhow!("genesis is not available"))?;
-        let mut network =
-            networks::derive_from_genesis_root(&format!("{:?}", genesis.genesis_validators_root));
+        let root = format!("{:?}", genesis.genesis_validators_root);
+        let (id, name) = xatu_common::networks::from_genesis_root(&root).unwrap_or((0, NETWORK_NAME_UNKNOWN));
+        let mut network = Network {
+            name: name.to_string(),
+            id,
+        };
         if !self.override_network_name.is_empty() {
             network.name.clone_from(&self.override_network_name);
             network.id = m.spec.as_ref().map_or(0, |s| s.deposit_chain_id);

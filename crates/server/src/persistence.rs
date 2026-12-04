@@ -126,6 +126,22 @@ fn refs(params: &[Param]) -> Vec<&(dyn ToSql + Sync)> {
     params.iter().map(|p| p.as_ref() as &(dyn ToSql + Sync)).collect()
 }
 
+fn any<T: ToSql + Sync + Send + 'static>(
+    params: &mut Vec<Param>,
+    column: &str,
+    values: Vec<T>,
+) -> Option<String> {
+    if values.is_empty() {
+        return None;
+    }
+    params.push(Box::new(values));
+    Some(format!("{column} = ANY(${})", params.len()))
+}
+
+fn network_id_strings(ids: &[u64]) -> Vec<String> {
+    ids.iter().map(u64::to_string).collect()
+}
+
 fn placeholders(start: usize, n: usize) -> String {
     (start..start + n)
         .map(|i| format!("${i}"))
@@ -308,16 +324,8 @@ impl Client {
     ) -> Result<Vec<String>> {
         let mut params: Vec<Param> = Vec::new();
         let mut conds = Vec::new();
-        if !network_ids.is_empty() {
-            params.push(Box::new(
-                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
-            ));
-            conds.push(format!("network_id = ANY(${})", params.len()));
-        }
-        if !hashes.is_empty() {
-            params.push(Box::new(hashes.to_vec()));
-            conds.push(format!("{bytes_column} = ANY(${})", params.len()));
-        }
+        conds.extend(any(&mut params, "network_id", network_id_strings(network_ids)));
+        conds.extend(any(&mut params, bytes_column, hashes.to_vec()));
         params.push(Box::new(limit));
         let filter = if conds.is_empty() {
             String::new()
@@ -438,20 +446,13 @@ impl Client {
             "nre.create_time > now() - interval '1 week'".to_string(),
             "(nra.active_clients < 2 OR nra.active_clients IS NULL)".to_string(),
         ];
-        if !ignored.is_empty() {
-            params.push(Box::new(ignored.to_vec()));
-            conds.push(format!("NOT (nre.enr = ANY(${}))", params.len()));
-        }
-        if !network_ids.is_empty() {
-            params.push(Box::new(
-                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
-            ));
-            conds.push(format!("nre.network_id = ANY(${})", params.len()));
-        }
-        if !fork_id_hashes.is_empty() {
-            params.push(Box::new(fork_id_hashes.to_vec()));
-            conds.push(format!("nre.fork_id_hash = ANY(${})", params.len()));
-        }
+        conds.extend(any(&mut params, "nre.enr", ignored.to_vec()).map(|c| format!("NOT ({c})")));
+        conds.extend(any(
+            &mut params,
+            "nre.network_id",
+            network_id_strings(network_ids),
+        ));
+        conds.extend(any(&mut params, "nre.fork_id_hash", fork_id_hashes.to_vec()));
         for cap in capabilities {
             params.push(Box::new(format!("%{cap}%")));
             conds.push(format!("nre.capabilities LIKE ${}", params.len()));
@@ -480,16 +481,12 @@ impl Client {
             "nrc.create_time > now() - interval '1 week'".to_string(),
             "(nra.active_clients < 2 OR nra.active_clients IS NULL)".to_string(),
         ];
-        if !ignored.is_empty() {
-            params.push(Box::new(ignored.to_vec()));
-            conds.push(format!("NOT (nrc.enr = ANY(${}))", params.len()));
-        }
-        if !network_ids.is_empty() {
-            params.push(Box::new(
-                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
-            ));
-            conds.push(format!("nrc.network_id = ANY(${})", params.len()));
-        }
+        conds.extend(any(&mut params, "nrc.enr", ignored.to_vec()).map(|c| format!("NOT ({c})")));
+        conds.extend(any(
+            &mut params,
+            "nrc.network_id",
+            network_id_strings(network_ids),
+        ));
         params.push(Box::new(limit));
         let sql = format!(
             "SELECT nrc.enr, COALESCE(nra.active_clients, 0) AS active_clients, \

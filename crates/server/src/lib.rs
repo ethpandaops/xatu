@@ -23,10 +23,10 @@ use std::{
 use anyhow::{Context, Result, anyhow};
 use tokio::sync::watch;
 use tonic::{codec::CompressionEncoding, server::NamedService};
-use tonic_health::pb::health_check_response::ServingStatus;
 use xatu_proto::xatu::{coordinator_server::CoordinatorServer, event_ingester_server::EventIngesterServer};
 
 pub use config::Config;
+use health::ServingStatus;
 
 const MAX_RECV_MSG_SIZE: usize = 100 * 1024 * 1024;
 const EVENT_INGESTER: &str = "xatu.EventIngester";
@@ -250,7 +250,10 @@ async fn start(cfg: Config) -> Result<()> {
     };
     let mut routes = tonic::service::RoutesBuilder::default();
     routes.add_service(health.service());
-    let mut registered = vec![(health::HealthService::NAME.to_string(), health::Health::methods())];
+    let mut registered = vec![(
+        health::HealthServer::<health::Health>::NAME.to_string(),
+        health::Health::methods(),
+    )];
 
     if let Some(p) = &ingester {
         tracing::info!("server/module" = "event-ingester", "Starting module");

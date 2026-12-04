@@ -10669,6 +10669,7 @@ dependencies = [
  "tonic",
  "tonic-health",
  "tonic-prost",
+ "tonic-prost-build",
  "tonic-reflection",
  "tracing",
  "xatu-common",

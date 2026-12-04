@@ -1,39 +1,34 @@
 use std::{
     collections::HashMap,
-    convert::Infallible,
     sync::{Arc, RwLock},
 };
 
 use tokio::sync::watch;
-use tonic::{
-    Request, Response, Status,
-    body::Body,
-    codec::CompressionEncoding,
-    codegen::{BoxFuture, Context, EnabledCompressionEncodings, Poll, Service, StdError, http},
-    server::{NamedService, UnaryService},
-};
-use tonic_health::pb::{
-    HealthCheckRequest, HealthCheckResponse,
-    health_check_response::ServingStatus,
-    health_server::{Health as HealthApi, HealthServer},
-};
+use tonic::{Request, Response, Status, codec::CompressionEncoding};
 
 use crate::grpc::{ObservedStream, observe};
+
+#[allow(
+    clippy::all,
+    clippy::pedantic,
+    clippy::allow_attributes_without_reason,
+    unreachable_pub,
+    unused_qualifications,
+    reason = "tonic and prost generated code"
+)]
+mod pb {
+    include!(concat!(env!("OUT_DIR"), "/grpc.health.v1.rs"));
+}
+
+use pb::{
+    HealthCheckRequest, HealthCheckResponse, HealthListRequest, HealthListResponse,
+    health_server::Health as HealthApi,
+};
+pub use pb::{health_check_response::ServingStatus, health_server::HealthServer};
 
 const SERVICE: &str = "grpc.health.v1.Health";
 
 type Statuses = Arc<RwLock<HashMap<String, watch::Sender<Option<ServingStatus>>>>>;
-
-/// `grpc.health.v1.HealthListRequest`, which `tonic-health` does not generate.
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct HealthListRequest {}
-
-/// `grpc.health.v1.HealthListResponse`, which `tonic-health` does not generate.
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct HealthListResponse {
-    #[prost(map = "string, message", tag = "1")]
-    pub statuses: HashMap<String, HealthCheckResponse>,
-}
 
 /// The gRPC health service: `Check`, `Watch` (unknown
 /// services stream `SERVICE_UNKNOWN`) and `List`, each instrumented with the
@@ -98,13 +93,10 @@ impl Health {
             .subscribe()
     }
 
-    pub fn service(&self) -> HealthService {
-        HealthService {
-            server: HealthServer::new(self.clone())
-                .accept_compressed(CompressionEncoding::Gzip)
-                .send_compressed(CompressionEncoding::Gzip),
-            health: self.clone(),
-        }
+    pub fn service(&self) -> HealthServer<Self> {
+        HealthServer::new(self.clone())
+            .accept_compressed(CompressionEncoding::Gzip)
+            .send_compressed(CompressionEncoding::Gzip)
     }
 }
 
@@ -128,6 +120,23 @@ impl HealthApi for Health {
         .await
     }
 
+    async fn list(
+        &self,
+        _request: Request<HealthListRequest>,
+    ) -> Result<Response<HealthListResponse>, Status> {
+        observe(SERVICE, "List", async {
+            let statuses = self
+                .statuses
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .filter_map(|(name, tx)| tx.borrow().map(|s| (name.clone(), response(s))))
+                .collect();
+            Ok(Response::new(HealthListResponse { statuses }))
+        })
+        .await
+    }
+
     type WatchStream = ObservedStream<HealthCheckResponse>;
 
     async fn watch(
@@ -147,68 +156,5 @@ impl HealthApi for Health {
             "Watch",
             Box::pin(stream),
         )))
-    }
-}
-
-struct List(Health);
-
-impl UnaryService<HealthListRequest> for List {
-    type Response = HealthListResponse;
-    type Future = BoxFuture<Response<HealthListResponse>, Status>;
-
-    fn call(&mut self, _request: Request<HealthListRequest>) -> Self::Future {
-        let health = self.0.clone();
-        Box::pin(async move {
-            observe(SERVICE, "List", async {
-                let statuses = health
-                    .statuses
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .iter()
-                    .filter_map(|(name, tx)| tx.borrow().map(|s| (name.clone(), response(s))))
-                    .collect();
-                Ok(Response::new(HealthListResponse { statuses }))
-            })
-            .await
-        })
-    }
-}
-
-/// `HealthServer` plus the `List` method.
-#[derive(Clone)]
-pub struct HealthService {
-    server: HealthServer<Health>,
-    health: Health,
-}
-
-impl NamedService for HealthService {
-    const NAME: &'static str = SERVICE;
-}
-
-impl<B> Service<http::Request<B>> for HealthService
-where
-    B: tonic::codegen::Body + Send + 'static,
-    B::Error: Into<StdError> + Send + 'static,
-{
-    type Response = http::Response<Body>;
-    type Error = Infallible;
-    type Future = BoxFuture<Self::Response, Self::Error>;
-
-    fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        Poll::Ready(Ok(()))
-    }
-
-    fn call(&mut self, req: http::Request<B>) -> Self::Future {
-        if req.uri().path() != "/grpc.health.v1.Health/List" {
-            return self.server.call(req);
-        }
-        let list = List(self.health.clone());
-        Box::pin(async move {
-            let mut gzip = EnabledCompressionEncodings::default();
-            gzip.enable(CompressionEncoding::Gzip);
-            let mut grpc = tonic::server::Grpc::new(tonic_prost::ProstCodec::default())
-                .apply_compression_config(gzip, gzip);
-            Ok(grpc.unary(list, req).await)
-        })
     }
 }

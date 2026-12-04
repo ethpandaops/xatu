@@ -1373,6 +1373,38 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn blinded_proposals_are_skipped() {
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon.clone(), vec![recorder.clone()]);
+        let slot = beacon.wallclock().unwrap().current_slot();
+
+        sentry
+            .clone()
+            .fetch_decorated_validator_block(slot)
+            .await
+            .unwrap();
+
+        assert!(recorder.0.lock().is_empty());
+    }
+
+    #[tokio::test]
     async fn current_epoch_proposer_duties_are_emitted_once_at_startup() {
         let genesis_time = SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

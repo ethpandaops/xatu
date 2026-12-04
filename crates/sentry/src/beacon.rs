@@ -964,7 +964,8 @@ pub(crate) mod tests {
                     Json(json!({"data": {
                         "SLOT_DURATION_MS": SLOT_MS.to_string(),
                         "SLOTS_PER_EPOCH": SLOTS_PER_EPOCH.to_string(),
-                        "DEPOSIT_CHAIN_ID": "1"
+                        "DEPOSIT_CHAIN_ID": "1",
+                        "FULU_FORK_EPOCH": "0"
                     }}))
                 }),
             )
@@ -996,6 +997,22 @@ pub(crate) mod tests {
                 get(move || async move { Json(json!({"data": {"enr": enr}})) }),
             )
             .route("/eth/v1/beacon/states/head/committees", get(committees))
+            .route(
+                "/eth/v3/validator/blocks/{slot}",
+                get(|| async {
+                    let spec = types::ForkName::Fulu.make_genesis_spec(types::ChainSpec::mainnet());
+                    let block = types::BeaconBlock::<Spec, types::BlindedPayload<Spec>>::empty(&spec);
+                    (
+                        [
+                            ("Eth-Consensus-Version", "fulu"),
+                            ("Eth-Execution-Payload-Blinded", "true"),
+                            ("Eth-Execution-Payload-Value", "1"),
+                            ("Eth-Consensus-Block-Value", "1"),
+                        ],
+                        Json(json!({"version": "fulu", "execution_payload_blinded": true, "execution_payload_value": "1", "consensus_block_value": "1", "data": block})),
+                    )
+                }),
+            )
             .route(
                 "/eth/v1/validator/duties/proposer/{epoch}",
                 get(|Path(epoch): Path<u64>| async move {

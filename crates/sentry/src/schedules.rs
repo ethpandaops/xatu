@@ -217,7 +217,10 @@ impl Sentry {
             let block = match rsp.data {
                 ProduceBlockV3Response::Full(FullBlockContents::BlockContents(c)) => c.block,
                 ProduceBlockV3Response::Full(FullBlockContents::Block(b)) => b,
-                ProduceBlockV3Response::Blinded(_) => return Err(anyhow!("unexpected blinded proposal")),
+                ProduceBlockV3Response::Blinded(_) => {
+                    tracing::debug!(module = "sentry", version = %meta.consensus_version, "Ignoring blinded proposal");
+                    return Ok(());
+                }
             };
             (
                 block::convert_proposal(&block)?,

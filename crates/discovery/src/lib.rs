@@ -240,7 +240,7 @@ async fn apply_network_config(x: &mut XatuConfig) -> Result<()> {
     else {
         return Ok(());
     };
-    tracing::info!(url = %url, "Fetching network configuration from URL");
+    tracing::info!(url = %xatu_common::redact::origin(&url), "Fetching network configuration from URL");
     let fetched = devnet::fetch(&url)
         .await
         .context("failed to fetch network config")?;

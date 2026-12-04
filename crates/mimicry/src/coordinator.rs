@@ -44,7 +44,7 @@ impl Coordinator {
                 if let Some(url) = cfg.network_config.as_ref().map(|n| n.url.clone())
                     && !url.is_empty()
                 {
-                    tracing::info!(url = %url, "Fetching network configuration from URL");
+                    tracing::info!(url = %xatu_common::redact::origin(&url), "Fetching network configuration from URL");
                     let devnet = devnet::fetch(&url)
                         .await
                         .map_err(|e| anyhow!("failed to fetch network config: {e:#}"))?;

@@ -11,8 +11,8 @@ use alloy_primitives::B256;
 use anyhow::{Result, anyhow, bail};
 use futures::future::BoxFuture;
 use serde_json::{Map, Value, value::RawValue};
-use tokio::{sync::mpsc, task::JoinHandle};
-use tokio_util::sync::CancellationToken;
+use tokio::{sync::mpsc, task::JoinSet};
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use super::{
     breaker::{Breaker, State},
@@ -63,7 +63,7 @@ pub(crate) struct MempoolWatcher {
     txpool_breaker: Breaker,
     pending_breaker: Breaker,
     cancel: CancellationToken,
-    tasks: Mutex<Vec<JoinHandle<()>>>,
+    tasks: TaskTracker,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -104,7 +104,7 @@ impl MempoolWatcher {
             subscribed: AtomicBool::new(false),
             batch_running: AtomicBool::new(false),
             cancel,
-            tasks: Mutex::new(Vec::new()),
+            tasks: TaskTracker::new(),
         })
     }
 
@@ -116,7 +116,7 @@ impl MempoolWatcher {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        lock(&self.tasks).push(tokio::spawn(fut));
+        self.tasks.spawn(fut);
     }
 
     pub(crate) fn start(self: &Arc<Self>) -> Result<()> {
@@ -165,10 +165,8 @@ impl MempoolWatcher {
             "Stopping mempool watcher"
         );
         self.cancel.cancel();
-        let tasks: Vec<_> = lock(&self.tasks).drain(..).collect();
-        for t in tasks {
-            let _ = t.await;
-        }
+        self.tasks.close();
+        self.tasks.wait().await;
     }
 
     fn set_subscribed(&self, subscribed: bool) {
@@ -507,8 +505,11 @@ impl MempoolWatcher {
                     continue;
                 }
                 let batch = me.clone();
-                tokio::spawn(async move {
-                    batch.process_batch().await;
+                me.spawn(async move {
+                    tokio::select! {
+                        () = batch.cancel.cancelled() => {}
+                        () = batch.process_batch() => {}
+                    }
                     batch.batch_running.store(false, Ordering::Release);
                 });
             }
@@ -612,21 +613,19 @@ impl MempoolWatcher {
         };
         let without_data = Arc::new(without_data);
         let semaphore = Arc::new(tokio::sync::Semaphore::new(concurrency));
-        let mut running = Vec::with_capacity(batches.len());
+        let mut running = JoinSet::new();
         for (index, batch) in batches.into_iter().enumerate() {
             let Ok(permit) = semaphore.clone().acquire_owned().await else {
                 break;
             };
             let me = self.clone();
             let records = without_data.clone();
-            running.push(tokio::spawn(async move {
+            running.spawn(async move {
                 me.fetch_batch(index, batch, &records).await;
                 drop(permit);
-            }));
+            });
         }
-        for r in running {
-            let _ = r.await;
-        }
+        while running.join_next().await.is_some() {}
         self.metrics.observe_batch_duration(start.elapsed().as_secs_f64());
     }
 

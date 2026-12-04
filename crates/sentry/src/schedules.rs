@@ -45,9 +45,8 @@ where
         let mut t = tokio::time::interval(every.max(Duration::from_millis(1)));
         loop {
             t.tick().await;
-            let me = me.clone();
-            let fut = f(me);
-            tokio::spawn(async move {
+            let fut = f(me.clone());
+            me.spawn_task(async move {
                 if let Err(e) = fut.await {
                     tracing::error!(
                         module = "sentry",
@@ -82,11 +81,11 @@ where
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
                 };
-                let me = me.clone();
+                let task = me.clone();
                 let f = f.clone();
-                tokio::spawn(async move {
+                me.spawn_task(async move {
                     tokio::time::sleep(offset).await;
-                    if let Err(e) = f(me, slot).await {
+                    if let Err(e) = f(task, slot).await {
                         tracing::error!(
                             module = "sentry",
                             proccer = "at_slot_time",

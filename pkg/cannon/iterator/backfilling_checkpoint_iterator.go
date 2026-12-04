@@ -419,8 +419,8 @@ func (c *BackfillingCheckpoint) Next(ctx context.Context) (rsp *BackFillingCheck
 		//nolint:gosec // Only used for metrics
 		c.metrics.SetLag(c.cannonType.String(), c.networkName, BackfillingCheckpointDirectionBackfill, float64(phase0.Epoch(marker.BackfillEpoch)-backfillTargetEpoch))
 
-		if marker.FinalizedEpoch == 0 {
-			// If the marker is empty, we haven't started yet, so we should return the current checkpoint.
+		notStarted := marker.GetFinalizedEpoch() == 0 && marker.GetBackfillEpoch() < 0
+		if notStarted {
 			return &BackFillingCheckpointNextResponse{
 				Next:       checkpoint.Epoch,
 				LookAheads: c.calculateFinalizedLookAheads(checkpoint.Epoch, checkpoint.Epoch),

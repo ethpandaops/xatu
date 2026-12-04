@@ -540,48 +540,44 @@ fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &Cancell
             }
             let (s, c) = (status.clone(), coordinator.clone());
             tokio::spawn(async move {
-                tracing::info!(
-                    records = s.active_execution(),
-                    "Execution records currently trying to dial"
-                );
-                if s.active_execution() == 0 {
-                    tracing::info!(
-                        "No active execution records to dial, requesting stale records from coordinator"
-                    );
-                    match c.list_stale_execution().await {
-                        Ok(records) => {
-                            tracing::info!(
-                                records = records.len(),
-                                "Adding stale execution node records to status"
-                            );
-                            s.add_execution_node_records(records);
-                        }
-                        Err(e) => tracing::error!(error = %e, "Failed to list stale execution node records"),
-                    }
-                }
+                let list = c.list_stale_execution();
+                refill_stale("Execution", s.active_execution(), list, |r| {
+                    s.add_execution_node_records(r);
+                })
+                .await;
             });
             let (s, c) = (status.clone(), coordinator.clone());
             tokio::spawn(async move {
-                tracing::info!(
-                    records = s.active_consensus(),
-                    "Consensus records currently trying to dial"
-                );
-                if s.active_consensus() == 0 {
-                    tracing::info!(
-                        "No active consensus records to dial, requesting stale records from coordinator"
-                    );
-                    match c.list_stale_consensus().await {
-                        Ok(records) => {
-                            tracing::info!(
-                                records = records.len(),
-                                "Adding stale consensus node records to status"
-                            );
-                            s.add_consensus_node_records(records);
-                        }
-                        Err(e) => tracing::error!(error = %e, "Failed to list stale consensus node records"),
-                    }
-                }
+                let list = c.list_stale_consensus();
+                refill_stale("Consensus", s.active_consensus(), list, |r| {
+                    s.add_consensus_node_records(r);
+                })
+                .await;
             });
         }
     });
+}
+
+async fn refill_stale(
+    layer: &str,
+    active: i64,
+    list: impl Future<Output = Result<Vec<String>>>,
+    add: impl FnOnce(Vec<String>),
+) {
+    tracing::info!(records = active, "{layer} records currently trying to dial");
+    if active != 0 {
+        return;
+    }
+    let layer = layer.to_lowercase();
+    tracing::info!("No active {layer} records to dial, requesting stale records from coordinator");
+    match list.await {
+        Ok(records) => {
+            tracing::info!(
+                records = records.len(),
+                "Adding stale {layer} node records to status"
+            );
+            add(records);
+        }
+        Err(e) => tracing::error!(error = %e, "Failed to list stale {layer} node records"),
+    }
 }

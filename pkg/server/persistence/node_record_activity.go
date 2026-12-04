@@ -132,7 +132,7 @@ func (c *Client) ListAvailableExecutionNodeRecords(ctx context.Context, clientID
 
 	sb.Where(where...)
 	sb.GroupBy("nre.enr")
-	sb.OrderBy("last_connect_time ASC")
+	sb.OrderBy("last_connect_time DESC")
 	sb.Limit(limit)
 
 	sqlQuery, args := sb.Build()

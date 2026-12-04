@@ -31,9 +31,13 @@ impl Backoff {
         if now.saturating_duration_since(self.started) > Self::MAX_ELAPSED {
             return None;
         }
+        Some(self.delay())
+    }
+
+    pub(crate) fn delay(&mut self) -> Duration {
         let current = self.interval;
         self.interval = current.mul_f64(Self::MULTIPLIER).min(Self::MAX);
-        Some(current.mul_f64(0.5 + rand::random::<f64>()))
+        current.mul_f64(0.5 + rand::random::<f64>())
     }
 }
 

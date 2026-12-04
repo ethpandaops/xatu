@@ -19,7 +19,7 @@ use super::{
     metrics::Metrics,
     removals::PoolTracker,
 };
-use crate::{config::ExecutionConfig, sentry::Sentry};
+use crate::{config::ExecutionConfig, sentry::Sentry, sse::Backoff};
 use xatu_common::duration;
 
 const COMPONENT: &str = "execution/mempool_watcher";
@@ -59,31 +59,6 @@ pub(crate) struct MempoolWatcher {
     pending_breaker: Breaker,
     cancel: CancellationToken,
     tasks: Mutex<Vec<JoinHandle<()>>>,
-}
-
-struct ExponentialBackoff {
-    current: Duration,
-}
-
-impl ExponentialBackoff {
-    const INITIAL: Duration = Duration::from_millis(500);
-    const MAX: Duration = Duration::from_mins(1);
-
-    fn reset(&mut self) {
-        self.current = Self::INITIAL;
-    }
-
-    fn next(&mut self) -> Duration {
-        let current = self.current.as_secs_f64();
-        let delta = 0.5 * current;
-        let next = (current - delta) + rand::random::<f64>() * (2.0 * delta + 1e-9);
-        self.current = if self.current.as_secs_f64() >= Self::MAX.as_secs_f64() / 1.5 {
-            Self::MAX
-        } else {
-            self.current.mul_f64(1.5)
-        };
-        Duration::from_secs_f64(next)
-    }
 }
 
 impl MempoolWatcher {
@@ -202,9 +177,7 @@ impl MempoolWatcher {
     async fn run_subscription(self: Arc<Self>) {
         const MAX_ELAPSED: Duration = Duration::from_mins(15);
         let started = Instant::now();
-        let mut backoff = ExponentialBackoff {
-            current: ExponentialBackoff::INITIAL,
-        };
+        let mut backoff = Backoff::new(Instant::now());
         loop {
             if self.cancel.is_cancelled() {
                 tracing::error!(
@@ -223,7 +196,7 @@ impl MempoolWatcher {
                 tracing::error!(module = "sentry", component = COMPONENT, error = %err, "websocket subscription permanently failed");
                 return;
             }
-            let next = backoff.next();
+            let next = backoff.delay();
             if started.elapsed() + next > MAX_ELAPSED {
                 tracing::error!(module = "sentry", component = COMPONENT, error = %err, "websocket subscription permanently failed");
                 return;
@@ -248,7 +221,7 @@ impl MempoolWatcher {
         }
     }
 
-    async fn subscribe_once(&self, backoff: &mut ExponentialBackoff) -> Result<()> {
+    async fn subscribe_once(&self, backoff: &mut Backoff) -> Result<()> {
         self.set_subscribed(false);
         let subscribed = tokio::select! {
             () = self.cancel.cancelled() => return Ok(()),
@@ -268,7 +241,7 @@ impl MempoolWatcher {
             topic = SUB_NEW_PENDING,
             "Subscribed to newPendingTransactions"
         );
-        backoff.reset();
+        *backoff = Backoff::new(Instant::now());
         loop {
             let item = tokio::select! {
                 () = self.cancel.cancelled() => {

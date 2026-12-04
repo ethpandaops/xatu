@@ -24,6 +24,24 @@ impl Collection {
     }
 }
 
+#[derive(Debug)]
+struct ExitError {
+    status: ExitStatus,
+    output: String,
+}
+
+impl std::fmt::Display for ExitError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.output.is_empty() {
+            write!(f, "{}", self.status)
+        } else {
+            write!(f, "{}: {}", self.status, self.output)
+        }
+    }
+}
+
+impl std::error::Error for ExitError {}
+
 struct OutputDir(PathBuf);
 
 impl Drop for OutputDir {
@@ -96,20 +114,19 @@ impl Runner {
             .stdin(Stdio::null())
             .kill_on_drop(true)
             .output()
-            .await;
-        let failure = match &output {
-            Ok(out) if out.status.success() => None,
-            Ok(out) => Some((
-                exit_status_text(out.status),
-                combined_output(&out.stdout, &out.stderr),
-            )),
-            Err(e) => Some((exec_error_text(&self.cfg.binary_path, e), String::new())),
-        };
-        if let Some((status, out)) = failure {
-            bail!(
-                "cryo {dataset} [{from}:{to}] failed: {status}: {}",
-                redact_rpc(&out, &self.rpc)
-            );
+            .await
+            .with_context(|| {
+                format!(
+                    "failed to start cryo {} for {dataset} [{from}:{to}]",
+                    self.cfg.binary_path
+                )
+            })?;
+        if !output.status.success() {
+            let error = ExitError {
+                status: output.status,
+                output: redact_rpc(&combined_output(&output.stdout, &output.stderr), &self.rpc),
+            };
+            return Err(anyhow::Error::new(error).context(format!("cryo {dataset} [{from}:{to}] failed")));
         }
 
         let files = parquet_files(&dir.0)?;
@@ -165,49 +182,21 @@ fn combined_output(stdout: &[u8], stderr: &[u8]) -> String {
     }
 }
 
-fn exit_status_text(status: ExitStatus) -> String {
-    if let Some(code) = status.code() {
-        return format!("exit status {code}");
-    }
-    #[cfg(unix)]
-    if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
-        let name = match signal {
-            1 => "hangup".to_string(),
-            2 => "interrupt".to_string(),
-            6 => "aborted".to_string(),
-            9 => "killed".to_string(),
-            11 => "segmentation fault".to_string(),
-            15 => "terminated".to_string(),
-            n => format!("signal {n}"),
-        };
-        return format!("signal: {name}");
-    }
-    status.to_string()
-}
-
-fn exec_error_text(binary: &str, e: &std::io::Error) -> String {
-    if e.kind() == std::io::ErrorKind::NotFound {
-        if binary.contains('/') {
-            return format!("fork/exec {binary}: no such file or directory");
-        }
-        return format!("exec: \"{binary}\": executable file not found in $PATH");
-    }
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text).to_lowercase();
-    format!("fork/exec {binary}: {text}")
-}
-
-// cryo echoes its RPC URL, basic-auth password included.
+// cryo echoes its RPC URL, credentials, path and query included.
 fn redact_rpc(s: &str, rpc: &str) -> String {
-    let Ok(url) = reqwest::Url::parse(rpc) else {
-        return s.to_string();
-    };
-    let Some(password) = url.password().filter(|p| !p.is_empty()) else {
-        return s.to_string();
-    };
-    let redacted = rpc.replacen(&format!(":{password}@"), ":xxxxx@", 1);
-    let decoded = percent_decode(password);
-    s.replace(rpc, &redacted).replace(&decoded, "xxxxx")
+    let mut out = s.replace(rpc, &xatu_common::redact::origin(rpc));
+    if let Ok(url) = reqwest::Url::parse(rpc) {
+        let secrets = [
+            percent_decode(url.username()),
+            url.password().map_or_else(String::new, percent_decode),
+            url.path().trim_start_matches('/').to_string(),
+            url.query().unwrap_or_default().to_string(),
+        ];
+        for secret in secrets.iter().filter(|s| !s.is_empty()) {
+            out = out.replace(secret.as_str(), "xxxxx");
+        }
+    }
+    out
 }
 
 fn percent_decode(s: &str) -> String {
@@ -233,11 +222,32 @@ fn percent_decode(s: &str) -> String {
 mod tests {
     use super::*;
 
-    #[test]
-    fn redacts_basic_auth_password() {
-        let rpc = "https://user:s3cr%21t@rpc.example.com";
-        let out = redact_rpc(&format!("- source: {rpc}\nfailed s3cr!t"), rpc);
-        assert_eq!(out, "- source: https://user:xxxxx@rpc.example.com\nfailed xxxxx");
+    #[tokio::test]
+    async fn failures_leave_out_the_rpc_credentials() {
+        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cryo = dir.join("cryo");
+        std::fs::write(
+            &cryo,
+            "#!/bin/sh\necho \"- source: $ETH_RPC_URL\"\necho 'GET https://rpc.example.com/v3/PATHSECRET?key=QUERYSECRET: auth P4SS!SECRET for USERSECRET' >&2\nexit 1\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let runner = Runner::new(
+            CryoConfig {
+                binary_path: cryo.to_string_lossy().into_owned(),
+                output_dir: dir.join("out").to_string_lossy().into_owned(),
+                ..CryoConfig::default()
+            },
+            "https://USERSECRET:P4SS%21SECRET@rpc.example.com/v3/PATHSECRET?key=QUERYSECRET".into(),
+        );
+        let err = runner.collect("blocks", 5, 6, &[]).await.err().unwrap();
+        assert_eq!(err.to_string(), "cryo blocks [5:6] failed");
+        assert_eq!(
+            err.downcast_ref::<ExitError>().unwrap().output,
+            "- source: https://rpc.example.com; stderr: GET https://rpc.example.com/xxxxx?xxxxx: auth xxxxx for xxxxx"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(redact_rpc("plain", "http://127.0.0.1:8545"), "plain");
     }
 
@@ -248,37 +258,83 @@ mod tests {
         assert_eq!(combined_output(b"out", b"err"), "out; stderr: err");
     }
 
+    struct Fixture {
+        dir: PathBuf,
+        runner: Runner,
+    }
+
+    impl Fixture {
+        fn new(script: Option<&str>) -> Self {
+            let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let cryo = dir.join("cryo");
+            if let Some(script) = script {
+                std::fs::write(&cryo, format!("#!/bin/sh\n{script}\n")).unwrap();
+                std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+            }
+            let runner = Runner::new(
+                CryoConfig {
+                    binary_path: cryo.to_string_lossy().into_owned(),
+                    output_dir: dir.join("out").to_string_lossy().into_owned(),
+                    ..CryoConfig::default()
+                },
+                "http://127.0.0.1:1".into(),
+            );
+            Self { dir, runner }
+        }
+
+        async fn fail(&self) -> anyhow::Error {
+            let err = self
+                .runner
+                .collect("blocks", 5, 6, &["block_number"])
+                .await
+                .err()
+                .unwrap();
+            assert!(err.to_string().contains("blocks [5:6]"), "{err:#}");
+            assert_eq!(std::fs::read_dir(self.dir.join("out")).unwrap().count(), 0);
+            err
+        }
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
     #[tokio::test]
-    async fn reports_missing_binary() {
-        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
-        let runner = Runner::new(
-            CryoConfig {
-                binary_path: "xatu-no-such-cryo".into(),
-                output_dir: dir.to_string_lossy().into_owned(),
-                ..CryoConfig::default()
-            },
-            "http://127.0.0.1:1".into(),
-        );
-        let err = runner
-            .collect("blocks", 5, 6, &["block_number"])
-            .await
-            .err()
-            .map(|e| e.to_string());
+    async fn missing_binary_is_an_io_error() {
+        let fixture = Fixture::new(None);
+        let err = fixture.fail().await;
+        let io = err.downcast_ref::<std::io::Error>().unwrap();
+        assert_eq!(io.kind(), std::io::ErrorKind::NotFound);
+    }
+
+    #[tokio::test]
+    async fn non_zero_exit_keeps_status_and_output() {
+        let fixture = Fixture::new(Some("echo boom; echo detail >&2; exit 3"));
+        let err = fixture.fail().await;
+        let exit = err.downcast_ref::<ExitError>().unwrap();
+        assert_eq!(exit.status.code(), Some(3));
+        assert_eq!(exit.output, "boom; stderr: detail");
+    }
+
+    #[tokio::test]
+    async fn killed_process_reports_the_signal() {
+        let fixture = Fixture::new(Some("kill -9 $$"));
+        let err = fixture.fail().await;
+        let exit = err.downcast_ref::<ExitError>().unwrap();
         assert_eq!(
-            err.as_deref(),
-            Some(
-                "cryo blocks [5:6] failed: exec: \"xatu-no-such-cryo\": executable file not found in $PATH: "
-            )
+            std::os::unix::process::ExitStatusExt::signal(&exit.status),
+            Some(9)
         );
-        let left = std::fs::read_dir(&dir).map_or(0, Iterator::count);
-        assert_eq!(left, 0);
-        let _ = std::fs::remove_dir_all(&dir);
-        let err = runner
-            .collect("blocks", 6, 5, &[])
-            .await
-            .err()
-            .map(|e| e.to_string());
-        assert_eq!(err.as_deref(), Some("invalid range: to (5) < from (6)"));
+    }
+
+    #[tokio::test]
+    async fn rejects_inverted_range() {
+        let fixture = Fixture::new(None);
+        let err = fixture.runner.collect("blocks", 6, 5, &[]).await.err().unwrap();
+        assert_eq!(err.to_string(), "invalid range: to (5) < from (6)");
     }
 
     #[tokio::test]

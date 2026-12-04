@@ -132,7 +132,7 @@ pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
     };
     let port = port.strip_prefix(':').unwrap_or(port);
     if !port.bytes().all(|b| b.is_ascii_digit()) {
-        bail!("parse {dsn:?}: invalid port \":{port}\" after host");
+        bail!("invalid port in DSN");
     }
     if host.is_empty() {
         bail!("missing host in DSN");
@@ -155,9 +155,7 @@ pub fn parse(dsn: &str, tls: &TlsConfig) -> Result<Endpoint> {
                 8123
             }
         }
-        (p, _) => p
-            .parse()
-            .map_err(|_| anyhow::anyhow!("parse {dsn:?}: invalid port \":{p}\" after host"))?,
+        (p, _) => p.parse().map_err(|_| anyhow::anyhow!("invalid port in DSN"))?,
     };
 
     let mut user = "default".to_string();
@@ -266,7 +264,23 @@ mod tests {
         assert_eq!((e.address(), e.database.as_str()), ("h:9000".into(), "default"));
         assert_eq!(
             parse("clickhouse://h:abc", &tls).unwrap_err().to_string(),
-            "parse \"clickhouse://h:abc\": invalid port \":abc\" after host"
+            "invalid port in DSN"
         );
+    }
+
+    #[test]
+    fn invalid_port_errors_leave_out_the_dsn() {
+        let tls = TlsConfig::default();
+        for dsn in [
+            "clickhouse://USERSECRET:PASSSECRET@h:PORTSECRET/PATHSECRET?password=QUERYSECRET",
+            "clickhouse://USERSECRET:PASSSECRET/PATHSECRET?password=QUERYSECRET",
+            "https://USERSECRET:PASSSECRET@h:99999/PATHSECRET?password=QUERYSECRET",
+        ] {
+            assert_eq!(
+                format!("{:#}", parse(dsn, &tls).unwrap_err()),
+                "invalid port in DSN",
+                "{dsn}"
+            );
+        }
     }
 }

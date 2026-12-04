@@ -8,6 +8,7 @@ pub mod output;
 pub mod parity;
 pub mod pprof;
 pub mod processor;
+pub mod redact;
 #[cfg(feature = "rpcbootstrap")]
 pub mod rpcbootstrap;
 pub mod version;

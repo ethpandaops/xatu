@@ -17,7 +17,8 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 use xatu_common::{output, processor::ShippingMethod, version};
 
 use crate::{
@@ -45,10 +46,11 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn overrides(args: &Args) -> Override {
-    let env = std::env::var("METRICS_ADDR").ok().filter(|v| !v.is_empty());
+fn overrides(args: &Args, env_metrics_addr: Option<String>) -> Override {
     Override {
-        metrics_addr: env.or_else(|| args.metrics_addr.clone().filter(|v| !v.is_empty())),
+        metrics_addr: env_metrics_addr
+            .filter(|v| !v.is_empty())
+            .or_else(|| args.metrics_addr.clone().filter(|v| !v.is_empty())),
     }
 }
 
@@ -57,28 +59,31 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     xatu_common::logging::init(&log, &config.logging_level, "");
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
-    config.apply_overrides(&overrides(&args));
-    start(config).await?;
+    config.apply_overrides(&overrides(&args, std::env::var("METRICS_ADDR").ok()));
+    start(config, CancellationToken::new(), oneshot::channel().0).await?;
     tracing::info!("Xatu relay monitor exited - cya!");
     Ok(())
 }
 
 /// Builds the relay monitor of a `xatu run` service from its `config` block,
-/// with the service `name` as the default name. The returned future runs it
-/// until a shutdown signal; `xatu run` serves its metrics.
+/// with the service `name` as the default name. The returned future sends
+/// `ready` once it is up, and runs it until a shutdown signal or until
+/// `shutdown` is cancelled; `xatu run` serves its metrics.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.apply_defaults();
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config))
+    Ok(start(config, shutdown, ready))
 }
 
-async fn start(config: Config) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-relay-monitor", &version::short())?;
 
     let sinks = output::new_sinks(&config.outputs, ShippingMethod::Async)?;
@@ -166,8 +171,11 @@ async fn start(config: Config) -> Result<()> {
         tracing::error!(error = %e, "Failed to start consistency processes");
     }
 
-    let signal = wait_for_signal().await;
-    tracing::info!("Caught signal: {signal}");
+    let _ = ready.send(());
+    tokio::select! {
+        signal = wait_for_signal() => tracing::info!("Caught signal: {signal}"),
+        () = shutdown.cancelled() => {}
+    }
     monitor.inflight.drain().await;
     if let Some(coordinator) = &coordinator {
         coordinator.stop();
@@ -366,10 +374,15 @@ mod tests {
 
     #[test]
     fn metrics_addr_env_wins_over_flag() {
-        let args = Args {
+        let args = |flag: Option<&str>| Args {
             config: PathBuf::from("x"),
-            metrics_addr: Some(":1".into()),
+            metrics_addr: flag.map(Into::into),
         };
-        assert_eq!(overrides(&args).metrics_addr.as_deref(), Some(":1"));
+        let addr = |flag, env: Option<&str>| overrides(&args(flag), env.map(Into::into)).metrics_addr;
+        assert_eq!(addr(Some(":1"), Some(":2")).as_deref(), Some(":2"));
+        assert_eq!(addr(Some(":1"), Some("")).as_deref(), Some(":1"));
+        assert_eq!(addr(Some(":1"), None).as_deref(), Some(":1"));
+        assert_eq!(addr(None, Some(":2")).as_deref(), Some(":2"));
+        assert_eq!(addr(Some(""), None), None);
     }
 }

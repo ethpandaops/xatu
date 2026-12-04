@@ -213,9 +213,7 @@ impl Output {
         table: &'static str,
         group: &[GroupMessage],
     ) {
-        let events: Vec<Arc<DecoratedEvent>> = group.iter().map(|g| g.event.clone()).collect();
-        let mut table_events: TableEvents = HashMap::from([(table, events)]);
-        let mut all_invalid: Vec<Arc<DecoratedEvent>> = Vec::new();
+        let mut invalid = vec![false; group.len()];
         let gate = self.retry_gates.get(table);
         let mut delay = self.group_retry.base_delay.min(self.group_retry.max_delay);
         let mut shutdown = self.shutdown.clone();
@@ -239,9 +237,8 @@ impl Output {
                 }
             }
             if attempt > 0 {
-                let mut tables: Vec<&str> = table_events.keys().copied().collect();
-                tables.sort_unstable();
-                let (ok, suppressed) = self.sampler.allow(&format!("group_retry:{}", tables.join(",")));
+                let tables = [table];
+                let (ok, suppressed) = self.sampler.allow(&format!("group_retry:{table}"));
                 if ok {
                     let suppressed = (suppressed > 0).then_some(suppressed);
                     tracing::warn!(component = COMPONENT, topic = %self.topic, error = %last_error.as_deref().unwrap_or_default(), tables = ?tables, attempt, max_attempts = self.group_retry.max_attempts, delay = nanos(delay), suppressed, "Retrying failed tables with backoff");
@@ -263,8 +260,21 @@ impl Output {
                 }
                 delay = (delay * 2).min(self.group_retry.max_delay);
             }
-            let result = self.writer.flush_table_events(table_events.clone()).await;
-            all_invalid.extend(result.invalid_events.iter().cloned());
+            let events: Vec<Arc<DecoratedEvent>> = group
+                .iter()
+                .zip(&invalid)
+                .filter(|(_, invalid)| !**invalid)
+                .map(|(g, _)| g.event.clone())
+                .collect();
+            let result = self
+                .writer
+                .flush_table_events(TableEvents::from([(table, events)]))
+                .await;
+            for ev in &result.invalid_events {
+                if let Some(i) = group.iter().position(|g| Arc::ptr_eq(&g.event, ev)) {
+                    invalid[i] = true;
+                }
+            }
             let transient = !result.is_ok() && result.any_transient();
             gate.failing.store(transient, Ordering::Relaxed);
             drop(turn);
@@ -274,7 +284,6 @@ impl Output {
             if self.group_retry.max_attempts > 0 && attempt >= self.group_retry.max_attempts {
                 break result;
             }
-            table_events.retain(|t, _| result.table_errors.contains_key(*t));
             last_error = result.error_message();
             attempt += 1;
             if *shutdown.borrow() {
@@ -285,25 +294,22 @@ impl Output {
             }
         };
 
-        let mut seen: Vec<usize> = Vec::new();
-        for ev in &all_invalid {
-            let ptr = Arc::as_ptr(ev) as usize;
-            if seen.contains(&ptr) {
+        let mut valid = Vec::with_capacity(group.len());
+        for (g, invalid) in group.iter().zip(invalid) {
+            if !invalid {
+                valid.push(g);
                 continue;
             }
-            seen.push(ptr);
-            if let Some(g) = group.iter().find(|g| Arc::ptr_eq(&g.event, ev)) {
-                let msg = &msgs[g.index];
-                let rec = RejectedRecord {
-                    reason: REJECT_INVALID_EVENT,
-                    err: "invalid event: permanently unflattenable".into(),
-                    payload: &msg.payload,
-                    event_name: event_name_str(ev),
-                    kafka: &msg.kafka,
-                };
-                if let Err(e) = self.reject_message(&rec).await {
-                    failures.insert(g.index, e);
-                }
+            let msg = &msgs[g.index];
+            let rec = RejectedRecord {
+                reason: REJECT_INVALID_EVENT,
+                err: "invalid event: permanently unflattenable".into(),
+                payload: &msg.payload,
+                event_name: event_name_str(&g.event),
+                kafka: &msg.kafka,
+            };
+            if let Err(e) = self.reject_message(&rec).await {
+                failures.insert(g.index, e);
             }
         }
 
@@ -311,7 +317,7 @@ impl Output {
             return;
         };
         if last.is_permanent() {
-            for g in group {
+            for g in valid {
                 let msg = &msgs[g.index];
                 let rec = RejectedRecord {
                     reason: REJECT_WRITE_PERMANENT,
@@ -326,7 +332,7 @@ impl Output {
             }
             tracing::warn!(component = COMPONENT, topic = %self.topic, error = %err, dlq_enabled = self.reject.is_some(), "Permanent write error during group flush");
         } else {
-            for g in group {
+            for g in valid {
                 failures.insert(g.index, err.clone());
             }
         }
@@ -425,6 +431,157 @@ mod tests {
         assert!(
             failed_writes <= 1000.0 / 20.0 + 8.0,
             "{failed_writes} failed writes in 1s: one batch at a time may retry a failing table, every 20ms at most"
+        );
+    }
+
+    fn unreachable_output(
+        routes: &[Arc<dyn Route>],
+        metrics: Arc<Metrics>,
+        max_attempts: i64,
+    ) -> (Output, watch::Sender<bool>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
+            "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{maxRetries: 0, dialTimeout: 1s}}"
+        ))
+        .unwrap();
+        let mut writer = Writer::new(&cfg, metrics.clone()).unwrap();
+        writer.register_routes(routes);
+        let (stop, shutdown) = watch::channel(false);
+        let output = Output {
+            topic: "t".into(),
+            encoding: "json".into(),
+            router: Arc::new(Engine::new(routes, &[], None)),
+            writer: Arc::new(writer),
+            metrics,
+            reject: None,
+            output_batch_count: 0,
+            sampler: LogSampler::new(Duration::from_secs(30)),
+            group_retry: GroupRetryConfig {
+                max_attempts,
+                base_delay: Duration::from_millis(1),
+                max_delay: Duration::from_millis(1),
+            },
+            retry_gates: Arc::default(),
+            shutdown,
+        };
+        (output, stop)
+    }
+
+    fn messages(payloads: &[&[u8]]) -> Vec<Message> {
+        payloads
+            .iter()
+            .zip(0..)
+            .map(|(payload, offset)| Message {
+                payload: payload.to_vec(),
+                kafka: KafkaMeta {
+                    topic: "t".into(),
+                    partition: 0,
+                    offset,
+                },
+            })
+            .collect()
+    }
+
+    const HEAD: &[u8] = br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"},"eth_v1_events_head_v2":{"slot":"7","block":"0x01"}}"#;
+
+    #[tokio::test]
+    async fn an_invalid_event_beside_a_retried_one_is_rejected_once() {
+        let metrics = Metrics::new("xatu", "invalid_beside_retry_test");
+        let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
+        let (output, _stop) = unreachable_output(&routes, metrics.clone(), 2);
+        let msgs = messages(&[
+            HEAD,
+            br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"}}"#,
+        ]);
+
+        let failures = output.write_batch(&msgs).await;
+
+        assert_eq!(
+            failures.keys().copied().collect::<Vec<_>>(),
+            [0],
+            "only the valid event is replayed: {failures:?}"
+        );
+        assert_eq!(
+            metrics
+                .messages_rejected
+                .with_label_values(&[REJECT_INVALID_EVENT])
+                .get(),
+            1.0
+        );
+        assert_eq!(
+            metrics
+                .write_errors
+                .with_label_values(&["beacon_api_eth_v1_events_head"])
+                .get(),
+            1.0 + 3.0,
+            "the invalid event is flattened once, the valid one fails each of the three writes"
+        );
+    }
+
+    struct PanickingRoute;
+
+    struct PanickingBatch;
+
+    impl xatu_clickhouse::route::ColumnarBatch for PanickingBatch {
+        fn flatten_to(
+            &mut self,
+            _event: &DecoratedEvent,
+        ) -> Result<(), xatu_clickhouse::route::FlattenError> {
+            panic!("flatten panicked");
+        }
+
+        fn rows(&self) -> usize {
+            0
+        }
+
+        fn input(&self) -> Result<clickhouse::native::Block> {
+            Err(anyhow!("no input"))
+        }
+
+        fn native_input(&self) -> Result<xatu_clickhouse::route::column::NativeBlock> {
+            Err(anyhow!("no input"))
+        }
+    }
+
+    impl Route for PanickingRoute {
+        fn event_names(&self) -> &[xatu_proto::xatu::event::Name] {
+            &[xatu_proto::xatu::event::Name::BeaconApiEthV1EventsHeadV2]
+        }
+
+        fn table_name(&self) -> &'static str {
+            "panicking_table"
+        }
+
+        fn columns(&self) -> &'static [&'static str] {
+            &["slot"]
+        }
+
+        fn should_process(&self, _event: &DecoratedEvent) -> bool {
+            true
+        }
+
+        fn new_batch(&self) -> Box<dyn xatu_clickhouse::route::ColumnarBatch> {
+            Box::new(PanickingBatch)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_table_task_never_acknowledges_the_batch() {
+        let (output, _stop) = unreachable_output(
+            &[Arc::new(PanickingRoute)],
+            Metrics::new("xatu", "failed_task_test"),
+            2,
+        );
+
+        let failures = output.write_batch(&messages(&[HEAD])).await;
+
+        assert_eq!(failures.keys().copied().collect::<Vec<_>>(), [0]);
+        assert!(
+            failures[&0].contains("flush task failed"),
+            "the batch fails with the task failure: {}",
+            failures[&0]
         );
     }
 }

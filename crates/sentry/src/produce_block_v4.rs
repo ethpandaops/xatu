@@ -104,7 +104,7 @@ pub(crate) async fn produce(beacon: &BeaconNode, slot: u64, randao_reveal: &str)
         .timeout(TIMEOUT)
         .send()
         .await
-        .map_err(|e| anyhow!("failed to request beacon block proposal v4: {e}"))?;
+        .map_err(|e| anyhow!("failed to request beacon block proposal v4: {}", e.without_url()))?;
     let status = rsp.status();
     let mut body = rsp
         .bytes()

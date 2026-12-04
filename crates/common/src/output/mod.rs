@@ -70,6 +70,13 @@ pub trait Sink: Send + Sync {
     async fn admit_decorated_event(&self, event: Event) -> (Admission, Result<()>) {
         (Admission::Unknown, self.handle_new_decorated_event(event).await)
     }
+
+    /// Events this sink has failed to export since it was created, as counted
+    /// in its `xatu_processor_items_failed_total`. Sinks without a batch
+    /// processor report 0.
+    fn failed_items(&self) -> u64 {
+        0
+    }
 }
 
 /// Whether `e` is a write the processor refused because its queue was full or
@@ -146,6 +153,10 @@ impl Sink for BatchSink {
 
     fn record_dropped(&self, items: u64) {
         self.proc.record_dropped(items);
+    }
+
+    fn failed_items(&self) -> u64 {
+        self.proc.failed_items()
     }
 
     async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {

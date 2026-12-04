@@ -10426,7 +10426,6 @@ dependencies = [
  "futures",
  "prometheus 0.14.0",
  "prost",
- "prost-reflect",
  "rdkafka",
  "regex",
  "serde",

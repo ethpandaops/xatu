@@ -38,6 +38,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let set = std::fs::read(&descriptor)?;
     pbjson_build::Builder::new()
         .register_descriptors(&set)?
+        .ignore_unknown_fields()
+        .ignore_unknown_enum_variants()
         .build(&[".xatu"])?;
     Ok(())
 }

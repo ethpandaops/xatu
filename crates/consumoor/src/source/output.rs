@@ -1,11 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
 use prost::Message as _;
-use prost_reflect::{DescriptorPool, DeserializeOptions, DynamicMessage, MessageDescriptor};
 use tokio::sync::watch;
 use xatu_proto::xatu::DecoratedEvent;
 
@@ -20,30 +19,11 @@ const REJECT_ROUTE: &str = "route_rejected";
 const REJECT_WRITE_PERMANENT: &str = "write_permanent";
 const REJECT_INVALID_EVENT: &str = "invalid_event";
 
-static DECORATED_EVENT_DESCRIPTOR: LazyLock<Option<MessageDescriptor>> = LazyLock::new(|| {
-    DescriptorPool::decode(xatu_proto::FILE_DESCRIPTOR_SET)
-        .ok()
-        .and_then(|p| p.get_message_by_name("xatu.DecoratedEvent"))
-});
-
 pub fn decode_event(encoding: &str, data: &[u8]) -> Result<DecoratedEvent> {
     if encoding == "protobuf" {
         return DecoratedEvent::decode(data).map_err(|e| anyhow!("protobuf unmarshal: {e}"));
     }
-    match serde_json::from_slice::<DecoratedEvent>(data) {
-        Ok(ev) => Ok(ev),
-        Err(strict_err) => {
-            let desc = DECORATED_EVENT_DESCRIPTOR
-                .as_ref()
-                .ok_or_else(|| anyhow!("json unmarshal: {strict_err}"))?;
-            let mut de = serde_json::Deserializer::from_slice(data);
-            let opts = DeserializeOptions::new().deny_unknown_fields(false);
-            let msg = DynamicMessage::deserialize_with_options(desc.clone(), &mut de, &opts)
-                .map_err(|e| anyhow!("json unmarshal: {e}"))?;
-            msg.transcode_to::<DecoratedEvent>()
-                .map_err(|e| anyhow!("json unmarshal: {e}"))
-        }
-    }
+    serde_json::from_slice(data).map_err(|e| anyhow!("json unmarshal: {e}"))
 }
 
 /// Per-table retry state shared by every batch the consumer writes. While a
@@ -522,6 +502,24 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn json_from_a_newer_schema_decodes_without_its_unknown_fields_and_enum_values() {
+        let head = decode_event(
+            "json",
+            br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","added_later":1},"eth_v1_events_head_v2":{"slot":"7","added_later":{"x":[1]}}}"#,
+        )
+        .unwrap();
+        let future = decode_event("json", br#"{"event":{"name":"AN_EVENT_ADDED_LATER"}}"#).unwrap();
+
+        assert_eq!(event_name_str(&head), "BEACON_API_ETH_V1_EVENTS_HEAD_V2");
+        assert!(head.data.is_some());
+        assert_eq!(
+            future.event.map(|e| e.name),
+            Some(0),
+            "an unknown event name decodes as the unknown event"
+        );
     }
 
     const HEAD: &[u8] = br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"},"eth_v1_events_head_v2":{"slot":"7","block":"0x01"}}"#;

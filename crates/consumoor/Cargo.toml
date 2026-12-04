@@ -21,7 +21,6 @@ clap.workspace = true
 futures.workspace = true
 prometheus.workspace = true
 prost.workspace = true
-prost-reflect.workspace = true
 rdkafka.workspace = true
 regex.workspace = true
 serde.workspace = true

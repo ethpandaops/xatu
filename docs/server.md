@@ -218,6 +218,8 @@ The HTTP ingester provides an HTTP endpoint for receiving events, as an alternat
 
 The HTTP ingester reuses the `services.eventIngester` configuration for authorization, outputs, and other settings.
 
+Like the gRPC services, it accepts requests of up to 100 MiB: a body larger than that on the wire, or after gzip decompression, is rejected with `413 Payload Too Large`.
+
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
 | httpIngester.enabled | bool | `false` | Enable the HTTP ingester |

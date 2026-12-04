@@ -826,6 +826,12 @@ impl Sentry {
                 .signed_execution_payload_bid
                 .message
                 .blob_kzg_commitments
+        } else if let SignedBeaconBlock::Pq(b) = signed {
+            &b.message
+                .body
+                .signed_execution_payload_bid
+                .message
+                .blob_kzg_commitments
         } else if let Ok(c) = signed.message().body().blob_kzg_commitments() {
             c
         } else {

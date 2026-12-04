@@ -147,7 +147,8 @@ pub(crate) struct RawAttestation {
     #[serde(default)]
     aggregation_bits: Option<String>,
     data: AttestationData,
-    signature: String,
+    #[serde(default)]
+    signature: Option<String>,
     #[serde(default)]
     committee_bits: Option<String>,
     #[serde(default, deserialize_with = "opt_quoted_u64")]
@@ -160,12 +161,17 @@ fn decode_hex(s: &str, what: &str) -> anyhow::Result<Vec<u8>> {
     hex::decode(s.strip_prefix("0x").unwrap_or(s)).map_err(|e| anyhow::anyhow!("invalid {what}: {e}"))
 }
 
-fn signature_hex(s: &str) -> anyhow::Result<String> {
+const BLS_SIGNATURE_LEN: usize = 96;
+
+const XMSS_SIGNATURE_LEN: usize = 2404;
+
+fn signature_hex(s: Option<&str>, lengths: &[usize]) -> anyhow::Result<String> {
+    let s = s.ok_or_else(|| anyhow::anyhow!("signature missing"))?;
     let digits = s.strip_prefix("0x").unwrap_or(s);
     if !digits.len().is_multiple_of(2) || !digits.bytes().all(|c| c.is_ascii_hexdigit()) {
         anyhow::bail!("invalid signature: not a hex string");
     }
-    if digits.len() != 192 {
+    if !lengths.contains(&(digits.len() / 2)) {
         anyhow::bail!("incorrect length {} for signature", digits.len() / 2);
     }
     Ok(format!("0x{}", digits.to_ascii_lowercase()))
@@ -182,7 +188,7 @@ impl RawAttestation {
         let mut h = std::hash::DefaultHasher::new();
         hex(&self.aggregation_bits).hash(&mut h);
         self.data.hash(&mut h);
-        self.signature.to_ascii_lowercase().hash(&mut h);
+        hex(&self.signature).hash(&mut h);
         hex(&self.committee_bits).hash(&mut h);
         self.committee_index.hash(&mut h);
         self.attester_index.hash(&mut h);
@@ -211,7 +217,12 @@ pub(crate) fn attestation(
         .filter(|i| bits[i / 8] & (1 << (i % 8)) != 0)
         .collect();
     let electra = a.committee_bits.is_some();
-    let signature = signature_hex(&a.signature)?;
+    // A PQ attestation carries committee bits and no signature: the block's STARK proof covers it.
+    let signature = if electra && a.signature.is_none() {
+        String::new()
+    } else {
+        signature_hex(a.signature.as_deref(), &[BLS_SIGNATURE_LEN])?
+    };
     let d = &a.data;
     let attesting = if set.len() == 1 {
         let pos = set[0] as u64;
@@ -247,7 +258,7 @@ pub(crate) fn single_attestation(
     now: SystemTime,
     a: &RawAttestation,
 ) -> anyhow::Result<Converted> {
-    signature_hex(&a.signature)?;
+    signature_hex(a.signature.as_deref(), &[BLS_SIGNATURE_LEN, XMSS_SIGNATURE_LEN])?;
     let attesting = AttestingValidatorV2 {
         committee_index: u64v(a.committee_index.unwrap_or_default()),
         index: u64v(a.attester_index.unwrap_or_default()),
@@ -854,6 +865,40 @@ mod tests {
             panic!()
         };
         assert_eq!(p.signature, "0xaba...babab");
+    }
+
+    #[test]
+    fn pq_attestations_without_and_with_an_xmss_signature_decode() {
+        let w = Wallclock::new(1000, Duration::from_secs(12), 32);
+        let now = UNIX_EPOCH + Duration::from_secs(1000 + 4070 * 12);
+        let aggregate = format!(
+            r#"{{"aggregation_bits":"0x0b","data":{},"committee_bits":"0x0200"}}"#,
+            data(4070)
+        );
+        let a: RawAttestation = serde_json::from_str(&aggregate).unwrap();
+        let c = attestation(&beacon(), &w, now, &a).unwrap();
+        let Data::EthV1EventsAttestationV2(p) = c.data else {
+            panic!()
+        };
+        assert_eq!(p.aggregation_bits, "0x0b");
+        assert_eq!(p.signature, "");
+        assert_eq!(p.data.unwrap().slot.unwrap().value, 4070);
+
+        let unsigned_phase0 = format!(r#"{{"aggregation_bits":"0x05","data":{}}}"#, data(70));
+        let a: RawAttestation = serde_json::from_str(&unsigned_phase0).unwrap();
+        assert!(attestation(&beacon(), &w, now, &a).is_err());
+
+        let single = format!(
+            r#"{{"committee_index":"1","attester_index":"77","data":{},"signature":"0x{}"}}"#,
+            data(4070),
+            "cd".repeat(2404)
+        );
+        let a: RawAttestation = serde_json::from_str(&single).unwrap();
+        let c = single_attestation(&w, now, &a).unwrap();
+        let Some(AdditionalData::EthV1EventsAttestationV2(extra)) = c.extra else {
+            panic!()
+        };
+        assert_eq!(extra.attesting_validator.unwrap().index.unwrap().value, 77);
     }
 
     #[test]

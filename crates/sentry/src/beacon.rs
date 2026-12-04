@@ -41,6 +41,7 @@ const FORK_ORDER: &[&str] = &[
     "electra",
     "fulu",
     "gloas",
+    "pq",
     "heze",
 ];
 

@@ -3,8 +3,9 @@ use ssz::Encode;
 use types::{
     Address, BeaconBlock, BeaconBlockBodyAltair, BeaconBlockBodyBase, BeaconBlockBodyBellatrix,
     BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyElectra, BeaconBlockBodyFulu,
-    BeaconBlockBodyGloas, BeaconBlockRef, Deposit, Eth1Data, ExecutionRequestsElectra,
-    ExecutionRequestsGloas, KzgCommitment, PayloadAttestationData, SignedBeaconBlock,
+    BeaconBlockBodyGloas, BeaconBlockBodyPq, BeaconBlockRef, Deposit, Eth1Data, ExecutionPayloadBidGloas,
+    ExecutionRequestsElectra, ExecutionRequestsGloas, ExecutionRequestsPq, IndexedAttestationPq,
+    KzgCommitment, PayloadAttestationData, SignedBeaconBlock, SignedBeaconBlockHeaderPq,
     SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas, SignedVoluntaryExit, SyncAggregate,
     Withdrawal,
 };
@@ -16,7 +17,11 @@ use xatu_proto::{
     },
 };
 
-use crate::{beacon::Spec, events::root, hexfmt::prefixed};
+use crate::{
+    beacon::Spec,
+    events::root,
+    hexfmt::{prefixed, prefixed_or_empty},
+};
 
 #[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
 fn u64v(value: u64) -> Option<UInt64Value> {
@@ -226,7 +231,13 @@ fn gloas_requests(r: &ExecutionRequestsGloas<Spec>) -> Option<ev1::ElectraExecut
 }
 
 pub(crate) fn signed_bid(b: &SignedExecutionPayloadBidGloas<Spec>) -> ev1::SignedExecutionPayloadBid {
-    let m = &b.message;
+    signed_bid_message(&b.message, prefixed(&b.signature.serialize()))
+}
+
+fn signed_bid_message(
+    m: &ExecutionPayloadBidGloas<Spec>,
+    signature: String,
+) -> ev1::SignedExecutionPayloadBid {
     ev1::SignedExecutionPayloadBid {
         message: Some(ev1::ExecutionPayloadBid {
             parent_block_hash: prefixed(m.parent_block_hash.into_root().as_slice()),
@@ -242,7 +253,7 @@ pub(crate) fn signed_bid(b: &SignedExecutionPayloadBidGloas<Spec>) -> ev1::Signe
             blob_kzg_commitments: commitments(m.blob_kzg_commitments.iter()),
             execution_requests_root: root(&m.execution_requests_root),
         }),
-        signature: prefixed(&b.signature.serialize()),
+        signature,
     }
 }
 
@@ -399,6 +410,104 @@ fn gloas_body(b: &BeaconBlockBodyGloas<Spec>) -> ev2::BeaconBlockBodyGloas {
     })
 }
 
+#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
+fn pq_header(h: &SignedBeaconBlockHeaderPq) -> Option<ev1::SignedBeaconBlockHeader> {
+    Some(ev1::SignedBeaconBlockHeader {
+        message: Some(ev1::BeaconBlockHeader {
+            slot: h.message.slot.as_u64(),
+            proposer_index: h.message.proposer_index,
+            parent_root: root(&h.message.parent_root),
+            state_root: root(&h.message.state_root),
+            body_root: root(&h.message.body_root),
+        }),
+        signature: prefixed(h.signature.as_bytes()),
+    })
+}
+
+#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
+fn pq_indexed(a: &IndexedAttestationPq<Spec>) -> Option<ev2::IndexedAttestationPq> {
+    Some(ev2::IndexedAttestationPq {
+        attesting_indices: a.attesting_indices.iter().copied().collect(),
+        data: att_data(&a.data),
+        proof: prefixed_or_empty(&a.proof),
+    })
+}
+
+fn pq_requests(r: &ExecutionRequestsPq<Spec>) -> ev2::ExecutionRequestsPq {
+    let shared = gloas_requests(&r.common_requests()).unwrap_or_default();
+    ev2::ExecutionRequestsPq {
+        deposits: shared.deposits,
+        withdrawals: shared.withdrawals,
+        consolidations: shared.consolidations,
+        builder_deposits: shared.builder_deposits,
+        builder_exits: shared.builder_exits,
+        validator_preregistrations: r
+            .validator_preregistrations
+            .iter()
+            .map(|p| ev2::ValidatorPreregistrationRequestPq {
+                pubkey: sv(prefixed(p.pubkey.as_bytes())),
+                withdrawal_credentials: sv(root(&p.withdrawal_credentials)),
+                vrf_root: sv(root(&p.vrf_root)),
+            })
+            .collect(),
+        builder_preregistrations: r
+            .builder_preregistrations
+            .iter()
+            .map(|p| ev2::BuilderPreregistrationRequestPq {
+                pubkey: sv(prefixed(p.pubkey.as_bytes())),
+                withdrawal_credentials: sv(root(&p.withdrawal_credentials)),
+            })
+            .collect(),
+        voluntary_exits: r
+            .voluntary_exits
+            .iter()
+            .map(|e| ev2::VoluntaryExitRequestPq {
+                pubkey: sv(prefixed(e.pubkey.as_bytes())),
+            })
+            .collect(),
+    }
+}
+
+fn pq_body(b: &BeaconBlockBodyPq<Spec>) -> ev2::BeaconBlockBodyPq {
+    ev2::BeaconBlockBodyPq {
+        randao_reveal: prefixed(&b.randao_reveal.as_ssz_bytes()),
+        eth1_data: eth1(&b.eth1_data),
+        graffiti: prefixed(&b.graffiti.0),
+        proposer_slashings: b
+            .proposer_slashings
+            .iter()
+            .map(|s| ev1::ProposerSlashing {
+                signed_header_1: pq_header(&s.signed_header_1),
+                signed_header_2: pq_header(&s.signed_header_2),
+            })
+            .collect(),
+        attester_slashings: b
+            .attester_slashings
+            .iter()
+            .map(|s| ev2::AttesterSlashingPq {
+                attestation_1: pq_indexed(&s.attestation_1),
+                attestation_2: pq_indexed(&s.attestation_2),
+            })
+            .collect(),
+        attestations: b
+            .attestations
+            .iter()
+            .map(|a| ev1::Attestation {
+                aggregation_bits: prefixed(&a.aggregation_bits.as_ssz_bytes()),
+                signature: String::new(),
+                data: att_data(&a.data),
+            })
+            .collect(),
+        deposits: deposits(b.deposits.iter()),
+        signed_execution_payload_bid: Some(signed_bid_message(
+            &b.signed_execution_payload_bid.message,
+            prefixed(b.signed_execution_payload_bid.signature.as_bytes()),
+        )),
+        parent_execution_requests: Some(pq_requests(&b.parent_execution_requests)),
+        proof: prefixed_or_empty(&b.proof),
+    }
+}
+
 pub(crate) struct BlockData {
     pub(crate) event: ev2::EventBlockV2,
     pub(crate) version: &'static str,
@@ -525,7 +634,17 @@ fn convert_ref(block: BeaconBlockRef<'_, Spec>, signature: String) -> Result<Blo
             signature,
             Vec::new()
         ),
-        other @ (BeaconBlockRef::Pq(_) | BeaconBlockRef::Heze(_)) => {
+        BeaconBlockRef::Pq(m) => fork!(
+            m,
+            Pq,
+            "pq",
+            PqBlock,
+            ev2::BeaconBlockPq,
+            pq_body,
+            signature,
+            Vec::new()
+        ),
+        other @ BeaconBlockRef::Heze(_) => {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }
     })
@@ -552,4 +671,54 @@ pub(crate) fn convert_proposal(block: &BeaconBlock<Spec>) -> Result<BlockData> {
 
 pub(crate) fn convert_gloas_proposal(block: &types::BeaconBlockGloas<Spec>) -> Result<BlockData> {
     convert_ref(BeaconBlockRef::Gloas(block), String::new())
+}
+
+#[cfg(test)]
+mod tests {
+    use types::SignedBeaconBlockPq;
+
+    use super::*;
+
+    #[test]
+    fn pq_blocks_convert_with_their_xmss_signatures_and_proof() {
+        let raw = include_str!("../../../pkg/proto/eth/testdata/pq_signed_beacon_block.json");
+        let json: serde_json::Value = serde_json::from_str(raw).unwrap();
+        let block = SignedBeaconBlock::Pq(serde_json::from_str::<SignedBeaconBlockPq<Spec>>(raw).unwrap());
+        let data = convert(&block).unwrap();
+        assert_eq!((data.version, data.slot), ("pq", 10617));
+        assert_eq!(data.event.version, BlockVersion::Pq as i32);
+        assert_eq!(data.event.signature, json["signature"].as_str().unwrap());
+        let Some(Message::PqBlock(m)) = data.event.message else {
+            panic!("not a pq block");
+        };
+        let body = m.body.unwrap();
+        let want = &json["message"]["body"];
+        assert_eq!(body.proof, want["proof"].as_str().unwrap());
+        assert_eq!(body.attestations[0].signature, "");
+        assert_eq!(
+            body.proposer_slashings[0]
+                .signed_header_2
+                .as_ref()
+                .unwrap()
+                .signature,
+            want["proposer_slashings"][0]["signed_header_2"]["signature"]
+                .as_str()
+                .unwrap()
+        );
+        assert_eq!(
+            body.attester_slashings[0].attestation_2.as_ref().unwrap().proof,
+            "0x0304"
+        );
+        assert_eq!(
+            body.signed_execution_payload_bid.unwrap().signature,
+            want["signed_execution_payload_bid"]["signature"]
+                .as_str()
+                .unwrap()
+        );
+        let requests = body.parent_execution_requests.unwrap();
+        assert_eq!(
+            requests.voluntary_exits[0].pubkey.as_ref().unwrap().value,
+            format!("0x{}", "66".repeat(32))
+        );
+    }
 }

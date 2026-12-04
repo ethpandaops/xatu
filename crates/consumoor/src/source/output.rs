@@ -387,45 +387,25 @@ mod tests {
     use xatu_clickhouse::config::ClickHouseConfig;
     use xatu_clickhouse::route::Route;
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn batches_retrying_a_refused_table_take_turns() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-        drop(listener);
-        let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-            "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{maxRetries: 0, dialTimeout: 1s}}"
-        ))
-        .unwrap();
-        let metrics = Metrics::new("retry_gate_test");
-        let writer_metrics = xatu_clickhouse::telemetry::Metrics::new("xatu", "retry_gate_test");
-        let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
-        let mut writer = Writer::new(&cfg, writer_metrics.clone()).unwrap();
-        writer.register_routes(&routes);
-        let (stop, shutdown) = watch::channel(false);
-        let output = Arc::new(Output {
-            topic: "t".into(),
-            encoding: "json".into(),
-            router: Arc::new(Engine::new(&routes, &[], None)),
-            writer: Arc::new(writer),
-            metrics: metrics.clone(),
-            reject: None,
-            output_batch_count: 1,
-            sampler: LogSampler::new(Duration::from_secs(30)),
-            group_retry: GroupRetryConfig {
-                max_attempts: 0,
-                base_delay: Duration::from_millis(20),
-                max_delay: Duration::from_millis(20),
-            },
-            retry_gates: Arc::default(),
-            shutdown,
-        });
+        let (_, refused) = written_and_refused();
+        let routes: Vec<Arc<dyn Route>> = vec![Arc::new(refused.clone())];
+        let (mut output, stop) = unreachable_output(&routes, "retry_gate_test", 0);
+        output.group_retry.base_delay = Duration::from_millis(20);
+        output.group_retry.max_delay = Duration::from_millis(20);
+        let output = Arc::new(output);
         let batches: Vec<_> = (0..8)
             .map(|offset| {
                 let output = output.clone();
                 tokio::spawn(async move {
                     let msg = Message::new(
-                        br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"},"eth_v1_events_head_v2":{"slot":"7","block":"0x01"}}"#.to_vec(),
-                        KafkaMeta { topic: "t".into(), partition: 0, offset },
+                        HEAD.to_vec(),
+                        KafkaMeta {
+                            topic: "t".into(),
+                            partition: 0,
+                            offset,
+                        },
                     );
                     output.write_batch(&mut [msg]).await
                 })
@@ -436,18 +416,16 @@ mod tests {
         for b in batches {
             assert_eq!(b.await.unwrap().len(), 1, "the batch fails with the shutdown");
         }
-        let failed_writes = writer_metrics
-            .write_errors
-            .with_label_values(&["beacon_api_eth_v1_events_head"])
-            .get();
-        let retries = metrics
+        let attempts = refused.flattened.load(Ordering::Relaxed);
+        let retries = output
+            .metrics
             .group_retries
             .with_label_values(&["BEACON_API_ETH_V1_EVENTS_HEAD_V2"])
             .get();
         assert!(retries > 0.0, "the batches retried");
         assert!(
-            failed_writes <= 1000.0 / 20.0 + 8.0,
-            "{failed_writes} failed writes in 1s: one batch at a time may retry a failing table, every 20ms at most"
+            attempts <= 1000 / 20 + 8,
+            "{attempts} writes in 1s: one batch at a time may retry a failing table, every 20ms at most"
         );
     }
 

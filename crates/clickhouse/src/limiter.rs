@@ -80,7 +80,7 @@ mod tests {
 
     use super::*;
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn inserts_over_the_limit_wait_instead_of_being_rejected() {
         let cfg = AdaptiveLimiterConfig {
             enabled: true,

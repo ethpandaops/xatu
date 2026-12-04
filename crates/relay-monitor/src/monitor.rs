@@ -436,7 +436,9 @@ impl Monitor {
             .as_ref()
             .and_then(|m| m.timestamp)
             .map_or(0, |t| t.value);
-        let registered_at = SystemTime::UNIX_EPOCH + Duration::from_secs(timestamp);
+        let registered_at = SystemTime::UNIX_EPOCH
+            .checked_add(Duration::from_secs(timestamp))
+            .unwrap_or(SystemTime::UNIX_EPOCH);
         let registered_slot = w.slot_at(registered_at);
         let wallclock_slot = w.slot_at(now);
         let additional =

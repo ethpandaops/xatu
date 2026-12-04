@@ -1,13 +1,5 @@
-const DIGITS: &[u8; 16] = b"0123456789abcdef";
-
 pub(crate) fn prefixed(b: &[u8]) -> String {
-    let mut s = String::with_capacity(2 + b.len() * 2);
-    s.push_str("0x");
-    for byte in b {
-        s.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        s.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
-    }
-    s
+    alloy_primitives::hex::encode_prefixed(b)
 }
 
 pub(crate) fn prefixed_or_empty(b: &[u8]) -> String {

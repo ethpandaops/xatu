@@ -1,8 +1,5 @@
-use std::io::Write as _;
-
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
-use flate2::{Compression, write::GzEncoder};
 use futures::{StreamExt as _, TryStreamExt as _};
 use object_store::{
     Attribute, Attributes, ObjectStore as _, PutOptions,
@@ -127,12 +124,6 @@ pub fn new(
     })
 }
 
-fn gzip(data: &[u8]) -> Result<Vec<u8>> {
-    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(data)?;
-    Ok(encoder.finish()?)
-}
-
 impl S3BlobStoreSink {
     async fn upload(&self, event: &Event) -> Result<()> {
         let client = event.meta.as_ref().and_then(|m| m.client.as_ref());
@@ -157,7 +148,8 @@ impl S3BlobStoreSink {
                 !blob.is_empty()
             );
         }
-        let body = gzip(blob.as_bytes()).map_err(|e| anyhow!("gzipping blob {versioned_hash}: {e}"))?;
+        let body =
+            super::http::gzip(blob.as_bytes()).map_err(|e| anyhow!("gzipping blob {versioned_hash}: {e}"))?;
         let key = format!("{}{network}/{versioned_hash}{}", self.key_prefix, self.key_suffix);
         let attributes = Attributes::from_iter([
             (Attribute::ContentType, CONTENT_TYPE),

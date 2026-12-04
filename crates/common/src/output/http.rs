@@ -27,15 +27,17 @@ pub enum Compression {
     Snappy,
 }
 
+pub(crate) fn gzip(data: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(data)?;
+    encoder.finish()
+}
+
 impl Compression {
     pub fn compress(self, body: Vec<u8>) -> Result<Vec<u8>> {
         Ok(match self {
             Compression::None => body,
-            Compression::Gzip => {
-                let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-                e.write_all(&body)?;
-                e.finish()?
-            }
+            Compression::Gzip => gzip(&body)?,
             Compression::Zlib => {
                 let mut e = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
                 e.write_all(&body)?;

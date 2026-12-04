@@ -10,7 +10,7 @@
 //! with profiling support. That build roughly doubles jemalloc's alloc/free
 //! cost even while sampling is inactive, so it is off by default.
 
-use std::{collections::HashMap, fmt::Write as _, io::Write, time::Duration};
+use std::{collections::HashMap, fmt::Write as _, time::Duration};
 #[cfg(feature = "heap-profiling")]
 use std::{io::Read, sync::Arc};
 
@@ -26,7 +26,6 @@ use axum::{
 };
 #[cfg(feature = "heap-profiling")]
 use flate2::read::GzDecoder;
-use flate2::{Compression, write::GzEncoder};
 #[cfg(feature = "heap-profiling")]
 use jemalloc_pprof::JemallocProfCtl;
 use pprof::protos::Message;
@@ -225,7 +224,7 @@ async fn cpu_profile(Query(query): Query<HashMap<String, String>>) -> Response {
         let report = guard.report().build();
         drop(guard);
         let profile = report?.pprof()?;
-        gzip(&profile.write_to_bytes()?)
+        Ok(crate::output::http::gzip(&profile.write_to_bytes()?)?)
     })
     .await
     .map_err(anyhow::Error::from)
@@ -278,11 +277,5 @@ fn drop_allocator_frames(gzipped: &[u8]) -> Result<Vec<u8>> {
     let mut profile = pprof::protos::Profile::parse_from_bytes(&raw)?;
     profile.drop_frames = profile.string_table.len() as i64;
     profile.string_table.push(HEAP_DROP_FRAMES.to_string());
-    gzip(&profile.write_to_bytes()?)
-}
-
-fn gzip(bytes: &[u8]) -> Result<Vec<u8>> {
-    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(bytes)?;
-    Ok(encoder.finish()?)
+    Ok(crate::output::http::gzip(&profile.write_to_bytes()?)?)
 }

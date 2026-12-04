@@ -65,6 +65,9 @@ pub struct ClickHouseConfig {
     /// DSN of the database every service writes to, such as
     /// `clickhouse://default:password@localhost:9000/mainnet`.
     pub dsn: String,
+    /// TLS settings for the DSN, used by the migration and every service's
+    /// `clickhouse` output.
+    pub tls: xatu_clickhouse::config::TlsConfig,
     /// Applies the embedded schema to the DSN's database before any service
     /// starts.
     pub migrate: bool,
@@ -76,6 +79,7 @@ impl Default for ClickHouseConfig {
     fn default() -> Self {
         Self {
             dsn: String::new(),
+            tls: xatu_clickhouse::config::TlsConfig::default(),
             migrate: true,
             insert_settings: serde_yaml::Mapping::default(),
         }
@@ -187,7 +191,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 pub async fn run_config(config: Config) -> Result<()> {
     config.validate()?;
     if config.clickhouse.migrate {
-        xatu_clickhouse::migration::up(&config.clickhouse.dsn).await?;
+        xatu_clickhouse::migration::up_with_tls(&config.clickhouse.dsn, &config.clickhouse.tls).await?;
     }
     serve_metrics(config.metrics_addr.clone());
     let workers = std::thread::available_parallelism()
@@ -427,6 +431,10 @@ fn clickhouse_output(
     );
     let mut config = serde_yaml::Mapping::new();
     config.insert("dsn".into(), clickhouse.dsn.clone().into());
+    config.insert(
+        "tls".into(),
+        serde_yaml::to_value(&clickhouse.tls).unwrap_or_default(),
+    );
     config.insert("metricsSubsystem".into(), metrics_subsystem.into());
     config.insert("defaults".into(), serde_yaml::Value::Mapping(defaults));
     let mut output = serde_yaml::Mapping::new();
@@ -566,7 +574,7 @@ mod tests {
     #[test]
     fn the_clickhouse_output_goes_ahead_of_the_service_outputs() {
         let clickhouse =
-            config("clickhouse: {dsn: 'clickhouse://h:9000/db', insertSettings: {insert_quorum: 0}}")
+            config("clickhouse: {dsn: 'clickhouse://h:9000/db', tls: {enabled: true, insecureSkipVerify: true}, insertSettings: {insert_quorum: 0}}")
                 .clickhouse;
         let mut block: serde_yaml::Value =
             serde_yaml::from_str("outputs: [{name: own, type: stdout}]").unwrap();
@@ -584,6 +592,7 @@ mod tests {
         let sink: xatu_clickhouse::sink::SinkConfig =
             xatu_common::output::decode(&outputs[0].config).unwrap();
         assert_eq!(sink.clickhouse.dsn, "clickhouse://h:9000/db");
+        assert!(sink.clickhouse.tls.enabled && sink.clickhouse.tls.insecure_skip_verify);
         assert_eq!(sink.metrics_subsystem, "sentry");
         let table = sink.clickhouse.table_config_for("canonical_beacon_block");
         assert_eq!(

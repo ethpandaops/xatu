@@ -4,8 +4,10 @@ use tonic::Request;
 use xatu_proto::xatu::{
     BackfillingCheckpointMarker, CannonLocation, CannonLocationEthV2BeaconBlock, CannonType,
     CoordinateConsensusNodeRecordsRequest, CoordinatedNodeRecord, CreateNodeRecordsRequest,
-    GetCannonLocationRequest, ListStalledConsensusNodeRecordsRequest, UpsertCannonLocationRequest,
-    cannon_location, coordinator_server::Coordinator,
+    GetCannonLocationRequest, GetRelayMonitorLocationRequest, ListStalledConsensusNodeRecordsRequest,
+    RelayMonitorLocation, RelayMonitorLocationPayloadDelivered, RelayMonitorSlotMarker, RelayMonitorType,
+    UpsertCannonLocationRequest, UpsertRelayMonitorLocationRequest, cannon_location,
+    coordinator_server::Coordinator, relay_monitor_location,
 };
 use xatu_server::{
     coordinator::{self, CoordinatorService, NodeRecordConfig},
@@ -149,6 +151,53 @@ async fn stalled_node_record_checkouts_skip_records_another_checkout_holds() {
 
     assert_eq!(while_held, ["b", "c"]);
     assert_eq!(after, ["a"]);
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn relay_monitor_locations_round_trip_as_proto_json() {
+    let db = Database::new().await.unwrap();
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), db.client().unwrap(), None).unwrap();
+    let location = RelayMonitorLocation {
+        meta_network_name: "mainnet".into(),
+        meta_client_name: "client".into(),
+        relay_name: "relay".into(),
+        r#type: RelayMonitorType::RelayMonitorPayloadDelivered as i32,
+        data: Some(relay_monitor_location::Data::PayloadDelivered(
+            RelayMonitorLocationPayloadDelivered {
+                slot_marker: Some(RelayMonitorSlotMarker { current_slot: 7 }),
+            },
+        )),
+    };
+
+    service
+        .upsert_relay_monitor_location(Request::new(UpsertRelayMonitorLocationRequest {
+            location: Some(location.clone()),
+        }))
+        .await
+        .unwrap();
+    let stored = db
+        .admin
+        .query_one("SELECT type, value FROM relay_monitor_location", &[])
+        .await
+        .unwrap();
+    let got = service
+        .get_relay_monitor_location(Request::new(GetRelayMonitorLocationRequest {
+            meta_network_name: "mainnet".into(),
+            meta_client_name: "client".into(),
+            relay_name: "relay".into(),
+            r#type: location.r#type,
+        }))
+        .await
+        .unwrap();
+
+    assert_eq!(stored.get::<_, String>(0), "RELAY_MONITOR_PAYLOAD_DELIVERED");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(stored.get(1)).unwrap(),
+        serde_json::json!({"slotMarker": {"currentSlot": "7"}})
+    );
+    assert_eq!(got.into_inner().location, Some(location));
 }
 
 fn coordinated(enrs: impl IntoIterator<Item = (String, bool)>) -> CoordinateConsensusNodeRecordsRequest {

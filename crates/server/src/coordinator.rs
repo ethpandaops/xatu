@@ -25,7 +25,7 @@ use xatu_proto::xatu::{
     ListStalledConsensusNodeRecordsResponse, ListStalledExecutionNodeRecordsRequest,
     ListStalledExecutionNodeRecordsResponse, RelayMonitorLocation, RelayMonitorType,
     UpsertCannonLocationRequest, UpsertCannonLocationResponse, UpsertRelayMonitorLocationRequest,
-    UpsertRelayMonitorLocationResponse, coordinator_server::Coordinator, relay_monitor_location,
+    UpsertRelayMonitorLocationResponse, coordinator_server::Coordinator,
 };
 
 use crate::{
@@ -151,76 +151,44 @@ fn parse<T: DeserializeOwned>(v: &str) -> Result<T> {
     serde_json::from_str(v).map_err(|e| anyhow!("failed to unmarshal location: {e}"))
 }
 
-fn marshal_cannon(msg: &CannonLocation) -> Result<(String, String)> {
-    let typ = CannonType::try_from(msg.r#type)
-        .map_err(|_| anyhow!("unknown type: {}", msg.r#type))?
-        .as_str_name();
+/// The JSON of a location's data, which the location's proto JSON keys by its
+/// type name.
+fn location_data<M: Serialize>(location: &M, typ: &str) -> Result<String> {
     let serde_json::Value::Object(mut fields) =
-        serde_json::to_value(msg).map_err(|e| anyhow!("failed to marshal location: {e}"))?
+        serde_json::to_value(location).map_err(|e| anyhow!("failed to marshal location: {e}"))?
     else {
         bail!("failed to marshal location: not an object");
     };
     let Some(data) = fields.remove(typ) else {
         bail!("location data does not match type {typ}");
     };
-    Ok((typ.to_string(), json(&data)?))
+    json(&data)
 }
 
-fn unmarshal_cannon(network_id: &str, typ: &str, value: &str) -> Result<CannonLocation> {
-    let fields = serde_json::Map::from_iter([
-        ("networkId".to_string(), network_id.into()),
-        ("type".to_string(), typ.into()),
-        (typ.to_string(), parse::<serde_json::Value>(value)?),
-    ]);
+/// A location from its key `fields` and the stored JSON `value` of its `typ` data.
+fn location_from<M: DeserializeOwned>(fields: &[(&str, &str)], typ: &str, value: &str) -> Result<M> {
+    let mut fields: serde_json::Map<String, serde_json::Value> = fields
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), (*v).into()))
+        .collect();
+    fields.insert("type".to_string(), typ.into());
+    fields.insert(typ.to_string(), parse(value)?);
     serde_json::from_value(serde_json::Value::Object(fields))
         .map_err(|e| anyhow!("failed to unmarshal location: {e}"))
 }
 
-fn marshal_relay(msg: &RelayMonitorLocation) -> Result<(String, String)> {
-    let typ = RelayMonitorType::try_from(msg.r#type).ok();
-    let (name, value) = match (typ, msg.data.as_ref()) {
-        (Some(RelayMonitorType::RelayMonitorBidTrace), Some(relay_monitor_location::Data::BidTrace(d))) => {
-            ("RELAY_MONITOR_BID_TRACE", json(d)?)
-        }
-        (Some(RelayMonitorType::RelayMonitorBidTrace), _) => ("RELAY_MONITOR_BID_TRACE", String::new()),
-        (
-            Some(RelayMonitorType::RelayMonitorPayloadDelivered),
-            Some(relay_monitor_location::Data::PayloadDelivered(d)),
-        ) => ("RELAY_MONITOR_PAYLOAD_DELIVERED", json(d)?),
-        (Some(RelayMonitorType::RelayMonitorPayloadDelivered), _) => {
-            ("RELAY_MONITOR_PAYLOAD_DELIVERED", String::new())
-        }
-        _ => bail!(
-            "unknown type: {}",
-            enum_name(typ.map(|t| t.as_str_name()), msg.r#type)
-        ),
-    };
-    Ok((name.to_string(), value))
+fn marshal_cannon(msg: &CannonLocation) -> Result<(String, String)> {
+    let typ = CannonType::try_from(msg.r#type)
+        .map_err(|_| anyhow!("unknown type: {}", msg.r#type))?
+        .as_str_name();
+    Ok((typ.to_string(), location_data(msg, typ)?))
 }
 
-fn unmarshal_relay(
-    req: &GetRelayMonitorLocationRequest,
-    typ: &str,
-    value: &str,
-) -> Result<RelayMonitorLocation> {
-    let (t, data) = match typ {
-        "RELAY_MONITOR_BID_TRACE" => (
-            RelayMonitorType::RelayMonitorBidTrace,
-            relay_monitor_location::Data::BidTrace(parse(value)?),
-        ),
-        "RELAY_MONITOR_PAYLOAD_DELIVERED" => (
-            RelayMonitorType::RelayMonitorPayloadDelivered,
-            relay_monitor_location::Data::PayloadDelivered(parse(value)?),
-        ),
-        _ => bail!("unknown type: {typ}"),
-    };
-    Ok(RelayMonitorLocation {
-        meta_network_name: req.meta_network_name.clone(),
-        meta_client_name: req.meta_client_name.clone(),
-        relay_name: req.relay_name.clone(),
-        r#type: t as i32,
-        data: Some(data),
-    })
+fn marshal_relay(msg: &RelayMonitorLocation) -> Result<(String, String)> {
+    let typ = RelayMonitorType::try_from(msg.r#type)
+        .map_err(|_| anyhow!("unknown type: {}", msg.r#type))?
+        .as_str_name();
+    Ok((typ.to_string(), location_data(msg, typ)?))
 }
 
 fn internal(context: &str, e: impl std::fmt::Display) -> Status {
@@ -736,7 +704,7 @@ impl Coordinator for CoordinatorService {
             let Some(value) = value else {
                 return Ok(Response::new(GetCannonLocationResponse { location: None }));
             };
-            let location = unmarshal_cannon(&req.network_id, &typ, &value)
+            let location = location_from::<CannonLocation>(&[("networkId", &req.network_id)], &typ, &value)
                 .map_err(|e| internal("failed to unmarshal cannon location", e))?;
             Ok(Response::new(GetCannonLocationResponse {
                 location: Some(location),
@@ -789,8 +757,16 @@ impl Coordinator for CoordinatorService {
             let Some(value) = value else {
                 return Ok(Response::new(GetRelayMonitorLocationResponse { location: None }));
             };
-            let location = unmarshal_relay(req, &typ, &value)
-                .map_err(|e| internal("failed to unmarshal relay monitor location", e))?;
+            let location = location_from::<RelayMonitorLocation>(
+                &[
+                    ("metaNetworkName", &req.meta_network_name),
+                    ("metaClientName", &req.meta_client_name),
+                    ("relayName", &req.relay_name),
+                ],
+                &typ,
+                &value,
+            )
+            .map_err(|e| internal("failed to unmarshal relay monitor location", e))?;
             Ok(Response::new(GetRelayMonitorLocationResponse {
                 location: Some(location),
             }))

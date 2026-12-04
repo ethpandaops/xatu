@@ -4,7 +4,9 @@ use tonic::Request;
 use xatu_proto::xatu::{
     CannonLocation, CannonLocationEthV2BeaconBlockVoluntaryExit, CannonType,
     CoordinateConsensusNodeRecordsRequest, CoordinatedNodeRecord, CreateNodeRecordsRequest,
-    UpsertCannonLocationRequest, cannon_location, coordinator_server::Coordinator,
+    RelayMonitorLocation, RelayMonitorLocationBidTrace, RelayMonitorType, UpsertCannonLocationRequest,
+    UpsertRelayMonitorLocationRequest, cannon_location, coordinator_server::Coordinator,
+    relay_monitor_location,
 };
 use xatu_server::{
     coordinator::{self, CoordinatorService},
@@ -99,6 +101,37 @@ async fn upsert_cannon_location_rejects_data_that_does_not_match_its_type() {
     for location in [mismatched, missing] {
         let res = service
             .upsert_cannon_location(Request::new(UpsertCannonLocationRequest {
+                location: Some(location),
+            }))
+            .await;
+        let Err(status) = res else {
+            unreachable!("the location has no data for its type");
+        };
+        assert_eq!(status.code(), tonic::Code::InvalidArgument, "{status:?}");
+    }
+}
+
+#[tokio::test]
+async fn upsert_relay_monitor_location_rejects_data_that_does_not_match_its_type() {
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), unreachable_db().unwrap(), None).unwrap();
+    let mismatched = RelayMonitorLocation {
+        meta_network_name: "mainnet".into(),
+        meta_client_name: "client".into(),
+        relay_name: "relay".into(),
+        r#type: RelayMonitorType::RelayMonitorPayloadDelivered as i32,
+        data: Some(relay_monitor_location::Data::BidTrace(
+            RelayMonitorLocationBidTrace::default(),
+        )),
+    };
+    let missing = RelayMonitorLocation {
+        data: None,
+        ..mismatched.clone()
+    };
+
+    for location in [mismatched, missing] {
+        let res = service
+            .upsert_relay_monitor_location(Request::new(UpsertRelayMonitorLocationRequest {
                 location: Some(location),
             }))
             .await;

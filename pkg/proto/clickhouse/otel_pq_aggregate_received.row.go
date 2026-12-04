@@ -54,6 +54,31 @@ type OtelPqAggregateReceivedRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	MessageTransport *string `ch:"message_transport" json:"message_transport"`
+	MessageGossipMessageId *string `ch:"message_gossip_message_id" json:"message_gossip_message_id"`
+	MessageSlot *uint64 `ch:"message_slot" json:"message_slot"`
+	MessageAggregatorIndex *uint64 `ch:"message_aggregator_index" json:"message_aggregator_index"`
+	MessageWoofHeaderRoot *string `ch:"message_woof_header_root" json:"message_woof_header_root"`
+	TrackingProcessId *string `ch:"tracking_process_id" json:"tracking_process_id"`
+	TrackingId *string `ch:"tracking_id" json:"tracking_id"`
+	ReconstructionReadyDateTime *int64 `ch:"reconstruction_ready_date_time" json:"reconstruction_ready_date_time"`
+	ReconstructionReadyDateTimeUnixNano *int64 `ch:"reconstruction_ready_date_time_unix_nano" json:"reconstruction_ready_date_time_unix_nano"`
+	ReconstructionReadyMonoNs *uint64 `ch:"reconstruction_ready_mono_ns" json:"reconstruction_ready_mono_ns"`
+	ReconstructionReadyProcessId *string `ch:"reconstruction_ready_process_id" json:"reconstruction_ready_process_id"`
+	ReconstructionReadyMissing *string `ch:"reconstruction_ready_missing" json:"reconstruction_ready_missing"`
+	WaggleProgressFormat *string `ch:"waggle_progress_format" json:"waggle_progress_format"`
+	WaggleProgressHeaderReadyDateTime *int64 `ch:"waggle_progress_header_ready_date_time" json:"waggle_progress_header_ready_date_time"`
+	WaggleProgressHeaderReadyDateTimeUnixNano *int64 `ch:"waggle_progress_header_ready_date_time_unix_nano" json:"waggle_progress_header_ready_date_time_unix_nano"`
+	WaggleProgressHeaderReadyMonoNs *uint64 `ch:"waggle_progress_header_ready_mono_ns" json:"waggle_progress_header_ready_mono_ns"`
+	WaggleProgressHeaderReadyProcessId *string `ch:"waggle_progress_header_ready_process_id" json:"waggle_progress_header_ready_process_id"`
+	WaggleProgressHeaderReadyMissing *string `ch:"waggle_progress_header_ready_missing" json:"waggle_progress_header_ready_missing"`
+	WaggleProgressFirstValidPieceDateTime *int64 `ch:"waggle_progress_first_valid_piece_date_time" json:"waggle_progress_first_valid_piece_date_time"`
+	WaggleProgressFirstValidPieceDateTimeUnixNano *int64 `ch:"waggle_progress_first_valid_piece_date_time_unix_nano" json:"waggle_progress_first_valid_piece_date_time_unix_nano"`
+	WaggleProgressFirstValidPieceMonoNs *uint64 `ch:"waggle_progress_first_valid_piece_mono_ns" json:"waggle_progress_first_valid_piece_mono_ns"`
+	WaggleProgressFirstValidPieceProcessId *string `ch:"waggle_progress_first_valid_piece_process_id" json:"waggle_progress_first_valid_piece_process_id"`
+	WaggleProgressFirstValidPieceMissing *string `ch:"waggle_progress_first_valid_piece_missing" json:"waggle_progress_first_valid_piece_missing"`
+	WaggleProgressPieceOffsetsUs []uint32 `ch:"waggle_progress_piece_offsets_us" json:"waggle_progress_piece_offsets_us"`
+	RecordDigest string `ch:"record_digest" json:"record_digest"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -115,5 +140,70 @@ func (r *OtelPqAggregateReceivedRow) ToProto() *OtelPqAggregateReceived {
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
+	if r.MessageTransport != nil {
+		p.MessageTransport = wrapperspb.String(*r.MessageTransport)
+	}
+	if r.MessageGossipMessageId != nil {
+		p.MessageGossipMessageId = wrapperspb.String(*r.MessageGossipMessageId)
+	}
+	if r.MessageSlot != nil {
+		p.MessageSlot = wrapperspb.UInt64(*r.MessageSlot)
+	}
+	if r.MessageAggregatorIndex != nil {
+		p.MessageAggregatorIndex = wrapperspb.UInt64(*r.MessageAggregatorIndex)
+	}
+	if r.MessageWoofHeaderRoot != nil {
+		p.MessageWoofHeaderRoot = wrapperspb.String(*r.MessageWoofHeaderRoot)
+	}
+	if r.TrackingProcessId != nil {
+		p.TrackingProcessId = wrapperspb.String(*r.TrackingProcessId)
+	}
+	if r.TrackingId != nil {
+		p.TrackingId = wrapperspb.String(*r.TrackingId)
+	}
+	if r.ReconstructionReadyDateTime != nil {
+		p.ReconstructionReadyDateTime = wrapperspb.Int64(*r.ReconstructionReadyDateTime)
+	}
+	if r.ReconstructionReadyDateTimeUnixNano != nil { p.ReconstructionReadyDateTimeUnixNano = wrapperspb.Int64(*r.ReconstructionReadyDateTimeUnixNano) }
+	if r.ReconstructionReadyMonoNs != nil {
+		p.ReconstructionReadyMonoNs = wrapperspb.UInt64(*r.ReconstructionReadyMonoNs)
+	}
+	if r.ReconstructionReadyProcessId != nil {
+		p.ReconstructionReadyProcessId = wrapperspb.String(*r.ReconstructionReadyProcessId)
+	}
+	if r.ReconstructionReadyMissing != nil {
+		p.ReconstructionReadyMissing = wrapperspb.String(*r.ReconstructionReadyMissing)
+	}
+	if r.WaggleProgressFormat != nil {
+		p.WaggleProgressFormat = wrapperspb.String(*r.WaggleProgressFormat)
+	}
+	if r.WaggleProgressHeaderReadyDateTime != nil {
+		p.WaggleProgressHeaderReadyDateTime = wrapperspb.Int64(*r.WaggleProgressHeaderReadyDateTime)
+	}
+	if r.WaggleProgressHeaderReadyDateTimeUnixNano != nil { p.WaggleProgressHeaderReadyDateTimeUnixNano = wrapperspb.Int64(*r.WaggleProgressHeaderReadyDateTimeUnixNano) }
+	if r.WaggleProgressHeaderReadyMonoNs != nil {
+		p.WaggleProgressHeaderReadyMonoNs = wrapperspb.UInt64(*r.WaggleProgressHeaderReadyMonoNs)
+	}
+	if r.WaggleProgressHeaderReadyProcessId != nil {
+		p.WaggleProgressHeaderReadyProcessId = wrapperspb.String(*r.WaggleProgressHeaderReadyProcessId)
+	}
+	if r.WaggleProgressHeaderReadyMissing != nil {
+		p.WaggleProgressHeaderReadyMissing = wrapperspb.String(*r.WaggleProgressHeaderReadyMissing)
+	}
+	if r.WaggleProgressFirstValidPieceDateTime != nil {
+		p.WaggleProgressFirstValidPieceDateTime = wrapperspb.Int64(*r.WaggleProgressFirstValidPieceDateTime)
+	}
+	if r.WaggleProgressFirstValidPieceDateTimeUnixNano != nil { p.WaggleProgressFirstValidPieceDateTimeUnixNano = wrapperspb.Int64(*r.WaggleProgressFirstValidPieceDateTimeUnixNano) }
+	if r.WaggleProgressFirstValidPieceMonoNs != nil {
+		p.WaggleProgressFirstValidPieceMonoNs = wrapperspb.UInt64(*r.WaggleProgressFirstValidPieceMonoNs)
+	}
+	if r.WaggleProgressFirstValidPieceProcessId != nil {
+		p.WaggleProgressFirstValidPieceProcessId = wrapperspb.String(*r.WaggleProgressFirstValidPieceProcessId)
+	}
+	if r.WaggleProgressFirstValidPieceMissing != nil {
+		p.WaggleProgressFirstValidPieceMissing = wrapperspb.String(*r.WaggleProgressFirstValidPieceMissing)
+	}
+	p.WaggleProgressPieceOffsetsUs = r.WaggleProgressPieceOffsetsUs
+	p.RecordDigest = r.RecordDigest
 	return p
 }

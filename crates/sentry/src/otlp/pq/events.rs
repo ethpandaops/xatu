@@ -1,16 +1,12 @@
 use xatu_proto::xatu::telemetry::pq::{
     AggregateProcessed, AggregatePublished, AggregateReceived, AggregateTraffic, Claims, Concurrency,
-    Context, Credited, DutyCompleted, DutyScheduled, Hooks, MessageList, OperationAdmitted,
+    Context, Credited, DutyCompleted, DutyScheduled, Hooks, Message, MessageList, OperationAdmitted,
     OperationCompleted, ReceiptHook, RefList, SlotClaims, SlotClaimsList, TrafficBucket, ValidationBatch,
 };
 
-use super::{
-    SCHEMA_VERSION_05,
-    types::{
-        REASONS, VERIFY_SCOPES, json_object, message, message_fields, metadata, point, point_time, ref_list,
-        reference, submission_concurrency, time_of, traffic_counts, traffic_scope, val, workload,
-    },
-    wire05,
+use super::types::{
+    REASONS, VERIFY_SCOPES, json_object, message, message_fields, metadata, point, point_time, ref_list,
+    reference, submission_concurrency, time_of, traffic_counts, traffic_scope, val, workload,
 };
 use crate::otlp::{
     decode::{Object, ROOT, quote},
@@ -20,7 +16,16 @@ use crate::otlp::{
 const TRAFFIC_BUCKETS: usize = 10;
 
 pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> Context {
-    let mut c = Context {
+    let mut context = context_fields(o, r);
+    context.gossip_id_algorithm = o.string("gossip_id_algorithm", true);
+    context.instrumentation_revision = o.string("instrumentation_revision", true);
+    context.hooks = hooks(o);
+    context.unavailable = context_unavailable(o);
+    context
+}
+
+pub(super) fn context_fields(o: &Object<'_>, r: &Record<'_>) -> Context {
+    Context {
         envelope: Some(r.envelope.clone()),
         network: o.string("network", true),
         genesis_root: o.matching("genesis_root", true, &ROOT),
@@ -33,34 +38,41 @@ pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> Context {
         metrics_node_ref: o.string("metrics_node_ref", true),
         effective_prover_threads: o.uint("effective_prover_threads", false, 1),
         schedule_ref: o.string("schedule_ref", true),
-        gossip_id_algorithm: o.string("gossip_id_algorithm", true),
-        instrumentation_revision: o.string("instrumentation_revision", true),
-        hooks: hooks(o, "hooks"),
-        unavailable: Vec::new(),
-    };
+        ..Default::default()
+    }
+}
+
+pub(super) fn context_unavailable(o: &Object<'_>) -> Vec<String> {
     let (values, _) = o.list("unavailable", true);
+    let mut unavailable = Vec::with_capacity(values.len());
     for (i, v) in values.iter().enumerate() {
         let path = format!("{}.{i}", o.path("unavailable"));
         let s = o.decoder().string_value(&path, Some(v));
         match s.as_str() {
-            "effective_prover_threads" | "prover_revision" | "proof_parameters" => c.unavailable.push(s),
+            "effective_prover_threads" | "prover_revision" | "proof_parameters" => unavailable.push(s),
             _ => o.decoder().fail(
                 &path,
                 format_args!("{} is not a context field that can be unavailable", quote(&s)),
             ),
         }
     }
-    c
+    unavailable
 }
 
-fn hooks(o: &Object<'_>, key: &str) -> Option<Hooks> {
-    let h = o.object(key, true)?;
-    let mut result = Hooks {
-        receipt: None,
+fn hooks(o: &Object<'_>) -> Option<Hooks> {
+    let h = o.object("hooks", true)?;
+    let mut hooks = hook_fields(&h, || h.string("publish", true));
+    hooks.receipt = receipt_hook(&h);
+    h.done();
+    Some(hooks)
+}
+
+pub(super) fn hook_fields(h: &Object<'_>, publish: impl FnOnce() -> String) -> Hooks {
+    Hooks {
         validation_start: h.string("validation_start", true),
         validation_finish: h.string("validation_finish", true),
         usable: h.string("usable", true),
-        publish: h.string("publish", true),
+        publish: publish(),
         backend_start: h.string("backend_start", true),
         backend_finish: h.string("backend_finish", true),
         backend_scope: h.string("backend_scope", true),
@@ -72,33 +84,41 @@ fn hooks(o: &Object<'_>, key: &str) -> Option<Hooks> {
             &["individual", "shared_batch", "mixed", "not_applicable", "unknown"],
         ),
         validation_batch: h.string("validation_batch", true),
-    };
-    if let Some(receipt) = h.object("receipt", true) {
-        let order = &["before", "after", "unknown"];
-        result.receipt = Some(ReceiptHook {
-            code_location: receipt.string("code_location", true),
-            decompression: receipt.enumeration("decompression", true, order),
-            deduplication: receipt.enumeration("deduplication", true, order),
-        });
-        receipt.done();
+        ..Default::default()
     }
-    h.done();
-    Some(result)
+}
+
+pub(super) fn receipt_hook(o: &Object<'_>) -> Option<ReceiptHook> {
+    let receipt = o.object("receipt", true)?;
+    let order = &["before", "after", "unknown"];
+    let hook = ReceiptHook {
+        code_location: receipt.string("code_location", true),
+        decompression: receipt.enumeration("decompression", true, order),
+        deduplication: receipt.enumeration("deduplication", true, order),
+    };
+    receipt.done();
+    Some(hook)
 }
 
 pub(super) fn aggregate_received(o: &Object<'_>, r: &Record<'_>) -> AggregateReceived {
+    aggregate_received_fields(o, r, message(o, "message", false))
+}
+
+pub(super) fn aggregate_received_fields(
+    o: &Object<'_>,
+    r: &Record<'_>,
+    message: Option<Message>,
+) -> AggregateReceived {
     AggregateReceived {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", false),
+        message,
         attempt: reference(o, "attempt", true),
         received: time_of(o, "received", true),
+        ..Default::default()
     }
 }
 
 pub(super) fn aggregate_processed(o: &Object<'_>, r: &Record<'_>) -> AggregateProcessed {
-    if r.envelope.schema_version == SCHEMA_VERSION_05 {
-        return wire05::aggregate_processed(o, r);
-    }
     let mut e = AggregateProcessed {
         envelope: Some(r.envelope.clone()),
         message: message(o, "message", false),
@@ -186,7 +206,7 @@ pub(super) fn validation_batch(o: &Object<'_>, r: &Record<'_>) -> ValidationBatc
 }
 
 pub(super) fn operation_admitted(o: &Object<'_>, r: &Record<'_>) -> OperationAdmitted {
-    let a = OperationAdmitted {
+    OperationAdmitted {
         envelope: Some(r.envelope.clone()),
         operation: reference(o, "operation", true),
         duty: reference(o, "duty", false),
@@ -194,11 +214,7 @@ pub(super) fn operation_admitted(o: &Object<'_>, r: &Record<'_>) -> OperationAdm
         workload: workload(o, "workload"),
         queued: time_of(o, "queued", true),
         submission_concurrency: submission_concurrency(o, "submission_concurrency"),
-    };
-    if r.envelope.schema_version == SCHEMA_VERSION_05 {
-        wire05::check_operation(o, a.workload.as_ref(), a.duty.as_ref(), a.duty_revision.as_ref());
     }
-    a
 }
 
 pub(super) fn operation_completed(o: &Object<'_>, r: &Record<'_>) -> OperationCompleted {
@@ -264,10 +280,6 @@ pub(super) fn operation_completed(o: &Object<'_>, r: &Record<'_>) -> OperationCo
         });
         c.done();
     }
-    if r.envelope.schema_version == SCHEMA_VERSION_05 {
-        wire05::check_operation(o, e.workload.as_ref(), e.duty.as_ref(), e.duty_revision.as_ref());
-        wire05::check_completed(o, &e);
-    }
     e
 }
 
@@ -292,6 +304,14 @@ pub(super) fn duty_scheduled(o: &Object<'_>, r: &Record<'_>) -> DutyScheduled {
 }
 
 pub(super) fn duty_completed(o: &Object<'_>, r: &Record<'_>) -> DutyCompleted {
+    duty_completed_fields(o, r, |message| message_fields(message, false))
+}
+
+pub(super) fn duty_completed_fields(
+    o: &Object<'_>,
+    r: &Record<'_>,
+    decode_message: impl Fn(&Object<'_>) -> Message,
+) -> DutyCompleted {
     let mut e = DutyCompleted {
         envelope: Some(r.envelope.clone()),
         duty: reference(o, "duty", true),
@@ -368,7 +388,7 @@ pub(super) fn duty_completed(o: &Object<'_>, r: &Record<'_>) -> DutyCompleted {
                 let m = o
                     .decoder()
                     .object_value(format!("{}.{i}", o.path("reused_messages")), Some(v));
-                message_fields(&m, false)
+                decode_message(&m)
             })
             .collect();
         e.reused_messages = Some(MessageList { messages });

@@ -63,6 +63,7 @@ type otelPqValidationBatchBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	RecordDigest                              proto.ColStr
 	rows                                      int
 }
 
@@ -190,6 +191,7 @@ func (b *otelPqValidationBatchBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -243,6 +245,7 @@ func (b *otelPqValidationBatchBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -251,7 +254,7 @@ func (b *otelPqValidationBatchBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 49)
+		row := make(map[string]any, 50)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -353,6 +356,7 @@ func (b *otelPqValidationBatchBatch) Snapshot() []map[string]any {
 		} else {
 			row["meta_client_clock_drift"] = nil
 		}
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

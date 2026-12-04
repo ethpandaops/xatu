@@ -1720,6 +1720,1022 @@ func BuildListOtelPqContextQuery(req *ListOtelPqContextRequest, options ...Query
 		}
 	}
 
+	// Add filter for column: aggregate_transports_gossipsub_identity_rule
+	if req.AggregateTransportsGossipsubIdentityRule != nil {
+		switch filter := req.AggregateTransportsGossipsubIdentityRule.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_identity_rule", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_identity_rule", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_identity_rule", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_identity_rule", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_identity_rule", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_identity_rule", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_identity_rule", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_identity_rule", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_identity_rule", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_identity_rule")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_identity_rule")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_gossipsub_receipt_code_location
+	if req.AggregateTransportsGossipsubReceiptCodeLocation != nil {
+		switch filter := req.AggregateTransportsGossipsubReceiptCodeLocation.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_receipt_code_location", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_receipt_code_location", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_code_location", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_code_location", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_code_location", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_code_location", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_receipt_code_location", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_receipt_code_location", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_receipt_code_location", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_receipt_code_location")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_receipt_code_location")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_gossipsub_receipt_decompression
+	if req.AggregateTransportsGossipsubReceiptDecompression != nil {
+		switch filter := req.AggregateTransportsGossipsubReceiptDecompression.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_receipt_decompression", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_receipt_decompression", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_decompression", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_decompression", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_decompression", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_decompression", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_receipt_decompression", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_receipt_decompression", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_receipt_decompression", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_receipt_decompression")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_receipt_decompression")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_gossipsub_receipt_deduplication
+	if req.AggregateTransportsGossipsubReceiptDeduplication != nil {
+		switch filter := req.AggregateTransportsGossipsubReceiptDeduplication.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_receipt_deduplication", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_receipt_deduplication", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_deduplication", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_deduplication", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_deduplication", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_receipt_deduplication", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_receipt_deduplication", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_receipt_deduplication", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_receipt_deduplication", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_receipt_deduplication")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_receipt_deduplication")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_gossipsub_incomplete_receive_coverage
+	if req.AggregateTransportsGossipsubIncompleteReceiveCoverage != nil {
+		switch filter := req.AggregateTransportsGossipsubIncompleteReceiveCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_incomplete_receive_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_incomplete_receive_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_incomplete_receive_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_gossipsub_incomplete_receive_code_location
+	if req.AggregateTransportsGossipsubIncompleteReceiveCodeLocation != nil {
+		switch filter := req.AggregateTransportsGossipsubIncompleteReceiveCodeLocation.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_incomplete_receive_code_location", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_incomplete_receive_code_location")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_incomplete_receive_code_location")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_gossipsub_publish_code_location
+	if req.AggregateTransportsGossipsubPublishCodeLocation != nil {
+		switch filter := req.AggregateTransportsGossipsubPublishCodeLocation.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_publish_code_location", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_publish_code_location", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_code_location", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_code_location", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_code_location", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_code_location", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_publish_code_location", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_publish_code_location", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_publish_code_location", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_publish_code_location")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_publish_code_location")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_gossipsub_publish_acceptance
+	if req.AggregateTransportsGossipsubPublishAcceptance != nil {
+		switch filter := req.AggregateTransportsGossipsubPublishAcceptance.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_publish_acceptance", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_publish_acceptance", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_acceptance", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_acceptance", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_acceptance", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_acceptance", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_publish_acceptance", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_publish_acceptance", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_publish_acceptance", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_publish_acceptance")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_publish_acceptance")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_gossipsub_publish_origin_dispatch
+	if req.AggregateTransportsGossipsubPublishOriginDispatch != nil {
+		switch filter := req.AggregateTransportsGossipsubPublishOriginDispatch.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_gossipsub_publish_origin_dispatch", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_gossipsub_publish_origin_dispatch", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_origin_dispatch", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_origin_dispatch", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_origin_dispatch", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_gossipsub_publish_origin_dispatch", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_gossipsub_publish_origin_dispatch", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_gossipsub_publish_origin_dispatch", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_gossipsub_publish_origin_dispatch", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_gossipsub_publish_origin_dispatch")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_gossipsub_publish_origin_dispatch")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_identity_rule
+	if req.AggregateTransportsWaggleIdentityRule != nil {
+		switch filter := req.AggregateTransportsWaggleIdentityRule.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_identity_rule", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_identity_rule", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_identity_rule", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_identity_rule", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_identity_rule", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_identity_rule", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_identity_rule", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_identity_rule", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_identity_rule", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_identity_rule")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_identity_rule")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_receipt_code_location
+	if req.AggregateTransportsWaggleReceiptCodeLocation != nil {
+		switch filter := req.AggregateTransportsWaggleReceiptCodeLocation.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_receipt_code_location", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_receipt_code_location", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_code_location", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_code_location", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_code_location", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_code_location", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_receipt_code_location", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_receipt_code_location", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_receipt_code_location", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_receipt_code_location")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_receipt_code_location")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_receipt_decompression
+	if req.AggregateTransportsWaggleReceiptDecompression != nil {
+		switch filter := req.AggregateTransportsWaggleReceiptDecompression.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_receipt_decompression", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_receipt_decompression", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_decompression", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_decompression", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_decompression", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_decompression", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_receipt_decompression", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_receipt_decompression", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_receipt_decompression", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_receipt_decompression")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_receipt_decompression")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_receipt_deduplication
+	if req.AggregateTransportsWaggleReceiptDeduplication != nil {
+		switch filter := req.AggregateTransportsWaggleReceiptDeduplication.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_receipt_deduplication", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_receipt_deduplication", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_deduplication", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_deduplication", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_deduplication", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_receipt_deduplication", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_receipt_deduplication", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_receipt_deduplication", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_receipt_deduplication", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_receipt_deduplication")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_receipt_deduplication")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_incomplete_receive_coverage
+	if req.AggregateTransportsWaggleIncompleteReceiveCoverage != nil {
+		switch filter := req.AggregateTransportsWaggleIncompleteReceiveCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_incomplete_receive_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_incomplete_receive_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_incomplete_receive_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_incomplete_receive_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_incomplete_receive_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_incomplete_receive_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_incomplete_receive_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_incomplete_receive_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_incomplete_receive_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_incomplete_receive_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_incomplete_receive_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_incomplete_receive_code_location
+	if req.AggregateTransportsWaggleIncompleteReceiveCodeLocation != nil {
+		switch filter := req.AggregateTransportsWaggleIncompleteReceiveCodeLocation.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_incomplete_receive_code_location", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_incomplete_receive_code_location", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_incomplete_receive_code_location", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_incomplete_receive_code_location", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_incomplete_receive_code_location", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_incomplete_receive_code_location", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_incomplete_receive_code_location", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_incomplete_receive_code_location", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_incomplete_receive_code_location", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_incomplete_receive_code_location")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_incomplete_receive_code_location")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_publish_code_location
+	if req.AggregateTransportsWagglePublishCodeLocation != nil {
+		switch filter := req.AggregateTransportsWagglePublishCodeLocation.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_publish_code_location", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_publish_code_location", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_code_location", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_code_location", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_code_location", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_code_location", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_publish_code_location", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_publish_code_location", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_publish_code_location", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_publish_code_location")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_publish_code_location")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_publish_acceptance
+	if req.AggregateTransportsWagglePublishAcceptance != nil {
+		switch filter := req.AggregateTransportsWagglePublishAcceptance.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_publish_acceptance", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_publish_acceptance", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_acceptance", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_acceptance", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_acceptance", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_acceptance", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_publish_acceptance", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_publish_acceptance", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_publish_acceptance", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_publish_acceptance")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_publish_acceptance")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_publish_origin_dispatch
+	if req.AggregateTransportsWagglePublishOriginDispatch != nil {
+		switch filter := req.AggregateTransportsWagglePublishOriginDispatch.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_publish_origin_dispatch", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_publish_origin_dispatch", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_origin_dispatch", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_origin_dispatch", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_origin_dispatch", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_publish_origin_dispatch", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_publish_origin_dispatch", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_publish_origin_dispatch", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_publish_origin_dispatch", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_publish_origin_dispatch")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_publish_origin_dispatch")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_reconstruction_coverage
+	if req.AggregateTransportsWaggleReconstructionCoverage != nil {
+		switch filter := req.AggregateTransportsWaggleReconstructionCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_reconstruction_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_reconstruction_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_reconstruction_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_reconstruction_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_reconstruction_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_reconstruction_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_reconstruction_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_reconstruction_code_location
+	if req.AggregateTransportsWaggleReconstructionCodeLocation != nil {
+		switch filter := req.AggregateTransportsWaggleReconstructionCodeLocation.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_reconstruction_code_location", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_reconstruction_code_location", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_code_location", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_code_location", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_code_location", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_code_location", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_reconstruction_code_location", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_reconstruction_code_location", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_reconstruction_code_location", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_reconstruction_code_location")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_reconstruction_code_location")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_reconstruction_condition
+	if req.AggregateTransportsWaggleReconstructionCondition != nil {
+		switch filter := req.AggregateTransportsWaggleReconstructionCondition.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_reconstruction_condition", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_reconstruction_condition", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_condition", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_condition", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_condition", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_reconstruction_condition", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_reconstruction_condition", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_reconstruction_condition", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_reconstruction_condition", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_reconstruction_condition")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_reconstruction_condition")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_piece_progress_coverage
+	if req.AggregateTransportsWagglePieceProgressCoverage != nil {
+		switch filter := req.AggregateTransportsWagglePieceProgressCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_piece_progress_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_piece_progress_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_piece_progress_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_piece_progress_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_piece_progress_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_piece_progress_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_piece_progress_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_piece_progress_code_location
+	if req.AggregateTransportsWagglePieceProgressCodeLocation != nil {
+		switch filter := req.AggregateTransportsWagglePieceProgressCodeLocation.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_piece_progress_code_location", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_piece_progress_code_location", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_code_location", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_code_location", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_code_location", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_code_location", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_piece_progress_code_location", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_piece_progress_code_location", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_piece_progress_code_location", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_piece_progress_code_location")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_piece_progress_code_location")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_piece_progress_sampling_policy
+	if req.AggregateTransportsWagglePieceProgressSamplingPolicy != nil {
+		switch filter := req.AggregateTransportsWagglePieceProgressSamplingPolicy.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_piece_progress_sampling_policy", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_piece_progress_sampling_policy", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_sampling_policy", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_sampling_policy", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_sampling_policy", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_sampling_policy", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_piece_progress_sampling_policy", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_piece_progress_sampling_policy", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_piece_progress_sampling_policy", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_piece_progress_sampling_policy")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_piece_progress_sampling_policy")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_piece_progress_format
+	if req.AggregateTransportsWagglePieceProgressFormat != nil {
+		switch filter := req.AggregateTransportsWagglePieceProgressFormat.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_piece_progress_format", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_piece_progress_format", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_format", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_format", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_format", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_piece_progress_format", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_piece_progress_format", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_piece_progress_format", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_piece_progress_format", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_piece_progress_format")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_piece_progress_format")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing
+	if req.AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing != nil {
+		switch filter := req.AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing
+	if req.AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing != nil {
+		switch filter := req.AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_dissemination_policy_push_phase_ms
+	if req.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs != nil {
+		switch filter := req.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_dissemination_policy_push_phase_ms")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: aggregate_transports_waggle_dissemination_policy_request_delay_ms
+	if req.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs != nil {
+		switch filter := req.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("aggregate_transports_waggle_dissemination_policy_request_delay_ms")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: record_digest
+	if req.RecordDigest != nil {
+		switch filter := req.RecordDigest.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("record_digest", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("record_digest", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("record_digest", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("record_digest", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("record_digest", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("record_digest", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("record_digest", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("record_digest", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("record_digest", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -1817,7 +2833,7 @@ func BuildListOtelPqContextQuery(req *ListOtelPqContextRequest, options ...Query
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_root", "genesis_date_time", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_root", "genesis_date_time", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1827,11 +2843,11 @@ func BuildListOtelPqContextQuery(req *ListOtelPqContextRequest, options ...Query
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq" + ", record_digest"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest"}
 
 	return BuildParameterizedQuery("otel_pq_context", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1848,10 +2864,10 @@ func BuildGetOtelPqContextQuery(req *GetOtelPqContextRequest, options ...QueryOp
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_context", columns, qb, orderByClause, 1, 0, options...)

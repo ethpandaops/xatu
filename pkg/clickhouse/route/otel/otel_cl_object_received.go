@@ -26,6 +26,7 @@ func (b *otelClObjectReceivedBatch) FlattenTo(event *xatu.DecoratedEvent) error 
 	b.Source.Append(p.GetSource())
 	appendCLTime(p.GetReceived(), &b.ReceivedDateTime, &b.ReceivedMonoNs)
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

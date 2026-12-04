@@ -145,6 +145,18 @@ message OtelPqDutyCompleted {
   google.protobuf.Int64Value meta_client_clock_drift = 77;
   // Actual cutoff causing wire 0.4 missed_deadline abandonment. NULL otherwise
   google.protobuf.Int64Value deadline_date_time = 78;
+  // Native transport for each reused message, parallel to reused_messages_topic
+  repeated string reused_messages_transport = 79;
+  // Wire 0.6 GossipSub IDs, parallel to reused_messages_topic with empty entries for Waggle
+  repeated string reused_messages_gossip_message_id = 80;
+  // Native WOOF slots, parallel to reused_messages_topic with NULL entries for GossipSub
+  repeated uint64 reused_messages_slot = 81;
+  // Native WOOF aggregator indices, parallel to reused_messages_topic with NULL entries for GossipSub
+  repeated uint64 reused_messages_aggregator_index = 82;
+  // Native WOOF header roots, parallel to reused_messages_topic with empty entries for GossipSub
+  repeated string reused_messages_woof_header_root = 83;
+  // Digest of a wire 0.6 source record, empty for legacy records
+  string record_digest = 84;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; terminal_date_time retains its legacy microsecond units.
@@ -157,6 +169,12 @@ message OtelPqDutyCompleted {
   google.protobuf.Int64Value published_at_date_time_unix_nano = 200040;
   // Exact signed Unix nanoseconds; deadline_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value deadline_date_time_unix_nano = 200068;
+  // Element-aligned NULL bitmap for reused_messages_slot: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool reused_messages_slot_nulls = 100071;
+  // Element-aligned NULL bitmap for reused_messages_aggregator_index: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool reused_messages_aggregator_index_nulls = 100072;
 }
 
 // Request for listing otel_pq_duty_completed records
@@ -178,6 +196,9 @@ message ListOtelPqDutyCompletedRequest {
 
   // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
   UInt64Filter event_seq = 6;
+
+  // Filter by record_digest - Digest of a wire 0.6 source record, empty for legacy records (ORDER BY column 7 - optional)
+  StringFilter record_digest = 75;
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 7;
@@ -303,6 +324,16 @@ message ListOtelPqDutyCompletedRequest {
   NullableInt64Filter meta_client_clock_drift = 67;
   // Filter by deadline_date_time - Actual cutoff causing wire 0.4 missed_deadline abandonment. NULL otherwise (optional)
   NullableInt64Filter deadline_date_time = 68;
+  // Filter by reused_messages_transport - Native transport for each reused message, parallel to reused_messages_topic (optional)
+  ArrayStringFilter reused_messages_transport = 70;
+  // Filter by reused_messages_gossip_message_id - Wire 0.6 GossipSub IDs, parallel to reused_messages_topic with empty entries for Waggle (optional)
+  ArrayStringFilter reused_messages_gossip_message_id = 71;
+  // Filter by reused_messages_slot - Native WOOF slots, parallel to reused_messages_topic with NULL entries for GossipSub (optional)
+  ArrayUInt64Filter reused_messages_slot = 72;
+  // Filter by reused_messages_aggregator_index - Native WOOF aggregator indices, parallel to reused_messages_topic with NULL entries for GossipSub (optional)
+  ArrayUInt64Filter reused_messages_aggregator_index = 73;
+  // Filter by reused_messages_woof_header_root - Native WOOF header roots, parallel to reused_messages_topic with empty entries for GossipSub (optional)
+  ArrayStringFilter reused_messages_woof_header_root = 74;
 
   // The maximum number of otel_pq_duty_completed to return.
   // If unspecified, at most 100 items will be returned.

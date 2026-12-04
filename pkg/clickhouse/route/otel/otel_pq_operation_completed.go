@@ -93,6 +93,7 @@ func (b *otelPqOperationCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) er
 		queued:         b.SubmissionConcurrencyQueuedJobsExcludingSelf,
 	}).append(p.GetSubmissionConcurrency())
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

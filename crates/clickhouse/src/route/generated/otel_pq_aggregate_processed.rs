@@ -104,6 +104,12 @@ pub(crate) struct Batch {
     pub(crate) closed_mono_ns: Nullable<Col<u64>>,
     pub(crate) closed_process_id: Nullable<StrCol>,
     pub(crate) closed_cause: Nullable<StrCol>,
+    pub(crate) message_transport: Nullable<StrCol>,
+    pub(crate) message_gossip_message_id: Nullable<StrCol>,
+    pub(crate) message_slot: Nullable<Col<u64>>,
+    pub(crate) message_aggregator_index: Nullable<Col<u64>>,
+    pub(crate) message_woof_header_root: Nullable<FixedStr<66>>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -256,6 +262,12 @@ impl crate::route::GeneratedBatch for Batch {
         "closed_mono_ns",
         "closed_process_id",
         "closed_cause",
+        "message_transport",
+        "message_gossip_message_id",
+        "message_slot",
+        "message_aggregator_index",
+        "message_woof_header_root",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -394,6 +406,15 @@ impl crate::route::GeneratedBatch for Batch {
         self.closed_mono_ns.encode_into(&mut b, "closed_mono_ns")?;
         self.closed_process_id.encode_into(&mut b, "closed_process_id")?;
         self.closed_cause.encode_into(&mut b, "closed_cause")?;
+        self.message_transport.encode_into(&mut b, "message_transport")?;
+        self.message_gossip_message_id
+            .encode_into(&mut b, "message_gossip_message_id")?;
+        self.message_slot.encode_into(&mut b, "message_slot")?;
+        self.message_aggregator_index
+            .encode_into(&mut b, "message_aggregator_index")?;
+        self.message_woof_header_root
+            .encode_into(&mut b, "message_woof_header_root")?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -570,6 +591,21 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("closed_mono_ns".into(), self.closed_mono_ns.snap(i));
                 r.insert("closed_process_id".into(), self.closed_process_id.snap(i));
                 r.insert("closed_cause".into(), self.closed_cause.snap(i));
+                r.insert("message_transport".into(), self.message_transport.snap(i));
+                r.insert(
+                    "message_gossip_message_id".into(),
+                    self.message_gossip_message_id.snap(i),
+                );
+                r.insert("message_slot".into(), self.message_slot.snap(i));
+                r.insert(
+                    "message_aggregator_index".into(),
+                    self.message_aggregator_index.snap(i),
+                );
+                r.insert(
+                    "message_woof_header_root".into(),
+                    self.message_woof_header_root.snap(i),
+                );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -928,6 +964,24 @@ impl Flatten for Batch {
         ));
         self.closed_cause
             .push(nonempty(p.closed.as_ref().map_or("", |x| x.cause.as_str())));
+        self.message_transport
+            .push(nonempty(p.message.as_ref().map_or("", |x| x.transport.as_str())));
+        self.message_gossip_message_id.push(nonempty(
+            p.message.as_ref().map_or("", |x| x.gossip_message_id.as_str()),
+        ));
+        self.message_slot
+            .push(p.message.as_ref().and_then(|x| x.slot.as_ref()).map(|v| v.value));
+        self.message_aggregator_index.push(
+            p.message
+                .as_ref()
+                .and_then(|x| x.aggregator_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.message_woof_header_root.push(nonempty(
+            p.message.as_ref().map_or("", |x| x.woof_header_root.as_str()),
+        ));
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

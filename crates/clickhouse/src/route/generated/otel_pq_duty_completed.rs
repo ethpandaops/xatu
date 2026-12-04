@@ -80,6 +80,12 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
     pub(crate) deadline_date_time: Nullable<DateTime64<9>>,
+    pub(crate) reused_messages_transport: Arr<String>,
+    pub(crate) reused_messages_gossip_message_id: Arr<String>,
+    pub(crate) reused_messages_slot: Arr<Option<u64>>,
+    pub(crate) reused_messages_aggregator_index: Arr<Option<u64>>,
+    pub(crate) reused_messages_woof_header_root: Arr<String>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -208,6 +214,12 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_implementation",
         "meta_client_clock_drift",
         "deadline_date_time",
+        "reused_messages_transport",
+        "reused_messages_gossip_message_id",
+        "reused_messages_slot",
+        "reused_messages_aggregator_index",
+        "reused_messages_woof_header_root",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -325,6 +337,17 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_client_clock_drift")?;
         self.deadline_date_time
             .encode_into(&mut b, "deadline_date_time")?;
+        self.reused_messages_transport
+            .encode_into(&mut b, "reused_messages_transport")?;
+        self.reused_messages_gossip_message_id
+            .encode_into(&mut b, "reused_messages_gossip_message_id")?;
+        self.reused_messages_slot
+            .encode_into(&mut b, "reused_messages_slot")?;
+        self.reused_messages_aggregator_index
+            .encode_into(&mut b, "reused_messages_aggregator_index")?;
+        self.reused_messages_woof_header_root
+            .encode_into(&mut b, "reused_messages_woof_header_root")?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -495,6 +518,24 @@ impl crate::route::GeneratedBatch for Batch {
                     self.meta_client_clock_drift.snap(i),
                 );
                 r.insert("deadline_date_time".into(), self.deadline_date_time.snap(i));
+                r.insert(
+                    "reused_messages_transport".into(),
+                    self.reused_messages_transport.snap(i),
+                );
+                r.insert(
+                    "reused_messages_gossip_message_id".into(),
+                    self.reused_messages_gossip_message_id.snap(i),
+                );
+                r.insert("reused_messages_slot".into(), self.reused_messages_slot.snap(i));
+                r.insert(
+                    "reused_messages_aggregator_index".into(),
+                    self.reused_messages_aggregator_index.snap(i),
+                );
+                r.insert(
+                    "reused_messages_woof_header_root".into(),
+                    self.reused_messages_woof_header_root.snap(i),
+                );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -743,6 +784,48 @@ impl Flatten for Batch {
             .push(p.claims_by_slot.as_ref().is_some());
         self.deadline_date_time
             .push(p.deadline_unix_ns.as_ref().map(|v| v.value).map(UnixNanos));
+        self.reused_messages_transport.push(
+            p.reused_messages
+                .as_ref()
+                .map_or(&[][..], |x| x.messages.as_slice())
+                .iter()
+                .map(|x| x.transport.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.reused_messages_gossip_message_id.push(
+            p.reused_messages
+                .as_ref()
+                .map_or(&[][..], |x| x.messages.as_slice())
+                .iter()
+                .map(|x| x.gossip_message_id.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.reused_messages_slot.push(
+            p.reused_messages
+                .as_ref()
+                .map_or(&[][..], |x| x.messages.as_slice())
+                .iter()
+                .map(|x| x.slot.as_ref().map(|v| v.value))
+                .collect::<Vec<_>>(),
+        );
+        self.reused_messages_aggregator_index.push(
+            p.reused_messages
+                .as_ref()
+                .map_or(&[][..], |x| x.messages.as_slice())
+                .iter()
+                .map(|x| x.aggregator_index.as_ref().map(|v| v.value))
+                .collect::<Vec<_>>(),
+        );
+        self.reused_messages_woof_header_root.push(
+            p.reused_messages
+                .as_ref()
+                .map_or(&[][..], |x| x.messages.as_slice())
+                .iter()
+                .map(|x| x.woof_header_root.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

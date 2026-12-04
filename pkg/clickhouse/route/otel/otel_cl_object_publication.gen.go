@@ -73,29 +73,30 @@ type otelClObjectPublicationBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	RecordDigest                              proto.ColStr
 	rows                                      int
 }
 
 func newotelClObjectPublicationBatch() *otelClObjectPublicationBatch {
 	return &otelClObjectPublicationBatch{
-		EventDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		ObjectSlot:                                new(proto.ColUInt64).Nullable(),
-		ObjectBeaconBlockRoot:                     route.NewNullableFixedStr(66),
-		ObjectProposerIndex:                       new(proto.ColUInt64).Nullable(),
-		ObjectBuilderIndex:                        new(proto.ColUInt64).Nullable(),
-		ObjectExecutionBlockHash:                  route.NewNullableFixedStr(66),
-		ObjectSignedEnvelopeRoot:                  route.NewNullableFixedStr(66),
-		HandoffDateTime:                           new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		HandoffMonoNs:                             new(proto.ColUInt64).Nullable(),
-		InvokedDateTime:                           new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		InvokedMonoNs:                             new(proto.ColUInt64).Nullable(),
-		ResultDateTime:                            new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		ResultMonoNs:                              new(proto.ColUInt64).Nullable(),
-		ClosedDateTime:                            func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		MetaClientIP:                              new(proto.ColIPv6).Nullable(),
-		MetaClientGeoLongitude:                    new(proto.ColFloat64).Nullable(),
-		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
-		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
+		EventDateTime:                       func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		ObjectSlot:                          new(proto.ColUInt64).Nullable(),
+		ObjectBeaconBlockRoot:               route.NewNullableFixedStr(66),
+		ObjectProposerIndex:                 new(proto.ColUInt64).Nullable(),
+		ObjectBuilderIndex:                  new(proto.ColUInt64).Nullable(),
+		ObjectExecutionBlockHash:            route.NewNullableFixedStr(66),
+		ObjectSignedEnvelopeRoot:            route.NewNullableFixedStr(66),
+		HandoffDateTime:                     new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		HandoffMonoNs:                       new(proto.ColUInt64).Nullable(),
+		InvokedDateTime:                     new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		InvokedMonoNs:                       new(proto.ColUInt64).Nullable(),
+		ResultDateTime:                      new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		ResultMonoNs:                        new(proto.ColUInt64).Nullable(),
+		ClosedDateTime:                      func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		MetaClientIP:                        new(proto.ColIPv6).Nullable(),
+		MetaClientGeoLongitude:              new(proto.ColFloat64).Nullable(),
+		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
+		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 	}
@@ -214,6 +215,7 @@ func (b *otelClObjectPublicationBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -277,6 +279,7 @@ func (b *otelClObjectPublicationBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -285,7 +288,7 @@ func (b *otelClObjectPublicationBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 59)
+		row := make(map[string]any, 60)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -417,6 +420,7 @@ func (b *otelClObjectPublicationBatch) Snapshot() []map[string]any {
 		} else {
 			row["meta_client_clock_drift"] = nil
 		}
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

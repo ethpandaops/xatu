@@ -3,11 +3,12 @@ use std::collections::HashMap;
 use xatu_proto::{
     pbjson_types::UInt64Value,
     xatu::telemetry::pq::{
-        Admission, AggregateProcessed, AggregatePublication, AggregationBits, Closed, OperationCompleted,
-        Point, PublicationResult, Ref, Sizes, Vote, Workload,
+        Admission, AggregateProcessed, AggregatePublication, AggregationBits, Closed, Message,
+        OperationAdmitted, OperationCompleted, Point, PublicationResult, Ref, Sizes, Vote, Workload,
     },
 };
 
+use super::events;
 use super::types::{
     MISSING_KEY, NOT_EXPOSED, REASONS, VERIFY_SCOPES, message, metadata, point, point_missing, point_time,
     ref_fields, reference, time_of, val,
@@ -69,8 +70,8 @@ fn closed_at(o: &Object<'_>, r: &Record<'_>) -> Option<Closed> {
     Some(result)
 }
 
-fn admission(o: &Object<'_>) -> Option<Admission> {
-    let a = o.object("admission", true)?;
+pub(super) fn admission(o: &Object<'_>, key: &str, required: bool) -> Option<Admission> {
+    let a = o.object(key, required)?;
     let mut result = Admission {
         outcome: a.enumeration(
             "outcome",
@@ -91,28 +92,48 @@ fn admission(o: &Object<'_>) -> Option<Admission> {
     Some(result)
 }
 
+const PUBLICATION_OUTCOMES: &[&str] = &[
+    ACCEPTED,
+    "duplicate_suppressed",
+    "cancelled",
+    "failed",
+    PENDING,
+    UNKNOWN,
+];
+
+pub(super) const PUBLICATION_FAILURE_REASONS: &[&str] = &[
+    "queue_full",
+    "encode_error",
+    "no_peers",
+    "invalid",
+    "timeout",
+    "other",
+    "shutdown",
+];
+
 fn publication_result(o: &Object<'_>) -> Option<PublicationResult> {
     let p = o.object("result", true)?;
-    let mut result = PublicationResult {
-        outcome: p.enumeration(
-            "outcome",
-            true,
-            &[
-                ACCEPTED,
-                "duplicate_suppressed",
-                "cancelled",
-                "failed",
-                PENDING,
-                UNKNOWN,
-            ],
-        ),
-        ..Default::default()
+    let mut result = publication_result_fields(&p, PUBLICATION_OUTCOMES);
+    publication_disposition(&p, &mut result);
+    p.done();
+    Some(result)
+}
+
+pub(super) fn publication_result_fields(p: &Object<'_>, outcomes: &[&str]) -> PublicationResult {
+    let outcome = p.enumeration("outcome", true, outcomes);
+    let at = if OPEN_OUTCOMES.contains(&outcome.as_str()) || outcome.is_empty() {
+        None
+    } else {
+        observed_point(p, "at", true)
     };
-    if OPEN_OUTCOMES.contains(&result.outcome.as_str()) || result.outcome.is_empty() {
-        p.done();
-        return Some(result);
+    PublicationResult {
+        outcome,
+        at,
+        ..Default::default()
     }
-    result.at = observed_point(&p, "at", true);
+}
+
+pub(super) fn publication_disposition(p: &Object<'_>, result: &mut PublicationResult) {
     match result.outcome.as_str() {
         ACCEPTED => {
             result.stage = p.enumeration("stage", true, &["network"]);
@@ -128,33 +149,27 @@ fn publication_result(o: &Object<'_>) -> Option<PublicationResult> {
         }
         "failed" => {
             result.stage = p.enumeration("stage", true, &["local", "network"]);
-            result.reason = p.enumeration(
-                "reason",
-                true,
-                &[
-                    "queue_full",
-                    "encode_error",
-                    "no_peers",
-                    "invalid",
-                    "timeout",
-                    "other",
-                    "shutdown",
-                ],
-            );
+            result.reason = p.enumeration("reason", true, PUBLICATION_FAILURE_REASONS);
         }
         _ => {}
     }
-    p.done();
-    Some(result)
 }
 
 pub(super) fn aggregate_processed(o: &Object<'_>, r: &Record<'_>) -> AggregateProcessed {
+    aggregate_processed_fields(o, r, message(o, "message", false))
+}
+
+pub(super) fn aggregate_processed_fields(
+    o: &Object<'_>,
+    r: &Record<'_>,
+    message: Option<Message>,
+) -> AggregateProcessed {
     let mut e = AggregateProcessed {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", false),
+        message,
         attempt: reference(o, "attempt", true),
         submitted: point(o, "submitted", true),
-        admission: admission(o),
+        admission: admission(o, "admission", true),
         started: point(o, "started", true),
         finished: point(o, "finished", true),
         usable: point(o, "usable", true),
@@ -233,7 +248,7 @@ fn receipt_ref(o: &Object<'_>) -> (Option<Ref>, String) {
     (Some(ref_fields(&attempt)), String::new())
 }
 
-fn missing_is(p: Option<&Point>, allowed: &[&str]) -> bool {
+pub(super) fn missing_is(p: Option<&Point>, allowed: &[&str]) -> bool {
     point_time(p).is_none() && allowed.contains(&point_missing(p))
 }
 
@@ -412,9 +427,32 @@ fn check_resolution(o: &Object<'_>, e: &AggregateProcessed) {
 }
 
 pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> AggregatePublication {
+    let e = aggregate_publication_fields(o, r, message(o, "message", true), publication_result);
+    let default_result = PublicationResult::default();
+    let result = e.result.as_ref().unwrap_or(&default_result);
+    check_publication_invocation(o, &e, result);
+    check_publication_closure(o, &e, result);
+    check_publication_identity(o, &e, result, "gossip ID");
+    check_publication_summary(o, &e, result);
+    check_metadata(
+        o,
+        &e.metadata_status,
+        e.vote.as_ref(),
+        e.sizes.as_ref(),
+        result.outcome == ACCEPTED,
+    );
+    e
+}
+
+pub(super) fn aggregate_publication_fields(
+    o: &Object<'_>,
+    r: &Record<'_>,
+    message: Option<Message>,
+    decode_result: impl FnOnce(&Object<'_>) -> Option<PublicationResult>,
+) -> AggregatePublication {
     let mut e = AggregatePublication {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", true),
+        message,
         publication: reference(o, "publication", true),
         invoked: point(o, "invoked", true),
         operation: reference(o, "operation", false),
@@ -422,14 +460,19 @@ pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> Aggregate
         duty_revision: o.uint("duty_revision", false, 0),
         handoff: observed_point(o, "handoff", false),
         recipient_count: o.uint("recipient_count", false, 0),
-        result: publication_result(o),
+        result: decode_result(o),
         closed: closed_at(o, r),
         ..Default::default()
     };
     (e.metadata_status, e.vote, e.sizes) = metadata(o);
+    e
+}
 
-    let default_result = PublicationResult::default();
-    let result = e.result.as_ref().unwrap_or(&default_result);
+pub(super) fn check_publication_invocation(
+    o: &Object<'_>,
+    e: &AggregatePublication,
+    result: &PublicationResult,
+) {
     match result.stage.as_str() {
         "local" => {
             if !missing_is(e.invoked.as_ref(), &[NOT_REACHED]) {
@@ -453,6 +496,13 @@ pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> Aggregate
     if missing_is(e.invoked.as_ref(), &[NOT_REACHED]) && e.handoff.is_none() {
         o.fail("handoff", format_args!("required when the call was not reached"));
     }
+}
+
+pub(super) fn check_publication_closure(
+    o: &Object<'_>,
+    e: &AggregatePublication,
+    result: &PublicationResult,
+) {
     let cause = e.closed.as_ref().map_or("", |c| c.cause.as_str());
     if !cause.is_empty() && !result.outcome.is_empty() && result.stage.is_empty() == (cause == RESOLVED) {
         o.fail(
@@ -460,35 +510,42 @@ pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> Aggregate
             format_args!("resolved exactly when the result is known"),
         );
     }
+}
+
+pub(super) fn check_publication_identity(
+    o: &Object<'_>,
+    e: &AggregatePublication,
+    result: &PublicationResult,
+    identity: &str,
+) {
     let message_missing = e.message.as_ref().map_or("", |m| m.missing.as_str());
     if result.outcome == ACCEPTED && (!message_missing.is_empty() || e.metadata_status != DECODED) {
         o.fail(
             "result",
-            format_args!("an accepted publication has a gossip ID and decoded metadata"),
+            format_args!("an accepted publication has a {identity} and decoded metadata"),
         );
     }
     if !message_missing.is_empty() && result.outcome != "failed" && result.outcome != "cancelled" {
         o.fail(
             "message",
-            format_args!("only a failed or cancelled publication lacks a gossip ID"),
+            format_args!("only a failed or cancelled publication lacks a {identity}"),
         );
     }
+}
+
+pub(super) fn check_publication_summary(
+    o: &Object<'_>,
+    e: &AggregatePublication,
+    result: &PublicationResult,
+) {
     check_summary(
         o,
         e.closed.as_ref(),
         &[e.handoff.as_ref(), e.invoked.as_ref(), result.at.as_ref()],
     );
-    check_metadata(
-        o,
-        &e.metadata_status,
-        e.vote.as_ref(),
-        e.sizes.as_ref(),
-        result.outcome == ACCEPTED,
-    );
-    e
 }
 
-fn check_summary(o: &Object<'_>, closed: Option<&Closed>, points: &[Option<&Point>]) {
+pub(super) fn check_summary(o: &Object<'_>, closed: Option<&Closed>, points: &[Option<&Point>]) {
     let Some(closed_at) = closed.and_then(|c| c.at.as_ref()) else {
         return;
     };
@@ -510,7 +567,13 @@ fn check_summary(o: &Object<'_>, closed: Option<&Closed>, points: &[Option<&Poin
     }
 }
 
-fn check_metadata(o: &Object<'_>, status: &str, v: Option<&Vote>, s: Option<&Sizes>, trusted: bool) {
+pub(super) fn check_metadata(
+    o: &Object<'_>,
+    status: &str,
+    v: Option<&Vote>,
+    s: Option<&Sizes>,
+    trusted: bool,
+) {
     let (Some(v), Some(s)) = (v, s) else {
         return;
     };
@@ -606,12 +669,20 @@ fn bitlist(o: &Object<'_>, b: Option<&AggregationBits>) -> (Option<Vec<u8>>, u64
     (Some(raw), popcount - 1)
 }
 
-pub(super) fn check_operation(
-    o: &Object<'_>,
-    w: Option<&Workload>,
-    duty: Option<&Ref>,
-    revision: Option<&UInt64Value>,
-) {
+pub(super) fn operation_admitted(o: &Object<'_>, r: &Record<'_>) -> OperationAdmitted {
+    let a = events::operation_admitted(o, r);
+    check_operation(o, a.workload.as_ref(), a.duty.as_ref(), a.duty_revision.as_ref());
+    a
+}
+
+pub(super) fn operation_completed(o: &Object<'_>, r: &Record<'_>) -> OperationCompleted {
+    let e = events::operation_completed(o, r);
+    check_operation(o, e.workload.as_ref(), e.duty.as_ref(), e.duty_revision.as_ref());
+    check_completed(o, &e);
+    e
+}
+
+fn check_operation(o: &Object<'_>, w: Option<&Workload>, duty: Option<&Ref>, revision: Option<&UInt64Value>) {
     let default = Workload::default();
     let w = w.unwrap_or(&default);
     match w.kind.as_str() {
@@ -669,7 +740,7 @@ pub(super) fn check_operation(
     }
 }
 
-pub(super) fn check_completed(o: &Object<'_>, c: &OperationCompleted) {
+fn check_completed(o: &Object<'_>, c: &OperationCompleted) {
     if c.outcome == "success"
         && (c.output_proof_bytes.is_none()
             || c.ready_kind.is_empty()

@@ -505,3 +505,69 @@ fn gossip_aggregates_carry_their_original_index_and_message_sizes() {
         &json!({"message_size_compressed": null, "message_size_source": null}),
     );
 }
+
+#[test]
+fn waggle_rows_keep_native_identity_readiness_and_exact_progress() {
+    let mut env = envelope();
+    env["schema_version"] = json!("eth.telemetry/0.6");
+    env["record_digest"] = json!("source-test-digest");
+    let root = format!("0x{}", "ab".repeat(32));
+    let mut progress = vec![u32::MAX; 64];
+    progress[5] = 0;
+    let mut payload = json!({
+        "envelope": env,
+        "message": {"topic": "/example/waggle", "transport": "waggle", "slot": "0",
+            "aggregator_index": "42", "woof_header_root": root},
+        "tracking": {"process_id": "tracking-process", "id": "first-attempt"},
+        "terminal": {"process_id": "tracking-process", "unix_ns": "1800000000123456789", "mono_ns": "3210"},
+        "outcome": "expired",
+        "reason": "timeout",
+        "reconstruction_ready": {"missing": "not_reached"},
+        "waggle_progress": {"format": "woof_all_64_v1", "piece_offsets_us": progress,
+            "header_ready": {"missing": "not_exposed"},
+            "first_valid_piece": {"time": {"process_id": "tracking-process", "unix_ns": "1800000000123456321", "mono_ns": "0"}}},
+    });
+    let receipt = |payload: &Value| {
+        event(json!({
+            "event": {"name": "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE", "date_time": "2027-01-15T08:00:00.123456789Z"},
+            "meta": meta(),
+            "otel_pq_aggregate_receive_incomplete": payload
+        }))
+    };
+    assert_columns(
+        &row("otel_pq_aggregate_receive_incomplete", &receipt(&payload)),
+        &json!({
+            "message_transport": "waggle",
+            "message_slot": 0,
+            "message_aggregator_index": 42,
+            "message_gossip_message_id": null,
+            "message_woof_header_root": root,
+            "tracking_id": "first-attempt",
+            "terminal_date_time": 1_800_000_000_123_456_789_i64,
+            "terminal_mono_ns": 3210,
+            "reconstruction_ready_date_time": null,
+            "reconstruction_ready_missing": "not_reached",
+            "waggle_progress_format": "woof_all_64_v1",
+            "waggle_progress_header_ready_date_time": null,
+            "waggle_progress_header_ready_missing": "not_exposed",
+            "waggle_progress_first_valid_piece_date_time": 1_800_000_000_123_456_321_i64,
+            "waggle_progress_first_valid_piece_mono_ns": 0,
+            "waggle_progress_piece_offsets_us": progress,
+            "record_digest": "source-test-digest",
+        }),
+    );
+
+    payload
+        .as_object_mut()
+        .expect("payload")
+        .remove("waggle_progress");
+    assert_columns(
+        &row("otel_pq_aggregate_receive_incomplete", &receipt(&payload)),
+        &json!({
+            "tracking_id": "first-attempt",
+            "waggle_progress_format": null,
+            "waggle_progress_piece_offsets_us": [],
+            "reconstruction_ready_missing": "not_reached"
+        }),
+    );
+}

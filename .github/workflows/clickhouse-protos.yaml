@@ -9,6 +9,8 @@ on:
       - 'docker-compose.yml'
       - 'pkg/proto/clickhouse/**'
       - 'Makefile'
+      - 'hack/clickhouse_query_tags.py'
+      - 'hack/test_clickhouse_query_tags.py'
       - '.github/workflows/clickhouse-protos.yaml'
   workflow_dispatch:
 
@@ -26,6 +28,8 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -36,6 +40,15 @@ jobs:
         uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
         with:
           github_token: ${{ github.token }}
+
+      - name: Test query tag compatibility checker
+        run: python3 -m unittest discover -s hack -p 'test_clickhouse_query_tags.py'
+
+      - name: Preserve published query tags
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 hack/clickhouse_query_tags.py check --base "$BASE_SHA"
 
       - name: Regenerate from the migrations
         run: make .proto-clickhouse

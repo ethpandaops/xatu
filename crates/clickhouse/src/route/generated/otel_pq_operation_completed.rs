@@ -137,6 +137,7 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_version_patch: StrCol,
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -322,6 +323,7 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_version_patch",
         "meta_consensus_implementation",
         "meta_client_clock_drift",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -538,6 +540,7 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_consensus_implementation")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -840,6 +843,7 @@ impl crate::route::GeneratedBatch for Batch {
                     "meta_client_clock_drift".into(),
                     self.meta_client_clock_drift.snap(i),
                 );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -1429,6 +1433,8 @@ impl Flatten for Batch {
                 .and_then(|x| x.queued_jobs_excluding_self.as_ref())
                 .map(|v| v.value),
         );
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

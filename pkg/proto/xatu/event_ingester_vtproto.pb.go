@@ -24560,6 +24560,39 @@ func (m *DecoratedEvent_OtelClObjectPublication) MarshalToSizedBufferVT(dAtA []b
 	}
 	return len(dAtA) - i, nil
 }
+func (m *DecoratedEvent_OtelPqAggregateReceiveIncomplete) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *DecoratedEvent_OtelPqAggregateReceiveIncomplete) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.OtelPqAggregateReceiveIncomplete != nil {
+		if vtmsg, ok := interface{}(m.OtelPqAggregateReceiveIncomplete).(interface {
+			MarshalToSizedBufferVT([]byte) (int, error)
+		}); ok {
+			size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		} else {
+			encoded, err := proto.Marshal(m.OtelPqAggregateReceiveIncomplete)
+			if err != nil {
+				return 0, err
+			}
+			i -= len(encoded)
+			copy(dAtA[i:], encoded)
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
+		}
+		i--
+		dAtA[i] = 0x13
+		i--
+		dAtA[i] = 0xa2
+	}
+	return len(dAtA) - i, nil
+}
 
 var vtprotoPool_CreateEventsRequest = sync.Pool{
 	New: func() interface{} {
@@ -30776,6 +30809,9 @@ func (m *DecoratedEvent) ResetVT() {
 		}
 		if oneof, ok := m.Data.(*DecoratedEvent_OtelClObjectPublication); ok {
 			oneof.OtelClObjectPublication.ReturnToVTPool()
+		}
+		if oneof, ok := m.Data.(*DecoratedEvent_OtelPqAggregateReceiveIncomplete); ok {
+			oneof.OtelPqAggregateReceiveIncomplete.ReturnToVTPool()
 		}
 		m.Reset()
 	}
@@ -41534,6 +41570,24 @@ func (m *DecoratedEvent_OtelClObjectPublication) SizeVT() (n int) {
 			l = size.SizeVT()
 		} else {
 			l = proto.Size(m.OtelClObjectPublication)
+		}
+		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	return n
+}
+func (m *DecoratedEvent_OtelPqAggregateReceiveIncomplete) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.OtelPqAggregateReceiveIncomplete != nil {
+		if size, ok := interface{}(m.OtelPqAggregateReceiveIncomplete).(interface {
+			SizeVT() int
+		}); ok {
+			l = size.SizeVT()
+		} else {
+			l = proto.Size(m.OtelPqAggregateReceiveIncomplete)
 		}
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
@@ -99859,6 +99913,63 @@ func (m *DecoratedEvent) UnmarshalVT(dAtA []byte) error {
 					}
 				}
 				m.Data = &DecoratedEvent_OtelClObjectPublication{OtelClObjectPublication: v}
+			}
+			iNdEx = postIndex
+		case 308:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field OtelPqAggregateReceiveIncomplete", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if oneof, ok := m.Data.(*DecoratedEvent_OtelPqAggregateReceiveIncomplete); ok {
+				if unmarshal, ok := interface{}(oneof.OtelPqAggregateReceiveIncomplete).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], oneof.OtelPqAggregateReceiveIncomplete); err != nil {
+						return err
+					}
+				}
+			} else {
+				v := pq.AggregateReceiveIncompleteFromVTPool()
+				if unmarshal, ok := interface{}(v).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], v); err != nil {
+						return err
+					}
+				}
+				m.Data = &DecoratedEvent_OtelPqAggregateReceiveIncomplete{OtelPqAggregateReceiveIncomplete: v}
 			}
 			iNdEx = postIndex
 		default:

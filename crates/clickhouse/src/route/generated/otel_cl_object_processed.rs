@@ -97,6 +97,7 @@ pub(crate) struct Batch {
     pub(crate) readiness_gap_import: Nullable<StrCol>,
     pub(crate) readiness_gap_data_availability: Nullable<StrCol>,
     pub(crate) readiness_gap_execution: Nullable<StrCol>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -242,6 +243,7 @@ impl crate::route::GeneratedBatch for Batch {
         "readiness_gap_import",
         "readiness_gap_data_availability",
         "readiness_gap_execution",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -384,6 +386,7 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "readiness_gap_data_availability")?;
         self.readiness_gap_execution
             .encode_into(&mut b, "readiness_gap_execution")?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -601,6 +604,7 @@ impl crate::route::GeneratedBatch for Batch {
                     "readiness_gap_execution".into(),
                     self.readiness_gap_execution.snap(i),
                 );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -962,6 +966,8 @@ impl Flatten for Batch {
             .push(nonempty(p.data_availability_gap.as_str()));
         self.readiness_gap_execution
             .push(nonempty(p.execution_gap.as_str()));
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

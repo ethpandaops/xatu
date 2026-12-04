@@ -1392,6 +1392,36 @@ func BuildListOtelPqAggregateTrafficQuery(req *ListOtelPqAggregateTrafficRequest
 		}
 	}
 
+	// Add filter for column: record_digest
+	if req.RecordDigest != nil {
+		switch filter := req.RecordDigest.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("record_digest", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("record_digest", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("record_digest", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("record_digest", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("record_digest", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("record_digest", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("record_digest", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("record_digest", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("record_digest", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -1489,7 +1519,7 @@ func BuildListOtelPqAggregateTrafficQuery(req *ListOtelPqAggregateTrafficRequest
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "topic", "window_start_date_time", "window_start_mono_ns", "window_start_process_id", "bucket_ns", "rx_scope_code_location", "rx_scope_payload_encoding", "rx_scope_copy_basis", "tx_scope_code_location", "tx_scope_payload_encoding", "tx_scope_copy_basis", "buckets_rx_payload_bytes", "buckets_rx_message_copies", "buckets_rx_missing", "buckets_tx_payload_bytes", "buckets_tx_message_copies", "buckets_tx_missing", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "topic", "window_start_date_time", "window_start_mono_ns", "window_start_process_id", "bucket_ns", "rx_scope_code_location", "rx_scope_payload_encoding", "rx_scope_copy_basis", "tx_scope_code_location", "tx_scope_payload_encoding", "tx_scope_copy_basis", "buckets_rx_payload_bytes", "buckets_rx_message_copies", "buckets_rx_missing", "buckets_tx_payload_bytes", "buckets_tx_message_copies", "buckets_tx_missing", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1499,11 +1529,11 @@ func BuildListOtelPqAggregateTrafficQuery(req *ListOtelPqAggregateTrafficRequest
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq" + ", record_digest"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "topic", "toUnixTimestamp64Micro(`window_start_date_time`) AS `window_start_date_time`", "toUnixTimestamp64Nano(`_t`.`window_start_date_time`) AS `window_start_date_time_unix_nano`", "window_start_mono_ns", "window_start_process_id", "bucket_ns", "rx_scope_code_location", "rx_scope_payload_encoding", "rx_scope_copy_basis", "tx_scope_code_location", "tx_scope_payload_encoding", "tx_scope_copy_basis", "arrayMap(x -> coalesce(x, 0), `buckets_rx_payload_bytes`) AS `buckets_rx_payload_bytes`", "arrayMap(x -> isNull(x), `_t`.`buckets_rx_payload_bytes`) AS `buckets_rx_payload_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `buckets_rx_message_copies`) AS `buckets_rx_message_copies`", "arrayMap(x -> isNull(x), `_t`.`buckets_rx_message_copies`) AS `buckets_rx_message_copies_nulls`", "buckets_rx_missing", "arrayMap(x -> coalesce(x, 0), `buckets_tx_payload_bytes`) AS `buckets_tx_payload_bytes`", "arrayMap(x -> isNull(x), `_t`.`buckets_tx_payload_bytes`) AS `buckets_tx_payload_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `buckets_tx_message_copies`) AS `buckets_tx_message_copies`", "arrayMap(x -> isNull(x), `_t`.`buckets_tx_message_copies`) AS `buckets_tx_message_copies_nulls`", "buckets_tx_missing", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "topic", "toUnixTimestamp64Micro(`window_start_date_time`) AS `window_start_date_time`", "toUnixTimestamp64Nano(`_t`.`window_start_date_time`) AS `window_start_date_time_unix_nano`", "window_start_mono_ns", "window_start_process_id", "bucket_ns", "rx_scope_code_location", "rx_scope_payload_encoding", "rx_scope_copy_basis", "tx_scope_code_location", "tx_scope_payload_encoding", "tx_scope_copy_basis", "arrayMap(x -> coalesce(x, 0), `buckets_rx_payload_bytes`) AS `buckets_rx_payload_bytes`", "arrayMap(x -> isNull(x), `_t`.`buckets_rx_payload_bytes`) AS `buckets_rx_payload_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `buckets_rx_message_copies`) AS `buckets_rx_message_copies`", "arrayMap(x -> isNull(x), `_t`.`buckets_rx_message_copies`) AS `buckets_rx_message_copies_nulls`", "buckets_rx_missing", "arrayMap(x -> coalesce(x, 0), `buckets_tx_payload_bytes`) AS `buckets_tx_payload_bytes`", "arrayMap(x -> isNull(x), `_t`.`buckets_tx_payload_bytes`) AS `buckets_tx_payload_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `buckets_tx_message_copies`) AS `buckets_tx_message_copies`", "arrayMap(x -> isNull(x), `_t`.`buckets_tx_message_copies`) AS `buckets_tx_message_copies_nulls`", "buckets_tx_missing", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
 
 	return BuildParameterizedQuery("otel_pq_aggregate_traffic", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1520,10 +1550,10 @@ func BuildGetOtelPqAggregateTrafficQuery(req *GetOtelPqAggregateTrafficRequest, 
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "topic", "toUnixTimestamp64Micro(`window_start_date_time`) AS `window_start_date_time`", "toUnixTimestamp64Nano(`_t`.`window_start_date_time`) AS `window_start_date_time_unix_nano`", "window_start_mono_ns", "window_start_process_id", "bucket_ns", "rx_scope_code_location", "rx_scope_payload_encoding", "rx_scope_copy_basis", "tx_scope_code_location", "tx_scope_payload_encoding", "tx_scope_copy_basis", "arrayMap(x -> coalesce(x, 0), `buckets_rx_payload_bytes`) AS `buckets_rx_payload_bytes`", "arrayMap(x -> isNull(x), `_t`.`buckets_rx_payload_bytes`) AS `buckets_rx_payload_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `buckets_rx_message_copies`) AS `buckets_rx_message_copies`", "arrayMap(x -> isNull(x), `_t`.`buckets_rx_message_copies`) AS `buckets_rx_message_copies_nulls`", "buckets_rx_missing", "arrayMap(x -> coalesce(x, 0), `buckets_tx_payload_bytes`) AS `buckets_tx_payload_bytes`", "arrayMap(x -> isNull(x), `_t`.`buckets_tx_payload_bytes`) AS `buckets_tx_payload_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `buckets_tx_message_copies`) AS `buckets_tx_message_copies`", "arrayMap(x -> isNull(x), `_t`.`buckets_tx_message_copies`) AS `buckets_tx_message_copies_nulls`", "buckets_tx_missing", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "topic", "toUnixTimestamp64Micro(`window_start_date_time`) AS `window_start_date_time`", "toUnixTimestamp64Nano(`_t`.`window_start_date_time`) AS `window_start_date_time_unix_nano`", "window_start_mono_ns", "window_start_process_id", "bucket_ns", "rx_scope_code_location", "rx_scope_payload_encoding", "rx_scope_copy_basis", "tx_scope_code_location", "tx_scope_payload_encoding", "tx_scope_copy_basis", "arrayMap(x -> coalesce(x, 0), `buckets_rx_payload_bytes`) AS `buckets_rx_payload_bytes`", "arrayMap(x -> isNull(x), `_t`.`buckets_rx_payload_bytes`) AS `buckets_rx_payload_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `buckets_rx_message_copies`) AS `buckets_rx_message_copies`", "arrayMap(x -> isNull(x), `_t`.`buckets_rx_message_copies`) AS `buckets_rx_message_copies_nulls`", "buckets_rx_missing", "arrayMap(x -> coalesce(x, 0), `buckets_tx_payload_bytes`) AS `buckets_tx_payload_bytes`", "arrayMap(x -> isNull(x), `_t`.`buckets_tx_payload_bytes`) AS `buckets_tx_payload_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `buckets_tx_message_copies`) AS `buckets_tx_message_copies`", "arrayMap(x -> isNull(x), `_t`.`buckets_tx_message_copies`) AS `buckets_tx_message_copies_nulls`", "buckets_tx_missing", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_aggregate_traffic", columns, qb, orderByClause, 1, 0, options...)

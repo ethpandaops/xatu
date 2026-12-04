@@ -99,7 +99,7 @@ fn rpc_hook(o: &Object<'_>, key: &str) -> Option<RpcIoHook> {
     })
 }
 
-fn check_hook_text(o: &Object<'_>, direction: &str, hook: &str, dispatch: &str) {
+pub(super) fn check_hook_text(o: &Object<'_>, direction: &str, hook: &str, dispatch: &str) {
     for (field, text) in [("hook", hook), ("dispatch_before_hook", dispatch)] {
         if text.chars().count() > 256 {
             o.fail(

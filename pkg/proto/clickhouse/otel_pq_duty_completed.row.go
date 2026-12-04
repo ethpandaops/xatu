@@ -90,6 +90,14 @@ type OtelPqDutyCompletedRow struct {
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	DeadlineDateTime *int64 `ch:"deadline_date_time" json:"deadline_date_time"`
 	DeadlineDateTimeUnixNano *int64 `ch:"deadline_date_time_unix_nano" json:"deadline_date_time_unix_nano"`
+	ReusedMessagesTransport []string `ch:"reused_messages_transport" json:"reused_messages_transport"`
+	ReusedMessagesGossipMessageId []string `ch:"reused_messages_gossip_message_id" json:"reused_messages_gossip_message_id"`
+	ReusedMessagesSlot []uint64 `ch:"reused_messages_slot" json:"reused_messages_slot"`
+	ReusedMessagesSlotNulls []uint8 `ch:"reused_messages_slot_nulls" json:"reused_messages_slot_nulls"`
+	ReusedMessagesAggregatorIndex []uint64 `ch:"reused_messages_aggregator_index" json:"reused_messages_aggregator_index"`
+	ReusedMessagesAggregatorIndexNulls []uint8 `ch:"reused_messages_aggregator_index_nulls" json:"reused_messages_aggregator_index_nulls"`
+	ReusedMessagesWoofHeaderRoot []string `ch:"reused_messages_woof_header_root" json:"reused_messages_woof_header_root"`
+	RecordDigest string `ch:"record_digest" json:"record_digest"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -211,5 +219,15 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 		p.DeadlineDateTime = wrapperspb.Int64(*r.DeadlineDateTime)
 	}
 	if r.DeadlineDateTimeUnixNano != nil { p.DeadlineDateTimeUnixNano = wrapperspb.Int64(*r.DeadlineDateTimeUnixNano) }
+	p.ReusedMessagesTransport = r.ReusedMessagesTransport
+	p.ReusedMessagesGossipMessageId = r.ReusedMessagesGossipMessageId
+	p.ReusedMessagesSlot = r.ReusedMessagesSlot
+	p.ReusedMessagesSlotNulls = make([]bool, len(r.ReusedMessagesSlotNulls))
+	for i, value := range r.ReusedMessagesSlotNulls { p.ReusedMessagesSlotNulls[i] = value != 0 }
+	p.ReusedMessagesAggregatorIndex = r.ReusedMessagesAggregatorIndex
+	p.ReusedMessagesAggregatorIndexNulls = make([]bool, len(r.ReusedMessagesAggregatorIndexNulls))
+	for i, value := range r.ReusedMessagesAggregatorIndexNulls { p.ReusedMessagesAggregatorIndexNulls[i] = value != 0 }
+	p.ReusedMessagesWoofHeaderRoot = r.ReusedMessagesWoofHeaderRoot
+	p.RecordDigest = r.RecordDigest
 	return p
 }

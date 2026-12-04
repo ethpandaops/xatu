@@ -16,6 +16,8 @@ struct Fixture {
 #[derive(Deserialize)]
 struct Case {
     event: serde_json::Value,
+    #[serde(default = "one_copy")]
+    copies: usize,
     #[serde(default)]
     readback: BTreeMap<String, Readback>,
 }
@@ -23,13 +25,20 @@ struct Case {
 #[derive(Deserialize)]
 struct Readback {
     order_by: String,
+    #[serde(default)]
+    final_rows: bool,
     rows: Vec<BTreeMap<String, String>>,
 }
 
 struct Expected {
     order_by: String,
+    final_rows: bool,
     columns: Vec<String>,
     rows: Vec<BTreeMap<String, String>>,
+}
+
+fn one_copy() -> usize {
+    1
 }
 
 fn fixture() -> anyhow::Result<Fixture> {
@@ -62,13 +71,19 @@ async fn write_and_read_back_into(
         if case.readback.is_empty() {
             continue;
         }
-        events.push(Arc::new(serde_json::from_value::<DecoratedEvent>(case.event)?));
+        let event = Arc::new(serde_json::from_value::<DecoratedEvent>(case.event)?);
+        events.extend(std::iter::repeat_n(event, case.copies));
         for (table, readback) in case.readback {
-            let entry = expected.entry(table).or_insert_with(|| Expected {
+            let entry = expected.entry(table.clone()).or_insert_with(|| Expected {
                 order_by: readback.order_by.clone(),
+                final_rows: readback.final_rows,
                 columns: Vec::new(),
                 rows: Vec::new(),
             });
+            anyhow::ensure!(
+                entry.final_rows == readback.final_rows && entry.order_by == readback.order_by,
+                "inconsistent readback settings for {table}"
+            );
             for row in &readback.rows {
                 for column in row.keys() {
                     if !entry.columns.contains(column) {
@@ -87,9 +102,18 @@ async fn write_and_read_back_into(
         .collect();
     for route in &routes {
         let table = route.table_name();
+        let engine = if expected[table].final_rows {
+            let keys: Vec<String> = admin.fetch_all(&format!(
+                "SELECT sorting_key FROM system.tables WHERE database = '{schema}' AND name = '{table}_local'"
+            )).await?;
+            anyhow::ensure!(keys.len() == 1, "missing local sorting key for {table}");
+            format!("ReplacingMergeTree(updated_date_time) ORDER BY ({})", keys[0])
+        } else {
+            "MergeTree ORDER BY tuple()".into()
+        };
         admin
             .execute(&format!(
-                "CREATE TABLE {database}.{table} AS {schema}.{table} ENGINE = MergeTree ORDER BY tuple()"
+                "CREATE TABLE {database}.{table} AS {schema}.{table} ENGINE = {engine}"
             ))
             .await?;
     }
@@ -124,9 +148,10 @@ async fn write_and_read_back_into(
             .iter()
             .map(|c| format!("'{c}', ifNull(toString(`{c}`), 'NULL')"))
             .collect();
+        let final_clause = if want.final_rows { "FINAL" } else { "" };
         let rows: Vec<String> = admin
             .fetch_all(&format!(
-                "SELECT toJSONString(map({})) FROM {database}.{table} ORDER BY `{}` SETTINGS session_timezone = 'UTC'",
+                "SELECT toJSONString(map({})) FROM {database}.{table} {final_clause} ORDER BY `{}` SETTINGS session_timezone = 'UTC'",
                 fields.join(", "),
                 want.order_by
             ))
@@ -143,8 +168,8 @@ async fn write_and_read_back_into(
 async fn assert_rows_read_back(dsn: &str) -> anyhow::Result<()> {
     let read = write_and_read_back(dsn).await?;
     assert!(
-        read.len() >= 4,
-        "the fixture reads back at least four tables, got {:?}",
+        read.len() >= 6,
+        "the fixture reads back at least six tables, got {:?}",
         read.keys().collect::<Vec<_>>()
     );
     for (table, (want, got)) in read {

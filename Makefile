@@ -33,13 +33,16 @@ proto: .proto-clickhouse
 	docker compose up -d xatu-clickhouse-01 xatu-clickhouse-02 \
 		xatu-clickhouse-zookeeper-01 xatu-clickhouse-zookeeper-02 xatu-clickhouse-zookeeper-03
 	docker compose up xatu-clickhouse-migrator
-	find pkg/proto/clickhouse -maxdepth 1 -type f \( -name '*.go' ! -name '*_test.go' -o -name '*.proto' \) -delete
-	rm -rf pkg/proto/clickhouse/clickhouse
+	@set -e; previous=$$(mktemp -d); trap 'rm -rf "$$previous"' EXIT; \
+	cp pkg/proto/clickhouse/*.proto "$$previous"; \
+	find pkg/proto/clickhouse -maxdepth 1 -type f \( -name '*.go' ! -name '*_test.go' -o -name '*.proto' \) -delete; \
+	rm -rf pkg/proto/clickhouse/clickhouse; \
 	docker run --rm --network xatu_xatu-net --user "$$(id -u):$$(id -g)" -v "$$(pwd):/workspace" \
 		ethpandaops/clickhouse-proto-gen:0.0.32 \
 		--config /workspace/deploy/clickhouse-proto-gen.yaml \
 		--dsn "clickhouse://xatu-clickhouse-01:9000/default" \
-		--out /workspace/pkg/proto/clickhouse
+		--out /workspace/pkg/proto/clickhouse; \
+	python3 hack/clickhouse_query_tags.py stabilize "$$previous" pkg/proto/clickhouse
 	cd pkg/proto/clickhouse && buf generate
 	go build ./pkg/proto/clickhouse/...
 

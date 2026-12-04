@@ -54,3 +54,11 @@ func nullString(s string) chproto.Nullable[string] {
 
 	return chproto.NewNullable(s)
 }
+
+func nullUInt32(v *wrapperspb.UInt32Value) chproto.Nullable[uint32] {
+	if v == nil {
+		return chproto.Nullable[uint32]{}
+	}
+
+	return chproto.NewNullable(v.GetValue())
+}

@@ -4,7 +4,7 @@ use std::net::Ipv6Addr;
 
 use xatu_proto::xatu::DecoratedEvent;
 
-use crate::route::column::{Col, Column, DateTime, DateTime64, Nullable, Push, Sink, StrCol};
+use crate::route::column::{Arr, Col, Column, DateTime, DateTime64, FixedStr, Nullable, Push, Sink, StrCol};
 use crate::route::convert::{normalize_ip_to_ipv6_nullable, parse_consensus_version};
 use crate::route::meta::MetaView;
 
@@ -48,6 +48,28 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_version_patch: StrCol,
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
+    pub(crate) message_transport: Nullable<StrCol>,
+    pub(crate) message_gossip_message_id: Nullable<StrCol>,
+    pub(crate) message_slot: Nullable<Col<u64>>,
+    pub(crate) message_aggregator_index: Nullable<Col<u64>>,
+    pub(crate) message_woof_header_root: Nullable<FixedStr<66>>,
+    pub(crate) tracking_process_id: Nullable<StrCol>,
+    pub(crate) tracking_id: Nullable<StrCol>,
+    pub(crate) reconstruction_ready_date_time: Nullable<DateTime64<9>>,
+    pub(crate) reconstruction_ready_mono_ns: Nullable<Col<u64>>,
+    pub(crate) reconstruction_ready_process_id: Nullable<StrCol>,
+    pub(crate) reconstruction_ready_missing: Nullable<StrCol>,
+    pub(crate) waggle_progress_format: Nullable<StrCol>,
+    pub(crate) waggle_progress_header_ready_date_time: Nullable<DateTime64<9>>,
+    pub(crate) waggle_progress_header_ready_mono_ns: Nullable<Col<u64>>,
+    pub(crate) waggle_progress_header_ready_process_id: Nullable<StrCol>,
+    pub(crate) waggle_progress_header_ready_missing: Nullable<StrCol>,
+    pub(crate) waggle_progress_first_valid_piece_date_time: Nullable<DateTime64<9>>,
+    pub(crate) waggle_progress_first_valid_piece_mono_ns: Nullable<Col<u64>>,
+    pub(crate) waggle_progress_first_valid_piece_process_id: Nullable<StrCol>,
+    pub(crate) waggle_progress_first_valid_piece_missing: Nullable<StrCol>,
+    pub(crate) waggle_progress_piece_offsets_us: Arr<u32>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -144,6 +166,28 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_version_patch",
         "meta_consensus_implementation",
         "meta_client_clock_drift",
+        "message_transport",
+        "message_gossip_message_id",
+        "message_slot",
+        "message_aggregator_index",
+        "message_woof_header_root",
+        "tracking_process_id",
+        "tracking_id",
+        "reconstruction_ready_date_time",
+        "reconstruction_ready_mono_ns",
+        "reconstruction_ready_process_id",
+        "reconstruction_ready_missing",
+        "waggle_progress_format",
+        "waggle_progress_header_ready_date_time",
+        "waggle_progress_header_ready_mono_ns",
+        "waggle_progress_header_ready_process_id",
+        "waggle_progress_header_ready_missing",
+        "waggle_progress_first_valid_piece_date_time",
+        "waggle_progress_first_valid_piece_mono_ns",
+        "waggle_progress_first_valid_piece_process_id",
+        "waggle_progress_first_valid_piece_missing",
+        "waggle_progress_piece_offsets_us",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -206,6 +250,46 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_consensus_implementation")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
+        self.message_transport.encode_into(&mut b, "message_transport")?;
+        self.message_gossip_message_id
+            .encode_into(&mut b, "message_gossip_message_id")?;
+        self.message_slot.encode_into(&mut b, "message_slot")?;
+        self.message_aggregator_index
+            .encode_into(&mut b, "message_aggregator_index")?;
+        self.message_woof_header_root
+            .encode_into(&mut b, "message_woof_header_root")?;
+        self.tracking_process_id
+            .encode_into(&mut b, "tracking_process_id")?;
+        self.tracking_id.encode_into(&mut b, "tracking_id")?;
+        self.reconstruction_ready_date_time
+            .encode_into(&mut b, "reconstruction_ready_date_time")?;
+        self.reconstruction_ready_mono_ns
+            .encode_into(&mut b, "reconstruction_ready_mono_ns")?;
+        self.reconstruction_ready_process_id
+            .encode_into(&mut b, "reconstruction_ready_process_id")?;
+        self.reconstruction_ready_missing
+            .encode_into(&mut b, "reconstruction_ready_missing")?;
+        self.waggle_progress_format
+            .encode_into(&mut b, "waggle_progress_format")?;
+        self.waggle_progress_header_ready_date_time
+            .encode_into(&mut b, "waggle_progress_header_ready_date_time")?;
+        self.waggle_progress_header_ready_mono_ns
+            .encode_into(&mut b, "waggle_progress_header_ready_mono_ns")?;
+        self.waggle_progress_header_ready_process_id
+            .encode_into(&mut b, "waggle_progress_header_ready_process_id")?;
+        self.waggle_progress_header_ready_missing
+            .encode_into(&mut b, "waggle_progress_header_ready_missing")?;
+        self.waggle_progress_first_valid_piece_date_time
+            .encode_into(&mut b, "waggle_progress_first_valid_piece_date_time")?;
+        self.waggle_progress_first_valid_piece_mono_ns
+            .encode_into(&mut b, "waggle_progress_first_valid_piece_mono_ns")?;
+        self.waggle_progress_first_valid_piece_process_id
+            .encode_into(&mut b, "waggle_progress_first_valid_piece_process_id")?;
+        self.waggle_progress_first_valid_piece_missing
+            .encode_into(&mut b, "waggle_progress_first_valid_piece_missing")?;
+        self.waggle_progress_piece_offsets_us
+            .encode_into(&mut b, "waggle_progress_piece_offsets_us")?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -293,6 +377,79 @@ impl crate::route::GeneratedBatch for Batch {
                     "meta_client_clock_drift".into(),
                     self.meta_client_clock_drift.snap(i),
                 );
+                r.insert("message_transport".into(), self.message_transport.snap(i));
+                r.insert(
+                    "message_gossip_message_id".into(),
+                    self.message_gossip_message_id.snap(i),
+                );
+                r.insert("message_slot".into(), self.message_slot.snap(i));
+                r.insert(
+                    "message_aggregator_index".into(),
+                    self.message_aggregator_index.snap(i),
+                );
+                r.insert(
+                    "message_woof_header_root".into(),
+                    self.message_woof_header_root.snap(i),
+                );
+                r.insert("tracking_process_id".into(), self.tracking_process_id.snap(i));
+                r.insert("tracking_id".into(), self.tracking_id.snap(i));
+                r.insert(
+                    "reconstruction_ready_date_time".into(),
+                    self.reconstruction_ready_date_time.snap(i),
+                );
+                r.insert(
+                    "reconstruction_ready_mono_ns".into(),
+                    self.reconstruction_ready_mono_ns.snap(i),
+                );
+                r.insert(
+                    "reconstruction_ready_process_id".into(),
+                    self.reconstruction_ready_process_id.snap(i),
+                );
+                r.insert(
+                    "reconstruction_ready_missing".into(),
+                    self.reconstruction_ready_missing.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_format".into(),
+                    self.waggle_progress_format.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_header_ready_date_time".into(),
+                    self.waggle_progress_header_ready_date_time.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_header_ready_mono_ns".into(),
+                    self.waggle_progress_header_ready_mono_ns.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_header_ready_process_id".into(),
+                    self.waggle_progress_header_ready_process_id.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_header_ready_missing".into(),
+                    self.waggle_progress_header_ready_missing.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_first_valid_piece_date_time".into(),
+                    self.waggle_progress_first_valid_piece_date_time.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_first_valid_piece_mono_ns".into(),
+                    self.waggle_progress_first_valid_piece_mono_ns.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_first_valid_piece_process_id".into(),
+                    self.waggle_progress_first_valid_piece_process_id.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_first_valid_piece_missing".into(),
+                    self.waggle_progress_first_valid_piece_missing.snap(i),
+                );
+                r.insert(
+                    "waggle_progress_piece_offsets_us".into(),
+                    self.waggle_progress_piece_offsets_us.snap(i),
+                );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -331,6 +488,22 @@ impl Flatten for Batch {
         if p.received
             .as_ref()
             .is_some_and(|x0| x0.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+            || p.reconstruction_ready.as_ref().is_some_and(|x0| {
+                x0.time
+                    .as_ref()
+                    .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+            })
+            || p.waggle_progress.as_ref().is_some_and(|x0| {
+                x0.header_ready.as_ref().is_some_and(|x1| {
+                    x1.time
+                        .as_ref()
+                        .is_some_and(|x2| x2.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+                }) || x0.first_valid_piece.as_ref().is_some_and(|x1| {
+                    x1.time
+                        .as_ref()
+                        .is_some_and(|x2| x2.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+                })
+            })
         {
             return Err(invalid("unix_ns beyond the DateTime64(9) range"));
         }
@@ -381,6 +554,118 @@ impl Flatten for Batch {
         );
         self.received_process_id
             .push(p.received.as_ref().map_or("", |x| x.process_id.as_str()));
+        self.message_transport
+            .push(nonempty(p.message.as_ref().map_or("", |x| x.transport.as_str())));
+        self.message_gossip_message_id.push(nonempty(
+            p.message.as_ref().map_or("", |x| x.gossip_message_id.as_str()),
+        ));
+        self.message_slot
+            .push(p.message.as_ref().and_then(|x| x.slot.as_ref()).map(|v| v.value));
+        self.message_aggregator_index.push(
+            p.message
+                .as_ref()
+                .and_then(|x| x.aggregator_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.message_woof_header_root.push(nonempty(
+            p.message.as_ref().map_or("", |x| x.woof_header_root.as_str()),
+        ));
+        self.tracking_process_id.push(nonempty(
+            p.tracking.as_ref().map_or("", |x| x.process_id.as_str()),
+        ));
+        self.tracking_id
+            .push(nonempty(p.tracking.as_ref().map_or("", |x| x.id.as_str())));
+        self.reconstruction_ready_date_time.push(
+            p.reconstruction_ready
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .map(|t| t.unix_ns.as_ref().map_or(0, |v| v.value))
+                .map(UnixNanos),
+        );
+        self.reconstruction_ready_mono_ns.push(
+            p.reconstruction_ready
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.reconstruction_ready_process_id.push(nonempty(
+            p.reconstruction_ready
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.reconstruction_ready_missing.push(nonempty(
+            p.reconstruction_ready.as_ref().map_or("", |x| x.missing.as_str()),
+        ));
+        self.waggle_progress_format.push(nonempty(
+            p.waggle_progress.as_ref().map_or("", |x| x.format.as_str()),
+        ));
+        self.waggle_progress_header_ready_date_time.push(
+            p.waggle_progress
+                .as_ref()
+                .and_then(|x| x.header_ready.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .map(|t| t.unix_ns.as_ref().map_or(0, |v| v.value))
+                .map(UnixNanos),
+        );
+        self.waggle_progress_header_ready_mono_ns.push(
+            p.waggle_progress
+                .as_ref()
+                .and_then(|x| x.header_ready.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.waggle_progress_header_ready_process_id.push(nonempty(
+            p.waggle_progress
+                .as_ref()
+                .and_then(|x| x.header_ready.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.waggle_progress_header_ready_missing.push(nonempty(
+            p.waggle_progress
+                .as_ref()
+                .and_then(|x| x.header_ready.as_ref())
+                .map_or("", |x| x.missing.as_str()),
+        ));
+        self.waggle_progress_first_valid_piece_date_time.push(
+            p.waggle_progress
+                .as_ref()
+                .and_then(|x| x.first_valid_piece.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .map(|t| t.unix_ns.as_ref().map_or(0, |v| v.value))
+                .map(UnixNanos),
+        );
+        self.waggle_progress_first_valid_piece_mono_ns.push(
+            p.waggle_progress
+                .as_ref()
+                .and_then(|x| x.first_valid_piece.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.waggle_progress_first_valid_piece_process_id.push(nonempty(
+            p.waggle_progress
+                .as_ref()
+                .and_then(|x| x.first_valid_piece.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.waggle_progress_first_valid_piece_missing.push(nonempty(
+            p.waggle_progress
+                .as_ref()
+                .and_then(|x| x.first_valid_piece.as_ref())
+                .map_or("", |x| x.missing.as_str()),
+        ));
+        self.waggle_progress_piece_offsets_us.push(
+            p.waggle_progress
+                .as_ref()
+                .map_or(&[][..], |x| x.piece_offsets_us.as_slice()),
+        );
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

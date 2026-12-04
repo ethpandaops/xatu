@@ -4,6 +4,7 @@ package otel
 
 import (
 	"net"
+	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
@@ -49,6 +50,28 @@ type otelPqAggregateReceivedBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	MessageTransport                          *proto.ColNullable[string]
+	MessageGossipMessageID                    *proto.ColNullable[string]
+	MessageSlot                               *proto.ColNullable[uint64]
+	MessageAggregatorIndex                    *proto.ColNullable[uint64]
+	MessageWoofHeaderRoot                     *proto.ColNullable[[]byte]
+	TrackingProcessID                         *proto.ColNullable[string]
+	TrackingID                                *proto.ColNullable[string]
+	ReconstructionReadyDateTime               *proto.ColNullable[time.Time]
+	ReconstructionReadyMonoNs                 *proto.ColNullable[uint64]
+	ReconstructionReadyProcessID              *proto.ColNullable[string]
+	ReconstructionReadyMissing                *proto.ColNullable[string]
+	WaggleProgressFormat                      *proto.ColNullable[string]
+	WaggleProgressHeaderReadyDateTime         *proto.ColNullable[time.Time]
+	WaggleProgressHeaderReadyMonoNs           *proto.ColNullable[uint64]
+	WaggleProgressHeaderReadyProcessID        *proto.ColNullable[string]
+	WaggleProgressHeaderReadyMissing          *proto.ColNullable[string]
+	WaggleProgressFirstValidPieceDateTime     *proto.ColNullable[time.Time]
+	WaggleProgressFirstValidPieceMonoNs       *proto.ColNullable[uint64]
+	WaggleProgressFirstValidPieceProcessID    *proto.ColNullable[string]
+	WaggleProgressFirstValidPieceMissing      *proto.ColNullable[string]
+	WaggleProgressPieceOffsetsUs              *proto.ColArr[uint32]
+	RecordDigest                              proto.ColStr
 	rows                                      int
 }
 
@@ -62,6 +85,27 @@ func newotelPqAggregateReceivedBatch() *otelPqAggregateReceivedBatch {
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		MessageTransport:                          new(proto.ColStr).Nullable(),
+		MessageGossipMessageID:                    new(proto.ColStr).Nullable(),
+		MessageSlot:                               new(proto.ColUInt64).Nullable(),
+		MessageAggregatorIndex:                    new(proto.ColUInt64).Nullable(),
+		MessageWoofHeaderRoot:                     route.NewNullableFixedStr(66),
+		TrackingProcessID:                         new(proto.ColStr).Nullable(),
+		TrackingID:                                new(proto.ColStr).Nullable(),
+		ReconstructionReadyDateTime:               new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		ReconstructionReadyMonoNs:                 new(proto.ColUInt64).Nullable(),
+		ReconstructionReadyProcessID:              new(proto.ColStr).Nullable(),
+		ReconstructionReadyMissing:                new(proto.ColStr).Nullable(),
+		WaggleProgressFormat:                      new(proto.ColStr).Nullable(),
+		WaggleProgressHeaderReadyDateTime:         new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WaggleProgressHeaderReadyMonoNs:           new(proto.ColUInt64).Nullable(),
+		WaggleProgressHeaderReadyProcessID:        new(proto.ColStr).Nullable(),
+		WaggleProgressHeaderReadyMissing:          new(proto.ColStr).Nullable(),
+		WaggleProgressFirstValidPieceDateTime:     new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WaggleProgressFirstValidPieceMonoNs:       new(proto.ColUInt64).Nullable(),
+		WaggleProgressFirstValidPieceProcessID:    new(proto.ColStr).Nullable(),
+		WaggleProgressFirstValidPieceMissing:      new(proto.ColStr).Nullable(),
+		WaggleProgressPieceOffsetsUs:              proto.NewArray[uint32](new(proto.ColUInt32)),
 	}
 }
 
@@ -155,6 +199,28 @@ func (b *otelPqAggregateReceivedBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "message_transport", Data: b.MessageTransport},
+		{Name: "message_gossip_message_id", Data: b.MessageGossipMessageID},
+		{Name: "message_slot", Data: b.MessageSlot},
+		{Name: "message_aggregator_index", Data: b.MessageAggregatorIndex},
+		{Name: "message_woof_header_root", Data: b.MessageWoofHeaderRoot},
+		{Name: "tracking_process_id", Data: b.TrackingProcessID},
+		{Name: "tracking_id", Data: b.TrackingID},
+		{Name: "reconstruction_ready_date_time", Data: b.ReconstructionReadyDateTime},
+		{Name: "reconstruction_ready_mono_ns", Data: b.ReconstructionReadyMonoNs},
+		{Name: "reconstruction_ready_process_id", Data: b.ReconstructionReadyProcessID},
+		{Name: "reconstruction_ready_missing", Data: b.ReconstructionReadyMissing},
+		{Name: "waggle_progress_format", Data: b.WaggleProgressFormat},
+		{Name: "waggle_progress_header_ready_date_time", Data: b.WaggleProgressHeaderReadyDateTime},
+		{Name: "waggle_progress_header_ready_mono_ns", Data: b.WaggleProgressHeaderReadyMonoNs},
+		{Name: "waggle_progress_header_ready_process_id", Data: b.WaggleProgressHeaderReadyProcessID},
+		{Name: "waggle_progress_header_ready_missing", Data: b.WaggleProgressHeaderReadyMissing},
+		{Name: "waggle_progress_first_valid_piece_date_time", Data: b.WaggleProgressFirstValidPieceDateTime},
+		{Name: "waggle_progress_first_valid_piece_mono_ns", Data: b.WaggleProgressFirstValidPieceMonoNs},
+		{Name: "waggle_progress_first_valid_piece_process_id", Data: b.WaggleProgressFirstValidPieceProcessID},
+		{Name: "waggle_progress_first_valid_piece_missing", Data: b.WaggleProgressFirstValidPieceMissing},
+		{Name: "waggle_progress_piece_offsets_us", Data: b.WaggleProgressPieceOffsetsUs},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -195,6 +261,28 @@ func (b *otelPqAggregateReceivedBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.MessageTransport.Reset()
+	b.MessageGossipMessageID.Reset()
+	b.MessageSlot.Reset()
+	b.MessageAggregatorIndex.Reset()
+	b.MessageWoofHeaderRoot.Reset()
+	b.TrackingProcessID.Reset()
+	b.TrackingID.Reset()
+	b.ReconstructionReadyDateTime.Reset()
+	b.ReconstructionReadyMonoNs.Reset()
+	b.ReconstructionReadyProcessID.Reset()
+	b.ReconstructionReadyMissing.Reset()
+	b.WaggleProgressFormat.Reset()
+	b.WaggleProgressHeaderReadyDateTime.Reset()
+	b.WaggleProgressHeaderReadyMonoNs.Reset()
+	b.WaggleProgressHeaderReadyProcessID.Reset()
+	b.WaggleProgressHeaderReadyMissing.Reset()
+	b.WaggleProgressFirstValidPieceDateTime.Reset()
+	b.WaggleProgressFirstValidPieceMonoNs.Reset()
+	b.WaggleProgressFirstValidPieceProcessID.Reset()
+	b.WaggleProgressFirstValidPieceMissing.Reset()
+	b.WaggleProgressPieceOffsetsUs.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -203,7 +291,7 @@ func (b *otelPqAggregateReceivedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 36)
+		row := make(map[string]any, 58)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -264,6 +352,108 @@ func (b *otelPqAggregateReceivedBatch) Snapshot() []map[string]any {
 		} else {
 			row["meta_client_clock_drift"] = nil
 		}
+		if v := b.MessageTransport.Row(i); v.Set {
+			row["message_transport"] = v.Value
+		} else {
+			row["message_transport"] = nil
+		}
+		if v := b.MessageGossipMessageID.Row(i); v.Set {
+			row["message_gossip_message_id"] = v.Value
+		} else {
+			row["message_gossip_message_id"] = nil
+		}
+		if v := b.MessageSlot.Row(i); v.Set {
+			row["message_slot"] = v.Value
+		} else {
+			row["message_slot"] = nil
+		}
+		if v := b.MessageAggregatorIndex.Row(i); v.Set {
+			row["message_aggregator_index"] = v.Value
+		} else {
+			row["message_aggregator_index"] = nil
+		}
+		if v := b.MessageWoofHeaderRoot.Row(i); v.Set {
+			row["message_woof_header_root"] = string(v.Value)
+		} else {
+			row["message_woof_header_root"] = nil
+		}
+		if v := b.TrackingProcessID.Row(i); v.Set {
+			row["tracking_process_id"] = v.Value
+		} else {
+			row["tracking_process_id"] = nil
+		}
+		if v := b.TrackingID.Row(i); v.Set {
+			row["tracking_id"] = v.Value
+		} else {
+			row["tracking_id"] = nil
+		}
+		if v := b.ReconstructionReadyDateTime.Row(i); v.Set {
+			row["reconstruction_ready_date_time"] = v.Value.UnixNano()
+		} else {
+			row["reconstruction_ready_date_time"] = nil
+		}
+		if v := b.ReconstructionReadyMonoNs.Row(i); v.Set {
+			row["reconstruction_ready_mono_ns"] = v.Value
+		} else {
+			row["reconstruction_ready_mono_ns"] = nil
+		}
+		if v := b.ReconstructionReadyProcessID.Row(i); v.Set {
+			row["reconstruction_ready_process_id"] = v.Value
+		} else {
+			row["reconstruction_ready_process_id"] = nil
+		}
+		if v := b.ReconstructionReadyMissing.Row(i); v.Set {
+			row["reconstruction_ready_missing"] = v.Value
+		} else {
+			row["reconstruction_ready_missing"] = nil
+		}
+		if v := b.WaggleProgressFormat.Row(i); v.Set {
+			row["waggle_progress_format"] = v.Value
+		} else {
+			row["waggle_progress_format"] = nil
+		}
+		if v := b.WaggleProgressHeaderReadyDateTime.Row(i); v.Set {
+			row["waggle_progress_header_ready_date_time"] = v.Value.UnixNano()
+		} else {
+			row["waggle_progress_header_ready_date_time"] = nil
+		}
+		if v := b.WaggleProgressHeaderReadyMonoNs.Row(i); v.Set {
+			row["waggle_progress_header_ready_mono_ns"] = v.Value
+		} else {
+			row["waggle_progress_header_ready_mono_ns"] = nil
+		}
+		if v := b.WaggleProgressHeaderReadyProcessID.Row(i); v.Set {
+			row["waggle_progress_header_ready_process_id"] = v.Value
+		} else {
+			row["waggle_progress_header_ready_process_id"] = nil
+		}
+		if v := b.WaggleProgressHeaderReadyMissing.Row(i); v.Set {
+			row["waggle_progress_header_ready_missing"] = v.Value
+		} else {
+			row["waggle_progress_header_ready_missing"] = nil
+		}
+		if v := b.WaggleProgressFirstValidPieceDateTime.Row(i); v.Set {
+			row["waggle_progress_first_valid_piece_date_time"] = v.Value.UnixNano()
+		} else {
+			row["waggle_progress_first_valid_piece_date_time"] = nil
+		}
+		if v := b.WaggleProgressFirstValidPieceMonoNs.Row(i); v.Set {
+			row["waggle_progress_first_valid_piece_mono_ns"] = v.Value
+		} else {
+			row["waggle_progress_first_valid_piece_mono_ns"] = nil
+		}
+		if v := b.WaggleProgressFirstValidPieceProcessID.Row(i); v.Set {
+			row["waggle_progress_first_valid_piece_process_id"] = v.Value
+		} else {
+			row["waggle_progress_first_valid_piece_process_id"] = nil
+		}
+		if v := b.WaggleProgressFirstValidPieceMissing.Row(i); v.Set {
+			row["waggle_progress_first_valid_piece_missing"] = v.Value
+		} else {
+			row["waggle_progress_first_valid_piece_missing"] = nil
+		}
+		row["waggle_progress_piece_offsets_us"] = b.WaggleProgressPieceOffsetsUs.Row(i)
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

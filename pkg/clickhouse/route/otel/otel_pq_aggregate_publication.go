@@ -53,6 +53,20 @@ func (b *otelPqAggregatePublicationBatch) FlattenTo(event *xatu.DecoratedEvent) 
 	appendPQTime(p.GetClosed().GetAt(), &b.ClosedDateTime, &b.ClosedMonoNs, &b.ClosedProcessID)
 	b.ClosedCause.Append(p.GetClosed().GetCause())
 
+	message := p.GetMessage()
+	b.MessageTransport.Append(nullString(message.GetTransport()))
+	b.MessageGossipMessageID.Append(nullString(message.GetGossipMessageId()))
+	b.MessageSlot.Append(nullUInt(message.GetSlot()))
+	b.MessageAggregatorIndex.Append(nullUInt(message.GetAggregatorIndex()))
+	b.MessageWoofHeaderRoot.Append(nullFixed(message.GetWoofHeaderRoot()))
+	b.MessageMissing.Append(nullString(message.GetMissing()))
+	appendPQNullablePoint(p.GetOriginDispatch(), b.OriginDispatchDateTime, b.OriginDispatchMonoNs, b.OriginDispatchProcessID, b.OriginDispatchMissing)
+	admission := p.GetHandoffAdmission()
+	b.HandoffAdmissionOutcome.Append(nullString(admission.GetOutcome()))
+	b.HandoffAdmissionReason.Append(nullString(admission.GetReason()))
+	appendPQNullablePoint(admission.GetAt(), b.HandoffAdmissionDateTime, b.HandoffAdmissionMonoNs, b.HandoffAdmissionProcessID, b.HandoffAdmissionMissing)
+
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

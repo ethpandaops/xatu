@@ -137,6 +137,7 @@ pub(crate) fn float(f: f64) -> String {
 #[derive(Default)]
 pub(crate) struct Decoder {
     err: RefCell<Option<String>>,
+    strict_values: bool,
 }
 
 pub(crate) fn variant(v: Option<&AnyValue>) -> Option<&Value> {
@@ -161,6 +162,13 @@ pub(crate) fn key_values(kvs: &[KeyValue]) -> impl Iterator<Item = (&str, Option
 }
 
 impl Decoder {
+    pub(crate) fn with_strict_values(strict_values: bool) -> Self {
+        Self {
+            strict_values,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn err(&self) -> Option<String> {
         self.err.borrow().clone()
     }
@@ -219,7 +227,7 @@ impl Decoder {
     }
 
     /// `v` as an integer from 0 to 2^53-1. A double is accepted when it holds
-    /// such an integer exactly.
+    /// such an integer exactly and strict integer decoding is disabled.
     pub(crate) fn uint_value(&self, path: &str, v: Option<&AnyValue>) -> Option<UInt64Value> {
         match variant(v) {
             Some(&Value::IntValue(n)) => {
@@ -229,7 +237,7 @@ impl Decoder {
                 }
                 Some(UInt64Value { value: n as u64 })
             }
-            Some(&Value::DoubleValue(f)) => {
+            Some(&Value::DoubleValue(f)) if !self.strict_values => {
                 #[expect(clippy::float_cmp, reason = "an exact integer check")]
                 let integral = f == f.trunc();
                 if !integral || f < 0.0 || f > MAX_SAFE_INTEGER as f64 {
@@ -286,7 +294,7 @@ impl<'a> Object<'a> {
     }
 
     /// The field `key`, marked decoded. A missing required field fails; a
-    /// missing optional field, like a present field without a value, is `None`.
+    /// missing optional field is `None`. Strict decoding rejects present empty values.
     pub(crate) fn value(&self, key: &str, required: bool) -> Option<&'a AnyValue> {
         let Some((&k, &v)) = self.values.get_key_value(key) else {
             if required {
@@ -295,6 +303,9 @@ impl<'a> Object<'a> {
             return None;
         };
         self.used.borrow_mut().insert(k);
+        if self.d.strict_values && variant(v).is_none() {
+            self.fail(key, format_args!("field has no value"));
+        }
         v
     }
 

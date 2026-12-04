@@ -13,80 +13,139 @@ import (
 const otelPqContextTableName route.TableName = "otel_pq_context"
 
 type otelPqContextBatch struct {
-	UpdatedDateTime                           proto.ColDateTime
-	EventDateTime                             proto.ColDateTime64
-	NodeID                                    proto.ColStr
-	ServiceName                               proto.ColStr
-	ProcessID                                 proto.ColStr
-	EventSeq                                  proto.ColUInt64
-	ContextID                                 proto.ColStr
-	Mode                                      proto.ColStr
-	SchemaVersion                             proto.ColStr
-	Network                                   proto.ColStr
-	GenesisRoot                               route.SafeColFixedStr
-	GenesisDateTime                           proto.ColDateTime64
-	SlotNs                                    proto.ColUInt64
-	ClientCommit                              proto.ColStr
-	ProverRevision                            proto.ColStr
-	ProofParameters                           *proto.ColNullable[string]
-	HardwareRef                               proto.ColStr
-	MetricsNodeRef                            proto.ColStr
-	EffectiveProverThreads                    *proto.ColNullable[uint64]
-	ScheduleRef                               proto.ColStr
-	GossipIDAlgorithm                         proto.ColStr
-	InstrumentationRevision                   proto.ColStr
-	HooksReceiptCodeLocation                  proto.ColStr
-	HooksReceiptDecompression                 proto.ColStr
-	HooksReceiptDeduplication                 proto.ColStr
-	HooksValidationStart                      proto.ColStr
-	HooksValidationFinish                     proto.ColStr
-	HooksUsable                               proto.ColStr
-	HooksPublish                              proto.ColStr
-	HooksBackendStart                         proto.ColStr
-	HooksBackendFinish                        proto.ColStr
-	HooksBackendScope                         proto.ColStr
-	HooksCallerScope                          proto.ColStr
-	HooksProofVerifyScope                     proto.ColStr
-	HooksValidationBatching                   proto.ColStr
-	HooksValidationBatch                      proto.ColStr
-	Unavailable                               *proto.ColArr[string]
-	MetaClientName                            proto.ColStr
-	MetaClientVersion                         proto.ColStr
-	MetaClientImplementation                  proto.ColStr
-	MetaClientOS                              proto.ColStr
-	MetaClientIP                              *proto.ColNullable[proto.IPv6]
-	MetaClientGeoCity                         proto.ColStr
-	MetaClientGeoCountry                      proto.ColStr
-	MetaClientGeoCountryCode                  proto.ColStr
-	MetaClientGeoContinentCode                proto.ColStr
-	MetaClientGeoLongitude                    *proto.ColNullable[float64]
-	MetaClientGeoLatitude                     *proto.ColNullable[float64]
-	MetaClientGeoAutonomousSystemNumber       *proto.ColNullable[uint32]
-	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
-	MetaNetworkName                           proto.ColStr
-	MetaConsensusVersion                      proto.ColStr
-	MetaConsensusVersionMajor                 proto.ColStr
-	MetaConsensusVersionMinor                 proto.ColStr
-	MetaConsensusVersionPatch                 proto.ColStr
-	MetaConsensusImplementation               proto.ColStr
-	MetaClientClockDrift                      *proto.ColNullable[int64]
-	rows                                      int
+	UpdatedDateTime                                                   proto.ColDateTime
+	EventDateTime                                                     proto.ColDateTime64
+	NodeID                                                            proto.ColStr
+	ServiceName                                                       proto.ColStr
+	ProcessID                                                         proto.ColStr
+	EventSeq                                                          proto.ColUInt64
+	ContextID                                                         proto.ColStr
+	Mode                                                              proto.ColStr
+	SchemaVersion                                                     proto.ColStr
+	Network                                                           proto.ColStr
+	GenesisRoot                                                       route.SafeColFixedStr
+	GenesisDateTime                                                   proto.ColDateTime64
+	SlotNs                                                            proto.ColUInt64
+	ClientCommit                                                      proto.ColStr
+	ProverRevision                                                    proto.ColStr
+	ProofParameters                                                   *proto.ColNullable[string]
+	HardwareRef                                                       proto.ColStr
+	MetricsNodeRef                                                    proto.ColStr
+	EffectiveProverThreads                                            *proto.ColNullable[uint64]
+	ScheduleRef                                                       proto.ColStr
+	GossipIDAlgorithm                                                 proto.ColStr
+	InstrumentationRevision                                           proto.ColStr
+	HooksReceiptCodeLocation                                          proto.ColStr
+	HooksReceiptDecompression                                         proto.ColStr
+	HooksReceiptDeduplication                                         proto.ColStr
+	HooksValidationStart                                              proto.ColStr
+	HooksValidationFinish                                             proto.ColStr
+	HooksUsable                                                       proto.ColStr
+	HooksPublish                                                      proto.ColStr
+	HooksBackendStart                                                 proto.ColStr
+	HooksBackendFinish                                                proto.ColStr
+	HooksBackendScope                                                 proto.ColStr
+	HooksCallerScope                                                  proto.ColStr
+	HooksProofVerifyScope                                             proto.ColStr
+	HooksValidationBatching                                           proto.ColStr
+	HooksValidationBatch                                              proto.ColStr
+	Unavailable                                                       *proto.ColArr[string]
+	MetaClientName                                                    proto.ColStr
+	MetaClientVersion                                                 proto.ColStr
+	MetaClientImplementation                                          proto.ColStr
+	MetaClientOS                                                      proto.ColStr
+	MetaClientIP                                                      *proto.ColNullable[proto.IPv6]
+	MetaClientGeoCity                                                 proto.ColStr
+	MetaClientGeoCountry                                              proto.ColStr
+	MetaClientGeoCountryCode                                          proto.ColStr
+	MetaClientGeoContinentCode                                        proto.ColStr
+	MetaClientGeoLongitude                                            *proto.ColNullable[float64]
+	MetaClientGeoLatitude                                             *proto.ColNullable[float64]
+	MetaClientGeoAutonomousSystemNumber                               *proto.ColNullable[uint32]
+	MetaClientGeoAutonomousSystemOrganization                         *proto.ColNullable[string]
+	MetaNetworkName                                                   proto.ColStr
+	MetaConsensusVersion                                              proto.ColStr
+	MetaConsensusVersionMajor                                         proto.ColStr
+	MetaConsensusVersionMinor                                         proto.ColStr
+	MetaConsensusVersionPatch                                         proto.ColStr
+	MetaConsensusImplementation                                       proto.ColStr
+	MetaClientClockDrift                                              *proto.ColNullable[int64]
+	AggregateTransportsGossipsubIdentityRule                          *proto.ColNullable[string]
+	AggregateTransportsGossipsubReceiptCodeLocation                   *proto.ColNullable[string]
+	AggregateTransportsGossipsubReceiptDecompression                  *proto.ColNullable[string]
+	AggregateTransportsGossipsubReceiptDeduplication                  *proto.ColNullable[string]
+	AggregateTransportsGossipsubIncompleteReceiveCoverage             *proto.ColNullable[string]
+	AggregateTransportsGossipsubIncompleteReceiveCodeLocation         *proto.ColNullable[string]
+	AggregateTransportsGossipsubPublishCodeLocation                   *proto.ColNullable[string]
+	AggregateTransportsGossipsubPublishAcceptance                     *proto.ColNullable[string]
+	AggregateTransportsGossipsubPublishOriginDispatch                 *proto.ColNullable[string]
+	AggregateTransportsWaggleIdentityRule                             *proto.ColNullable[string]
+	AggregateTransportsWaggleReceiptCodeLocation                      *proto.ColNullable[string]
+	AggregateTransportsWaggleReceiptDecompression                     *proto.ColNullable[string]
+	AggregateTransportsWaggleReceiptDeduplication                     *proto.ColNullable[string]
+	AggregateTransportsWaggleIncompleteReceiveCoverage                *proto.ColNullable[string]
+	AggregateTransportsWaggleIncompleteReceiveCodeLocation            *proto.ColNullable[string]
+	AggregateTransportsWagglePublishCodeLocation                      *proto.ColNullable[string]
+	AggregateTransportsWagglePublishAcceptance                        *proto.ColNullable[string]
+	AggregateTransportsWagglePublishOriginDispatch                    *proto.ColNullable[string]
+	AggregateTransportsWaggleReconstructionCoverage                   *proto.ColNullable[string]
+	AggregateTransportsWaggleReconstructionCodeLocation               *proto.ColNullable[string]
+	AggregateTransportsWaggleReconstructionCondition                  *proto.ColNullable[string]
+	AggregateTransportsWagglePieceProgressCoverage                    *proto.ColNullable[string]
+	AggregateTransportsWagglePieceProgressCodeLocation                *proto.ColNullable[string]
+	AggregateTransportsWagglePieceProgressSamplingPolicy              *proto.ColNullable[string]
+	AggregateTransportsWagglePieceProgressFormat                      *proto.ColNullable[string]
+	AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing    *proto.ColNullable[string]
+	AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing *proto.ColNullable[string]
+	AggregateTransportsWaggleDisseminationPolicyPushPhaseMs           *proto.ColNullable[uint32]
+	AggregateTransportsWaggleDisseminationPolicyRequestDelayMs        *proto.ColNullable[uint32]
+	RecordDigest                                                      proto.ColStr
+	rows                                                              int
 }
 
 func newotelPqContextBatch() *otelPqContextBatch {
 	return &otelPqContextBatch{
-		EventDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		GenesisRoot:                               func() route.SafeColFixedStr { var c route.SafeColFixedStr; c.SetSize(66); return c }(),
-		GenesisDateTime:                           func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		ProofParameters:                           new(proto.ColStr).Nullable(),
-		EffectiveProverThreads:                    new(proto.ColUInt64).Nullable(),
-		Unavailable:                               proto.NewArray[string](new(proto.ColStr)),
-		MetaClientIP:                              new(proto.ColIPv6).Nullable(),
-		MetaClientGeoLongitude:                    new(proto.ColFloat64).Nullable(),
-		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
-		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
-		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
-		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		EventDateTime:                       func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		GenesisRoot:                         func() route.SafeColFixedStr { var c route.SafeColFixedStr; c.SetSize(66); return c }(),
+		GenesisDateTime:                     func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		ProofParameters:                     new(proto.ColStr).Nullable(),
+		EffectiveProverThreads:              new(proto.ColUInt64).Nullable(),
+		Unavailable:                         proto.NewArray[string](new(proto.ColStr)),
+		MetaClientIP:                        new(proto.ColIPv6).Nullable(),
+		MetaClientGeoLongitude:              new(proto.ColFloat64).Nullable(),
+		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
+		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
+		MetaClientGeoAutonomousSystemOrganization:                         new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                                              new(proto.ColInt64).Nullable(),
+		AggregateTransportsGossipsubIdentityRule:                          new(proto.ColStr).Nullable(),
+		AggregateTransportsGossipsubReceiptCodeLocation:                   new(proto.ColStr).Nullable(),
+		AggregateTransportsGossipsubReceiptDecompression:                  new(proto.ColStr).Nullable(),
+		AggregateTransportsGossipsubReceiptDeduplication:                  new(proto.ColStr).Nullable(),
+		AggregateTransportsGossipsubIncompleteReceiveCoverage:             new(proto.ColStr).Nullable(),
+		AggregateTransportsGossipsubIncompleteReceiveCodeLocation:         new(proto.ColStr).Nullable(),
+		AggregateTransportsGossipsubPublishCodeLocation:                   new(proto.ColStr).Nullable(),
+		AggregateTransportsGossipsubPublishAcceptance:                     new(proto.ColStr).Nullable(),
+		AggregateTransportsGossipsubPublishOriginDispatch:                 new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleIdentityRule:                             new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleReceiptCodeLocation:                      new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleReceiptDecompression:                     new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleReceiptDeduplication:                     new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleIncompleteReceiveCoverage:                new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleIncompleteReceiveCodeLocation:            new(proto.ColStr).Nullable(),
+		AggregateTransportsWagglePublishCodeLocation:                      new(proto.ColStr).Nullable(),
+		AggregateTransportsWagglePublishAcceptance:                        new(proto.ColStr).Nullable(),
+		AggregateTransportsWagglePublishOriginDispatch:                    new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleReconstructionCoverage:                   new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleReconstructionCodeLocation:               new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleReconstructionCondition:                  new(proto.ColStr).Nullable(),
+		AggregateTransportsWagglePieceProgressCoverage:                    new(proto.ColStr).Nullable(),
+		AggregateTransportsWagglePieceProgressCodeLocation:                new(proto.ColStr).Nullable(),
+		AggregateTransportsWagglePieceProgressSamplingPolicy:              new(proto.ColStr).Nullable(),
+		AggregateTransportsWagglePieceProgressFormat:                      new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing:    new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing: new(proto.ColStr).Nullable(),
+		AggregateTransportsWaggleDisseminationPolicyPushPhaseMs:           new(proto.ColUInt32).Nullable(),
+		AggregateTransportsWaggleDisseminationPolicyRequestDelayMs:        new(proto.ColUInt32).Nullable(),
 	}
 }
 
@@ -201,6 +260,36 @@ func (b *otelPqContextBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "aggregate_transports_gossipsub_identity_rule", Data: b.AggregateTransportsGossipsubIdentityRule},
+		{Name: "aggregate_transports_gossipsub_receipt_code_location", Data: b.AggregateTransportsGossipsubReceiptCodeLocation},
+		{Name: "aggregate_transports_gossipsub_receipt_decompression", Data: b.AggregateTransportsGossipsubReceiptDecompression},
+		{Name: "aggregate_transports_gossipsub_receipt_deduplication", Data: b.AggregateTransportsGossipsubReceiptDeduplication},
+		{Name: "aggregate_transports_gossipsub_incomplete_receive_coverage", Data: b.AggregateTransportsGossipsubIncompleteReceiveCoverage},
+		{Name: "aggregate_transports_gossipsub_incomplete_receive_code_location", Data: b.AggregateTransportsGossipsubIncompleteReceiveCodeLocation},
+		{Name: "aggregate_transports_gossipsub_publish_code_location", Data: b.AggregateTransportsGossipsubPublishCodeLocation},
+		{Name: "aggregate_transports_gossipsub_publish_acceptance", Data: b.AggregateTransportsGossipsubPublishAcceptance},
+		{Name: "aggregate_transports_gossipsub_publish_origin_dispatch", Data: b.AggregateTransportsGossipsubPublishOriginDispatch},
+		{Name: "aggregate_transports_waggle_identity_rule", Data: b.AggregateTransportsWaggleIdentityRule},
+		{Name: "aggregate_transports_waggle_receipt_code_location", Data: b.AggregateTransportsWaggleReceiptCodeLocation},
+		{Name: "aggregate_transports_waggle_receipt_decompression", Data: b.AggregateTransportsWaggleReceiptDecompression},
+		{Name: "aggregate_transports_waggle_receipt_deduplication", Data: b.AggregateTransportsWaggleReceiptDeduplication},
+		{Name: "aggregate_transports_waggle_incomplete_receive_coverage", Data: b.AggregateTransportsWaggleIncompleteReceiveCoverage},
+		{Name: "aggregate_transports_waggle_incomplete_receive_code_location", Data: b.AggregateTransportsWaggleIncompleteReceiveCodeLocation},
+		{Name: "aggregate_transports_waggle_publish_code_location", Data: b.AggregateTransportsWagglePublishCodeLocation},
+		{Name: "aggregate_transports_waggle_publish_acceptance", Data: b.AggregateTransportsWagglePublishAcceptance},
+		{Name: "aggregate_transports_waggle_publish_origin_dispatch", Data: b.AggregateTransportsWagglePublishOriginDispatch},
+		{Name: "aggregate_transports_waggle_reconstruction_coverage", Data: b.AggregateTransportsWaggleReconstructionCoverage},
+		{Name: "aggregate_transports_waggle_reconstruction_code_location", Data: b.AggregateTransportsWaggleReconstructionCodeLocation},
+		{Name: "aggregate_transports_waggle_reconstruction_condition", Data: b.AggregateTransportsWaggleReconstructionCondition},
+		{Name: "aggregate_transports_waggle_piece_progress_coverage", Data: b.AggregateTransportsWagglePieceProgressCoverage},
+		{Name: "aggregate_transports_waggle_piece_progress_code_location", Data: b.AggregateTransportsWagglePieceProgressCodeLocation},
+		{Name: "aggregate_transports_waggle_piece_progress_sampling_policy", Data: b.AggregateTransportsWagglePieceProgressSamplingPolicy},
+		{Name: "aggregate_transports_waggle_piece_progress_format", Data: b.AggregateTransportsWagglePieceProgressFormat},
+		{Name: "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", Data: b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing},
+		{Name: "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", Data: b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing},
+		{Name: "aggregate_transports_waggle_dissemination_policy_push_phase_ms", Data: b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs},
+		{Name: "aggregate_transports_waggle_dissemination_policy_request_delay_ms", Data: b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -262,6 +351,36 @@ func (b *otelPqContextBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.AggregateTransportsGossipsubIdentityRule.Reset()
+	b.AggregateTransportsGossipsubReceiptCodeLocation.Reset()
+	b.AggregateTransportsGossipsubReceiptDecompression.Reset()
+	b.AggregateTransportsGossipsubReceiptDeduplication.Reset()
+	b.AggregateTransportsGossipsubIncompleteReceiveCoverage.Reset()
+	b.AggregateTransportsGossipsubIncompleteReceiveCodeLocation.Reset()
+	b.AggregateTransportsGossipsubPublishCodeLocation.Reset()
+	b.AggregateTransportsGossipsubPublishAcceptance.Reset()
+	b.AggregateTransportsGossipsubPublishOriginDispatch.Reset()
+	b.AggregateTransportsWaggleIdentityRule.Reset()
+	b.AggregateTransportsWaggleReceiptCodeLocation.Reset()
+	b.AggregateTransportsWaggleReceiptDecompression.Reset()
+	b.AggregateTransportsWaggleReceiptDeduplication.Reset()
+	b.AggregateTransportsWaggleIncompleteReceiveCoverage.Reset()
+	b.AggregateTransportsWaggleIncompleteReceiveCodeLocation.Reset()
+	b.AggregateTransportsWagglePublishCodeLocation.Reset()
+	b.AggregateTransportsWagglePublishAcceptance.Reset()
+	b.AggregateTransportsWagglePublishOriginDispatch.Reset()
+	b.AggregateTransportsWaggleReconstructionCoverage.Reset()
+	b.AggregateTransportsWaggleReconstructionCodeLocation.Reset()
+	b.AggregateTransportsWaggleReconstructionCondition.Reset()
+	b.AggregateTransportsWagglePieceProgressCoverage.Reset()
+	b.AggregateTransportsWagglePieceProgressCodeLocation.Reset()
+	b.AggregateTransportsWagglePieceProgressSamplingPolicy.Reset()
+	b.AggregateTransportsWagglePieceProgressFormat.Reset()
+	b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing.Reset()
+	b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing.Reset()
+	b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs.Reset()
+	b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -270,7 +389,7 @@ func (b *otelPqContextBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 57)
+		row := make(map[string]any, 87)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -360,6 +479,152 @@ func (b *otelPqContextBatch) Snapshot() []map[string]any {
 		} else {
 			row["meta_client_clock_drift"] = nil
 		}
+		if v := b.AggregateTransportsGossipsubIdentityRule.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_identity_rule"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_identity_rule"] = nil
+		}
+		if v := b.AggregateTransportsGossipsubReceiptCodeLocation.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_receipt_code_location"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_receipt_code_location"] = nil
+		}
+		if v := b.AggregateTransportsGossipsubReceiptDecompression.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_receipt_decompression"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_receipt_decompression"] = nil
+		}
+		if v := b.AggregateTransportsGossipsubReceiptDeduplication.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_receipt_deduplication"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_receipt_deduplication"] = nil
+		}
+		if v := b.AggregateTransportsGossipsubIncompleteReceiveCoverage.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_incomplete_receive_coverage"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_incomplete_receive_coverage"] = nil
+		}
+		if v := b.AggregateTransportsGossipsubIncompleteReceiveCodeLocation.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_incomplete_receive_code_location"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_incomplete_receive_code_location"] = nil
+		}
+		if v := b.AggregateTransportsGossipsubPublishCodeLocation.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_publish_code_location"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_publish_code_location"] = nil
+		}
+		if v := b.AggregateTransportsGossipsubPublishAcceptance.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_publish_acceptance"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_publish_acceptance"] = nil
+		}
+		if v := b.AggregateTransportsGossipsubPublishOriginDispatch.Row(i); v.Set {
+			row["aggregate_transports_gossipsub_publish_origin_dispatch"] = v.Value
+		} else {
+			row["aggregate_transports_gossipsub_publish_origin_dispatch"] = nil
+		}
+		if v := b.AggregateTransportsWaggleIdentityRule.Row(i); v.Set {
+			row["aggregate_transports_waggle_identity_rule"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_identity_rule"] = nil
+		}
+		if v := b.AggregateTransportsWaggleReceiptCodeLocation.Row(i); v.Set {
+			row["aggregate_transports_waggle_receipt_code_location"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_receipt_code_location"] = nil
+		}
+		if v := b.AggregateTransportsWaggleReceiptDecompression.Row(i); v.Set {
+			row["aggregate_transports_waggle_receipt_decompression"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_receipt_decompression"] = nil
+		}
+		if v := b.AggregateTransportsWaggleReceiptDeduplication.Row(i); v.Set {
+			row["aggregate_transports_waggle_receipt_deduplication"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_receipt_deduplication"] = nil
+		}
+		if v := b.AggregateTransportsWaggleIncompleteReceiveCoverage.Row(i); v.Set {
+			row["aggregate_transports_waggle_incomplete_receive_coverage"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_incomplete_receive_coverage"] = nil
+		}
+		if v := b.AggregateTransportsWaggleIncompleteReceiveCodeLocation.Row(i); v.Set {
+			row["aggregate_transports_waggle_incomplete_receive_code_location"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_incomplete_receive_code_location"] = nil
+		}
+		if v := b.AggregateTransportsWagglePublishCodeLocation.Row(i); v.Set {
+			row["aggregate_transports_waggle_publish_code_location"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_publish_code_location"] = nil
+		}
+		if v := b.AggregateTransportsWagglePublishAcceptance.Row(i); v.Set {
+			row["aggregate_transports_waggle_publish_acceptance"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_publish_acceptance"] = nil
+		}
+		if v := b.AggregateTransportsWagglePublishOriginDispatch.Row(i); v.Set {
+			row["aggregate_transports_waggle_publish_origin_dispatch"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_publish_origin_dispatch"] = nil
+		}
+		if v := b.AggregateTransportsWaggleReconstructionCoverage.Row(i); v.Set {
+			row["aggregate_transports_waggle_reconstruction_coverage"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_reconstruction_coverage"] = nil
+		}
+		if v := b.AggregateTransportsWaggleReconstructionCodeLocation.Row(i); v.Set {
+			row["aggregate_transports_waggle_reconstruction_code_location"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_reconstruction_code_location"] = nil
+		}
+		if v := b.AggregateTransportsWaggleReconstructionCondition.Row(i); v.Set {
+			row["aggregate_transports_waggle_reconstruction_condition"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_reconstruction_condition"] = nil
+		}
+		if v := b.AggregateTransportsWagglePieceProgressCoverage.Row(i); v.Set {
+			row["aggregate_transports_waggle_piece_progress_coverage"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_piece_progress_coverage"] = nil
+		}
+		if v := b.AggregateTransportsWagglePieceProgressCodeLocation.Row(i); v.Set {
+			row["aggregate_transports_waggle_piece_progress_code_location"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_piece_progress_code_location"] = nil
+		}
+		if v := b.AggregateTransportsWagglePieceProgressSamplingPolicy.Row(i); v.Set {
+			row["aggregate_transports_waggle_piece_progress_sampling_policy"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_piece_progress_sampling_policy"] = nil
+		}
+		if v := b.AggregateTransportsWagglePieceProgressFormat.Row(i); v.Set {
+			row["aggregate_transports_waggle_piece_progress_format"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_piece_progress_format"] = nil
+		}
+		if v := b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing.Row(i); v.Set {
+			row["aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing"] = nil
+		}
+		if v := b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing.Row(i); v.Set {
+			row["aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing"] = nil
+		}
+		if v := b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs.Row(i); v.Set {
+			row["aggregate_transports_waggle_dissemination_policy_push_phase_ms"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_dissemination_policy_push_phase_ms"] = nil
+		}
+		if v := b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs.Row(i); v.Set {
+			row["aggregate_transports_waggle_dissemination_policy_request_delay_ms"] = v.Value
+		} else {
+			row["aggregate_transports_waggle_dissemination_policy_request_delay_ms"] = nil
+		}
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

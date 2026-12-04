@@ -94,6 +94,25 @@ type OtelPqAggregatePublicationRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	MessageTransport *string `ch:"message_transport" json:"message_transport"`
+	MessageGossipMessageId *string `ch:"message_gossip_message_id" json:"message_gossip_message_id"`
+	MessageSlot *uint64 `ch:"message_slot" json:"message_slot"`
+	MessageAggregatorIndex *uint64 `ch:"message_aggregator_index" json:"message_aggregator_index"`
+	MessageWoofHeaderRoot *string `ch:"message_woof_header_root" json:"message_woof_header_root"`
+	MessageMissing *string `ch:"message_missing" json:"message_missing"`
+	OriginDispatchDateTime *int64 `ch:"origin_dispatch_date_time" json:"origin_dispatch_date_time"`
+	OriginDispatchDateTimeUnixNano *int64 `ch:"origin_dispatch_date_time_unix_nano" json:"origin_dispatch_date_time_unix_nano"`
+	OriginDispatchMonoNs *uint64 `ch:"origin_dispatch_mono_ns" json:"origin_dispatch_mono_ns"`
+	OriginDispatchProcessId *string `ch:"origin_dispatch_process_id" json:"origin_dispatch_process_id"`
+	OriginDispatchMissing *string `ch:"origin_dispatch_missing" json:"origin_dispatch_missing"`
+	HandoffAdmissionOutcome *string `ch:"handoff_admission_outcome" json:"handoff_admission_outcome"`
+	HandoffAdmissionReason *string `ch:"handoff_admission_reason" json:"handoff_admission_reason"`
+	HandoffAdmissionDateTime *int64 `ch:"handoff_admission_date_time" json:"handoff_admission_date_time"`
+	HandoffAdmissionDateTimeUnixNano *int64 `ch:"handoff_admission_date_time_unix_nano" json:"handoff_admission_date_time_unix_nano"`
+	HandoffAdmissionMonoNs *uint64 `ch:"handoff_admission_mono_ns" json:"handoff_admission_mono_ns"`
+	HandoffAdmissionProcessId *string `ch:"handoff_admission_process_id" json:"handoff_admission_process_id"`
+	HandoffAdmissionMissing *string `ch:"handoff_admission_missing" json:"handoff_admission_missing"`
+	RecordDigest string `ch:"record_digest" json:"record_digest"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -235,5 +254,56 @@ func (r *OtelPqAggregatePublicationRow) ToProto() *OtelPqAggregatePublication {
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
+	if r.MessageTransport != nil {
+		p.MessageTransport = wrapperspb.String(*r.MessageTransport)
+	}
+	if r.MessageGossipMessageId != nil {
+		p.MessageGossipMessageId = wrapperspb.String(*r.MessageGossipMessageId)
+	}
+	if r.MessageSlot != nil {
+		p.MessageSlot = wrapperspb.UInt64(*r.MessageSlot)
+	}
+	if r.MessageAggregatorIndex != nil {
+		p.MessageAggregatorIndex = wrapperspb.UInt64(*r.MessageAggregatorIndex)
+	}
+	if r.MessageWoofHeaderRoot != nil {
+		p.MessageWoofHeaderRoot = wrapperspb.String(*r.MessageWoofHeaderRoot)
+	}
+	if r.MessageMissing != nil {
+		p.MessageMissing = wrapperspb.String(*r.MessageMissing)
+	}
+	if r.OriginDispatchDateTime != nil {
+		p.OriginDispatchDateTime = wrapperspb.Int64(*r.OriginDispatchDateTime)
+	}
+	if r.OriginDispatchDateTimeUnixNano != nil { p.OriginDispatchDateTimeUnixNano = wrapperspb.Int64(*r.OriginDispatchDateTimeUnixNano) }
+	if r.OriginDispatchMonoNs != nil {
+		p.OriginDispatchMonoNs = wrapperspb.UInt64(*r.OriginDispatchMonoNs)
+	}
+	if r.OriginDispatchProcessId != nil {
+		p.OriginDispatchProcessId = wrapperspb.String(*r.OriginDispatchProcessId)
+	}
+	if r.OriginDispatchMissing != nil {
+		p.OriginDispatchMissing = wrapperspb.String(*r.OriginDispatchMissing)
+	}
+	if r.HandoffAdmissionOutcome != nil {
+		p.HandoffAdmissionOutcome = wrapperspb.String(*r.HandoffAdmissionOutcome)
+	}
+	if r.HandoffAdmissionReason != nil {
+		p.HandoffAdmissionReason = wrapperspb.String(*r.HandoffAdmissionReason)
+	}
+	if r.HandoffAdmissionDateTime != nil {
+		p.HandoffAdmissionDateTime = wrapperspb.Int64(*r.HandoffAdmissionDateTime)
+	}
+	if r.HandoffAdmissionDateTimeUnixNano != nil { p.HandoffAdmissionDateTimeUnixNano = wrapperspb.Int64(*r.HandoffAdmissionDateTimeUnixNano) }
+	if r.HandoffAdmissionMonoNs != nil {
+		p.HandoffAdmissionMonoNs = wrapperspb.UInt64(*r.HandoffAdmissionMonoNs)
+	}
+	if r.HandoffAdmissionProcessId != nil {
+		p.HandoffAdmissionProcessId = wrapperspb.String(*r.HandoffAdmissionProcessId)
+	}
+	if r.HandoffAdmissionMissing != nil {
+		p.HandoffAdmissionMissing = wrapperspb.String(*r.HandoffAdmissionMissing)
+	}
+	p.RecordDigest = r.RecordDigest
 	return p
 }

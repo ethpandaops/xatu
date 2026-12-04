@@ -193,6 +193,18 @@ message OtelPqAggregateProcessed {
   string closed_process_id = 101;
   // Why the wire 0.5 summary closed: resolved, expired (observation expiry) or interrupted, NULL before wire 0.5
   string closed_cause = 102;
+  // Wire 0.6 native aggregate transport, NULL on legacy records
+  google.protobuf.StringValue message_transport = 103;
+  // Wire 0.6 native GossipSub message ID in lowercase whole-byte hex
+  google.protobuf.StringValue message_gossip_message_id = 104;
+  // Slot in the native WOOF aggregate ID
+  google.protobuf.UInt64Value message_slot = 105;
+  // Aggregator index in the native WOOF aggregate ID
+  google.protobuf.UInt64Value message_aggregator_index = 106;
+  // SSZ tree root of the unsigned WOOF AggregateHeader
+  google.protobuf.StringValue message_woof_header_root = 107;
+  // Digest of a wire 0.6 source record, empty for legacy records
+  string record_digest = 108;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; queued_date_time retains its legacy microsecond units.
@@ -230,6 +242,9 @@ message ListOtelPqAggregateProcessedRequest {
 
   // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
   UInt64Filter event_seq = 6;
+
+  // Filter by record_digest - Digest of a wire 0.6 source record, empty for legacy records (ORDER BY column 7 - optional)
+  StringFilter record_digest = 99;
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 7;
@@ -403,6 +418,16 @@ message ListOtelPqAggregateProcessedRequest {
   StringFilter closed_process_id = 91;
   // Filter by closed_cause - Why the wire 0.5 summary closed: resolved, expired (observation expiry) or interrupted, NULL before wire 0.5 (optional)
   StringFilter closed_cause = 92;
+  // Filter by message_transport - Wire 0.6 native aggregate transport, NULL on legacy records (optional)
+  NullableStringFilter message_transport = 94;
+  // Filter by message_gossip_message_id - Wire 0.6 native GossipSub message ID in lowercase whole-byte hex (optional)
+  NullableStringFilter message_gossip_message_id = 95;
+  // Filter by message_slot - Slot in the native WOOF aggregate ID (optional)
+  NullableUInt64Filter message_slot = 96;
+  // Filter by message_aggregator_index - Aggregator index in the native WOOF aggregate ID (optional)
+  NullableUInt64Filter message_aggregator_index = 97;
+  // Filter by message_woof_header_root - SSZ tree root of the unsigned WOOF AggregateHeader (optional)
+  NullableStringFilter message_woof_header_root = 98;
 
   // The maximum number of otel_pq_aggregate_processed to return.
   // If unspecified, at most 100 items will be returned.

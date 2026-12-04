@@ -116,6 +116,12 @@ type OtelPqAggregateProcessedRow struct {
 	ClosedMonoNs *uint64 `ch:"closed_mono_ns" json:"closed_mono_ns"`
 	ClosedProcessId *string `ch:"closed_process_id" json:"closed_process_id"`
 	ClosedCause *string `ch:"closed_cause" json:"closed_cause"`
+	MessageTransport *string `ch:"message_transport" json:"message_transport"`
+	MessageGossipMessageId *string `ch:"message_gossip_message_id" json:"message_gossip_message_id"`
+	MessageSlot *uint64 `ch:"message_slot" json:"message_slot"`
+	MessageAggregatorIndex *uint64 `ch:"message_aggregator_index" json:"message_aggregator_index"`
+	MessageWoofHeaderRoot *string `ch:"message_woof_header_root" json:"message_woof_header_root"`
+	RecordDigest string `ch:"record_digest" json:"record_digest"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -315,5 +321,21 @@ func (r *OtelPqAggregateProcessedRow) ToProto() *OtelPqAggregateProcessed {
 	if r.ClosedCause != nil {
 		p.ClosedCause = *r.ClosedCause
 	}
+	if r.MessageTransport != nil {
+		p.MessageTransport = wrapperspb.String(*r.MessageTransport)
+	}
+	if r.MessageGossipMessageId != nil {
+		p.MessageGossipMessageId = wrapperspb.String(*r.MessageGossipMessageId)
+	}
+	if r.MessageSlot != nil {
+		p.MessageSlot = wrapperspb.UInt64(*r.MessageSlot)
+	}
+	if r.MessageAggregatorIndex != nil {
+		p.MessageAggregatorIndex = wrapperspb.UInt64(*r.MessageAggregatorIndex)
+	}
+	if r.MessageWoofHeaderRoot != nil {
+		p.MessageWoofHeaderRoot = wrapperspb.String(*r.MessageWoofHeaderRoot)
+	}
+	p.RecordDigest = r.RecordDigest
 	return p
 }

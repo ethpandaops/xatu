@@ -75,6 +75,16 @@ type otelClTrafficContextBatch struct {
 	RPCIoMethod                               *proto.ColArr[string]
 	RPCIoRxStatus                             *proto.ColArr[string]
 	RPCIoTxStatus                             *proto.ColArr[string]
+	WaggleIoCategory                          *proto.ColNullable[string]
+	WaggleIoProtocol                          *proto.ColNullable[string]
+	WaggleIoNetworkLibraryRevision            *proto.ColNullable[string]
+	WaggleIoRxStatus                          *proto.ColNullable[string]
+	WaggleIoRxHook                            *proto.ColNullable[string]
+	WaggleIoRxDispatchBeforeHook              *proto.ColNullable[string]
+	WaggleIoTxStatus                          *proto.ColNullable[string]
+	WaggleIoTxHook                            *proto.ColNullable[string]
+	WaggleIoTxDispatchBeforeHook              *proto.ColNullable[string]
+	RecordDigest                              proto.ColStr
 	rows                                      int
 }
 
@@ -113,6 +123,15 @@ func newotelClTrafficContextBatch() *otelClTrafficContextBatch {
 		RPCIoMethod:                               proto.NewArray[string](new(proto.ColStr)),
 		RPCIoRxStatus:                             proto.NewArray[string](new(proto.ColStr)),
 		RPCIoTxStatus:                             proto.NewArray[string](new(proto.ColStr)),
+		WaggleIoCategory:                          new(proto.ColStr).Nullable(),
+		WaggleIoProtocol:                          new(proto.ColStr).Nullable(),
+		WaggleIoNetworkLibraryRevision:            new(proto.ColStr).Nullable(),
+		WaggleIoRxStatus:                          new(proto.ColStr).Nullable(),
+		WaggleIoRxHook:                            new(proto.ColStr).Nullable(),
+		WaggleIoRxDispatchBeforeHook:              new(proto.ColStr).Nullable(),
+		WaggleIoTxStatus:                          new(proto.ColStr).Nullable(),
+		WaggleIoTxHook:                            new(proto.ColStr).Nullable(),
+		WaggleIoTxDispatchBeforeHook:              new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -232,6 +251,16 @@ func (b *otelClTrafficContextBatch) Input() proto.Input {
 		{Name: "rpc_io_method", Data: b.RPCIoMethod},
 		{Name: "rpc_io_rx_status", Data: b.RPCIoRxStatus},
 		{Name: "rpc_io_tx_status", Data: b.RPCIoTxStatus},
+		{Name: "waggle_io_category", Data: b.WaggleIoCategory},
+		{Name: "waggle_io_protocol", Data: b.WaggleIoProtocol},
+		{Name: "waggle_io_network_library_revision", Data: b.WaggleIoNetworkLibraryRevision},
+		{Name: "waggle_io_rx_status", Data: b.WaggleIoRxStatus},
+		{Name: "waggle_io_rx_hook", Data: b.WaggleIoRxHook},
+		{Name: "waggle_io_rx_dispatch_before_hook", Data: b.WaggleIoRxDispatchBeforeHook},
+		{Name: "waggle_io_tx_status", Data: b.WaggleIoTxStatus},
+		{Name: "waggle_io_tx_hook", Data: b.WaggleIoTxHook},
+		{Name: "waggle_io_tx_dispatch_before_hook", Data: b.WaggleIoTxDispatchBeforeHook},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -298,6 +327,16 @@ func (b *otelClTrafficContextBatch) Reset() {
 	b.RPCIoMethod.Reset()
 	b.RPCIoRxStatus.Reset()
 	b.RPCIoTxStatus.Reset()
+	b.WaggleIoCategory.Reset()
+	b.WaggleIoProtocol.Reset()
+	b.WaggleIoNetworkLibraryRevision.Reset()
+	b.WaggleIoRxStatus.Reset()
+	b.WaggleIoRxHook.Reset()
+	b.WaggleIoRxDispatchBeforeHook.Reset()
+	b.WaggleIoTxStatus.Reset()
+	b.WaggleIoTxHook.Reset()
+	b.WaggleIoTxDispatchBeforeHook.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -306,7 +345,7 @@ func (b *otelClTrafficContextBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 62)
+		row := make(map[string]any, 72)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -433,6 +472,52 @@ func (b *otelClTrafficContextBatch) Snapshot() []map[string]any {
 		row["rpc_io_method"] = b.RPCIoMethod.Row(i)
 		row["rpc_io_rx_status"] = b.RPCIoRxStatus.Row(i)
 		row["rpc_io_tx_status"] = b.RPCIoTxStatus.Row(i)
+		if v := b.WaggleIoCategory.Row(i); v.Set {
+			row["waggle_io_category"] = v.Value
+		} else {
+			row["waggle_io_category"] = nil
+		}
+		if v := b.WaggleIoProtocol.Row(i); v.Set {
+			row["waggle_io_protocol"] = v.Value
+		} else {
+			row["waggle_io_protocol"] = nil
+		}
+		if v := b.WaggleIoNetworkLibraryRevision.Row(i); v.Set {
+			row["waggle_io_network_library_revision"] = v.Value
+		} else {
+			row["waggle_io_network_library_revision"] = nil
+		}
+		if v := b.WaggleIoRxStatus.Row(i); v.Set {
+			row["waggle_io_rx_status"] = v.Value
+		} else {
+			row["waggle_io_rx_status"] = nil
+		}
+		if v := b.WaggleIoRxHook.Row(i); v.Set {
+			row["waggle_io_rx_hook"] = v.Value
+		} else {
+			row["waggle_io_rx_hook"] = nil
+		}
+		if v := b.WaggleIoRxDispatchBeforeHook.Row(i); v.Set {
+			row["waggle_io_rx_dispatch_before_hook"] = v.Value
+		} else {
+			row["waggle_io_rx_dispatch_before_hook"] = nil
+		}
+		if v := b.WaggleIoTxStatus.Row(i); v.Set {
+			row["waggle_io_tx_status"] = v.Value
+		} else {
+			row["waggle_io_tx_status"] = nil
+		}
+		if v := b.WaggleIoTxHook.Row(i); v.Set {
+			row["waggle_io_tx_hook"] = v.Value
+		} else {
+			row["waggle_io_tx_hook"] = nil
+		}
+		if v := b.WaggleIoTxDispatchBeforeHook.Row(i); v.Set {
+			row["waggle_io_tx_dispatch_before_hook"] = v.Value
+		} else {
+			row["waggle_io_tx_dispatch_before_hook"] = nil
+		}
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

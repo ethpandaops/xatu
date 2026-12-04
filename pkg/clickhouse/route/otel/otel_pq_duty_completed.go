@@ -48,14 +48,29 @@ func (b *otelPqDutyCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	messages := p.GetReusedMessages().GetMessages()
 	topics := make([]string, len(messages))
 	gossipIDs := make([]string, len(messages))
+	transports := make([]string, len(messages))
+	gossipMessageIDs := make([]string, len(messages))
+	woofSlots := make([]chproto.Nullable[uint64], len(messages))
+	aggregatorIndices := make([]chproto.Nullable[uint64], len(messages))
+	headerRoots := make([]string, len(messages))
 
 	for i, m := range messages {
 		topics[i] = m.GetTopic()
 		gossipIDs[i] = m.GetGossipId()
+		transports[i] = m.GetTransport()
+		gossipMessageIDs[i] = m.GetGossipMessageId()
+		woofSlots[i] = nullUInt(m.GetSlot())
+		aggregatorIndices[i] = nullUInt(m.GetAggregatorIndex())
+		headerRoots[i] = m.GetWoofHeaderRoot()
 	}
 
 	b.ReusedMessagesTopic.Append(topics)
 	b.ReusedMessagesGossipID.Append(gossipIDs)
+	b.ReusedMessagesTransport.Append(transports)
+	b.ReusedMessagesGossipMessageID.Append(gossipMessageIDs)
+	b.ReusedMessagesSlot.Append(woofSlots)
+	b.ReusedMessagesAggregatorIndex.Append(aggregatorIndices)
+	b.ReusedMessagesWoofHeaderRoot.Append(headerRoots)
 	b.ReusedMessagesPresent.Append(p.GetReusedMessages() != nil)
 	appendPQRef(p.GetPublication(), &b.PublicationProcessID, &b.PublicationID)
 	appendPQPoint(p.GetPublishedAt(), b.PublishedAtDateTime, b.PublishedAtMonoNs, &b.PublishedAtProcessID, &b.PublishedAtMissing)
@@ -74,6 +89,7 @@ func (b *otelPqDutyCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.ClaimsBySlotClaims.Append(counts)
 	b.ClaimsBySlotPresent.Append(p.GetClaimsBySlot() != nil)
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

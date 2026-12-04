@@ -25,6 +25,22 @@ func (b *otelPqAggregateReceivedBatch) FlattenTo(event *xatu.DecoratedEvent) err
 	appendPQRef(p.GetAttempt(), &b.AttemptProcessID, &b.AttemptID)
 	appendPQTime(p.GetReceived(), &b.ReceivedDateTime, &b.ReceivedMonoNs, &b.ReceivedProcessID)
 
+	message := p.GetMessage()
+	b.MessageTransport.Append(nullString(message.GetTransport()))
+	b.MessageGossipMessageID.Append(nullString(message.GetGossipMessageId()))
+	b.MessageSlot.Append(nullUInt(message.GetSlot()))
+	b.MessageAggregatorIndex.Append(nullUInt(message.GetAggregatorIndex()))
+	b.MessageWoofHeaderRoot.Append(nullFixed(message.GetWoofHeaderRoot()))
+	b.TrackingProcessID.Append(nullString(p.GetTracking().GetProcessId()))
+	b.TrackingID.Append(nullString(p.GetTracking().GetId()))
+	appendPQNullablePoint(p.GetReconstructionReady(), b.ReconstructionReadyDateTime, b.ReconstructionReadyMonoNs, b.ReconstructionReadyProcessID, b.ReconstructionReadyMissing)
+	progress := p.GetWaggleProgress()
+	b.WaggleProgressFormat.Append(nullString(progress.GetFormat()))
+	appendPQNullablePoint(progress.GetHeaderReady(), b.WaggleProgressHeaderReadyDateTime, b.WaggleProgressHeaderReadyMonoNs, b.WaggleProgressHeaderReadyProcessID, b.WaggleProgressHeaderReadyMissing)
+	appendPQNullablePoint(progress.GetFirstValidPiece(), b.WaggleProgressFirstValidPieceDateTime, b.WaggleProgressFirstValidPieceMonoNs, b.WaggleProgressFirstValidPieceProcessID, b.WaggleProgressFirstValidPieceMissing)
+	b.WaggleProgressPieceOffsetsUs.Append(append([]uint32{}, progress.GetPieceOffsetsUs()...))
+
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

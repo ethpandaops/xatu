@@ -1,9 +1,10 @@
-//! Converts `eth.cl.*` client telemetry events (`eth.telemetry/0.4` and `0.5`)
+//! Converts `eth.cl.*` client telemetry events (wire 0.4 to 0.6)
 //! from OTLP log records into typed Xatu events.
 
 mod bandwidth;
 mod events;
 mod wire05;
+mod wire06;
 
 use opentelemetry_proto::tonic::common::v1::AnyValue;
 use xatu_proto::xatu::{DecoratedEvent, decorated_event::Data, event::Name};
@@ -11,7 +12,7 @@ use xatu_proto::xatu::{DecoratedEvent, decorated_event::Data, event::Name};
 use super::{
     Converter,
     decode::{Decoder, Object, quote},
-    record::Record,
+    record::{ERROR_TYPE_ATTRIBUTE, Record, SCHEMA_VERSION_06},
 };
 
 /// Uses explicit publication targets and abandonment cutoffs.
@@ -23,79 +24,66 @@ pub(crate) const SCHEMA_VERSION_05: &str = "eth.telemetry/0.5";
 const OBJECT_PREFIX: &str = "eth.cl.";
 const TRAFFIC_PREFIX: &str = "eth.cl.traffic.";
 const PQ_PREFIX: &str = "pq.";
-const ERROR_TYPE_ATTRIBUTE: &str = "error.type";
 
-macro_rules! converter {
-    ($name:literal, $prefix:expr, $variant:ident, $decode:path) => {
-        Converter {
-            event_name: $name,
-            schema_version: SCHEMA_VERSION_04,
-            convert: |r, e| {
-                convert($name, $prefix, Name::$variant, r, e, |o, r| {
-                    let (data, error_type) = $decode(o, r);
-                    (Data::$variant(data), error_type)
-                })
-            },
-        }
+macro_rules! converters {
+    ($name:literal, $prefix:expr, $variant:ident, $($decode:path => [$($version:ident),+]),+ $(,)?) => {
+        [$(
+            $(Converter {
+                event_name: $name,
+                schema_version: $version,
+                convert: |r, e| convert($name, $prefix, Name::$variant, r, e, |o, r| {
+                        let (data, error_type) = $decode(o, r);
+                        (Data::$variant(data), error_type)
+                    }),
+            },)+
+        )+]
     };
 }
 
-/// The 0.4 and 0.5 event versions.
+/// The supported CL and traffic event and version pairs.
 pub(super) fn converters() -> Vec<Converter> {
-    let wire04 = [
-        converter!("eth.cl.context", OBJECT_PREFIX, OtelClContext, events::context),
-        converter!(
+    let by_event: &[&[Converter]] = &[
+        &converters!(
+            "eth.cl.context",
+            OBJECT_PREFIX, OtelClContext,
+            events::context => [SCHEMA_VERSION_04, SCHEMA_VERSION_05, SCHEMA_VERSION_06],
+        ),
+        &converters!(
             "eth.cl.object_published",
-            OBJECT_PREFIX,
-            OtelClObjectPublished,
-            events::object_published
+            OBJECT_PREFIX, OtelClObjectPublished,
+            events::object_published => [SCHEMA_VERSION_04],
         ),
-        converter!(
+        &converters!(
+            "eth.cl.object_publication",
+            OBJECT_PREFIX, OtelClObjectPublication,
+            wire05::object_publication => [SCHEMA_VERSION_05, SCHEMA_VERSION_06],
+        ),
+        &converters!(
             "eth.cl.object_received",
-            OBJECT_PREFIX,
-            OtelClObjectReceived,
-            events::object_received
+            OBJECT_PREFIX, OtelClObjectReceived,
+            events::object_received => [SCHEMA_VERSION_04, SCHEMA_VERSION_05, SCHEMA_VERSION_06],
         ),
-        converter!(
+        &converters!(
             "eth.cl.object_processed",
-            OBJECT_PREFIX,
-            OtelClObjectProcessed,
-            events::object_processed
+            OBJECT_PREFIX, OtelClObjectProcessed,
+            events::object_processed => [SCHEMA_VERSION_04, SCHEMA_VERSION_05, SCHEMA_VERSION_06],
         ),
-        converter!(
+        &converters!(
             "eth.cl.object_stage",
-            OBJECT_PREFIX,
-            OtelClObjectStage,
-            events::object_stage
+            OBJECT_PREFIX, OtelClObjectStage,
+            events::object_stage => [SCHEMA_VERSION_04, SCHEMA_VERSION_05, SCHEMA_VERSION_06],
         ),
-        converter!(
+        &converters!(
             "eth.cl.traffic_context",
-            TRAFFIC_PREFIX,
-            OtelClTrafficContext,
-            events::traffic_context
+            TRAFFIC_PREFIX, OtelClTrafficContext,
+            events::traffic_context => [SCHEMA_VERSION_04],
+            wire05::traffic_context => [SCHEMA_VERSION_05],
+            wire06::traffic_context => [SCHEMA_VERSION_06],
         ),
     ];
-    let wire05 = wire04
+    by_event
         .iter()
-        .filter(|c| c.event_name != "eth.cl.object_published")
-        .map(|c| Converter {
-            schema_version: SCHEMA_VERSION_05,
-            ..*c
-        });
-    let publication = Converter {
-        schema_version: SCHEMA_VERSION_05,
-        ..converter!(
-            "eth.cl.object_publication",
-            OBJECT_PREFIX,
-            OtelClObjectPublication,
-            wire05::object_publication
-        )
-    };
-    wire04
-        .iter()
-        .copied()
-        .chain(wire05)
-        .chain([publication])
+        .flat_map(|entries| entries.iter().copied())
         .collect()
 }
 
@@ -107,7 +95,7 @@ fn convert(
     e: &mut DecoratedEvent,
     decode: impl FnOnce(&Object<'_>, &Record<'_>) -> (Data, String),
 ) -> Result<(), String> {
-    let d = Decoder::default();
+    let d = Decoder::with_strict_values(r.envelope.schema_version == SCHEMA_VERSION_06);
     let (attrs, error_type) = payload_attributes(&d, r, prefix);
     let payload = d.object("cl".into(), attrs);
     let (data, want_error_type) = decode(&payload, r);

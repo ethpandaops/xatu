@@ -67,6 +67,7 @@ type OtelPqDutyScheduledRow struct {
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	ScheduledPublishDateTime *int64 `ch:"scheduled_publish_date_time" json:"scheduled_publish_date_time"`
 	ScheduledPublishDateTimeUnixNano *int64 `ch:"scheduled_publish_date_time_unix_nano" json:"scheduled_publish_date_time_unix_nano"`
+	RecordDigest string `ch:"record_digest" json:"record_digest"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -157,5 +158,6 @@ func (r *OtelPqDutyScheduledRow) ToProto() *OtelPqDutyScheduled {
 		p.ScheduledPublishDateTime = wrapperspb.Int64(*r.ScheduledPublishDateTime)
 	}
 	if r.ScheduledPublishDateTimeUnixNano != nil { p.ScheduledPublishDateTimeUnixNano = wrapperspb.Int64(*r.ScheduledPublishDateTimeUnixNano) }
+	p.RecordDigest = r.RecordDigest
 	return p
 }

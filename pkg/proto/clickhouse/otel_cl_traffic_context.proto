@@ -133,6 +133,26 @@ message OtelClTrafficContext {
   repeated string rpc_io_rx_status = 71;
   // TX coverage status for each declared Req/Resp method in the same order
   repeated string rpc_io_tx_status = 72;
+  // Waggle aggregate category, NULL when undeclared
+  google.protobuf.StringValue waggle_io_category = 73;
+  // Selected Waggle protocol, NULL when undeclared
+  google.protobuf.StringValue waggle_io_protocol = 74;
+  // Waggle library revision, NULL when undeclared
+  google.protobuf.StringValue waggle_io_network_library_revision = 75;
+  // Waggle RX coverage status, NULL when undeclared
+  google.protobuf.StringValue waggle_io_rx_status = 76;
+  // Waggle RX hook boundary or reason unavailable, NULL when undeclared
+  google.protobuf.StringValue waggle_io_rx_hook = 77;
+  // Waggle RX dispatch or buffering before the hook, NULL when undeclared
+  google.protobuf.StringValue waggle_io_rx_dispatch_before_hook = 78;
+  // Waggle TX coverage status, NULL when undeclared
+  google.protobuf.StringValue waggle_io_tx_status = 79;
+  // Waggle TX hook boundary or reason unavailable, NULL when undeclared
+  google.protobuf.StringValue waggle_io_tx_hook = 80;
+  // Waggle TX dispatch or buffering before the hook, NULL when undeclared
+  google.protobuf.StringValue waggle_io_tx_dispatch_before_hook = 81;
+  // Digest of a wire 0.6 source record, empty for legacy records
+  string record_digest = 82;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; genesis_date_time retains its legacy microsecond units.
@@ -158,6 +178,9 @@ message ListOtelClTrafficContextRequest {
 
   // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
   UInt64Filter event_seq = 6;
+
+  // Filter by record_digest - Digest of a wire 0.6 source record, empty for legacy records (ORDER BY column 7 - optional)
+  StringFilter record_digest = 73;
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 7;
@@ -271,6 +294,24 @@ message ListOtelClTrafficContextRequest {
   ArrayStringFilter rpc_io_rx_status = 61;
   // Filter by rpc_io_tx_status - TX coverage status for each declared Req/Resp method in the same order (optional)
   ArrayStringFilter rpc_io_tx_status = 62;
+  // Filter by waggle_io_category - Waggle aggregate category, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_category = 64;
+  // Filter by waggle_io_protocol - Selected Waggle protocol, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_protocol = 65;
+  // Filter by waggle_io_network_library_revision - Waggle library revision, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_network_library_revision = 66;
+  // Filter by waggle_io_rx_status - Waggle RX coverage status, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_rx_status = 67;
+  // Filter by waggle_io_rx_hook - Waggle RX hook boundary or reason unavailable, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_rx_hook = 68;
+  // Filter by waggle_io_rx_dispatch_before_hook - Waggle RX dispatch or buffering before the hook, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_rx_dispatch_before_hook = 69;
+  // Filter by waggle_io_tx_status - Waggle TX coverage status, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_tx_status = 70;
+  // Filter by waggle_io_tx_hook - Waggle TX hook boundary or reason unavailable, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_tx_hook = 71;
+  // Filter by waggle_io_tx_dispatch_before_hook - Waggle TX dispatch or buffering before the hook, NULL when undeclared (optional)
+  NullableStringFilter waggle_io_tx_dispatch_before_hook = 72;
 
   // The maximum number of otel_cl_traffic_context to return.
   // If unspecified, at most 100 items will be returned.

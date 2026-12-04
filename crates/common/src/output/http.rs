@@ -1,4 +1,11 @@
-use std::{io::Write, sync::Arc, time::Duration};
+use std::{
+    io::Write,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use anyhow::{Result, bail};
 use async_trait::async_trait;
@@ -93,6 +100,7 @@ struct Exporter {
     config: Config,
     url: Option<reqwest::Url>,
     client: reqwest::Client,
+    event_bytes: AtomicUsize,
 }
 
 impl Exporter {
@@ -104,11 +112,14 @@ impl Exporter {
     }
 
     async fn send(&self, items: &[Arc<DecoratedEvent>], propagation: Option<&Context>) -> Result<()> {
-        let mut body = Vec::with_capacity(items.len() * 512);
+        let per_event = self.event_bytes.load(Ordering::Relaxed).max(512);
+        let mut body = Vec::with_capacity(items.len() * (per_event + per_event / 8));
         for e in items {
             serde_json::to_writer(&mut body, &**e)?;
             body.push(b'\n');
         }
+        self.event_bytes
+            .store(body.len().div_ceil(items.len().max(1)), Ordering::Relaxed);
         let body = self.config.compression.compress(body)?;
         let mut req = self.client.post(&self.config.address);
         for (k, v) in &self.config.headers {
@@ -205,6 +216,7 @@ pub fn new(
     let exporter = Exporter {
         client: builder.build()?,
         url: reqwest::Url::parse(&config.address).ok(),
+        event_bytes: AtomicUsize::new(0),
         config,
     };
     BatchSink::new(name, SINK_TYPE, filter, Arc::new(exporter), o)

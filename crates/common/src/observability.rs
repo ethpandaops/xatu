@@ -12,7 +12,7 @@ use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use http_body_util::BodyExt as _;
 use opentelemetry::{
-    Context, InstrumentationScope, KeyValue,
+    Context, KeyValue,
     baggage::{BaggageExt, KeyValueMetadata},
     context::FutureExt,
     propagation::{Extractor, Injector, TextMapCompositePropagator, TextMapPropagator},
@@ -187,9 +187,6 @@ fn format_rate(v: f64) -> String {
 const DEFAULT_EXPORT_TIMEOUT: Duration = Duration::from_secs(10);
 const BATCH_EXPORT_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
-const OTELHTTP_SCOPE: &str = "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp";
-const OTELGRPC_SCOPE: &str = "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc";
-const OTEL_CONTRIB_VERSION: &str = "0.70.0";
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -262,20 +259,13 @@ static PROVIDER: LazyLock<SdkTracerProvider> = LazyLock::new(|| {
         .build()
 });
 
-fn scoped_tracer(name: String, version: Option<&'static str>) -> SdkTracer {
-    let mut scope = InstrumentationScope::builder(name);
-    if let Some(v) = version {
-        scope = scope.with_version(v);
-    }
-    PROVIDER.tracer_with_scope(scope.build())
+fn scoped_tracer(scope: &str) -> SdkTracer {
+    PROVIDER.tracer(format!("{}/{scope}", crate::version::full()))
 }
 
-static TRACER: LazyLock<SdkTracer> =
-    LazyLock::new(|| scoped_tracer(format!("{}/observability", crate::version::full()), None));
-static HTTP_TRACER: LazyLock<SdkTracer> =
-    LazyLock::new(|| scoped_tracer(OTELHTTP_SCOPE.into(), Some(OTEL_CONTRIB_VERSION)));
-static GRPC_TRACER: LazyLock<SdkTracer> =
-    LazyLock::new(|| scoped_tracer(OTELGRPC_SCOPE.into(), Some(OTEL_CONTRIB_VERSION)));
+static TRACER: LazyLock<SdkTracer> = LazyLock::new(|| scoped_tracer("observability"));
+static HTTP_TRACER: LazyLock<SdkTracer> = LazyLock::new(|| scoped_tracer("http"));
+static GRPC_TRACER: LazyLock<SdkTracer> = LazyLock::new(|| scoped_tracer("grpc"));
 
 fn propagator() -> TextMapCompositePropagator {
     TextMapCompositePropagator::new(vec![
@@ -683,7 +673,7 @@ impl Extractor for MetadataExtractor<'_> {
     }
 }
 
-/// The remote parent carried in incoming gRPC metadata (what otelgrpc's server handler extracts).
+/// The remote parent carried in incoming gRPC metadata.
 pub fn extract_grpc(metadata: &tonic::metadata::MetadataMap) -> Context {
     extract(&MetadataExtractor(metadata))
 }
@@ -706,14 +696,14 @@ pub fn extract_http(headers: &axum::http::HeaderMap) -> Context {
 }
 
 /// Makes `parent` (from `extract_grpc` or `extract_http`) the parent of a `tracing`
-/// span, as otelgrpc's server handler parents its span on the caller's.
+/// span.
 pub fn set_parent(span: &tracing::Span, parent: Context) {
     if enabled() {
         let _ = tracing_opentelemetry::OpenTelemetrySpanExt::set_parent(span, parent);
     }
 }
 
-/// otelgrpc's server stats handler as axum middleware for a tonic router
+/// Tracing middleware for a tonic router
 /// (`.layer(axum::middleware::from_fn(observability::grpc_server))`): a server span
 /// named after the full method, parented on the caller's trace context from the
 /// request metadata and current while the handler runs, so events written from it
@@ -794,7 +784,7 @@ fn end_grpc_server_span(cx: &Context, status: Option<&tonic::Status>) {
     span.end();
 }
 
-/// otelhttp's server handler as axum middleware (`Router::layer(axum::middleware::from_fn(..))`):
+/// Tracing middleware for an axum router (`Router::layer(axum::middleware::from_fn(..))`):
 /// a server span named `METHOD /route` (or `METHOD` for an unmatched path), parented on
 /// the caller's trace context from the request headers and current while the handler runs.
 pub async fn http_server(
@@ -1053,7 +1043,13 @@ pub(crate) fn http_client_response(
             }
         }
         Err(e) => {
-            let error_type = if e.is_connect() { "*net.OpError" } else { "_OTHER" };
+            let error_type = if e.is_timeout() {
+                "timeout"
+            } else if e.is_connect() {
+                "connect"
+            } else {
+                "_OTHER"
+            };
             span.set_attribute(KeyValue::new("error.type", error_type));
             span.set_status(Status::error(e.to_string()));
         }

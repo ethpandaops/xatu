@@ -53,7 +53,7 @@ pub(crate) struct Metadata {
     pub(crate) spec: Arc<ChainSpec>,
     pub(crate) raw: HashMap<String, Value>,
     pub(crate) genesis_time: u64,
-    pub(crate) seconds_per_slot: u64,
+    pub(crate) slot_duration: Duration,
     pub(crate) slots_per_epoch: u64,
     pub(crate) epochs_per_sync_committee_period: u64,
     pub(crate) sync_committee_size: u64,
@@ -79,6 +79,18 @@ fn spec_u64(raw: &HashMap<String, Value>, key: &str) -> Option<u64> {
         Value::Number(n) => n.as_u64(),
         _ => None,
     }
+}
+
+fn set_fork_epochs(spec: &mut ChainSpec, raw: &HashMap<String, Value>) {
+    let fork = |name: &str| spec_u64(raw, &format!("{name}_FORK_EPOCH")).map(Epoch::new);
+    spec.altair_fork_epoch = fork("ALTAIR");
+    spec.bellatrix_fork_epoch = fork("BELLATRIX");
+    spec.capella_fork_epoch = fork("CAPELLA");
+    spec.deneb_fork_epoch = fork("DENEB");
+    spec.electra_fork_epoch = fork("ELECTRA");
+    spec.fulu_fork_epoch = fork("FULU");
+    spec.gloas_fork_epoch = fork("GLOAS");
+    spec.heze_fork_epoch = fork("HEZE");
 }
 
 const BEACON_MODULE: &str = "cannon/ethereum/beacon";
@@ -305,9 +317,11 @@ impl BeaconNode {
 
     pub(crate) fn slot_start(&self, slot: u64) -> Duration {
         self.meta().map_or(Duration::ZERO, |m| {
-            Duration::from_secs(
+            let slot_ms = u64::try_from(m.slot_duration.as_millis()).unwrap_or(u64::MAX);
+            Duration::from_millis(
                 m.genesis_time
-                    .saturating_add(slot.saturating_mul(m.seconds_per_slot)),
+                    .saturating_mul(1000)
+                    .saturating_add(slot.saturating_mul(slot_ms)),
             )
         })
     }
@@ -337,28 +351,24 @@ impl BeaconNode {
         let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(err)?.data;
         let genesis: GenesisData = self.client.get_beacon_genesis().await.map_err(err)?.data;
         let version = self.client.get_node_version().await.map_err(err)?.data.version;
-        let seconds_per_slot = spec_u64(&raw, "SECONDS_PER_SLOT").context("spec has no SECONDS_PER_SLOT")?;
+        let slot_duration = spec_u64(&raw, "SECONDS_PER_SLOT")
+            .map(Duration::from_secs)
+            .or_else(|| spec_u64(&raw, "SLOT_DURATION_MS").map(Duration::from_millis))
+            .context("spec has no SECONDS_PER_SLOT")?;
         let slots_per_epoch = spec_u64(&raw, "SLOTS_PER_EPOCH").context("spec has no SLOTS_PER_EPOCH")?;
         if slots_per_epoch != 32 {
             bail!("only mainnet-preset networks (SLOTS_PER_EPOCH=32) are supported, got {slots_per_epoch}");
         }
-        let mut spec = ChainSpec::mainnet().set_slot_duration_ms::<E>(seconds_per_slot * 1000);
-        let fork = |name: &str| spec_u64(&raw, &format!("{name}_FORK_EPOCH")).map(Epoch::new);
-        spec.altair_fork_epoch = fork("ALTAIR");
-        spec.bellatrix_fork_epoch = fork("BELLATRIX");
-        spec.capella_fork_epoch = fork("CAPELLA");
-        spec.deneb_fork_epoch = fork("DENEB");
-        spec.electra_fork_epoch = fork("ELECTRA");
-        spec.fulu_fork_epoch = fork("FULU");
-        spec.gloas_fork_epoch = fork("GLOAS");
-        spec.heze_fork_epoch = fork("HEZE");
+        let slot_ms = u64::try_from(slot_duration.as_millis()).unwrap_or(u64::MAX);
+        let mut spec = ChainSpec::mainnet().set_slot_duration_ms::<E>(slot_ms);
+        set_fork_epochs(&mut spec, &raw);
         if let Some(id) = spec_u64(&raw, "DEPOSIT_CHAIN_ID") {
             spec.deposit_chain_id = id;
         }
         let meta = Metadata {
             spec: Arc::new(spec),
             genesis_time: genesis.genesis_time,
-            seconds_per_slot,
+            slot_duration,
             slots_per_epoch,
             epochs_per_sync_committee_period: spec_u64(&raw, "EPOCHS_PER_SYNC_COMMITTEE_PERIOD")
                 .unwrap_or(256),
@@ -374,7 +384,7 @@ impl BeaconNode {
             let _ = self.clock.set(SystemTimeSlotClock::new(
                 Slot::new(0),
                 Duration::from_secs(genesis.genesis_time),
-                Duration::from_secs(seconds_per_slot),
+                slot_duration,
             ));
         }
         if self.network.get().is_none() {
@@ -413,7 +423,7 @@ impl BeaconNode {
             spec: Arc::new(spec),
             raw,
             genesis_time: current.genesis_time,
-            seconds_per_slot: current.seconds_per_slot,
+            slot_duration: current.slot_duration,
             slots_per_epoch: current.slots_per_epoch,
             epochs_per_sync_committee_period: current.epochs_per_sync_committee_period,
             sync_committee_size: current.sync_committee_size,
@@ -1268,6 +1278,65 @@ mod tests {
         );
         let blobs = fetch_blobs(&client, "11718177").await.unwrap();
         assert_eq!(blobs, vec![vec![1; size], vec![2; size]]);
+    }
+
+    async fn mock_node(spec: Value) -> String {
+        use axum::{Json, Router, routing::get};
+        use serde_json::json;
+        let app = Router::new()
+            .route(
+                "/eth/v1/config/spec",
+                get(move || async move { Json(json!({ "data": spec })) }),
+            )
+            .route(
+                "/eth/v1/beacon/genesis",
+                get(|| async {
+                    Json(json!({"data": {
+                        "genesis_time": "1000",
+                        "genesis_validators_root": format!("0x{}", "11".repeat(32)),
+                        "genesis_fork_version": "0x00000000"
+                    }}))
+                }),
+            )
+            .route(
+                "/eth/v1/node/version",
+                get(|| async { Json(json!({"data": {"version": "Lighthouse/v8.3.3"}})) }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    #[tokio::test]
+    async fn slot_times_follow_slot_duration_ms_when_seconds_per_slot_is_absent() {
+        let address = mock_node(serde_json::json!({
+            "SLOT_DURATION_MS": "6000",
+            "SLOTS_PER_EPOCH": "32",
+            "DEPOSIT_CHAIN_ID": "7",
+        }))
+        .await;
+        let beacon = BeaconNode::new(
+            "test",
+            &BeaconConfig {
+                address,
+                ..Default::default()
+            },
+            &BlockArchiveConfig::default(),
+            "devnet",
+        )
+        .unwrap();
+
+        tokio::time::timeout(Duration::from_secs(5), beacon.start())
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(beacon.slot_start(3), Duration::from_secs(1018));
+        assert_eq!(
+            beacon.meta().unwrap().spec.get_slot_duration(),
+            Duration::from_secs(6)
+        );
     }
 
     #[test]

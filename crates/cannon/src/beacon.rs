@@ -1053,10 +1053,13 @@ impl BeaconNode {
 }
 
 pub(crate) fn gloas_bid(block: &SignedBeaconBlock<E>) -> Result<&types::ExecutionPayloadBidGloas<E>> {
-    if !block.fork_name_unchecked().gloas_enabled() {
-        bail!("block version {} predates gloas", block.fork_name_unchecked());
+    match block {
+        SignedBeaconBlock::Gloas(b) => Ok(&b.message.body.signed_execution_payload_bid.message),
+        b if !b.fork_name_unchecked().gloas_enabled() => {
+            bail!("block version {} predates gloas", b.fork_name_unchecked())
+        }
+        _ => bail!("gloas block is missing its execution payload bid"),
     }
-    crate::gloas::bid(block).ok_or_else(|| anyhow!("gloas block is missing its execution payload bid"))
 }
 
 fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::CanonicalBlock {

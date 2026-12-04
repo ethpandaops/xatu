@@ -6,9 +6,7 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::types::BlockId;
 use prometheus::GaugeVec;
-use types::{
-    ExecPayload, ExecutionBlockHash, Hash256, SignedBeaconBlock, SignedExecutionPayloadBidRef, Slot,
-};
+use types::{ExecPayload, Hash256, SignedBeaconBlock, Slot};
 use xatu_common::metrics;
 use xatu_proto::xatu::{
     self as x, BackfillingBlockMarker, CannonLocation, CannonType, cannon_location::Data,
@@ -18,6 +16,7 @@ use crate::{
     beacon::{BeaconNode, E, err},
     config::BlockIteratorConfig,
     coordinator::Coordinator,
+    gloas,
 };
 use xatu_common::duration;
 
@@ -144,8 +143,9 @@ impl Ceiling {
     // A Gloas block's own payload is not final until a finalized descendant builds on it, and the bid names
     // the payload it builds on only by hash, so the number comes from the ancestor that revealed it.
     async fn payload_parent_number(&self, block: &SignedBeaconBlock<E>) -> Result<u64> {
-        let (target, _) =
-            bid_hashes(block).context("failed to read execution payload bid from finalized beacon block")?;
+        let (target, _) = gloas::bid_hashes(block)
+            .map_err(|e| anyhow!("{e:?}"))
+            .context("failed to read execution payload bid from finalized beacon block")?;
         let mut parent_root = block.parent_root();
         for _ in 0..MAX_PAYLOAD_PARENT_HOPS {
             let identifier = format!("{parent_root:?}");
@@ -156,7 +156,9 @@ impl Ceiling {
                 .ok_or_else(|| anyhow!("beacon block {identifier} is nil"))?;
             let gloas = ancestor.fork_name_unchecked().gloas_enabled();
             let hash = if gloas {
-                bid_hashes(&ancestor).map(|(_, hash)| hash)
+                gloas::bid_hashes(&ancestor)
+                    .map(|(_, hash)| hash)
+                    .map_err(|e| anyhow!("{e:?}"))
             } else {
                 ancestor
                     .message()
@@ -206,18 +208,6 @@ impl Ceiling {
             .map(|e| e.message.payload.block_number)
             .ok_or_else(|| anyhow!("beacon block {identifier} has no execution payload envelope"))
     }
-}
-
-fn bid_hashes(block: &SignedBeaconBlock<E>) -> Result<(ExecutionBlockHash, ExecutionBlockHash)> {
-    let message = block.message();
-    let body = message.body();
-    let bid = body
-        .signed_execution_payload_bid()
-        .map_err(|e| anyhow!("{e:?}"))?;
-    Ok(match bid {
-        SignedExecutionPayloadBidRef::Gloas(b) => (b.message.parent_block_hash, b.message.block_hash),
-        SignedExecutionPayloadBidRef::Heze(b) => (b.message.parent_block_hash, b.message.block_hash),
-    })
 }
 
 pub(crate) struct BackfillingBlock {

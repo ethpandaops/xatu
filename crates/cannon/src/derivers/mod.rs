@@ -24,7 +24,7 @@ use anyhow::{Context, Result, anyhow};
 use eth2::types::SyncCommitteeByValidatorIndices;
 use futures::{StreamExt, TryStreamExt};
 use tokio::sync::Mutex;
-use types::SignedBeaconBlock;
+use types::{ListRef, SignedBeaconBlock};
 use xatu_proto::xatu::{CannonType, DecoratedEvent};
 
 use crate::{
@@ -653,22 +653,15 @@ struct PayloadParts<'a> {
 }
 
 fn payload_parts(b: &SignedBeaconBlock<E>) -> Option<PayloadParts<'_>> {
-    macro_rules! parts {
-        ($b:expr, $p:ident => $w:expr) => {{
-            let $p = &$b.message.body.execution_payload.execution_payload;
-            PayloadParts {
-                transactions: &$p.transactions[..],
-                base_fee: $p.base_fee_per_gas,
-                withdrawals: $w,
-            }
-        }};
-    }
-    Some(match b {
-        SignedBeaconBlock::Bellatrix(b) => parts!(b, p => None),
-        SignedBeaconBlock::Capella(b) => parts!(b, p => Some(&p.withdrawals[..])),
-        SignedBeaconBlock::Deneb(b) => parts!(b, p => Some(&p.withdrawals[..])),
-        SignedBeaconBlock::Electra(b) => parts!(b, p => Some(&p.withdrawals[..])),
-        SignedBeaconBlock::Fulu(b) => parts!(b, p => Some(&p.withdrawals[..])),
-        _ => return None,
+    let payload = b
+        .message()
+        .body()
+        .execution_payload()
+        .ok()?
+        .execution_payload_ref();
+    Some(PayloadParts {
+        transactions: payload.transactions_bounded().ok()?,
+        base_fee: payload.base_fee_per_gas(),
+        withdrawals: payload.withdrawals().ok().map(ListRef::as_slice),
     })
 }

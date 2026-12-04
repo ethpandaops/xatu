@@ -80,18 +80,12 @@ pub(super) fn has_envelopes(block: &SignedBeaconBlock<E>) -> bool {
 }
 
 fn bid_hashes(block: &SignedBeaconBlock<E>) -> Result<(ExecutionBlockHash, ExecutionBlockHash)> {
-    let bid = block
-        .message()
-        .body()
-        .signed_execution_payload_bid()
-        .map_err(|_| {
-            anyhow!(
-                "{} block has no execution payload bid",
-                block.fork_name_unchecked()
-            )
-        })?
-        .message();
-    Ok((bid.parent_block_hash(), bid.block_hash()))
+    crate::gloas::bid_hashes(block).map_err(|_| {
+        anyhow!(
+            "{} block has no execution payload bid",
+            block.fork_name_unchecked()
+        )
+    })
 }
 
 type Envelope = Option<Arc<SignedExecutionPayloadEnvelope<E>>>;

@@ -6,8 +6,8 @@ use alloy_rlp::Decodable;
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::{
-    BeaconState, Builder, BuilderDepositRequest, BuilderExitRequest, BuilderPendingPayment,
-    BuilderPendingWithdrawal, ExecutionPayloadBidGloas, PayloadAttestation, SignedBeaconBlock,
+    BeaconState, BeaconStateError, Builder, BuilderDepositRequest, BuilderExitRequest, BuilderPendingPayment,
+    BuilderPendingWithdrawal, ExecutionBlockHash, PayloadAttestation, SignedBeaconBlock,
     SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelope,
 };
 use xatu_proto::xatu::{
@@ -338,11 +338,11 @@ pub(crate) fn payload_attestations(ctx: &Ctx, block: &Block) -> Vec<DecoratedEve
         .collect()
 }
 
-pub(crate) fn bid(block: &SignedBeaconBlock<E>) -> Option<&ExecutionPayloadBidGloas<E>> {
-    match block {
-        SignedBeaconBlock::Gloas(b) => Some(&b.message.body.signed_execution_payload_bid.message),
-        _ => None,
-    }
+pub(crate) fn bid_hashes(
+    block: &SignedBeaconBlock<E>,
+) -> Result<(ExecutionBlockHash, ExecutionBlockHash), BeaconStateError> {
+    let bid = block.message().body().signed_execution_payload_bid()?.message();
+    Ok((bid.parent_block_hash(), bid.block_hash()))
 }
 
 pub(crate) fn signed_bid(signed: &SignedExecutionPayloadBidGloas<E>) -> v1::SignedExecutionPayloadBid {

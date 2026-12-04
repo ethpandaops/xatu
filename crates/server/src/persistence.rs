@@ -4,6 +4,7 @@ use anyhow::{Result, anyhow, bail};
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 use serde::{Deserialize, Serialize};
 use tokio_postgres::{NoTls, types::ToSql};
+use xatu_proto::xatu::ConsensusNodeStatus;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -106,22 +107,6 @@ pub struct ExecutionStatus {
     pub genesis: Vec<u8>,
     pub fork_id_hash: Vec<u8>,
     pub fork_id_next: String,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct ConsensusStatus {
-    pub enr: String,
-    pub node_id: String,
-    pub peer_id: String,
-    pub name: String,
-    pub fork_digest: Vec<u8>,
-    pub next_fork_digest: Vec<u8>,
-    pub finalized_root: Vec<u8>,
-    pub finalized_epoch: Vec<u8>,
-    pub head_root: Vec<u8>,
-    pub head_slot: Vec<u8>,
-    pub cgc: Vec<u8>,
-    pub network_id: String,
 }
 
 #[derive(Debug, Clone)]
@@ -376,14 +361,14 @@ impl Client {
         .await
     }
 
-    pub async fn insert_node_record_consensus(&self, records: &[ConsensusStatus]) -> Result<()> {
+    pub async fn insert_node_record_consensus(&self, records: &[ConsensusNodeStatus]) -> Result<()> {
         let now = SystemTime::now();
         for (i, batch) in records.chunks(500).enumerate() {
             let mut params: Vec<Param> = Vec::with_capacity(batch.len() * 13);
             let mut rows = Vec::with_capacity(batch.len());
             for r in batch {
                 let start = params.len() + 1;
-                params.push(Box::new(r.enr.clone()));
+                params.push(Box::new(r.node_record.clone()));
                 params.push(Box::new(r.node_id.clone()));
                 params.push(Box::new(r.peer_id.clone()));
                 params.push(Box::new(now));
@@ -395,7 +380,7 @@ impl Client {
                 params.push(Box::new(bytes(&r.head_root)));
                 params.push(Box::new(bytes(&r.head_slot)));
                 params.push(Box::new(bytes(&r.cgc)));
-                params.push(Box::new(r.network_id.clone()));
+                params.push(Box::new(r.network_id.to_string()));
                 rows.push(format!("(DEFAULT, {})", placeholders(start, 13)));
             }
             let sql = format!(

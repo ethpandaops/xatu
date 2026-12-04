@@ -34,7 +34,7 @@ use xatu_proto::xatu::{
 use crate::{
     geoip::{Precision, Provider},
     grpc::observe,
-    persistence::{Activity, Client, ConsensusStatus, ExecutionStatus, NodeRecord},
+    persistence::{Activity, Client, ExecutionStatus, NodeRecord},
 };
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
@@ -236,23 +236,6 @@ fn internal(context: &str, e: impl std::fmt::Display) -> Status {
     Status::internal(format!("{context}: {e}"))
 }
 
-fn consensus_status(st: &ConsensusNodeStatus) -> ConsensusStatus {
-    ConsensusStatus {
-        enr: st.node_record.clone(),
-        node_id: st.node_id.clone(),
-        peer_id: st.peer_id.clone(),
-        name: st.name.clone(),
-        fork_digest: st.fork_digest.clone(),
-        next_fork_digest: st.next_fork_digest.clone(),
-        finalized_root: st.finalized_root.clone(),
-        finalized_epoch: st.finalized_epoch.clone(),
-        head_root: st.head_root.clone(),
-        head_slot: st.head_slot.clone(),
-        cgc: st.cgc.clone(),
-        network_id: st.network_id.to_string(),
-    }
-}
-
 fn clamp_limit(limit: u32, targeted: usize) -> u32 {
     let limit = match limit {
         0 => 100,
@@ -366,6 +349,49 @@ impl CoordinatorService {
         Ok(records[idx].clone())
     }
 
+    async fn rpc<Req, Res>(
+        &self,
+        method: &str,
+        request: Request<Req>,
+        handle: impl AsyncFnOnce(Req) -> Result<Res, Status>,
+    ) -> Result<Response<Res>, Status> {
+        observe(SERVICE, method, async {
+            self.check_auth(&request)?;
+            handle(request.into_inner()).await.map(Response::new)
+        })
+        .await
+    }
+
+    async fn stalled(&self, consensus: bool, page_size: i32, context: &str) -> Result<Vec<String>, Status> {
+        let size = match page_size {
+            0 => 100,
+            s => s.min(1000),
+        };
+        self.client
+            .checkout_stalled_node_records(consensus, i64::from(size))
+            .await
+            .map_err(|e| internal(context, e))
+    }
+
+    async fn discovery_execution(
+        &self,
+        network_ids: &[u64],
+        fork_id_hashes: &[Vec<u8>],
+    ) -> Result<String, Status> {
+        let records = self
+            .client
+            .list_node_record_executions(network_ids, fork_id_hashes)
+            .await;
+        Self::random_record(records, "failed to get discovery node records from db")
+    }
+
+    async fn connected(&self, s: &ConsensusNodeStatus) -> Result<(), Status> {
+        self.client
+            .update_node_record_connected(&s.node_record, Some((!s.cgc.is_empty()).then(|| s.cgc.clone())))
+            .await
+            .map_err(|e| internal("failed to update node record", e))
+    }
+
     async fn coordinate(
         &self,
         client_id: &str,
@@ -423,9 +449,8 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<CreateNodeRecordsRequest>,
     ) -> Result<Response<CreateNodeRecordsResponse>, Status> {
-        observe(SERVICE, "CreateNodeRecords", async {
-            self.check_auth(&request)?;
-            for record in &request.get_ref().node_records {
+        self.rpc("CreateNodeRecords", request, async |req| {
+            for record in &req.node_records {
                 METRICS.node_records.with_label_values(&["unknown"]).inc();
                 let parsed = match crate::enr::parse(record) {
                     Ok(parsed) => parsed,
@@ -441,7 +466,7 @@ impl Coordinator for CoordinatorService {
                     tracing::error!(component = "node_record", error = %e, "failed to write record");
                 }
             }
-            Ok(Response::new(CreateNodeRecordsResponse {}))
+            Ok(CreateNodeRecordsResponse {})
         })
         .await
     }
@@ -450,20 +475,15 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<ListStalledExecutionNodeRecordsRequest>,
     ) -> Result<Response<ListStalledExecutionNodeRecordsResponse>, Status> {
-        observe(SERVICE, "ListStalledExecutionNodeRecords", async {
-            self.check_auth(&request)?;
-            let size = match request.get_ref().page_size {
-                0 => 100,
-                s => s.min(1000),
-            };
+        self.rpc("ListStalledExecutionNodeRecords", request, async |req| {
             let node_records = self
-                .client
-                .checkout_stalled_node_records(false, i64::from(size))
-                .await
-                .map_err(|e| internal("failed to get stalled execution node records from db", e))?;
-            Ok(Response::new(ListStalledExecutionNodeRecordsResponse {
-                node_records,
-            }))
+                .stalled(
+                    false,
+                    req.page_size,
+                    "failed to get stalled execution node records from db",
+                )
+                .await?;
+            Ok(ListStalledExecutionNodeRecordsResponse { node_records })
         })
         .await
     }
@@ -473,9 +493,8 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<CreateExecutionNodeRecordStatusRequest>,
     ) -> Result<Response<CreateExecutionNodeRecordStatusResponse>, Status> {
-        observe(SERVICE, "CreateExecutionNodeRecordStatus", async {
-            self.check_auth(&request)?;
-            let Some(s) = request.get_ref().status.as_ref() else {
+        self.rpc("CreateExecutionNodeRecordStatus", request, async |req| {
+            let Some(s) = req.status.as_ref() else {
                 return Err(Status::invalid_argument("status is required"));
             };
             let mut st = ExecutionStatus {
@@ -511,7 +530,7 @@ impl Coordinator for CoordinatorService {
                 .update_node_record_connected(&st.enr, None)
                 .await
                 .map_err(|e| internal("failed to update node record", e))?;
-            Ok(Response::new(CreateExecutionNodeRecordStatusResponse {}))
+            Ok(CreateExecutionNodeRecordStatusResponse {})
         })
         .await
     }
@@ -520,9 +539,7 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<CoordinateExecutionNodeRecordsRequest>,
     ) -> Result<Response<CoordinateExecutionNodeRecordsResponse>, Status> {
-        observe(SERVICE, "CoordinateExecutionNodeRecords", async {
-            self.check_auth(&request)?;
-            let req = request.get_ref();
+        self.rpc("CoordinateExecutionNodeRecords", request, async |req| {
             let node_records = self
                 .coordinate(
                     &req.client_id,
@@ -543,10 +560,10 @@ impl Coordinator for CoordinatorService {
                     "failed to get available execution node records from db",
                 )
                 .await?;
-            Ok(Response::new(CoordinateExecutionNodeRecordsResponse {
+            Ok(CoordinateExecutionNodeRecordsResponse {
                 node_records,
                 retry_delay: 5,
-            }))
+            })
         })
         .await
     }
@@ -555,20 +572,15 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<ListStalledConsensusNodeRecordsRequest>,
     ) -> Result<Response<ListStalledConsensusNodeRecordsResponse>, Status> {
-        observe(SERVICE, "ListStalledConsensusNodeRecords", async {
-            self.check_auth(&request)?;
-            let size = match request.get_ref().page_size {
-                0 => 100,
-                s => s.min(1000),
-            };
+        self.rpc("ListStalledConsensusNodeRecords", request, async |req| {
             let node_records = self
-                .client
-                .checkout_stalled_node_records(true, i64::from(size))
-                .await
-                .map_err(|e| internal("failed to get stalled consensus node records from db", e))?;
-            Ok(Response::new(ListStalledConsensusNodeRecordsResponse {
-                node_records,
-            }))
+                .stalled(
+                    true,
+                    req.page_size,
+                    "failed to get stalled consensus node records from db",
+                )
+                .await?;
+            Ok(ListStalledConsensusNodeRecordsResponse { node_records })
         })
         .await
     }
@@ -577,27 +589,27 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<CreateConsensusNodeRecordStatusRequest>,
     ) -> Result<Response<CreateConsensusNodeRecordStatusResponse>, Status> {
-        observe(SERVICE, "CreateConsensusNodeRecordStatus", async {
-            self.check_auth(&request)?;
-            let Some(s) = request.get_ref().status.as_ref() else {
+        self.rpc("CreateConsensusNodeRecordStatus", request, async |req| {
+            let Some(s) = req.status.as_ref() else {
                 return Err(Status::invalid_argument("status is required"));
             };
-            let st = consensus_status(s);
             let res = self
                 .client
-                .insert_node_record_consensus(std::slice::from_ref(&st))
+                .insert_node_record_consensus(std::slice::from_ref(s))
                 .await;
             let result = if res.is_ok() { "success" } else { "error" };
             METRICS
                 .consensus_statuses
-                .with_label_values(&["unknown", result, &st.network_id, &hex0x(&st.fork_digest)])
+                .with_label_values(&[
+                    "unknown",
+                    result,
+                    &s.network_id.to_string(),
+                    &hex0x(&s.fork_digest),
+                ])
                 .inc();
             res.map_err(|e| internal("failed to insert node record consensus", e))?;
-            self.client
-                .update_node_record_connected(&st.enr, Some((!s.cgc.is_empty()).then(|| s.cgc.clone())))
-                .await
-                .map_err(|e| internal("failed to update node record", e))?;
-            Ok(Response::new(CreateConsensusNodeRecordStatusResponse {}))
+            self.connected(s).await?;
+            Ok(CreateConsensusNodeRecordStatusResponse {})
         })
         .await
     }
@@ -606,32 +618,29 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<CreateConsensusNodeRecordStatusesRequest>,
     ) -> Result<Response<CreateConsensusNodeRecordStatusesResponse>, Status> {
-        observe(SERVICE, "CreateConsensusNodeRecordStatuses", async {
-            self.check_auth(&request)?;
-            let statuses = &request.get_ref().statuses;
-            let records: Vec<ConsensusStatus> = statuses.iter().map(consensus_status).collect();
-            if !records.is_empty() {
+        self.rpc("CreateConsensusNodeRecordStatuses", request, async |req| {
+            let statuses = &req.statuses;
+            if !statuses.is_empty() {
                 self.client
-                    .insert_node_record_consensus(&records)
+                    .insert_node_record_consensus(statuses)
                     .await
                     .map_err(|e| internal("failed to bulk insert node record consensus", e))?;
-                for r in &records {
+                for s in statuses {
                     METRICS
                         .consensus_statuses
-                        .with_label_values(&["unknown", "success", &r.network_id, &hex0x(&r.fork_digest)])
+                        .with_label_values(&[
+                            "unknown",
+                            "success",
+                            &s.network_id.to_string(),
+                            &hex0x(&s.fork_digest),
+                        ])
                         .inc();
                 }
                 for s in statuses {
-                    self.client
-                        .update_node_record_connected(
-                            &s.node_record,
-                            Some((!s.cgc.is_empty()).then(|| s.cgc.clone())),
-                        )
-                        .await
-                        .map_err(|e| internal("failed to update node record", e))?;
+                    self.connected(s).await?;
                 }
             }
-            Ok(Response::new(CreateConsensusNodeRecordStatusesResponse {}))
+            Ok(CreateConsensusNodeRecordStatusesResponse {})
         })
         .await
     }
@@ -640,9 +649,7 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<CoordinateConsensusNodeRecordsRequest>,
     ) -> Result<Response<CoordinateConsensusNodeRecordsResponse>, Status> {
-        observe(SERVICE, "CoordinateConsensusNodeRecords", async {
-            self.check_auth(&request)?;
-            let req = request.get_ref();
+        self.rpc("CoordinateConsensusNodeRecords", request, async |req| {
             let node_records = self
                 .coordinate(
                     &req.client_id,
@@ -656,10 +663,10 @@ impl Coordinator for CoordinatorService {
                     "failed to get available consensus node records from db",
                 )
                 .await?;
-            Ok(Response::new(CoordinateConsensusNodeRecordsResponse {
+            Ok(CoordinateConsensusNodeRecordsResponse {
                 node_records,
                 retry_delay: 5,
-            }))
+            })
         })
         .await
     }
@@ -668,15 +675,11 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<GetDiscoveryNodeRecordRequest>,
     ) -> Result<Response<GetDiscoveryNodeRecordResponse>, Status> {
-        observe(SERVICE, "GetDiscoveryNodeRecord", async {
-            self.check_auth(&request)?;
-            let req = request.get_ref();
-            let records = self
-                .client
-                .list_node_record_executions(&req.network_ids, &req.fork_id_hashes)
-                .await;
-            let node_record = Self::random_record(records, "failed to get discovery node records from db")?;
-            Ok(Response::new(GetDiscoveryNodeRecordResponse { node_record }))
+        self.rpc("GetDiscoveryNodeRecord", request, async |req| {
+            let node_record = self
+                .discovery_execution(&req.network_ids, &req.fork_id_hashes)
+                .await?;
+            Ok(GetDiscoveryNodeRecordResponse { node_record })
         })
         .await
     }
@@ -685,17 +688,11 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<GetDiscoveryExecutionNodeRecordRequest>,
     ) -> Result<Response<GetDiscoveryExecutionNodeRecordResponse>, Status> {
-        observe(SERVICE, "GetDiscoveryExecutionNodeRecord", async {
-            self.check_auth(&request)?;
-            let req = request.get_ref();
-            let records = self
-                .client
-                .list_node_record_executions(&req.network_ids, &req.fork_id_hashes)
-                .await;
-            let node_record = Self::random_record(records, "failed to get discovery node records from db")?;
-            Ok(Response::new(GetDiscoveryExecutionNodeRecordResponse {
-                node_record,
-            }))
+        self.rpc("GetDiscoveryExecutionNodeRecord", request, async |req| {
+            let node_record = self
+                .discovery_execution(&req.network_ids, &req.fork_id_hashes)
+                .await?;
+            Ok(GetDiscoveryExecutionNodeRecordResponse { node_record })
         })
         .await
     }
@@ -704,17 +701,13 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<GetDiscoveryConsensusNodeRecordRequest>,
     ) -> Result<Response<GetDiscoveryConsensusNodeRecordResponse>, Status> {
-        observe(SERVICE, "GetDiscoveryConsensusNodeRecord", async {
-            self.check_auth(&request)?;
-            let req = request.get_ref();
+        self.rpc("GetDiscoveryConsensusNodeRecord", request, async |req| {
             let records = self
                 .client
                 .list_node_record_consensus(&req.network_ids, &req.fork_digests)
                 .await;
             let node_record = Self::random_record(records, "failed to list node record consensus from db")?;
-            Ok(Response::new(GetDiscoveryConsensusNodeRecordResponse {
-                node_record,
-            }))
+            Ok(GetDiscoveryConsensusNodeRecordResponse { node_record })
         })
         .await
     }
@@ -723,9 +716,7 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<GetCannonLocationRequest>,
     ) -> Result<Response<GetCannonLocationResponse>, Status> {
-        observe(SERVICE, "GetCannonLocation", async {
-            self.check_auth(&request)?;
-            let req = request.get_ref();
+        self.rpc("GetCannonLocation", request, async |req| {
             let typ = enum_name(
                 CannonType::try_from(req.r#type).ok().map(|t| t.as_str_name()),
                 req.r#type,
@@ -735,14 +726,11 @@ impl Coordinator for CoordinatorService {
                 .get_cannon_location(&req.network_id, &typ)
                 .await
                 .map_err(|e| internal("failed to get cannon location from db", e))?;
-            let Some(value) = value else {
-                return Ok(Response::new(GetCannonLocationResponse { location: None }));
-            };
-            let location = unmarshal_cannon(&req.network_id, &typ, &value)
+            let location = value
+                .map(|value| unmarshal_cannon(&req.network_id, &typ, &value))
+                .transpose()
                 .map_err(|e| internal("failed to unmarshal cannon location", e))?;
-            Ok(Response::new(GetCannonLocationResponse {
-                location: Some(location),
-            }))
+            Ok(GetCannonLocationResponse { location })
         })
         .await
     }
@@ -751,16 +739,15 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<UpsertCannonLocationRequest>,
     ) -> Result<Response<UpsertCannonLocationResponse>, Status> {
-        observe(SERVICE, "UpsertCannonLocation", async {
-            self.check_auth(&request)?;
-            let loc = request.get_ref().location.clone().unwrap_or_default();
+        self.rpc("UpsertCannonLocation", request, async |req| {
+            let loc = req.location.unwrap_or_default();
             let (typ, value) = marshal_cannon(&loc)
                 .map_err(|e| Status::invalid_argument(format!("failed to marshal cannon location: {e}")))?;
             self.client
                 .upsert_cannon_location(&loc.network_id, &typ, &value)
                 .await
                 .map_err(|e| internal("failed to upsert cannon location to db", e))?;
-            Ok(Response::new(UpsertCannonLocationResponse {}))
+            Ok(UpsertCannonLocationResponse {})
         })
         .await
     }
@@ -769,9 +756,7 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<GetRelayMonitorLocationRequest>,
     ) -> Result<Response<GetRelayMonitorLocationResponse>, Status> {
-        observe(SERVICE, "GetRelayMonitorLocation", async {
-            self.check_auth(&request)?;
-            let req = request.get_ref();
+        self.rpc("GetRelayMonitorLocation", request, async |req| {
             let typ = enum_name(
                 RelayMonitorType::try_from(req.r#type)
                     .ok()
@@ -788,14 +773,11 @@ impl Coordinator for CoordinatorService {
                 )
                 .await
                 .map_err(|e| internal("failed to get relay monitor location from db", e))?;
-            let Some(value) = value else {
-                return Ok(Response::new(GetRelayMonitorLocationResponse { location: None }));
-            };
-            let location = unmarshal_relay(req, &typ, &value)
+            let location = value
+                .map(|value| unmarshal_relay(&req, &typ, &value))
+                .transpose()
                 .map_err(|e| internal("failed to unmarshal relay monitor location", e))?;
-            Ok(Response::new(GetRelayMonitorLocationResponse {
-                location: Some(location),
-            }))
+            Ok(GetRelayMonitorLocationResponse { location })
         })
         .await
     }
@@ -804,9 +786,8 @@ impl Coordinator for CoordinatorService {
         &self,
         request: Request<UpsertRelayMonitorLocationRequest>,
     ) -> Result<Response<UpsertRelayMonitorLocationResponse>, Status> {
-        observe(SERVICE, "UpsertRelayMonitorLocation", async {
-            self.check_auth(&request)?;
-            let loc = request.get_ref().location.clone().unwrap_or_default();
+        self.rpc("UpsertRelayMonitorLocation", request, async |req| {
+            let loc = req.location.unwrap_or_default();
             let (typ, value) = marshal_relay(&loc).map_err(|e| {
                 Status::invalid_argument(format!("failed to marshal relay monitor location: {e}"))
             })?;
@@ -820,7 +801,7 @@ impl Coordinator for CoordinatorService {
                 )
                 .await
                 .map_err(|e| internal("failed to upsert relay monitor location to db", e))?;
-            Ok(Response::new(UpsertRelayMonitorLocationResponse {}))
+            Ok(UpsertRelayMonitorLocationResponse {})
         })
         .await
     }

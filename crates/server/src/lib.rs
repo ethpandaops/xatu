@@ -232,20 +232,14 @@ async fn start(cfg: Config) -> Result<()> {
 
     let health = health::Health::default();
 
-    let limits = match &cfg.keepalive_params {
+    let limits = match cfg.keepalive_params {
         Some(k) if k.enabled == Some(true) => {
             tracing::info!(component = "server", params = %k.describe(), "Enabling keepalive");
-            serve::Limits {
-                keepalive_interval: k.time,
-                keepalive_timeout: k.timeout,
-                max_connection_idle: k.max_connection_idle,
-                max_connection_age: k.max_connection_age,
-                max_connection_age_grace: k.max_connection_age_grace,
-            }
+            k
         }
         _ => {
             tracing::info!(component = "server", "Keepalive disabled");
-            serve::Limits::default()
+            config::KeepaliveParams::default()
         }
     };
     let mut routes = tonic::service::RoutesBuilder::default();

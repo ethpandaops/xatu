@@ -21,22 +21,14 @@ use tonic::{
     transport::server::{Connected, TcpIncoming},
 };
 
+use crate::config::KeepaliveParams;
+
 const DEFAULT_KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(20);
 
 // The heads-up GOAWAY is followed by the final one after the client acks its ping or after 5 seconds, and
 // the connection closes once its last RPC ends. h2 waits for the ack indefinitely, so a client that has
 // stopped reading would otherwise hold the connection, and the server's shutdown, open forever.
 const GOAWAY_PING_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Per-connection limits from the `keepalive` config.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Limits {
-    pub keepalive_interval: Option<Duration>,
-    pub keepalive_timeout: Option<Duration>,
-    pub max_connection_idle: Option<Duration>,
-    pub max_connection_age: Option<Duration>,
-    pub max_connection_age_grace: Option<Duration>,
-}
 
 #[derive(Default)]
 struct Activity {
@@ -109,7 +101,7 @@ fn serve_connection(
     io: TcpStream,
     routes: Routes,
     builder: http2::Builder<TokioExecutor>,
-    limits: Limits,
+    limits: KeepaliveParams,
     mut stop: tokio::sync::watch::Receiver<()>,
 ) {
     let info = io.connect_info();
@@ -179,7 +171,7 @@ fn serve_connection(
 pub async fn serve(
     routes: Routes,
     incoming: TcpIncoming,
-    limits: Limits,
+    limits: KeepaliveParams,
     shutdown: impl Future<Output = ()>,
 ) {
     let mut builder = http2::Builder::new(TokioExecutor::new());
@@ -188,8 +180,8 @@ pub async fn serve(
         .initial_connection_window_size(None)
         .initial_stream_window_size(None)
         .max_concurrent_streams(None)
-        .keep_alive_interval(limits.keepalive_interval)
-        .keep_alive_timeout(limits.keepalive_timeout.unwrap_or(DEFAULT_KEEPALIVE_TIMEOUT))
+        .keep_alive_interval(limits.time)
+        .keep_alive_timeout(limits.timeout.unwrap_or(DEFAULT_KEEPALIVE_TIMEOUT))
         .adaptive_window(false)
         .max_pending_accept_reset_streams(None)
         .max_local_error_reset_streams(None)

@@ -57,7 +57,7 @@ pub struct Services {
     pub coordinator: coordinator::Config,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct KeepaliveParams {
     pub enabled: Option<bool>,

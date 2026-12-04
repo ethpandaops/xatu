@@ -1364,25 +1364,35 @@ mod tests {
         watcher.stop().await;
     }
 
-    async fn processing_watcher(network: &str, workers: i64) -> Arc<MempoolWatcher> {
+    async fn processing_watcher(
+        network: &str,
+        workers: i64,
+        txpool: &[&Tx],
+    ) -> (Arc<MempoolWatcher>, mpsc::UnboundedReceiver<String>) {
         let config = ExecutionConfig {
             tx_pool_content_enabled: false,
             processor_worker_count: workers,
             ..Default::default()
         };
-        let watcher = watcher_with(network, config).await;
+        let accounts: Map<String, Value> = txpool
+            .iter()
+            .enumerate()
+            .map(|(i, tx)| (format!("0x{i:040x}"), json!({"0": tx.data})))
+            .collect();
+        let content = json!({"pending": accounts, "queued": {}});
+        let rpc = axum::Router::new().route(
+            "/",
+            axum::routing::post(move |axum::Json(req): axum::Json<Value>| {
+                let content = content.clone();
+                async move {
+                    assert_eq!(req["method"], TXPOOL_CONTENT);
+                    axum::Json(json!({"jsonrpc": "2.0", "id": req["id"], "result": content}))
+                }
+            }),
+        );
+        let (watcher, emitted) = emitting_watcher(network, config, rpc).await;
         watcher.start().unwrap();
-        watcher
-    }
-
-    async fn processed(watcher: &MempoolWatcher, hashes: &[String]) -> bool {
-        tokio::time::timeout(Duration::from_secs(10), async {
-            while !hashes.iter().all(|h| watcher.is_processed(h)) {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .is_ok()
+        (watcher, emitted)
     }
 
     fn pending(watcher: &Arc<MempoolWatcher>) -> Vec<(String, Value)> {
@@ -1431,22 +1441,37 @@ mod tests {
 
     #[tokio::test]
     async fn a_single_configured_worker_processes_transactions() {
-        let watcher = processing_watcher("mempool-one-worker", 1).await;
+        let txs = transactions();
+        let (watcher, mut emitted) = processing_watcher("mempool-one-worker", 1, &[]).await;
 
-        watcher.add_pending(hash(1), Some(Arc::new(valid(1))), "rpc_txpool_content");
+        watcher.add_pending(
+            txs[0].hash.clone(),
+            Some(Arc::new(txs[0].data.clone())),
+            "rpc_txpool_content",
+        );
 
-        assert!(processed(&watcher, &[hash(1)]).await);
+        assert_eq!(within(emitted.recv()).await.as_deref(), Some(txs[0].raw.as_str()));
         watcher.stop().await;
     }
 
     #[tokio::test]
     async fn data_found_after_the_hash_is_processed() {
-        let watcher = processing_watcher("mempool-data-after-hash", 40).await;
+        let txs = transactions();
+        let (announced, unannounced) = (&txs[0], &txs[1]);
+        let (watcher, mut emitted) =
+            processing_watcher("mempool-data-after-hash", 40, &[announced, unannounced]).await;
 
-        watcher.add_pending(hash(3), None, "ws_newPendingTransactions");
+        watcher.add_pending(announced.hash.clone(), None, "ws_newPendingTransactions");
         watcher.fetch_txpool().await.unwrap();
 
-        assert!(processed(&watcher, &[hash(3), hash(4)]).await);
+        let mut all = vec![
+            within(emitted.recv()).await.unwrap(),
+            within(emitted.recv()).await.unwrap(),
+        ];
+        all.sort();
+        let mut expected = [announced.raw.as_str(), unannounced.raw.as_str()];
+        expected.sort_unstable();
+        assert_eq!(all, expected);
         watcher.stop().await;
     }
 

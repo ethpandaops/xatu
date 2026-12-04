@@ -1,11 +1,26 @@
 use std::path::PathBuf;
 
+use std::sync::Arc;
+
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, BufReader},
-    sync::watch,
+    io::{AsyncRead, AsyncReadExt},
+    sync::{Semaphore, watch},
 };
+use tokio_util::{
+    bytes::BytesMut,
+    codec::{Decoder, LinesCodec, LinesCodecError},
+};
+
+/// The longest input line accepted. Longer lines are logged and skipped.
+pub const MAX_LINE_BYTES: usize = 64 << 20;
+
+/// The most TCP streams read at once. Further connections wait in the
+/// listen backlog until a stream closes.
+pub const MAX_STREAMS: usize = 16;
+
+const READ_CHUNK: usize = 1 << 20;
 
 /// Where Hermes trace events come from. This section is not part of the `pkg/clmimicry`
 /// config: that library is embedded in Hermes, which calls it with its trace events in process.
@@ -60,17 +75,41 @@ impl InputConfig {
 pub type Lines = async_channel::Receiver<String>;
 
 async fn pump<R: AsyncRead + Unpin>(
-    reader: R,
+    mut reader: R,
     tx: &async_channel::Sender<String>,
     mut stop: watch::Receiver<bool>,
 ) -> Result<()> {
-    let mut lines = BufReader::with_capacity(1 << 20, reader).lines();
-    loop {
-        let line = tokio::select! {
-            _ = stop.wait_for(|stopped| *stopped) => break,
-            line = lines.next_line() => line?,
+    let mut codec = LinesCodec::new_with_max_length(MAX_LINE_BYTES);
+    let mut buf = BytesMut::new();
+    let mut eof = false;
+    while !*stop.borrow() {
+        let decoded = if eof {
+            codec.decode_eof(&mut buf)
+        } else {
+            codec.decode(&mut buf)
         };
-        let Some(line) = line else { break };
+        let line = match decoded {
+            Ok(Some(line)) => line,
+            Ok(None) if eof => break,
+            Ok(None) => {
+                buf.reserve(READ_CHUNK);
+                let read = tokio::select! {
+                    _ = stop.wait_for(|stopped| *stopped) => break,
+                    read = reader.read_buf(&mut buf) => read?,
+                };
+                eof = read == 0;
+                continue;
+            }
+            Err(LinesCodecError::MaxLineLengthExceeded) => {
+                tracing::warn!(
+                    module = crate::MODULE,
+                    max_bytes = MAX_LINE_BYTES,
+                    "skipped an input line over the length limit"
+                );
+                continue;
+            }
+            Err(LinesCodecError::Io(e)) => return Err(e.into()),
+        };
         if line.trim().is_empty() {
             continue;
         }
@@ -107,7 +146,13 @@ pub async fn start(
             tracing::info!(module = crate::MODULE, address = %cfg.address, "Listening for Hermes trace events");
             tokio::spawn(async move {
                 let mut stopped = stop.clone();
+                let streams = Arc::new(Semaphore::new(MAX_STREAMS));
                 loop {
+                    let permit = tokio::select! {
+                        _ = stopped.wait_for(|stopped| *stopped) => break,
+                        permit = streams.clone().acquire_owned() => permit,
+                    };
+                    let Ok(permit) = permit else { break };
                     let accepted = tokio::select! {
                         _ = stopped.wait_for(|stopped| *stopped) => break,
                         accepted = listener.accept() => accepted,
@@ -117,6 +162,7 @@ pub async fn start(
                             tracing::info!(module = crate::MODULE, %peer, "Trace event stream connected");
                             let (tx, stop) = (tx.clone(), stop.clone());
                             tokio::spawn(async move {
+                                let _permit = permit;
                                 if let Err(e) = pump(stream, &tx, stop).await {
                                     tracing::warn!(module = crate::MODULE, error = %e, "trace event stream failed");
                                 }

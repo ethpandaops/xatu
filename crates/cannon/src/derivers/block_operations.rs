@@ -1,6 +1,5 @@
 use anyhow::{Result, bail};
-use ssz::Encode;
-use types::{AttesterSlashingRef, SignedBeaconBlock};
+use types::{IndexedAttestationRef, SignedBeaconBlock};
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -99,13 +98,10 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
         clippy::unnecessary_wraps,
         reason = "optional proto message fields take an Option"
     )]
-    fn conv<S: Encode>(
-        indices: &[u64],
-        data: &types::AttestationData,
-        sig: &S,
-    ) -> Option<v1::IndexedAttestationV2> {
+    fn conv(a: IndexedAttestationRef<'_, E>) -> Option<v1::IndexedAttestationV2> {
+        let data = a.data();
         Some(v1::IndexedAttestationV2 {
-            attesting_indices: indices.iter().copied().filter_map(u64v).collect(),
+            attesting_indices: a.attesting_indices_iter().copied().filter_map(u64v).collect(),
             data: Some(v1::AttestationDataV2 {
                 slot: u64v(data.slot.as_u64()),
                 index: u64v(data.index),
@@ -119,49 +115,15 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
                     root: root(&data.target.root),
                 }),
             }),
-            signature: ssz_hex(sig),
+            signature: ssz_hex(a.signature()),
         })
     }
     b.message()
         .body()
         .attester_slashings()
-        .map(|s| match s {
-            AttesterSlashingRef::Base(s) => v1::AttesterSlashingV2 {
-                attestation_1: conv(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: conv(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
-            AttesterSlashingRef::Electra(s) => v1::AttesterSlashingV2 {
-                attestation_1: conv(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: conv(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
-            AttesterSlashingRef::Gloas(s) => v1::AttesterSlashingV2 {
-                attestation_1: conv(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: conv(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
+        .map(|s| v1::AttesterSlashingV2 {
+            attestation_1: conv(s.attestation_1()),
+            attestation_2: conv(s.attestation_2()),
         })
         .collect()
 }

@@ -2,7 +2,7 @@ use anyhow::{Result, bail};
 use ssz::Encode;
 use types::{
     AttestationData, AttestationRef, AttesterSlashingRef, ConsolidationRequest, Deposit, DepositRequest,
-    Eth1Data, ExecutionRequestsElectra, ExecutionRequestsGloas, ProposerSlashing, SignedBeaconBlock,
+    Eth1Data, ExecutionRequestsElectra, ExecutionRequestsGloas, IndexedAttestationRef, SignedBeaconBlock,
     SignedBlsToExecutionChange, SignedVoluntaryExit, SyncAggregate, Withdrawal, WithdrawalRequest,
 };
 use xatu_proto::xatu::eth::{
@@ -66,22 +66,14 @@ fn attestation_data(d: &AttestationData) -> Option<v1::AttestationData> {
 }
 
 fn attestations<'a>(atts: impl Iterator<Item = AttestationRef<'a, E>>) -> Vec<v1::Attestation> {
-    atts.map(|a| match a {
-        AttestationRef::Base(a) => v1::Attestation {
-            aggregation_bits: ssz_hex(&a.aggregation_bits),
-            data: attestation_data(&a.data),
-            signature: ssz_hex(&a.signature),
+    atts.map(|a| v1::Attestation {
+        aggregation_bits: match a {
+            AttestationRef::Base(a) => ssz_hex(&a.aggregation_bits),
+            AttestationRef::Electra(a) => ssz_hex(&a.aggregation_bits),
+            AttestationRef::Gloas(a) => ssz_hex(&a.aggregation_bits),
         },
-        AttestationRef::Electra(a) => v1::Attestation {
-            aggregation_bits: ssz_hex(&a.aggregation_bits),
-            data: attestation_data(&a.data),
-            signature: ssz_hex(&a.signature),
-        },
-        AttestationRef::Gloas(a) => v1::Attestation {
-            aggregation_bits: ssz_hex(&a.aggregation_bits),
-            data: attestation_data(&a.data),
-            signature: ssz_hex(&a.signature),
-        },
+        data: attestation_data(a.data()),
+        signature: ssz_hex(a.signature()),
     })
     .collect()
 }
@@ -90,11 +82,11 @@ fn attestations<'a>(atts: impl Iterator<Item = AttestationRef<'a, E>>) -> Vec<v1
     clippy::unnecessary_wraps,
     reason = "optional proto message fields take an Option"
 )]
-fn indexed<S: Encode>(indices: &[u64], data: &AttestationData, sig: &S) -> Option<v1::IndexedAttestation> {
+fn indexed(a: IndexedAttestationRef<'_, E>) -> Option<v1::IndexedAttestation> {
     Some(v1::IndexedAttestation {
-        attesting_indices: indices.to_vec(),
-        data: attestation_data(data),
-        signature: ssz_hex(sig),
+        attesting_indices: a.attesting_indices_to_vec(),
+        data: attestation_data(a.data()),
+        signature: ssz_hex(a.signature()),
     })
 }
 
@@ -102,43 +94,9 @@ fn attester_slashings<'a>(
     slashings: impl Iterator<Item = AttesterSlashingRef<'a, E>>,
 ) -> Vec<v1::AttesterSlashing> {
     slashings
-        .map(|s| match s {
-            AttesterSlashingRef::Base(s) => v1::AttesterSlashing {
-                attestation_1: indexed(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: indexed(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
-            AttesterSlashingRef::Electra(s) => v1::AttesterSlashing {
-                attestation_1: indexed(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: indexed(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
-            AttesterSlashingRef::Gloas(s) => v1::AttesterSlashing {
-                attestation_1: indexed(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: indexed(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
+        .map(|s| v1::AttesterSlashing {
+            attestation_1: indexed(s.attestation_1()),
+            attestation_2: indexed(s.attestation_2()),
         })
         .collect()
 }
@@ -292,245 +250,106 @@ macro_rules! payload {
     }};
 }
 
-macro_rules! header {
-    ($ty:ident, $m:expr, $body:expr) => {
-        v2::$ty {
-            slot: u64v($m.slot.as_u64()),
-            proposer_index: u64v($m.proposer_index),
-            parent_root: root(&$m.parent_root),
-            state_root: root(&$m.state_root),
-            body: Some($body),
-        }
-    };
+// The event's proposer slashings are always empty.
+macro_rules! block {
+    ($b:ident => $x:ident, $version:ident: $variant:ident($hm:ident::$header:ident, $bm:ident::$body:ident) { $($extra:tt)* }) => {{
+        let m = &$b.message;
+        let $x = &m.body;
+        (
+            v2::BlockVersion::$version,
+            Message::$variant($hm::$header {
+                slot: u64v(m.slot.as_u64()),
+                proposer_index: u64v(m.proposer_index),
+                parent_root: root(&m.parent_root),
+                state_root: root(&m.state_root),
+                body: Some($bm::$body {
+                    randao_reveal: ssz_hex(&$x.randao_reveal),
+                    eth1_data: eth1(&$x.eth1_data),
+                    graffiti: hex0x(&$x.graffiti.0),
+                    proposer_slashings: Vec::new(),
+                    attester_slashings: attester_slashings($x.attester_slashings.iter().map(Into::into)),
+                    attestations: attestations($x.attestations.iter().map(Into::into)),
+                    deposits: deposits(&$x.deposits),
+                    voluntary_exits: exits(&$x.voluntary_exits),
+                    $($extra)*
+                }),
+            }),
+        )
+    }};
 }
 
-// The event's proposer slashings are always empty.
 pub(crate) fn event_block_v2(block: &SignedBeaconBlock<E>) -> Result<v2::EventBlockV2> {
-    let signature = ssz_hex(block.signature());
-    let atts = || attestations(block.message().body().attestations());
-    let slashings = || attester_slashings(block.message().body().attester_slashings());
     let commitments = |c: &types::KzgCommitments<E>| c.iter().map(ssz_hex).collect::<Vec<_>>();
     let (version, message) = match block {
         SignedBeaconBlock::Base(b) => {
-            let m = &b.message;
-            let x = &m.body;
-            (
-                v2::BlockVersion::Phase0,
-                Message::Phase0Block(v1::BeaconBlockV2 {
-                    slot: u64v(m.slot.as_u64()),
-                    proposer_index: u64v(m.proposer_index),
-                    parent_root: root(&m.parent_root),
-                    state_root: root(&m.state_root),
-                    body: Some(v1::BeaconBlockBody {
-                        randao_reveal: ssz_hex(&x.randao_reveal),
-                        eth1_data: eth1(&x.eth1_data),
-                        graffiti: hex0x(&x.graffiti.0),
-                        proposer_slashings: proposer_slashings(&x.proposer_slashings),
-                        attester_slashings: slashings(),
-                        attestations: atts(),
-                        deposits: deposits(&x.deposits),
-                        voluntary_exits: exits(&x.voluntary_exits),
-                    }),
-                }),
-            )
+            block!(b => x, Phase0: Phase0Block(v1::BeaconBlockV2, v1::BeaconBlockBody) {})
         }
         SignedBeaconBlock::Altair(b) => {
-            let m = &b.message;
-            let x = &m.body;
-            (
-                v2::BlockVersion::Altair,
-                Message::AltairBlock(header!(
-                    BeaconBlockAltairV2,
-                    m,
-                    v2::BeaconBlockBodyAltairV2 {
-                        randao_reveal: ssz_hex(&x.randao_reveal),
-                        eth1_data: eth1(&x.eth1_data),
-                        graffiti: hex0x(&x.graffiti.0),
-                        proposer_slashings: proposer_slashings(&x.proposer_slashings),
-                        attester_slashings: slashings(),
-                        attestations: atts(),
-                        deposits: deposits(&x.deposits),
-                        voluntary_exits: exits(&x.voluntary_exits),
-                        sync_aggregate: sync_aggregate(&x.sync_aggregate),
-                    }
-                )),
-            )
+            block!(b => x, Altair: AltairBlock(v2::BeaconBlockAltairV2, v2::BeaconBlockBodyAltairV2) {
+                sync_aggregate: sync_aggregate(&x.sync_aggregate),
+            })
         }
         SignedBeaconBlock::Bellatrix(b) => {
-            let m = &b.message;
-            let x = &m.body;
-            (
-                v2::BlockVersion::Bellatrix,
-                Message::BellatrixBlock(header!(
-                    BeaconBlockBellatrixV2,
-                    m,
-                    v2::BeaconBlockBodyBellatrixV2 {
-                        randao_reveal: ssz_hex(&x.randao_reveal),
-                        eth1_data: eth1(&x.eth1_data),
-                        graffiti: hex0x(&x.graffiti.0),
-                        proposer_slashings: proposer_slashings(&x.proposer_slashings),
-                        attester_slashings: slashings(),
-                        attestations: atts(),
-                        deposits: deposits(&x.deposits),
-                        voluntary_exits: exits(&x.voluntary_exits),
-                        sync_aggregate: sync_aggregate(&x.sync_aggregate),
-                        execution_payload: payload!(
-                            ExecutionPayloadV2,
-                            p = &x.execution_payload.execution_payload,
-                            {}
-                        ),
-                    }
-                )),
-            )
+            block!(b => x, Bellatrix: BellatrixBlock(v2::BeaconBlockBellatrixV2, v2::BeaconBlockBodyBellatrixV2) {
+                sync_aggregate: sync_aggregate(&x.sync_aggregate),
+                execution_payload: payload!(ExecutionPayloadV2, p = &x.execution_payload.execution_payload, {}),
+            })
         }
         SignedBeaconBlock::Capella(b) => {
-            let m = &b.message;
-            let x = &m.body;
-            (
-                v2::BlockVersion::Capella,
-                Message::CapellaBlock(header!(
-                    BeaconBlockCapellaV2,
-                    m,
-                    v2::BeaconBlockBodyCapellaV2 {
-                        randao_reveal: ssz_hex(&x.randao_reveal),
-                        eth1_data: eth1(&x.eth1_data),
-                        graffiti: hex0x(&x.graffiti.0),
-                        proposer_slashings: proposer_slashings(&x.proposer_slashings),
-                        attester_slashings: slashings(),
-                        attestations: atts(),
-                        deposits: deposits(&x.deposits),
-                        voluntary_exits: exits(&x.voluntary_exits),
-                        sync_aggregate: sync_aggregate(&x.sync_aggregate),
-                        execution_payload: payload!(ExecutionPayloadCapellaV2, p = &x.execution_payload.execution_payload, {
-                            withdrawals: withdrawals(&p.withdrawals),
-                        }),
-                        bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
-                    }
-                )),
-            )
+            block!(b => x, Capella: CapellaBlock(v2::BeaconBlockCapellaV2, v2::BeaconBlockBodyCapellaV2) {
+                sync_aggregate: sync_aggregate(&x.sync_aggregate),
+                execution_payload: payload!(ExecutionPayloadCapellaV2, p = &x.execution_payload.execution_payload, {
+                    withdrawals: withdrawals(&p.withdrawals),
+                }),
+                bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
+            })
         }
         SignedBeaconBlock::Deneb(b) => {
-            let m = &b.message;
-            let x = &m.body;
-            (
-                v2::BlockVersion::Deneb,
-                Message::DenebBlock(header!(
-                    BeaconBlockDeneb,
-                    m,
-                    v2::BeaconBlockBodyDeneb {
-                        randao_reveal: ssz_hex(&x.randao_reveal),
-                        eth1_data: eth1(&x.eth1_data),
-                        graffiti: hex0x(&x.graffiti.0),
-                        proposer_slashings: proposer_slashings(&x.proposer_slashings),
-                        attester_slashings: slashings(),
-                        attestations: atts(),
-                        deposits: deposits(&x.deposits),
-                        voluntary_exits: exits(&x.voluntary_exits),
-                        sync_aggregate: sync_aggregate(&x.sync_aggregate),
-                        execution_payload: payload!(ExecutionPayloadDeneb, p = &x.execution_payload.execution_payload, {
-                            withdrawals: withdrawals(&p.withdrawals),
-                            blob_gas_used: u64v(p.blob_gas_used),
-                            excess_blob_gas: u64v(p.excess_blob_gas),
-                        }),
-                        bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
-                        blob_kzg_commitments: commitments(&x.blob_kzg_commitments),
-                    }
-                )),
-            )
+            block!(b => x, Deneb: DenebBlock(v2::BeaconBlockDeneb, v2::BeaconBlockBodyDeneb) {
+                sync_aggregate: sync_aggregate(&x.sync_aggregate),
+                execution_payload: payload!(ExecutionPayloadDeneb, p = &x.execution_payload.execution_payload, {
+                    withdrawals: withdrawals(&p.withdrawals),
+                    blob_gas_used: u64v(p.blob_gas_used),
+                    excess_blob_gas: u64v(p.excess_blob_gas),
+                }),
+                bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
+                blob_kzg_commitments: commitments(&x.blob_kzg_commitments),
+            })
         }
         SignedBeaconBlock::Electra(b) => {
-            let m = &b.message;
-            let x = &m.body;
-            (
-                v2::BlockVersion::Electra,
-                Message::ElectraBlock(header!(
-                    BeaconBlockElectra,
-                    m,
-                    v2::BeaconBlockBodyElectra {
-                        randao_reveal: ssz_hex(&x.randao_reveal),
-                        eth1_data: eth1(&x.eth1_data),
-                        graffiti: hex0x(&x.graffiti.0),
-                        proposer_slashings: proposer_slashings(&x.proposer_slashings),
-                        attester_slashings: slashings(),
-                        attestations: atts(),
-                        deposits: deposits(&x.deposits),
-                        voluntary_exits: exits(&x.voluntary_exits),
-                        sync_aggregate: sync_aggregate(&x.sync_aggregate),
-                        execution_payload: payload!(ExecutionPayloadElectra, p = &x.execution_payload.execution_payload, {
-                            withdrawals: withdrawals(&p.withdrawals),
-                            blob_gas_used: u64v(p.blob_gas_used),
-                            excess_blob_gas: u64v(p.excess_blob_gas),
-                        }),
-                        bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
-                        blob_kzg_commitments: commitments(&x.blob_kzg_commitments),
-                        execution_requests: Some(execution_requests(&x.execution_requests)),
-                    }
-                )),
-            )
+            block!(b => x, Electra: ElectraBlock(v2::BeaconBlockElectra, v2::BeaconBlockBodyElectra) {
+                sync_aggregate: sync_aggregate(&x.sync_aggregate),
+                execution_payload: payload!(ExecutionPayloadElectra, p = &x.execution_payload.execution_payload, {
+                    withdrawals: withdrawals(&p.withdrawals),
+                    blob_gas_used: u64v(p.blob_gas_used),
+                    excess_blob_gas: u64v(p.excess_blob_gas),
+                }),
+                bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
+                blob_kzg_commitments: commitments(&x.blob_kzg_commitments),
+                execution_requests: Some(execution_requests(&x.execution_requests)),
+            })
         }
         SignedBeaconBlock::Fulu(b) => {
-            let m = &b.message;
-            let x = &m.body;
-            (
-                v2::BlockVersion::Fulu,
-                Message::FuluBlock(header!(
-                    BeaconBlockFulu,
-                    m,
-                    v2::BeaconBlockBodyFulu {
-                        randao_reveal: ssz_hex(&x.randao_reveal),
-                        eth1_data: eth1(&x.eth1_data),
-                        graffiti: hex0x(&x.graffiti.0),
-                        proposer_slashings: proposer_slashings(&x.proposer_slashings),
-                        attester_slashings: slashings(),
-                        attestations: atts(),
-                        deposits: deposits(&x.deposits),
-                        voluntary_exits: exits(&x.voluntary_exits),
-                        sync_aggregate: sync_aggregate(&x.sync_aggregate),
-                        execution_payload: payload!(ExecutionPayloadElectra, p = &x.execution_payload.execution_payload, {
-                            withdrawals: withdrawals(&p.withdrawals),
-                            blob_gas_used: u64v(p.blob_gas_used),
-                            excess_blob_gas: u64v(p.excess_blob_gas),
-                        }),
-                        bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
-                        blob_kzg_commitments: commitments(&x.blob_kzg_commitments),
-                        execution_requests: Some(execution_requests(&x.execution_requests)),
-                    }
-                )),
-            )
+            block!(b => x, Fulu: FuluBlock(v2::BeaconBlockFulu, v2::BeaconBlockBodyFulu) {
+                sync_aggregate: sync_aggregate(&x.sync_aggregate),
+                execution_payload: payload!(ExecutionPayloadElectra, p = &x.execution_payload.execution_payload, {
+                    withdrawals: withdrawals(&p.withdrawals),
+                    blob_gas_used: u64v(p.blob_gas_used),
+                    excess_blob_gas: u64v(p.excess_blob_gas),
+                }),
+                bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
+                blob_kzg_commitments: commitments(&x.blob_kzg_commitments),
+                execution_requests: Some(execution_requests(&x.execution_requests)),
+            })
         }
         SignedBeaconBlock::Gloas(b) => {
-            let m = &b.message;
-            let x = &m.body;
-            (
-                v2::BlockVersion::Gloas,
-                Message::GloasBlock(header!(
-                    BeaconBlockGloas,
-                    m,
-                    v2::BeaconBlockBodyGloas {
-                        randao_reveal: ssz_hex(&x.randao_reveal),
-                        eth1_data: eth1(&x.eth1_data),
-                        graffiti: hex0x(&x.graffiti.0),
-                        proposer_slashings: proposer_slashings(&x.proposer_slashings),
-                        attester_slashings: slashings(),
-                        attestations: atts(),
-                        deposits: deposits(&x.deposits),
-                        voluntary_exits: exits(&x.voluntary_exits),
-                        sync_aggregate: sync_aggregate(&x.sync_aggregate),
-                        bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
-                        signed_execution_payload_bid: Some(gloas::signed_bid(
-                            &x.signed_execution_payload_bid
-                        )),
-                        payload_attestations: x
-                            .payload_attestations
-                            .iter()
-                            .map(gloas::payload_attestation)
-                            .collect(),
-                        parent_execution_requests: Some(gloas_execution_requests(
-                            &x.parent_execution_requests
-                        )),
-                    }
-                )),
-            )
+            block!(b => x, Gloas: GloasBlock(v2::BeaconBlockGloas, v2::BeaconBlockBodyGloas) {
+                sync_aggregate: sync_aggregate(&x.sync_aggregate),
+                bls_to_execution_changes: bls_changes(&x.bls_to_execution_changes),
+                signed_execution_payload_bid: Some(gloas::signed_bid(&x.signed_execution_payload_bid)),
+                payload_attestations: x.payload_attestations.iter().map(gloas::payload_attestation).collect(),
+                parent_execution_requests: Some(gloas_execution_requests(&x.parent_execution_requests)),
+            })
         }
         other @ SignedBeaconBlock::Heze(_) => {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
@@ -539,17 +358,13 @@ pub(crate) fn event_block_v2(block: &SignedBeaconBlock<E>) -> Result<v2::EventBl
     let signature = if block.signature().as_ssz_bytes().iter().all(|b| *b == 0) {
         String::new()
     } else {
-        signature
+        ssz_hex(block.signature())
     };
     Ok(v2::EventBlockV2 {
         signature,
         version: version as i32,
         message: Some(message),
     })
-}
-
-fn proposer_slashings(_slashings: &[ProposerSlashing]) -> Vec<v1::ProposerSlashing> {
-    Vec::new()
 }
 
 #[cfg(test)]

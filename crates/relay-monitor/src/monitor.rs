@@ -250,7 +250,7 @@ impl Monitor {
             implementation: version::IMPLEMENTATION.to_string(),
             module_name: ModuleName::RelayMonitor as i32,
             os: version::os().to_string(),
-            clock_drift: (self.drift_nanos() / 1_000_000) as u64,
+            clock_drift: (drift_nanos / 1_000_000) as u64,
             clock_drift_ms: Some(Int64Value {
                 value: drift_nanos / 1_000_000,
             }),

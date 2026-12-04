@@ -16,26 +16,26 @@ const TCP_KEEPALIVE: std::time::Duration = std::time::Duration::from_secs(60);
 pub(crate) fn client_config(tls: &TlsConfig) -> Result<ClientConfig> {
     let provider = Arc::new(ring::default_provider());
     let mut roots = RootCertStore::empty();
-    if tls.enabled && !tls.ca_file.is_empty() {
+    if tls.ca_file.is_empty() {
+        roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+    } else {
         let pem = std::fs::read(&tls.ca_file).map_err(|e| anyhow!("tls: reading CA file: {e}"))?;
         let certs = CertificateDer::pem_slice_iter(&pem).filter_map(Result::ok);
         let (added, _) = roots.add_parsable_certificates(certs);
         if added == 0 {
             bail!("tls: CA file {:?} contains no valid certificates", tls.ca_file);
         }
-    } else {
-        roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
     }
     let builder =
         ClientConfig::builder_with_provider(provider.clone()).with_safe_default_protocol_versions()?;
-    let builder = if tls.enabled && tls.insecure_skip_verify {
+    let builder = if tls.insecure_skip_verify {
         builder
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(SkipVerify(provider)))
     } else {
         builder.with_root_certificates(roots)
     };
-    if tls.enabled && !tls.cert_file.is_empty() && !tls.key_file.is_empty() {
+    if !tls.cert_file.is_empty() && !tls.key_file.is_empty() {
         let load = || -> Result<ClientConfig> {
             let chain = CertificateDer::pem_file_iter(&tls.cert_file)?.collect::<Result<Vec<_>, _>>()?;
             let key = PrivateKeyDer::from_pem_file(&tls.key_file)?;
@@ -92,5 +92,32 @@ impl ServerCertVerifier for SkipVerify {
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         self.0.signature_verification_algorithms.supported_schemes()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Writer;
+    use crate::config::ClickHouseConfig;
+    use crate::telemetry::Metrics;
+
+    #[test]
+    fn tls_files_apply_when_the_dsn_turns_tls_on() {
+        for dsn in [
+            "clickhouses://h/db",
+            "https://h/db",
+            "clickhouse://h/db?secure=true",
+        ] {
+            let cfg: ClickHouseConfig =
+                serde_yaml::from_str(&format!("dsn: {dsn}\ntls: {{caFile: /nonexistent/ca.pem}}")).unwrap();
+
+            let err = Writer::new(&cfg, Metrics::new("xatu", "dsn_tls_test")).err();
+
+            assert!(
+                err.as_ref()
+                    .is_some_and(|e| format!("{e:#}").contains("reading CA file")),
+                "{dsn}: {err:?}"
+            );
+        }
     }
 }

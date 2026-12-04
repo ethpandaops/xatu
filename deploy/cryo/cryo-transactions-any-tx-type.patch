@@ -1,5 +1,5 @@
 diff --git a/crates/freeze/src/datasets/transactions.rs b/crates/freeze/src/datasets/transactions.rs
-index a2c7ac0..f2f6a60 100644
+index a2c7ac0..4f4f418 100644
 --- a/crates/freeze/src/datasets/transactions.rs
 +++ b/crates/freeze/src/datasets/transactions.rs
 @@ -1,9 +1,10 @@
@@ -257,7 +257,7 @@ index a2c7ac0..f2f6a60 100644
      store!(schema, columns, gas_used, receipt.as_ref().map(|r| r.gas_used as u64));
      // store!(schema, columns, gas_price, Some(receipt.unwrap().effective_gas_price as u64));
      store!(schema, columns, gas_price, gas_price);
-@@ -269,9 +354,73 @@ pub(crate) fn process_transaction(
+@@ -269,13 +354,207 @@ pub(crate) fn process_transaction(
      store!(schema, columns, timestamp, timestamp);
      store!(schema, columns, block_hash, tx.block_hash.unwrap_or_default().to_vec());
  
@@ -267,10 +267,10 @@ index a2c7ac0..f2f6a60 100644
 +    store!(schema, columns, v, Some(tx.inner.signature().v()));
 +    store!(schema, columns, r, Some(tx.inner.signature().r().to_vec_u8()));
 +    store!(schema, columns, s, Some(tx.inner.signature().s().to_vec_u8()));
-+
-+    Ok(())
-+}
-+
+ 
+     Ok(())
+ }
+ 
 +/// An EIP-8141 frame transaction has no single recipient, value, input or ECDSA signature, and its
 +/// fee field is a total budget, so those columns stay empty and the gas price is the receipt's.
 +fn process_unknown_transaction(
@@ -298,7 +298,15 @@ index a2c7ac0..f2f6a60 100644
 +    };
 +    let fields = &envelope.inner.fields;
 +    let quantity = |name: &str| {
-+        fields.get_deserialized::<U128>(name).and_then(|v| v.ok()).map(|v| v.to::<u128>() as u64)
++        fields
++            .get_deserialized::<U128>(name)
++            .and_then(|v| v.ok())
++            .and_then(|v| u64::try_from(v.to::<u128>()).ok())
++    };
++    let gas_limit = if fields.contains_key("frames") {
++        frame_transaction_gas_limit(fields, tx.from)
++    } else {
++        quantity("gas")
 +    };
 +
 +    columns.n_rows += 1;
@@ -315,7 +323,7 @@ index a2c7ac0..f2f6a60 100644
 +    );
 +    store!(schema, columns, value, U256::ZERO);
 +    store!(schema, columns, input, Vec::new());
-+    store!(schema, columns, gas_limit, quantity("gas"));
++    store!(schema, columns, gas_limit, gas_limit);
 +    store!(schema, columns, success, success);
 +    store!(schema, columns, n_input_bytes, 0);
 +    store!(schema, columns, n_input_zero_bytes, 0);
@@ -324,17 +332,143 @@ index a2c7ac0..f2f6a60 100644
 +    store!(schema, columns, gas_used, receipt.as_ref().map(|r| r.gas_used as u64));
 +    store!(schema, columns, gas_price, receipt.as_ref().map(|r| r.effective_gas_price as u64));
 +    store!(schema, columns, transaction_type, envelope.ty() as u32);
-+    store!(schema, columns, max_fee_per_gas, quantity("maxFeePerGas"));
++    store!(
++        schema,
++        columns,
++        max_fee_per_gas,
++        quantity("maxFeePerGas").or_else(|| quantity("maxFee"))
++    );
 +    store!(schema, columns, max_priority_fee_per_gas, quantity("maxPriorityFeePerGas"));
 +    store!(schema, columns, timestamp, timestamp);
 +    store!(schema, columns, block_hash, tx.block_hash.unwrap_or_default().to_vec());
 +    store!(schema, columns, v, None);
 +    store!(schema, columns, r, None);
 +    store!(schema, columns, s, None);
- 
-     Ok(())
- }
-@@ -284,7 +433,7 @@ fn get_max_fee_per_gas(tx: &Transaction) -> Option<u64> {
++
++    Ok(())
++}
++
++/// The gas limit of an EIP-8141 frame transaction in the signature-list encoding, which its RPC
++/// form does not always carry: alloy-consensus 2.7 `TxEip8141::gas_limit`, the intrinsic, data
++/// and floor costs over the transaction's frames, signatures and nonce fields. alloy 2 cannot be
++/// linked next to this lockfile's alloy 0.6 (both pull c-kzg). Execution clients name the frame
++/// limits `executionGas`/`stateGas` or `gasLimit`/`stateGasLimit`, and may leave out an empty
++/// target, signer or signature.
++fn frame_transaction_gas_limit(
++    fields: &std::collections::BTreeMap<String, serde_json::Value>,
++    sender: Address,
++) -> Option<u64> {
++    const INTRINSIC_COST: u64 = 12_000;
++    const PER_FRAME_COST: u64 = 475;
++    const VALUE_COST: u64 = 6_000;
++    const KEYED_NONCE_ACCESS_COST: u64 = 12_100;
++    const DATA_TOKEN_STANDARD_COST: u64 = 4;
++    const TOTAL_COST_FLOOR_PER_TOKEN: u64 = 16;
++
++    fn quantity(value: Option<&serde_json::Value>) -> Option<U256> {
++        serde_json::from_value(value?.clone()).ok()
++    }
++    fn bytes(value: Option<&serde_json::Value>) -> Option<alloy::primitives::Bytes> {
++        match value {
++            None | Some(serde_json::Value::Null) => Some(Default::default()),
++            Some(value) => serde_json::from_value(value.clone()).ok(),
++        }
++    }
++    fn tokens(data: &[u8]) -> u64 {
++        data.iter().map(|b| if *b == 0 { 1 } else { 4 }).sum()
++    }
++
++    let nonce = u64::try_from(quantity(fields.get("nonce"))?).ok()?;
++    let nonce_keys = match fields.get("nonceKeys") {
++        None | Some(serde_json::Value::Null) => None,
++        Some(keys) => {
++            Some(keys.as_array()?.iter().map(|k| quantity(Some(k))).collect::<Option<Vec<_>>>()?)
++        }
++    };
++    let mut fixed = INTRINSIC_COST.saturating_add(
++        nonce_keys.as_ref().map_or(0, |k| (k.len() as u64).saturating_mul(KEYED_NONCE_ACCESS_COST)),
++    );
++    let (mut execution, mut state, mut data_tokens, mut data_bytes) = (0u64, 0u64, 0u64, 0u64);
++    let mut add_data = |data: &[u8], data_tokens_of: u64| {
++        data_tokens = data_tokens.saturating_add(data_tokens_of);
++        data_bytes = data_bytes.saturating_add(data.len() as u64);
++    };
++
++    if let Some(keys) = &nonce_keys {
++        let mut encoded = rlp_list(keys.iter().flat_map(|k| rlp_uint(&k.to_be_bytes::<32>())));
++        if keys.is_empty() || nonce != u64::MAX {
++            encoded.extend(rlp_uint(&nonce.to_be_bytes()));
++        }
++        add_data(&encoded, tokens(&encoded));
++    }
++    for frame in fields.get("frames")?.as_array()? {
++        fixed = fixed.saturating_add(PER_FRAME_COST);
++        let target = bytes(frame.get("target"))?;
++        let target =
++            if target.is_empty() { sender } else { Address::try_from(&target[..]).ok()? };
++        let value = match frame.get("value") {
++            None => U256::ZERO,
++            value => quantity(value)?,
++        };
++        if !value.is_zero() && target != sender {
++            fixed = fixed.saturating_add(VALUE_COST);
++        }
++        let limit =
++            |a: &str, b: &str| u64::try_from(quantity(frame.get(a).or_else(|| frame.get(b)))?).ok();
++        execution = execution.saturating_add(limit("executionGas", "gasLimit")?);
++        state = state.saturating_add(limit("stateGas", "stateGasLimit")?);
++        let data = bytes(frame.get("data"))?;
++        add_data(&data, tokens(&data));
++    }
++    for signature in fields.get("signatures")?.as_array()? {
++        let scheme = u64::try_from(quantity(signature.get("scheme"))?).ok()?;
++        fixed = fixed.saturating_add(match scheme {
++            0 => 100,
++            1 => 2_800,
++            2 => 6_700,
++            _ => return None,
++        });
++        let signer = bytes(signature.get("signer"))?;
++        let msg = bytes(signature.get("msg"))?;
++        let witness = bytes(signature.get("signature"))?;
++        add_data(&signer, tokens(&signer));
++        add_data(&msg, tokens(&msg));
++        let witness_tokens =
++            if msg.is_empty() { 4 * witness.len() as u64 } else { tokens(&witness) };
++        add_data(&witness, witness_tokens);
++    }
++
++    let intrinsic = fixed.saturating_add(data_tokens.saturating_mul(DATA_TOKEN_STANDARD_COST));
++    let floor = fixed.saturating_add(data_bytes.saturating_mul(4 * TOTAL_COST_FLOOR_PER_TOKEN));
++    let gas = intrinsic.saturating_add(execution).max(floor).saturating_add(state);
++    (gas != u64::MAX).then_some(gas)
++}
++
++fn rlp_uint(be: &[u8]) -> Vec<u8> {
++    let digits = &be[be.iter().take_while(|b| **b == 0).count()..];
++    match digits {
++        [b] if *b < 0x80 => vec![*b],
++        _ => [&[0x80 + digits.len() as u8][..], digits].concat(),
++    }
++}
++
++fn rlp_list(payload: impl Iterator<Item = u8>) -> Vec<u8> {
++    let payload: Vec<u8> = payload.collect();
++    let mut out = if payload.len() < 56 {
++        vec![0xc0 + payload.len() as u8]
++    } else {
++        let len = (payload.len() as u64).to_be_bytes();
++        let len = &len[len.iter().take_while(|b| **b == 0).count()..];
++        [&[0xf7 + len.len() as u8][..], len].concat()
++    };
++    out.extend(payload);
++    out
++}
++
+ fn get_max_fee_per_gas(tx: &Transaction) -> Option<u64> {
+     match &tx.inner {
+         alloy::consensus::TxEnvelope::Legacy(_) => None,
+@@ -284,7 +563,7 @@ fn get_max_fee_per_gas(tx: &Transaction) -> Option<u64> {
      }
  }
  

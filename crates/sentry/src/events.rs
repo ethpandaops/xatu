@@ -103,15 +103,14 @@ fn checkpoint(c: &types::Checkpoint) -> Option<ev1::CheckpointV2> {
     })
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
-fn attestation_data(d: &AttestationData) -> Option<ev1::AttestationDataV2> {
-    Some(ev1::AttestationDataV2 {
+pub(crate) fn attestation_data(d: &AttestationData) -> ev1::AttestationDataV2 {
+    ev1::AttestationDataV2 {
         slot: u64v(d.slot.as_u64()),
         index: u64v(d.index),
         beacon_block_root: root(&d.beacon_block_root),
         source: checkpoint(&d.source),
         target: checkpoint(&d.target),
-    })
+    }
 }
 
 fn attestation_extra(
@@ -229,7 +228,7 @@ pub(crate) fn attestation(
             } else {
                 trimmed(signature)
             },
-            data: attestation_data(d),
+            data: Some(attestation_data(d)),
         }),
         extra: Some(AdditionalData::EthV1EventsAttestationV2(attestation_extra(
             w, now, d, attesting,
@@ -252,7 +251,7 @@ pub(crate) fn single_attestation(
         data: Data::EthV1EventsAttestationV2(ev1::AttestationV2 {
             aggregation_bits: String::new(),
             signature: String::new(),
-            data: attestation_data(&a.data),
+            data: Some(attestation_data(&a.data)),
         }),
         extra: Some(AdditionalData::EthV1EventsAttestationV2(attestation_extra(
             w,

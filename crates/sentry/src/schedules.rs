@@ -19,14 +19,13 @@ use xatu_proto::{
             AttestationDataSnapshot,
         },
         decorated_event::Data,
-        eth::v1 as ev1,
         event::Name,
     },
 };
 
 use crate::{
     beacon::lh,
-    events::{ChainReorg, Converted, Stamp, decorate, root},
+    events::{ChainReorg, Converted, Stamp, attestation_data, decorate},
     forkchoice::{Snapshot, reorg_converted},
     hexfmt::prefixed,
     produce_block_v4,
@@ -340,23 +339,7 @@ impl Sentry {
             let s = d.slot.as_u64();
             let c = Converted {
                 name: Name::BeaconApiEthV1ValidatorAttestationData,
-                data: Data::EthV1ValidatorAttestationData(ev1::AttestationDataV2 {
-                    slot: Some(UInt64Value { value: s }),
-                    index: Some(UInt64Value { value: d.index }),
-                    beacon_block_root: root(&d.beacon_block_root),
-                    source: Some(ev1::CheckpointV2 {
-                        epoch: Some(UInt64Value {
-                            value: d.source.epoch.as_u64(),
-                        }),
-                        root: root(&d.source.root),
-                    }),
-                    target: Some(ev1::CheckpointV2 {
-                        epoch: Some(UInt64Value {
-                            value: d.target.epoch.as_u64(),
-                        }),
-                        root: root(&d.target.root),
-                    }),
-                }),
+                data: Data::EthV1ValidatorAttestationData(attestation_data(&d)),
                 extra: Some(AdditionalData::EthV1ValidatorAttestationData(
                     AdditionalEthV1ValidatorAttestationDataData {
                         slot: Some(w.slot_v2(s, true)),

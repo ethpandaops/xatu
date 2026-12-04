@@ -249,7 +249,7 @@ async fn handle(
         peer: ip.parse().ok(),
     };
     match pipeline
-        .process_and_send(events, identity.as_ref(), &origin)
+        .process_and_send(MODULE, events, identity.as_ref(), &origin)
         .await
     {
         Ok(count) => {

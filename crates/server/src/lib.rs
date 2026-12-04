@@ -206,10 +206,16 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         None
     };
 
-    let ingester = if cfg.services.event_ingester.enabled {
+    let event_ingester = cfg.services.event_ingester.enabled;
+    let pipeline = if event_ingester || cfg.http_ingester.enabled {
+        let module = if event_ingester {
+            "event-ingester"
+        } else {
+            "http-ingester"
+        };
         Some(Arc::new(
             ingest::Pipeline::new(
-                "event-ingester",
+                module,
                 &cfg.services.event_ingester,
                 drift.clone(),
                 geo.clone(),
@@ -232,21 +238,6 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     } else {
         None
     };
-    let http = if cfg.http_ingester.enabled {
-        Some(Arc::new(
-            ingest::Pipeline::new(
-                "http-ingester",
-                &cfg.services.event_ingester,
-                drift.clone(),
-                geo.clone(),
-                cache.clone(),
-            )
-            .map_err(|e| anyhow!("failed to create HTTP ingester: failed to create pipeline: {e}"))?,
-        ))
-    } else {
-        None
-    };
-
     spawn_clock_drift(cfg.ntp_server.clone(), drift.clone());
     if !cfg.metrics_addr.is_empty() {
         tracing::info!(component = "server", addr = %cfg.metrics_addr, "Starting metrics server");
@@ -279,11 +270,13 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     routes.add_service(health.service());
     let mut registered = vec![(health::HealthService::NAME.to_string(), health::Health::methods())];
 
-    if let Some(p) = &ingester {
-        tracing::info!("server/module" = "event-ingester", "Starting module");
+    if let Some(p) = &pipeline {
         p.start()
             .await
             .map_err(|e| anyhow!("failed to start pipeline: {e}"))?;
+    }
+    if let Some(p) = pipeline.as_ref().filter(|_| event_ingester) {
+        tracing::info!("server/module" = "event-ingester", "Starting module");
         routes.add_service(
             EventIngesterServer::new(grpc::EventIngesterService { pipeline: p.clone() })
                 .accept_compressed(CompressionEncoding::Gzip)
@@ -341,12 +334,9 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
 
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut http_task = None;
-    if let Some(p) = &http {
+    if let Some(p) = pipeline.as_ref().filter(|_| cfg.http_ingester.enabled) {
         let addr = xatu_common::metrics::normalize_addr(&cfg.http_ingester.addr);
         tracing::info!("server/module" = "http-ingester", addr = %cfg.http_ingester.addr, "Starting HTTP ingester");
-        p.start()
-            .await
-            .map_err(|e| anyhow!("failed to start pipeline: {e}"))?;
         let listener = tokio::net::TcpListener::bind(&addr).await?;
         let app = http_ingester::router(p.clone())
             .layer(axum::middleware::from_fn(xatu_common::observability::http_server));
@@ -378,6 +368,10 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
             res?;
             return Err(anyhow!("gRPC server exited unexpectedly"));
         }
+        res = async { match &mut http_task { Some(t) => t.await, None => std::future::pending().await } } => {
+            res??;
+            return Err(anyhow!("HTTP ingester exited unexpectedly"));
+        }
     }
     tracing::info!(
         component = "server",
@@ -391,17 +385,14 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     if let Some(t) = http_task {
         tracing::info!("server/module" = "http-ingester", "Stopping HTTP ingester");
         t.await??;
-        if let Some(p) = &http {
-            p.stop()
-                .await
-                .map_err(|e| anyhow!("failed to stop pipeline: {e}"))?;
-        }
     }
-    if let Some(p) = &ingester {
-        tracing::info!("server/module" = "event-ingester", "Stopping module");
+    if let Some(p) = &pipeline {
+        if event_ingester {
+            tracing::info!("server/module" = "event-ingester", "Stopping module");
+        }
         p.stop()
             .await
-            .map_err(|e| anyhow!("rpc error: code = Internal desc = {e}"))?;
+            .map_err(|e| anyhow!("failed to stop pipeline: {e}"))?;
     }
     if let Some(c) = &coordinator {
         c.stop().await;

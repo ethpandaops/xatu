@@ -29,6 +29,7 @@ use xatu_server::{
 
 #[derive(Default)]
 struct SinkState {
+    created: AtomicUsize,
     failures: AtomicUsize,
     received: AtomicUsize,
     stopped: AtomicBool,
@@ -97,9 +98,11 @@ fn register_test_sink() {
     output::register_sink(
         "test",
         |config: &output::Config, _: ShippingMethod| {
+            let state = sink_state(&config.name);
+            state.created.fetch_add(1, Ordering::SeqCst);
             Ok(Arc::new(TestSink {
                 name: config.name.clone(),
-                state: sink_state(&config.name),
+                state,
             }))
         },
         |_| Ok(serde_json::json!({})),
@@ -131,7 +134,7 @@ async fn a_block_whose_write_failed_is_accepted_when_resent() {
     let sink = sink_state("resent-block");
     sink.failures.store(1, Ordering::SeqCst);
     let origin = Origin::default();
-    let send = || pipeline.process_and_send(parse_json_body(BLOCK).unwrap(), None, &origin);
+    let send = || pipeline.process_and_send("event-ingester", parse_json_body(BLOCK).unwrap(), None, &origin);
 
     assert!(send().await.is_err());
     assert_eq!(send().await.unwrap(), 1);
@@ -149,7 +152,12 @@ async fn blocks_are_kept_when_the_block_cache_is_unreachable() {
     .unwrap();
 
     let ingested = pipeline
-        .process_and_send(parse_json_body(BLOCK).unwrap(), None, &Origin::default())
+        .process_and_send(
+            "event-ingester",
+            parse_json_body(BLOCK).unwrap(),
+            None,
+            &Origin::default(),
+        )
         .await
         .unwrap();
 
@@ -170,7 +178,8 @@ async fn concurrent_copies_of_a_block_are_stored_once_through_redis() {
     .unwrap();
     let origin = Origin::default();
 
-    let sends = (0..32).map(|_| pipeline.process_and_send(parse_json_body(BLOCK).unwrap(), None, &origin));
+    let sends = (0..32)
+        .map(|_| pipeline.process_and_send("event-ingester", parse_json_body(BLOCK).unwrap(), None, &origin));
     let ingested: u64 = futures::future::try_join_all(sends).await.unwrap().iter().sum();
 
     assert_eq!(ingested, 1);
@@ -221,6 +230,16 @@ async fn post_events(port: u16) -> std::io::Result<String> {
     let mut response = String::new();
     conn.read_to_string(&mut response).await?;
     Ok(response)
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_grpc_and_http_ingesters_share_their_sinks() {
+    let server = server("shared").await.unwrap();
+
+    server.shutdown.cancel();
+    server.task.await.unwrap().unwrap();
+
+    assert_eq!(sink_state("shared").created.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test(start_paused = true)]

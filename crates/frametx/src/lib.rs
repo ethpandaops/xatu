@@ -9,7 +9,10 @@
 //! - `signatures` is present in the signature-list encoding, whose hash is
 //!   `keccak256(0x06 || payload)`, and absent in the proof-frame encoding, which carries signatures
 //!   and other proofs in PROOF frames and is identified by a hash binding the signature hash to the
-//!   proofs ([EIPs pull request 12714]).
+//!   proofs ([EIPs pull request 12714] at [`75fa26cc`]).
+//!
+//! PROOF is mode 3, and only in the proof-frame encoding. In the signature-list encoding, mode 3 is
+//! [EIP-7906]'s ASSERT and its data is priced like any other frame's.
 //!
 //! A transaction may also arrive in the [EIP-7594] network wrapper
 //! `[payload, wrapper_version, blobs, commitments, cell_proofs]`.
@@ -18,6 +21,8 @@
 //! [EIP-8250]: https://eips.ethereum.org/EIPS/eip-8250
 //! [EIP-7594]: https://eips.ethereum.org/EIPS/eip-7594
 //! [EIPs pull request 12714]: https://github.com/ethereum/EIPs/pull/12714
+//! [`75fa26cc`]: https://github.com/lightclient/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md
+//! [EIP-7906]: https://eips.ethereum.org/EIPS/eip-7906
 
 use alloy_consensus::TxEip8141;
 use alloy_eips::{
@@ -35,7 +40,7 @@ use alloy_rlp::{Decodable, Encodable, Header, RlpDecodable, RlpEncodable};
 pub const TX_TYPE: u8 = FRAME_TX_TYPE;
 
 const GAS_PER_BLOB: u64 = 131_072;
-const MODE_PROOF: u64 = 4;
+const MODE_PROOF: u64 = 3;
 const PROOF_COMMIT_FLAG: u64 = 0x8;
 const PROOF_CLAIM_SIZE: usize = 64;
 

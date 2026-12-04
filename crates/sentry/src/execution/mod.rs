@@ -24,8 +24,8 @@ use xatu_proto::{
     Timestamp,
     pbjson_types::{UInt32Value, UInt64Value},
     xatu::{
-        DecoratedEvent, Event, ExecutionStateSize, MempoolTransactionRemoved, Meta,
-        client_meta::AdditionalData, decorated_event::Data, event::Name,
+        ExecutionStateSize, MempoolTransactionRemoved, client_meta::AdditionalData, decorated_event::Data,
+        event::Name,
     },
 };
 
@@ -36,7 +36,12 @@ use self::{
     removals::RemovedTx,
     state_size::StateSizeWatcher,
 };
-use crate::{beacon::NETWORK_NAME_UNKNOWN, events::shift, hexfmt::prefixed, sentry::Sentry};
+use crate::{
+    beacon::NETWORK_NAME_UNKNOWN,
+    events::{Converted, decorate, shift},
+    hexfmt::prefixed,
+    sentry::Sentry,
+};
 
 const WATCHER_MEMPOOL: &str = "mempool";
 const WATCHER_STATE_SIZE: &str = "state_size";
@@ -337,21 +342,6 @@ impl Execution {
     }
 }
 
-fn event(name: Name, at: SystemTime, meta: xatu_proto::xatu::ClientMeta, data: Data) -> DecoratedEvent {
-    DecoratedEvent {
-        event: Some(Event {
-            name: name as i32,
-            date_time: Some(Timestamp::from(at)),
-            id: uuid::Uuid::new_v4().to_string(),
-        }),
-        meta: Some(Meta {
-            client: Some(meta),
-            server: None,
-        }),
-        data: Some(data),
-    }
-}
-
 async fn process_mempool_transaction(
     s: &Arc<Sentry>,
     client: &Client,
@@ -371,7 +361,7 @@ async fn process_mempool_transaction(
     };
     let from = fields.get("from").and_then(Value::as_str).unwrap_or_default();
     let drift = s.drift_ms();
-    let mut meta = s.client_meta(drift);
+    let meta = s.client_meta(drift);
     let tx = match tx::parse_from_pool(fields, &record.hash) {
         Ok(tx) => tx,
         Err(e) => {
@@ -388,13 +378,12 @@ async fn process_mempool_transaction(
             "Failed to get transaction sender through signature recovery"
         );
     }
-    meta.additional_data = Some(AdditionalData::MempoolTransactionV2(extra));
-    let ev = event(
-        Name::MempoolTransactionV2,
-        shift(record.first_seen, drift),
-        meta,
-        Data::MempoolTransactionV2(prefixed(&tx::raw(&tx))),
-    );
+    let c = Converted {
+        name: Name::MempoolTransactionV2,
+        data: Data::MempoolTransactionV2(prefixed(&tx::raw(&tx))),
+        extra: Some(AdditionalData::MempoolTransactionV2(extra)),
+    };
+    let ev = decorate(c, shift(record.first_seen, drift), meta);
     if let Err(e) = s.handle(ev).await {
         tracing::error!(module = "sentry", error = %e, tx_hash = %record.hash, "Failed to handle decorated event");
         return Err(e);
@@ -432,12 +421,12 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
             data.replacement_gas_tip_cap = replacement.gas_tip_cap.to_string();
             data.replacement_gas_fee_cap = replacement.gas_fee_cap.to_string();
         }
-        let ev = event(
-            Name::MempoolTransactionRemoved,
-            shift(r.detected_at, drift),
-            meta,
-            Data::MempoolTransactionRemoved(data),
-        );
+        let c = Converted {
+            name: Name::MempoolTransactionRemoved,
+            data: Data::MempoolTransactionRemoved(data),
+            extra: None,
+        };
+        let ev = decorate(c, shift(r.detected_at, drift), meta);
         if let Err(e) = s.handle(ev).await {
             tracing::error!(module = "sentry", error = %e, tx_hash = %tx.hash, "Failed to handle decorated event");
             continue;
@@ -478,12 +467,12 @@ async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: ExecutionSta
     }
     let state_root = data.state_root.clone();
     let block_number = data.block_number.clone();
-    let ev = event(
-        Name::ExecutionStateSize,
-        now,
-        meta,
-        Data::ExecutionStateSize(data),
-    );
+    let c = Converted {
+        name: Name::ExecutionStateSize,
+        data: Data::ExecutionStateSize(data),
+        extra: None,
+    };
+    let ev = decorate(c, now, meta);
     if let Err(e) = s.handle(ev).await {
         tracing::error!(
             module = "sentry",

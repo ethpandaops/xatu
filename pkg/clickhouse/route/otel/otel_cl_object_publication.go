@@ -36,6 +36,7 @@ func (b *otelClObjectPublicationBatch) FlattenTo(event *xatu.DecoratedEvent) err
 	appendCLTime(p.GetClosed().GetAt(), &b.ClosedDateTime, &b.ClosedMonoNs)
 	b.ClosedCause.Append(p.GetClosed().GetCause())
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

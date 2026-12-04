@@ -87,6 +87,7 @@ func (b *otelClContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.MaxTrackedReceipts.Append(p.GetMaxTrackedReceipts().GetValue())
 	b.SummaryTimeoutSlots.Append(p.GetSummaryTimeoutSlots().GetValue())
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

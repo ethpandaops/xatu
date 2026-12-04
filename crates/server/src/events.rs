@@ -225,6 +225,7 @@ telemetry! {
     envelope: {
         "OTEL_PQ_CONTEXT" => OtelPqContext,
         "OTEL_PQ_AGGREGATE_RECEIVED" => OtelPqAggregateReceived,
+        "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE" => OtelPqAggregateReceiveIncomplete,
         "OTEL_PQ_AGGREGATE_PROCESSED" => OtelPqAggregateProcessed,
         "OTEL_PQ_AGGREGATE_PUBLISHED" => OtelPqAggregatePublished,
         "OTEL_PQ_VALIDATION_BATCH" => OtelPqValidationBatch,

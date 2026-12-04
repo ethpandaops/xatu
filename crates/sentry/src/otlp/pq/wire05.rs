@@ -12,9 +12,10 @@ use super::types::{
     MISSING_KEY, NOT_EXPOSED, REASONS, VERIFY_SCOPES, message, metadata, point, point_missing, point_time,
     ref_fields, reference, time_of, val,
 };
+use super::wire06;
 use crate::otlp::{
     decode::{Object, quote},
-    record::Record,
+    record::{Record, SCHEMA_VERSION_06},
 };
 
 const NOT_REACHED: &str = "not_reached";
@@ -69,8 +70,8 @@ fn closed_at(o: &Object<'_>, r: &Record<'_>) -> Option<Closed> {
     Some(result)
 }
 
-fn admission(o: &Object<'_>) -> Option<Admission> {
-    let a = o.object("admission", true)?;
+fn admission(o: &Object<'_>, key: &str, required: bool) -> Option<Admission> {
+    let a = o.object(key, required)?;
     let mut result = Admission {
         outcome: a.enumeration(
             "outcome",
@@ -91,21 +92,21 @@ fn admission(o: &Object<'_>) -> Option<Admission> {
     Some(result)
 }
 
-fn publication_result(o: &Object<'_>) -> Option<PublicationResult> {
+fn publication_result(o: &Object<'_>, wire06: bool) -> Option<PublicationResult> {
     let p = o.object("result", true)?;
+    let mut outcomes = vec![
+        ACCEPTED,
+        "duplicate_suppressed",
+        "cancelled",
+        "failed",
+        PENDING,
+        UNKNOWN,
+    ];
+    if wire06 {
+        outcomes.push("suppressed");
+    }
     let mut result = PublicationResult {
-        outcome: p.enumeration(
-            "outcome",
-            true,
-            &[
-                ACCEPTED,
-                "duplicate_suppressed",
-                "cancelled",
-                "failed",
-                PENDING,
-                UNKNOWN,
-            ],
-        ),
+        outcome: p.enumeration("outcome", true, &outcomes),
         ..Default::default()
     };
     if OPEN_OUTCOMES.contains(&result.outcome.as_str()) || result.outcome.is_empty() {
@@ -126,21 +127,25 @@ fn publication_result(o: &Object<'_>) -> Option<PublicationResult> {
             result.stage = p.enumeration("stage", true, &["local", "network"]);
             result.reason = p.enumeration("reason", true, &["cancelled"]);
         }
+        "suppressed" => {
+            result.stage = p.enumeration("stage", true, &["network"]);
+            result.reason = p.enumeration("reason", true, &["stale"]);
+        }
         "failed" => {
             result.stage = p.enumeration("stage", true, &["local", "network"]);
-            result.reason = p.enumeration(
-                "reason",
-                true,
-                &[
-                    "queue_full",
-                    "encode_error",
-                    "no_peers",
-                    "invalid",
-                    "timeout",
-                    "other",
-                    "shutdown",
-                ],
-            );
+            let mut reasons = vec![
+                "queue_full",
+                "encode_error",
+                "no_peers",
+                "invalid",
+                "timeout",
+                "other",
+                "shutdown",
+            ];
+            if wire06 && result.stage == "local" {
+                reasons.push("no_topic");
+            }
+            result.reason = p.enumeration("reason", true, &reasons);
         }
         _ => {}
     }
@@ -151,10 +156,10 @@ fn publication_result(o: &Object<'_>) -> Option<PublicationResult> {
 pub(super) fn aggregate_processed(o: &Object<'_>, r: &Record<'_>) -> AggregateProcessed {
     let mut e = AggregateProcessed {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", false),
+        message: message(o, "message", false, r),
         attempt: reference(o, "attempt", true),
         submitted: point(o, "submitted", true),
-        admission: admission(o),
+        admission: admission(o, "admission", true),
         started: point(o, "started", true),
         finished: point(o, "finished", true),
         usable: point(o, "usable", true),
@@ -218,6 +223,9 @@ pub(super) fn aggregate_processed(o: &Object<'_>, r: &Record<'_>) -> AggregatePr
     check_summary(o, e.closed.as_ref(), &[e.usable.as_ref()]);
     let trusted = e.outcome == ACCEPTED || [INSERTED, ALREADY_AVAILABLE].contains(&e.pool_outcome.as_str());
     check_metadata(o, &e.metadata_status, e.vote.as_ref(), e.sizes.as_ref(), trusted);
+    if r.envelope.schema_version == SCHEMA_VERSION_06 {
+        wire06::check_metadata(o, e.message.as_ref(), e.vote.as_ref(), e.sizes.as_ref());
+    }
     e
 }
 
@@ -412,9 +420,10 @@ fn check_resolution(o: &Object<'_>, e: &AggregateProcessed) {
 }
 
 pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> AggregatePublication {
+    let wire06 = r.envelope.schema_version == SCHEMA_VERSION_06;
     let mut e = AggregatePublication {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", true),
+        message: message(o, "message", true, r),
         publication: reference(o, "publication", true),
         invoked: point(o, "invoked", true),
         operation: reference(o, "operation", false),
@@ -422,11 +431,15 @@ pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> Aggregate
         duty_revision: o.uint("duty_revision", false, 0),
         handoff: observed_point(o, "handoff", false),
         recipient_count: o.uint("recipient_count", false, 0),
-        result: publication_result(o),
+        result: publication_result(o, wire06),
         closed: closed_at(o, r),
         ..Default::default()
     };
     (e.metadata_status, e.vote, e.sizes) = metadata(o);
+    if wire06 {
+        e.origin_dispatch = point(o, "origin_dispatch", true);
+        e.handoff_admission = admission(o, "handoff_admission", false);
+    }
 
     let default_result = PublicationResult::default();
     let result = e.result.as_ref().unwrap_or(&default_result);
@@ -454,23 +467,31 @@ pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> Aggregate
         o.fail("handoff", format_args!("required when the call was not reached"));
     }
     let cause = e.closed.as_ref().map_or("", |c| c.cause.as_str());
-    if !cause.is_empty() && !result.outcome.is_empty() && result.stage.is_empty() == (cause == RESOLVED) {
+    let accepted_without_dispatch = wire06
+        && result.outcome == ACCEPTED
+        && missing_is(e.origin_dispatch.as_ref(), &[NOT_REACHED, NOT_EXPOSED]);
+    if !accepted_without_dispatch
+        && !cause.is_empty()
+        && !result.outcome.is_empty()
+        && result.stage.is_empty() == (cause == RESOLVED)
+    {
         o.fail(
             "closed.cause",
             format_args!("resolved exactly when the result is known"),
         );
     }
     let message_missing = e.message.as_ref().map_or("", |m| m.missing.as_str());
+    let identity = if wire06 { "message identity" } else { "gossip ID" };
     if result.outcome == ACCEPTED && (!message_missing.is_empty() || e.metadata_status != DECODED) {
         o.fail(
             "result",
-            format_args!("an accepted publication has a gossip ID and decoded metadata"),
+            format_args!("an accepted publication has a {identity} and decoded metadata"),
         );
     }
     if !message_missing.is_empty() && result.outcome != "failed" && result.outcome != "cancelled" {
         o.fail(
             "message",
-            format_args!("only a failed or cancelled publication lacks a gossip ID"),
+            format_args!("only a failed or cancelled publication lacks a {identity}"),
         );
     }
     check_summary(
@@ -478,6 +499,10 @@ pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> Aggregate
         e.closed.as_ref(),
         &[e.handoff.as_ref(), e.invoked.as_ref(), result.at.as_ref()],
     );
+    if wire06 {
+        check_publication06(o, &e, result);
+        wire06::check_metadata(o, e.message.as_ref(), e.vote.as_ref(), e.sizes.as_ref());
+    }
     check_metadata(
         o,
         &e.metadata_status,
@@ -486,6 +511,45 @@ pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> Aggregate
         result.outcome == ACCEPTED,
     );
     e
+}
+
+fn check_publication06(o: &Object<'_>, e: &AggregatePublication, result: &PublicationResult) {
+    let dispatch = e.origin_dispatch.as_ref();
+    if (result.stage == "local" || missing_is(e.invoked.as_ref(), &[NOT_REACHED]))
+        && !missing_is(dispatch, &[NOT_REACHED])
+    {
+        o.fail(
+            "origin_dispatch",
+            format_args!("dispatch was not reached before invocation"),
+        );
+    }
+    if ["suppressed", "duplicate_suppressed"].contains(&result.outcome.as_str())
+        && point_time(dispatch).is_some()
+    {
+        o.fail(
+            "origin_dispatch",
+            format_args!("a suppressed publication did not dispatch"),
+        );
+    }
+    if let Some(admission) = &e.handoff_admission {
+        if e.handoff.is_none() {
+            o.fail("handoff", format_args!("required with handoff_admission"));
+        }
+        if admission.outcome == REJECTED
+            && (result.stage != "local" || !["failed", "cancelled"].contains(&result.outcome.as_str()))
+        {
+            o.fail(
+                "handoff_admission",
+                format_args!("rejected handoff requires a local failure or cancellation"),
+            );
+        }
+        check_summary(o, e.closed.as_ref(), &[e.handoff.as_ref(), admission.at.as_ref()]);
+    }
+    check_summary(
+        o,
+        e.closed.as_ref(),
+        &[e.handoff.as_ref(), e.invoked.as_ref(), dispatch],
+    );
 }
 
 fn check_summary(o: &Object<'_>, closed: Option<&Closed>, points: &[Option<&Point>]) {

@@ -83,7 +83,7 @@ Sentry requires a single `yaml` config file. An example file can be found [here]
 
 ### OTLP log admission
 
-Sentry converts logs using `EventName` and `eth.telemetry.schema_version`. A registered event `<family>.<name>` becomes `OTEL_<FAMILY>_<NAME>`. For example, `pq.*` events of `eth.telemetry/0.4` and `eth.telemetry/0.5` go to the `otel_pq_*` tables after downstream export and ingestion. See [the 0.4 rollout notes](telemetry-wire-04.md) for duty timing semantics and storage compatibility. Sentry needs beacon node metadata to decorate these events and can receive them while the beacon node is syncing.
+Sentry converts logs using `EventName` and `eth.telemetry.schema_version`. A registered event `<family>.<name>` becomes `OTEL_<FAMILY>_<NAME>`. For example, `pq.*` events of `eth.telemetry/0.4`, `eth.telemetry/0.5` and `eth.telemetry/0.6` go to the `otel_pq_*` tables after downstream export and ingestion. See [the 0.4 rollout notes](telemetry-wire-04.md) for duty timing semantics and storage compatibility. Sentry needs beacon node metadata to decorate these events and can receive them while the beacon node is syncing.
 
 For asynchronous `xatu` outputs, admission means a nonblocking handoff to the local output queue. All applicable outputs are required for confirmed admission. An output that deliberately filters a record is inapplicable. Full wire success also covers deliberately filtered and unsupported records. For synchronous `xatu` outputs and other output types, the admission result may be unknown. These outputs keep their existing delivery behavior, and an unknown result alone keeps its existing wire response.
 
@@ -93,21 +93,33 @@ For asynchronous `xatu` outputs, admission means a nonblocking handoff to the lo
 
 `xatu_sentry_otlp_log_records_total{event_name,result}` counts decoded input record attempts. `admitted` counts confirmed queue handoffs. Other results include `admission_rejected` for a known pre-handoff refusal, `admission_incomplete` if one required output refused while another may have acted, `admission_unknown` when admission cannot be established, `filtered` for intentional filtering at all outputs, `unsupported` for an unknown event/schema pair, `rejected` for conversion failures, `unavailable` for missing Sentry metadata, and `cancelled` for records skipped after the request was canceled. A request retry can repeat these counts.
 
+### Wire 0.6 rollout and aggregate joins
+
+Apply migration 046, then upgrade the downstream writers, event ingesters, and Sentries before enabling wire 0.6 emitters. Confirm a canary record reaches ClickHouse and monitor unsupported events, rejected records, and output drops. Keep earlier producer versions available during the upgrade. [Wire migration guide](https://github.com/ethDreamer/pq-measurement-spec/blob/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/guides/migrating-to-wire-0.6.md)
+
+Wire 0.6 rows retain a source record digest. Identical retries collapse under `FINAL`. Conflicting rows remain visible when grouped by the source process and sequence, even when their source timestamps match. Review conflicts before joining. Earlier records keep their existing deduplication behavior.
+
+Resolve each publication, complete receipt, incomplete receive, or processing record against `otel_pq_context` by `(process_id, context_id)`. For coverage, count unresolved contexts per deduplicated event and recompute when late contexts appear. Use `(network, genesis_root, genesis_date_time, message_topic, transport, identity_rule, native_id)` for publication-to-receiver identity. For wire 0.5, treat `message_gossip_id` as the GossipSub native ID and resolve the legacy context's `gossip_id_algorithm` to the matching rule. Wire 0.6 uses `message_gossip_message_id` and the context's GossipSub rule, or `(message_slot, message_aggregator_index, message_woof_header_root)` under the Waggle rule. Effective Waggle push and request timing belongs to the comparison context. [PQ aggregate identity](https://github.com/ethDreamer/pq-measurement-spec/blob/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/spec/pq.md#pq-encoding-and-identity)
+
+Only complete receipts provide the `attempt_process_id` and `attempt_id` for processing joins. Read terminal tracking in `otel_pq_aggregate_receive_incomplete`. Both receive outcomes can have a Waggle readiness point and a sampled vector. Read the progress format to distinguish an omitted attachment from an observed tracker, and keep UInt32 max entries as unretained indices. Use `origin_dispatch_*` for the separately observed first peer dispatch. [PQ publication and receive semantics](https://github.com/ethDreamer/pq-measurement-spec/blob/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/spec/pq.md#aggregate-events)
+
 ### P2P bandwidth metrics
 
-To collect optional stream and Req/Resp byte counters, add the two names to the Sentry's existing allowlist. Both use the `OTEL_METRICS_SUM` event and the `otel_metrics_sum` table.
+Add the optional Waggle entry and component counters and the stream and Req/Resp byte counters to the Sentry's metric allowlist as needed. These instruments use the `OTEL_METRICS_SUM` event and the `otel_metrics_sum` table.
 
 ```yaml
 otlp:
   metricNamePrefixes:
     - eth.cl.gossip.
+    - eth.cl.waggle.io
+    - eth.cl.waggle.messages
     - eth.cl.p2p.stream.io
     - eth.cl.p2p.rpc.io
 ```
 
-Read `value_int` for exact P2P byte totals, including values above 2⁵³. `value` retains the Float64 representation. A point flagged as having no recorded value has a NULL `value_int` and is missing for interval calculations. The receiver can admit points before it has received their traffic context. Resolve coverage by source process in `otel_cl_traffic_context`. Nullable hook fields and empty method arrays represent undeclared coverage. Explicit `not_exposed` and `not_applicable` statuses are retained.
+Read `value_int` for exact byte and message totals, including values above 2⁵³. `value` retains the Float64 representation. A point flagged as having no recorded value has a NULL `value_int` and is missing for interval calculations. The receiver can admit points before it has received their traffic context. Resolve coverage by source process in `otel_cl_traffic_context`. Nullable hook fields and empty method arrays represent undeclared coverage. Explicit `not_exposed` and `not_applicable` statuses are retained.
 
-Apply migration 045 and deploy updated storage writers and Sentries before enabling producers that emit the optional `stream_io` and `rpc_io` context fields. Allowlist these counters on the collecting Sentries. [Bandwidth profile](https://github.com/ethDreamer/pq-measurement-spec/blob/d1dad191fcf5c50bc1eddf3e9942eafc94163f1f/spec/bandwidth.md)
+Migration 045 adds stream and Req/Resp coverage. Migration 046 adds `waggle_io_*` columns for the optional Waggle aggregate coverage and hook placement. Apply both before enabling wire 0.6 producers. [Bandwidth profile](https://github.com/ethDreamer/pq-measurement-spec/blob/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/spec/bandwidth.md)
 
 ### Output `xatu` configuration
 

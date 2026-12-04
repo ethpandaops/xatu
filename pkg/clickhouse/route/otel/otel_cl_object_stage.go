@@ -33,6 +33,7 @@ func (b *otelClObjectStageBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.Outcome.Append(p.GetOutcome())
 	b.Reason.Append(p.GetReason())
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

@@ -3,9 +3,13 @@ use opentelemetry_proto::tonic::{
     logs::v1::LogRecord,
     resource::v1::Resource,
 };
+use prost::Message as _;
+use sha2::{Digest as _, Sha256};
 use xatu_proto::xatu::telemetry::Envelope;
 
 use super::decode::{Decoder, is_uuid, key_values, quote};
+
+pub(super) const SCHEMA_VERSION_06: &str = "eth.telemetry/0.6";
 
 pub(crate) const ATTRIBUTE_NODE_ID: &str = "eth.node.id";
 pub(crate) const ATTRIBUTE_SERVICE_NAME: &str = "service.name";
@@ -52,7 +56,7 @@ pub(crate) fn new_record<'a>(
         return Err("timestamp is missing or out of range".into());
     }
 
-    let d = Decoder::default();
+    let d = Decoder::with_strict_integers(schema_version(record) == SCHEMA_VERSION_06);
     let res = d.object(
         "resource".into(),
         key_values(resource.map_or(&[][..], |r| &r.attributes)),
@@ -88,9 +92,55 @@ pub(crate) fn new_record<'a>(
     if let Some(err) = d.err() {
         return Err(err);
     }
+    if envelope.schema_version == SCHEMA_VERSION_06 {
+        envelope.record_digest = record_digest(record);
+    }
     Ok(Record {
         time_ns: ns as i64,
         envelope,
         attributes: payload,
     })
+}
+
+fn record_digest(record: &LogRecord) -> String {
+    let prefix = match record.event_name.as_str() {
+        "eth.cl.traffic_context" => "eth.cl.traffic.",
+        event if event.starts_with("eth.cl.") => "eth.cl.",
+        _ => "pq.",
+    };
+    let mut attributes: Vec<_> = record
+        .attributes
+        .iter()
+        .filter(|attr| attr.key.starts_with(prefix) || attr.key.starts_with(ENVELOPE_ATTRIBUTE_PREFIX))
+        .cloned()
+        .collect();
+    sort_map(&mut attributes);
+    let core = LogRecord {
+        event_name: record.event_name.clone(),
+        time_unix_nano: record.time_unix_nano,
+        attributes,
+        ..Default::default()
+    };
+    hex::encode(Sha256::digest(core.encode_to_vec()))
+}
+
+fn sort_map(attributes: &mut [KeyValue]) {
+    attributes.sort_unstable_by(|a, b| a.key.cmp(&b.key));
+    for attr in attributes {
+        if let Some(value) = attr.value.as_mut().and_then(|v| v.value.as_mut()) {
+            sort_nested_maps(value);
+        }
+    }
+}
+
+fn sort_nested_maps(value: &mut Value) {
+    match value {
+        Value::KvlistValue(map) => sort_map(&mut map.values),
+        Value::ArrayValue(array) => {
+            for value in array.values.iter_mut().filter_map(|v| v.value.as_mut()) {
+                sort_nested_maps(value);
+            }
+        }
+        _ => {}
+    }
 }

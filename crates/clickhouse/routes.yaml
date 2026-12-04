@@ -1322,6 +1322,11 @@ tables:
     telemetry: true
     roots: [payload.envelope]
     require: *telemetry
+  otel_pq_aggregate_receive_incomplete:
+    events: [OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
   otel_pq_aggregate_received:
     events: [OTEL_PQ_AGGREGATE_RECEIVED]
     telemetry: true
@@ -1356,6 +1361,11 @@ tables:
       selected_operations_present: is_set(payload.selected_operations)
       reused_messages_topic: pluck(payload.reused_messages.messages, topic)
       reused_messages_gossip_id: pluck(payload.reused_messages.messages, gossip_id)
+      reused_messages_transport: pluck(payload.reused_messages.messages, transport)
+      reused_messages_gossip_message_id: pluck(payload.reused_messages.messages, gossip_message_id)
+      reused_messages_slot: pluck_opt(payload.reused_messages.messages, slot)
+      reused_messages_aggregator_index: pluck_opt(payload.reused_messages.messages, aggregator_index)
+      reused_messages_woof_header_root: pluck(payload.reused_messages.messages, woof_header_root)
       reused_messages_present: is_set(payload.reused_messages)
       claims_by_slot_slot: pluck(payload.claims_by_slot.slot_claims, slot)
       claims_by_slot_claims: pluck(payload.claims_by_slot.slot_claims, claims)

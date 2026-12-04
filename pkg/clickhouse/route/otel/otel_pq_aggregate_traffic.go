@@ -46,6 +46,7 @@ func (b *otelPqAggregateTrafficBatch) FlattenTo(event *xatu.DecoratedEvent) erro
 	b.BucketsTxMessageCopies.Append(tx.messageCopies)
 	b.BucketsTxMissing.Append(tx.missing)
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

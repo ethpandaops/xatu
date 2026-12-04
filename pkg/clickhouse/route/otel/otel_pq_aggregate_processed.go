@@ -65,6 +65,14 @@ func (b *otelPqAggregateProcessedBatch) FlattenTo(event *xatu.DecoratedEvent) er
 	b.ClosedProcessID.Append(nullString(p.GetClosed().GetAt().GetProcessId()))
 	b.ClosedCause.Append(nullString(p.GetClosed().GetCause()))
 
+	message := p.GetMessage()
+	b.MessageTransport.Append(nullString(message.GetTransport()))
+	b.MessageGossipMessageID.Append(nullString(message.GetGossipMessageId()))
+	b.MessageSlot.Append(nullUInt(message.GetSlot()))
+	b.MessageAggregatorIndex.Append(nullUInt(message.GetAggregatorIndex()))
+	b.MessageWoofHeaderRoot.Append(nullFixed(message.GetWoofHeaderRoot()))
+
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

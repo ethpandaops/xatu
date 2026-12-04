@@ -265,6 +265,14 @@ message RpcIo {
   repeated RpcMethodCoverage methods = 3 [ json_name = "methods" ];
 }
 
+message WaggleIo {
+  string category = 1 [ json_name = "category" ];
+  string protocol = 2 [ json_name = "protocol" ];
+  string network_library_revision = 3 [ json_name = "network_library_revision" ];
+  TrafficCapability rx = 4 [ json_name = "rx" ];
+  TrafficCapability tx = 5 [ json_name = "tx" ];
+}
+
 // TrafficContext is an eth.cl.traffic_context event: the immutable chain
 // and bandwidth hook coverage of one emitting process.
 message TrafficContext {
@@ -282,4 +290,5 @@ message TrafficContext {
   // Omitted P2P fields represent undeclared coverage.
   StreamIo stream_io = 12 [ json_name = "stream_io" ];
   RpcIo rpc_io = 13 [ json_name = "rpc_io" ];
+  WaggleIo waggle_io = 14 [ json_name = "waggle_io" ];
 }

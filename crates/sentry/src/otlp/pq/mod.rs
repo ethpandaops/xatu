@@ -1,16 +1,17 @@
-//! Converts `pq.*` client telemetry events (`eth.telemetry/0.4` and `0.5`) from
+//! Converts `pq.*` client telemetry events (wire 0.4 to 0.6) from
 //! OTLP log records into typed Xatu events.
 
 mod events;
 mod types;
 mod wire05;
+mod wire06;
 
 use xatu_proto::xatu::{DecoratedEvent, decorated_event::Data, event::Name};
 
 use super::{
     Converter,
     decode::{Decoder, Object},
-    record::Record,
+    record::{Record, SCHEMA_VERSION_06},
 };
 
 /// Uses explicit publication targets and abandonment cutoffs.
@@ -31,7 +32,7 @@ macro_rules! converter {
     };
 }
 
-/// The 0.4 and 0.5 event versions.
+/// The supported PQ event and version pairs.
 pub(super) fn converters() -> Vec<Converter> {
     let wire04 = [
         converter!("pq.context", OtelPqContext, events::context),
@@ -88,11 +89,26 @@ pub(super) fn converters() -> Vec<Converter> {
             wire05::aggregate_publication
         )
     };
+    let wire06 = wire05
+        .clone()
+        .chain([
+            publication,
+            converter!(
+                "pq.aggregate_receive_incomplete",
+                OtelPqAggregateReceiveIncomplete,
+                wire06::aggregate_receive_incomplete
+            ),
+        ])
+        .map(|c| Converter {
+            schema_version: SCHEMA_VERSION_06,
+            ..c
+        });
     wire04
         .iter()
         .copied()
         .chain(wire05)
         .chain([publication])
+        .chain(wire06)
         .collect()
 }
 
@@ -103,7 +119,7 @@ fn convert(
     e: &mut DecoratedEvent,
     decode: impl FnOnce(&Object<'_>, &Record<'_>) -> Data,
 ) -> Result<(), String> {
-    let d = Decoder::default();
+    let d = Decoder::with_strict_integers(r.envelope.schema_version == SCHEMA_VERSION_06);
     let payload = d.object(
         "pq".into(),
         r.attributes.iter().filter_map(|kv| {
@@ -114,6 +130,9 @@ fn convert(
     );
     let data = decode(&payload, r);
     payload.done();
+    if r.envelope.schema_version == SCHEMA_VERSION_06 && d.err().is_none() {
+        wire06::check_attributes(&d, r, &data);
+    }
     if let Some(err) = d.err() {
         return Err(format!("{name}: {err}"));
     }

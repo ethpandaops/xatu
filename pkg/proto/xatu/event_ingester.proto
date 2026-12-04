@@ -2952,6 +2952,7 @@ message Event {
     // Events renamed by telemetry wire 0.5.
     OTEL_PQ_AGGREGATE_PUBLICATION = 185;
     OTEL_CL_OBJECT_PUBLICATION = 186;
+    OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE = 187;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3841,6 +3842,8 @@ message DecoratedEvent {
         [ json_name = "OTEL_PQ_AGGREGATE_PUBLICATION" ];
     xatu.telemetry.cl.ObjectPublication otel_cl_object_publication = 307
         [ json_name = "OTEL_CL_OBJECT_PUBLICATION" ];
+    xatu.telemetry.pq.AggregateReceiveIncomplete otel_pq_aggregate_receive_incomplete = 308
+        [ json_name = "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE" ];
   };
 }
 

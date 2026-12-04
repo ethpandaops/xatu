@@ -55,6 +55,7 @@ func (b *otelClObjectProcessedBatch) FlattenTo(event *xatu.DecoratedEvent) error
 	b.ReadinessGapDataAvailability.Append(nullString(p.GetDataAvailabilityGap()))
 	b.ReadinessGapExecution.Append(nullString(p.GetExecutionGap()))
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

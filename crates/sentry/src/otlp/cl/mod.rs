@@ -1,4 +1,4 @@
-//! Converts `eth.cl.*` client telemetry events (`eth.telemetry/0.4` and `0.5`)
+//! Converts `eth.cl.*` client telemetry events (wire 0.4 to 0.6)
 //! from OTLP log records into typed Xatu events.
 
 mod bandwidth;
@@ -11,7 +11,7 @@ use xatu_proto::xatu::{DecoratedEvent, decorated_event::Data, event::Name};
 use super::{
     Converter,
     decode::{Decoder, Object, quote},
-    record::Record,
+    record::{Record, SCHEMA_VERSION_06},
 };
 
 /// Uses explicit publication targets and abandonment cutoffs.
@@ -40,7 +40,7 @@ macro_rules! converter {
     };
 }
 
-/// The 0.4 and 0.5 event versions.
+/// The supported CL and traffic event and version pairs.
 pub(super) fn converters() -> Vec<Converter> {
     let wire04 = [
         converter!("eth.cl.context", OBJECT_PREFIX, OtelClContext, events::context),
@@ -91,11 +91,16 @@ pub(super) fn converters() -> Vec<Converter> {
             wire05::object_publication
         )
     };
+    let wire06 = wire05.clone().chain([publication]).map(|c| Converter {
+        schema_version: SCHEMA_VERSION_06,
+        ..c
+    });
     wire04
         .iter()
         .copied()
         .chain(wire05)
         .chain([publication])
+        .chain(wire06)
         .collect()
 }
 
@@ -107,7 +112,7 @@ fn convert(
     e: &mut DecoratedEvent,
     decode: impl FnOnce(&Object<'_>, &Record<'_>) -> (Data, String),
 ) -> Result<(), String> {
-    let d = Decoder::default();
+    let d = Decoder::with_strict_integers(r.envelope.schema_version == SCHEMA_VERSION_06);
     let (attrs, error_type) = payload_attributes(&d, r, prefix);
     let payload = d.object("cl".into(), attrs);
     let (data, want_error_type) = decode(&payload, r);

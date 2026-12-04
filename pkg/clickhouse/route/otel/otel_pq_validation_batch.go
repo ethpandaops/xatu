@@ -30,6 +30,7 @@ func (b *otelPqValidationBatchBatch) FlattenTo(event *xatu.DecoratedEvent) error
 	b.ProofVerifyNs.Append(nullUInt(p.GetProofVerifyNs()))
 	b.ProofVerifyScope.Append(p.GetProofVerifyScope())
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

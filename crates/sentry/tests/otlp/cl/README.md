@@ -12,3 +12,5 @@ checker accepts or rejects each of these records as indicated.
 
 `bandwidth-examples-05.json` includes the optional stream and Req/Resp context
 from [d1dad19](https://github.com/ethDreamer/pq-measurement-spec/blob/d1dad191fcf5c50bc1eddf3e9942eafc94163f1f/tests/fixtures/bandwidth/examples.json).
+
+Wire 0.6 object, native-stage and bandwidth examples are copied from the published [measurement spec](https://github.com/ethDreamer/pq-measurement-spec/tree/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/tests/fixtures).

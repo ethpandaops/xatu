@@ -116,6 +116,8 @@ otlp:
   httpAddr: ":4318"
   # metricNamePrefixes:
   #   - eth.cl.gossip.
+  #   - eth.cl.waggle.io
+  #   - eth.cl.waggle.messages
   #   - eth.cl.p2p.stream.io
   #   - eth.cl.p2p.rpc.io
 

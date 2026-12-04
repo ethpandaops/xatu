@@ -34,6 +34,7 @@ func (b *otelPqDutyScheduledBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.CommitteeMembers.Append(nullUInt(p.GetCommitteeMembers()))
 	b.CommitteesPerSlot.Append(nullUInt(p.GetCommitteesPerSlot()))
 
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

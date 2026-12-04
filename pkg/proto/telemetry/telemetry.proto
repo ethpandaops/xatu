@@ -28,4 +28,6 @@ message Envelope {
   string mode = 6 [ json_name = "mode" ];
   // SchemaVersion is the log attribute eth.telemetry.schema_version.
   string schema_version = 7 [ json_name = "schema_version" ];
+  // RecordDigest distinguishes conflicting wire 0.6 retries with the same source identity.
+  string record_digest = 8 [ json_name = "record_digest" ];
 }

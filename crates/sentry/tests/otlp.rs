@@ -163,7 +163,8 @@ fn any_value(v: &Json) -> AnyValue {
 /// The `error.type` a record's outcome requires, as the spec fixtures expect.
 fn error_type(record: &Json) -> Option<String> {
     let name = record["event_name"].as_str().unwrap();
-    let v05 = record["schema_version"] == "eth.telemetry/0.5";
+    let modern = record["schema_version"] != "eth.telemetry/0.4";
+    let v06 = record["schema_version"] == "eth.telemetry/0.6";
     let data = &record["data"];
     let of = |d: &Json, failures: &[&str]| -> Option<String> {
         let outcome = d["outcome"].as_str().unwrap_or_default();
@@ -175,7 +176,7 @@ fn error_type(record: &Json) -> Option<String> {
             _ => Some(outcome.into()),
         }
     };
-    match (name, v05) {
+    match (name, modern) {
         ("eth.cl.object_publication", _) => of(&data["result"], &["failed"]),
         ("eth.cl.object_processed", true) => of(data, &["rejected", "error", "dropped", "decode_error"])
             .or_else(|| of(&data["admission"], &["rejected"])),
@@ -193,6 +194,25 @@ fn error_type(record: &Json) -> Option<String> {
             ],
         ),
         ("eth.cl.object_stage", false) => of(data, &["invalid", "error", "cancelled"]),
+        ("pq.aggregate_receive_incomplete" | "pq.operation_completed", _) if v06 => {
+            of(data, &["failed", "expired"])
+        }
+        ("pq.aggregate_publication", _) if v06 => of(&data["result"], &["failed"]),
+        ("pq.aggregate_processed", _) if v06 => {
+            if data["pool_outcome"] == "error" {
+                return Some(
+                    data["pool_reason"]
+                        .as_str()
+                        .filter(|r| *r != "none")
+                        .unwrap_or("error")
+                        .into(),
+                );
+            }
+            of(data, &["rejected", "error", "dropped", "decode_error"])
+                .or_else(|| of(&data["admission"], &["rejected"]))
+        }
+        ("pq.validation_batch", _) if v06 => of(data, &["failed"]),
+        ("pq.duty_completed", _) if v06 => of(data, &["failed", "unavailable", "missed_deadline"]),
         _ => None,
     }
 }
@@ -302,9 +322,12 @@ fn fixtures() -> Vec<(String, Json, bool)> {
 fn converted(name: &str, version: &str) -> bool {
     let versions: &[&str] = match name {
         "pq.aggregate_published" | "eth.cl.object_published" => &["eth.telemetry/0.4"],
-        "pq.aggregate_publication" | "eth.cl.object_publication" => &["eth.telemetry/0.5"],
+        "pq.aggregate_publication" | "eth.cl.object_publication" => {
+            &["eth.telemetry/0.5", "eth.telemetry/0.6"]
+        }
+        "pq.aggregate_receive_incomplete" => &["eth.telemetry/0.6"],
         n if n.starts_with("pq.") || n.starts_with("eth.cl.") && n != "eth.cl.packet_sent" => {
-            &["eth.telemetry/0.4", "eth.telemetry/0.5"]
+            &["eth.telemetry/0.4", "eth.telemetry/0.5", "eth.telemetry/0.6"]
         }
         _ => &[],
     };
@@ -363,7 +386,7 @@ async fn spec_fixtures_are_accepted_or_rejected_as_the_spec_says() {
             accepted += 1;
         }
     }
-    assert_eq!((accepted, rejected), (501, 118));
+    assert_eq!((accepted, rejected), (571, 129));
 }
 
 #[tokio::test]
@@ -917,4 +940,453 @@ async fn p2p_byte_points_keep_exact_integers_as_generic_sums() {
             }
         }
     }
+}
+
+fn wire06_fixture(name: &str, matches: impl Fn(&Json) -> bool) -> Json {
+    fixtures()
+        .into_iter()
+        .find(|(_, record, invalid)| {
+            !invalid
+                && record["schema_version"] == "eth.telemetry/0.6"
+                && record["event_name"] == name
+                && matches(&record["data"])
+        })
+        .unwrap()
+        .1
+}
+
+#[tokio::test]
+async fn wire06_waggle_receive_keeps_exact_points_and_progress_presence() {
+    use opentelemetry_proto::tonic::collector::logs::v1::ExportLogsServiceResponse;
+
+    let h = Harness::start().await;
+    let mut client = h.logs().await;
+    let mut complete = wire06_fixture("pq.aggregate_received", |data| {
+        data["message"]["transport"] == "waggle"
+    });
+    let mut incomplete = wire06_fixture("pq.aggregate_receive_incomplete", |_| true);
+    let complete_data = &mut complete["data"];
+    let ready_ns = complete_data["reconstruction_ready"]["mono_ns"]
+        .as_str()
+        .unwrap()
+        .parse::<u64>()
+        .unwrap()
+        + 999;
+    complete_data["reconstruction_ready"]["mono_ns"] = json!(ready_ns.to_string());
+    let req = logs_request(&complete);
+    let complete_data = &complete["data"];
+    let (code, body) = h
+        .post("/v1/logs", "application/x-protobuf", None, req.encode_to_vec())
+        .await;
+    assert_eq!(code, 200);
+    assert_eq!(
+        ExportLogsServiceResponse::decode(body.as_slice())
+            .unwrap()
+            .partial_success,
+        None
+    );
+    let event = h.take_events().pop().unwrap();
+    let event = DecoratedEvent::decode(event.encode_to_vec().as_slice()).unwrap();
+    let Some(EventData::OtelPqAggregateReceived(receipt)) = event.data else {
+        panic!("expected a complete receipt");
+    };
+    let message = receipt.message.unwrap();
+    assert_eq!(message.transport, "waggle");
+    assert_eq!(
+        message.woof_header_root,
+        complete_data["message"]["woof_header_root"]
+    );
+    assert_eq!(
+        message.slot.unwrap().value,
+        complete_data["message"]["slot"].as_u64().unwrap()
+    );
+    assert_eq!(
+        message.aggregator_index.unwrap().value,
+        complete_data["message"]["aggregator_index"].as_u64().unwrap()
+    );
+    assert_ne!(receipt.tracking, receipt.attempt);
+    assert_eq!(
+        receipt
+            .reconstruction_ready
+            .unwrap()
+            .time
+            .unwrap()
+            .mono_ns
+            .unwrap()
+            .value,
+        ready_ns
+    );
+    let progress = receipt.waggle_progress.unwrap();
+    assert_eq!(progress.format, "woof_all_64_v1");
+    assert_eq!(
+        progress.piece_offsets_us,
+        serde_json::from_value::<Vec<u32>>(complete_data["waggle_progress"]["piece_offsets_us"].clone())
+            .unwrap()
+    );
+
+    let data = &mut incomplete["data"];
+    data["outcome"] = json!("expired");
+    data["reason"] = json!("timeout");
+    data["reconstruction_ready"] = json!({"missing": "not_reached"});
+    data["waggle_progress"]["header_ready"] = json!({"missing": "not_exposed"});
+    data["waggle_progress"]["first_valid_piece"] = json!({"missing": "not_reached"});
+    data["waggle_progress"]["piece_offsets_us"] = json!(vec![u32::MAX; 64]);
+    let req = logs_request(&incomplete);
+    assert_eq!(
+        client.export(req).await.unwrap().into_inner().partial_success,
+        None
+    );
+    let Some(EventData::OtelPqAggregateReceiveIncomplete(end)) = h.take_events().pop().unwrap().data else {
+        panic!("expected native terminal incomplete receive");
+    };
+    assert_eq!(end.reason, "timeout");
+    assert_eq!(end.reconstruction_ready.unwrap().missing, "not_reached");
+    let progress = end.waggle_progress.unwrap();
+    assert_eq!(progress.piece_offsets_us, vec![u32::MAX; 64]);
+    assert_eq!(progress.header_ready.unwrap().missing, "not_exposed");
+
+    incomplete["data"]
+        .as_object_mut()
+        .unwrap()
+        .remove("waggle_progress");
+    let req = logs_request(&incomplete);
+    assert_eq!(
+        client.export(req).await.unwrap().into_inner().partial_success,
+        None
+    );
+    let Some(EventData::OtelPqAggregateReceiveIncomplete(end)) = h.take_events().pop().unwrap().data else {
+        panic!("expected native terminal incomplete receive without a progress attachment");
+    };
+    assert!(end.waggle_progress.is_none());
+}
+
+#[tokio::test]
+async fn wire06_routes_mixed_versions_and_rejects_malformed_typed_payloads() {
+    let h = Harness::start().await;
+    let mut client = h.logs().await;
+    let complete = wire06_fixture("pq.aggregate_received", |data| {
+        data["message"]["transport"] == "waggle"
+    });
+    let incomplete = wire06_fixture("pq.aggregate_receive_incomplete", |_| true);
+    let context = wire06_fixture("pq.context", |data| {
+        data["aggregate_transports"].get("waggle").is_some()
+    });
+    let traffic = wire06_fixture("eth.cl.traffic_context", |data| data.get("waggle_io").is_some());
+    let mut invalid = Vec::new();
+
+    let mut old_message = complete.clone();
+    old_message["data"]["message"] = json!({"topic": "/example", "gossip_id": "0x01"});
+    invalid.push(old_message);
+
+    let mut partial_ready = complete.clone();
+    partial_ready["data"]["waggle_progress"]["piece_offsets_us"][4] = json!(u32::MAX);
+    invalid.push(partial_ready);
+    let mut inaccurate_ready = complete.clone();
+    inaccurate_ready["data"]["waggle_progress"]["piece_offsets_us"] = json!(vec![0; 64]);
+    invalid.push(inaccurate_ready);
+    let mut overflow = incomplete.clone();
+    overflow["data"]["waggle_progress"]["piece_offsets_us"][4] = json!(u64::from(u32::MAX) + 1);
+    invalid.push(overflow);
+
+    let mut invalid_terminal = incomplete.clone();
+    invalid_terminal["data"]["reason"] = json!("evicted");
+    invalid.push(invalid_terminal);
+    let mut invalid_rule = context.clone();
+    invalid_rule["data"]["aggregate_transports"]["waggle"]["identity_rule"] = json!("local-name");
+    invalid.push(invalid_rule);
+    let mut invalid_waggle_io = traffic.clone();
+    invalid_waggle_io["data"]["waggle_io"]["category"] = json!("attestation");
+    invalid.push(invalid_waggle_io);
+    let mut traffic_wrong_version = traffic.clone();
+    traffic_wrong_version["schema_version"] = json!("eth.telemetry/0.5");
+    invalid.push(traffic_wrong_version);
+
+    let mut future = complete.clone();
+    future["schema_version"] = json!("eth.telemetry/0.7");
+    let legacy = fixtures()
+        .into_iter()
+        .find(|(_, record, invalid)| {
+            !invalid
+                && record["schema_version"] == "eth.telemetry/0.5"
+                && record["event_name"] == "pq.aggregate_received"
+        })
+        .unwrap()
+        .1;
+
+    let mut req = ExportLogsServiceRequest::default();
+    for record in [&complete, &incomplete, &future, &legacy]
+        .into_iter()
+        .chain(invalid.iter())
+        .chain([&context, &traffic])
+    {
+        req.resource_logs.extend(logs_request(record).resource_logs);
+    }
+    let rsp = client.export(req).await.unwrap().into_inner();
+    assert_eq!(
+        rsp.partial_success.unwrap().rejected_log_records,
+        invalid.len() as i64
+    );
+    let events = h.take_events();
+    assert_eq!(events.len(), 5);
+    assert!(matches!(
+        events[1].data,
+        Some(EventData::OtelPqAggregateReceiveIncomplete(_))
+    ));
+    let Some(EventData::OtelPqAggregateReceived(legacy)) = &events[2].data else {
+        panic!("expected a legacy receipt");
+    };
+    assert_eq!(
+        legacy.envelope.as_ref().unwrap().schema_version,
+        "eth.telemetry/0.5"
+    );
+    let message = legacy.message.as_ref().unwrap();
+    assert_ne!(message.gossip_id, "");
+    assert_eq!(message.transport, "");
+    let Some(EventData::OtelPqContext(context)) = &events[3].data else {
+        panic!("expected the later PQ context");
+    };
+    let waggle = context
+        .aggregate_transports
+        .as_ref()
+        .unwrap()
+        .waggle
+        .as_ref()
+        .unwrap();
+    assert_eq!(waggle.identity_rule, "woof-aggregate-id-v1");
+    assert_eq!(
+        waggle
+            .dissemination_policy
+            .as_ref()
+            .unwrap()
+            .request_delay_ms
+            .as_ref()
+            .unwrap()
+            .value,
+        100
+    );
+    let Some(EventData::OtelClTrafficContext(traffic)) = &events[4].data else {
+        panic!("expected the traffic context");
+    };
+    assert_eq!(traffic.waggle_io.as_ref().unwrap().category, "aggregate");
+}
+
+#[tokio::test]
+async fn waggle_byte_and_entry_counters_keep_exact_integer_sums() {
+    const BYTES: &str = "eth.cl.waggle.io";
+    const ENTRIES: &str = "eth.cl.waggle.messages";
+    const START: u64 = 1_800_000_000_000_000_009;
+    const END: u64 = START + 100_000_011;
+    let h = Harness::with_metric_prefixes(&[BYTES, ENTRIES]).await;
+    let directions = ["receive", "transmit"];
+    let components = ["pieces", "pieces_metadata", "object_id"];
+    let point = |direction, component: Option<&str>, value| {
+        let mut attributes = vec![
+            string("eth.cl.waggle.category", "aggregate"),
+            string("network.io.direction", direction),
+        ];
+        if let Some(component) = component {
+            attributes.push(string("eth.cl.waggle.component", component));
+        }
+        NumberDataPoint {
+            attributes,
+            start_time_unix_nano: START,
+            time_unix_nano: END,
+            value: Some(number_data_point::Value::AsInt(value)),
+            ..Default::default()
+        }
+    };
+    let sum = |name: &str, unit: &str, data_points| Metric {
+        name: name.into(),
+        unit: unit.into(),
+        data: Some(Data::Sum(Sum {
+            data_points,
+            aggregation_temporality: AggregationTemporality::Cumulative as i32,
+            is_monotonic: true,
+        })),
+        ..Default::default()
+    };
+    let counts = [0, (1 << 53) + 1, i64::MAX];
+    let bytes = directions
+        .into_iter()
+        .flat_map(|direction| {
+            components
+                .into_iter()
+                .zip(counts)
+                .map(move |(component, value)| point(direction, Some(component), value))
+        })
+        .collect();
+    let entries = directions
+        .into_iter()
+        .map(|direction| point(direction, None, 5))
+        .collect();
+    let req = ExportMetricsServiceRequest {
+        resource_metrics: vec![ResourceMetrics {
+            resource: Some(Resource {
+                attributes: vec![
+                    string("service.instance.id", PROCESS_ID),
+                    string("service.name", "lighthouse-bn"),
+                    string("eth.node.id", "emitter"),
+                ],
+                ..Default::default()
+            }),
+            scope_metrics: vec![ScopeMetrics {
+                scope: Some(InstrumentationScope {
+                    name: "lighthouse.eth.telemetry".into(),
+                    ..Default::default()
+                }),
+                metrics: vec![sum(BYTES, "By", bytes), sum(ENTRIES, "{message}", entries)],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }],
+    };
+    let (code, body) = h
+        .post("/v1/metrics", "application/x-protobuf", None, req.encode_to_vec())
+        .await;
+    assert_eq!(code, 200);
+    assert!(
+        ExportMetricsServiceResponse::decode(body.as_slice())
+            .unwrap()
+            .partial_success
+            .is_none()
+    );
+    let events = h.take_events();
+    assert_eq!(events.len(), 8);
+    for (index, event) in events.into_iter().enumerate() {
+        let event = DecoratedEvent::decode(event.encode_to_vec().as_slice()).unwrap();
+        let Some(EventData::OtelMetricsSum(point)) = event.data else {
+            panic!("expected a generic Sum event");
+        };
+        let metric = point.metric.unwrap();
+        assert!(point.is_monotonic);
+        assert_eq!(point.aggregation_temporality, "cumulative");
+        assert_eq!(metric.process_id, PROCESS_ID);
+        assert_eq!(metric.start_time_unix_ns.unwrap().value, START);
+        assert_eq!(metric.time_unix_ns.unwrap().value, END);
+        assert_eq!(metric.attributes["eth.cl.waggle.category"], "aggregate");
+        if index < 6 {
+            assert_eq!(metric.name, BYTES);
+            assert_eq!(metric.unit, "By");
+            assert_eq!(metric.attributes["network.io.direction"], directions[index / 3]);
+            assert_eq!(
+                metric.attributes["eth.cl.waggle.component"],
+                components[index % 3]
+            );
+            assert_eq!(point.value, Some(sum::Value::AsInt(counts[index % 3])));
+        } else {
+            assert_eq!(metric.name, ENTRIES);
+            assert_eq!(metric.unit, "{message}");
+            assert_eq!(metric.attributes["network.io.direction"], directions[index - 6]);
+            assert!(!metric.attributes.contains_key("eth.cl.waggle.component"));
+            assert_eq!(point.value, Some(sum::Value::AsInt(5)));
+        }
+    }
+}
+
+#[tokio::test]
+async fn wire06_retry_digest_uses_source_payload_and_ignores_map_order_and_observer_fields() {
+    let harness = Harness::start().await;
+    let mut client = harness.logs().await;
+    let mut fixture = wire06_fixture("pq.context", |data| {
+        data["aggregate_transports"].get("waggle").is_some()
+    });
+    let mut request = logs_request(&fixture);
+    let original = &request.resource_logs[0].scope_logs[0].log_records[0];
+    let mut retry = original.clone();
+    retry.attributes.reverse();
+    for attribute in &mut retry.attributes {
+        if let Some(Value::KvlistValue(map)) = attribute.value.as_mut().and_then(|value| value.value.as_mut())
+        {
+            map.values.reverse();
+        }
+    }
+    retry.observed_time_unix_nano = retry.time_unix_nano + 12;
+    retry.body = string("display", "retry display").value;
+
+    fixture["data"]["aggregate_transports"]["waggle"]["dissemination_policy"]["push_phase_ms"] = json!(0);
+    request.resource_logs[0].scope_logs[0]
+        .log_records
+        .extend([retry, log_record(&fixture)]);
+    assert_eq!(
+        client.export(request).await.unwrap().into_inner().partial_success,
+        None
+    );
+    let digests: Vec<_> = harness
+        .take_events()
+        .into_iter()
+        .map(|event| {
+            let Some(EventData::OtelPqContext(context)) = event.data else {
+                panic!("expected a PQ context");
+            };
+            context.envelope.unwrap().record_digest
+        })
+        .collect();
+    assert_eq!(digests.len(), 3);
+    assert_eq!(digests[0].len(), 64);
+    assert_eq!(digests[0], digests[1]);
+    assert_ne!(digests[0], digests[2]);
+}
+
+#[tokio::test]
+async fn wire06_publication_keeps_actual_native_disposition_and_independent_dispatch() {
+    let harness = Harness::start().await;
+    let mut client = harness.logs().await;
+    let original = wire06_fixture("pq.aggregate_publication", |data| {
+        data["message"]["transport"] == "waggle"
+    });
+    let mut suppressed = original.clone();
+    let data = &mut suppressed["data"];
+    data["result"]["outcome"] = json!("suppressed");
+    data["result"]["reason"] = json!("stale");
+    data["origin_dispatch"] = json!({"missing": "not_reached"});
+    let mut no_topic = original.clone();
+    let data = &mut no_topic["data"];
+    data["message"] =
+        json!({"topic": data["message"]["topic"], "transport": "waggle", "missing": "not_created"});
+    data["result"]["outcome"] = json!("failed");
+    data["result"]["stage"] = json!("local");
+    data["result"]["reason"] = json!("no_topic");
+    data["invoked"] = json!({"missing": "not_reached"});
+    data["origin_dispatch"] = json!({"missing": "not_reached"});
+    data["handoff_admission"] =
+        json!({"outcome": "rejected", "at": {"missing": "not_exposed"}, "reason": "other"});
+    let mut accepted_without_dispatch = original.clone();
+    accepted_without_dispatch["data"]["closed"]["cause"] = json!("expired");
+    accepted_without_dispatch["data"]["origin_dispatch"] = json!({"missing": "not_exposed"});
+    let mut request = ExportLogsServiceRequest::default();
+    for record in [&original, &suppressed, &no_topic, &accepted_without_dispatch] {
+        request.resource_logs.extend(logs_request(record).resource_logs);
+    }
+    assert_eq!(
+        client.export(request).await.unwrap().into_inner().partial_success,
+        None
+    );
+    let events = harness.take_events();
+    assert_eq!(events.len(), 4);
+    let publications: Vec<_> = events
+        .into_iter()
+        .map(|event| {
+            let Some(EventData::OtelPqAggregatePublication(publication)) = event.data else {
+                panic!("expected a publication");
+            };
+            publication
+        })
+        .collect();
+    assert!(publications[0].origin_dispatch.as_ref().unwrap().time.is_some());
+    assert_eq!(publications[1].result.as_ref().unwrap().reason, "stale");
+    assert_eq!(
+        publications[1].origin_dispatch.as_ref().unwrap().missing,
+        "not_reached"
+    );
+    assert_eq!(publications[2].result.as_ref().unwrap().reason, "no_topic");
+    assert_eq!(publications[2].message.as_ref().unwrap().missing, "not_created");
+    assert_eq!(
+        publications[2].handoff_admission.as_ref().unwrap().outcome,
+        "rejected"
+    );
+    assert_eq!(publications[3].closed.as_ref().unwrap().cause, "expired");
+    assert_eq!(
+        publications[3].origin_dispatch.as_ref().unwrap().missing,
+        "not_exposed"
+    );
 }

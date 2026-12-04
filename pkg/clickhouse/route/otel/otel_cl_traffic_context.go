@@ -87,6 +87,18 @@ func (b *otelClTrafficContextBatch) FlattenTo(event *xatu.DecoratedEvent) error 
 	b.RPCIoRxStatus.Append(rxStatuses)
 	b.RPCIoTxStatus.Append(txStatuses)
 
+	waggle := p.GetWaggleIo()
+	b.WaggleIoCategory.Append(trafficText(waggle.GetCategory()))
+	b.WaggleIoProtocol.Append(trafficText(waggle.GetProtocol()))
+	b.WaggleIoNetworkLibraryRevision.Append(trafficText(waggle.GetNetworkLibraryRevision()))
+	b.WaggleIoRxStatus.Append(trafficText(waggle.GetRx().GetStatus()))
+	b.WaggleIoRxHook.Append(trafficText(waggle.GetRx().GetHook()))
+	b.WaggleIoRxDispatchBeforeHook.Append(trafficText(waggle.GetRx().GetDispatchBeforeHook()))
+	b.WaggleIoTxStatus.Append(trafficText(waggle.GetTx().GetStatus()))
+	b.WaggleIoTxHook.Append(trafficText(waggle.GetTx().GetHook()))
+	b.WaggleIoTxDispatchBeforeHook.Append(trafficText(waggle.GetTx().GetDispatchBeforeHook()))
+
+	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
 

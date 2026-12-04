@@ -38,13 +38,17 @@ message RefList {
   repeated Ref refs = 1 [ json_name = "refs" ];
 }
 
-// Message identifies a gossip message by its full topic and gossip ID. A
-// publication that failed before the ID existed has an empty GossipId and
-// Missing set to not_created.
+// Message identifies an aggregate by its topic and native transport identity.
+// GossipId is the legacy wire 0.4 and 0.5 field.
 message Message {
   string topic = 1 [ json_name = "topic" ];
   string gossip_id = 2 [ json_name = "gossip_id" ];
   string missing = 3 [ json_name = "missing" ];
+  string transport = 4 [ json_name = "transport" ];
+  string gossip_message_id = 5 [ json_name = "gossip_message_id" ];
+  google.protobuf.UInt64Value slot = 6 [ json_name = "slot" ];
+  google.protobuf.UInt64Value aggregator_index = 7 [ json_name = "aggregator_index" ];
+  string woof_header_root = 8 [ json_name = "woof_header_root" ];
 }
 
 // MessageList is a list of messages whose presence is meaningful even when it
@@ -210,6 +214,60 @@ message TrafficBucket {
   TrafficCounts tx = 2 [ json_name = "tx" ];
 }
 
+message AggregateTransports {
+  AggregateTransport gossipsub = 1 [ json_name = "gossipsub" ];
+  AggregateTransport waggle = 2 [ json_name = "waggle" ];
+}
+
+message AggregateTransport {
+  string identity_rule = 1 [ json_name = "identity_rule" ];
+  ReceiptHook receipt = 2 [ json_name = "receipt" ];
+  IncompleteReceiveHook incomplete_receive = 3 [ json_name = "incomplete_receive" ];
+  PublishHook publish = 4 [ json_name = "publish" ];
+  ReconstructionHook reconstruction = 5 [ json_name = "reconstruction" ];
+  PieceProgressHook piece_progress = 6 [ json_name = "piece_progress" ];
+  DisseminationPolicy dissemination_policy = 7 [ json_name = "dissemination_policy" ];
+}
+
+message IncompleteReceiveHook {
+  string coverage = 1 [ json_name = "coverage" ];
+  string code_location = 2 [ json_name = "code_location" ];
+}
+
+message PublishHook {
+  string code_location = 1 [ json_name = "code_location" ];
+  string acceptance = 2 [ json_name = "acceptance" ];
+  string origin_dispatch = 3 [ json_name = "origin_dispatch" ];
+}
+
+message ReconstructionHook {
+  string coverage = 1 [ json_name = "coverage" ];
+  string code_location = 2 [ json_name = "code_location" ];
+  string condition = 3 [ json_name = "condition" ];
+}
+
+message PieceProgressHook {
+  string coverage = 1 [ json_name = "coverage" ];
+  string code_location = 2 [ json_name = "code_location" ];
+  string sampling_policy = 3 [ json_name = "sampling_policy" ];
+  string format = 4 [ json_name = "format" ];
+}
+
+message DisseminationPolicy {
+  google.protobuf.UInt32Value push_phase_ms = 1 [ json_name = "push_phase_ms" ];
+  string push_phase_ms_missing = 2 [ json_name = "push_phase_ms_missing" ];
+  google.protobuf.UInt32Value request_delay_ms = 3 [ json_name = "request_delay_ms" ];
+  string request_delay_ms_missing = 4 [ json_name = "request_delay_ms_missing" ];
+}
+
+message WaggleProgress {
+  string format = 1 [ json_name = "format" ];
+  Point header_ready = 2 [ json_name = "header_ready" ];
+  Point first_valid_piece = 3 [ json_name = "first_valid_piece" ];
+  // Index order is native, zero is exact and uint32 max is not retained.
+  repeated uint32 piece_offsets_us = 4 [ json_name = "piece_offsets_us" ];
+}
+
 // Context is the pq.context event.
 message Context {
   xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
@@ -229,6 +287,7 @@ message Context {
   string instrumentation_revision = 14 [ json_name = "instrumentation_revision" ];
   Hooks hooks = 15 [ json_name = "hooks" ];
   repeated string unavailable = 16 [ json_name = "unavailable" ];
+  AggregateTransports aggregate_transports = 17 [ json_name = "aggregate_transports" ];
 }
 
 // AggregateReceived is the pq.aggregate_received event.
@@ -237,6 +296,21 @@ message AggregateReceived {
   Message message = 2 [ json_name = "message" ];
   Ref attempt = 3 [ json_name = "attempt" ];
   Time received = 4 [ json_name = "received" ];
+  Ref tracking = 5 [ json_name = "tracking" ];
+  Point reconstruction_ready = 6 [ json_name = "reconstruction_ready" ];
+  WaggleProgress waggle_progress = 7 [ json_name = "waggle_progress" ];
+}
+
+// AggregateReceiveIncomplete closes native tracking without a complete application delivery.
+message AggregateReceiveIncomplete {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Message message = 2 [ json_name = "message" ];
+  Ref tracking = 3 [ json_name = "tracking" ];
+  Time terminal = 4 [ json_name = "terminal" ];
+  string outcome = 5 [ json_name = "outcome" ];
+  string reason = 6 [ json_name = "reason" ];
+  Point reconstruction_ready = 7 [ json_name = "reconstruction_ready" ];
+  WaggleProgress waggle_progress = 8 [ json_name = "waggle_progress" ];
 }
 
 // AggregateProcessed is the pq.aggregate_processed event.
@@ -297,7 +371,7 @@ message PublicationResult {
   string reason = 4 [ json_name = "reason" ];
 }
 
-// AggregatePublication is the pq.aggregate_publication event of wire 0.5.
+// AggregatePublication is the pq.aggregate_publication event.
 message AggregatePublication {
   xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
   Message message = 2 [ json_name = "message" ];
@@ -313,6 +387,8 @@ message AggregatePublication {
   string metadata_status = 12 [ json_name = "metadata_status" ];
   PublicationResult result = 13 [ json_name = "result" ];
   Closed closed = 14 [ json_name = "closed" ];
+  Point origin_dispatch = 15 [ json_name = "origin_dispatch" ];
+  Admission handoff_admission = 16 [ json_name = "handoff_admission" ];
 }
 
 // AggregatePublished is the pq.aggregate_published event.

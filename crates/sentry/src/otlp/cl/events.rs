@@ -9,11 +9,11 @@ use xatu_proto::{
     },
 };
 
-use super::bandwidth::{capability, rpc_io, stream_io};
-use super::{SCHEMA_VERSION_05, error_type, wire05};
+use super::bandwidth::{capability, rpc_io, stream_io, waggle_io};
+use super::{SCHEMA_VERSION_04, error_type, wire05};
 use crate::otlp::{
     decode::{GOSSIP_ID, Object, ROOT, UINT64, list, quote},
-    record::Record,
+    record::{Record, SCHEMA_VERSION_06},
 };
 
 pub(super) const MISSING_KEY: &str = "missing";
@@ -292,7 +292,7 @@ pub(super) fn object_received(o: &Object<'_>, r: &Record<'_>) -> (ObjectReceived
 }
 
 pub(super) fn object_processed(o: &Object<'_>, r: &Record<'_>) -> (ObjectProcessed, String) {
-    if r.envelope.schema_version == SCHEMA_VERSION_05 {
+    if r.envelope.schema_version != SCHEMA_VERSION_04 {
         let p = wire05::object_processed(o, r);
         let t = error_type(&p.outcome, &p.reason, wire05::PROCESS_FAILED);
         if !t.is_empty() {
@@ -515,7 +515,7 @@ pub(super) fn object_stage(o: &Object<'_>, r: &Record<'_>) -> (ObjectStage, Stri
         "invalid" => require_reason(o, &p.reason, &[INVALID_OBJECT, "invalid_block_hash"]),
         ERROR_OUTCOME => {
             let mut reasons = vec!["storage_error", "rpc_error", "timeout", "other"];
-            if r.envelope.schema_version == SCHEMA_VERSION_05
+            if r.envelope.schema_version != SCHEMA_VERSION_04
                 && (p.stage == STAGE_IMPORT || p.stage == STAGE_DATA_AVAILABILITY)
             {
                 reasons.push(INVALID_OBJECT);
@@ -526,10 +526,10 @@ pub(super) fn object_stage(o: &Object<'_>, r: &Record<'_>) -> (ObjectStage, Stri
         _ => {}
     }
     occurred_at(o, r, p.observed.as_ref());
-    let failures: &[&str] = if r.envelope.schema_version == SCHEMA_VERSION_05 {
-        &["invalid", ERROR_OUTCOME]
-    } else {
+    let failures: &[&str] = if r.envelope.schema_version == SCHEMA_VERSION_04 {
         &["invalid", ERROR_OUTCOME, CANCELLED]
+    } else {
+        &["invalid", ERROR_OUTCOME]
     };
     let t = error_type(&p.outcome, &p.reason, failures);
     (p, t)
@@ -550,6 +550,7 @@ pub(super) fn traffic_context(o: &Object<'_>, r: &Record<'_>) -> (TrafficContext
         descriptors: Vec::new(),
         stream_io: None,
         rpc_io: None,
+        waggle_io: None,
     };
     let (values, _) = o.list("descriptors", true);
     if values.len() < 6 || values.len() > 16 {
@@ -591,10 +592,13 @@ pub(super) fn traffic_context(o: &Object<'_>, r: &Record<'_>) -> (TrafficContext
         d.done();
         c.descriptors.push(desc);
     }
-    if r.envelope.schema_version == SCHEMA_VERSION_05 {
+    if r.envelope.schema_version != SCHEMA_VERSION_04 {
         wire05::check_descriptors(o, &c.descriptors);
         c.stream_io = stream_io(o);
         c.rpc_io = rpc_io(o);
+    }
+    if r.envelope.schema_version == SCHEMA_VERSION_06 {
+        c.waggle_io = waggle_io(o);
     }
     (c, String::new())
 }

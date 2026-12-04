@@ -78,6 +78,7 @@ pub struct GroupRetryConfig {
     pub max_delay: Duration,
 }
 
+#[derive(Clone)]
 pub struct Message {
     pub payload: Vec<u8>,
     pub kafka: KafkaMeta,

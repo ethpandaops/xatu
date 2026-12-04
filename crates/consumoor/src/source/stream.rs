@@ -176,24 +176,12 @@ impl TopicStream {
                 }
             }
         }
-        let deadline = if period.is_zero() {
-            None
-        } else {
-            Some(Instant::now() + period)
-        };
+        let deadline = (!period.is_zero()).then(|| Instant::now() + period);
         while batch.len() < max {
-            let recv = self.consumer.recv();
-            let msg = if let Some(d) = deadline {
-                tokio::select! {
-                    r = recv => r,
-                    () = tokio::time::sleep_until(d) => break,
-                    _ = shutdown.changed() => break,
-                }
-            } else {
-                tokio::select! {
-                    r = recv => r,
-                    _ = shutdown.changed() => break,
-                }
+            let msg = tokio::select! {
+                r = self.consumer.recv() => r,
+                () = tokio::time::sleep_until(deadline.unwrap_or_else(Instant::now)), if deadline.is_some() => break,
+                _ = shutdown.changed() => break,
             };
             match msg {
                 Ok(m) => batch.push(to_message(&m)),
@@ -362,21 +350,10 @@ impl TopicStream {
     }
 
     async fn process_with_replay(&self, batch: &[Message], shutdown: watch::Receiver<bool>) -> bool {
-        let mut pending: Vec<&Message> = batch.iter().collect();
+        let mut pending: Option<Vec<Message>> = None;
         let mut delay = Duration::from_millis(100);
         loop {
-            let owned: Vec<Message> = pending
-                .iter()
-                .map(|m| Message {
-                    payload: m.payload.clone(),
-                    kafka: m.kafka.clone(),
-                })
-                .collect();
-            let msgs: &[Message] = if pending.len() == batch.len() {
-                batch
-            } else {
-                &owned
-            };
+            let msgs = pending.as_deref().unwrap_or(batch);
             let failures = self.output.write_batch(msgs).await;
             if failures.is_empty() {
                 return true;
@@ -384,7 +361,7 @@ impl TopicStream {
             if let Some(err) = failures.values().next() {
                 tracing::error!(topic = %self.topic, failed = failures.len(), error = %err, "Batch write failed; replaying nacked messages");
             }
-            pending = failures.keys().map(|i| pending[*i]).collect();
+            pending = Some(failures.keys().map(|i| msgs[*i].clone()).collect());
             if *shutdown.borrow() {
                 return false;
             }

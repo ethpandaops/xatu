@@ -3,8 +3,8 @@
 //!
 //! `/debug/pprof/profile` returns a CPU profile and `/debug/pprof/heap` a
 //! jemalloc heap profile, both gzipped pprof protobufs readable by
-//! `go tool pprof`. The interface's Go runtime profiles (goroutine, mutex and
-//! the like) return 404.
+//! `pprof`. The interface's profiles this implementation cannot produce
+//! (goroutine, mutex and the like) return 404.
 //!
 //! The heap profile needs the `heap-profiling` feature, which builds jemalloc
 //! with profiling support. That build roughly doubles jemalloc's alloc/free
@@ -58,7 +58,7 @@ const PROFILES: [(&str, &str); 3] = [
     ),
     (
         "profile",
-        "CPU profile. You can specify the duration in the seconds GET parameter. After you get the profile file, use the go tool pprof command to investigate the profile.",
+        "CPU profile. You can specify the duration in the seconds GET parameter. After you get the profile file, use the pprof tool to investigate the profile.",
     ),
 ];
 
@@ -202,9 +202,7 @@ async fn unknown_profile(Path(name): Path<String>) -> Response {
     if UNSUPPORTED_PROFILES.contains(&name.as_str()) {
         serve_error(
             StatusCode::NOT_FOUND,
-            &format!(
-                "Unknown profile: {name} is a Go runtime profile with no equivalent in this implementation"
-            ),
+            &format!("Unknown profile: {name} is not available in this implementation"),
         )
     } else {
         serve_error(StatusCode::NOT_FOUND, "Unknown profile")

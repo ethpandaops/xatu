@@ -520,22 +520,19 @@ pub fn ts_unix(ts: &Timestamp) -> i64 {
     ts.seconds
 }
 
-pub fn ts_millis(ts: &Timestamp) -> i64 {
-    ts.seconds
-        .wrapping_mul(1_000_000_000)
-        .wrapping_add(i64::from(ts.nanos))
-        / 1_000_000
+fn saturating_u32(secs: i64) -> u32 {
+    u32::try_from(secs.max(0)).unwrap_or(u32::MAX)
 }
 
 impl Push<i64> for DateTime {
     fn push(&mut self, secs: i64) {
-        self.0.push(secs as u32);
+        self.0.push(saturating_u32(secs));
     }
 }
 
 impl Push<Option<&Timestamp>> for DateTime {
     fn push(&mut self, ts: Option<&Timestamp>) {
-        self.0.push(ts.map_or(0, |t| ts_unix(t) as u32));
+        self.0.push(ts.map_or(0, |t| saturating_u32(ts_unix(t))));
     }
 }
 
@@ -584,13 +581,10 @@ impl<const P: u8> Default for DateTime64<P> {
 }
 
 impl<const P: u8> DateTime64<P> {
-    fn scale_from_nanos(nanos: i64) -> i64 {
-        nanos / 10_i64.pow(9 - u32::from(P.min(9)))
-    }
-
-    pub fn push_millis(&mut self, millis: i64) {
-        self.0
-            .push(Self::scale_from_nanos(millis.wrapping_mul(1_000_000)));
+    fn ticks(ts: &Timestamp) -> i64 {
+        let nanos = i128::from(ts.seconds) * 1_000_000_000 + i128::from(ts.nanos);
+        let ticks = nanos / 10_i128.pow(9 - u32::from(P.min(9)));
+        i64::try_from(ticks).unwrap_or(if ticks < 0 { i64::MIN } else { i64::MAX })
     }
 }
 
@@ -616,13 +610,7 @@ impl<const P: u8> Column for DateTime64<P> {
 
 impl<const P: u8> Push<Option<&Timestamp>> for DateTime64<P> {
     fn push(&mut self, ts: Option<&Timestamp>) {
-        self.0.push(ts.map_or(0, |t| {
-            Self::scale_from_nanos(
-                t.seconds
-                    .wrapping_mul(1_000_000_000)
-                    .wrapping_add(i64::from(t.nanos)),
-            )
-        }));
+        self.0.push(ts.map_or(0, Self::ticks));
     }
 }
 
@@ -972,5 +960,34 @@ impl Push<&std::collections::HashMap<String, String>> for MapCol<String, String>
     fn push(&mut self, value: &std::collections::HashMap<String, String>) {
         self.0
             .push(value.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timestamps_outside_the_column_range_saturate() {
+        let year_2286 = Timestamp {
+            seconds: 10_000_000_000,
+            nanos: 0,
+        };
+        let before_1970 = Timestamp {
+            seconds: -1,
+            nanos: 0,
+        };
+        let mut nanos = DateTime64::<9>::default();
+        nanos.push(Some(&year_2286));
+        let mut millis = DateTime64::<3>::default();
+        millis.push(Some(&year_2286));
+        let mut secs = DateTime::default();
+        secs.push(Some(&year_2286));
+        secs.push(Some(&before_1970));
+        secs.push(-5_i64);
+
+        assert_eq!(nanos.0, [i64::MAX]);
+        assert_eq!(millis.0, [10_000_000_000_000]);
+        assert_eq!(secs.0, [u32::MAX, 0, 0]);
     }
 }

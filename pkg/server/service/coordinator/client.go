@@ -32,6 +32,8 @@ import (
 
 const (
 	ServiceType = "coordinator"
+
+	maxExecutionConnectionAttempts = 3
 )
 
 type Client struct {
@@ -471,8 +473,7 @@ func (c *Client) CoordinateExecutionNodeRecords(ctx context.Context, req *xatu.C
 
 		activities = append(activities, activity)
 
-		// ignore nodes that have been connected to too many times
-		if record.ConnectionAttempts < 100 {
+		if record.GetConnected() || record.GetConnectionAttempts() < maxExecutionConnectionAttempts {
 			targetedNodes = append(targetedNodes, record.NodeRecord)
 		}
 

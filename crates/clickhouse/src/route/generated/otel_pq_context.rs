@@ -69,6 +69,36 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_version_patch: StrCol,
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
+    pub(crate) aggregate_transports_gossipsub_identity_rule: Nullable<StrCol>,
+    pub(crate) aggregate_transports_gossipsub_receipt_code_location: Nullable<StrCol>,
+    pub(crate) aggregate_transports_gossipsub_receipt_decompression: Nullable<StrCol>,
+    pub(crate) aggregate_transports_gossipsub_receipt_deduplication: Nullable<StrCol>,
+    pub(crate) aggregate_transports_gossipsub_incomplete_receive_coverage: Nullable<StrCol>,
+    pub(crate) aggregate_transports_gossipsub_incomplete_receive_code_location: Nullable<StrCol>,
+    pub(crate) aggregate_transports_gossipsub_publish_code_location: Nullable<StrCol>,
+    pub(crate) aggregate_transports_gossipsub_publish_acceptance: Nullable<StrCol>,
+    pub(crate) aggregate_transports_gossipsub_publish_origin_dispatch: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_identity_rule: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_receipt_code_location: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_receipt_decompression: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_receipt_deduplication: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_incomplete_receive_coverage: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_incomplete_receive_code_location: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_publish_code_location: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_publish_acceptance: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_publish_origin_dispatch: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_reconstruction_coverage: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_reconstruction_code_location: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_reconstruction_condition: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_piece_progress_coverage: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_piece_progress_code_location: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_piece_progress_sampling_policy: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_piece_progress_format: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing: Nullable<StrCol>,
+    pub(crate) aggregate_transports_waggle_dissemination_policy_push_phase_ms: Nullable<Col<u32>>,
+    pub(crate) aggregate_transports_waggle_dissemination_policy_request_delay_ms: Nullable<Col<u32>>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -186,6 +216,36 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_version_patch",
         "meta_consensus_implementation",
         "meta_client_clock_drift",
+        "aggregate_transports_gossipsub_identity_rule",
+        "aggregate_transports_gossipsub_receipt_code_location",
+        "aggregate_transports_gossipsub_receipt_decompression",
+        "aggregate_transports_gossipsub_receipt_deduplication",
+        "aggregate_transports_gossipsub_incomplete_receive_coverage",
+        "aggregate_transports_gossipsub_incomplete_receive_code_location",
+        "aggregate_transports_gossipsub_publish_code_location",
+        "aggregate_transports_gossipsub_publish_acceptance",
+        "aggregate_transports_gossipsub_publish_origin_dispatch",
+        "aggregate_transports_waggle_identity_rule",
+        "aggregate_transports_waggle_receipt_code_location",
+        "aggregate_transports_waggle_receipt_decompression",
+        "aggregate_transports_waggle_receipt_deduplication",
+        "aggregate_transports_waggle_incomplete_receive_coverage",
+        "aggregate_transports_waggle_incomplete_receive_code_location",
+        "aggregate_transports_waggle_publish_code_location",
+        "aggregate_transports_waggle_publish_acceptance",
+        "aggregate_transports_waggle_publish_origin_dispatch",
+        "aggregate_transports_waggle_reconstruction_coverage",
+        "aggregate_transports_waggle_reconstruction_code_location",
+        "aggregate_transports_waggle_reconstruction_condition",
+        "aggregate_transports_waggle_piece_progress_coverage",
+        "aggregate_transports_waggle_piece_progress_code_location",
+        "aggregate_transports_waggle_piece_progress_sampling_policy",
+        "aggregate_transports_waggle_piece_progress_format",
+        "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing",
+        "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing",
+        "aggregate_transports_waggle_dissemination_policy_push_phase_ms",
+        "aggregate_transports_waggle_dissemination_policy_request_delay_ms",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -281,6 +341,89 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_consensus_implementation")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
+        self.aggregate_transports_gossipsub_identity_rule
+            .encode_into(&mut b, "aggregate_transports_gossipsub_identity_rule")?;
+        self.aggregate_transports_gossipsub_receipt_code_location
+            .encode_into(&mut b, "aggregate_transports_gossipsub_receipt_code_location")?;
+        self.aggregate_transports_gossipsub_receipt_decompression
+            .encode_into(&mut b, "aggregate_transports_gossipsub_receipt_decompression")?;
+        self.aggregate_transports_gossipsub_receipt_deduplication
+            .encode_into(&mut b, "aggregate_transports_gossipsub_receipt_deduplication")?;
+        self.aggregate_transports_gossipsub_incomplete_receive_coverage
+            .encode_into(
+                &mut b,
+                "aggregate_transports_gossipsub_incomplete_receive_coverage",
+            )?;
+        self.aggregate_transports_gossipsub_incomplete_receive_code_location
+            .encode_into(
+                &mut b,
+                "aggregate_transports_gossipsub_incomplete_receive_code_location",
+            )?;
+        self.aggregate_transports_gossipsub_publish_code_location
+            .encode_into(&mut b, "aggregate_transports_gossipsub_publish_code_location")?;
+        self.aggregate_transports_gossipsub_publish_acceptance
+            .encode_into(&mut b, "aggregate_transports_gossipsub_publish_acceptance")?;
+        self.aggregate_transports_gossipsub_publish_origin_dispatch
+            .encode_into(&mut b, "aggregate_transports_gossipsub_publish_origin_dispatch")?;
+        self.aggregate_transports_waggle_identity_rule
+            .encode_into(&mut b, "aggregate_transports_waggle_identity_rule")?;
+        self.aggregate_transports_waggle_receipt_code_location
+            .encode_into(&mut b, "aggregate_transports_waggle_receipt_code_location")?;
+        self.aggregate_transports_waggle_receipt_decompression
+            .encode_into(&mut b, "aggregate_transports_waggle_receipt_decompression")?;
+        self.aggregate_transports_waggle_receipt_deduplication
+            .encode_into(&mut b, "aggregate_transports_waggle_receipt_deduplication")?;
+        self.aggregate_transports_waggle_incomplete_receive_coverage
+            .encode_into(&mut b, "aggregate_transports_waggle_incomplete_receive_coverage")?;
+        self.aggregate_transports_waggle_incomplete_receive_code_location
+            .encode_into(
+                &mut b,
+                "aggregate_transports_waggle_incomplete_receive_code_location",
+            )?;
+        self.aggregate_transports_waggle_publish_code_location
+            .encode_into(&mut b, "aggregate_transports_waggle_publish_code_location")?;
+        self.aggregate_transports_waggle_publish_acceptance
+            .encode_into(&mut b, "aggregate_transports_waggle_publish_acceptance")?;
+        self.aggregate_transports_waggle_publish_origin_dispatch
+            .encode_into(&mut b, "aggregate_transports_waggle_publish_origin_dispatch")?;
+        self.aggregate_transports_waggle_reconstruction_coverage
+            .encode_into(&mut b, "aggregate_transports_waggle_reconstruction_coverage")?;
+        self.aggregate_transports_waggle_reconstruction_code_location
+            .encode_into(&mut b, "aggregate_transports_waggle_reconstruction_code_location")?;
+        self.aggregate_transports_waggle_reconstruction_condition
+            .encode_into(&mut b, "aggregate_transports_waggle_reconstruction_condition")?;
+        self.aggregate_transports_waggle_piece_progress_coverage
+            .encode_into(&mut b, "aggregate_transports_waggle_piece_progress_coverage")?;
+        self.aggregate_transports_waggle_piece_progress_code_location
+            .encode_into(&mut b, "aggregate_transports_waggle_piece_progress_code_location")?;
+        self.aggregate_transports_waggle_piece_progress_sampling_policy
+            .encode_into(
+                &mut b,
+                "aggregate_transports_waggle_piece_progress_sampling_policy",
+            )?;
+        self.aggregate_transports_waggle_piece_progress_format
+            .encode_into(&mut b, "aggregate_transports_waggle_piece_progress_format")?;
+        self.aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing
+            .encode_into(
+                &mut b,
+                "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing",
+            )?;
+        self.aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing
+            .encode_into(
+                &mut b,
+                "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing",
+            )?;
+        self.aggregate_transports_waggle_dissemination_policy_push_phase_ms
+            .encode_into(
+                &mut b,
+                "aggregate_transports_waggle_dissemination_policy_push_phase_ms",
+            )?;
+        self.aggregate_transports_waggle_dissemination_policy_request_delay_ms
+            .encode_into(
+                &mut b,
+                "aggregate_transports_waggle_dissemination_policy_request_delay_ms",
+            )?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -419,6 +562,135 @@ impl crate::route::GeneratedBatch for Batch {
                     "meta_client_clock_drift".into(),
                     self.meta_client_clock_drift.snap(i),
                 );
+                r.insert(
+                    "aggregate_transports_gossipsub_identity_rule".into(),
+                    self.aggregate_transports_gossipsub_identity_rule.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_gossipsub_receipt_code_location".into(),
+                    self.aggregate_transports_gossipsub_receipt_code_location.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_gossipsub_receipt_decompression".into(),
+                    self.aggregate_transports_gossipsub_receipt_decompression.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_gossipsub_receipt_deduplication".into(),
+                    self.aggregate_transports_gossipsub_receipt_deduplication.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_gossipsub_incomplete_receive_coverage".into(),
+                    self.aggregate_transports_gossipsub_incomplete_receive_coverage
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_gossipsub_incomplete_receive_code_location".into(),
+                    self.aggregate_transports_gossipsub_incomplete_receive_code_location
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_gossipsub_publish_code_location".into(),
+                    self.aggregate_transports_gossipsub_publish_code_location.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_gossipsub_publish_acceptance".into(),
+                    self.aggregate_transports_gossipsub_publish_acceptance.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_gossipsub_publish_origin_dispatch".into(),
+                    self.aggregate_transports_gossipsub_publish_origin_dispatch
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_identity_rule".into(),
+                    self.aggregate_transports_waggle_identity_rule.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_receipt_code_location".into(),
+                    self.aggregate_transports_waggle_receipt_code_location.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_receipt_decompression".into(),
+                    self.aggregate_transports_waggle_receipt_decompression.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_receipt_deduplication".into(),
+                    self.aggregate_transports_waggle_receipt_deduplication.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_incomplete_receive_coverage".into(),
+                    self.aggregate_transports_waggle_incomplete_receive_coverage
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_incomplete_receive_code_location".into(),
+                    self.aggregate_transports_waggle_incomplete_receive_code_location
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_publish_code_location".into(),
+                    self.aggregate_transports_waggle_publish_code_location.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_publish_acceptance".into(),
+                    self.aggregate_transports_waggle_publish_acceptance.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_publish_origin_dispatch".into(),
+                    self.aggregate_transports_waggle_publish_origin_dispatch.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_reconstruction_coverage".into(),
+                    self.aggregate_transports_waggle_reconstruction_coverage.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_reconstruction_code_location".into(),
+                    self.aggregate_transports_waggle_reconstruction_code_location
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_reconstruction_condition".into(),
+                    self.aggregate_transports_waggle_reconstruction_condition.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_piece_progress_coverage".into(),
+                    self.aggregate_transports_waggle_piece_progress_coverage.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_piece_progress_code_location".into(),
+                    self.aggregate_transports_waggle_piece_progress_code_location
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_piece_progress_sampling_policy".into(),
+                    self.aggregate_transports_waggle_piece_progress_sampling_policy
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_piece_progress_format".into(),
+                    self.aggregate_transports_waggle_piece_progress_format.snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing".into(),
+                    self.aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing".into(),
+                    self.aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_dissemination_policy_push_phase_ms".into(),
+                    self.aggregate_transports_waggle_dissemination_policy_push_phase_ms
+                        .snap(i),
+                );
+                r.insert(
+                    "aggregate_transports_waggle_dissemination_policy_request_delay_ms".into(),
+                    self.aggregate_transports_waggle_dissemination_policy_request_delay_ms
+                        .snap(i),
+                );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -543,6 +815,237 @@ impl Flatten for Batch {
         self.hooks_validation_batch
             .push(p.hooks.as_ref().map_or("", |x| x.validation_batch.as_str()));
         self.unavailable.push(p.unavailable.as_slice());
+        self.aggregate_transports_gossipsub_identity_rule.push(nonempty(
+            p.aggregate_transports
+                .as_ref()
+                .and_then(|x| x.gossipsub.as_ref())
+                .map_or("", |x| x.identity_rule.as_str()),
+        ));
+        self.aggregate_transports_gossipsub_receipt_code_location
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.gossipsub.as_ref())
+                    .and_then(|x| x.receipt.as_ref())
+                    .map_or("", |x| x.code_location.as_str()),
+            ));
+        self.aggregate_transports_gossipsub_receipt_decompression
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.gossipsub.as_ref())
+                    .and_then(|x| x.receipt.as_ref())
+                    .map_or("", |x| x.decompression.as_str()),
+            ));
+        self.aggregate_transports_gossipsub_receipt_deduplication
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.gossipsub.as_ref())
+                    .and_then(|x| x.receipt.as_ref())
+                    .map_or("", |x| x.deduplication.as_str()),
+            ));
+        self.aggregate_transports_gossipsub_incomplete_receive_coverage
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.gossipsub.as_ref())
+                    .and_then(|x| x.incomplete_receive.as_ref())
+                    .map_or("", |x| x.coverage.as_str()),
+            ));
+        self.aggregate_transports_gossipsub_incomplete_receive_code_location
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.gossipsub.as_ref())
+                    .and_then(|x| x.incomplete_receive.as_ref())
+                    .map_or("", |x| x.code_location.as_str()),
+            ));
+        self.aggregate_transports_gossipsub_publish_code_location
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.gossipsub.as_ref())
+                    .and_then(|x| x.publish.as_ref())
+                    .map_or("", |x| x.code_location.as_str()),
+            ));
+        self.aggregate_transports_gossipsub_publish_acceptance
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.gossipsub.as_ref())
+                    .and_then(|x| x.publish.as_ref())
+                    .map_or("", |x| x.acceptance.as_str()),
+            ));
+        self.aggregate_transports_gossipsub_publish_origin_dispatch
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.gossipsub.as_ref())
+                    .and_then(|x| x.publish.as_ref())
+                    .map_or("", |x| x.origin_dispatch.as_str()),
+            ));
+        self.aggregate_transports_waggle_identity_rule.push(nonempty(
+            p.aggregate_transports
+                .as_ref()
+                .and_then(|x| x.waggle.as_ref())
+                .map_or("", |x| x.identity_rule.as_str()),
+        ));
+        self.aggregate_transports_waggle_receipt_code_location
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.receipt.as_ref())
+                    .map_or("", |x| x.code_location.as_str()),
+            ));
+        self.aggregate_transports_waggle_receipt_decompression
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.receipt.as_ref())
+                    .map_or("", |x| x.decompression.as_str()),
+            ));
+        self.aggregate_transports_waggle_receipt_deduplication
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.receipt.as_ref())
+                    .map_or("", |x| x.deduplication.as_str()),
+            ));
+        self.aggregate_transports_waggle_incomplete_receive_coverage
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.incomplete_receive.as_ref())
+                    .map_or("", |x| x.coverage.as_str()),
+            ));
+        self.aggregate_transports_waggle_incomplete_receive_code_location
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.incomplete_receive.as_ref())
+                    .map_or("", |x| x.code_location.as_str()),
+            ));
+        self.aggregate_transports_waggle_publish_code_location
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.publish.as_ref())
+                    .map_or("", |x| x.code_location.as_str()),
+            ));
+        self.aggregate_transports_waggle_publish_acceptance.push(nonempty(
+            p.aggregate_transports
+                .as_ref()
+                .and_then(|x| x.waggle.as_ref())
+                .and_then(|x| x.publish.as_ref())
+                .map_or("", |x| x.acceptance.as_str()),
+        ));
+        self.aggregate_transports_waggle_publish_origin_dispatch
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.publish.as_ref())
+                    .map_or("", |x| x.origin_dispatch.as_str()),
+            ));
+        self.aggregate_transports_waggle_reconstruction_coverage
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.reconstruction.as_ref())
+                    .map_or("", |x| x.coverage.as_str()),
+            ));
+        self.aggregate_transports_waggle_reconstruction_code_location
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.reconstruction.as_ref())
+                    .map_or("", |x| x.code_location.as_str()),
+            ));
+        self.aggregate_transports_waggle_reconstruction_condition
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.reconstruction.as_ref())
+                    .map_or("", |x| x.condition.as_str()),
+            ));
+        self.aggregate_transports_waggle_piece_progress_coverage
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.piece_progress.as_ref())
+                    .map_or("", |x| x.coverage.as_str()),
+            ));
+        self.aggregate_transports_waggle_piece_progress_code_location
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.piece_progress.as_ref())
+                    .map_or("", |x| x.code_location.as_str()),
+            ));
+        self.aggregate_transports_waggle_piece_progress_sampling_policy
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.piece_progress.as_ref())
+                    .map_or("", |x| x.sampling_policy.as_str()),
+            ));
+        self.aggregate_transports_waggle_piece_progress_format
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.piece_progress.as_ref())
+                    .map_or("", |x| x.format.as_str()),
+            ));
+        self.aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.dissemination_policy.as_ref())
+                    .map_or("", |x| x.push_phase_ms_missing.as_str()),
+            ));
+        self.aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing
+            .push(nonempty(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.dissemination_policy.as_ref())
+                    .map_or("", |x| x.request_delay_ms_missing.as_str()),
+            ));
+        self.aggregate_transports_waggle_dissemination_policy_push_phase_ms
+            .push(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.dissemination_policy.as_ref())
+                    .and_then(|x| x.push_phase_ms.as_ref())
+                    .map(|v| v.value),
+            );
+        self.aggregate_transports_waggle_dissemination_policy_request_delay_ms
+            .push(
+                p.aggregate_transports
+                    .as_ref()
+                    .and_then(|x| x.waggle.as_ref())
+                    .and_then(|x| x.dissemination_policy.as_ref())
+                    .and_then(|x| x.request_delay_ms.as_ref())
+                    .map(|v| v.value),
+            );
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

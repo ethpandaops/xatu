@@ -87,6 +87,23 @@ type otelPqAggregatePublicationBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	MessageTransport                          *proto.ColNullable[string]
+	MessageGossipMessageID                    *proto.ColNullable[string]
+	MessageSlot                               *proto.ColNullable[uint64]
+	MessageAggregatorIndex                    *proto.ColNullable[uint64]
+	MessageWoofHeaderRoot                     *proto.ColNullable[[]byte]
+	MessageMissing                            *proto.ColNullable[string]
+	OriginDispatchDateTime                    *proto.ColNullable[time.Time]
+	OriginDispatchMonoNs                      *proto.ColNullable[uint64]
+	OriginDispatchProcessID                   *proto.ColNullable[string]
+	OriginDispatchMissing                     *proto.ColNullable[string]
+	HandoffAdmissionOutcome                   *proto.ColNullable[string]
+	HandoffAdmissionReason                    *proto.ColNullable[string]
+	HandoffAdmissionDateTime                  *proto.ColNullable[time.Time]
+	HandoffAdmissionMonoNs                    *proto.ColNullable[uint64]
+	HandoffAdmissionProcessID                 *proto.ColNullable[string]
+	HandoffAdmissionMissing                   *proto.ColNullable[string]
+	RecordDigest                              proto.ColStr
 	rows                                      int
 }
 
@@ -120,6 +137,22 @@ func newotelPqAggregatePublicationBatch() *otelPqAggregatePublicationBatch {
 		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		MessageTransport:                          new(proto.ColStr).Nullable(),
+		MessageGossipMessageID:                    new(proto.ColStr).Nullable(),
+		MessageSlot:                               new(proto.ColUInt64).Nullable(),
+		MessageAggregatorIndex:                    new(proto.ColUInt64).Nullable(),
+		MessageWoofHeaderRoot:                     route.NewNullableFixedStr(66),
+		MessageMissing:                            new(proto.ColStr).Nullable(),
+		OriginDispatchDateTime:                    new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		OriginDispatchMonoNs:                      new(proto.ColUInt64).Nullable(),
+		OriginDispatchProcessID:                   new(proto.ColStr).Nullable(),
+		OriginDispatchMissing:                     new(proto.ColStr).Nullable(),
+		HandoffAdmissionOutcome:                   new(proto.ColStr).Nullable(),
+		HandoffAdmissionReason:                    new(proto.ColStr).Nullable(),
+		HandoffAdmissionDateTime:                  new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		HandoffAdmissionMonoNs:                    new(proto.ColUInt64).Nullable(),
+		HandoffAdmissionProcessID:                 new(proto.ColStr).Nullable(),
+		HandoffAdmissionMissing:                   new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -250,6 +283,23 @@ func (b *otelPqAggregatePublicationBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "message_transport", Data: b.MessageTransport},
+		{Name: "message_gossip_message_id", Data: b.MessageGossipMessageID},
+		{Name: "message_slot", Data: b.MessageSlot},
+		{Name: "message_aggregator_index", Data: b.MessageAggregatorIndex},
+		{Name: "message_woof_header_root", Data: b.MessageWoofHeaderRoot},
+		{Name: "message_missing", Data: b.MessageMissing},
+		{Name: "origin_dispatch_date_time", Data: b.OriginDispatchDateTime},
+		{Name: "origin_dispatch_mono_ns", Data: b.OriginDispatchMonoNs},
+		{Name: "origin_dispatch_process_id", Data: b.OriginDispatchProcessID},
+		{Name: "origin_dispatch_missing", Data: b.OriginDispatchMissing},
+		{Name: "handoff_admission_outcome", Data: b.HandoffAdmissionOutcome},
+		{Name: "handoff_admission_reason", Data: b.HandoffAdmissionReason},
+		{Name: "handoff_admission_date_time", Data: b.HandoffAdmissionDateTime},
+		{Name: "handoff_admission_mono_ns", Data: b.HandoffAdmissionMonoNs},
+		{Name: "handoff_admission_process_id", Data: b.HandoffAdmissionProcessID},
+		{Name: "handoff_admission_missing", Data: b.HandoffAdmissionMissing},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -327,6 +377,23 @@ func (b *otelPqAggregatePublicationBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.MessageTransport.Reset()
+	b.MessageGossipMessageID.Reset()
+	b.MessageSlot.Reset()
+	b.MessageAggregatorIndex.Reset()
+	b.MessageWoofHeaderRoot.Reset()
+	b.MessageMissing.Reset()
+	b.OriginDispatchDateTime.Reset()
+	b.OriginDispatchMonoNs.Reset()
+	b.OriginDispatchProcessID.Reset()
+	b.OriginDispatchMissing.Reset()
+	b.HandoffAdmissionOutcome.Reset()
+	b.HandoffAdmissionReason.Reset()
+	b.HandoffAdmissionDateTime.Reset()
+	b.HandoffAdmissionMonoNs.Reset()
+	b.HandoffAdmissionProcessID.Reset()
+	b.HandoffAdmissionMissing.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -335,7 +402,7 @@ func (b *otelPqAggregatePublicationBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 73)
+		row := make(map[string]any, 90)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -513,6 +580,87 @@ func (b *otelPqAggregatePublicationBatch) Snapshot() []map[string]any {
 		} else {
 			row["meta_client_clock_drift"] = nil
 		}
+		if v := b.MessageTransport.Row(i); v.Set {
+			row["message_transport"] = v.Value
+		} else {
+			row["message_transport"] = nil
+		}
+		if v := b.MessageGossipMessageID.Row(i); v.Set {
+			row["message_gossip_message_id"] = v.Value
+		} else {
+			row["message_gossip_message_id"] = nil
+		}
+		if v := b.MessageSlot.Row(i); v.Set {
+			row["message_slot"] = v.Value
+		} else {
+			row["message_slot"] = nil
+		}
+		if v := b.MessageAggregatorIndex.Row(i); v.Set {
+			row["message_aggregator_index"] = v.Value
+		} else {
+			row["message_aggregator_index"] = nil
+		}
+		if v := b.MessageWoofHeaderRoot.Row(i); v.Set {
+			row["message_woof_header_root"] = string(v.Value)
+		} else {
+			row["message_woof_header_root"] = nil
+		}
+		if v := b.MessageMissing.Row(i); v.Set {
+			row["message_missing"] = v.Value
+		} else {
+			row["message_missing"] = nil
+		}
+		if v := b.OriginDispatchDateTime.Row(i); v.Set {
+			row["origin_dispatch_date_time"] = v.Value.UnixNano()
+		} else {
+			row["origin_dispatch_date_time"] = nil
+		}
+		if v := b.OriginDispatchMonoNs.Row(i); v.Set {
+			row["origin_dispatch_mono_ns"] = v.Value
+		} else {
+			row["origin_dispatch_mono_ns"] = nil
+		}
+		if v := b.OriginDispatchProcessID.Row(i); v.Set {
+			row["origin_dispatch_process_id"] = v.Value
+		} else {
+			row["origin_dispatch_process_id"] = nil
+		}
+		if v := b.OriginDispatchMissing.Row(i); v.Set {
+			row["origin_dispatch_missing"] = v.Value
+		} else {
+			row["origin_dispatch_missing"] = nil
+		}
+		if v := b.HandoffAdmissionOutcome.Row(i); v.Set {
+			row["handoff_admission_outcome"] = v.Value
+		} else {
+			row["handoff_admission_outcome"] = nil
+		}
+		if v := b.HandoffAdmissionReason.Row(i); v.Set {
+			row["handoff_admission_reason"] = v.Value
+		} else {
+			row["handoff_admission_reason"] = nil
+		}
+		if v := b.HandoffAdmissionDateTime.Row(i); v.Set {
+			row["handoff_admission_date_time"] = v.Value.UnixNano()
+		} else {
+			row["handoff_admission_date_time"] = nil
+		}
+		if v := b.HandoffAdmissionMonoNs.Row(i); v.Set {
+			row["handoff_admission_mono_ns"] = v.Value
+		} else {
+			row["handoff_admission_mono_ns"] = nil
+		}
+		if v := b.HandoffAdmissionProcessID.Row(i); v.Set {
+			row["handoff_admission_process_id"] = v.Value
+		} else {
+			row["handoff_admission_process_id"] = nil
+		}
+		if v := b.HandoffAdmissionMissing.Row(i); v.Set {
+			row["handoff_admission_missing"] = v.Value
+		} else {
+			row["handoff_admission_missing"] = nil
+		}
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

@@ -80,6 +80,16 @@ type OtelClTrafficContextRow struct {
 	RpcIoMethod []string `ch:"rpc_io_method" json:"rpc_io_method"`
 	RpcIoRxStatus []string `ch:"rpc_io_rx_status" json:"rpc_io_rx_status"`
 	RpcIoTxStatus []string `ch:"rpc_io_tx_status" json:"rpc_io_tx_status"`
+	WaggleIoCategory *string `ch:"waggle_io_category" json:"waggle_io_category"`
+	WaggleIoProtocol *string `ch:"waggle_io_protocol" json:"waggle_io_protocol"`
+	WaggleIoNetworkLibraryRevision *string `ch:"waggle_io_network_library_revision" json:"waggle_io_network_library_revision"`
+	WaggleIoRxStatus *string `ch:"waggle_io_rx_status" json:"waggle_io_rx_status"`
+	WaggleIoRxHook *string `ch:"waggle_io_rx_hook" json:"waggle_io_rx_hook"`
+	WaggleIoRxDispatchBeforeHook *string `ch:"waggle_io_rx_dispatch_before_hook" json:"waggle_io_rx_dispatch_before_hook"`
+	WaggleIoTxStatus *string `ch:"waggle_io_tx_status" json:"waggle_io_tx_status"`
+	WaggleIoTxHook *string `ch:"waggle_io_tx_hook" json:"waggle_io_tx_hook"`
+	WaggleIoTxDispatchBeforeHook *string `ch:"waggle_io_tx_dispatch_before_hook" json:"waggle_io_tx_dispatch_before_hook"`
+	RecordDigest string `ch:"record_digest" json:"record_digest"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -189,5 +199,33 @@ func (r *OtelClTrafficContextRow) ToProto() *OtelClTrafficContext {
 	p.RpcIoMethod = r.RpcIoMethod
 	p.RpcIoRxStatus = r.RpcIoRxStatus
 	p.RpcIoTxStatus = r.RpcIoTxStatus
+	if r.WaggleIoCategory != nil {
+		p.WaggleIoCategory = wrapperspb.String(*r.WaggleIoCategory)
+	}
+	if r.WaggleIoProtocol != nil {
+		p.WaggleIoProtocol = wrapperspb.String(*r.WaggleIoProtocol)
+	}
+	if r.WaggleIoNetworkLibraryRevision != nil {
+		p.WaggleIoNetworkLibraryRevision = wrapperspb.String(*r.WaggleIoNetworkLibraryRevision)
+	}
+	if r.WaggleIoRxStatus != nil {
+		p.WaggleIoRxStatus = wrapperspb.String(*r.WaggleIoRxStatus)
+	}
+	if r.WaggleIoRxHook != nil {
+		p.WaggleIoRxHook = wrapperspb.String(*r.WaggleIoRxHook)
+	}
+	if r.WaggleIoRxDispatchBeforeHook != nil {
+		p.WaggleIoRxDispatchBeforeHook = wrapperspb.String(*r.WaggleIoRxDispatchBeforeHook)
+	}
+	if r.WaggleIoTxStatus != nil {
+		p.WaggleIoTxStatus = wrapperspb.String(*r.WaggleIoTxStatus)
+	}
+	if r.WaggleIoTxHook != nil {
+		p.WaggleIoTxHook = wrapperspb.String(*r.WaggleIoTxHook)
+	}
+	if r.WaggleIoTxDispatchBeforeHook != nil {
+		p.WaggleIoTxDispatchBeforeHook = wrapperspb.String(*r.WaggleIoTxDispatchBeforeHook)
+	}
+	p.RecordDigest = r.RecordDigest
 	return p
 }

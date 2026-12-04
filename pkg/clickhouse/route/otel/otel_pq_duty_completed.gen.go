@@ -82,6 +82,12 @@ type otelPqDutyCompletedBatch struct {
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
 	DeadlineDateTime                          *proto.ColNullable[time.Time]
+	ReusedMessagesTransport                   *proto.ColArr[string]
+	ReusedMessagesGossipMessageID             *proto.ColArr[string]
+	ReusedMessagesSlot                        *proto.ColArr[proto.Nullable[uint64]]
+	ReusedMessagesAggregatorIndex             *proto.ColArr[proto.Nullable[uint64]]
+	ReusedMessagesWoofHeaderRoot              *proto.ColArr[string]
+	RecordDigest                              proto.ColStr
 	rows                                      int
 }
 
@@ -113,6 +119,11 @@ func newotelPqDutyCompletedBatch() *otelPqDutyCompletedBatch {
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
 		DeadlineDateTime:                          new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		ReusedMessagesTransport:                   proto.NewArray[string](new(proto.ColStr)),
+		ReusedMessagesGossipMessageID:             proto.NewArray[string](new(proto.ColStr)),
+		ReusedMessagesSlot:                        proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
+		ReusedMessagesAggregatorIndex:             proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
+		ReusedMessagesWoofHeaderRoot:              proto.NewArray[string](new(proto.ColStr)),
 	}
 }
 
@@ -238,6 +249,12 @@ func (b *otelPqDutyCompletedBatch) Input() proto.Input {
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 		{Name: "deadline_date_time", Data: b.DeadlineDateTime},
+		{Name: "reused_messages_transport", Data: b.ReusedMessagesTransport},
+		{Name: "reused_messages_gossip_message_id", Data: b.ReusedMessagesGossipMessageID},
+		{Name: "reused_messages_slot", Data: b.ReusedMessagesSlot},
+		{Name: "reused_messages_aggregator_index", Data: b.ReusedMessagesAggregatorIndex},
+		{Name: "reused_messages_woof_header_root", Data: b.ReusedMessagesWoofHeaderRoot},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -310,6 +327,12 @@ func (b *otelPqDutyCompletedBatch) Reset() {
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
 	b.DeadlineDateTime.Reset()
+	b.ReusedMessagesTransport.Reset()
+	b.ReusedMessagesGossipMessageID.Reset()
+	b.ReusedMessagesSlot.Reset()
+	b.ReusedMessagesAggregatorIndex.Reset()
+	b.ReusedMessagesWoofHeaderRoot.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -318,7 +341,7 @@ func (b *otelPqDutyCompletedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 68)
+		row := make(map[string]any, 74)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -459,6 +482,12 @@ func (b *otelPqDutyCompletedBatch) Snapshot() []map[string]any {
 		} else {
 			row["deadline_date_time"] = nil
 		}
+		row["reused_messages_transport"] = b.ReusedMessagesTransport.Row(i)
+		row["reused_messages_gossip_message_id"] = b.ReusedMessagesGossipMessageID.Row(i)
+		row["reused_messages_slot"] = route.NullableSliceToAny(b.ReusedMessagesSlot.Row(i))
+		row["reused_messages_aggregator_index"] = route.NullableSliceToAny(b.ReusedMessagesAggregatorIndex.Row(i))
+		row["reused_messages_woof_header_root"] = b.ReusedMessagesWoofHeaderRoot.Row(i)
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

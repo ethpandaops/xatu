@@ -179,6 +179,8 @@ message OtelClObjectProcessed {
   string readiness_gap_data_availability = 94;
   // Execution known gap at processing close: not_reached, not_exposed or not_applicable, NULL when the record makes no claim or before wire 0.5
   string readiness_gap_execution = 95;
+  // Digest of a wire 0.6 source record, empty for legacy records
+  string record_digest = 96;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; admitted_date_time retains its legacy microsecond units.
@@ -226,6 +228,9 @@ message ListOtelClObjectProcessedRequest {
 
   // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 6 - optional)
   UInt64Filter event_seq = 6;
+
+  // Filter by record_digest - Digest of a wire 0.6 source record, empty for legacy records (ORDER BY column 7 - optional)
+  StringFilter record_digest = 86;
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 7;

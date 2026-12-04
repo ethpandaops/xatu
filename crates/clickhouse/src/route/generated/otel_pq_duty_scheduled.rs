@@ -57,6 +57,7 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
     pub(crate) scheduled_publish_date_time: Nullable<DateTime64<9>>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -162,6 +163,7 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_implementation",
         "meta_client_clock_drift",
         "scheduled_publish_date_time",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -236,6 +238,7 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_client_clock_drift")?;
         self.scheduled_publish_date_time
             .encode_into(&mut b, "scheduled_publish_date_time")?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -335,6 +338,7 @@ impl crate::route::GeneratedBatch for Batch {
                     "scheduled_publish_date_time".into(),
                     self.scheduled_publish_date_time.snap(i),
                 );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -455,6 +459,8 @@ impl Flatten for Batch {
                 .map(|v| v.value)
                 .map(UnixNanos),
         );
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

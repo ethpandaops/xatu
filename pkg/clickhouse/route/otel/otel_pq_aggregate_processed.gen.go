@@ -106,6 +106,12 @@ type otelPqAggregateProcessedBatch struct {
 	ClosedMonoNs                              *proto.ColNullable[uint64]
 	ClosedProcessID                           *proto.ColNullable[string]
 	ClosedCause                               *proto.ColNullable[string]
+	MessageTransport                          *proto.ColNullable[string]
+	MessageGossipMessageID                    *proto.ColNullable[string]
+	MessageSlot                               *proto.ColNullable[uint64]
+	MessageAggregatorIndex                    *proto.ColNullable[uint64]
+	MessageWoofHeaderRoot                     *proto.ColNullable[[]byte]
+	RecordDigest                              proto.ColStr
 	rows                                      int
 }
 
@@ -156,6 +162,11 @@ func newotelPqAggregateProcessedBatch() *otelPqAggregateProcessedBatch {
 		ClosedMonoNs:                              new(proto.ColUInt64).Nullable(),
 		ClosedProcessID:                           new(proto.ColStr).Nullable(),
 		ClosedCause:                               new(proto.ColStr).Nullable(),
+		MessageTransport:                          new(proto.ColStr).Nullable(),
+		MessageGossipMessageID:                    new(proto.ColStr).Nullable(),
+		MessageSlot:                               new(proto.ColUInt64).Nullable(),
+		MessageAggregatorIndex:                    new(proto.ColUInt64).Nullable(),
+		MessageWoofHeaderRoot:                     route.NewNullableFixedStr(66),
 	}
 }
 
@@ -305,6 +316,12 @@ func (b *otelPqAggregateProcessedBatch) Input() proto.Input {
 		{Name: "closed_mono_ns", Data: b.ClosedMonoNs},
 		{Name: "closed_process_id", Data: b.ClosedProcessID},
 		{Name: "closed_cause", Data: b.ClosedCause},
+		{Name: "message_transport", Data: b.MessageTransport},
+		{Name: "message_gossip_message_id", Data: b.MessageGossipMessageID},
+		{Name: "message_slot", Data: b.MessageSlot},
+		{Name: "message_aggregator_index", Data: b.MessageAggregatorIndex},
+		{Name: "message_woof_header_root", Data: b.MessageWoofHeaderRoot},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -401,6 +418,12 @@ func (b *otelPqAggregateProcessedBatch) Reset() {
 	b.ClosedMonoNs.Reset()
 	b.ClosedProcessID.Reset()
 	b.ClosedCause.Reset()
+	b.MessageTransport.Reset()
+	b.MessageGossipMessageID.Reset()
+	b.MessageSlot.Reset()
+	b.MessageAggregatorIndex.Reset()
+	b.MessageWoofHeaderRoot.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -409,7 +432,7 @@ func (b *otelPqAggregateProcessedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 92)
+		row := make(map[string]any, 98)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -678,6 +701,32 @@ func (b *otelPqAggregateProcessedBatch) Snapshot() []map[string]any {
 		} else {
 			row["closed_cause"] = nil
 		}
+		if v := b.MessageTransport.Row(i); v.Set {
+			row["message_transport"] = v.Value
+		} else {
+			row["message_transport"] = nil
+		}
+		if v := b.MessageGossipMessageID.Row(i); v.Set {
+			row["message_gossip_message_id"] = v.Value
+		} else {
+			row["message_gossip_message_id"] = nil
+		}
+		if v := b.MessageSlot.Row(i); v.Set {
+			row["message_slot"] = v.Value
+		} else {
+			row["message_slot"] = nil
+		}
+		if v := b.MessageAggregatorIndex.Row(i); v.Set {
+			row["message_aggregator_index"] = v.Value
+		} else {
+			row["message_aggregator_index"] = nil
+		}
+		if v := b.MessageWoofHeaderRoot.Row(i); v.Set {
+			row["message_woof_header_root"] = string(v.Value)
+		} else {
+			row["message_woof_header_root"] = nil
+		}
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

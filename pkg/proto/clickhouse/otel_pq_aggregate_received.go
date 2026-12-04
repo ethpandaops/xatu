@@ -1080,6 +1080,772 @@ func BuildListOtelPqAggregateReceivedQuery(req *ListOtelPqAggregateReceivedReque
 		}
 	}
 
+	// Add filter for column: message_transport
+	if req.MessageTransport != nil {
+		switch filter := req.MessageTransport.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("message_transport", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("message_transport", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("message_transport", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("message_transport", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("message_transport", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("message_transport", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("message_transport", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("message_transport", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("message_transport", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("message_transport")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("message_transport")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: message_gossip_message_id
+	if req.MessageGossipMessageId != nil {
+		switch filter := req.MessageGossipMessageId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("message_gossip_message_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("message_gossip_message_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("message_gossip_message_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("message_gossip_message_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("message_gossip_message_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("message_gossip_message_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("message_gossip_message_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("message_gossip_message_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("message_gossip_message_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("message_gossip_message_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("message_gossip_message_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: message_slot
+	if req.MessageSlot != nil {
+		switch filter := req.MessageSlot.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("message_slot", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("message_slot", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("message_slot", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("message_slot", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("message_slot", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("message_slot", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("message_slot", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("message_slot", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("message_slot", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("message_slot")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("message_slot")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: message_aggregator_index
+	if req.MessageAggregatorIndex != nil {
+		switch filter := req.MessageAggregatorIndex.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("message_aggregator_index", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("message_aggregator_index", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("message_aggregator_index", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("message_aggregator_index", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("message_aggregator_index", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("message_aggregator_index", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("message_aggregator_index", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("message_aggregator_index", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("message_aggregator_index", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("message_aggregator_index")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("message_aggregator_index")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: message_woof_header_root
+	if req.MessageWoofHeaderRoot != nil {
+		switch filter := req.MessageWoofHeaderRoot.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("message_woof_header_root", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("message_woof_header_root", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("message_woof_header_root", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("message_woof_header_root", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("message_woof_header_root", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("message_woof_header_root", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("message_woof_header_root", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("message_woof_header_root", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("message_woof_header_root", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("message_woof_header_root")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("message_woof_header_root")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: tracking_process_id
+	if req.TrackingProcessId != nil {
+		switch filter := req.TrackingProcessId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("tracking_process_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("tracking_process_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("tracking_process_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("tracking_process_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("tracking_process_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("tracking_process_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("tracking_process_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("tracking_process_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("tracking_process_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("tracking_process_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("tracking_process_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: tracking_id
+	if req.TrackingId != nil {
+		switch filter := req.TrackingId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("tracking_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("tracking_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("tracking_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("tracking_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("tracking_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("tracking_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("tracking_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("tracking_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("tracking_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("tracking_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("tracking_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: reconstruction_ready_date_time
+	if req.ReconstructionReadyDateTime != nil {
+		switch filter := req.ReconstructionReadyDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("reconstruction_ready_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("reconstruction_ready_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("reconstruction_ready_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("reconstruction_ready_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("reconstruction_ready_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("reconstruction_ready_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("reconstruction_ready_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("reconstruction_ready_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("reconstruction_ready_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("reconstruction_ready_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("reconstruction_ready_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: reconstruction_ready_mono_ns
+	if req.ReconstructionReadyMonoNs != nil {
+		switch filter := req.ReconstructionReadyMonoNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("reconstruction_ready_mono_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("reconstruction_ready_mono_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("reconstruction_ready_mono_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("reconstruction_ready_mono_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("reconstruction_ready_mono_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("reconstruction_ready_mono_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("reconstruction_ready_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("reconstruction_ready_mono_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("reconstruction_ready_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("reconstruction_ready_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("reconstruction_ready_mono_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: reconstruction_ready_process_id
+	if req.ReconstructionReadyProcessId != nil {
+		switch filter := req.ReconstructionReadyProcessId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("reconstruction_ready_process_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("reconstruction_ready_process_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("reconstruction_ready_process_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("reconstruction_ready_process_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("reconstruction_ready_process_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("reconstruction_ready_process_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("reconstruction_ready_process_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("reconstruction_ready_process_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("reconstruction_ready_process_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("reconstruction_ready_process_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("reconstruction_ready_process_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: reconstruction_ready_missing
+	if req.ReconstructionReadyMissing != nil {
+		switch filter := req.ReconstructionReadyMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("reconstruction_ready_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("reconstruction_ready_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("reconstruction_ready_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("reconstruction_ready_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("reconstruction_ready_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("reconstruction_ready_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("reconstruction_ready_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("reconstruction_ready_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("reconstruction_ready_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("reconstruction_ready_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("reconstruction_ready_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_format
+	if req.WaggleProgressFormat != nil {
+		switch filter := req.WaggleProgressFormat.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_progress_format", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_progress_format", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_progress_format", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_progress_format", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_progress_format", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_progress_format", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_progress_format", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_progress_format", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_progress_format", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_format")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_format")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_header_ready_date_time
+	if req.WaggleProgressHeaderReadyDateTime != nil {
+		switch filter := req.WaggleProgressHeaderReadyDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_header_ready_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_header_ready_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("waggle_progress_header_ready_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("waggle_progress_header_ready_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("waggle_progress_header_ready_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("waggle_progress_header_ready_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("waggle_progress_header_ready_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("waggle_progress_header_ready_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("waggle_progress_header_ready_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("waggle_progress_header_ready_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("waggle_progress_header_ready_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_header_ready_mono_ns
+	if req.WaggleProgressHeaderReadyMonoNs != nil {
+		switch filter := req.WaggleProgressHeaderReadyMonoNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("waggle_progress_header_ready_mono_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("waggle_progress_header_ready_mono_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("waggle_progress_header_ready_mono_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("waggle_progress_header_ready_mono_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("waggle_progress_header_ready_mono_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("waggle_progress_header_ready_mono_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("waggle_progress_header_ready_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_progress_header_ready_mono_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_progress_header_ready_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_header_ready_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_header_ready_mono_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_header_ready_process_id
+	if req.WaggleProgressHeaderReadyProcessId != nil {
+		switch filter := req.WaggleProgressHeaderReadyProcessId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_progress_header_ready_process_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_progress_header_ready_process_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_progress_header_ready_process_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_progress_header_ready_process_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_progress_header_ready_process_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_progress_header_ready_process_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_progress_header_ready_process_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_progress_header_ready_process_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_progress_header_ready_process_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_header_ready_process_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_header_ready_process_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_header_ready_missing
+	if req.WaggleProgressHeaderReadyMissing != nil {
+		switch filter := req.WaggleProgressHeaderReadyMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_progress_header_ready_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_progress_header_ready_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_progress_header_ready_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_progress_header_ready_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_progress_header_ready_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_progress_header_ready_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_progress_header_ready_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_progress_header_ready_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_progress_header_ready_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_header_ready_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_header_ready_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_first_valid_piece_date_time
+	if req.WaggleProgressFirstValidPieceDateTime != nil {
+		switch filter := req.WaggleProgressFirstValidPieceDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_first_valid_piece_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_first_valid_piece_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("waggle_progress_first_valid_piece_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("waggle_progress_first_valid_piece_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("waggle_progress_first_valid_piece_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_first_valid_piece_mono_ns
+	if req.WaggleProgressFirstValidPieceMonoNs != nil {
+		switch filter := req.WaggleProgressFirstValidPieceMonoNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("waggle_progress_first_valid_piece_mono_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("waggle_progress_first_valid_piece_mono_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("waggle_progress_first_valid_piece_mono_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("waggle_progress_first_valid_piece_mono_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("waggle_progress_first_valid_piece_mono_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("waggle_progress_first_valid_piece_mono_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("waggle_progress_first_valid_piece_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_progress_first_valid_piece_mono_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_progress_first_valid_piece_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_first_valid_piece_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_first_valid_piece_mono_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_first_valid_piece_process_id
+	if req.WaggleProgressFirstValidPieceProcessId != nil {
+		switch filter := req.WaggleProgressFirstValidPieceProcessId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_progress_first_valid_piece_process_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_progress_first_valid_piece_process_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_progress_first_valid_piece_process_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_progress_first_valid_piece_process_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_progress_first_valid_piece_process_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_progress_first_valid_piece_process_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_progress_first_valid_piece_process_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_progress_first_valid_piece_process_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_progress_first_valid_piece_process_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_first_valid_piece_process_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_first_valid_piece_process_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_first_valid_piece_missing
+	if req.WaggleProgressFirstValidPieceMissing != nil {
+		switch filter := req.WaggleProgressFirstValidPieceMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_progress_first_valid_piece_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_progress_first_valid_piece_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_progress_first_valid_piece_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_progress_first_valid_piece_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_progress_first_valid_piece_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_progress_first_valid_piece_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_progress_first_valid_piece_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_progress_first_valid_piece_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_progress_first_valid_piece_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_progress_first_valid_piece_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_progress_first_valid_piece_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_progress_piece_offsets_us
+	if req.WaggleProgressPieceOffsetsUs != nil {
+		switch filter := req.WaggleProgressPieceOffsetsUs.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("waggle_progress_piece_offsets_us", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("waggle_progress_piece_offsets_us", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("waggle_progress_piece_offsets_us", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("waggle_progress_piece_offsets_us", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("waggle_progress_piece_offsets_us", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("waggle_progress_piece_offsets_us", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("waggle_progress_piece_offsets_us", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("waggle_progress_piece_offsets_us", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("waggle_progress_piece_offsets_us")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("waggle_progress_piece_offsets_us")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: record_digest
+	if req.RecordDigest != nil {
+		switch filter := req.RecordDigest.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("record_digest", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("record_digest", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("record_digest", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("record_digest", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("record_digest", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("record_digest", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("record_digest", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("record_digest", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("record_digest", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -1152,6 +1918,126 @@ func BuildListOtelPqAggregateReceivedQuery(req *ListOtelPqAggregateReceivedReque
 			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
 		}
 	}
+	if req.ReconstructionReadyDateTimeUnixNano != nil {
+		if req.ReconstructionReadyDateTime != nil { return SQLQuery{}, fmt.Errorf("use either reconstruction_ready_date_time or reconstruction_ready_date_time_unix_nano, not both") }
+		switch filter := req.ReconstructionReadyDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("reconstruction_ready_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("reconstruction_ready_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("reconstruction_ready_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("reconstruction_ready_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("reconstruction_ready_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("reconstruction_ready_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("reconstruction_ready_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("reconstruction_ready_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("reconstruction_ready_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.reconstruction_ready_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.reconstruction_ready_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.WaggleProgressHeaderReadyDateTimeUnixNano != nil {
+		if req.WaggleProgressHeaderReadyDateTime != nil { return SQLQuery{}, fmt.Errorf("use either waggle_progress_header_ready_date_time or waggle_progress_header_ready_date_time_unix_nano, not both") }
+		switch filter := req.WaggleProgressHeaderReadyDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("waggle_progress_header_ready_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("waggle_progress_header_ready_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("waggle_progress_header_ready_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("waggle_progress_header_ready_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("waggle_progress_header_ready_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("waggle_progress_header_ready_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("waggle_progress_header_ready_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("waggle_progress_header_ready_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("waggle_progress_header_ready_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.waggle_progress_header_ready_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.waggle_progress_header_ready_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
+	if req.WaggleProgressFirstValidPieceDateTimeUnixNano != nil {
+		if req.WaggleProgressFirstValidPieceDateTime != nil { return SQLQuery{}, fmt.Errorf("use either waggle_progress_first_valid_piece_date_time or waggle_progress_first_valid_piece_date_time_unix_nano, not both") }
+		switch filter := req.WaggleProgressFirstValidPieceDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("waggle_progress_first_valid_piece_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("waggle_progress_first_valid_piece_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("waggle_progress_first_valid_piece_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("waggle_progress_first_valid_piece_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.waggle_progress_first_valid_piece_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.waggle_progress_first_valid_piece_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1177,21 +2063,24 @@ func BuildListOtelPqAggregateReceivedQuery(req *ListOtelPqAggregateReceivedReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "received_date_time", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "received_date_time", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "message_woof_header_root", "tracking_process_id", "tracking_id", "reconstruction_ready_date_time", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "waggle_progress_header_ready_date_time", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "waggle_progress_first_valid_piece_date_time", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "record_digest"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
 		for i := range orderFields { if orderFields[i].Field == "event_date_time" { orderFields[i].Field = "_t.event_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "received_date_time" { orderFields[i].Field = "_t.received_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "reconstruction_ready_date_time" { orderFields[i].Field = "_t.reconstruction_ready_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "waggle_progress_header_ready_date_time" { orderFields[i].Field = "_t.waggle_progress_header_ready_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "waggle_progress_first_valid_piece_date_time" { orderFields[i].Field = "_t.waggle_progress_first_valid_piece_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq" + ", record_digest"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "toUnixTimestamp64Micro(`received_date_time`) AS `received_date_time`", "toUnixTimestamp64Nano(`_t`.`received_date_time`) AS `received_date_time_unix_nano`", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "toUnixTimestamp64Micro(`received_date_time`) AS `received_date_time`", "toUnixTimestamp64Nano(`_t`.`received_date_time`) AS `received_date_time_unix_nano`", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "NULLIF(`message_woof_header_root`, repeat('\x00', 66)) AS `message_woof_header_root`", "tracking_process_id", "tracking_id", "toUnixTimestamp64Micro(`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time_unix_nano`", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "toUnixTimestamp64Micro(`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time_unix_nano`", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "toUnixTimestamp64Micro(`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time_unix_nano`", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "record_digest"}
 
 	return BuildParameterizedQuery("otel_pq_aggregate_received", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1208,10 +2097,10 @@ func BuildGetOtelPqAggregateReceivedQuery(req *GetOtelPqAggregateReceivedRequest
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "toUnixTimestamp64Micro(`received_date_time`) AS `received_date_time`", "toUnixTimestamp64Nano(`_t`.`received_date_time`) AS `received_date_time_unix_nano`", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_gossip_id", "attempt_process_id", "attempt_id", "toUnixTimestamp64Micro(`received_date_time`) AS `received_date_time`", "toUnixTimestamp64Nano(`_t`.`received_date_time`) AS `received_date_time_unix_nano`", "received_mono_ns", "received_process_id", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "NULLIF(`message_woof_header_root`, repeat('\x00', 66)) AS `message_woof_header_root`", "tracking_process_id", "tracking_id", "toUnixTimestamp64Micro(`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time_unix_nano`", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "toUnixTimestamp64Micro(`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time_unix_nano`", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "toUnixTimestamp64Micro(`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time_unix_nano`", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "record_digest"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_aggregate_received", columns, qb, orderByClause, 1, 0, options...)

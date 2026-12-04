@@ -114,6 +114,7 @@ type OtelClObjectProcessedRow struct {
 	ReadinessGapImport *string `ch:"readiness_gap_import" json:"readiness_gap_import"`
 	ReadinessGapDataAvailability *string `ch:"readiness_gap_data_availability" json:"readiness_gap_data_availability"`
 	ReadinessGapExecution *string `ch:"readiness_gap_execution" json:"readiness_gap_execution"`
+	RecordDigest string `ch:"record_digest" json:"record_digest"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -313,5 +314,6 @@ func (r *OtelClObjectProcessedRow) ToProto() *OtelClObjectProcessed {
 	if r.ReadinessGapExecution != nil {
 		p.ReadinessGapExecution = *r.ReadinessGapExecution
 	}
+	p.RecordDigest = r.RecordDigest
 	return p
 }

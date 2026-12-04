@@ -169,6 +169,7 @@ pub(crate) mod otel_metrics_sum;
 pub(crate) mod otel_pq_aggregate_processed;
 pub(crate) mod otel_pq_aggregate_publication;
 pub(crate) mod otel_pq_aggregate_published;
+pub(crate) mod otel_pq_aggregate_receive_incomplete;
 pub(crate) mod otel_pq_aggregate_received;
 pub(crate) mod otel_pq_aggregate_traffic;
 pub(crate) mod otel_pq_context;
@@ -323,6 +324,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         otel_pq_aggregate_processed::route(),
         otel_pq_aggregate_publication::route(),
         otel_pq_aggregate_published::route(),
+        otel_pq_aggregate_receive_incomplete::route(),
         otel_pq_aggregate_received::route(),
         otel_pq_aggregate_traffic::route(),
         otel_pq_context::route(),

@@ -1928,6 +1928,342 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 		}
 	}
 
+	// Add filter for column: waggle_io_category
+	if req.WaggleIoCategory != nil {
+		switch filter := req.WaggleIoCategory.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_category", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_category", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_category", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_category", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_category", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_category", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_category", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_category", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_category", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_category")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_category")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_io_protocol
+	if req.WaggleIoProtocol != nil {
+		switch filter := req.WaggleIoProtocol.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_protocol", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_protocol", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_protocol", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_protocol", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_protocol", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_protocol", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_protocol", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_protocol", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_protocol", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_protocol")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_protocol")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_io_network_library_revision
+	if req.WaggleIoNetworkLibraryRevision != nil {
+		switch filter := req.WaggleIoNetworkLibraryRevision.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_network_library_revision", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_network_library_revision", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_network_library_revision", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_network_library_revision", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_network_library_revision", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_network_library_revision", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_network_library_revision", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_network_library_revision", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_network_library_revision", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_network_library_revision")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_network_library_revision")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_io_rx_status
+	if req.WaggleIoRxStatus != nil {
+		switch filter := req.WaggleIoRxStatus.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_rx_status", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_rx_status", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_rx_status", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_rx_status", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_rx_status", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_rx_status", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_rx_status", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_rx_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_rx_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_rx_status")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_rx_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_io_rx_hook
+	if req.WaggleIoRxHook != nil {
+		switch filter := req.WaggleIoRxHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_rx_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_rx_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_rx_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_rx_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_rx_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_rx_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_rx_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_rx_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_rx_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_rx_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_rx_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_io_rx_dispatch_before_hook
+	if req.WaggleIoRxDispatchBeforeHook != nil {
+		switch filter := req.WaggleIoRxDispatchBeforeHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_rx_dispatch_before_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_rx_dispatch_before_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_rx_dispatch_before_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_rx_dispatch_before_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_rx_dispatch_before_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_rx_dispatch_before_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_rx_dispatch_before_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_rx_dispatch_before_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_rx_dispatch_before_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_rx_dispatch_before_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_rx_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_io_tx_status
+	if req.WaggleIoTxStatus != nil {
+		switch filter := req.WaggleIoTxStatus.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_tx_status", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_tx_status", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_tx_status", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_tx_status", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_tx_status", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_tx_status", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_tx_status", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_tx_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_tx_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_tx_status")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_tx_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_io_tx_hook
+	if req.WaggleIoTxHook != nil {
+		switch filter := req.WaggleIoTxHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_tx_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_tx_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_tx_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_tx_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_tx_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_tx_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_tx_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_tx_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_tx_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_tx_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_tx_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: waggle_io_tx_dispatch_before_hook
+	if req.WaggleIoTxDispatchBeforeHook != nil {
+		switch filter := req.WaggleIoTxDispatchBeforeHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("waggle_io_tx_dispatch_before_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("waggle_io_tx_dispatch_before_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("waggle_io_tx_dispatch_before_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("waggle_io_tx_dispatch_before_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("waggle_io_tx_dispatch_before_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("waggle_io_tx_dispatch_before_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("waggle_io_tx_dispatch_before_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("waggle_io_tx_dispatch_before_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("waggle_io_tx_dispatch_before_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("waggle_io_tx_dispatch_before_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("waggle_io_tx_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: record_digest
+	if req.RecordDigest != nil {
+		switch filter := req.RecordDigest.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("record_digest", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("record_digest", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("record_digest", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("record_digest", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("record_digest", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("record_digest", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("record_digest", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("record_digest", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("record_digest", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2025,7 +2361,7 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_validators_root", "genesis_date_time", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "descriptor_id", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_validators_root", "genesis_date_time", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "descriptor_id", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2035,11 +2371,11 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq" + ", record_digest"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest"}
 
 	return BuildParameterizedQuery("otel_cl_traffic_context", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2056,10 +2392,10 @@ func BuildGetOtelClTrafficContextQuery(req *GetOtelClTrafficContextRequest, opti
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_cl_traffic_context", columns, qb, orderByClause, 1, 0, options...)

@@ -2060,6 +2060,196 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 		}
 	}
 
+	// Add filter for column: reused_messages_transport
+	if req.ReusedMessagesTransport != nil {
+		switch filter := req.ReusedMessagesTransport.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("reused_messages_transport", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("reused_messages_transport", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("reused_messages_transport", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("reused_messages_transport", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("reused_messages_transport", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("reused_messages_transport", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("reused_messages_transport", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("reused_messages_transport", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("reused_messages_transport")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("reused_messages_transport")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: reused_messages_gossip_message_id
+	if req.ReusedMessagesGossipMessageId != nil {
+		switch filter := req.ReusedMessagesGossipMessageId.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("reused_messages_gossip_message_id", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("reused_messages_gossip_message_id", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("reused_messages_gossip_message_id", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("reused_messages_gossip_message_id", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("reused_messages_gossip_message_id", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("reused_messages_gossip_message_id", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("reused_messages_gossip_message_id", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("reused_messages_gossip_message_id", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("reused_messages_gossip_message_id")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("reused_messages_gossip_message_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: reused_messages_slot
+	if req.ReusedMessagesSlot != nil {
+		switch filter := req.ReusedMessagesSlot.Filter.(type) {
+		case *ArrayUInt64Filter_Has:
+			qb.AddArrayHasCondition("_t.reused_messages_slot", filter.Has)
+		case *ArrayUInt64Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.reused_messages_slot", UInt64SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt64Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.reused_messages_slot", UInt64SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt64Filter_LengthEq:
+			qb.AddArrayLengthCondition("_t.reused_messages_slot", "=", filter.LengthEq)
+		case *ArrayUInt64Filter_LengthGt:
+			qb.AddArrayLengthCondition("_t.reused_messages_slot", ">", filter.LengthGt)
+		case *ArrayUInt64Filter_LengthGte:
+			qb.AddArrayLengthCondition("_t.reused_messages_slot", ">=", filter.LengthGte)
+		case *ArrayUInt64Filter_LengthLt:
+			qb.AddArrayLengthCondition("_t.reused_messages_slot", "<", filter.LengthLt)
+		case *ArrayUInt64Filter_LengthLte:
+			qb.AddArrayLengthCondition("_t.reused_messages_slot", "<=", filter.LengthLte)
+		case *ArrayUInt64Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.reused_messages_slot")
+		case *ArrayUInt64Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.reused_messages_slot")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: reused_messages_aggregator_index
+	if req.ReusedMessagesAggregatorIndex != nil {
+		switch filter := req.ReusedMessagesAggregatorIndex.Filter.(type) {
+		case *ArrayUInt64Filter_Has:
+			qb.AddArrayHasCondition("_t.reused_messages_aggregator_index", filter.Has)
+		case *ArrayUInt64Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.reused_messages_aggregator_index", UInt64SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt64Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.reused_messages_aggregator_index", UInt64SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt64Filter_LengthEq:
+			qb.AddArrayLengthCondition("_t.reused_messages_aggregator_index", "=", filter.LengthEq)
+		case *ArrayUInt64Filter_LengthGt:
+			qb.AddArrayLengthCondition("_t.reused_messages_aggregator_index", ">", filter.LengthGt)
+		case *ArrayUInt64Filter_LengthGte:
+			qb.AddArrayLengthCondition("_t.reused_messages_aggregator_index", ">=", filter.LengthGte)
+		case *ArrayUInt64Filter_LengthLt:
+			qb.AddArrayLengthCondition("_t.reused_messages_aggregator_index", "<", filter.LengthLt)
+		case *ArrayUInt64Filter_LengthLte:
+			qb.AddArrayLengthCondition("_t.reused_messages_aggregator_index", "<=", filter.LengthLte)
+		case *ArrayUInt64Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.reused_messages_aggregator_index")
+		case *ArrayUInt64Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.reused_messages_aggregator_index")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: reused_messages_woof_header_root
+	if req.ReusedMessagesWoofHeaderRoot != nil {
+		switch filter := req.ReusedMessagesWoofHeaderRoot.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("reused_messages_woof_header_root", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("reused_messages_woof_header_root", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("reused_messages_woof_header_root", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("reused_messages_woof_header_root", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("reused_messages_woof_header_root", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("reused_messages_woof_header_root", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("reused_messages_woof_header_root", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("reused_messages_woof_header_root", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("reused_messages_woof_header_root")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("reused_messages_woof_header_root")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: record_digest
+	if req.RecordDigest != nil {
+		switch filter := req.RecordDigest.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("record_digest", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("record_digest", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("record_digest", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("record_digest", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("record_digest", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("record_digest", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("record_digest", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("record_digest", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("record_digest", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2317,7 +2507,7 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "terminal_date_time", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "collection_closed_date_time", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "selection_time_date_time", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "parent_root", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "published_at_date_time", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "deadline_date_time"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "terminal_date_time", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "collection_closed_date_time", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "selection_time_date_time", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "parent_root", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "published_at_date_time", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "deadline_date_time", "reused_messages_transport", "reused_messages_gossip_message_id", "reused_messages_slot", "reused_messages_aggregator_index", "reused_messages_woof_header_root", "record_digest"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2331,11 +2521,11 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq" + ", record_digest"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`", "reused_messages_transport", "reused_messages_gossip_message_id", "arrayMap(x -> coalesce(x, 0), `reused_messages_slot`) AS `reused_messages_slot`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_slot`) AS `reused_messages_slot_nulls`", "arrayMap(x -> coalesce(x, 0), `reused_messages_aggregator_index`) AS `reused_messages_aggregator_index`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_aggregator_index`) AS `reused_messages_aggregator_index_nulls`", "reused_messages_woof_header_root", "record_digest"}
 
 	return BuildParameterizedQuery("otel_pq_duty_completed", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2352,10 +2542,10 @@ func BuildGetOtelPqDutyCompletedQuery(req *GetOtelPqDutyCompletedRequest, option
 	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`", "reused_messages_transport", "reused_messages_gossip_message_id", "arrayMap(x -> coalesce(x, 0), `reused_messages_slot`) AS `reused_messages_slot`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_slot`) AS `reused_messages_slot_nulls`", "arrayMap(x -> coalesce(x, 0), `reused_messages_aggregator_index`) AS `reused_messages_aggregator_index`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_aggregator_index`) AS `reused_messages_aggregator_index_nulls`", "reused_messages_woof_header_root", "record_digest"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_duty_completed", columns, qb, orderByClause, 1, 0, options...)

@@ -74,6 +74,16 @@ pub(crate) struct Batch {
     pub(crate) rpc_io_method: Arr<String>,
     pub(crate) rpc_io_rx_status: Arr<String>,
     pub(crate) rpc_io_tx_status: Arr<String>,
+    pub(crate) waggle_io_category: Nullable<StrCol>,
+    pub(crate) waggle_io_protocol: Nullable<StrCol>,
+    pub(crate) waggle_io_network_library_revision: Nullable<StrCol>,
+    pub(crate) waggle_io_rx_status: Nullable<StrCol>,
+    pub(crate) waggle_io_rx_hook: Nullable<StrCol>,
+    pub(crate) waggle_io_rx_dispatch_before_hook: Nullable<StrCol>,
+    pub(crate) waggle_io_tx_status: Nullable<StrCol>,
+    pub(crate) waggle_io_tx_hook: Nullable<StrCol>,
+    pub(crate) waggle_io_tx_dispatch_before_hook: Nullable<StrCol>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -196,6 +206,16 @@ impl crate::route::GeneratedBatch for Batch {
         "rpc_io_method",
         "rpc_io_rx_status",
         "rpc_io_tx_status",
+        "waggle_io_category",
+        "waggle_io_protocol",
+        "waggle_io_network_library_revision",
+        "waggle_io_rx_status",
+        "waggle_io_rx_hook",
+        "waggle_io_rx_dispatch_before_hook",
+        "waggle_io_tx_status",
+        "waggle_io_tx_hook",
+        "waggle_io_tx_dispatch_before_hook",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -301,6 +321,23 @@ impl crate::route::GeneratedBatch for Batch {
         self.rpc_io_method.encode_into(&mut b, "rpc_io_method")?;
         self.rpc_io_rx_status.encode_into(&mut b, "rpc_io_rx_status")?;
         self.rpc_io_tx_status.encode_into(&mut b, "rpc_io_tx_status")?;
+        self.waggle_io_category
+            .encode_into(&mut b, "waggle_io_category")?;
+        self.waggle_io_protocol
+            .encode_into(&mut b, "waggle_io_protocol")?;
+        self.waggle_io_network_library_revision
+            .encode_into(&mut b, "waggle_io_network_library_revision")?;
+        self.waggle_io_rx_status
+            .encode_into(&mut b, "waggle_io_rx_status")?;
+        self.waggle_io_rx_hook.encode_into(&mut b, "waggle_io_rx_hook")?;
+        self.waggle_io_rx_dispatch_before_hook
+            .encode_into(&mut b, "waggle_io_rx_dispatch_before_hook")?;
+        self.waggle_io_tx_status
+            .encode_into(&mut b, "waggle_io_tx_status")?;
+        self.waggle_io_tx_hook.encode_into(&mut b, "waggle_io_tx_hook")?;
+        self.waggle_io_tx_dispatch_before_hook
+            .encode_into(&mut b, "waggle_io_tx_dispatch_before_hook")?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -447,6 +484,25 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("rpc_io_method".into(), self.rpc_io_method.snap(i));
                 r.insert("rpc_io_rx_status".into(), self.rpc_io_rx_status.snap(i));
                 r.insert("rpc_io_tx_status".into(), self.rpc_io_tx_status.snap(i));
+                r.insert("waggle_io_category".into(), self.waggle_io_category.snap(i));
+                r.insert("waggle_io_protocol".into(), self.waggle_io_protocol.snap(i));
+                r.insert(
+                    "waggle_io_network_library_revision".into(),
+                    self.waggle_io_network_library_revision.snap(i),
+                );
+                r.insert("waggle_io_rx_status".into(), self.waggle_io_rx_status.snap(i));
+                r.insert("waggle_io_rx_hook".into(), self.waggle_io_rx_hook.snap(i));
+                r.insert(
+                    "waggle_io_rx_dispatch_before_hook".into(),
+                    self.waggle_io_rx_dispatch_before_hook.snap(i),
+                );
+                r.insert("waggle_io_tx_status".into(), self.waggle_io_tx_status.snap(i));
+                r.insert("waggle_io_tx_hook".into(), self.waggle_io_tx_hook.snap(i));
+                r.insert(
+                    "waggle_io_tx_dispatch_before_hook".into(),
+                    self.waggle_io_tx_dispatch_before_hook.snap(i),
+                );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -702,6 +758,53 @@ impl Flatten for Batch {
                 .map(|x| x.tx.as_str().to_string())
                 .collect::<Vec<_>>(),
         );
+        self.waggle_io_category
+            .push(nonempty(p.waggle_io.as_ref().map_or("", |x| x.category.as_str())));
+        self.waggle_io_protocol
+            .push(nonempty(p.waggle_io.as_ref().map_or("", |x| x.protocol.as_str())));
+        self.waggle_io_network_library_revision.push(nonempty(
+            p.waggle_io
+                .as_ref()
+                .map_or("", |x| x.network_library_revision.as_str()),
+        ));
+        self.waggle_io_rx_status.push(nonempty(
+            p.waggle_io
+                .as_ref()
+                .and_then(|x| x.rx.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        ));
+        self.waggle_io_rx_hook.push(nonempty(
+            p.waggle_io
+                .as_ref()
+                .and_then(|x| x.rx.as_ref())
+                .map_or("", |x| x.hook.as_str()),
+        ));
+        self.waggle_io_rx_dispatch_before_hook.push(nonempty(
+            p.waggle_io
+                .as_ref()
+                .and_then(|x| x.rx.as_ref())
+                .map_or("", |x| x.dispatch_before_hook.as_str()),
+        ));
+        self.waggle_io_tx_status.push(nonempty(
+            p.waggle_io
+                .as_ref()
+                .and_then(|x| x.tx.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        ));
+        self.waggle_io_tx_hook.push(nonempty(
+            p.waggle_io
+                .as_ref()
+                .and_then(|x| x.tx.as_ref())
+                .map_or("", |x| x.hook.as_str()),
+        ));
+        self.waggle_io_tx_dispatch_before_hook.push(nonempty(
+            p.waggle_io
+                .as_ref()
+                .and_then(|x| x.tx.as_ref())
+                .map_or("", |x| x.dispatch_before_hook.as_str()),
+        ));
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

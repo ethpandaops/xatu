@@ -75,6 +75,36 @@ type OtelPqContextRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	AggregateTransportsGossipsubIdentityRule *string `ch:"aggregate_transports_gossipsub_identity_rule" json:"aggregate_transports_gossipsub_identity_rule"`
+	AggregateTransportsGossipsubReceiptCodeLocation *string `ch:"aggregate_transports_gossipsub_receipt_code_location" json:"aggregate_transports_gossipsub_receipt_code_location"`
+	AggregateTransportsGossipsubReceiptDecompression *string `ch:"aggregate_transports_gossipsub_receipt_decompression" json:"aggregate_transports_gossipsub_receipt_decompression"`
+	AggregateTransportsGossipsubReceiptDeduplication *string `ch:"aggregate_transports_gossipsub_receipt_deduplication" json:"aggregate_transports_gossipsub_receipt_deduplication"`
+	AggregateTransportsGossipsubIncompleteReceiveCoverage *string `ch:"aggregate_transports_gossipsub_incomplete_receive_coverage" json:"aggregate_transports_gossipsub_incomplete_receive_coverage"`
+	AggregateTransportsGossipsubIncompleteReceiveCodeLocation *string `ch:"aggregate_transports_gossipsub_incomplete_receive_code_location" json:"aggregate_transports_gossipsub_incomplete_receive_code_location"`
+	AggregateTransportsGossipsubPublishCodeLocation *string `ch:"aggregate_transports_gossipsub_publish_code_location" json:"aggregate_transports_gossipsub_publish_code_location"`
+	AggregateTransportsGossipsubPublishAcceptance *string `ch:"aggregate_transports_gossipsub_publish_acceptance" json:"aggregate_transports_gossipsub_publish_acceptance"`
+	AggregateTransportsGossipsubPublishOriginDispatch *string `ch:"aggregate_transports_gossipsub_publish_origin_dispatch" json:"aggregate_transports_gossipsub_publish_origin_dispatch"`
+	AggregateTransportsWaggleIdentityRule *string `ch:"aggregate_transports_waggle_identity_rule" json:"aggregate_transports_waggle_identity_rule"`
+	AggregateTransportsWaggleReceiptCodeLocation *string `ch:"aggregate_transports_waggle_receipt_code_location" json:"aggregate_transports_waggle_receipt_code_location"`
+	AggregateTransportsWaggleReceiptDecompression *string `ch:"aggregate_transports_waggle_receipt_decompression" json:"aggregate_transports_waggle_receipt_decompression"`
+	AggregateTransportsWaggleReceiptDeduplication *string `ch:"aggregate_transports_waggle_receipt_deduplication" json:"aggregate_transports_waggle_receipt_deduplication"`
+	AggregateTransportsWaggleIncompleteReceiveCoverage *string `ch:"aggregate_transports_waggle_incomplete_receive_coverage" json:"aggregate_transports_waggle_incomplete_receive_coverage"`
+	AggregateTransportsWaggleIncompleteReceiveCodeLocation *string `ch:"aggregate_transports_waggle_incomplete_receive_code_location" json:"aggregate_transports_waggle_incomplete_receive_code_location"`
+	AggregateTransportsWagglePublishCodeLocation *string `ch:"aggregate_transports_waggle_publish_code_location" json:"aggregate_transports_waggle_publish_code_location"`
+	AggregateTransportsWagglePublishAcceptance *string `ch:"aggregate_transports_waggle_publish_acceptance" json:"aggregate_transports_waggle_publish_acceptance"`
+	AggregateTransportsWagglePublishOriginDispatch *string `ch:"aggregate_transports_waggle_publish_origin_dispatch" json:"aggregate_transports_waggle_publish_origin_dispatch"`
+	AggregateTransportsWaggleReconstructionCoverage *string `ch:"aggregate_transports_waggle_reconstruction_coverage" json:"aggregate_transports_waggle_reconstruction_coverage"`
+	AggregateTransportsWaggleReconstructionCodeLocation *string `ch:"aggregate_transports_waggle_reconstruction_code_location" json:"aggregate_transports_waggle_reconstruction_code_location"`
+	AggregateTransportsWaggleReconstructionCondition *string `ch:"aggregate_transports_waggle_reconstruction_condition" json:"aggregate_transports_waggle_reconstruction_condition"`
+	AggregateTransportsWagglePieceProgressCoverage *string `ch:"aggregate_transports_waggle_piece_progress_coverage" json:"aggregate_transports_waggle_piece_progress_coverage"`
+	AggregateTransportsWagglePieceProgressCodeLocation *string `ch:"aggregate_transports_waggle_piece_progress_code_location" json:"aggregate_transports_waggle_piece_progress_code_location"`
+	AggregateTransportsWagglePieceProgressSamplingPolicy *string `ch:"aggregate_transports_waggle_piece_progress_sampling_policy" json:"aggregate_transports_waggle_piece_progress_sampling_policy"`
+	AggregateTransportsWagglePieceProgressFormat *string `ch:"aggregate_transports_waggle_piece_progress_format" json:"aggregate_transports_waggle_piece_progress_format"`
+	AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing *string `ch:"aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing" json:"aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing"`
+	AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing *string `ch:"aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing" json:"aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing"`
+	AggregateTransportsWaggleDisseminationPolicyPushPhaseMs *uint32 `ch:"aggregate_transports_waggle_dissemination_policy_push_phase_ms" json:"aggregate_transports_waggle_dissemination_policy_push_phase_ms"`
+	AggregateTransportsWaggleDisseminationPolicyRequestDelayMs *uint32 `ch:"aggregate_transports_waggle_dissemination_policy_request_delay_ms" json:"aggregate_transports_waggle_dissemination_policy_request_delay_ms"`
+	RecordDigest string `ch:"record_digest" json:"record_digest"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -163,5 +193,93 @@ func (r *OtelPqContextRow) ToProto() *OtelPqContext {
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
+	if r.AggregateTransportsGossipsubIdentityRule != nil {
+		p.AggregateTransportsGossipsubIdentityRule = wrapperspb.String(*r.AggregateTransportsGossipsubIdentityRule)
+	}
+	if r.AggregateTransportsGossipsubReceiptCodeLocation != nil {
+		p.AggregateTransportsGossipsubReceiptCodeLocation = wrapperspb.String(*r.AggregateTransportsGossipsubReceiptCodeLocation)
+	}
+	if r.AggregateTransportsGossipsubReceiptDecompression != nil {
+		p.AggregateTransportsGossipsubReceiptDecompression = wrapperspb.String(*r.AggregateTransportsGossipsubReceiptDecompression)
+	}
+	if r.AggregateTransportsGossipsubReceiptDeduplication != nil {
+		p.AggregateTransportsGossipsubReceiptDeduplication = wrapperspb.String(*r.AggregateTransportsGossipsubReceiptDeduplication)
+	}
+	if r.AggregateTransportsGossipsubIncompleteReceiveCoverage != nil {
+		p.AggregateTransportsGossipsubIncompleteReceiveCoverage = wrapperspb.String(*r.AggregateTransportsGossipsubIncompleteReceiveCoverage)
+	}
+	if r.AggregateTransportsGossipsubIncompleteReceiveCodeLocation != nil {
+		p.AggregateTransportsGossipsubIncompleteReceiveCodeLocation = wrapperspb.String(*r.AggregateTransportsGossipsubIncompleteReceiveCodeLocation)
+	}
+	if r.AggregateTransportsGossipsubPublishCodeLocation != nil {
+		p.AggregateTransportsGossipsubPublishCodeLocation = wrapperspb.String(*r.AggregateTransportsGossipsubPublishCodeLocation)
+	}
+	if r.AggregateTransportsGossipsubPublishAcceptance != nil {
+		p.AggregateTransportsGossipsubPublishAcceptance = wrapperspb.String(*r.AggregateTransportsGossipsubPublishAcceptance)
+	}
+	if r.AggregateTransportsGossipsubPublishOriginDispatch != nil {
+		p.AggregateTransportsGossipsubPublishOriginDispatch = wrapperspb.String(*r.AggregateTransportsGossipsubPublishOriginDispatch)
+	}
+	if r.AggregateTransportsWaggleIdentityRule != nil {
+		p.AggregateTransportsWaggleIdentityRule = wrapperspb.String(*r.AggregateTransportsWaggleIdentityRule)
+	}
+	if r.AggregateTransportsWaggleReceiptCodeLocation != nil {
+		p.AggregateTransportsWaggleReceiptCodeLocation = wrapperspb.String(*r.AggregateTransportsWaggleReceiptCodeLocation)
+	}
+	if r.AggregateTransportsWaggleReceiptDecompression != nil {
+		p.AggregateTransportsWaggleReceiptDecompression = wrapperspb.String(*r.AggregateTransportsWaggleReceiptDecompression)
+	}
+	if r.AggregateTransportsWaggleReceiptDeduplication != nil {
+		p.AggregateTransportsWaggleReceiptDeduplication = wrapperspb.String(*r.AggregateTransportsWaggleReceiptDeduplication)
+	}
+	if r.AggregateTransportsWaggleIncompleteReceiveCoverage != nil {
+		p.AggregateTransportsWaggleIncompleteReceiveCoverage = wrapperspb.String(*r.AggregateTransportsWaggleIncompleteReceiveCoverage)
+	}
+	if r.AggregateTransportsWaggleIncompleteReceiveCodeLocation != nil {
+		p.AggregateTransportsWaggleIncompleteReceiveCodeLocation = wrapperspb.String(*r.AggregateTransportsWaggleIncompleteReceiveCodeLocation)
+	}
+	if r.AggregateTransportsWagglePublishCodeLocation != nil {
+		p.AggregateTransportsWagglePublishCodeLocation = wrapperspb.String(*r.AggregateTransportsWagglePublishCodeLocation)
+	}
+	if r.AggregateTransportsWagglePublishAcceptance != nil {
+		p.AggregateTransportsWagglePublishAcceptance = wrapperspb.String(*r.AggregateTransportsWagglePublishAcceptance)
+	}
+	if r.AggregateTransportsWagglePublishOriginDispatch != nil {
+		p.AggregateTransportsWagglePublishOriginDispatch = wrapperspb.String(*r.AggregateTransportsWagglePublishOriginDispatch)
+	}
+	if r.AggregateTransportsWaggleReconstructionCoverage != nil {
+		p.AggregateTransportsWaggleReconstructionCoverage = wrapperspb.String(*r.AggregateTransportsWaggleReconstructionCoverage)
+	}
+	if r.AggregateTransportsWaggleReconstructionCodeLocation != nil {
+		p.AggregateTransportsWaggleReconstructionCodeLocation = wrapperspb.String(*r.AggregateTransportsWaggleReconstructionCodeLocation)
+	}
+	if r.AggregateTransportsWaggleReconstructionCondition != nil {
+		p.AggregateTransportsWaggleReconstructionCondition = wrapperspb.String(*r.AggregateTransportsWaggleReconstructionCondition)
+	}
+	if r.AggregateTransportsWagglePieceProgressCoverage != nil {
+		p.AggregateTransportsWagglePieceProgressCoverage = wrapperspb.String(*r.AggregateTransportsWagglePieceProgressCoverage)
+	}
+	if r.AggregateTransportsWagglePieceProgressCodeLocation != nil {
+		p.AggregateTransportsWagglePieceProgressCodeLocation = wrapperspb.String(*r.AggregateTransportsWagglePieceProgressCodeLocation)
+	}
+	if r.AggregateTransportsWagglePieceProgressSamplingPolicy != nil {
+		p.AggregateTransportsWagglePieceProgressSamplingPolicy = wrapperspb.String(*r.AggregateTransportsWagglePieceProgressSamplingPolicy)
+	}
+	if r.AggregateTransportsWagglePieceProgressFormat != nil {
+		p.AggregateTransportsWagglePieceProgressFormat = wrapperspb.String(*r.AggregateTransportsWagglePieceProgressFormat)
+	}
+	if r.AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing != nil {
+		p.AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing = wrapperspb.String(*r.AggregateTransportsWaggleDisseminationPolicyPushPhaseMsMissing)
+	}
+	if r.AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing != nil {
+		p.AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing = wrapperspb.String(*r.AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing)
+	}
+	if r.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs != nil {
+		p.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs = wrapperspb.UInt32(*r.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs)
+	}
+	if r.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs != nil {
+		p.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs = wrapperspb.UInt32(*r.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs)
+	}
+	p.RecordDigest = r.RecordDigest
 	return p
 }

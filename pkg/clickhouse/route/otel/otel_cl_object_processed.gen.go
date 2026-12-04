@@ -99,6 +99,7 @@ type otelClObjectProcessedBatch struct {
 	ReadinessGapImport                        *proto.ColNullable[string]
 	ReadinessGapDataAvailability              *proto.ColNullable[string]
 	ReadinessGapExecution                     *proto.ColNullable[string]
+	RecordDigest                              proto.ColStr
 	rows                                      int
 }
 
@@ -292,6 +293,7 @@ func (b *otelClObjectProcessedBatch) Input() proto.Input {
 		{Name: "readiness_gap_import", Data: b.ReadinessGapImport},
 		{Name: "readiness_gap_data_availability", Data: b.ReadinessGapDataAvailability},
 		{Name: "readiness_gap_execution", Data: b.ReadinessGapExecution},
+		{Name: "record_digest", Data: &b.RecordDigest},
 	}
 }
 
@@ -381,6 +383,7 @@ func (b *otelClObjectProcessedBatch) Reset() {
 	b.ReadinessGapImport.Reset()
 	b.ReadinessGapDataAvailability.Reset()
 	b.ReadinessGapExecution.Reset()
+	b.RecordDigest.Reset()
 	b.rows = 0
 }
 
@@ -389,7 +392,7 @@ func (b *otelClObjectProcessedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 85)
+		row := make(map[string]any, 86)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -655,6 +658,7 @@ func (b *otelClObjectProcessedBatch) Snapshot() []map[string]any {
 		} else {
 			row["readiness_gap_execution"] = nil
 		}
+		row["record_digest"] = b.RecordDigest.Row(i)
 		out[i] = row
 	}
 

@@ -85,6 +85,23 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_version_patch: StrCol,
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
+    pub(crate) message_transport: Nullable<StrCol>,
+    pub(crate) message_gossip_message_id: Nullable<StrCol>,
+    pub(crate) message_slot: Nullable<Col<u64>>,
+    pub(crate) message_aggregator_index: Nullable<Col<u64>>,
+    pub(crate) message_woof_header_root: Nullable<FixedStr<66>>,
+    pub(crate) message_missing: Nullable<StrCol>,
+    pub(crate) origin_dispatch_date_time: Nullable<DateTime64<9>>,
+    pub(crate) origin_dispatch_mono_ns: Nullable<Col<u64>>,
+    pub(crate) origin_dispatch_process_id: Nullable<StrCol>,
+    pub(crate) origin_dispatch_missing: Nullable<StrCol>,
+    pub(crate) handoff_admission_outcome: Nullable<StrCol>,
+    pub(crate) handoff_admission_reason: Nullable<StrCol>,
+    pub(crate) handoff_admission_date_time: Nullable<DateTime64<9>>,
+    pub(crate) handoff_admission_mono_ns: Nullable<Col<u64>>,
+    pub(crate) handoff_admission_process_id: Nullable<StrCol>,
+    pub(crate) handoff_admission_missing: Nullable<StrCol>,
+    pub(crate) record_digest: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -218,6 +235,23 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_version_patch",
         "meta_consensus_implementation",
         "meta_client_clock_drift",
+        "message_transport",
+        "message_gossip_message_id",
+        "message_slot",
+        "message_aggregator_index",
+        "message_woof_header_root",
+        "message_missing",
+        "origin_dispatch_date_time",
+        "origin_dispatch_mono_ns",
+        "origin_dispatch_process_id",
+        "origin_dispatch_missing",
+        "handoff_admission_outcome",
+        "handoff_admission_reason",
+        "handoff_admission_date_time",
+        "handoff_admission_mono_ns",
+        "handoff_admission_process_id",
+        "handoff_admission_missing",
+        "record_digest",
     ];
 
     fn rows(&self) -> usize {
@@ -328,6 +362,36 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_consensus_implementation")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
+        self.message_transport.encode_into(&mut b, "message_transport")?;
+        self.message_gossip_message_id
+            .encode_into(&mut b, "message_gossip_message_id")?;
+        self.message_slot.encode_into(&mut b, "message_slot")?;
+        self.message_aggregator_index
+            .encode_into(&mut b, "message_aggregator_index")?;
+        self.message_woof_header_root
+            .encode_into(&mut b, "message_woof_header_root")?;
+        self.message_missing.encode_into(&mut b, "message_missing")?;
+        self.origin_dispatch_date_time
+            .encode_into(&mut b, "origin_dispatch_date_time")?;
+        self.origin_dispatch_mono_ns
+            .encode_into(&mut b, "origin_dispatch_mono_ns")?;
+        self.origin_dispatch_process_id
+            .encode_into(&mut b, "origin_dispatch_process_id")?;
+        self.origin_dispatch_missing
+            .encode_into(&mut b, "origin_dispatch_missing")?;
+        self.handoff_admission_outcome
+            .encode_into(&mut b, "handoff_admission_outcome")?;
+        self.handoff_admission_reason
+            .encode_into(&mut b, "handoff_admission_reason")?;
+        self.handoff_admission_date_time
+            .encode_into(&mut b, "handoff_admission_date_time")?;
+        self.handoff_admission_mono_ns
+            .encode_into(&mut b, "handoff_admission_mono_ns")?;
+        self.handoff_admission_process_id
+            .encode_into(&mut b, "handoff_admission_process_id")?;
+        self.handoff_admission_missing
+            .encode_into(&mut b, "handoff_admission_missing")?;
+        self.record_digest.encode_into(&mut b, "record_digest")?;
         Ok(b)
     }
 
@@ -482,6 +546,62 @@ impl crate::route::GeneratedBatch for Batch {
                     "meta_client_clock_drift".into(),
                     self.meta_client_clock_drift.snap(i),
                 );
+                r.insert("message_transport".into(), self.message_transport.snap(i));
+                r.insert(
+                    "message_gossip_message_id".into(),
+                    self.message_gossip_message_id.snap(i),
+                );
+                r.insert("message_slot".into(), self.message_slot.snap(i));
+                r.insert(
+                    "message_aggregator_index".into(),
+                    self.message_aggregator_index.snap(i),
+                );
+                r.insert(
+                    "message_woof_header_root".into(),
+                    self.message_woof_header_root.snap(i),
+                );
+                r.insert("message_missing".into(), self.message_missing.snap(i));
+                r.insert(
+                    "origin_dispatch_date_time".into(),
+                    self.origin_dispatch_date_time.snap(i),
+                );
+                r.insert(
+                    "origin_dispatch_mono_ns".into(),
+                    self.origin_dispatch_mono_ns.snap(i),
+                );
+                r.insert(
+                    "origin_dispatch_process_id".into(),
+                    self.origin_dispatch_process_id.snap(i),
+                );
+                r.insert(
+                    "origin_dispatch_missing".into(),
+                    self.origin_dispatch_missing.snap(i),
+                );
+                r.insert(
+                    "handoff_admission_outcome".into(),
+                    self.handoff_admission_outcome.snap(i),
+                );
+                r.insert(
+                    "handoff_admission_reason".into(),
+                    self.handoff_admission_reason.snap(i),
+                );
+                r.insert(
+                    "handoff_admission_date_time".into(),
+                    self.handoff_admission_date_time.snap(i),
+                );
+                r.insert(
+                    "handoff_admission_mono_ns".into(),
+                    self.handoff_admission_mono_ns.snap(i),
+                );
+                r.insert(
+                    "handoff_admission_process_id".into(),
+                    self.handoff_admission_process_id.snap(i),
+                );
+                r.insert(
+                    "handoff_admission_missing".into(),
+                    self.handoff_admission_missing.snap(i),
+                );
+                r.insert("record_digest".into(), self.record_digest.snap(i));
                 r
             })
             .collect()
@@ -535,6 +655,16 @@ impl Flatten for Batch {
             x0.at
                 .as_ref()
                 .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+        }) || p.origin_dispatch.as_ref().is_some_and(|x0| {
+            x0.time
+                .as_ref()
+                .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+        }) || p.handoff_admission.as_ref().is_some_and(|x0| {
+            x0.at.as_ref().is_some_and(|x1| {
+                x1.time
+                    .as_ref()
+                    .is_some_and(|x2| x2.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+            })
         }) {
             return Err(invalid("unix_ns beyond the DateTime64(9) range"));
         }
@@ -754,6 +884,84 @@ impl Flatten for Batch {
         );
         self.closed_cause
             .push(p.closed.as_ref().map_or("", |x| x.cause.as_str()));
+        self.message_transport
+            .push(nonempty(p.message.as_ref().map_or("", |x| x.transport.as_str())));
+        self.message_gossip_message_id.push(nonempty(
+            p.message.as_ref().map_or("", |x| x.gossip_message_id.as_str()),
+        ));
+        self.message_slot
+            .push(p.message.as_ref().and_then(|x| x.slot.as_ref()).map(|v| v.value));
+        self.message_aggregator_index.push(
+            p.message
+                .as_ref()
+                .and_then(|x| x.aggregator_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.message_woof_header_root.push(nonempty(
+            p.message.as_ref().map_or("", |x| x.woof_header_root.as_str()),
+        ));
+        self.message_missing
+            .push(nonempty(p.message.as_ref().map_or("", |x| x.missing.as_str())));
+        self.origin_dispatch_date_time.push(
+            p.origin_dispatch
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .map(|t| t.unix_ns.as_ref().map_or(0, |v| v.value))
+                .map(UnixNanos),
+        );
+        self.origin_dispatch_mono_ns.push(
+            p.origin_dispatch
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.origin_dispatch_process_id.push(nonempty(
+            p.origin_dispatch
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.origin_dispatch_missing.push(nonempty(
+            p.origin_dispatch.as_ref().map_or("", |x| x.missing.as_str()),
+        ));
+        self.handoff_admission_outcome.push(nonempty(
+            p.handoff_admission.as_ref().map_or("", |x| x.outcome.as_str()),
+        ));
+        self.handoff_admission_reason.push(nonempty(
+            p.handoff_admission.as_ref().map_or("", |x| x.reason.as_str()),
+        ));
+        self.handoff_admission_date_time.push(
+            p.handoff_admission
+                .as_ref()
+                .and_then(|x| x.at.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .map(|t| t.unix_ns.as_ref().map_or(0, |v| v.value))
+                .map(UnixNanos),
+        );
+        self.handoff_admission_mono_ns.push(
+            p.handoff_admission
+                .as_ref()
+                .and_then(|x| x.at.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.handoff_admission_process_id.push(nonempty(
+            p.handoff_admission
+                .as_ref()
+                .and_then(|x| x.at.as_ref())
+                .and_then(|x| x.time.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.handoff_admission_missing.push(nonempty(
+            p.handoff_admission
+                .as_ref()
+                .and_then(|x| x.at.as_ref())
+                .map_or("", |x| x.missing.as_str()),
+        ));
+        self.record_digest
+            .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

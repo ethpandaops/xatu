@@ -9,7 +9,8 @@ on:
       - 'docker-compose.yml'
       - 'pkg/proto/clickhouse/**'
       - 'Makefile'
-      - 'hack/*telemetry*'
+      - 'hack/clickhouse_query_tags.py'
+      - 'hack/test_clickhouse_query_tags.py'
       - '.github/workflows/clickhouse-protos.yaml'
   workflow_dispatch:
 
@@ -41,13 +42,13 @@ jobs:
           github_token: ${{ github.token }}
 
       - name: Test query tag compatibility checker
-        run: python3 -m unittest discover -s hack -p 'test_telemetry_query_tags.py'
+        run: python3 -m unittest discover -s hack -p 'test_clickhouse_query_tags.py'
 
       - name: Preserve published query tags
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 hack/check-telemetry-query-tags.py --base "$BASE_SHA"
+        run: python3 hack/clickhouse_query_tags.py check --base "$BASE_SHA"
 
       - name: Regenerate from the migrations
         run: make .proto-clickhouse

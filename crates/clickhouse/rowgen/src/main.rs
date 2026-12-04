@@ -24,12 +24,14 @@
 //!    A `convert` entry (table or global) wraps the resolved value in a named
 //!    transform.
 //!
-//! Expressions: paths rooted at `payload`, `additional`, `event`, `meta`,
-//! `client`, `item` or a `$let`; string and integer literals; and calls to
-//! the transform library in `funcs.rs` (`some`, `when`, `or_default`, `pluck`,
+//! Expressions: paths rooted at `payload`, `additional`, `server` (the
+//! server's additional data for the event), `event`, `meta`, `client`, `item`
+//! or a `$let`; string and integer literals; and calls to the transform
+//! library in `funcs.rs` (`some`, `when`, `or`, `or_default`, `pluck`,
 //! `is_set`, `enum_short`, plus the named helpers in `route/transform.rs`).
 //! `require` lists paths that make the event invalid when nil or empty;
-//! `a?.b` only checks `b` when `a` is present.
+//! `a?.b` only checks `b` when `a` is present, and `path => text` replaces
+//! the default `nil path` error text.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -653,7 +655,9 @@ async fn main() -> Result<()> {
              clippy::obfuscated_if_else,\n    \
              clippy::unnecessary_lazy_evaluations,\n    \
              clippy::wildcard_imports,\n    \
-             reason = \"generated getter chains apply null-safe accessors and type conversions uniformly\"\n\
+             deprecated,\n    \
+             reason = \"generated getter chains apply null-safe accessors and type conversions uniformly \
+             and still read deprecated fields the schema stores\"\n\
          )]\n\n",
     );
     for (table, src) in &outputs {

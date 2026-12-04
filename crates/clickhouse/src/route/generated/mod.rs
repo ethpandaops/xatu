@@ -9,7 +9,8 @@
     clippy::obfuscated_if_else,
     clippy::unnecessary_lazy_evaluations,
     clippy::wildcard_imports,
-    reason = "generated getter chains apply null-safe accessors and type conversions uniformly"
+    deprecated,
+    reason = "generated getter chains apply null-safe accessors and type conversions uniformly and still read deprecated fields the schema stores"
 )]
 
 pub(crate) mod beacon_api_eth_v1_beacon_blob;
@@ -248,8 +249,10 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         execution_state_size_delta::route(),
         execution_state_size::route(),
         libp2p_add_peer::route(),
+        libp2p_connected::route(),
         libp2p_data_column_completed::route(),
         libp2p_deliver_message::route(),
+        libp2p_disconnected::route(),
         libp2p_drop_rpc::route(),
         libp2p_duplicate_message::route(),
         libp2p_goodbye::route(),

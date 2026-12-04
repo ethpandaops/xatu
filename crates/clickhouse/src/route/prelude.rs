@@ -51,8 +51,23 @@ macro_rules! payload {
     };
 }
 
+macro_rules! server_data {
+    ($event:expr, $variant:ident) => {
+        match $event
+            .meta
+            .as_ref()
+            .and_then(|m| m.server.as_ref())
+            .and_then(|s| s.additional_data.as_ref())
+        {
+            Some(::xatu_proto::xatu::server_meta::AdditionalData::$variant(a)) => Some(a),
+            _ => None,
+        }
+    };
+}
+
 pub(crate) use additional_data;
 pub(crate) use payload;
+pub(crate) use server_data;
 
 pub(crate) fn slot_v2(slot: Option<&xatu_proto::xatu::SlotV2>) -> (u64, i64) {
     slot.map_or((0, 0), |s| {

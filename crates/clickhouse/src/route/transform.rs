@@ -1,7 +1,7 @@
 use pbjson_types::UInt64Value;
 use ruint::aliases::U256;
 
-use crate::route::convert::{parse_u64_strict, parse_u256, seahash_i64};
+use crate::route::convert::{parse_ipv6, parse_u64_strict, parse_u256, seahash_i64};
 
 pub(crate) fn nonempty(s: &str) -> Option<&str> {
     (!s.is_empty()).then_some(s)
@@ -152,4 +152,27 @@ pub(crate) fn seahash_or_zero(s: &str) -> i64 {
 
 pub(crate) fn nonzero_string(v: u64) -> String {
     if v == 0 { String::new() } else { v.to_string() }
+}
+
+pub(crate) struct Multiaddr<'a> {
+    pub(crate) protocol: &'a str,
+    pub(crate) ip: Option<std::net::Ipv6Addr>,
+    pub(crate) transport_protocol: &'a str,
+    pub(crate) port: Option<u16>,
+}
+
+pub(crate) fn parse_multiaddr(addr: &str) -> Multiaddr<'_> {
+    let parts: Vec<&str> = addr.split('/').collect();
+    let (protocol, ip, transport_protocol, port) = match parts[..] {
+        [_, protocol, ip, transport, port, ..] => {
+            (protocol, ip, transport, parse_u64_strict(port).unwrap_or(0))
+        }
+        _ => ("", "", "", 0),
+    };
+    Multiaddr {
+        protocol,
+        ip: (!addr.is_empty()).then(|| parse_ipv6(ip)),
+        transport_protocol,
+        port: (port > 0).then_some(port as u16),
+    }
 }

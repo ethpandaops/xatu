@@ -77,6 +77,15 @@ fn agent() -> VK {
     )
 }
 
+fn multiaddr() -> VK {
+    VK::Struct(vec![
+        ("protocol".to_string(), VK::Str),
+        ("ip".to_string(), VK::Raw),
+        ("transport_protocol".to_string(), VK::Str),
+        ("port".to_string(), VK::Opt(Box::new(VK::Num("u16")))),
+    ])
+}
+
 pub(crate) fn lookup(name: &str) -> Option<Func> {
     let f = |params, ret, fallible: bool, call| Func {
         params,
@@ -127,6 +136,7 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
         "len" => f(&[P::Any], u64_, false, "({0}.len() as u64)"),
         "depth_map" => f(&[P::Any], raw, false, "depth_map({0})"),
         "agent" => f(&[P::Str], agent, false, "parse_agent_version({0})"),
+        "multiaddr" => f(&[P::Str], multiaddr, false, "parse_multiaddr({0})"),
         "peer_key_or_zero" => f(&[P::Str, P::Str], i64_, false, "peer_key_or_zero({0}, {1})"),
         "rpc_key" => f(
             &[P::Str, P::Str, P::Any, P::Any],

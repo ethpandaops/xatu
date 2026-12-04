@@ -805,8 +805,16 @@ tables:
     columns:
       peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
   libp2p_connected:
-    custom: true
     events: [LIBP2P_TRACE_CONNECTED]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    require:
+      - payload.remote_peer => nil RemotePeer
+    columns:
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
   libp2p_data_column_completed:
     events: [LIBP2P_TRACE_DATA_COLUMN_COMPLETED]
     let:
@@ -824,8 +832,16 @@ tables:
     columns:
       peer_id_unique_key: 'peer_key(first_nonempty(str(additional.metadata.peer_id), str(payload.peer_id)), network_name())'
   libp2p_disconnected:
-    custom: true
     events: [LIBP2P_TRACE_DISCONNECTED]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    require:
+      - payload.remote_peer => nil RemotePeer
+    columns:
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
   libp2p_drop_rpc:
     events: [LIBP2P_TRACE_DROP_RPC]
     columns:

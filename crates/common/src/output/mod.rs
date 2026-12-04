@@ -6,12 +6,13 @@ pub mod xatu;
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use xatu_proto::xatu::DecoratedEvent;
 
@@ -65,7 +66,7 @@ impl SinkErrorLimiter {
     /// The number of errors suppressed since the last line when a line may be
     /// logged now; `None`, counting this error as suppressed, otherwise.
     pub fn allow(&self) -> Option<u64> {
-        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.0.lock();
         let now = Instant::now();
         if state
             .0
@@ -240,23 +241,16 @@ pub type ConfigResolver = fn(Option<&serde_yaml::Value>) -> Result<serde_json::V
 
 type Registry = HashMap<&'static str, (SinkFactory, ConfigResolver)>;
 
-static EXTRA_SINKS: std::sync::LazyLock<std::sync::RwLock<Registry>> =
+static EXTRA_SINKS: std::sync::LazyLock<parking_lot::RwLock<Registry>> =
     std::sync::LazyLock::new(Default::default);
 
 /// Registers a sink type implemented outside this crate, such as `clickhouse`.
 pub fn register_sink(sink_type: &'static str, factory: SinkFactory, resolve_config: ConfigResolver) {
-    EXTRA_SINKS
-        .write()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(sink_type, (factory, resolve_config));
+    EXTRA_SINKS.write().insert(sink_type, (factory, resolve_config));
 }
 
 pub(crate) fn registered(sink_type: &str) -> Option<(SinkFactory, ConfigResolver)> {
-    EXTRA_SINKS
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(sink_type)
-        .copied()
+    EXTRA_SINKS.read().get(sink_type).copied()
 }
 
 pub fn new_sinks(cfgs: &[Config], default_shipping: ShippingMethod) -> Result<Vec<Arc<dyn Sink>>> {

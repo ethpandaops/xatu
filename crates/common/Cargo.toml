@@ -53,6 +53,7 @@ reth-eth-wire = { workspace = true, optional = true }
 slot_clock = { workspace = true, optional = true }
 types = { workspace = true, optional = true }
 ethereum_ssz = { workspace = true, optional = true }
+parking_lot.workspace = true
 
 [features]
 heap-profiling = ["dep:jemalloc_pprof", "dep:tikv-jemalloc-ctl"]

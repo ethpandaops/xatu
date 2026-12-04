@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, LazyLock, Mutex, PoisonError},
+    sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
 
@@ -12,6 +12,7 @@ use alloy_eips::{
 use alloy_primitives::{Address, B256, Bytes, Log, LogData, U64, U256, b256, hex};
 use alloy_rlp::{BufMut, Encodable};
 use anyhow::{Result, anyhow, bail};
+use parking_lot::Mutex;
 use reth_chainspec::{Chain, ForkFilter, ForkFilterKey, ForkHash, ForkId, Head, ValidationError};
 use reth_eth_wire::{EthVersion, GetBlockHeaders, Status, StatusEth69, StatusMessage};
 use serde::{Deserialize, de::DeserializeOwned};
@@ -156,7 +157,7 @@ static SHARED: LazyLock<Mutex<HashMap<String, Arc<Bootstrap>>>> = LazyLock::new(
 impl Bootstrap {
     /// Returns the bootstrap for `url`; callers with the same URL share one client and Status cache.
     pub fn shared(url: &str) -> Result<Arc<Self>> {
-        let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut shared = SHARED.lock();
         if let Some(existing) = shared.get(url) {
             return Ok(existing.clone());
         }

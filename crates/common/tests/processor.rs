@@ -1,10 +1,8 @@
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 
 use anyhow::Result;
 use async_trait::async_trait;
+use parking_lot::Mutex;
 use tokio::time::Instant;
 use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod};
 
@@ -17,10 +15,7 @@ struct SlowExporter {
 impl ItemExporter<u64> for SlowExporter {
     async fn export_items(&self, items: &[Arc<u64>]) -> Result<()> {
         tokio::time::sleep(self.delay).await;
-        self.exported
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push((Instant::now(), items.len()));
+        self.exported.lock().push((Instant::now(), items.len()));
         Ok(())
     }
 }
@@ -46,7 +41,7 @@ async fn next_batch_fills_while_the_only_worker_exports() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     tokio::time::sleep(Duration::from_millis(600)).await;
-    let exported = exporter.exported.lock().unwrap().clone();
+    let exported = exporter.exported.lock().clone();
     let total: usize = exported.iter().map(|(_, n)| n).sum();
     assert_eq!(total, 100, "batches {exported:?}");
     let longest_gap = exported.windows(2).map(|w| w[1].0 - w[0].0).max();
@@ -74,7 +69,7 @@ async fn shutdown_exports_everything_already_written() {
     proc.start().await;
     proc.write((0..1_000).map(Arc::new).collect()).await.unwrap();
     proc.shutdown().await.unwrap();
-    let total: usize = exporter.exported.lock().unwrap().iter().map(|(_, n)| n).sum();
+    let total: usize = exporter.exported.lock().iter().map(|(_, n)| n).sum();
     assert_eq!(total, 1_000);
     assert!(proc.write(vec![Arc::new(1)]).await.is_err());
 }
@@ -128,7 +123,7 @@ async fn sync_write_does_not_wait_for_the_batch_timeout() {
     let start = Instant::now();
     proc.write((0..300).map(Arc::new).collect()).await.unwrap();
     let elapsed = start.elapsed();
-    let total: usize = exporter.exported.lock().unwrap().iter().map(|(_, n)| n).sum();
+    let total: usize = exporter.exported.lock().iter().map(|(_, n)| n).sum();
     assert_eq!(total, 300);
     assert!(
         elapsed < Duration::from_secs(1),
@@ -166,7 +161,7 @@ async fn sync_writes_share_batches_while_every_worker_is_busy() {
     }
     tokio::time::sleep_until(end).await;
     let completed = completed.load(std::sync::atomic::Ordering::Relaxed);
-    let exports = exporter.exported.lock().unwrap().len();
+    let exports = exporter.exported.lock().len();
     assert!(
         completed >= 200,
         "32 writers against 8 one-second exports completed {completed} writes in {exports} exports"
@@ -196,7 +191,7 @@ async fn shutdown_cut_short_by_the_callers_deadline_counts_what_it_abandons() {
             .await
             .is_err()
     );
-    assert!(exporter.exported.lock().unwrap().is_empty());
+    assert!(exporter.exported.lock().is_empty());
     let text = xatu_common::metrics::gather_text();
     let dropped: Vec<&str> = text
         .lines()

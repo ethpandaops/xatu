@@ -10393,6 +10393,7 @@ dependencies = [
  "opentelemetry-http",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "parking_lot",
  "pprof",
  "prometheus 0.14.0",
  "prost",

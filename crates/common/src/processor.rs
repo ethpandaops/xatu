@@ -166,7 +166,7 @@ pub struct BatchItemProcessor<T: Send + Sync + 'static> {
     name: String,
     opts: Options,
     exporter: Arc<dyn ItemExporter<T>>,
-    tx: std::sync::RwLock<Option<mpsc::Sender<Item<T>>>>,
+    tx: parking_lot::RwLock<Option<mpsc::Sender<Item<T>>>>,
     rx: Mutex<Option<mpsc::Receiver<Item<T>>>>,
     stopping: AtomicBool,
     pending: AtomicUsize,
@@ -229,7 +229,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             name,
             opts,
             exporter,
-            tx: std::sync::RwLock::new(Some(tx)),
+            tx: parking_lot::RwLock::new(Some(tx)),
             rx: Mutex::new(Some(rx)),
             stopping: AtomicBool::new(false),
             pending: AtomicUsize::new(0),
@@ -388,7 +388,6 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
     fn queued(&self) -> usize {
         self.tx
             .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
             .map_or(0, |tx| self.opts.max_queue_size - tx.capacity())
     }
@@ -397,12 +396,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
         if items.is_empty() {
             return Ok(());
         }
-        let Some(tx) = self
-            .tx
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
-        else {
+        let Some(tx) = self.tx.read().clone() else {
             bail!("processor is shutting down");
         };
         let cx = crate::observability::current_context();
@@ -483,10 +477,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             return Ok(());
         }
         tracing::info!("Stopping processor");
-        self.tx
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
+        self.tx.write().take();
         let mut abandoned = Abandoned {
             processor: self,
             task: self.task.lock().await.take(),

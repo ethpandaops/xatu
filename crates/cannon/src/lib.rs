@@ -27,6 +27,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use tokio::task::JoinSet;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 use xatu_common::{output as sinks, version};
 use xatu_proto::{
@@ -119,7 +120,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&args.overrides());
-    start(config).await?;
+    start(config, CancellationToken::new()).await?;
     tracing::info!("Xatu cannon exited - cya!");
     Ok(())
 }
@@ -133,6 +134,7 @@ pub fn service(
     name: &str,
     dsn: &str,
     mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
     xatu_common::config::set_default(
@@ -144,10 +146,10 @@ pub fn service(
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config))
+    Ok(start(config, shutdown))
 }
 
-async fn start(config: Config) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-cannon", &version::short())?;
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
@@ -213,7 +215,7 @@ async fn start(config: Config) -> Result<()> {
 
     let (derivers, execution_derivers, execution_output) = tokio::select! {
         res = startup => res?,
-        () = shutdown_signal() => {
+        () = shutdown_signal(&shutdown) => {
             tracing::info!("Shutting down");
             stop_sinks(&sinks).await?;
             return Ok(());
@@ -239,7 +241,7 @@ async fn start(config: Config) -> Result<()> {
     }
 
     let result = tokio::select! {
-        () = shutdown_signal() => Ok(()),
+        () = shutdown_signal(&shutdown) => Ok(()),
         Some(res) = join_failure(&mut tasks) => res,
     };
     tracing::info!("Shutting down");
@@ -270,7 +272,14 @@ async fn stop_sinks(sinks: &[Arc<dyn sinks::Sink>]) -> Result<()> {
         .await
 }
 
-async fn shutdown_signal() {
+async fn shutdown_signal(shutdown: &CancellationToken) {
+    tokio::select! {
+        () = signal() => {}
+        () = shutdown.cancelled() => {}
+    }
+}
+
+async fn signal() {
     #[cfg(unix)]
     {
         let term = async {

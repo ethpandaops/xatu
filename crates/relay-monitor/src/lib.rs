@@ -18,6 +18,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
 use xatu_common::{output, processor::ShippingMethod, version};
 
 use crate::{
@@ -58,7 +59,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&overrides(&args));
-    start(config).await?;
+    start(config, CancellationToken::new()).await?;
     tracing::info!("Xatu relay monitor exited - cya!");
     Ok(())
 }
@@ -69,16 +70,17 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.apply_defaults();
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config))
+    Ok(start(config, shutdown))
 }
 
-async fn start(config: Config) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-relay-monitor", &version::short())?;
 
     let sinks = output::new_sinks(&config.outputs, ShippingMethod::Async)?;
@@ -166,8 +168,10 @@ async fn start(config: Config) -> Result<()> {
         tracing::error!(error = %e, "Failed to start consistency processes");
     }
 
-    let signal = wait_for_signal().await;
-    tracing::info!("Caught signal: {signal}");
+    tokio::select! {
+        signal = wait_for_signal() => tracing::info!("Caught signal: {signal}"),
+        () = shutdown.cancelled() => {}
+    }
     monitor.inflight.drain().await;
     if let Some(coordinator) = &coordinator {
         coordinator.stop();

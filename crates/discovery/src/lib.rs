@@ -75,7 +75,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
-    start(config).await?;
+    start(config, CancellationToken::new()).await?;
     tracing::info!("Xatu discovery exited - cya!");
     Ok(())
 }
@@ -84,7 +84,11 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 /// keeping node records in `ClickHouse` at `dsn` unless the block sets another
 /// coordinator. The returned future runs it until a shutdown signal; `xatu run`
 /// serves its metrics.
-pub fn service(dsn: &str, mut config: serde_yaml::Value) -> Result<impl Future<Output = Result<()>> + use<>> {
+pub fn service(
+    dsn: &str,
+    mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
+) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(
         &mut config,
         &["coordinator", "type"],
@@ -94,10 +98,10 @@ pub fn service(dsn: &str, mut config: serde_yaml::Value) -> Result<impl Future<O
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config))
+    Ok(start(config, shutdown))
 }
 
-async fn start(config: Config) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&config.tracing, "xatu-discovery", &xatu_common::version::short())?;
     if let Some(addr) = &config.pprof_addr {
@@ -175,7 +179,10 @@ async fn start(config: Config) -> Result<()> {
         sink.start().await?;
     }
 
-    wait_for_signal().await;
+    tokio::select! {
+        () = wait_for_signal() => {}
+        () = shutdown.cancelled() => {}
+    }
     cancel.cancel();
     tracing::info!("Flushing sinks");
     for sink in &sinks {

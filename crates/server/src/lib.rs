@@ -22,6 +22,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow};
 use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
 use tonic::{codec::CompressionEncoding, server::NamedService};
 use tonic_health::pb::health_check_response::ServingStatus;
 use xatu_proto::xatu::{coordinator_server::CoordinatorServer, event_ingester_server::EventIngesterServer};
@@ -156,7 +157,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     cfg.validate()?;
     cfg.apply_overrides(&args.overrides())
         .map_err(|e| anyhow!("failed to apply overrides: {e}"))?;
-    start(cfg).await?;
+    start(cfg, CancellationToken::new()).await?;
     tracing::info!("Xatu server exited - cya!");
     Ok(())
 }
@@ -168,6 +169,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(
         &mut config,
@@ -182,10 +184,10 @@ pub fn service(
     let mut cfg: Config = xatu_common::config::from_value(config)?;
     cfg.metrics_addr.clear();
     cfg.validate()?;
-    Ok(start(cfg))
+    Ok(start(cfg, shutdown))
 }
 
-async fn start(cfg: Config) -> Result<()> {
+async fn start(cfg: Config, shutdown: CancellationToken) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&cfg.tracing, "xatu-server", &xatu_common::version::short())?;
 
@@ -369,6 +371,7 @@ async fn start(cfg: Config) -> Result<()> {
 
     tokio::select! {
         () = shutdown_signal() => {}
+        () = shutdown.cancelled() => {}
         res = &mut grpc_task => {
             res?;
             return Err(anyhow!("gRPC server exited unexpectedly"));

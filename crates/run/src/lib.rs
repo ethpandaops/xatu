@@ -1,10 +1,13 @@
 //! `xatu run`: several services in one process from one config file, all
 //! writing to one `ClickHouse` database.
 
-use std::{path::PathBuf, pin::Pin};
+use std::{any::Any, panic::AssertUnwindSafe, path::PathBuf, pin::Pin, time::Duration};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use futures::FutureExt;
 use serde::{Deserialize, Serialize};
+use tokio::{sync::oneshot, task::JoinSet};
+use tokio_util::sync::CancellationToken;
 
 const SERVICE_TYPES: &[&str] = &[
     "server",
@@ -117,6 +120,12 @@ impl Config {
 
 type Service = Pin<Box<dyn Future<Output = Result<()>>>>;
 
+type NewService = Box<dyn FnOnce(CancellationToken) -> Result<Service> + Send>;
+
+const STOP_DEADLINE: Duration = Duration::from_secs(300);
+
+const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
+
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let config: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &config.logging_level, "");
@@ -127,8 +136,10 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 }
 
 /// Applies the `ClickHouse` schema when configured, then starts every service.
-/// Returns the first error a service returns, or `Ok` once every service has
-/// stopped.
+/// Returns `Ok` once every service has stopped. When a service returns an
+/// error or panics, the other services are shut down as on a signal, which
+/// flushes their outputs, and the first failure is returned once they have
+/// stopped, or after five minutes.
 ///
 /// Each service runs on its own runtime, whose threads add `service=<name>` to
 /// every log line, including those of the tasks the service spawns.
@@ -137,84 +148,190 @@ pub async fn run_config(config: Config) -> Result<()> {
     if config.clickhouse.migrate {
         xatu_clickhouse::migration::up(&config.clickhouse.dsn).await?;
     }
-    let (ready_tx, mut ready_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut starts = Vec::new();
-    for service in &config.services {
-        let (start_tx, start_rx) = tokio::sync::oneshot::channel::<bool>();
-        starts.push(start_tx);
-        spawn_service(
-            config.clickhouse.clone(),
-            service.clone(),
-            ready_tx.clone(),
-            start_rx,
-            done_tx.clone(),
-        )?;
-    }
-    drop((ready_tx, done_tx));
+    let services = config
+        .services
+        .iter()
+        .map(|service| {
+            let clickhouse = config.clickhouse.clone();
+            let service = service.clone();
+            let name = service.name.clone();
+            let new: NewService = Box::new(move |shutdown| {
+                new_service(&clickhouse, &service, shutdown)
+                    .with_context(|| format!("creating service {:?}", service.name))
+            });
+            (name, new)
+        })
+        .collect();
+    supervise(services, &config.metrics_addr, STOP_DEADLINE).await
+}
+
+struct Running {
+    name: String,
+    shutdown: CancellationToken,
+    ready: oneshot::Receiver<Result<()>>,
+    start: oneshot::Sender<bool>,
+    done: oneshot::Receiver<Result<()>>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+type Stopping = JoinSet<(String, Result<()>)>;
+
+async fn supervise(
+    services: Vec<(String, NewService)>,
+    metrics_addr: &str,
+    stop_deadline: Duration,
+) -> Result<()> {
+    let mut running = Vec::new();
     let mut failed = None;
-    for _ in &config.services {
-        match ready_rx.recv().await {
-            Some(Ok(())) => {}
-            Some(Err(e)) => {
-                failed.get_or_insert(e);
-            }
-            None => {
-                failed.get_or_insert(anyhow::anyhow!("service runtime exited before starting"));
+    for (name, new) in services {
+        match spawn_service(name, new) {
+            Ok(service) => running.push(service),
+            Err(e) => {
+                failed = Some(e);
+                break;
             }
         }
     }
-    let ok = failed.is_none();
-    for start in starts {
-        let _ = start.send(ok);
+    for service in &mut running {
+        let ready = match (&mut service.ready).await {
+            Ok(ready) => ready,
+            Err(_) => Err(anyhow!("service {:?} stopped before it was ready", service.name)),
+        };
+        if let Err(e) = ready {
+            failed.get_or_insert(e);
+        }
+    }
+    let starting = failed.is_none();
+    let mut shutdowns = Vec::new();
+    let mut stopping = Stopping::new();
+    for Running {
+        name,
+        shutdown,
+        start,
+        done,
+        thread,
+        ..
+    } in running
+    {
+        let _ = start.send(starting);
+        shutdowns.push(shutdown);
+        stopping.spawn(async move {
+            let finished = done.await;
+            let joined = tokio::task::spawn_blocking(move || thread.join()).await;
+            let result = match (finished, joined) {
+                (Ok(result), _) => result,
+                (Err(_), Ok(Err(panic))) => Err(panicked(&name, panic.as_ref())),
+                (Err(_), _) if !starting => Ok(()),
+                (Err(_), _) => Err(anyhow!("service {name:?} stopped without a result")),
+            };
+            (name, result)
+        });
     }
     if let Some(e) = failed {
+        drain(stopping, stop_deadline).await;
         return Err(e);
     }
-    serve_metrics(config.metrics_addr.clone());
-    while let Some(result) = done_rx.recv().await {
-        result?;
+    serve_metrics(metrics_addr.to_string());
+    while let Some(joined) = stopping.join_next().await {
+        let result = joined.map_err(anyhow::Error::from).and_then(|(_, result)| result);
+        if let Err(e) = result {
+            for shutdown in &shutdowns {
+                shutdown.cancel();
+            }
+            drain(stopping, stop_deadline).await;
+            return Err(e);
+        }
     }
     Ok(())
 }
 
-fn spawn_service(
-    clickhouse: ClickHouseConfig,
-    service: ServiceConfig,
-    ready: tokio::sync::mpsc::UnboundedSender<Result<()>>,
-    start: tokio::sync::oneshot::Receiver<bool>,
-    done: tokio::sync::mpsc::UnboundedSender<Result<()>>,
-) -> Result<()> {
-    let name = service.name.clone();
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .thread_name(format!("xatu-{name}"))
-        .on_thread_start(move || xatu_common::logging::set_thread_field("service", &name))
-        .build()?;
-    std::thread::Builder::new()
-        .name(format!("xatu-{}", service.name))
-        .spawn(move || {
-            xatu_common::logging::set_thread_field("service", &service.name);
-            runtime.block_on(async move {
-                let future = match new_service(&clickhouse, &service)
-                    .with_context(|| format!("creating service {:?}", service.name))
-                {
-                    Ok(future) => {
-                        let _ = ready.send(Ok(()));
-                        future
+async fn drain(mut stopping: Stopping, deadline: Duration) {
+    let drained = tokio::time::timeout(deadline, async {
+        while let Some(joined) = stopping.join_next().await {
+            if let Ok((name, Err(e))) = joined {
+                tracing::error!(
+                    service = name,
+                    error = format!("{e:#}"),
+                    "Service failed while stopping"
+                );
+            }
+        }
+    })
+    .await;
+    if drained.is_err() {
+        tracing::error!(
+            services = stopping.len(),
+            "Services did not stop before the deadline"
+        );
+    }
+}
+
+fn spawn_service(name: String, new: NewService) -> Result<Running> {
+    let runtime = {
+        let name = name.clone();
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .thread_name(format!("xatu-{name}"))
+            .on_thread_start(move || xatu_common::logging::set_thread_field("service", &name))
+            .build()?
+    };
+    let shutdown = CancellationToken::new();
+    let (ready_tx, ready) = oneshot::channel();
+    let (start, start_rx) = oneshot::channel::<bool>();
+    let (done_tx, done) = oneshot::channel();
+    let thread = {
+        let name = name.clone();
+        let shutdown = shutdown.clone();
+        std::thread::Builder::new()
+            .name(format!("xatu-{name}"))
+            .spawn(move || {
+                xatu_common::logging::set_thread_field("service", &name);
+                let result = runtime.block_on(async {
+                    let future = match std::panic::catch_unwind(AssertUnwindSafe(|| new(shutdown))) {
+                        Ok(Ok(future)) => future,
+                        Ok(Err(e)) => {
+                            let _ = ready_tx.send(Err(e));
+                            return None;
+                        }
+                        Err(panic) => {
+                            let _ = ready_tx.send(Err(panicked(&name, panic.as_ref())));
+                            return None;
+                        }
+                    };
+                    let _ = ready_tx.send(Ok(()));
+                    if start_rx.await != Ok(true) {
+                        return None;
                     }
-                    Err(e) => {
-                        let _ = ready.send(Err(e));
-                        return;
-                    }
-                };
-                if start.await != Ok(true) {
-                    return;
+                    Some(
+                        AssertUnwindSafe(future)
+                            .catch_unwind()
+                            .await
+                            .unwrap_or_else(|panic| Err(panicked(&name, panic.as_ref()))),
+                    )
+                });
+                runtime.shutdown_timeout(RUNTIME_SHUTDOWN_TIMEOUT);
+                if let Some(result) = result {
+                    let _ = done_tx.send(result);
                 }
-                let _ = done.send(future.await);
-            });
-        })?;
-    Ok(())
+            })?
+    };
+    Ok(Running {
+        name,
+        shutdown,
+        ready,
+        start,
+        done,
+        thread,
+    })
+}
+
+fn panicked(name: &str, panic: &(dyn Any + Send)) -> anyhow::Error {
+    let message = panic
+        .downcast_ref::<&str>()
+        .map(ToString::to_string)
+        .or_else(|| panic.downcast_ref::<String>().cloned())
+        .unwrap_or_default();
+    anyhow!("service {name:?} panicked: {message}")
 }
 
 fn serve_metrics(addr: String) {
@@ -272,7 +389,11 @@ fn prepend_output(config: &mut serde_yaml::Value, path: &[&str], output: serde_y
     }
 }
 
-fn new_service(clickhouse: &ClickHouseConfig, service: &ServiceConfig) -> Result<Service> {
+fn new_service(
+    clickhouse: &ClickHouseConfig,
+    service: &ServiceConfig,
+    shutdown: CancellationToken,
+) -> Result<Service> {
     let mut config = service.config.clone().unwrap_or(serde_yaml::Value::Null);
     let name = service.name.as_str();
     let outputs = |config: &mut serde_yaml::Value, path: &[&str], subsystem: &str, shipping: &str| {
@@ -287,35 +408,44 @@ fn new_service(clickhouse: &ClickHouseConfig, service: &ServiceConfig) -> Result
                 "server",
                 "sync",
             );
-            Ok(Box::pin(xatu_server::service(name, config)?))
+            Ok(Box::pin(xatu_server::service(name, config, shutdown)?))
         }
         #[cfg(feature = "cannon")]
         "cannon" => {
             outputs(&mut config, &["outputs"], "", "sync");
-            Ok(Box::pin(xatu_cannon::service(name, &clickhouse.dsn, config)?))
+            Ok(Box::pin(xatu_cannon::service(
+                name,
+                &clickhouse.dsn,
+                config,
+                shutdown,
+            )?))
         }
         #[cfg(feature = "sentry")]
         "sentry" => {
             outputs(&mut config, &["outputs"], "sentry", "async");
-            Ok(Box::pin(xatu_sentry::service(name, config)?))
+            Ok(Box::pin(xatu_sentry::service(name, config, shutdown)?))
         }
         #[cfg(feature = "mimicry")]
         "mimicry" => {
             outputs(&mut config, &["outputs"], "mimicry", "async");
-            Ok(Box::pin(xatu_mimicry::service(name, config)?))
+            Ok(Box::pin(xatu_mimicry::service(name, config, shutdown)?))
         }
         #[cfg(feature = "relay-monitor")]
         "relay-monitor" => {
             outputs(&mut config, &["outputs"], "relay_monitor", "async");
-            Ok(Box::pin(xatu_relay_monitor::service(name, config)?))
+            Ok(Box::pin(xatu_relay_monitor::service(name, config, shutdown)?))
         }
         #[cfg(feature = "discovery")]
         "discovery" => {
             outputs(&mut config, &["outputs"], "discovery", "async");
-            Ok(Box::pin(xatu_discovery::service(&clickhouse.dsn, config)?))
+            Ok(Box::pin(xatu_discovery::service(
+                &clickhouse.dsn,
+                config,
+                shutdown,
+            )?))
         }
         other => {
-            let _ = (&mut config, name, outputs);
+            let _ = (&mut config, name, outputs, shutdown);
             bail!("service type {other:?} is not built into this binary")
         }
     }
@@ -332,10 +462,106 @@ pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<S
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+
+    use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options};
+
     use super::*;
 
     fn config(yaml: &str) -> Config {
         xatu_common::config::from_value(serde_yaml::from_str(yaml).unwrap()).unwrap()
+    }
+
+    struct Recorder(Arc<std::sync::Mutex<Vec<String>>>);
+
+    #[async_trait::async_trait]
+    impl ItemExporter<String> for Recorder {
+        async fn export_items(&self, items: &[Arc<String>]) -> Result<()> {
+            self.0
+                .lock()
+                .unwrap()
+                .extend(items.iter().map(|i| i.as_ref().clone()));
+            Ok(())
+        }
+    }
+
+    fn service(new: impl FnOnce(CancellationToken) -> Service + Send + 'static) -> NewService {
+        Box::new(move |shutdown| Ok(new(shutdown)))
+    }
+
+    async fn supervise_briefly(services: Vec<(String, NewService)>) -> Result<()> {
+        tokio::time::timeout(
+            Duration::from_secs(30),
+            supervise(services, "", Duration::from_secs(20)),
+        )
+        .await
+        .expect("the supervisor returns")
+    }
+
+    #[tokio::test]
+    async fn a_failing_service_stops_its_siblings_which_flush_before_the_error_is_returned() {
+        let exported = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let (queued_tx, queued_rx) = oneshot::channel();
+        let recorder = Recorder(exported.clone());
+        let writer = service(move |shutdown| {
+            Box::pin(async move {
+                let processor = BatchItemProcessor::new(
+                    Arc::new(recorder),
+                    "writer",
+                    Options {
+                        batch_timeout: Duration::from_secs(3600),
+                        ..Options::default()
+                    },
+                )?;
+                processor.start().await;
+                processor.write(vec![Arc::new("queued".to_string())]).await?;
+                let _ = queued_tx.send(());
+                shutdown.cancelled().await;
+                processor.shutdown().await
+            })
+        });
+        let failing = service(move |_| {
+            Box::pin(async move {
+                let _ = queued_rx.await;
+                bail!("lost the beacon node")
+            })
+        });
+
+        let result = supervise_briefly(vec![("writer".into(), writer), ("failing".into(), failing)]).await;
+
+        assert_eq!(result.unwrap_err().to_string(), "lost the beacon node");
+        assert_eq!(*exported.lock().unwrap(), ["queued"]);
+    }
+
+    #[tokio::test]
+    async fn a_panicking_service_is_a_failure_that_stops_its_siblings() {
+        let stopped = Arc::new(AtomicBool::new(false));
+        let sibling_stopped = stopped.clone();
+        let sibling = service(move |shutdown| {
+            Box::pin(async move {
+                shutdown.cancelled().await;
+                sibling_stopped.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+        });
+        let panicking = service(|_| {
+            Box::pin(async {
+                tokio::task::yield_now().await;
+                panic!("index out of bounds")
+            })
+        });
+
+        let result =
+            supervise_briefly(vec![("sibling".into(), sibling), ("panicking".into(), panicking)]).await;
+
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "service \"panicking\" panicked: index out of bounds"
+        );
+        assert!(stopped.load(Ordering::SeqCst));
     }
 
     #[test]

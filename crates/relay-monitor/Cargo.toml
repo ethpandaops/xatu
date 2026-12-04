@@ -31,6 +31,7 @@ serde_yaml.workspace = true
 thiserror.workspace = true
 slot_clock.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 tonic.workspace = true
 tracing.workspace = true
 types.workspace = true

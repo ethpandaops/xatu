@@ -16,6 +16,7 @@ use std::{
 
 use anyhow::{Context as _, Result, anyhow};
 use axum::{Router, http::StatusCode};
+use tokio_util::sync::CancellationToken;
 use xatu_common::{
     output,
     processor::ShippingMethod,
@@ -51,7 +52,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
-    start(config).await?;
+    start(config, CancellationToken::new()).await?;
     tracing::info!("Xatu mimicry exited - cya!");
     Ok(())
 }
@@ -62,15 +63,16 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config))
+    Ok(start(config, shutdown))
 }
 
-async fn start(config: Config) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-el-mimicry", &version::short())?;
     let bootstrap = match config.ethereum.bootstrap_rpc_url.as_str() {
         "" => None,
@@ -129,8 +131,10 @@ async fn start(config: Config) -> Result<()> {
     }
     coordinator.start(ctx.clone(), config.name.clone());
 
-    let signal = wait_for_signal().await;
-    tracing::info!("Caught signal: {signal}");
+    tokio::select! {
+        signal = wait_for_signal() => tracing::info!("Caught signal: {signal}"),
+        () = shutdown.cancelled() => {}
+    }
     ctx.flush_fetch_queues(FETCH_FLUSH_TIMEOUT).await;
     tracing::info!("Flushing sinks");
     for sink in ctx.sinks() {

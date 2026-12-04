@@ -10,10 +10,13 @@
     reason = "prost, tonic and pbjson generated code"
 )]
 
+#[doc(hidden)]
+pub use number::NumberDeserialize;
 pub use pbjson_types;
 pub use timestamp::{Timestamp, TimestampOutOfRange};
 
 mod decorated;
+mod number;
 mod timestamp;
 pub mod wrappers;
 

@@ -162,7 +162,7 @@ impl Config {
         if self.ntp_server.is_empty() {
             self.ntp_server = "time.google.com".into();
         }
-        if self.fetch_proposer_payload_delivered != Some(true) {
+        if self.fetch_proposer_payload_delivered.is_none() {
             self.fetch_proposer_payload_delivered = Some(true);
         }
         let r = &mut self.validator_registrations;
@@ -357,8 +357,8 @@ mod tests {
     }
 
     #[test]
-    fn payload_delivered_fetching_cannot_be_disabled() {
-        let c = parse("fetchProposerPayloadDelivered: false\n");
-        assert!(c.fetch_proposer_payload_delivered());
+    fn payload_delivered_fetching_defaults_on_and_can_be_disabled() {
+        assert!(parse("{}\n").fetch_proposer_payload_delivered());
+        assert!(!parse("fetchProposerPayloadDelivered: false\n").fetch_proposer_payload_delivered());
     }
 }

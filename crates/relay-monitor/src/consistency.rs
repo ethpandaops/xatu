@@ -78,7 +78,7 @@ impl Process {
 }
 
 pub(crate) struct BatchRequest {
-    pub(crate) params: Params,
+    pub(crate) cursor: u64,
     pub(crate) current_slot: u64,
     pub(crate) target_slot: u64,
     pub(crate) batch_size: i64,
@@ -211,11 +211,7 @@ impl FillIterator {
                     return Ok(None);
                 };
                 Ok(Some(BatchRequest {
-                    params: Params::from([
-                        ("cursor", current.to_string()),
-                        ("limit", self.batch_size.to_string()),
-                        ("order", "desc".to_string()),
-                    ]),
+                    cursor: current,
                     current_slot: current,
                     target_slot: self.to_slot,
                     batch_size: self.batch_size,
@@ -235,11 +231,7 @@ impl FillIterator {
                 }
                 let cursor = (current + self.batch_size as u64).min(target);
                 Ok(Some(BatchRequest {
-                    params: Params::from([
-                        ("cursor", cursor.to_string()),
-                        ("limit", limit.to_string()),
-                        ("order", "desc".to_string()),
-                    ]),
+                    cursor,
                     current_slot: current,
                     target_slot: target,
                     batch_size: limit,
@@ -557,51 +549,309 @@ impl Worker {
             };
         }
         log!(debug, "Processing batch");
-        tokio::select! {
-            () = self.limiter.until_ready() => {}
-            () = self.monitor.inflight.stopped() => return,
-        }
-        let Some(fetching) = self.monitor.inflight.begin() else {
-            return;
-        };
-        let fetched = self.fetch(iter, &batch.params).await;
-        drop(fetching);
-        let summary = match fetched {
-            Ok(Some(s)) => s,
-            Ok(None) => return,
-            Err(e) => {
-                log!(error, error = format!("{e:#}"), "Failed to fetch batch data");
-                return;
-            }
-        };
-        log!(
-            debug,
-            payloads_fetched = summary.count,
-            highest_slot = summary.highest_slot,
-            lowest_slot = summary.lowest_slot,
-            "Batch fetch completed"
-        );
-        let count = summary.count as i64;
         let new_location = match iter.process {
             Process::ForwardFill => {
-                if count > 0 {
-                    summary.highest_slot
-                } else {
-                    (batch.current_slot + batch.batch_size as u64).min(batch.target_slot)
+                let mut page = batch.cursor;
+                loop {
+                    let Some(summary) = self.fetch_page(iter, &batch, page).await else {
+                        return;
+                    };
+                    if (summary.count as i64) < batch.batch_size || summary.lowest_slot <= batch.current_slot
+                    {
+                        break;
+                    }
+                    let next = if summary.lowest_slot < page {
+                        summary.lowest_slot
+                    } else {
+                        summary.lowest_slot - 1
+                    };
+                    if next <= batch.current_slot {
+                        break;
+                    }
+                    page = next;
                 }
+                batch.cursor
             }
             Process::Backfill => {
-                if count < batch.batch_size && summary.lowest_slot > batch.target_slot {
+                let Some(summary) = self.fetch_page(iter, &batch, batch.cursor).await else {
+                    return;
+                };
+                if summary.count == 0 {
                     batch.target_slot
-                } else if summary.lowest_slot > 0 {
+                } else if (summary.count as i64) < batch.batch_size {
+                    summary.lowest_slot.min(batch.target_slot)
+                } else if summary.lowest_slot < batch.cursor {
                     summary.lowest_slot
                 } else {
-                    batch.target_slot
+                    batch.cursor.saturating_sub(1)
                 }
             }
         };
         if let Err(e) = iter.update_location(new_location).await {
             log!(error, error = format!("{e:#}"), "Failed to update location");
         }
+    }
+
+    async fn fetch_page(
+        &self,
+        iter: &FillIterator,
+        batch: &BatchRequest,
+        cursor: u64,
+    ) -> Option<crate::monitor::FetchSummary> {
+        macro_rules! log {
+            ($level:ident, $($rest:tt)+) => {
+                tracing::$level!(
+                    current_slot = batch.current_slot,
+                    target_slot = batch.target_slot,
+                    event_type = iter.typ.as_str_name(),
+                    process = iter.process.as_str(),
+                    relay = self.relay.name(),
+                    component = COMPONENT,
+                    $($rest)+
+                )
+            };
+        }
+        tokio::select! {
+            () = self.limiter.until_ready() => {}
+            () = self.monitor.inflight.stopped() => return None,
+        }
+        let fetching = self.monitor.inflight.begin()?;
+        let params = Params::from([
+            ("cursor", cursor.to_string()),
+            ("limit", batch.batch_size.to_string()),
+            ("order", "desc".to_string()),
+        ]);
+        let fetched = self.fetch(iter, &params).await;
+        drop(fetching);
+        match fetched {
+            Ok(Some(summary)) => {
+                log!(
+                    debug,
+                    payloads_fetched = summary.count,
+                    highest_slot = summary.highest_slot,
+                    lowest_slot = summary.lowest_slot,
+                    "Batch fetch completed"
+                );
+                Some(summary)
+            }
+            Ok(None) => None,
+            Err(e) => {
+                log!(error, error = format!("{e:#}"), "Failed to fetch batch data");
+                None
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        collections::HashMap,
+        sync::{Mutex, atomic::AtomicI64},
+        time::{Duration, SystemTime, UNIX_EPOCH},
+    };
+
+    use axum::{Json, Router, extract::Query, routing::get};
+    use tonic::{
+        Request, Response, Status,
+        codec::CompressionEncoding,
+        transport::{Server, server::TcpIncoming},
+    };
+    use xatu_proto::xatu::{
+        self as x,
+        coordinator_server::{self, CoordinatorServer},
+    };
+
+    use super::*;
+    use crate::{
+        config::{Config, ConsistencyConfig, CoordinatorConfig, ForwardFillConfig},
+        testutil::{Recorder, bid, relay, serve},
+    };
+
+    #[derive(Clone, Default)]
+    struct Locations(Arc<Mutex<Option<RelayMonitorLocation>>>);
+
+    impl Locations {
+        fn slot(&self) -> Option<u64> {
+            match self.0.lock().unwrap().as_ref()?.data.as_ref()? {
+                Data::BidTrace(d) => d.slot_marker.map(|m| m.current_slot),
+                Data::PayloadDelivered(d) => d.slot_marker.map(|m| m.current_slot),
+            }
+        }
+    }
+
+    macro_rules! coordinator {
+        ($($rpc:ident($req:ident) -> $res:ident),* $(,)?) => {
+            #[tonic::async_trait]
+            impl coordinator_server::Coordinator for Locations {
+                $(async fn $rpc(&self, _: Request<x::$req>) -> std::result::Result<Response<x::$res>, Status> {
+                    Err(Status::unimplemented(stringify!($rpc)))
+                })*
+
+                async fn get_relay_monitor_location(
+                    &self,
+                    _: Request<x::GetRelayMonitorLocationRequest>,
+                ) -> std::result::Result<Response<x::GetRelayMonitorLocationResponse>, Status> {
+                    let location = self.0.lock().unwrap().clone();
+                    Ok(Response::new(x::GetRelayMonitorLocationResponse { location }))
+                }
+
+                async fn upsert_relay_monitor_location(
+                    &self,
+                    request: Request<x::UpsertRelayMonitorLocationRequest>,
+                ) -> std::result::Result<Response<x::UpsertRelayMonitorLocationResponse>, Status> {
+                    *self.0.lock().unwrap() = request.into_inner().location;
+                    Ok(Response::new(x::UpsertRelayMonitorLocationResponse {}))
+                }
+            }
+        };
+    }
+
+    coordinator! {
+        create_node_records(CreateNodeRecordsRequest) -> CreateNodeRecordsResponse,
+        list_stalled_execution_node_records(ListStalledExecutionNodeRecordsRequest) -> ListStalledExecutionNodeRecordsResponse,
+        create_execution_node_record_status(CreateExecutionNodeRecordStatusRequest) -> CreateExecutionNodeRecordStatusResponse,
+        coordinate_execution_node_records(CoordinateExecutionNodeRecordsRequest) -> CoordinateExecutionNodeRecordsResponse,
+        list_stalled_consensus_node_records(ListStalledConsensusNodeRecordsRequest) -> ListStalledConsensusNodeRecordsResponse,
+        create_consensus_node_record_status(CreateConsensusNodeRecordStatusRequest) -> CreateConsensusNodeRecordStatusResponse,
+        create_consensus_node_record_statuses(CreateConsensusNodeRecordStatusesRequest) -> CreateConsensusNodeRecordStatusesResponse,
+        coordinate_consensus_node_records(CoordinateConsensusNodeRecordsRequest) -> CoordinateConsensusNodeRecordsResponse,
+        get_discovery_node_record(GetDiscoveryNodeRecordRequest) -> GetDiscoveryNodeRecordResponse,
+        get_discovery_execution_node_record(GetDiscoveryExecutionNodeRecordRequest) -> GetDiscoveryExecutionNodeRecordResponse,
+        get_discovery_consensus_node_record(GetDiscoveryConsensusNodeRecordRequest) -> GetDiscoveryConsensusNodeRecordResponse,
+        get_cannon_location(GetCannonLocationRequest) -> GetCannonLocationResponse,
+        upsert_cannon_location(UpsertCannonLocationRequest) -> UpsertCannonLocationResponse,
+    }
+
+    async fn coordinator(locations: &Locations) -> Coordinator {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        tokio::spawn(
+            Server::builder()
+                .add_service(
+                    CoordinatorServer::new(locations.clone())
+                        .accept_compressed(CompressionEncoding::Gzip)
+                        .send_compressed(CompressionEncoding::Gzip),
+                )
+                .serve_with_incoming(TcpIncoming::from(listener)),
+        );
+        Coordinator::new(&CoordinatorConfig {
+            address,
+            ..CoordinatorConfig::default()
+        })
+        .unwrap()
+    }
+
+    async fn relay_with_bids(slots: Vec<(u64, usize)>) -> String {
+        let bids: Vec<(u64, String)> = slots
+            .into_iter()
+            .flat_map(|(slot, count)| (0..count).map(move |i| (slot, format!("0x{slot:060x}{i:04x}"))))
+            .collect();
+        serve(Router::new().route(
+            "/relay/v1/data/bidtraces/builder_blocks_received",
+            get(move |Query(q): Query<HashMap<String, String>>| {
+                let cursor: u64 = q.get("cursor").and_then(|c| c.parse().ok()).unwrap_or(u64::MAX);
+                let limit: usize = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(usize::MAX);
+                let mut page: Vec<&(u64, String)> = bids.iter().filter(|(slot, _)| *slot <= cursor).collect();
+                page.sort_by_key(|(slot, _)| std::cmp::Reverse(*slot));
+                let page: Vec<serde_json::Value> = page
+                    .into_iter()
+                    .take(limit)
+                    .map(|(slot, hash)| bid(*slot, hash))
+                    .collect();
+                async move { Json(page) }
+            }),
+        ))
+        .await
+    }
+
+    struct ForwardFill {
+        locations: Locations,
+        recorder: Arc<Recorder>,
+        target: u64,
+    }
+
+    const START: u64 = 900;
+    const TRAIL: u64 = 4;
+
+    async fn forward_fill(relay_url: &str) -> ForwardFill {
+        let head = 1_000;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let genesis = now - head * 12 - 6;
+        let locations = Locations::default();
+        *locations.0.lock().unwrap() = Some(RelayMonitorLocation {
+            r#type: RelayMonitorType::RelayMonitorBidTrace as i32,
+            data: Some(Data::BidTrace(RelayMonitorLocationBidTrace {
+                slot_marker: Some(RelayMonitorSlotMarker { current_slot: START }),
+            })),
+            ..RelayMonitorLocation::default()
+        });
+        let mut config = Config {
+            name: "test".into(),
+            fetch_proposer_payload_delivered: Some(false),
+            consistency: Some(ConsistencyConfig {
+                check_every_duration: Duration::from_secs(1),
+                rate_limit_per_relay: 1e9,
+                batch_size: 10,
+                backfill: None,
+                forward_fill: Some(ForwardFillConfig {
+                    enabled: true,
+                    trail_distance: TRAIL,
+                }),
+            }),
+            ..Config::default()
+        };
+        config.ethereum.network = "mainnet".into();
+        let recorder = Arc::new(Recorder::default());
+        let monitor = Arc::new(Monitor::new(
+            config,
+            "test".into(),
+            Arc::new(Wallclock::new(genesis, Duration::from_secs(12), 32)),
+            vec![relay(relay_url)],
+            vec![recorder.clone()],
+            Arc::new(AtomicI64::new(0)),
+        ));
+        start(&monitor, &coordinator(&locations).await).unwrap();
+        ForwardFill {
+            locations,
+            recorder,
+            target: monitor.wallclock.current_slot() - TRAIL,
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn forward_fill_pages_down_to_its_location_before_moving_it() {
+        let url = relay_with_bids((START - 5..=1_000).map(|slot| (slot, 3)).collect()).await;
+        let fill = forward_fill(&url).await;
+
+        for _ in 0..60 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if fill.locations.slot() == Some(fill.target) {
+                break;
+            }
+        }
+
+        assert_eq!(fill.locations.slot(), Some(fill.target));
+        let published = fill.recorder.names().len() as u64;
+        assert!(
+            published >= (fill.target - START) * 3,
+            "{published} bids published for slots {START}..={}",
+            fill.target
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn forward_fill_moves_on_when_only_older_slots_have_bids() {
+        let url = relay_with_bids(vec![(START - 50, 1)]).await;
+        let fill = forward_fill(&url).await;
+
+        for _ in 0..60 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if fill.locations.slot() == Some(fill.target) {
+                break;
+            }
+        }
+
+        assert_eq!(fill.locations.slot(), Some(fill.target));
     }
 }

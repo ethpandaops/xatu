@@ -104,7 +104,7 @@ async fn start(
         xatu_common::output::new_sinks(&config.outputs, xatu_common::processor::ShippingMethod::Async)
     })?;
 
-    let mut committees = config.beacon_committees_enabled();
+    let mut committees = config.beacon_committees.enabled;
     let attestation_subscribed = config
         .ethereum
         .beacon_subscriptions
@@ -119,20 +119,20 @@ async fn start(
         );
         committees = true;
     }
-    if config.beacon_committees_enabled() {
+    if config.beacon_committees.enabled {
         tracing::info!(
             module = "sentry",
             "Enabling beacon committees as we need to fetch them on interval"
         );
     }
-    if config.proposer_duty_enabled() {
+    if config.proposer_duty.enabled {
         tracing::info!(
             module = "sentry",
             "Enabling proposer duties as we need to fetch them on interval"
         );
     }
     let (beacon, duty_rx) =
-        beacon::BeaconNode::new(&config.ethereum, committees, config.proposer_duty_enabled())?;
+        beacon::BeaconNode::new(&config.ethereum, committees, config.proposer_duty.enabled)?;
 
     if output_auth_overridden {
         tracing::info!(module = "sentry", "Overriding output authorization");

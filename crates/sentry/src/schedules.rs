@@ -102,7 +102,7 @@ where
 }
 
 pub(crate) fn start(sentry: &Arc<Sentry>) {
-    let fc = sentry.config.fork_choice();
+    let fc = &sentry.config.fork_choice;
     if fc.enabled {
         if fc.interval.enabled {
             spawn_interval(sentry, fc.interval.every, "debug fork choice", |s| async move {
@@ -118,7 +118,7 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
             );
         }
     }
-    let ad = sentry.config.attestation_data();
+    let ad = &sentry.config.attestation_data;
     if ad.enabled {
         if ad.interval.enabled {
             spawn_interval(
@@ -137,7 +137,7 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
             );
         }
     }
-    let vb = sentry.config.validator_block();
+    let vb = &sentry.config.validator_block;
     if vb.enabled {
         if vb.interval.enabled {
             spawn_interval(
@@ -314,7 +314,7 @@ impl Sentry {
             .ok_or_else(|| anyhow!("wallclock is not available"))?
             .clone();
         let slot = w.current_slot();
-        let committees = if self.config.attestation_data().all_committees {
+        let committees = if self.config.attestation_data.all_committees {
             self.beacon.last_committee_index(slot).await? + 1
         } else {
             1

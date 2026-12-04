@@ -501,7 +501,7 @@ impl Sentry {
     async fn on_typed(self: &Arc<Self>, ev: EventKind<Spec>, stamp: Stamp) -> Result<()> {
         let now = stamp.at;
         if let EventKind::Block(b) = &ev
-            && self.config.beacon_blob_enabled()
+            && self.config.beacon_blob.enabled
         {
             let me = self.clone();
             let (root, slot) = (b.block, b.slot.as_u64());
@@ -627,7 +627,7 @@ impl Sentry {
                 self.emit(events::chain_reorg(&w, now, &r), stamp).await?;
                 let me = self.clone();
                 tokio::spawn(async move { me.beacon.on_chain_reorg().await });
-                if self.config.fork_choice().enabled && self.config.fork_choice().on_re_org_event.enabled {
+                if self.config.fork_choice.enabled && self.config.fork_choice.on_re_org_event.enabled {
                     let me = self.clone();
                     tokio::spawn(async move {
                         if let Err(e) = me.on_reorg_fork_choice(&r, stamp).await {
@@ -936,12 +936,12 @@ impl Sentry {
             while let Some(update) = rx.recv().await {
                 match update {
                     DutyUpdate::Proposers(duties) => {
-                        if me.config.proposer_duty_enabled() {
+                        if me.config.proposer_duty.enabled {
                             me.emit_proposer_duties(&duties).await;
                         }
                     }
                     DutyUpdate::Committees(epoch, committees) => {
-                        if !me.config.beacon_committees_enabled() || !is_ready.load(Ordering::Relaxed) {
+                        if !me.config.beacon_committees.enabled || !is_ready.load(Ordering::Relaxed) {
                             continue;
                         }
                         let current = me.beacon.wallclock().map_or(0, |w| w.current_epoch());
@@ -977,7 +977,7 @@ impl Sentry {
             }
         });
         let epoch = self.beacon.wallclock().map_or(0, |w| w.current_epoch());
-        if self.config.beacon_committees_enabled() {
+        if self.config.beacon_committees.enabled {
             match self.beacon.attestation_duties(epoch) {
                 Ok(c) => self.emit_committees(epoch, &c).await,
                 Err(e) => {
@@ -985,14 +985,14 @@ impl Sentry {
                 }
             }
         }
-        if self.config.proposer_duty_enabled() {
+        if self.config.proposer_duty.enabled {
             match self.beacon.proposer_duties(epoch) {
                 Ok(d) => self.emit_proposer_duties(&d).await,
                 Err(e) => tracing::error!(module = "sentry", error = %e, "Failed to obtain proposer duties"),
             }
         }
         self.spawn_subscriptions();
-        if self.config.beacon_blob_enabled() {
+        if self.config.beacon_blob.enabled {
             tracing::info!(module = "sentry", "Beacon blob metadata emission enabled");
         }
         crate::schedules::start(self);
@@ -1193,8 +1193,8 @@ mod tests {
                 override_network_name: "mocknet".to_string(),
                 ..Default::default()
             },
-            beacon_committees: Some(EnabledConfig { enabled: true }),
-            proposer_duty: Some(EnabledConfig { enabled: false }),
+            beacon_committees: EnabledConfig { enabled: true },
+            proposer_duty: EnabledConfig { enabled: false },
             ..Default::default()
         };
         let (beacon, duties) = BeaconNode::new(&config.ethereum, true, false).unwrap();

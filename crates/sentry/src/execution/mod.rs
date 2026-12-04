@@ -87,17 +87,18 @@ pub(crate) struct Execution {
 }
 
 pub(crate) fn start(sentry: &Arc<Sentry>) {
-    let Some(config) = sentry.config.execution.as_ref().filter(|e| e.enabled) else {
+    let config = &sentry.config.execution;
+    if !config.enabled {
         tracing::info!(module = "sentry", "Execution watchers disabled");
         return;
-    };
+    }
     let mut network = sentry.beacon.network().name;
     if network.is_empty() {
         network = NETWORK_NAME_UNKNOWN.to_string();
     }
     let metrics = Metrics::new(&network);
     let mut specs = vec![WATCHER_MEMPOOL];
-    if config.state_size_enabled() {
+    if config.state_size.enabled {
         specs.push(WATCHER_STATE_SIZE);
     } else {
         tracing::info!(module = "sentry", "Execution debug state size watcher disabled");
@@ -236,9 +237,7 @@ async fn watch_health(s: &Arc<Sentry>, running: &[(&'static str, Watcher)]) -> b
 }
 
 fn start_mempool(s: &Arc<Sentry>, client: Arc<Client>, metrics: &Metrics) -> Result<Watcher> {
-    let Some(config) = s.config.execution.clone() else {
-        return Err(anyhow!("execution config missing"));
-    };
+    let config = s.config.execution.clone();
     let process = {
         let s = s.clone();
         let client = client.clone();
@@ -280,12 +279,7 @@ fn start_mempool(s: &Arc<Sentry>, client: Arc<Client>, metrics: &Metrics) -> Res
 }
 
 fn start_state_size(s: &Arc<Sentry>, client: Arc<Client>) -> Watcher {
-    let config = s
-        .config
-        .execution
-        .as_ref()
-        .and_then(|e| e.state_size.clone())
-        .unwrap_or_default();
+    let config = s.config.execution.state_size.clone();
     let callback = {
         let s = s.clone();
         let client = client.clone();
@@ -316,12 +310,7 @@ impl Execution {
         if let Some(c) = &shared.client {
             return Ok(c.clone());
         }
-        let config = s
-            .config
-            .execution
-            .clone()
-            .ok_or_else(|| anyhow!("execution config missing"))?;
-        let client = Client::new(Arc::new(config), self.cancel.child_token())
+        let client = Client::new(Arc::new(s.config.execution.clone()), self.cancel.child_token())
             .await
             .map_err(|e| anyhow!("failed to create execution client: {e}"))?;
         if let Err(e) = client.start().await {

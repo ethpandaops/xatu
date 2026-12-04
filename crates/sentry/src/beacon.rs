@@ -168,6 +168,7 @@ pub(crate) struct BeaconNode {
     first_healthy: Notify,
     committees_enabled: bool,
     proposers_enabled: bool,
+    committees_unsupported: AtomicBool,
     committees: TtlMap<EpochCommittees>,
     proposers: TtlMap<Vec<ProposerData>>,
     committee_lock: Mutex<()>,
@@ -223,6 +224,7 @@ impl BeaconNode {
                 first_healthy: Notify::new(),
                 committees_enabled,
                 proposers_enabled,
+                committees_unsupported: AtomicBool::new(false),
                 committees: TtlMap::new(),
                 proposers: TtlMap::new(),
                 committee_lock: Mutex::new(()),
@@ -413,7 +415,7 @@ impl BeaconNode {
     }
 
     pub(crate) fn duties_ready(&self) -> Result<()> {
-        if !self.committees_enabled {
+        if !self.committees_enabled || self.committees_unsupported.load(Ordering::Relaxed) {
             return Ok(());
         }
         let epoch = self.wallclock().map_or(0, |w| w.current_epoch());
@@ -605,7 +607,11 @@ impl BeaconNode {
             let mut backoff = Backoff::new();
             loop {
                 let res = async {
-                    self.fetch_required_epoch_duties(false).await?;
+                    if let Err(e) = self.fetch_required_epoch_duties(false).await
+                        && !self.committees_unsupported.load(Ordering::Relaxed)
+                    {
+                        return Err(e);
+                    }
                     self.fetch_current_proposer_duties().await;
                     self.fetch_nice_to_have_epoch_duties().await;
                     self.duties_ready()
@@ -808,8 +814,20 @@ impl BeaconNode {
             .map_err(|e| {
                 tracing::error!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch beacon committees");
                 anyhow!(e)
-            })?
-            .ok_or_else(|| anyhow!("beacon committees not found"))?;
+            })?;
+        // A beacon node without the committees endpoint (ethlambda) answers 404: the duties are ready without
+        // committees, and unaggregated attestations go out without their validator index.
+        let Some(rsp) = rsp else {
+            if !self.committees_unsupported.swap(true, Ordering::Relaxed) {
+                tracing::warn!(
+                    module = "sentry/ethereum/duties",
+                    error = "beacon committees not found",
+                    "Beacon node does not serve beacon committees, continuing without them"
+                );
+            }
+            bail!("beacon committees not found");
+        };
+        self.committees_unsupported.store(false, Ordering::Relaxed);
         let committees = Arc::new(EpochCommittees::new(rsp.data));
         self.committees.set(epoch, committees.clone());
         Ok(committees)
@@ -1024,6 +1042,21 @@ pub(crate) mod tests {
             .await
             .is_ok_and(|r| r.is_ok());
         (beacon, ready)
+    }
+
+    #[tokio::test]
+    async fn duties_are_ready_when_the_node_has_no_committees_endpoint() {
+        let (beacon, ready) = started(mock_routes(genesis_an_hour_ago()), true, false).await;
+        assert!(ready, "duties did not become ready without a committees endpoint");
+        assert!(beacon.synced().is_ok());
+
+        let failing = mock_routes(genesis_an_hour_ago()).route(
+            "/eth/v1/beacon/states/head/committees",
+            get(|| async { axum::http::StatusCode::SERVICE_UNAVAILABLE }),
+        );
+        let (beacon, ready) = started(failing, true, false).await;
+        assert!(!ready, "duties became ready while committees were failing");
+        assert!(beacon.duties_ready().is_err());
     }
 
     #[tokio::test]

@@ -19,9 +19,7 @@ mod node;
 
 pub(crate) mod prelude;
 
-use std::collections::HashMap;
 use std::marker::PhantomData;
-use std::sync::LazyLock;
 
 use clickhouse::native::Block;
 use clickhouse::native::builder::BlockBuilder;
@@ -150,54 +148,21 @@ impl<B: GeneratedBatch + Flatten> Route for StaticRoute<B> {
     }
 }
 
-static UNSUPPORTED: LazyLock<HashMap<Name, &'static str>> = LazyLock::new(|| {
-    HashMap::from([
-        (
-            Name::BeaconApiEthV1DebugForkChoice,
-            "debug stream not modeled as table output",
-        ),
-        (
-            Name::BeaconApiEthV1DebugForkChoiceV2,
-            "debug stream not modeled as table output",
-        ),
-        (
-            Name::BeaconApiEthV1DebugForkChoiceReorg,
-            "debug stream not modeled as table output",
-        ),
-        (
-            Name::BeaconApiEthV1DebugForkChoiceReorgV2,
-            "debug stream not modeled as table output",
-        ),
-        (
-            Name::BeaconApiEthV1EventsAttestation,
-            "deprecated in favor of V2 event",
-        ),
-        (Name::BeaconApiEthV1EventsBlock, "deprecated in favor of V2 event"),
-        (
-            Name::BeaconApiEthV1EventsChainReorg,
-            "deprecated in favor of V2 event",
-        ),
-        (
-            Name::BeaconApiEthV1EventsContributionAndProof,
-            "deprecated in favor of V2 event",
-        ),
-        (
-            Name::BeaconApiEthV1EventsFinalizedCheckpoint,
-            "deprecated in favor of V2 event",
-        ),
-        (Name::BeaconApiEthV1EventsHead, "deprecated in favor of V2 event"),
-        (
-            Name::BeaconApiEthV1EventsVoluntaryExit,
-            "deprecated in favor of V2 event",
-        ),
-        (Name::BeaconApiEthV2BeaconBlock, "deprecated in favor of V2 event"),
-        (
-            Name::BeaconP2pAttestation,
-            "legacy event path not consumed by consumoor",
-        ),
-    ])
-});
-
 pub fn unsupported_reason(name: Name) -> Option<&'static str> {
-    UNSUPPORTED.get(&name).copied()
+    match name {
+        Name::BeaconApiEthV1DebugForkChoice
+        | Name::BeaconApiEthV1DebugForkChoiceV2
+        | Name::BeaconApiEthV1DebugForkChoiceReorg
+        | Name::BeaconApiEthV1DebugForkChoiceReorgV2 => Some("debug stream not modeled as table output"),
+        Name::BeaconApiEthV1EventsAttestation
+        | Name::BeaconApiEthV1EventsBlock
+        | Name::BeaconApiEthV1EventsChainReorg
+        | Name::BeaconApiEthV1EventsContributionAndProof
+        | Name::BeaconApiEthV1EventsFinalizedCheckpoint
+        | Name::BeaconApiEthV1EventsHead
+        | Name::BeaconApiEthV1EventsVoluntaryExit
+        | Name::BeaconApiEthV2BeaconBlock => Some("deprecated in favor of V2 event"),
+        Name::BeaconP2pAttestation => Some("legacy event path not consumed by consumoor"),
+        _ => None,
+    }
 }

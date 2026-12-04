@@ -25,7 +25,11 @@ pub fn decode_event(encoding: &str, data: &[u8]) -> Result<DecoratedEvent> {
     if encoding == "protobuf" {
         return DecoratedEvent::decode(data).map_err(|e| anyhow!("protobuf unmarshal: {e}"));
     }
-    serde_json::from_slice(data).map_err(|e| anyhow!("json unmarshal: {e}"))
+    match std::str::from_utf8(data) {
+        Ok(text) => serde_json::from_str(text),
+        Err(_) => serde_json::from_slice(data),
+    }
+    .map_err(|e| anyhow!("json unmarshal: {e}"))
 }
 
 /// Per-table retry state shared by every batch the consumer writes. While a
@@ -121,11 +125,13 @@ impl Output {
 
         let mut groups: HashMap<&'static str, Vec<GroupMessage>> = HashMap::with_capacity(16);
         let mut order: Vec<&'static str> = Vec::new();
-        for (i, msg) in msgs.iter().enumerate() {
+        for same_topic in msgs.chunk_by(|a, b| a.kafka.topic == b.kafka.topic) {
             self.metrics
                 .messages_consumed
-                .with_label_values(&[msg.kafka.topic.as_str()])
-                .inc();
+                .with_label_values(&[same_topic[0].kafka.topic.as_str()])
+                .inc_by(same_topic.len() as f64);
+        }
+        for (i, msg) in msgs.iter().enumerate() {
             let event = match decode_event(&self.encoding, &msg.payload) {
                 Ok(ev) => Arc::new(ev),
                 Err(err) => {

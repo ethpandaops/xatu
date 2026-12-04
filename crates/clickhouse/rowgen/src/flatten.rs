@@ -590,13 +590,26 @@ pub(crate) fn generate(
             body.push_str(&indent(&item_requires));
             body.push_str("        }\n");
         }
+        let rows = if row_fallible.is_empty() {
+            format!("{ITEM} in {list}")
+        } else {
+            let vars: Vec<&str> = row_fallible
+                .iter()
+                .filter_map(|l| l.strip_prefix("let ")?.split_once(" = ").map(|(v, _)| v))
+                .collect();
+            let row = format!("({ITEM}, {})", vars.join(", "));
+            body.push_str("        let mut checked = Vec::new();\n");
+            let _ = writeln!(body, "        for {ITEM} in {list} {{");
+            for l in &row_fallible {
+                let _ = writeln!(body, "            {l}");
+            }
+            let _ = writeln!(body, "            checked.push({row});\n        }}");
+            format!("{row} in checked")
+        };
         if uses_now {
             body.push_str("        let now = now_secs();\n");
         }
-        let _ = writeln!(body, "        for {ITEM} in {list} {{");
-        for l in &row_fallible {
-            let _ = writeln!(body, "            {l}");
-        }
+        let _ = writeln!(body, "        for {rows} {{");
         body.push_str(&indent(&pushes));
         if t.has_metadata {
             body.push_str("            self.append_metadata(event);\n");

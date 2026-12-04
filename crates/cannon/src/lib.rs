@@ -28,7 +28,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use tokio::{sync::oneshot, task::JoinSet};
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 use uuid::Uuid;
 use xatu_common::{output as sinks, version};
 use xatu_proto::{
@@ -180,7 +180,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in cannon mode 💣");
 
     let drift = Arc::new(AtomicI64::new(0));
-    spawn_ntp(config.ntp_server.clone(), Arc::clone(&drift));
+    let _ntp = spawn_ntp(config.ntp_server.clone(), Arc::clone(&drift));
 
     for sink in &sinks {
         sink.start().await?;
@@ -341,8 +341,10 @@ fn os_error_text(e: &std::io::Error) -> String {
         .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
 
-fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {
-    tokio::spawn(async move {
+fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
+    let stop = CancellationToken::new();
+    let running = stop.clone();
+    tokio::spawn(running.run_until_cancelled_owned(async move {
         let client = rsntp::AsyncSntpClient::new();
         loop {
             match client.synchronize(server.as_str()).await {
@@ -356,7 +358,8 @@ fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {
             }
             tokio::time::sleep(Duration::from_secs(300)).await;
         }
-    });
+    }));
+    stop.drop_guard()
 }
 
 fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid) -> ClientMeta {

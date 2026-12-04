@@ -182,36 +182,71 @@ fn keep_record(record: &NodeRecord, local: &NodeRecord) -> bool {
     record.id != local.id && record.tcp_port != 0 && id2pk(record.id).is_ok()
 }
 
-pub(crate) fn parse_v5_boot(records: &[String]) -> Result<Vec<Enr>> {
-    records
-        .iter()
-        .filter(|r| r.starts_with("enr:"))
-        .map(|r| Enr::from_str(r).map_err(|e| anyhow!("invalid boot node {r}: {e}")))
-        .collect()
+pub(crate) trait Protocol: Clone + Send + 'static {
+    fn parse(records: &[String]) -> Result<Vec<Self>>;
+    fn run(
+        boot: Vec<Self>,
+        tx: mpsc::Sender<Found>,
+        cancel: CancellationToken,
+        restart: Duration,
+    ) -> impl Future<Output = Result<()>> + Send;
 }
 
-pub(crate) fn parse_v4_boot(records: &[String]) -> Result<Vec<NodeRecord>> {
-    records
-        .iter()
-        .map(|r| {
-            let node = AnyNode::from_str(r).map_err(|e| anyhow!("invalid boot node {r}: {e}"))?;
-            match node {
-                AnyNode::NodeRecord(n) => Ok(n),
-                AnyNode::Enr(enr) => {
-                    NodeRecord::try_from(&enr).map_err(|e| anyhow!("invalid boot node {r}: {e}"))
+impl Protocol for Enr {
+    fn parse(records: &[String]) -> Result<Vec<Self>> {
+        records
+            .iter()
+            .filter(|r| r.starts_with("enr:"))
+            .map(|r| Enr::from_str(r).map_err(|e| anyhow!("invalid boot node {r}: {e}")))
+            .collect()
+    }
+
+    fn run(
+        boot: Vec<Self>,
+        tx: mpsc::Sender<Found>,
+        cancel: CancellationToken,
+        restart: Duration,
+    ) -> impl Future<Output = Result<()>> + Send {
+        run_v5(boot, tx, cancel, restart)
+    }
+}
+
+impl Protocol for NodeRecord {
+    fn parse(records: &[String]) -> Result<Vec<Self>> {
+        records
+            .iter()
+            .map(|r| {
+                let node = AnyNode::from_str(r).map_err(|e| anyhow!("invalid boot node {r}: {e}"))?;
+                match node {
+                    AnyNode::NodeRecord(n) => Ok(n),
+                    AnyNode::Enr(enr) => {
+                        NodeRecord::try_from(&enr).map_err(|e| anyhow!("invalid boot node {r}: {e}"))
+                    }
+                    _ => Err(anyhow!("invalid boot node {r}: missing endpoint")),
                 }
-                _ => Err(anyhow!("invalid boot node {r}: missing endpoint")),
-            }
-        })
-        .collect()
+            })
+            .collect()
+    }
+
+    fn run(
+        boot: Vec<Self>,
+        tx: mpsc::Sender<Found>,
+        cancel: CancellationToken,
+        restart: Duration,
+    ) -> impl Future<Output = Result<()>> + Send {
+        run_v4(boot, tx, cancel, restart)
+    }
 }
 
-pub(crate) struct DiscV5 {
-    boot: Arc<Mutex<Vec<Enr>>>,
+pub(crate) type DiscV5 = Disc<Enr>;
+pub(crate) type DiscV4 = Disc<NodeRecord>;
+
+pub(crate) struct Disc<P> {
+    boot: Arc<Mutex<Vec<P>>>,
     task: Mutex<Option<JoinHandle<()>>>,
 }
 
-impl DiscV5 {
+impl<P: Protocol> Disc<P> {
     pub(crate) fn new() -> Self {
         Self {
             boot: Arc::new(Mutex::new(Vec::new())),
@@ -220,7 +255,7 @@ impl DiscV5 {
     }
 
     pub(crate) fn update_boot_nodes(&self, records: &[String]) -> Result<()> {
-        let parsed = parse_v5_boot(records)?;
+        let parsed = P::parse(records)?;
         *self.boot.lock().unwrap_or_else(PoisonError::into_inner) = parsed;
         Ok(())
     }
@@ -244,7 +279,7 @@ impl DiscV5 {
             loop {
                 let boot = boot.lock().unwrap_or_else(PoisonError::into_inner).clone();
                 let round = cancel.child_token();
-                let res = run_v5(boot, tx.clone(), round.clone(), restart).await;
+                let res = P::run(boot, tx.clone(), round.clone(), restart).await;
                 round.cancel();
                 if let Err(e) = res {
                     tracing::error!(error = %e, module = crate::MODULE_DISC, "Failed to restart new node discovery");
@@ -341,61 +376,6 @@ async fn run_v5(
         disc.shutdown();
     }
     Ok(())
-}
-
-pub(crate) struct DiscV4 {
-    boot: Arc<Mutex<Vec<NodeRecord>>>,
-    task: Mutex<Option<JoinHandle<()>>>,
-}
-
-impl DiscV4 {
-    pub(crate) fn new() -> Self {
-        Self {
-            boot: Arc::new(Mutex::new(Vec::new())),
-            task: Mutex::new(None),
-        }
-    }
-
-    pub(crate) fn update_boot_nodes(&self, records: &[String]) -> Result<()> {
-        let parsed = parse_v4_boot(records)?;
-        *self.boot.lock().unwrap_or_else(PoisonError::into_inner) = parsed;
-        Ok(())
-    }
-
-    pub(crate) async fn stop(&self) {
-        let task = self.task.lock().unwrap_or_else(PoisonError::into_inner).take();
-        if let Some(mut task) = task
-            && tokio::time::timeout(STOP_TIMEOUT, &mut task).await.is_err()
-        {
-            task.abort();
-        }
-    }
-
-    pub(crate) fn start(&self, restart: Duration, tx: mpsc::Sender<Found>, cancel: CancellationToken) {
-        let mut task = self.task.lock().unwrap_or_else(PoisonError::into_inner);
-        if task.is_some() {
-            return;
-        }
-        let boot = self.boot.clone();
-        *task = Some(tokio::spawn(async move {
-            loop {
-                let boot = boot.lock().unwrap_or_else(PoisonError::into_inner).clone();
-                let round = cancel.child_token();
-                let res = run_v4(boot, tx.clone(), round.clone(), restart).await;
-                round.cancel();
-                if let Err(e) = res {
-                    tracing::error!(error = %e, module = crate::MODULE_DISC, "Failed to restart new node discovery");
-                    tokio::select! {
-                        () = cancel.cancelled() => {}
-                        () = sleep(restart) => {}
-                    }
-                }
-                if cancel.is_cancelled() {
-                    return;
-                }
-            }
-        }));
-    }
 }
 
 async fn run_v4(
@@ -524,12 +504,12 @@ mod tests {
 
     #[test]
     fn v4_boot_nodes_accept_enr_and_enode() {
-        let parsed = parse_v4_boot(&[ENR.to_string()]).unwrap();
+        let parsed = NodeRecord::parse(&[ENR.to_string()]).unwrap();
         assert_eq!(parsed[0].address, IpAddr::V4(Ipv4Addr::new(127, 77, 0, 1)));
         assert_eq!(parsed[0].udp_port, 30303);
         let enode = parsed[0].to_string();
         assert!(enode.starts_with("enode://") && enode.ends_with("@127.77.0.1:30303"));
-        assert_eq!(parse_v4_boot(&[enode]).unwrap(), parsed);
+        assert_eq!(NodeRecord::parse(&[enode]).unwrap(), parsed);
     }
 
     #[test]

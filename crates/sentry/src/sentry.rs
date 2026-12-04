@@ -20,7 +20,10 @@ use types::{
     Hash256, PayloadAttestationMessage, SignedBeaconBlock, SignedExecutionPayloadBidGloas,
     SignedProposerPreferences,
 };
-use xatu_common::output::Sink;
+use xatu_common::{
+    daisugi::{self, FetchedBlock},
+    output::Sink,
+};
 use xatu_proto::{
     pbjson_types::{Int64Value, UInt64Value},
     xatu::{
@@ -713,12 +716,7 @@ impl Sentry {
     async fn fetch_and_emit_block(&self, block_root: Hash256, stamp: Stamp) {
         let mut attempts = 0;
         let rsp = loop {
-            match self
-                .beacon
-                .client
-                .get_beacon_blocks::<Spec>(BlockId::Root(block_root))
-                .await
-            {
+            match daisugi::get_block_ssz::<Spec>(&self.beacon.client, BlockId::Root(block_root)).await {
                 Ok(Some(r)) => break r,
                 Ok(None) => return,
                 Err(e) => {
@@ -731,8 +729,11 @@ impl Sentry {
                 }
             }
         };
-        let signed = rsp.data();
-        let data = match block::convert(signed) {
+        let converted = match rsp {
+            FetchedBlock::Other(signed) => block::convert(&signed),
+            FetchedBlock::Daisugi(signed) => block::convert_daisugi(*signed),
+        };
+        let data = match converted {
             Ok(d) => d,
             Err(e) => {
                 tracing::error!(module = "sentry", error = %e, "Failed to decorate event");
@@ -803,13 +804,9 @@ impl Sentry {
     }
 
     async fn fetch_and_emit_beacon_blobs(&self, block_root: Hash256, slot: u64) {
-        let rsp = match self
-            .beacon
-            .client
-            .get_beacon_blocks::<Spec>(BlockId::Root(block_root))
-            .await
-        {
-            Ok(Some(r)) => r,
+        let rsp = match daisugi::get_block_ssz::<Spec>(&self.beacon.client, BlockId::Root(block_root)).await {
+            Ok(Some(FetchedBlock::Other(signed))) => *signed,
+            Ok(Some(FetchedBlock::Daisugi(signed))) => signed.into_electra(),
             Ok(None) => {
                 tracing::debug!(module = "sentry", block_root = %root(&block_root), slot, "Block not found for beacon blob extraction");
                 return;
@@ -819,7 +816,7 @@ impl Sentry {
                 return;
             }
         };
-        let signed = rsp.data();
+        let signed = &rsp;
         let commitments: &[types::KzgCommitment] = if let SignedBeaconBlock::Gloas(b) = signed {
             &b.message
                 .body

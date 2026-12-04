@@ -5,7 +5,7 @@ use ssz::Decode;
 use types::{ChainSpec, ExecutionBlockHash, SignedBeaconBlock, SignedExecutionPayloadEnvelope};
 
 use super::e2store::decompress;
-use crate::beacon::{Block, E, block_root};
+use crate::beacon::{Block, E};
 
 fn decode_parallel<T: Send>(
     raw: &HashMap<u64, Vec<u8>>,
@@ -47,14 +47,13 @@ pub(super) fn decode_blocks(
 ) -> Result<HashMap<u64, Arc<Block>>> {
     decode_parallel(raw, |slot, compressed| {
         let ssz = decompress(compressed)?;
-        let mut block = SignedBeaconBlock::<E>::from_ssz_bytes(&ssz, spec)
+        let block = SignedBeaconBlock::<E>::from_ssz_bytes(&ssz, spec)
             .map_err(|e| anyhow!("failed to decode block: {e:?}"))?;
         let got = block.slot().as_u64();
         if got != slot {
             bail!("block decodes to slot {got}");
         }
-        let root = block_root(&mut block);
-        Ok(Arc::new(Block { block, root }))
+        Ok(Arc::new(Block::new(block)))
     })
 }
 

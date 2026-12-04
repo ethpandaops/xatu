@@ -29,7 +29,7 @@ use crate::{
     events::{ChainReorg, Converted, Stamp, decorate, root},
     forkchoice::{Snapshot, reorg_converted},
     hexfmt::prefixed,
-    produce_block_v4,
+    produce_block_daisugi, produce_block_v4,
     sentry::Sentry,
     wallclock::millis_since,
 };
@@ -181,13 +181,18 @@ impl Sentry {
             .wallclock()
             .ok_or_else(|| anyhow!("wallclock is not available"))?
             .clone();
-        let gloas = self
-            .beacon
-            .spec()
-            .ok_or_else(|| anyhow!("failed to get spec"))?
+        let spec = self.beacon.spec().ok_or_else(|| anyhow!("failed to get spec"))?;
+        let gloas = spec
             .gloas_active_at(w.epoch_of_slot(slot))
             .map_err(|e| anyhow!("failed to get fork at slot {slot}: {e}"))?;
-        let (data, execution_value, consensus_value) = if gloas {
+        let (data, execution_value, consensus_value) = if spec.daisugi_active_at(w.epoch_of_slot(slot)) {
+            let randao =
+                SignatureBytes::deserialize(&INFINITY_RANDAO_REVEAL).map_err(|e| anyhow!("{e:?}"))?;
+            let p = produce_block_daisugi::produce(&self.beacon, slot, &randao)
+                .await
+                .inspect_err(|e| tracing::error!(module = "sentry", error = %e, "Failed to get proposal"))?;
+            (p.data, p.execution_value, p.consensus_value)
+        } else if gloas {
             let p = produce_block_v4::produce(&self.beacon, slot, &prefixed(&INFINITY_RANDAO_REVEAL))
                 .await
                 .inspect_err(|e| tracing::error!(module = "sentry", error = %e, "Failed to get proposal"))?;

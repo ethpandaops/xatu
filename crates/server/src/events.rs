@@ -263,7 +263,7 @@ fn v1_state_root<'a>(version: &str, msg: Option<&'a event_block::Message>) -> Op
         ("bellatrix", M::BellatrixBlock(b)) => b.state_root.root(),
         ("capella", M::CapellaBlock(b)) => b.state_root.root(),
         ("deneb", M::DenebBlock(b)) => b.state_root.root(),
-        ("electra", M::ElectraBlock(b)) => b.state_root.root(),
+        ("electra" | "daisugi", M::ElectraBlock(b)) => b.state_root.root(),
         ("fulu", M::FuluBlock(b)) => b.state_root.root(),
         ("gloas", M::GloasBlock(b)) => b.state_root.root(),
         _ => return None,
@@ -278,7 +278,7 @@ fn v2_state_root<'a>(version: &str, msg: Option<&'a event_block_v2::Message>) ->
         ("bellatrix", M::BellatrixBlock(b)) => b.state_root.root(),
         ("capella", M::CapellaBlock(b)) => b.state_root.root(),
         ("deneb", M::DenebBlock(b)) => b.state_root.root(),
-        ("electra", M::ElectraBlock(b)) => b.state_root.root(),
+        ("electra" | "daisugi", M::ElectraBlock(b)) => b.state_root.root(),
         ("fulu", M::FuluBlock(b)) => b.state_root.root(),
         ("gloas", M::GloasBlock(b)) => b.state_root.root(),
         _ => return None,
@@ -524,6 +524,56 @@ mod tests {
             validate("BEACON_API_ETH_V1_EVENTS_UNKNOWN", &ev),
             Err(RouteError::Unknown(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn daisugi_blocks_are_filtered_as_electra_blocks() {
+        use xatu_proto::xatu::{
+            ClientMeta, Meta,
+            client_meta::{AdditionalEthV2BeaconBlockV2Data, AdditionalEthV3ValidatorBlockData},
+            eth::v2::{BeaconBlockElectra, EventBlockV2},
+        };
+
+        let cache = Cache::new(&crate::store::Config {
+            store_type: "memory".into(),
+            config: None,
+        })
+        .unwrap();
+        let block = |data: Data, extra: ClientData| DecoratedEvent {
+            meta: Some(Meta {
+                client: Some(ClientMeta {
+                    additional_data: Some(extra),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            data: Some(data),
+            ..Default::default()
+        };
+        let message = EventBlockV2 {
+            message: Some(event_block_v2::Message::ElectraBlock(BeaconBlockElectra {
+                state_root: "0xab".into(),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+        let v2 = block(
+            Data::EthV2BeaconBlockV2(message.clone()),
+            ClientData::EthV2BeaconBlockV2(AdditionalEthV2BeaconBlockV2Data {
+                version: "daisugi".into(),
+                ..Default::default()
+            }),
+        );
+        assert!(!filter(&v2, &cache).await);
+        assert!(filter(&v2, &cache).await);
+        let v3 = block(
+            Data::EthV3ValidatorBlock(message),
+            ClientData::EthV3ValidatorBlock(AdditionalEthV3ValidatorBlockData {
+                version: "daisugi".into(),
+                ..Default::default()
+            }),
+        );
+        assert!(!filter(&v3, &cache).await);
     }
 
     #[test]

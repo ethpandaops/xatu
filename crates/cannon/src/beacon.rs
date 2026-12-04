@@ -20,14 +20,17 @@ use prometheus::{CounterVec, GaugeVec, HistogramVec};
 use sensitive_url::SensitiveUrl;
 use serde_json::Value;
 use slot_clock::{SlotClock, SystemTimeSlotClock};
-use ssz::Decode;
+use ssz::{Decode, Encode};
 use tokio::sync::{Mutex, Semaphore, mpsc};
 use tokio_util::io::{StreamReader, SyncIoBridge};
 use types::{
     BeaconState, ChainSpec, Epoch, EthSpec, Hash256, MainnetEthSpec, SignedBeaconBlock,
     SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Transactions,
 };
-use xatu_common::metrics;
+use xatu_common::{
+    daisugi::{self, FetchedBlock},
+    metrics,
+};
 
 use crate::{
     blockarchive::{self, Archive},
@@ -38,9 +41,51 @@ use crate::{
 
 pub(crate) type E = MainnetEthSpec;
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "derivers read the signed block as `block.block`"
+)]
 pub(crate) struct Block {
     pub(crate) block: SignedBeaconBlock<E>,
     pub(crate) root: Hash256,
+    pub(crate) daisugi: Option<DaisugiMessageSize>,
+}
+
+pub(crate) struct DaisugiMessageSize {
+    pub(crate) bytes: u64,
+    pub(crate) compressed: u64,
+}
+
+impl Block {
+    pub(crate) fn new(mut block: SignedBeaconBlock<E>) -> Self {
+        let root = block_root(&mut block);
+        Self {
+            block,
+            root,
+            daisugi: None,
+        }
+    }
+
+    fn from_daisugi(block: daisugi::SignedBeaconBlockDaisugi<E>) -> Result<Self> {
+        let message = block.message.as_ssz_bytes();
+        let daisugi = DaisugiMessageSize {
+            bytes: message.len() as u64,
+            compressed: snap::raw::Encoder::new().compress_vec(&message)?.len() as u64,
+        };
+        Ok(Self {
+            root: block.message.canonical_root(),
+            block: block.into_electra(),
+            daisugi: Some(daisugi),
+        })
+    }
+
+    pub(crate) fn version(&self) -> String {
+        if self.daisugi.is_some() {
+            daisugi::VERSION.to_string()
+        } else {
+            self.block.fork_name_unchecked().to_string()
+        }
+    }
 }
 
 pub(crate) type SharedBlock = Option<Arc<Block>>;
@@ -604,19 +649,17 @@ impl BeaconNode {
     }
 
     async fn fetch_block(&self, slot: u64) -> Result<SharedBlock> {
-        let spec = Arc::clone(&self.meta()?.spec);
-        let block = self
-            .client
-            .get_beacon_blocks_ssz::<E>(BlockId::Slot(Slot::new(slot)), &spec)
+        let block = daisugi::get_block_ssz::<E>(&self.client, BlockId::Slot(Slot::new(slot)))
             .await
             .map_err(|e| match e.status().map(|s| s.as_u16()) {
                 Some(503) => anyhow!("beacon node is syncing"),
                 _ => err(e),
             })?;
-        Ok(block.map(|mut block| {
-            let root = block_root(&mut block);
-            Arc::new(Block { block, root })
-        }))
+        Ok(match block {
+            None => None,
+            Some(FetchedBlock::Other(block)) => Some(Arc::new(Block::new(*block))),
+            Some(FetchedBlock::Daisugi(block)) => Some(Arc::new(Block::from_daisugi(*block)?)),
+        })
     }
 
     async fn confirm_missed_slot(&self, slot: u64) -> Result<()> {

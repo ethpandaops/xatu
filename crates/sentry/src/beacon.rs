@@ -24,7 +24,7 @@ use crate::{
     networks::{self, NETWORK_NAME_NONE, Network},
     wallclock::Wallclock,
 };
-use xatu_common::duration;
+use xatu_common::{daisugi, duration};
 
 pub(crate) type Spec = types::MainnetEthSpec;
 
@@ -79,6 +79,12 @@ impl ChainSpec {
             deposit_chain_id: num("DEPOSIT_CHAIN_ID").unwrap_or_default(),
             fork_epochs,
         })
+    }
+
+    pub(crate) fn daisugi_active_at(&self, epoch: u64) -> bool {
+        self.fork_epochs
+            .get(daisugi::VERSION)
+            .is_some_and(|e| *e <= epoch)
     }
 
     pub(crate) fn gloas_active_at(&self, epoch: u64) -> Result<bool> {

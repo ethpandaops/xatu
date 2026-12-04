@@ -16,6 +16,8 @@ use xatu_proto::{
     },
 };
 
+use xatu_common::daisugi;
+
 use crate::{beacon::Spec, events::root, hexfmt::prefixed};
 
 #[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
@@ -545,6 +547,29 @@ pub(crate) fn convert(block: &SignedBeaconBlock<Spec>) -> Result<BlockData> {
 
 pub(crate) fn convert_proposal(block: &BeaconBlock<Spec>) -> Result<BlockData> {
     convert_ref(block.to_ref(), String::new())
+}
+
+pub(crate) fn convert_daisugi(block: daisugi::SignedBeaconBlockDaisugi<Spec>) -> Result<BlockData> {
+    let message_ssz = block.message.as_ssz_bytes();
+    let body_ssz = block.message.body.as_ssz_bytes();
+    let data = convert(&block.into_electra())?;
+    Ok(daisugi_data(data, message_ssz, body_ssz))
+}
+
+pub(crate) fn convert_daisugi_proposal(block: daisugi::BeaconBlockDaisugi<Spec>) -> Result<BlockData> {
+    let message_ssz = block.as_ssz_bytes();
+    let body_ssz = block.body.as_ssz_bytes();
+    let data = convert_proposal(&block.into_electra())?;
+    Ok(daisugi_data(data, message_ssz, body_ssz))
+}
+
+fn daisugi_data(data: BlockData, message_ssz: Vec<u8>, body_ssz: Vec<u8>) -> BlockData {
+    BlockData {
+        version: daisugi::VERSION,
+        message_ssz,
+        body_ssz,
+        ..data
+    }
 }
 
 pub(crate) fn convert_gloas_proposal(block: &types::BeaconBlockGloas<Spec>) -> Result<BlockData> {

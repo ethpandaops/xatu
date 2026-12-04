@@ -66,7 +66,7 @@ impl Ctx {
         BlockIdentifier {
             epoch: self.epoch_v2(slot / self.slots_per_epoch()),
             slot: self.slot_v2(slot),
-            version: block.block.fork_name_unchecked().to_string(),
+            version: block.version(),
             root: root(&block.root),
         }
     }

@@ -33,14 +33,19 @@ fn beacon_block(ctx: &Ctx, block: &Block, payload_present: Option<bool>) -> Resu
     let slot = b.slot().as_u64();
     let spe = ctx.slots_per_epoch();
     let data = event_block_v2(b)?;
-    let message = message_ssz(b)?;
+    let (total_bytes, total_bytes_compressed) = if let Some(size) = &block.daisugi {
+        (size.bytes, size.compressed)
+    } else {
+        let message = message_ssz(b)?;
+        (message.len() as u64, snappy_len(&message)?)
+    };
     let mut extra = cm::AdditionalEthV2BeaconBlockV2Data {
         slot: ctx.slot_v2(slot),
         epoch: ctx.epoch_v2(slot / spe),
-        version: b.fork_name_unchecked().to_string(),
+        version: block.version(),
         block_root: root(&block.root),
-        total_bytes: u64v(message.len() as u64),
-        total_bytes_compressed: u64v(snappy_len(&message)?),
+        total_bytes: u64v(total_bytes),
+        total_bytes_compressed: u64v(total_bytes_compressed),
         finalized_when_requested: true,
         payload_present: payload_present.and_then(boolv),
         ..Default::default()

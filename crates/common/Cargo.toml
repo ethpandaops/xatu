@@ -49,8 +49,24 @@ alloy-primitives = { workspace = true, optional = true, features = ["serde"] }
 alloy-rlp = { workspace = true, optional = true }
 reth-chainspec = { workspace = true, optional = true }
 reth-eth-wire = { workspace = true, optional = true }
+bls = { workspace = true, optional = true }
+eth2 = { workspace = true, optional = true }
+ethereum_ssz = { workspace = true, optional = true }
+ethereum_ssz_derive = { workspace = true, optional = true }
+ssz_types = { workspace = true, optional = true }
+tree_hash = { workspace = true, optional = true }
+types = { workspace = true, optional = true }
 
 [features]
+daisugi = [
+    "dep:bls",
+    "dep:eth2",
+    "dep:ethereum_ssz",
+    "dep:ethereum_ssz_derive",
+    "dep:ssz_types",
+    "dep:tree_hash",
+    "dep:types",
+]
 heap-profiling = ["dep:jemalloc_pprof", "dep:tikv-jemalloc-ctl"]
 rpcbootstrap = [
     "dep:alloy-consensus",

@@ -44,7 +44,7 @@ struct Contents {
 }
 
 // The low 64 bits of a decimal integer of any size.
-fn low_u64(s: &str) -> Option<u64> {
+pub(crate) fn low_u64(s: &str) -> Option<u64> {
     let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;

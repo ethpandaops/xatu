@@ -1,4 +1,6 @@
 pub mod config;
+#[cfg(feature = "daisugi")]
+pub mod daisugi;
 pub mod duration;
 pub mod filter;
 pub mod logging;

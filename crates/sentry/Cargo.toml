@@ -10,7 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-xatu-common.workspace = true
+xatu-common = { workspace = true, features = ["daisugi"] }
 xatu-proto.workspace = true
 anyhow.workspace = true
 clap.workspace = true

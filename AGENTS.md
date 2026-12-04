@@ -5,7 +5,7 @@ Every Xatu component, in Rust. Components read YAML configs, speak gRPC and HTTP
 ## Layout
 
 - `crates/proto`: prost, tonic and pbjson code generated from `pkg/proto` (excluding `pkg/proto/clickhouse`). JSON output follows the proto3 JSON mapping.
-- `crates/common`: config loading with `${VAR:-default}` expansion (`config::load`), `1h30m`-style duration strings (`duration`), logging, Prometheus metrics, the batch item processor, event filters, and the output sinks (`stdout`, `http`, `xatu`, `kafka`, `s3blobstore`). Other crates register extra sink types with `output::register_sink`.
+- `crates/common`: config loading with `${VAR:-default}` expansion (`config::load`), `1h30m`-style duration strings (`duration`), logging, Prometheus metrics, the batch item processor, event filters, and the output sinks (`stdout`, `http`, `xatu`, `kafka`, `s3blobstore`). Other crates register extra sink types with `output::register_sink`. The `daisugi` feature decodes daisugi-devnet-0's Daisugi blocks (`daisugi`) as the Electra blocks they extend.
 - `crates/clickhouse`: the `ClickHouse` writer and `Client` (the native protocol through `clickhouse-c-rs` for native DSNs, the HTTP interface through `clickhouse` for `http://` and `https://` DSNs), the generated per-table routes (`rowgen/` regenerates them from the schema and `routes.yaml`) and the `clickhouse` output sink, which the `xatu` binary registers for every component. Consumoor writes through it too.
 - `crates/<component>`: one library crate per component exposing `Args` (clap) and `run(args, log_flags)`, plus `service(..)` for `xatu run`.
 - `crates/run`: `xatu run`, several components in one process writing to one `ClickHouse` database. `xatu migrate clickhouse` lives in `crates/clickhouse` (`migration`).

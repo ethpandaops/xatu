@@ -78,12 +78,19 @@ impl Deriver {
             };
             match (attestation, committee_bits) {
                 (AttestationRef::Base(a), _) => {
-                    let mut validators = Vec::new();
-                    for pos in 0..a.aggregation_bits.len() {
-                        if a.aggregation_bits.get(pos).unwrap_or(false) {
-                            let v = beacon
-                                .validator_index(epoch, slot, data.index, pos)
-                                .await
+                    let positions: Vec<usize> = (0..a.aggregation_bits.len())
+                        .filter(|&pos| a.aggregation_bits.get(pos).unwrap_or(false))
+                        .collect();
+                    let mut validators = Vec::with_capacity(positions.len());
+                    if let Some(&first) = positions.first() {
+                        let committee = beacon
+                            .committee(epoch, slot, data.index)
+                            .await
+                            .with_context(|| format!("failed to get validator index for position {first}"))
+                            .context("failed to get attestating validator indexes")?;
+                        for pos in positions {
+                            let v = committee
+                                .validator_index(pos)
                                 .with_context(|| format!("failed to get validator index for position {pos}"))
                                 .context("failed to get attestating validator indexes")?;
                             validators.push(v);

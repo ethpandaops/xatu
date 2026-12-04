@@ -686,26 +686,21 @@ impl BeaconNode {
         Ok(committees)
     }
 
-    pub(crate) async fn validator_index(
-        &self,
-        epoch: u64,
-        slot: u64,
-        index: u64,
-        position: usize,
-    ) -> Result<u64> {
+    pub(crate) async fn committee(&self, epoch: u64, slot: u64, index: u64) -> Result<Committee> {
         let committees = self
             .fetch_beacon_committee(epoch)
             .await
             .with_context(|| format!("error fetching beacon committee for epoch {epoch}"))?;
-        for c in committees.iter() {
-            if c.slot.as_u64() != slot || c.index != index {
-                continue;
-            }
-            return c.validators.get(position).copied().ok_or_else(|| {
-                anyhow!("position {position} is out of range for slot {slot} in epoch {epoch} in committee {index}")
-            });
-        }
-        bail!("validator index not found")
+        let at = committees
+            .iter()
+            .position(|c| c.slot.as_u64() == slot && c.index == index);
+        Ok(Committee {
+            committees,
+            at,
+            epoch,
+            slot,
+            index,
+        })
     }
 
     pub(crate) async fn get_validators(&self, state: &str) -> Result<Arc<Vec<ValidatorData>>> {
@@ -1073,6 +1068,30 @@ fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::CanonicalBlock
             }))
         })
     })
+}
+
+pub(crate) struct Committee {
+    committees: Arc<Vec<CommitteeData>>,
+    at: Option<usize>,
+    epoch: u64,
+    slot: u64,
+    index: u64,
+}
+
+impl Committee {
+    pub(crate) fn validator_index(&self, position: usize) -> Result<u64> {
+        let Some(committee) = self.at.and_then(|i| self.committees.get(i)) else {
+            bail!("validator index not found")
+        };
+        committee.validators.get(position).copied().ok_or_else(|| {
+            anyhow!(
+                "position {position} is out of range for slot {} in epoch {} in committee {}",
+                self.slot,
+                self.epoch,
+                self.index
+            )
+        })
+    }
 }
 
 // `ssz_types` hashes byte lists one byte at a time, so the transactions root is computed from whole

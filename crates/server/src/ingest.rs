@@ -100,11 +100,12 @@ struct Claims {
     keys: Vec<String>,
 }
 
-async fn release(cache: &Cache, keys: Vec<String>) {
-    for key in keys {
-        if let Err(e) = cache.delete(&key).await {
+async fn release(cache: &Cache, keys: &mut Vec<String>) {
+    while let Some(key) = keys.last() {
+        if let Err(e) = cache.delete(key).await {
             tracing::error!(error = %e, key, "failed to release block claim");
         }
+        keys.pop();
     }
 }
 
@@ -113,9 +114,9 @@ impl Drop for Claims {
         if self.keys.is_empty() {
             return;
         }
-        let (cache, keys) = (self.cache.clone(), std::mem::take(&mut self.keys));
+        let (cache, mut keys) = (self.cache.clone(), std::mem::take(&mut self.keys));
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move { release(&cache, keys).await });
+            runtime.spawn(async move { release(&cache, &mut keys).await });
         }
     }
 }
@@ -387,9 +388,10 @@ impl Pipeline {
             keys: Vec::new(),
         };
         let res = self.send(module, events, identity, origin, &mut claims).await;
-        let keys = std::mem::take(&mut claims.keys);
-        if res.is_err() {
-            release(&self.cache, keys).await;
+        if res.is_ok() {
+            claims.keys.clear();
+        } else {
+            release(&self.cache, &mut claims.keys).await;
         }
         res
     }

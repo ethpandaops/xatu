@@ -1,7 +1,7 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{
-        Arc, LazyLock, Mutex,
+        Arc, LazyLock, Mutex, PoisonError,
         atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
     },
     time::Duration,
@@ -10,8 +10,8 @@ use std::{
 use anyhow::{Result, bail};
 use async_trait::async_trait;
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    sync::{Notify, oneshot},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    sync::{Notify, oneshot, watch},
 };
 use tokio_util::sync::CancellationToken;
 use tonic_health::pb::{
@@ -44,7 +44,7 @@ static SINKS: LazyLock<Mutex<HashMap<String, Arc<SinkState>>>> = LazyLock::new(M
 fn sink_state(name: &str) -> Arc<SinkState> {
     SINKS
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .entry(name.to_string())
         .or_default()
         .clone()
@@ -160,6 +160,111 @@ async fn stopping_the_pipeline_stops_every_sink_when_one_fails_to_stop() {
 
     assert_eq!(err.to_string(), "failed to stop sink stop-fails: flush failed");
     assert!(sink_state("stop-after-failure").stopped.load(Ordering::SeqCst));
+}
+
+const TWO_BLOCKS: &[u8] = br#"{"events":[{"event":{"name":"BEACON_API_ETH_V2_BEACON_BLOCK_V2"},"meta":{"client":{"name":"c","BEACON_API_ETH_V2_BEACON_BLOCK_V2":{"version":"deneb"}}},"BEACON_API_ETH_V2_BEACON_BLOCK_V2":{"DENEB":{"state_root":"0x01"}}},{"event":{"name":"BEACON_API_ETH_V2_BEACON_BLOCK_V2"},"meta":{"client":{"name":"c","BEACON_API_ETH_V2_BEACON_BLOCK_V2":{"version":"deneb"}}},"BEACON_API_ETH_V2_BEACON_BLOCK_V2":{"DENEB":{"state_root":"0x02"}}}]}"#;
+
+#[derive(Default)]
+struct FakeRedis {
+    keys: Mutex<HashSet<String>>,
+    delete_seen: Notify,
+}
+
+/// Serves `SET .. NX` and `DEL` on one key set, holding each `DEL` until `deletes` is true.
+async fn fake_redis(redis: Arc<FakeRedis>, deletes: watch::Receiver<bool>) -> std::io::Result<u16> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let port = listener.local_addr()?.port();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let (redis, mut deletes) = (redis.clone(), deletes.clone());
+            tokio::spawn(async move {
+                let (read, mut write) = stream.into_split();
+                let mut lines = BufReader::new(read).lines();
+                while let Ok(Some(header)) = lines.next_line().await {
+                    let Some(argc) = header.strip_prefix('*').and_then(|n| n.parse::<usize>().ok()) else {
+                        return;
+                    };
+                    let mut args = Vec::with_capacity(argc);
+                    for _ in 0..argc {
+                        let (Ok(Some(_)), Ok(Some(arg))) = (lines.next_line().await, lines.next_line().await)
+                        else {
+                            return;
+                        };
+                        args.push(arg);
+                    }
+                    let command = args.first().map_or_else(String::new, |c| c.to_ascii_uppercase());
+                    let key = args.get(1).cloned().unwrap_or_default();
+                    let reply: &[u8] = match command.as_str() {
+                        "SET"
+                            if redis
+                                .keys
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .insert(key.clone()) =>
+                        {
+                            b"+OK\r\n"
+                        }
+                        "SET" => b"$-1\r\n",
+                        "DEL" => {
+                            redis.delete_seen.notify_one();
+                            let _ = deletes.wait_for(|open| *open).await;
+                            redis
+                                .keys
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .remove(&key);
+                            b":1\r\n"
+                        }
+                        _ => b"+OK\r\n",
+                    };
+                    if write.write_all(reply).await.is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    Ok(port)
+}
+
+#[tokio::test]
+async fn a_failed_request_cancelled_while_releasing_its_blocks_still_releases_them() {
+    let redis = Arc::new(FakeRedis::default());
+    let (deletes, held) = watch::channel(false);
+    let port = fake_redis(redis.clone(), held).await.unwrap();
+    let pipeline = pipeline(
+        "cancelled-release",
+        &format!("type: redis-server\nconfig:\n  address: redis://127.0.0.1:{port}/0"),
+    )
+    .await
+    .unwrap();
+    sink_state("cancelled-release")
+        .failures
+        .store(1, Ordering::SeqCst);
+    let origin = Origin::default();
+    let send = || {
+        pipeline.process_and_send(
+            "event-ingester",
+            parse_json_body(TWO_BLOCKS).unwrap(),
+            None,
+            &origin,
+        )
+    };
+
+    tokio::select! {
+        res = send() => unreachable!("the release is held: {res:?}"),
+        () = redis.delete_seen.notified() => {}
+    }
+    deletes.send_replace(true);
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !redis.keys.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the blocks are still claimed");
+
+    assert_eq!(send().await.unwrap(), 2);
 }
 
 #[tokio::test(start_paused = true)]

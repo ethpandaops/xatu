@@ -49,3 +49,9 @@ pub fn spawn_server(addr: String, app: Router, on_bind_error: impl FnOnce(&str, 
         }
     });
 }
+
+/// [`spawn_server`] that exits the process through [`crate::logging::fatal`]
+/// with [`bind_error`] when `addr` cannot be bound.
+pub fn spawn_server_or_exit(addr: String, app: Router) {
+    spawn_server(addr, app, |addr, e| crate::logging::fatal(&bind_error(addr, &e)));
+}

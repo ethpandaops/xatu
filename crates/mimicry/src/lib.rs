@@ -160,7 +160,7 @@ fn spawn_metrics(addr: String) {
         return;
     }
     tracing::info!("Serving metrics at {addr}");
-    serve(addr, xatu_common::metrics::router());
+    xatu_common::net::spawn_server_or_exit(addr, xatu_common::metrics::router());
 }
 
 fn spawn_probe(addr: String, capture_delay: Duration) {
@@ -173,13 +173,7 @@ fn spawn_probe(addr: String, capture_delay: Duration) {
         }
     });
     tracing::info!("Serving probe at {addr}");
-    serve(addr, app);
-}
-
-fn serve(addr: String, app: Router) {
-    xatu_common::net::spawn_server(addr, app, |addr, e| {
-        xatu_common::logging::fatal(&xatu_common::net::bind_error(addr, &e));
-    });
+    xatu_common::net::spawn_server_or_exit(addr, app);
 }
 
 fn signed_duration(nanos: i64) -> String {

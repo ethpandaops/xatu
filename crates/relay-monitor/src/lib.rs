@@ -178,9 +178,7 @@ async fn start(config: Config) -> Result<()> {
 
 fn serve(addr: String, what: &'static str, app: axum::Router) {
     tracing::info!("Serving {what} at {addr}");
-    xatu_common::net::spawn_server(addr, app, |addr, e| {
-        xatu_common::logging::fatal(&xatu_common::net::bind_error(addr, &e));
-    });
+    xatu_common::net::spawn_server_or_exit(addr, app);
 }
 
 async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {

@@ -1,11 +1,11 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::{Context, Result, anyhow, bail};
-use tokio::sync::mpsc;
+use tokio::{sync::mpsc, time::Instant};
 use xatu_proto::xatu::mevrelay::ValidatorRegistration;
 
 use crate::{
@@ -120,6 +120,9 @@ impl Scraper {
                     let Some(validator) = rx.lock().await.recv().await else {
                         return;
                     };
+                    if rate_limited(&rate_limited_till) {
+                        continue;
+                    }
                     match relay.get_validator_registration(&validator.pubkey).await {
                         Ok(registration) => {
                             let ev = RegistrationEvent {
@@ -166,16 +169,17 @@ impl Scraper {
     }
 
     fn add(&self, validator: Validator) {
-        let limited = self
-            .rate_limited_till
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_some_and(|till| Instant::now() < till);
-        if limited {
+        if rate_limited(&self.rate_limited_till) {
             return;
         }
         let _ = self.tx.try_send(validator);
     }
+}
+
+fn rate_limited(till: &Mutex<Option<Instant>>) -> bool {
+    till.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .is_some_and(|till| Instant::now() < till)
 }
 
 pub(crate) async fn start(
@@ -291,7 +295,13 @@ async fn update_active_validators(beacon: &BeaconNode, walker: &Mutex<ValidatorS
 
 #[cfg(test)]
 mod tests {
+    use axum::{Json, Router, http::StatusCode, response::IntoResponse, routing::get};
+
     use super::*;
+    use crate::{
+        config::EthereumConfig,
+        testutil::{relay, serve},
+    };
 
     fn validators(n: u64) -> Vec<Validator> {
         (0..n)
@@ -300,6 +310,102 @@ mod tests {
                 pubkey: format!("0x{index:096x}"),
             })
             .collect()
+    }
+
+    async fn beacon(count: u64) -> Arc<BeaconNode> {
+        let validators: Vec<serde_json::Value> = (0..count)
+            .map(|index| {
+                serde_json::json!({
+                    "index": index.to_string(),
+                    "balance": "32000000000",
+                    "status": "active_ongoing",
+                    "validator": {
+                        "pubkey": format!("0x{index:096x}"),
+                        "withdrawal_credentials": format!("0x{}", "00".repeat(32)),
+                        "effective_balance": "32000000000",
+                        "slashed": false,
+                        "activation_eligibility_epoch": "0",
+                        "activation_epoch": "0",
+                        "exit_epoch": "18446744073709551615",
+                        "withdrawable_epoch": "18446744073709551615",
+                    },
+                })
+            })
+            .collect();
+        let body = Json(serde_json::json!({ "data": validators }));
+        let url = serve(Router::new().route(
+            "/eth/v1/beacon/states/head/validators",
+            get(move || async move { body }),
+        ))
+        .await;
+        Arc::new(
+            BeaconNode::new(&EthereumConfig {
+                beacon_node_url: url,
+                ..EthereumConfig::default()
+            })
+            .unwrap(),
+        )
+    }
+
+    type Requests = Arc<Mutex<Vec<Instant>>>;
+
+    async fn relay_limiting_first_request(answer_after: Duration) -> (Arc<RelayClient>, Requests) {
+        let requests = Requests::default();
+        let log = requests.clone();
+        let url = serve(Router::new().route(
+            "/relay/v1/data/validator_registration",
+            get(move || {
+                let log = log.clone();
+                async move {
+                    let first = {
+                        let mut log = log.lock().unwrap();
+                        log.push(Instant::now());
+                        log.len() == 1
+                    };
+                    if first {
+                        tokio::time::sleep(answer_after).await;
+                        return StatusCode::TOO_MANY_REQUESTS.into_response();
+                    }
+                    Json(serde_json::json!({
+                        "message": {"fee_recipient": "0x01", "gas_limit": "1", "timestamp": "1", "pubkey": "0x02"},
+                        "signature": "0x03",
+                    }))
+                    .into_response()
+                }
+            }),
+        ))
+        .await;
+        (relay(&url), requests)
+    }
+
+    fn config() -> RegistrationsConfig {
+        RegistrationsConfig {
+            enabled: Some(true),
+            num_shards: 1,
+            shard: 0,
+            active_validators_fetch_interval: Duration::from_hours(24),
+            target_sweep_duration: Duration::from_secs(3),
+            workers: 1,
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_rate_limited_relay_gets_no_requests_until_the_backoff_ends() {
+        let answer_after = Duration::from_secs(5);
+        let (relay, requests) = relay_limiting_first_request(answer_after).await;
+        let (events, mut received) = mpsc::channel(100);
+        tokio::spawn(async move { while received.recv().await.is_some() {} });
+        start(&config(), &[relay], beacon(3).await, events).await.unwrap();
+
+        tokio::time::sleep(Duration::from_secs(60)).await;
+
+        let requests = requests.lock().unwrap().clone();
+        assert!(requests.len() >= 2, "{requests:?}");
+        let quiet = requests[1] - requests[0];
+        assert!(
+            quiet >= answer_after + RATE_LIMIT_BACKOFF,
+            "second request {quiet:?} after the first"
+        );
     }
 
     #[test]

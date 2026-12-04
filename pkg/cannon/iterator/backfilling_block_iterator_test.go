@@ -26,15 +26,21 @@ import (
 // mockCeilingBeaconNode implements CeilingBeaconNode and records every
 // identifier passed to GetBeaconBlock.
 type mockCeilingBeaconNode struct {
-	finality    *apiv1.Finality
-	finalityErr error
-	blocks      map[string]*spec.VersionedSignedBeaconBlock
-	envelopes   map[string]*gloas.SignedExecutionPayloadEnvelope
-	requested   []string
+	finality      *apiv1.Finality
+	finalityAfter *apiv1.Finality
+	finalityErr   error
+	blocks        map[string]*spec.VersionedSignedBeaconBlock
+	envelopes     map[string]*gloas.SignedExecutionPayloadEnvelope
+	requested     []string
 }
 
 func (m *mockCeilingBeaconNode) Finality() (*apiv1.Finality, error) {
-	return m.finality, m.finalityErr
+	finality := m.finality
+	if m.finalityAfter != nil {
+		m.finality = m.finalityAfter
+	}
+
+	return finality, m.finalityErr
 }
 
 func (m *mockCeilingBeaconNode) GetBeaconBlock(_ context.Context, identifier string, _ ...bool) (*spec.VersionedSignedBeaconBlock, error) {
@@ -395,4 +401,28 @@ func TestBackfillingBlock_GenesisStartCollectsBlocksBeforeFirstFinality(t *testi
 	require.NoError(t, err)
 	assert.Equal(t, uint64(50), marker.GetFinalizedBlock())
 	assert.Equal(t, int64(0), marker.GetBackfillBlock(), "a backfill cursor at genesis must not be reseeded by a head step")
+}
+
+func TestBackfillingBlock_StateReadsWaitForFirstFinalityInsteadOfTracingGenesis(t *testing.T) {
+	finalizedRoot := phase0.Root{0x0a}
+
+	mock := &mockCeilingBeaconNode{
+		finality:      finalityWithRoot(phase0.Root{}),
+		finalityAfter: finalityWithRoot(finalizedRoot),
+		blocks: map[string]*spec.VersionedSignedBeaconBlock{
+			"0":                                   bellatrixBlock(0),
+			xatuethv1.RootAsString(finalizedRoot): bellatrixBlock(61),
+		},
+	}
+
+	metrics := NewBackfillingBlockMetrics(fmt.Sprintf("test_state_reads_%d", time.Now().UnixNano()))
+	log := logrus.New()
+	log.SetOutput(io.Discard)
+
+	b := NewBackfillingBlock(log, "test", testNetworkID, xatu.CannonType_EXECUTION_CANONICAL_BALANCE_READS,
+		newMemoryStore(), nil, &metrics, mock, &BackfillingBlockConfig{MaxRangeSize: 50})
+
+	next, err := b.Next(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, BackFillingBlockNextResponse{From: 1, To: 50, Direction: BackfillingBlockDirectionHead}, *next)
 }

@@ -33,6 +33,7 @@ struct SinkState {
     failures: AtomicUsize,
     received: AtomicUsize,
     stopped: AtomicBool,
+    stop_fails: AtomicBool,
     hold: AtomicBool,
     held: Notify,
     release: Notify,
@@ -62,6 +63,9 @@ impl Sink for TestSink {
 
     async fn stop(&self) -> Result<()> {
         self.state.stopped.store(true, Ordering::SeqCst);
+        if self.state.stop_fails.load(Ordering::SeqCst) {
+            bail!("flush failed");
+        }
         Ok(())
     }
 
@@ -106,10 +110,17 @@ fn register_test_sink() {
 }
 
 async fn pipeline(sink: &str, store: &str) -> Result<Pipeline> {
+    pipeline_with_sinks(&[sink], store).await
+}
+
+async fn pipeline_with_sinks(sinks: &[&str], store: &str) -> Result<Pipeline> {
     register_test_sink();
-    let config: ingest::Config = serde_yaml::from_str(&format!(
-        "outputs:\n  - name: {sink}\n    type: test\nclientNameSalt: salt\n"
-    ))?;
+    let outputs = sinks
+        .iter()
+        .map(|sink| format!("  - name: {sink}\n    type: test\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let config: ingest::Config = serde_yaml::from_str(&format!("outputs:\n{outputs}clientNameSalt: salt\n"))?;
     let cache = store::Cache::new(&serde_yaml::from_str(store)?)?;
     let pipeline = Pipeline::new(
         "event-ingester",
@@ -136,6 +147,19 @@ async fn a_block_whose_write_failed_is_accepted_when_resent() {
     assert_eq!(send().await.unwrap(), 1);
     assert_eq!(send().await.unwrap(), 0);
     assert_eq!(sink.received.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn stopping_the_pipeline_stops_every_sink_when_one_fails_to_stop() {
+    let pipeline = pipeline_with_sinks(&["stop-fails", "stop-after-failure"], "type: memory")
+        .await
+        .unwrap();
+    sink_state("stop-fails").stop_fails.store(true, Ordering::SeqCst);
+
+    let err = pipeline.stop().await.unwrap_err();
+
+    assert_eq!(err.to_string(), "failed to stop sink stop-fails: flush failed");
+    assert!(sink_state("stop-after-failure").stopped.load(Ordering::SeqCst));
 }
 
 #[tokio::test(start_paused = true)]

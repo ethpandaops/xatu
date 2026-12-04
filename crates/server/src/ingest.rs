@@ -185,15 +185,20 @@ impl Pipeline {
         Ok(())
     }
 
+    /// Stops every sink, even when one fails to stop, and returns their errors joined.
     pub async fn stop(&self) -> Result<()> {
         use tracing::Instrument as _;
+        let mut errs = Vec::new();
         for s in &self.sinks {
-            s.stop()
-                .instrument(log_context(self.module))
-                .await
-                .map_err(|e| anyhow!("failed to stop sink {}: {e}", s.name()))?;
+            if let Err(e) = s.stop().instrument(log_context(self.module)).await {
+                errs.push(format!("failed to stop sink {}: {e}", s.name()));
+            }
         }
-        Ok(())
+        if errs.is_empty() {
+            Ok(())
+        } else {
+            Err(anyhow!(errs.join("\n")))
+        }
     }
 
     /// Resolves the caller from an `Authorization` header when authorization is enabled.

@@ -1,13 +1,15 @@
 use std::sync::Arc;
 
 use tonic::Request;
+use xatu_common::output::{self, Event, Sink};
 use xatu_proto::xatu::{
     BackfillingCheckpointMarker, CannonLocation, CannonLocationEthV2BeaconBlock, CannonType,
     CoordinateConsensusNodeRecordsRequest, CoordinateExecutionNodeRecordsRequest, CoordinatedNodeRecord,
     CreateNodeRecordsRequest, GetCannonLocationRequest, GetRelayMonitorLocationRequest,
     ListStalledConsensusNodeRecordsRequest, RelayMonitorLocation, RelayMonitorLocationPayloadDelivered,
     RelayMonitorSlotMarker, RelayMonitorType, UpsertCannonLocationRequest, UpsertRelayMonitorLocationRequest,
-    cannon_location, coordinator_server::Coordinator, relay_monitor_location,
+    cannon_location, coordinator_client::CoordinatorClient, coordinator_server::Coordinator,
+    relay_monitor_location,
 };
 use xatu_server::{
     coordinator::{self, CoordinatorService, NodeRecordConfig},
@@ -313,6 +315,79 @@ async fn node_record_batches_larger_than_one_statement_can_bind_are_stored() {
         .get(0);
 
     assert_eq!(stored, 3000);
+}
+
+struct StopFailingSink;
+
+#[async_trait::async_trait]
+impl Sink for StopFailingSink {
+    async fn start(&self) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn stop(&self) -> anyhow::Result<()> {
+        anyhow::bail!("flush failed")
+    }
+
+    fn sink_type(&self) -> &'static str {
+        "stop-failing"
+    }
+
+    fn name(&self) -> &'static str {
+        "stop-failing"
+    }
+
+    async fn handle_new_decorated_events(&self, _events: Vec<Event>) -> anyhow::Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn shutdown_stores_queued_node_records_when_a_sink_fails_to_stop() {
+    let db = Database::new().await.unwrap();
+    output::register_sink("stop-failing", |_, _| Ok(Arc::new(StopFailingSink)));
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let config = serde_yaml::from_str(&format!(
+        "addr: 127.0.0.1:{port}\nntpServer: 127.0.0.1:1\n\
+         persistence:\n  enabled: true\n  driverName: postgres\n  connectionString: '{}'\n\
+         services:\n  eventIngester:\n    outputs:\n      - name: stop-failing\n        type: stop-failing\n\
+         \x20 coordinator:\n    enabled: true\n    nodeRecord:\n      batchTimeout: 1h\n",
+        db.connection_string
+    ))
+    .unwrap();
+    let shutdown = tokio_util::sync::CancellationToken::new();
+    let (ready_tx, ready) = tokio::sync::oneshot::channel();
+    let server = tokio::spawn(xatu_server::service("test", config, shutdown.clone(), ready_tx).unwrap());
+    ready.await.unwrap();
+    let mut client = CoordinatorClient::connect(format!("http://127.0.0.1:{port}"))
+        .await
+        .unwrap();
+    client
+        .create_node_records(CreateNodeRecordsRequest {
+            node_records: vec![signed_enr(1).unwrap()],
+        })
+        .await
+        .unwrap();
+
+    shutdown.cancel();
+    let err = server.await.unwrap().unwrap_err();
+    let stored: i64 = db
+        .admin
+        .query_one("SELECT count(*) FROM node_record", &[])
+        .await
+        .unwrap()
+        .get(0);
+
+    assert_eq!(
+        err.to_string(),
+        "failed to stop pipeline: failed to stop sink stop-failing: flush failed"
+    );
+    assert_eq!(stored, 1);
 }
 
 #[tokio::test]

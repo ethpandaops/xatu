@@ -722,4 +722,19 @@ mod tests {
 
         assert_eq!(config.ethereum.beacon.address, "http://beacon:5052");
     }
+
+    #[test]
+    fn an_enabled_execution_deriver_needs_a_positive_chunk_size() {
+        let config: Config = serde_yaml::from_str(
+            "name: test\nethereum:\n  beacon:\n    address: http://beacon:5052\n  execution:\n    address: http://el:8545\ncoordinator:\n  address: localhost:8080\nderivers:\n  execution:\n    logs:\n      enabled: true\n      chunkSize: 0\n",
+        )
+        .unwrap();
+
+        let err = config.validate().err().map(|e| e.to_string());
+
+        assert_eq!(
+            err.as_deref(),
+            Some("invalid derivers config: execution.logs: chunkSize must be at least 1, got 0")
+        );
+    }
 }

@@ -527,6 +527,10 @@ macro_rules! execution_config {
             pub fn any_enabled(&self) -> bool {
                 false $(|| self.$field.enabled)*
             }
+
+            fn all(&self) -> Vec<(&'static str, &ExecutionDeriverConfig)> {
+                vec![$(($yaml, &self.$field)),*]
+            }
         }
     };
 }
@@ -642,6 +646,14 @@ impl DeriversConfig {
             let per_batch = d.iterator.backfill.epochs_per_batch;
             if SINGLE_EPOCH.contains(&name) && per_batch > 1 {
                 bail!("consensus.{name}: iterator.backfill.epochsPerBatch is not supported, got {per_batch}");
+            }
+        }
+        for (name, d) in self.execution.all() {
+            if d.enabled && d.chunk_size < 1 {
+                bail!(
+                    "execution.{name}: chunkSize must be at least 1, got {}",
+                    d.chunk_size
+                );
             }
         }
         Ok(())

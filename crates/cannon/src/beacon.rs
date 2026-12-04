@@ -671,7 +671,7 @@ impl BeaconNode {
                 Some(Epoch::new(epoch)),
             )
         };
-        let committees = match fetch(epoch * spe).await {
+        let mut committees = match fetch(epoch * spe).await {
             Ok(Some(r)) => r.data,
             _ => {
                 fetch((epoch + 1) * spe)
@@ -681,6 +681,10 @@ impl BeaconNode {
                     .data
             }
         };
+        for c in &mut committees {
+            c.validators.shrink_to_fit();
+        }
+        committees.shrink_to_fit();
         let committees = Arc::new(committees);
         self.committees.insert(epoch, Arc::clone(&committees)).await;
         Ok(committees)

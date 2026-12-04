@@ -91,12 +91,15 @@ impl Chain {
         now.saturating_sub(self.genesis_time) / self.seconds_per_slot.max(1) / self.slots_per_epoch.max(1)
     }
 
-    pub(crate) fn slot_start(&self, slot: u64) -> SystemTime {
-        UNIX_EPOCH + Duration::from_secs(self.genesis_time + slot * self.seconds_per_slot)
+    pub(crate) fn slot_start(&self, slot: u64) -> Option<SystemTime> {
+        let secs = self
+            .genesis_time
+            .saturating_add(slot.saturating_mul(self.seconds_per_slot));
+        UNIX_EPOCH.checked_add(Duration::from_secs(secs))
     }
 
-    pub(crate) fn epoch_start(&self, epoch: u64) -> SystemTime {
-        self.slot_start(epoch * self.slots_per_epoch)
+    pub(crate) fn epoch_start(&self, epoch: u64) -> Option<SystemTime> {
+        self.slot_start(epoch.saturating_mul(self.slots_per_epoch))
     }
 
     pub(crate) fn fork_digest(&self, epoch: u64) -> [u8; 4] {
@@ -238,5 +241,21 @@ pub(crate) mod tests {
         assert_eq!(digest(412_671), "cc2c5cdb");
         assert_eq!(digest(412_672), "cb0d1acc");
         assert_eq!(digest(419_072), "8c9f62fe");
+    }
+
+    #[test]
+    fn slot_and_epoch_starts_beyond_the_clock_have_no_time() {
+        let chain = Chain::from_spec(&mainnet_spec(), 1_606_824_023, Hash256::ZERO).unwrap();
+        assert_eq!(
+            chain.slot_start(10),
+            Some(UNIX_EPOCH + Duration::from_secs(1_606_824_143))
+        );
+        assert_eq!(
+            chain.epoch_start(2),
+            Some(UNIX_EPOCH + Duration::from_secs(1_606_824_791))
+        );
+        assert_eq!(chain.slot_start(1 << 60), None);
+        assert_eq!(chain.slot_start(u64::MAX), None);
+        assert_eq!(chain.epoch_start(1 << 60), None);
     }
 }

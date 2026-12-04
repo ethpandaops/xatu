@@ -395,10 +395,10 @@ impl Crawler {
             next_fork_digest: enr_bytes(enr, "nfd"),
             finalized_root: theirs.finalized_root.to_vec(),
             finalized_epoch: theirs.finalized_epoch.to_be_bytes().to_vec(),
-            finalized_epoch_start_date_time: Some(chain.epoch_start(theirs.finalized_epoch).into()),
+            finalized_epoch_start_date_time: chain.epoch_start(theirs.finalized_epoch).map(Into::into),
             head_root: theirs.head_root.to_vec(),
             head_slot: theirs.head_slot.to_be_bytes().to_vec(),
-            head_slot_start_date_time: Some(chain.slot_start(theirs.head_slot).into()),
+            head_slot_start_date_time: chain.slot_start(theirs.head_slot).map(Into::into),
             cgc: enr_bytes(enr, "cgc"),
             network_id: chain.network_id,
         })

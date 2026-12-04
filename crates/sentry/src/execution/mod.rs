@@ -30,7 +30,7 @@ use xatu_proto::{
 };
 
 use self::{
-    client::{Client, StateSize},
+    client::Client,
     mempool::{MempoolWatcher, PendingTxRecord},
     metrics::Metrics,
     removals::RemovedTx,
@@ -283,7 +283,7 @@ fn start_state_size(s: &Arc<Sentry>, client: Arc<Client>) -> Watcher {
     let callback = {
         let s = s.clone();
         let client = client.clone();
-        Arc::new(move |data: StateSize| {
+        Arc::new(move |data: ExecutionStateSize| {
             let s = s.clone();
             let client = client.clone();
             Box::pin(async move { process_state_size(&s, &client, data).await })
@@ -475,7 +475,7 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
     }
 }
 
-async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: StateSize) -> Result<()> {
+async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: ExecutionStateSize) -> Result<()> {
     let drift = s.drift_ms();
     let now = shift(SystemTime::now(), drift);
     let exec = client.metadata();
@@ -511,20 +511,7 @@ async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: StateSize) -
         Name::ExecutionStateSize,
         now,
         meta,
-        Data::ExecutionStateSize(ExecutionStateSize {
-            account_bytes: data.account_bytes,
-            account_trienode_bytes: data.account_trienode_bytes,
-            account_trienodes: data.account_trienodes,
-            accounts: data.accounts,
-            block_number: data.block_number,
-            contract_code_bytes: data.contract_code_bytes,
-            contract_codes: data.contract_codes,
-            state_root: data.state_root,
-            storage_bytes: data.storage_bytes,
-            storage_trienode_bytes: data.storage_trienode_bytes,
-            storage_trienodes: data.storage_trienodes,
-            storages: data.storages,
-        }),
+        Data::ExecutionStateSize(data),
     );
     if let Err(e) = s.handle(ev).await {
         tracing::error!(

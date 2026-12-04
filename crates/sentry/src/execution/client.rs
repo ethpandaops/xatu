@@ -14,6 +14,7 @@ use anyhow::{Result, anyhow, bail};
 use parking_lot::RwLock;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
+use xatu_proto::xatu::ExecutionStateSize;
 
 use super::tx::decode_uint64;
 use crate::config::ExecutionConfig;
@@ -62,22 +63,6 @@ pub(crate) fn parse_client_version(client_version: &str) -> ClientMetadata {
     meta.version_patch = at(2);
     meta.version = version.to_string();
     meta
-}
-
-#[derive(Debug, Clone, Default)]
-pub(crate) struct StateSize {
-    pub(crate) account_bytes: String,
-    pub(crate) account_trienode_bytes: String,
-    pub(crate) account_trienodes: String,
-    pub(crate) accounts: String,
-    pub(crate) block_number: String,
-    pub(crate) contract_code_bytes: String,
-    pub(crate) contract_codes: String,
-    pub(crate) state_root: String,
-    pub(crate) storage_bytes: String,
-    pub(crate) storage_trienode_bytes: String,
-    pub(crate) storage_trienodes: String,
-    pub(crate) storages: String,
 }
 
 pub(crate) fn hex_to_decimal(s: &str) -> Result<String> {
@@ -343,7 +328,7 @@ impl Client {
         bail!("websocket client not initialized")
     }
 
-    pub(crate) async fn debug_state_size(&self, block: &str) -> Result<StateSize> {
+    pub(crate) async fn debug_state_size(&self, block: &str) -> Result<ExecutionStateSize> {
         let block = if block.is_empty() { "latest" } else { block };
         let raw: Box<RawValue> = self
             .call("debug_stateSize", (block,))
@@ -354,7 +339,7 @@ impl Client {
         let conv = |name: &str, v: Option<String>| -> Result<String> {
             hex_to_decimal(&v.unwrap_or_default()).map_err(|e| anyhow!("failed to convert {name}: {e}"))
         };
-        Ok(StateSize {
+        Ok(ExecutionStateSize {
             account_bytes: conv("AccountBytes", r.account_bytes)?,
             account_trienode_bytes: conv("AccountTrienodeBytes", r.account_trienode_bytes)?,
             account_trienodes: conv("AccountTrienodes", r.account_trienodes)?,

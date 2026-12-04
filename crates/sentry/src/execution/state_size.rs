@@ -11,13 +11,15 @@ use anyhow::Result;
 use futures::future::BoxFuture;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+use xatu_proto::xatu::ExecutionStateSize;
 
-use super::client::{Client, StateSize};
+use super::client::Client;
 use crate::config::StateSizeConfig;
 
 const COMPONENT: &str = "execution/state_size_watcher";
 
-pub(crate) type StateSizeCallback = Arc<dyn Fn(StateSize) -> BoxFuture<'static, Result<()>> + Send + Sync>;
+pub(crate) type StateSizeCallback =
+    Arc<dyn Fn(ExecutionStateSize) -> BoxFuture<'static, Result<()>> + Send + Sync>;
 
 pub(crate) struct StateSizeWatcher {
     client: Arc<Client>,

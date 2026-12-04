@@ -477,7 +477,7 @@ impl Client {
              FROM node_record_execution AS nre \
              LEFT JOIN (SELECT enr, COUNT(*) AS active_clients, SUM(connected::int) AS connected_clients \
                FROM node_record_activity WHERE update_time > now() - interval '1 hour' AND client_id <> $1 GROUP BY enr) AS nra \
-             ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY last_connect_time ASC LIMIT ${}",
+             ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY last_connect_time DESC LIMIT ${}",
             conds.join(" AND "),
             params.len()
         );

@@ -1,13 +1,14 @@
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex, PoisonError, Weak,
+        Arc, Weak,
         atomic::{AtomicBool, AtomicI64, Ordering},
     },
     time::Duration,
 };
 
 use anyhow::Result;
+use parking_lot::Mutex;
 use secp256k1::SecretKey;
 use xatu_common::{
     output::{Sink, SinkErrorLimiter, xatu::CoordinatorRpc as Rpc},
@@ -77,7 +78,7 @@ impl Context {
     }
 
     pub(crate) fn register_fetch_queue(&self, queue: &Arc<FetchQueue>) {
-        let mut queues = self.fetch_queues.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut queues = self.fetch_queues.lock();
         queues.retain(|q| q.strong_count() > 0);
         queues.push(Arc::downgrade(queue));
     }
@@ -87,7 +88,6 @@ impl Context {
         let queues: Vec<Arc<FetchQueue>> = self
             .fetch_queues
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
             .drain(..)
             .filter_map(|q| q.upgrade())
             .collect();

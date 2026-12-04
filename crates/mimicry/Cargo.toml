@@ -25,6 +25,7 @@ crc32fast.workspace = true
 futures.workspace = true
 hex.workspace = true
 moka = { workspace = true, features = ["sync"] }
+parking_lot.workspace = true
 prometheus.workspace = true
 rand.workspace = true
 regex.workspace = true

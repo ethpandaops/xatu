@@ -1,13 +1,14 @@
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc,
         atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
     },
     time::Duration,
 };
 
 use anyhow::{Result, anyhow};
+use parking_lot::Mutex;
 use tokio::sync::Semaphore;
 use xatu_common::output;
 use xatu_proto::xatu::CoordinateExecutionNodeRecordsRequest;
@@ -121,7 +122,7 @@ fn start_static(cfg: &StaticConfig, ctx: &Arc<Context>) {
         loop {
             tick.tick().await;
             let (up, total) = {
-                let map = connected.lock().unwrap_or_else(PoisonError::into_inner);
+                let map = connected.lock();
                 (map.values().filter(|c| **c).count(), map.len())
             };
             STATIC_METRICS
@@ -137,9 +138,7 @@ fn start_static(cfg: &StaticConfig, ctx: &Arc<Context>) {
 }
 
 fn set_connected(map: &Mutex<HashMap<String, bool>>, record: &str, value: bool) {
-    map.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(record.to_string(), value);
+    map.lock().insert(record.to_string(), value);
 }
 
 struct XatuPeer {
@@ -198,7 +197,7 @@ fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Con
             count = cfg.enodes.len(),
             "Adding seed peers from network config enodes"
         );
-        let mut map = peers.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut map = peers.lock();
         for enode in &cfg.enodes {
             if !map.contains_key(enode) {
                 let p = new_peer(enode, SEED_PEER_RETRY);
@@ -217,7 +216,7 @@ fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Con
         let mut tick = tokio::time::interval(METRICS_INTERVAL);
         loop {
             tick.tick().await;
-            let map = metrics_peers.lock().unwrap_or_else(PoisonError::into_inner);
+            let map = metrics_peers.lock();
             let up = map
                 .values()
                 .filter(|p| p.connected.load(Ordering::Relaxed))
@@ -250,7 +249,7 @@ fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Con
         loop {
             tick.tick().await;
             let records = {
-                let map = peers.lock().unwrap_or_else(PoisonError::into_inner);
+                let map = peers.lock();
                 map.values()
                     .map(|p| {
                         record(
@@ -277,7 +276,7 @@ fn start_xatu(cfg: XatuCoordinatorConfig, rpc: Arc<CoordinatorRpc>, ctx: Arc<Con
                 }
             };
             let retry = Duration::from_secs(u64::from(res.retry_delay));
-            let mut map = peers.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut map = peers.lock();
             map.retain(|record, peer| {
                 if res.node_records.contains(record) {
                     peer.retry_delay.store(retry.as_secs(), Ordering::Relaxed);

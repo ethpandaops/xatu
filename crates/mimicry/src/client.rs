@@ -1,10 +1,4 @@
-use std::{
-    collections::HashMap,
-    future::poll_fn,
-    net::SocketAddr,
-    sync::{Arc, Mutex, PoisonError},
-    time::Duration,
-};
+use std::{collections::HashMap, future::poll_fn, net::SocketAddr, sync::Arc, time::Duration};
 
 use alloy_primitives::{
     B256,
@@ -13,6 +7,7 @@ use alloy_primitives::{
 use alloy_rlp::{Decodable, Encodable, Header};
 use anyhow::{Result, anyhow, bail};
 use futures::{SinkExt, StreamExt};
+use parking_lot::Mutex;
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
     BlockBodies, BlockHeaders, DisconnectReason, EthMessageID, EthVersion, GetBlockBodies, GetBlockHeaders,
@@ -63,10 +58,7 @@ impl ClientHandle {
     pub(crate) async fn request_pooled_transactions(&self, hashes: Vec<B256>) -> PooledRequest {
         let request_id: u64 = rand::random();
         let (tx, rx) = oneshot::channel();
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(request_id, tx);
+        self.pending.lock().insert(request_id, tx);
         let msg = encode(
             EthMessageID::GetPooledTransactions,
             &RequestPair {
@@ -105,10 +97,7 @@ impl PooledRequest {
 
 impl Drop for PooledRequest {
     fn drop(&mut self) {
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.request_id);
+        self.pending.lock().remove(&self.request_id);
     }
 }
 
@@ -214,7 +203,7 @@ impl Connection {
     ) -> Option<String> {
         let pending = self.pending.clone();
         let res = self.session(hello, handler, bootstrap).await;
-        pending.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        pending.lock().clear();
         match res {
             Ok(()) => None,
             Err(Ended::Disconnected(reason)) => Some(reason),
@@ -449,11 +438,7 @@ impl Session {
                 (id, Err(e.to_string()))
             }
         };
-        let waiter = self
-            .pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&request_id);
+        let waiter = self.pending.lock().remove(&request_id);
         if let Some(waiter) = waiter {
             let _ = waiter.send(result);
         }

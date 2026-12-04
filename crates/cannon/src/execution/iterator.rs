@@ -267,6 +267,16 @@ impl BackfillingBlock {
                 .set(ceiling as f64);
 
             let Some(cursor) = self.stored_cursor().await? else {
+                let floor = self.min_backfill_block();
+                if ceiling < floor {
+                    self.update_location(Position {
+                        from: floor - 1,
+                        to: floor - 1,
+                        direction: Direction::Head,
+                    })
+                    .await?;
+                    continue;
+                }
                 return Ok(Position {
                     from: ceiling,
                     to: ceiling,
@@ -741,6 +751,43 @@ pub(crate) mod tests {
         iterator.update_location(head).await.unwrap();
 
         assert_eq!(store.marker(), (50, 0));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_genesis_start_of_a_state_read_dataset_waits_for_block_one() {
+        let typ = CannonType::ExecutionCanonicalBalanceReads;
+        let finalized_execution_block = Arc::new(AtomicU64::new(0));
+        let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
+        let store = Store(Arc::new(Mutex::new(None)));
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(beacon)),
+            BlockIteratorConfig {
+                max_range_size: 50,
+                backfill: BlockIteratorBackfillConfig::default(),
+            },
+        );
+
+        let finalize = {
+            let finalized_execution_block = Arc::clone(&finalized_execution_block);
+            async move {
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                finalized_execution_block.store(61, Ordering::SeqCst);
+            }
+        };
+        let (first, ()) = tokio::join!(iterator.next(), finalize);
+
+        assert_eq!(
+            first.unwrap(),
+            Position {
+                from: 1,
+                to: 50,
+                direction: Direction::Head
+            }
+        );
+        assert_eq!(store.marker(), (0, 0));
     }
 
     #[test]

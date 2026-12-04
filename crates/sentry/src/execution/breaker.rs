@@ -1,10 +1,7 @@
-use std::{
-    future::Future,
-    sync::Mutex,
-    time::{Duration, Instant},
-};
+use std::{future::Future, sync::Mutex, time::Duration};
 
 use anyhow::{Result, anyhow};
+use tokio::time::Instant;
 
 use super::metrics::Metrics;
 
@@ -34,8 +31,9 @@ struct Inner {
     expiry: Option<Instant>,
 }
 
-// gobreaker semantics: one trial request when half-open, no count reset interval, and a trip after more than
-// `threshold` consecutive failures.
+/// Opens after more than `threshold` consecutive failures, rejects requests while open, and after the
+/// reset timeout lets one trial request through: its success closes the breaker and its failure reopens
+/// it. A request dropped before it finishes counts as neither.
 pub(crate) struct Breaker {
     name: &'static str,
     threshold: u32,
@@ -128,7 +126,13 @@ impl Breaker {
             inner.requests = inner.requests.saturating_add(1);
             generation
         };
+        let mut pending = PendingRequest {
+            breaker: self,
+            generation,
+            finished: false,
+        };
         let result = req.await;
+        pending.finished = true;
         let mut inner = self.lock();
         let now = Instant::now();
         let (state, current) = self.current(&mut inner, now);
@@ -157,11 +161,29 @@ impl Breaker {
     }
 }
 
+struct PendingRequest<'a> {
+    breaker: &'a Breaker,
+    generation: u64,
+    finished: bool,
+}
+
+impl Drop for PendingRequest<'_> {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+        let mut inner = self.breaker.lock();
+        if inner.generation == self.generation {
+            inner.requests = inner.requests.saturating_sub(1);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn trips_after_more_than_threshold_failures_and_recovers() {
         let b = Breaker::new("test", 2, 1, Metrics::new("test"));
         for _ in 0..3 {
@@ -172,6 +194,23 @@ mod tests {
         assert_eq!(err.to_string(), "circuit breaker is open");
         tokio::time::sleep(Duration::from_millis(1100)).await;
         assert_eq!(b.state(), State::HalfOpen);
+        b.execute(async { Ok(()) }).await.unwrap();
+        assert_eq!(b.state(), State::Closed);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cancelled_half_open_trial_lets_the_next_request_through() {
+        let b = Breaker::new("test", 0, 1, Metrics::new("test"));
+        assert!(b.execute(async { Err::<(), _>(anyhow!("boom")) }).await.is_err());
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        assert_eq!(b.state(), State::HalfOpen);
+        let trial = tokio::time::timeout(
+            Duration::from_secs(1),
+            b.execute(std::future::pending::<Result<()>>()),
+        )
+        .await;
+        assert!(trial.is_err());
+
         b.execute(async { Ok(()) }).await.unwrap();
         assert_eq!(b.state(), State::Closed);
     }

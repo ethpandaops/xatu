@@ -45,10 +45,11 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn overrides(args: &Args) -> Override {
-    let env = std::env::var("METRICS_ADDR").ok().filter(|v| !v.is_empty());
+fn overrides(args: &Args, env_metrics_addr: Option<String>) -> Override {
     Override {
-        metrics_addr: env.or_else(|| args.metrics_addr.clone().filter(|v| !v.is_empty())),
+        metrics_addr: env_metrics_addr
+            .filter(|v| !v.is_empty())
+            .or_else(|| args.metrics_addr.clone().filter(|v| !v.is_empty())),
     }
 }
 
@@ -57,7 +58,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     xatu_common::logging::init(&log, &config.logging_level, "");
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
-    config.apply_overrides(&overrides(&args));
+    config.apply_overrides(&overrides(&args, std::env::var("METRICS_ADDR").ok()));
     start(config).await?;
     tracing::info!("Xatu relay monitor exited - cya!");
     Ok(())
@@ -366,10 +367,15 @@ mod tests {
 
     #[test]
     fn metrics_addr_env_wins_over_flag() {
-        let args = Args {
+        let args = |flag: Option<&str>| Args {
             config: PathBuf::from("x"),
-            metrics_addr: Some(":1".into()),
+            metrics_addr: flag.map(Into::into),
         };
-        assert_eq!(overrides(&args).metrics_addr.as_deref(), Some(":1"));
+        let addr = |flag, env: Option<&str>| overrides(&args(flag), env.map(Into::into)).metrics_addr;
+        assert_eq!(addr(Some(":1"), Some(":2")).as_deref(), Some(":2"));
+        assert_eq!(addr(Some(":1"), Some("")).as_deref(), Some(":1"));
+        assert_eq!(addr(Some(":1"), None).as_deref(), Some(":1"));
+        assert_eq!(addr(None, Some(":2")).as_deref(), Some(":2"));
+        assert_eq!(addr(Some(""), None), None);
     }
 }

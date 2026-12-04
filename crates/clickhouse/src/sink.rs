@@ -198,6 +198,10 @@ impl Sink for ClickHouseSink {
         }
     }
 
+    fn failed_items(&self) -> u64 {
+        self.proc.as_ref().map_or(0, |proc| proc.failed_items())
+    }
+
     async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {
         if events.is_empty() {
             return Ok(());

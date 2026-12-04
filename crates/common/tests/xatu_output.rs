@@ -1,0 +1,82 @@
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
+
+use tonic::{
+    Request, Response, Status,
+    codec::CompressionEncoding,
+    transport::{Server, server::TcpIncoming},
+};
+use xatu_common::{
+    filter::EventFilterConfig,
+    metrics,
+    output::{Sink, xatu},
+    processor::ShippingMethod,
+};
+use xatu_proto::xatu::{
+    CreateEventsRequest, CreateEventsResponse, DecoratedEvent,
+    event_ingester_server::{EventIngester, EventIngesterServer},
+};
+
+struct Unavailable(Arc<AtomicUsize>);
+
+#[tonic::async_trait]
+impl EventIngester for Unavailable {
+    async fn create_events(
+        &self,
+        _: Request<CreateEventsRequest>,
+    ) -> Result<Response<CreateEventsResponse>, Status> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Err(Status::unavailable("ingester overloaded"))
+    }
+}
+
+#[tokio::test]
+async fn a_batch_dropped_after_its_retries_counts_as_failed_once() {
+    let incoming = TcpIncoming::bind(([127, 0, 0, 1], 0).into()).unwrap();
+    let addr = incoming.local_addr().unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let ingester =
+        EventIngesterServer::new(Unavailable(calls.clone())).accept_compressed(CompressionEncoding::Gzip);
+    tokio::spawn(
+        Server::builder()
+            .add_service(ingester)
+            .serve_with_incoming(incoming),
+    );
+    let config = xatu::Config {
+        address: addr.to_string(),
+        retry: xatu::RetryConfig {
+            scalar: Duration::from_millis(1),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let sink = xatu::new(
+        "exhausted-retries",
+        config,
+        &EventFilterConfig::default(),
+        ShippingMethod::Sync,
+    )
+    .unwrap();
+    sink.start().await.unwrap();
+
+    let events = (0..5).map(|_| Arc::new(DecoratedEvent::default())).collect();
+    assert!(sink.handle_new_decorated_events(events).await.is_err());
+    sink.stop().await.unwrap();
+
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    assert_eq!(sink.failed_items(), 5);
+    let failed: Vec<String> = metrics::gather_text()
+        .lines()
+        .filter(|l| l.starts_with("xatu_processor_items_failed_total") && l.contains("exhausted-retries"))
+        .map(str::to_string)
+        .collect();
+    assert_eq!(
+        failed,
+        ["xatu_processor_items_failed_total{processor=\"xatu_output_xatu_exhausted-retries\"} 5"]
+    );
+}

@@ -46,3 +46,6 @@ tonic-health.workspace = true
 tonic-prost.workspace = true
 tonic-reflection.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+tower.workspace = true

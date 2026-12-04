@@ -1,7 +1,7 @@
 use std::{
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -170,6 +170,7 @@ pub struct BatchItemProcessor<T: Send + Sync + 'static> {
     rx: Mutex<Option<mpsc::Receiver<Item<T>>>>,
     stopping: AtomicBool,
     pending: AtomicUsize,
+    failed: AtomicU64,
     task: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
@@ -233,6 +234,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             rx: Mutex::new(Some(rx)),
             stopping: AtomicBool::new(false),
             pending: AtomicUsize::new(0),
+            failed: AtomicU64::new(0),
             task: Mutex::new(None),
         }))
     }
@@ -368,6 +370,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                 m.failed
                     .with_label_values(&[&self.name])
                     .inc_by(items.len() as f64);
+                self.failed.fetch_add(items.len() as u64, Ordering::Relaxed);
                 tracing::error!(error = %e, processor = %self.name, "failed to export items");
             }
         }
@@ -462,6 +465,12 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             }
         }
         Ok(())
+    }
+
+    /// Items this processor has failed to export since it was created, the
+    /// same items it counts in `xatu_processor_items_failed_total`.
+    pub fn failed_items(&self) -> u64 {
+        self.failed.load(Ordering::Relaxed)
     }
 
     /// Counts `items` that never reached this processor because the caller

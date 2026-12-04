@@ -1,8 +1,9 @@
-use std::time::Duration;
+use std::{str::FromStr, time::Duration};
 
 use alloy_primitives::B256;
 use anyhow::{Context as _, Result, anyhow, bail};
 use reth_chainspec::ChainSpec;
+use reth_network_peers::NodeRecord;
 
 const REQUIRED: [&str; 4] = [
     "metadata/genesis.json",
@@ -93,7 +94,7 @@ pub(crate) fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], enodes: Option<&[
             .lines()
             .map(str::trim)
             .filter(|l| l.starts_with("enode://"))
-            .map(String::from)
+            .map(|l| NodeRecord::from_str(l).map_or_else(|_| l.to_string(), |r| r.to_string()))
             .collect()
     });
     Ok(Devnet {
@@ -166,6 +167,30 @@ mod tests {
             "0xe6cc1db0de9c429cfbf3ec5e7591e5fa079f717d01977668ef42327c167ac107"
         );
         assert_eq!(devnet.chain_id, 7_032_118_028);
+    }
+
+    #[test]
+    fn enodes_take_the_form_discovery_records() {
+        let id = "ab".repeat(64);
+        let enodes = format!(
+            "enode://{id}@206.189.9.55:30303?discport=30303\nenode://{id}@1.2.3.4:30303?discport=30304\nenode://not-a-node\n"
+        );
+        let genesis = br#"{"config":{"chainId":1},"gasLimit":"0x1","difficulty":"0x1","alloc":{}}"#;
+        let devnet = parse(
+            genesis,
+            b"{}",
+            "00".repeat(32).as_bytes(),
+            Some(enodes.as_bytes()),
+        )
+        .unwrap_or_else(|e| unreachable!("{e}"));
+        assert_eq!(
+            devnet.enodes,
+            [
+                format!("enode://{id}@206.189.9.55:30303"),
+                format!("enode://{id}@1.2.3.4:30303?discport=30304"),
+                "enode://not-a-node".to_string(),
+            ]
+        );
     }
 
     #[test]

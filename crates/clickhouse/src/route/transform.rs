@@ -176,3 +176,12 @@ pub(crate) fn parse_multiaddr(addr: &str) -> Multiaddr<'_> {
         port: (port > 0).then_some(port as u16),
     }
 }
+
+pub(crate) fn conn_direction(direction: Option<u32>) -> &'static str {
+    match direction {
+        None => "",
+        Some(1) => "inbound",
+        Some(2) => "outbound",
+        Some(_) => "unknown",
+    }
+}

@@ -9,10 +9,8 @@ pub fn all() -> Vec<Box<dyn Route>> {
         canonical::canonical_beacon_block::route(),
         canonical::canonical_beacon_sync_committee::route(),
         execution::mempool_transaction::route(),
-        libp2p::libp2p_identify::route(),
         libp2p::libp2p_peer::route(),
         libp2p::libp2p_rpc_data_column_custody_probe::route(),
-        libp2p::libp2p_synthetic_heartbeat::route(),
         node::node_record_consensus::route(),
         node::node_record_execution::route(),
     ]);

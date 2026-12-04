@@ -352,3 +352,90 @@ impl crate::route::GeneratedBatch for Batch {
             .collect()
     }
 }
+
+use crate::route::prelude::*;
+
+pub(crate) fn route() -> Box<dyn Route> {
+    StaticRoute::<Batch>::boxed(&[Name::Libp2pTraceIdentify])
+}
+
+impl Flatten for Batch {
+    fn flatten_to(&mut self, event: &DecoratedEvent) -> Result<(), FlattenError> {
+        if event.event.is_none() {
+            return Ok(());
+        }
+        let Some(p) = payload!(event, Libp2pTraceIdentify) else {
+            return Err(invalid("nil libp2p_trace_identify payload"));
+        };
+        let a = additional_data!(event, Libp2pTraceIdentify);
+        let server = server_data!(event, Libp2pTraceIdentify);
+        let remote = parse_multiaddr(
+            p.remote_multiaddr
+                .as_ref()
+                .map(|v| v.value.as_str())
+                .unwrap_or(""),
+        );
+        let remote_agent =
+            parse_agent_version(p.agent_version.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
+        let remote_geo = server.and_then(|x| x.peer.as_ref()).and_then(|x| x.geo.as_ref());
+        let now = now_secs();
+        self.updated_date_time.push(now);
+        self.event_date_time
+            .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
+        self.remote_peer_id_unique_key.push(peer_key(
+            first_nonempty(
+                p.remote_peer.as_ref().map(|v| v.value.as_str()).unwrap_or(""),
+                a.and_then(|x| x.metadata.as_ref())
+                    .and_then(|x| x.peer_id.as_ref())
+                    .map(|v| v.value.as_str())
+                    .unwrap_or(""),
+            ),
+            network_name(event),
+        ));
+        self.success.push(boolv(p.success.as_ref()));
+        self.error.push(
+            p.error
+                .as_ref()
+                .map(|v| v.value.as_str())
+                .filter(|v| !v.is_empty()),
+        );
+        self.remote_protocol.push(remote.protocol);
+        self.remote_transport_protocol.push(remote.transport_protocol);
+        self.remote_port.push(remote.port.unwrap_or_default());
+        self.remote_ip.push(remote.ip);
+        self.remote_geo_city
+            .push(remote_geo.map_or("", |x| x.city.as_str()));
+        self.remote_geo_country
+            .push(remote_geo.map_or("", |x| x.country.as_str()));
+        self.remote_geo_country_code
+            .push(remote_geo.map_or("", |x| x.country_code.as_str()));
+        self.remote_geo_continent_code
+            .push(remote_geo.map_or("", |x| x.continent_code.as_str()));
+        self.remote_geo_longitude.push(remote_geo.map(|x| x.longitude));
+        self.remote_geo_latitude.push(remote_geo.map(|x| x.latitude));
+        self.remote_geo_autonomous_system_number
+            .push(remote_geo.map(|x| x.autonomous_system_number));
+        self.remote_geo_autonomous_system_organization.push(
+            (remote_geo.is_some())
+                .then(|| remote_geo.map_or("", |x| x.autonomous_system_organization.as_str())),
+        );
+        self.remote_agent_implementation.push(remote_agent.implementation);
+        self.remote_agent_version.push(remote_agent.version);
+        self.remote_agent_version_major.push(remote_agent.version_major);
+        self.remote_agent_version_minor.push(remote_agent.version_minor);
+        self.remote_agent_version_patch.push(remote_agent.version_patch);
+        self.remote_agent_platform.push(remote_agent.platform);
+        self.protocol_version.push(strv(p.protocol_version.as_ref()));
+        self.protocols.push(p.protocols.as_slice());
+        self.listen_addrs.push(p.listen_addrs.as_slice());
+        self.observed_addr.push(strv(p.observed_addr.as_ref()));
+        self.transport.push(strv(p.transport.as_ref()));
+        self.security.push(strv(p.security.as_ref()));
+        self.muxer.push(strv(p.muxer.as_ref()));
+        self.direction.push(strv(p.direction.as_ref()));
+        self.remote_multiaddr.push(strv(p.remote_multiaddr.as_ref()));
+        self.append_metadata(event);
+        self.rows += 1;
+        Ok(())
+    }
+}

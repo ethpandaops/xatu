@@ -1032,8 +1032,15 @@ tables:
       protocol: payload.protocol_id
       latency_milliseconds: 'latency_dec(payload.latency)'
   libp2p_identify:
-    custom: true
     events: [LIBP2P_TRACE_IDENTIFY]
+    let:
+      - remote: 'multiaddr(str(payload.remote_multiaddr))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    columns:
+      error: 'nonempty_opt(payload.error)'
+      remote_peer_id_unique_key: 'peer_key(first_nonempty(str(payload.remote_peer), str(additional.metadata.peer_id)), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
   libp2p_join:
     events: [LIBP2P_TRACE_JOIN]
     let:
@@ -1143,8 +1150,16 @@ tables:
       unique_key: 'seahash_or_zero(event.id)'
       peer_id_unique_key: 'peer_key(str(payload.meta.peer_id), network_name())'
   libp2p_synthetic_heartbeat:
-    custom: true
     events: [LIBP2P_TRACE_SYNTHETIC_HEARTBEAT]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    columns:
+      direction: 'conn_direction(payload.direction)'
+      connection_age_ms: 'ns_to_ms(payload.connection_age_ns)'
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
   mempool_blob_transaction_announcement:
     events: [MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT]
     additional: mempool_transaction_v2

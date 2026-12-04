@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use alloy_consensus::{Transaction as _, TxEnvelope, transaction::SignerRecoverable};
 use alloy_eips::{Typed2718, eip2718::Decodable2718};
 use anyhow::{Context, Result, anyhow, bail};
-use ssz::Encode;
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -15,7 +14,7 @@ use xatu_proto::xatu::{
 use super::{Deriver, payload_parts};
 use crate::{
     beacon::{Block, err, is_status},
-    util::{count_consecutive_empty_bytes, hex0x, kzg_to_versioned_hash, u32v, u64v},
+    util::{count_consecutive_empty_bytes, hex0x, u32v, u64v},
 };
 
 type BlobSizes = HashMap<[u8; 32], (usize, usize)>;
@@ -32,7 +31,7 @@ impl Deriver {
                         .iter()
                         .map(|b| {
                             (
-                                kzg_to_versioned_hash(&b.commitment.as_ssz_bytes()),
+                                b.commitment.calculate_versioned_hash().0,
                                 (b.blob.len(), count_consecutive_empty_bytes(&b.blob, 4)),
                             )
                         })
@@ -72,7 +71,7 @@ impl Deriver {
                 .iter()
                 .map(|s| {
                     (
-                        kzg_to_versioned_hash(&s.kzg_commitment.as_ssz_bytes()),
+                        s.kzg_commitment.calculate_versioned_hash().0,
                         (s.blob.len(), count_consecutive_empty_bytes(&s.blob[..], 4)),
                     )
                 })

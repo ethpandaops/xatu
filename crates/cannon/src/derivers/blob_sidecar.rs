@@ -6,7 +6,6 @@ use eth2::{
     types::{Accept, BlockId},
 };
 use reqwest::header::CONTENT_TYPE;
-use ssz::Encode;
 use tree_hash::TreeHash;
 use types::Slot;
 use xatu_proto::xatu::{
@@ -21,7 +20,7 @@ use super::Deriver;
 use crate::{
     beacon::{Block, E, err, gloas_bid, is_status},
     convert::{root, ssz_hex},
-    util::{count_consecutive_empty_bytes, hex0x, kzg_to_versioned_hash, u64v},
+    util::{count_consecutive_empty_bytes, hex0x, u64v},
 };
 
 pub(super) struct GloasBlob {
@@ -178,7 +177,7 @@ impl Deriver {
                         epoch: ctx.epoch_v2(slot / ctx.slots_per_epoch()),
                         slot: ctx.slot_v2(slot),
                         data_size: u64v(b.blob.len() as u64),
-                        versioned_hash: hex0x(&kzg_to_versioned_hash(&b.commitment.as_ssz_bytes())),
+                        versioned_hash: hex0x(b.commitment.calculate_versioned_hash().as_slice()),
                         data_empty_size: u64v(count_consecutive_empty_bytes(&b.blob, 4) as u64),
                     }),
                 )
@@ -224,7 +223,7 @@ impl Deriver {
                         epoch: ctx.epoch_v2(slot / spe),
                         slot: ctx.slot_v2(slot),
                         data_size: u64v(blob.len() as u64),
-                        versioned_hash: hex0x(&kzg_to_versioned_hash(&s.kzg_commitment.as_ssz_bytes())),
+                        versioned_hash: hex0x(s.kzg_commitment.calculate_versioned_hash().as_slice()),
                         data_empty_size: u64v(count_consecutive_empty_bytes(blob, 4) as u64),
                     }),
                 )

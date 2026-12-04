@@ -116,6 +116,27 @@ impl Ctx<'_> {
                 return Ok(Val::new(format!("Some({})", v.code), VK::Opt(Box::new(v.kind))));
             }
             "now" => return Ok(Val::new("now", VK::Raw)),
+            "or" => {
+                let [a, b] = args else {
+                    bail!("or() takes two arguments")
+                };
+                let (a, b) = (self.eval(a)?, self.eval(b)?);
+                let (VK::Opt(ka), VK::Opt(kb)) = (&a.kind, &b.kind) else {
+                    bail!("or() needs optional values")
+                };
+                let (code, kind) = match (ka.as_ref(), kb.as_ref()) {
+                    (VK::Ts, VK::Ts) => (format!("{}.or({})", a.code, b.code), a.kind),
+                    (VK::Ts, VK::Num(_)) => (
+                        format!("{}.map(|t| t.seconds).or({}.map(|v| v as i64))", a.code, b.code),
+                        VK::Opt(Box::new(VK::Num("i64"))),
+                    ),
+                    (VK::Num(t), VK::Num(_)) => {
+                        (format!("{}.or({}.map(|v| v as {t}))", a.code, b.code), a.kind)
+                    }
+                    (x, y) => bail!("or() cannot combine {x:?} and {y:?}"),
+                };
+                return Ok(Val::new(code, kind));
+            }
             "or_default" => {
                 let [a] = args else {
                     bail!("or_default() takes one argument")

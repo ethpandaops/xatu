@@ -1088,8 +1088,18 @@ tables:
     columns:
       peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
   libp2p_rpc_data_column_custody_probe:
-    custom: true
     events: [LIBP2P_TRACE_RPC_DATA_COLUMN_CUSTODY_PROBE]
+    columns:
+      slot: 'or(additional.slot.number, payload.slot)'
+      slot_start_date_time: 'or(additional.slot.start_date_time, payload.slot_start_date_time)'
+      epoch: 'or(additional.epoch.number, payload.epoch)'
+      epoch_start_date_time: 'or(additional.epoch.start_date_time, payload.epoch_start_date_time)'
+      wallclock_request_slot: 'or(additional.wallclock_slot.number, payload.wallclock_request_slot)'
+      wallclock_request_slot_start_date_time: 'or(additional.wallclock_slot.start_date_time, payload.wallclock_request_slot_start_date_time)'
+      wallclock_request_epoch: 'or(additional.wallclock_epoch.number, payload.wallclock_request_epoch)'
+      wallclock_request_epoch_start_date_time: 'or(additional.wallclock_epoch.start_date_time, payload.wallclock_request_epoch_start_date_time)'
+      error: 'nonempty_opt(payload.error)'
+      peer_id_unique_key: 'peer_key_or_zero(str(additional.metadata.peer_id), network_name())'
   libp2p_rpc_meta_control_graft:
     events: [LIBP2P_TRACE_RPC_META_CONTROL_GRAFT]
     let:

@@ -279,6 +279,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         libp2p_recv_rpc::route(),
         libp2p_reject_message::route(),
         libp2p_remove_peer::route(),
+        libp2p_rpc_data_column_custody_probe::route(),
         libp2p_rpc_meta_control_graft::route(),
         libp2p_rpc_meta_control_idontwant::route(),
         libp2p_rpc_meta_control_ihave::route(),

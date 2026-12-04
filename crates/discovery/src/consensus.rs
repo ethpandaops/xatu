@@ -19,6 +19,7 @@ use libp2p::{
     swarm::{ConnectionId, NetworkBehaviour, SwarmEvent, dial_opts::DialOpts},
     tcp, yamux,
 };
+use ssz::Encode;
 use tokio::{
     sync::{Semaphore, mpsc, oneshot},
     time::{sleep, timeout},
@@ -374,7 +375,7 @@ impl Crawler {
                 target.peer,
                 Rpc::Status,
                 identity.pick(STATUS_V2, STATUS_V1),
-                ours.to_ssz(),
+                ours.as_ssz_bytes(),
             )
             .await
             .map_err(|()| Failure::retry(ERR_REQUEST_STATUS))?;
@@ -566,7 +567,7 @@ fn on_rpc(swarm: &mut Swarm<Behaviour>, st: &mut State, beacon: &Beacon, which: 
                 let _ = match which {
                     "status" => b.status.send_response(
                         channel,
-                        (StreamProtocol::new(STATUS_V1), beacon.status().to_ssz()),
+                        (StreamProtocol::new(STATUS_V1), beacon.status().as_ssz_bytes()),
                     ),
                     "metadata" => b
                         .metadata

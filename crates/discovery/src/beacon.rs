@@ -13,6 +13,8 @@ use eth2::{
 use sensitive_url::SensitiveUrl;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use ssz::Decode;
+use ssz_derive::{Decode, Encode};
 
 use crate::config::EthereumConfig;
 
@@ -28,7 +30,7 @@ const FORK_ORDER: &[&str] = &[
 ];
 const FULU_INDEX: usize = 6;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Encode, Decode)]
 pub(crate) struct ChainStatus {
     pub(crate) fork_digest: [u8; 4],
     pub(crate) finalized_root: [u8; 32],
@@ -38,32 +40,9 @@ pub(crate) struct ChainStatus {
 }
 
 impl ChainStatus {
-    pub(crate) fn to_ssz(self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(84);
-        out.extend_from_slice(&self.fork_digest);
-        out.extend_from_slice(&self.finalized_root);
-        out.extend_from_slice(&self.finalized_epoch.to_le_bytes());
-        out.extend_from_slice(&self.head_root);
-        out.extend_from_slice(&self.head_slot.to_le_bytes());
-        out
-    }
-
+    // A status/2 response appends `earliest_available_slot`; only the status/1 fields are read.
     pub(crate) fn from_ssz(b: &[u8]) -> Option<Self> {
-        if b.len() < 84 {
-            return None;
-        }
-        let u64_at = |i: usize| {
-            b.get(i..i + 8)
-                .and_then(|s| <[u8; 8]>::try_from(s).ok())
-                .map(u64::from_le_bytes)
-        };
-        Some(Self {
-            fork_digest: b[0..4].try_into().ok()?,
-            finalized_root: b[4..36].try_into().ok()?,
-            finalized_epoch: u64_at(36)?,
-            head_root: b[44..76].try_into().ok()?,
-            head_slot: u64_at(76)?,
-        })
+        Self::from_ssz_bytes(b.get(..<Self as Decode>::ssz_fixed_len())?).ok()
     }
 }
 

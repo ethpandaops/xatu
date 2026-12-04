@@ -10452,6 +10452,8 @@ dependencies = [
  "discv5",
  "enr",
  "eth2",
+ "ethereum_ssz",
+ "ethereum_ssz_derive",
  "futures",
  "hex",
  "libp2p",

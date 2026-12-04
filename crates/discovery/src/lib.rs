@@ -7,6 +7,7 @@ mod disc;
 mod events;
 mod execution;
 mod metrics;
+mod records;
 mod rpc;
 mod status;
 

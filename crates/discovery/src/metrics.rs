@@ -58,7 +58,6 @@ pub(crate) static METRICS: LazyLock<Metrics> = LazyLock::new(|| {
     }
 });
 
-// Unlike the other discovery metrics, these names carry no namespace prefix.
 pub(crate) struct CrawlerMetrics {
     pub(crate) nodes_processed: Counter,
     pub(crate) pending_dials: Gauge,

@@ -643,8 +643,6 @@ fn on_event(swarm: &mut Swarm<Behaviour>, st: &mut State, beacon: &Beacon, ev: S
     }
 }
 
-// ethcore's host only sets the `(direction, state)` series that have connections, so a series keeps its last
-// value once its connections close.
 fn update_peer_metrics(st: &State) {
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for direction in st.connections.values() {

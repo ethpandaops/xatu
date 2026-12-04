@@ -185,10 +185,20 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         coordinator.stop();
     }
     tracing::info!("Flushing sinks");
+    let mut errs = Vec::new();
     for sink in &sinks {
-        sink.stop().await?;
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
-    Ok(())
+    for e in &errs {
+        tracing::error!(error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow!(errs.join("\n")))
+    }
 }
 
 async fn serve(addr: &str, what: &'static str, app: axum::Router) -> Result<()> {
@@ -337,7 +347,83 @@ async fn handle_registration_events(monitor: Arc<Monitor>, mut rx: mpsc::Receive
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::AtomicBool;
+
+    use axum::{Json, Router, routing::get};
+    use xatu_common::output::{Event, Sink};
+
     use super::*;
+
+    static SECOND_SINK_STOPPED: AtomicBool = AtomicBool::new(false);
+
+    struct StopSink {
+        fails: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl Sink for StopSink {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+
+        async fn stop(&self) -> Result<()> {
+            if self.fails {
+                bail!("flush failed");
+            }
+            SECOND_SINK_STOPPED.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+
+        fn sink_type(&self) -> &'static str {
+            "stop_test"
+        }
+
+        fn name(&self) -> &'static str {
+            if self.fails { "first" } else { "second" }
+        }
+
+        async fn handle_new_decorated_events(&self, _: Vec<Event>) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_sink_failing_to_stop_does_not_skip_the_next_one() {
+        output::register_sink("stop_test_failing", |_, _| Ok(Arc::new(StopSink { fails: true })));
+        output::register_sink("stop_test_ok", |_, _| Ok(Arc::new(StopSink { fails: false })));
+        let spec = Json(serde_json::json!({"data": {"SECONDS_PER_SLOT": "12", "SLOTS_PER_EPOCH": "32"}}));
+        let genesis = Json(serde_json::json!({"data": {
+            "genesis_time": "0",
+            "genesis_validators_root": format!("0x{}", "00".repeat(32)),
+            "genesis_fork_version": "0x00000000",
+        }}));
+        let beacon = testutil::serve(
+            Router::new()
+                .route("/eth/v1/config/spec", get(move || async move { spec }))
+                .route("/eth/v1/beacon/genesis", get(move || async move { genesis })),
+        )
+        .await;
+        let config = serde_yaml::from_str(&format!(
+            "ntpServer: 127.0.0.1:9
+ethereum: {{network: mainnet, beaconNodeUrl: '{beacon}'}}
+schedule: {{atSlotTimes: [4s]}}
+outputs:
+  - {{name: first, type: stop_test_failing}}
+  - {{name: second, type: stop_test_ok}}
+"
+        ))
+        .unwrap();
+        let shutdown = CancellationToken::new();
+        let (ready, started) = oneshot::channel();
+        let running = tokio::spawn(service("test", config, shutdown.clone(), ready).unwrap());
+
+        started.await.unwrap();
+        shutdown.cancel();
+        let result = running.await.unwrap();
+
+        assert!(SECOND_SINK_STOPPED.load(Ordering::SeqCst));
+        assert_eq!(result.unwrap_err().to_string(), "sink first: flush failed");
+    }
 
     #[test]
     fn metrics_addr_env_wins_over_flag() {

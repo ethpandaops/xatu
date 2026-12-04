@@ -455,6 +455,20 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_coordinator_peer_dropping_right_after_status_backs_off() {
+        let (session, dials) = scripted(|_| Some(Duration::from_secs(6)));
+        let tasks = Tasks::default();
+        let mut peers = HashMap::new();
+
+        for _ in 0..6 {
+            apply_coordination(&mut peers, &response(&[OTHER]), &session, &tasks);
+            tokio::time::sleep(COORDINATE_INTERVAL).await;
+        }
+
+        assert_eq!(gaps(&dials, OTHER), [11, 16, 26, 46, 86, 166, 306, 306, 306, 306]);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn stopping_the_tasks_ends_every_static_peer_loop() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();

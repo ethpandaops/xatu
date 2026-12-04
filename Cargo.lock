@@ -10561,6 +10561,7 @@ dependencies = [
  "foldhash 0.2.0",
  "governor",
  "hex",
+ "parking_lot",
  "prometheus 0.14.0",
  "rand 0.9.5",
  "reqwest 0.12.28",

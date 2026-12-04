@@ -1,13 +1,14 @@
 use std::{
     collections::HashMap,
     sync::{
-        Arc, LazyLock, Mutex,
+        Arc, LazyLock,
         atomic::{AtomicI64, Ordering},
     },
     time::{Duration, Instant, SystemTime},
 };
 
 use anyhow::Result;
+use parking_lot::Mutex;
 use prometheus::CounterVec;
 use tokio_util::{
     sync::CancellationToken,
@@ -119,10 +120,7 @@ impl BidCache {
     fn insert(&self, key: (u64, BlockHash)) -> bool {
         let now = Instant::now();
         let fresh = |last: Instant| now.duration_since(last) < DUPLICATE_TTL;
-        let mut g = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut g = self.state.lock();
         let expired = (now.duration_since(g.rotated_at) >= DUPLICATE_TTL).then(|| {
             g.rotated_at = now;
             let current = std::mem::take(&mut g.current);

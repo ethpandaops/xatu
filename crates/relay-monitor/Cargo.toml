@@ -20,6 +20,7 @@ eth2.workspace = true
 foldhash.workspace = true
 governor.workspace = true
 hex.workspace = true
+parking_lot.workspace = true
 prometheus.workspace = true
 rand.workspace = true
 reqwest.workspace = true

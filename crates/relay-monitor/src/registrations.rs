@@ -1,10 +1,11 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result, anyhow, bail};
+use parking_lot::Mutex;
 use tokio::sync::mpsc;
 use xatu_proto::xatu::mevrelay::ValidatorRegistration;
 
@@ -134,9 +135,7 @@ impl Scraper {
                         Err(RelayError::ValidatorNotRegistered) => {}
                         Err(RelayError::RateLimited) => {
                             let till = Instant::now() + RATE_LIMIT_BACKOFF;
-                            *rate_limited_till
-                                .lock()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(till);
+                            *rate_limited_till.lock() = Some(till);
                             let till_wall = chrono::Local::now() + RATE_LIMIT_BACKOFF;
                             tracing::warn!(
                                 component = SCRAPER,
@@ -169,7 +168,6 @@ impl Scraper {
         let limited = self
             .rate_limited_till
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .is_some_and(|till| Instant::now() < till);
         if limited {
             return;
@@ -234,7 +232,7 @@ pub(crate) async fn start(
         });
     }
     let (in_shard, shard, num_shards) = {
-        let w = walker.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let w = walker.lock();
         (w.num_validators_in_shard(), w.shard, w.num_shards)
     };
     let interval = config.target_sweep_duration / in_shard.max(1) as u32;
@@ -253,10 +251,7 @@ pub(crate) async fn start(
         ticker.tick().await;
         loop {
             ticker.tick().await;
-            let next = walker
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .next();
+            let next = walker.lock().next();
             match next {
                 Ok(validator) => {
                     for scraper in &scrapers {
@@ -283,10 +278,7 @@ async fn update_active_validators(beacon: &BeaconNode, walker: &Mutex<ValidatorS
         .active_validators()
         .await
         .context("failed to get active validators")?;
-    walker
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .update(validators)
+    walker.lock().update(validators)
 }
 
 #[cfg(test)]

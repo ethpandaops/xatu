@@ -4,10 +4,16 @@ use std::{
         Arc, LazyLock, Mutex,
         atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
 use anyhow::{Result, bail};
 use async_trait::async_trait;
+use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
+use tonic_health::pb::{
+    HealthCheckRequest, health_check_response::ServingStatus, health_client::HealthClient,
+};
 use xatu_common::{
     output::{self, Event, Sink},
     processor::ShippingMethod,
@@ -159,4 +165,64 @@ async fn concurrent_copies_of_a_block_are_stored_once_through_redis() {
 
     assert_eq!(ingested, 1);
     assert_eq!(sink_state("concurrent-copies").received.load(Ordering::SeqCst), 1);
+}
+
+fn free_port() -> std::io::Result<u16> {
+    Ok(std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port())
+}
+
+struct Server {
+    shutdown: CancellationToken,
+    task: tokio::task::JoinHandle<Result<()>>,
+    grpc: u16,
+}
+
+async fn server(sink: &str) -> Result<Server> {
+    register_test_sink();
+    let grpc = free_port()?;
+    let config = serde_yaml::from_str(&format!(
+        "addr: 127.0.0.1:{grpc}\nntpServer: 127.0.0.1:1\nservices:\n  eventIngester:\n    outputs:\n      - name: {sink}\n        type: test\n"
+    ))?;
+    let shutdown = CancellationToken::new();
+    let (ready_tx, ready) = oneshot::channel();
+    let task = tokio::spawn(xatu_server::service("test", config, shutdown.clone(), ready_tx)?);
+    ready.await?;
+    Ok(Server { shutdown, task, grpc })
+}
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_ends_health_watch_streams() {
+    let server = server("health-watch").await.unwrap();
+    let channel = tonic::transport::Channel::from_shared(format!("http://127.0.0.1:{}", server.grpc))
+        .unwrap()
+        .connect()
+        .await
+        .unwrap();
+    let mut client = HealthClient::new(channel);
+    let mut watch = client
+        .watch(HealthCheckRequest::default())
+        .await
+        .unwrap()
+        .into_inner();
+    let first = watch.message().await.unwrap().unwrap().status;
+
+    server.shutdown.cancel();
+    let after = tokio::time::timeout(Duration::from_secs(60), async {
+        let mut after = Vec::new();
+        while let Some(update) = watch.message().await? {
+            after.push(update.status);
+        }
+        Ok::<_, tonic::Status>(after)
+    })
+    .await
+    .expect("the Watch stream did not end")
+    .unwrap();
+
+    assert_eq!(first, ServingStatus::Serving as i32);
+    assert_eq!(after, [ServingStatus::NotServing as i32]);
+    tokio::time::timeout(Duration::from_secs(60), server.task)
+        .await
+        .expect("the server did not stop")
+        .unwrap()
+        .unwrap();
 }

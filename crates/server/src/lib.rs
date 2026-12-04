@@ -385,12 +385,11 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         "Stopping server"
     );
     tokio::time::sleep(Duration::from_secs(cfg.pre_stop_sleep_seconds)).await;
-    health.set("", ServingStatus::NotServing);
+    health.shutdown();
     let _ = stop_tx.send(true);
     grpc_task.await?;
     if let Some(p) = &ingester {
         tracing::info!("server/module" = "event-ingester", "Stopping module");
-        health.set("event-ingester", ServingStatus::NotServing);
         p.stop()
             .await
             .map_err(|e| anyhow!("rpc error: code = Internal desc = {e}"))?;
@@ -398,7 +397,6 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     if let Some(c) = &coordinator {
         c.stop().await;
         tracing::info!("server/module" = "coordinator", "Module stopped");
-        health.set("coordinator", ServingStatus::NotServing);
     }
     if let Some(t) = http_task {
         tracing::info!("server/module" = "http-ingester", "Stopping HTTP ingester");

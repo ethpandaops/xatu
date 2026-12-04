@@ -3,7 +3,8 @@ use std::sync::Arc;
 use tonic::Request;
 use xatu_proto::xatu::{
     BackfillingCheckpointMarker, CannonLocation, CannonLocationEthV2BeaconBlock, CannonType,
-    GetCannonLocationRequest, UpsertCannonLocationRequest, cannon_location, coordinator_server::Coordinator,
+    GetCannonLocationRequest, ListStalledConsensusNodeRecordsRequest, UpsertCannonLocationRequest,
+    cannon_location, coordinator_server::Coordinator,
 };
 use xatu_server::{
     coordinator::{self, CoordinatorService},
@@ -13,6 +14,8 @@ use xatu_server::{
 struct Database {
     admin: tokio_postgres::Client,
     connection_string: String,
+    url: String,
+    schema: String,
 }
 
 impl Database {
@@ -37,8 +40,19 @@ impl Database {
         let sep = if url.contains('?') { '&' } else { '?' };
         Ok(Self {
             admin,
-            connection_string: format!("{url}{sep}options=-csearch_path%3D{schema}"),
+            connection_string: format!("{url}{sep}options=-csearch_path%3D{schema}%20-clock_timeout%3D10s"),
+            url,
+            schema,
         })
+    }
+
+    async fn connect(&self) -> anyhow::Result<tokio_postgres::Client> {
+        let (client, connection) = tokio_postgres::connect(&self.url, tokio_postgres::NoTls).await?;
+        tokio::spawn(connection);
+        client
+            .batch_execute(&format!("SET search_path TO {}", self.schema))
+            .await?;
+        Ok(client)
     }
 
     fn client(&self) -> anyhow::Result<Arc<persistence::Client>> {
@@ -98,4 +112,40 @@ async fn cannon_locations_round_trip_as_proto_json() {
         serde_json::json!({"backfillingCheckpointMarker": {"finalizedEpoch": "10", "backfillEpoch": "-1"}})
     );
     assert_eq!(got.into_inner().location, Some(location));
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn stalled_node_record_checkouts_skip_records_another_checkout_holds() {
+    let db = Database::new().await.unwrap();
+    db.admin
+        .batch_execute("INSERT INTO node_record (enr, id, eth2) VALUES ('a', 'v4', '\\x01'), ('b', 'v4', '\\x01'), ('c', 'v4', '\\x01')")
+        .await
+        .unwrap();
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), db.client().unwrap(), None).unwrap();
+    let checkout = async || {
+        let mut records = service
+            .list_stalled_consensus_node_records(Request::new(ListStalledConsensusNodeRecordsRequest {
+                page_size: 10,
+            }))
+            .await
+            .unwrap()
+            .into_inner()
+            .node_records;
+        records.sort();
+        records
+    };
+
+    let mut holder = db.connect().await.unwrap();
+    let held = holder.transaction().await.unwrap();
+    held.execute("SELECT enr FROM node_record WHERE enr = 'a' FOR UPDATE", &[])
+        .await
+        .unwrap();
+    let while_held = checkout().await;
+    held.commit().await.unwrap();
+    let after = checkout().await;
+
+    assert_eq!(while_held, ["b", "c"]);
+    assert_eq!(after, ["a"]);
 }

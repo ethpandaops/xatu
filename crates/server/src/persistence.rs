@@ -273,21 +273,14 @@ impl Client {
             "eth2 IS NULL"
         };
         let sql = format!(
-            "SELECT enr FROM node_record WHERE {eth2} AND consecutive_dial_attempts < 1000 \
+            "WITH stalled AS (SELECT enr FROM node_record WHERE {eth2} AND consecutive_dial_attempts < 1000 \
              AND (last_dial_time < now() - interval '1 minute' OR last_dial_time IS NULL) \
              AND (last_connect_time < now() - interval '1 day' OR last_connect_time IS NULL) \
-             ORDER BY last_dial_time DESC LIMIT $1"
+             ORDER BY last_dial_time DESC LIMIT $1 FOR UPDATE SKIP LOCKED) \
+             UPDATE node_record SET consecutive_dial_attempts = consecutive_dial_attempts + 1, last_dial_time = now() \
+             FROM stalled WHERE node_record.enr = stalled.enr RETURNING node_record.enr"
         );
-        let enrs = self.query_strings(&sql, &[Box::new(limit)]).await?;
-        if enrs.is_empty() {
-            return Ok(enrs);
-        }
-        self.exec(
-            "UPDATE node_record SET consecutive_dial_attempts = consecutive_dial_attempts + 1, last_dial_time = now() WHERE enr = ANY($1)",
-            &[Box::new(enrs.clone())],
-        )
-        .await?;
-        Ok(enrs)
+        self.query_strings(&sql, &[Box::new(limit)]).await
     }
 
     pub async fn insert_node_record_execution(&self, s: &ExecutionStatus) -> Result<()> {

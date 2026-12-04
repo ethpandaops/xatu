@@ -17,6 +17,8 @@ use xatu_proto::xatu::{CreateEventsRequest, CreateEventsResponse, event_ingester
 
 use crate::ingest::{AuthError, Origin, Pipeline};
 
+const MODULE: &str = "event-ingester";
+
 struct Metrics {
     started: CounterVec,
     handled: CounterVec,
@@ -322,13 +324,13 @@ impl EventIngester for EventIngesterService {
                 })?;
             let events = request.into_inner().events;
             tracing::debug!(
-                "server/module" = "event-ingester",
+                "server/module" = MODULE,
                 events = events.len(),
                 "Received batch of events"
             );
             let count = self
                 .pipeline
-                .process_and_send(events, identity.as_ref(), &origin)
+                .process_and_send(MODULE, events, identity.as_ref(), &origin)
                 .await
                 .map_err(|e| Status::internal(e.to_string()))?;
             Ok(Response::new(CreateEventsResponse {

@@ -24,7 +24,7 @@ use xatu_proto::{
 
 use crate::{
     auth::{Authorization, AuthorizationConfig, Group, User},
-    events,
+    events::{self, Verdict},
     geoip::{self, Precision, Provider},
     store::Cache,
 };
@@ -94,6 +94,32 @@ pub struct Identity {
     pub group: Arc<Group>,
 }
 
+/// Block cache keys a request claimed and has not stored yet.
+struct Claims {
+    cache: Arc<Cache>,
+    keys: Vec<String>,
+}
+
+async fn release(cache: &Cache, keys: Vec<String>) {
+    for key in keys {
+        if let Err(e) = cache.delete(&key).await {
+            tracing::error!(error = %e, key, "failed to release block claim");
+        }
+    }
+}
+
+impl Drop for Claims {
+    fn drop(&mut self) {
+        if self.keys.is_empty() {
+            return;
+        }
+        let (cache, keys) = (self.cache.clone(), std::mem::take(&mut self.keys));
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move { release(&cache, keys).await });
+        }
+    }
+}
+
 /// The authorization, decoration and sink fan-out shared by the gRPC and HTTP ingesters.
 pub struct Pipeline {
     module: &'static str,
@@ -121,7 +147,7 @@ impl std::fmt::Display for AuthError {
 }
 
 impl Pipeline {
-    /// `module` is the `server/module` log field of the transport that owns the pipeline.
+    /// `module` is the `server/module` log field of the pipeline's sinks.
     pub fn new(
         module: &'static str,
         config: &Config,
@@ -192,7 +218,7 @@ impl Pipeline {
         Ok(Some(Identity { user, group }))
     }
 
-    fn client_ip(&self, origin: &Origin, group: Option<&Group>) -> (String, Option<Geo>) {
+    fn client_ip(&self, module: &str, origin: &Origin, group: Option<&Group>) -> (String, Option<Geo>) {
         let mut ip = origin.real_ip.clone().unwrap_or_default();
         if let Some(f) = &origin.forwarded_for {
             ip.clone_from(f);
@@ -219,7 +245,7 @@ impl Pipeline {
                 (ip, Some(geo))
             }
             Err(e) => {
-                tracing::warn!("server/module" = self.module, ip = %ip, error = %e, "failed to lookup geoip data");
+                tracing::warn!("server/module" = module, ip = %ip, error = %e, "failed to lookup geoip data");
                 (ip, None)
             }
         }
@@ -227,9 +253,11 @@ impl Pipeline {
 
     async fn decorate(
         &self,
+        module: &str,
         events: Vec<DecoratedEvent>,
         identity: Option<&Identity>,
         origin: &Origin,
+        claims: &mut Claims,
     ) -> Result<Vec<DecoratedEvent>> {
         let group = identity.map(|i| &*i.group);
         let user = identity.map(|i| &*i.user);
@@ -257,7 +285,7 @@ impl Pipeline {
             SystemTime::now() - Duration::from_nanos(drift.unsigned_abs())
         };
         let received = Timestamp::from(now);
-        let (ip, geo) = self.client_ip(origin, group);
+        let (ip, geo) = self.client_ip(module, origin, group);
 
         let mut out = Vec::with_capacity(events.len());
         let mut per_event: Vec<(std::borrow::Cow<'static, str>, u64)> = Vec::new();
@@ -270,12 +298,16 @@ impl Pipeline {
                 ev.meta = Some(Meta::default());
             }
             if let Err(e) = events::validate(&name, &ev) {
-                tracing::warn!("server/module" = self.module, event = %name, error = %e, "failed to validate event");
+                tracing::warn!("server/module" = module, event = %name, error = %e, "failed to validate event");
                 return Err(anyhow!("{e}"));
             }
-            if events::filter(&ev, &self.cache).await {
-                tracing::debug!("server/module" = self.module, event = %name, "event filtered");
-                continue;
+            match events::filter(&ev, &self.cache).await {
+                Verdict::Drop => {
+                    tracing::debug!("server/module" = module, event = %name, "event filtered");
+                    continue;
+                }
+                Verdict::KeepClaimed(key) => claims.keys.push(key),
+                Verdict::Keep => {}
             }
             match per_event.iter_mut().find(|(n, _)| *n == name) {
                 Some((_, c)) => *c += 1,
@@ -336,14 +368,37 @@ impl Pipeline {
     }
 
     /// Filters, decorates and ships events to every sink; returns how many were accepted.
+    /// When they are not all shipped, the blocks among them are not remembered as seen.
+    /// `module` is the `server/module` log field of the transport that received them.
     pub async fn process_and_send(
         &self,
+        module: &str,
         events: Vec<DecoratedEvent>,
         identity: Option<&Identity>,
         origin: &Origin,
     ) -> Result<u64> {
+        let mut claims = Claims {
+            cache: self.cache.clone(),
+            keys: Vec::new(),
+        };
+        let res = self.send(module, events, identity, origin, &mut claims).await;
+        let keys = std::mem::take(&mut claims.keys);
+        if res.is_err() {
+            release(&self.cache, keys).await;
+        }
+        res
+    }
+
+    async fn send(
+        &self,
+        module: &str,
+        events: Vec<DecoratedEvent>,
+        identity: Option<&Identity>,
+        origin: &Origin,
+        claims: &mut Claims,
+    ) -> Result<u64> {
         let decorated = self
-            .decorate(events, identity, origin)
+            .decorate(module, events, identity, origin, claims)
             .await
             .map_err(|e| anyhow!("failed to process events: {e}"))?;
         let count = decorated.len() as u64;

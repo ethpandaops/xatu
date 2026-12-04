@@ -68,7 +68,6 @@ async fn idle_for(activity: &Activity, limit: Duration) {
     }
 }
 
-// `MaxConnectionAge` gets a random jitter of +/-10%, so connections opened together do not close together.
 fn with_jitter(age: Duration) -> Duration {
     let r = age.as_nanos() / 10;
     if r == 0 {

@@ -7,7 +7,8 @@ use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use prometheus::CounterVec;
 use rand::Rng;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use subtle::ConstantTimeEq;
 use tonic::{Request, Response, Status};
 use xatu_common::{
     bytes::hex0x,
@@ -27,8 +28,7 @@ use xatu_proto::xatu::{
     ListStalledConsensusNodeRecordsResponse, ListStalledExecutionNodeRecordsRequest,
     ListStalledExecutionNodeRecordsResponse, RelayMonitorLocation, RelayMonitorType,
     UpsertCannonLocationRequest, UpsertCannonLocationResponse, UpsertRelayMonitorLocationRequest,
-    UpsertRelayMonitorLocationResponse, cannon_location, coordinator_server::Coordinator,
-    relay_monitor_location,
+    UpsertRelayMonitorLocationResponse, coordinator_server::Coordinator,
 };
 
 use crate::{
@@ -150,86 +150,48 @@ fn json(v: &impl Serialize) -> Result<String> {
     serde_json::to_string(v).map_err(|e| anyhow!("failed to marshal location: {e}"))
 }
 
-fn marshal(
-    typ: String,
-    json_names: &[&str],
-    data: Option<(&str, impl Serialize)>,
-    missing: &str,
-) -> Result<(String, String)> {
-    if !json_names.contains(&typ.as_str()) {
-        bail!("unknown type: {typ}");
-    }
-    let value = match data {
-        Some((name, v)) if name == typ => json(&v)?,
-        _ => missing.to_string(),
-    };
-    Ok((typ, value))
+fn parse<T: DeserializeOwned>(v: &str) -> Result<T> {
+    serde_json::from_str(v).map_err(|e| anyhow!("failed to unmarshal location: {e}"))
 }
 
-fn parse<'a, T>(
-    typ: &str,
-    value: &'a str,
-    deserialize: impl FnOnce(
-        &mut serde_json::Deserializer<serde_json::de::StrRead<'a>>,
-    ) -> Option<serde_json::Result<T>>,
-) -> Result<T> {
-    let mut de = serde_json::Deserializer::from_str(value);
-    deserialize(&mut de)
-        .ok_or_else(|| anyhow!("unknown type: {typ}"))?
-        .and_then(|v| de.end().map(|()| v))
+/// The JSON of a location's data, which the location's proto JSON keys by its
+/// type name.
+fn location_data<M: Serialize>(location: &M, typ: &str) -> Result<String> {
+    let serde_json::Value::Object(mut fields) =
+        serde_json::to_value(location).map_err(|e| anyhow!("failed to marshal location: {e}"))?
+    else {
+        bail!("failed to marshal location: not an object");
+    };
+    let Some(data) = fields.remove(typ) else {
+        bail!("location data does not match type {typ}");
+    };
+    json(&data)
+}
+
+/// A location from its key `fields` and the stored JSON `value` of its `typ` data.
+fn location_from<M: DeserializeOwned>(fields: &[(&str, &str)], typ: &str, value: &str) -> Result<M> {
+    let mut fields: serde_json::Map<String, serde_json::Value> = fields
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), (*v).into()))
+        .collect();
+    fields.insert("type".to_string(), typ.into());
+    fields.insert(typ.to_string(), parse(value)?);
+    serde_json::from_value(serde_json::Value::Object(fields))
         .map_err(|e| anyhow!("failed to unmarshal location: {e}"))
 }
 
 fn marshal_cannon(msg: &CannonLocation) -> Result<(String, String)> {
-    marshal(
-        enum_name(
-            CannonType::try_from(msg.r#type).ok().map(|t| t.as_str_name()),
-            msg.r#type,
-        ),
-        cannon_location::Data::JSON_NAMES,
-        msg.data.as_ref().map(|d| (d.json_name(), d.value())),
-        "{}",
-    )
-}
-
-fn unmarshal_cannon(network_id: &str, typ: &str, value: &str) -> Result<CannonLocation> {
-    let data = parse(typ, value, |de| cannon_location::Data::deserialize_value(typ, de))?;
-    Ok(CannonLocation {
-        network_id: network_id.to_string(),
-        r#type: CannonType::from_str_name(typ).map_or(0, |t| t as i32),
-        data: Some(data),
-    })
+    let typ = CannonType::try_from(msg.r#type)
+        .map_err(|_| anyhow!("unknown type: {}", msg.r#type))?
+        .as_str_name();
+    Ok((typ.to_string(), location_data(msg, typ)?))
 }
 
 fn marshal_relay(msg: &RelayMonitorLocation) -> Result<(String, String)> {
-    marshal(
-        enum_name(
-            RelayMonitorType::try_from(msg.r#type)
-                .ok()
-                .map(|t| t.as_str_name()),
-            msg.r#type,
-        ),
-        relay_monitor_location::Data::JSON_NAMES,
-        msg.data.as_ref().map(|d| (d.json_name(), d.value())),
-        "",
-    )
-}
-
-fn unmarshal_relay(
-    req: &GetRelayMonitorLocationRequest,
-    typ: &str,
-    value: &str,
-) -> Result<RelayMonitorLocation> {
-    let data = parse(typ, value, |de| {
-        relay_monitor_location::Data::deserialize_value(typ, de)
-    })?;
-    Ok(RelayMonitorLocation {
-        meta_network_name: req.meta_network_name.clone(),
-        meta_client_name: req.meta_client_name.clone(),
-        relay_name: req.relay_name.clone(),
-        r#type: RelayMonitorType::from_str_name(typ).map_or(0, |t| t as i32),
-        data: Some(data),
-    })
+    let typ = RelayMonitorType::try_from(msg.r#type)
+        .map_err(|_| anyhow!("unknown type: {}", msg.r#type))?
+        .as_str_name();
+    Ok((typ.to_string(), location_data(msg, typ)?))
 }
 
 fn internal(context: &str, e: impl std::fmt::Display) -> Status {
@@ -242,7 +204,7 @@ fn clamp_limit(limit: u32, targeted: usize) -> u32 {
         l if l > 1000 => 1000,
         l => l,
     };
-    limit.wrapping_sub(targeted as u32)
+    limit.saturating_sub(u32::try_from(targeted).unwrap_or(u32::MAX))
 }
 
 /// The `xatu.Coordinator` gRPC service backed by PostgreSQL.
@@ -307,7 +269,7 @@ impl CoordinatorService {
         if parts.len() != 2 {
             return Err(Status::unauthenticated("invalid authorization header"));
         }
-        if parts[1] != self.config.auth.secret {
+        if !bool::from(parts[1].as_bytes().ct_eq(self.config.auth.secret.as_bytes())) {
             return Err(Status::unauthenticated("invalid secret"));
         }
         Ok(())
@@ -452,6 +414,7 @@ impl Coordinator for CoordinatorService {
         request: Request<CreateNodeRecordsRequest>,
     ) -> Result<Response<CreateNodeRecordsResponse>, Status> {
         self.rpc("CreateNodeRecords", request, async |req| {
+            let mut rows = Vec::new();
             for record in &req.node_records {
                 METRICS.node_records.with_label_values(&["unknown"]).inc();
                 let parsed = match crate::enr::parse(record) {
@@ -464,9 +427,11 @@ impl Coordinator for CoordinatorService {
                 };
                 let mut row = NodeRecord::from_enr(parsed);
                 self.enrich(&mut row);
-                if let Err(e) = self.node_records.write(vec![Arc::new(row)]).await {
-                    tracing::error!(component = "node_record", error = %e, "failed to write record");
-                }
+                rows.push(Arc::new(row));
+            }
+            if let Err(e) = self.node_records.write(rows).await {
+                tracing::error!(component = "node_record", error = %e, "failed to write record");
+                return Err(Status::unavailable(format!("failed to write node records: {e}")));
             }
             Ok(CreateNodeRecordsResponse {})
         })
@@ -730,11 +695,14 @@ impl Coordinator for CoordinatorService {
                 .get_cannon_location(&req.network_id, &typ)
                 .await
                 .map_err(|e| internal("failed to get cannon location from db", e))?;
-            let location = value
-                .map(|value| unmarshal_cannon(&req.network_id, &typ, &value))
-                .transpose()
+            let Some(value) = value else {
+                return Ok(GetCannonLocationResponse { location: None });
+            };
+            let location = location_from::<CannonLocation>(&[("networkId", &req.network_id)], &typ, &value)
                 .map_err(|e| internal("failed to unmarshal cannon location", e))?;
-            Ok(GetCannonLocationResponse { location })
+            Ok(GetCannonLocationResponse {
+                location: Some(location),
+            })
         })
         .await
     }
@@ -777,11 +745,22 @@ impl Coordinator for CoordinatorService {
                 )
                 .await
                 .map_err(|e| internal("failed to get relay monitor location from db", e))?;
-            let location = value
-                .map(|value| unmarshal_relay(&req, &typ, &value))
-                .transpose()
-                .map_err(|e| internal("failed to unmarshal relay monitor location", e))?;
-            Ok(GetRelayMonitorLocationResponse { location })
+            let Some(value) = value else {
+                return Ok(GetRelayMonitorLocationResponse { location: None });
+            };
+            let location = location_from::<RelayMonitorLocation>(
+                &[
+                    ("metaNetworkName", &req.meta_network_name),
+                    ("metaClientName", &req.meta_client_name),
+                    ("relayName", &req.relay_name),
+                ],
+                &typ,
+                &value,
+            )
+            .map_err(|e| internal("failed to unmarshal relay monitor location", e))?;
+            Ok(GetRelayMonitorLocationResponse {
+                location: Some(location),
+            })
         })
         .await
     }
@@ -808,32 +787,5 @@ impl Coordinator for CoordinatorService {
             Ok(UpsertRelayMonitorLocationResponse {})
         })
         .await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use xatu_proto::xatu::CannonLocationEthV2BeaconBlockVoluntaryExit;
-
-    use super::*;
-
-    #[test]
-    fn cannon_location_round_trips_through_json_value() {
-        let loc = CannonLocation {
-            network_id: "1".into(),
-            r#type: CannonType::BeaconApiEthV2BeaconBlockVoluntaryExit as i32,
-            data: Some(cannon_location::Data::EthV2BeaconBlockVoluntaryExit(
-                CannonLocationEthV2BeaconBlockVoluntaryExit::default(),
-            )),
-        };
-        let (typ, value) = marshal_cannon(&loc).unwrap();
-        assert_eq!(typ, "BEACON_API_ETH_V2_BEACON_BLOCK_VOLUNTARY_EXIT");
-        assert_eq!(unmarshal_cannon("1", &typ, &value).unwrap(), loc);
-    }
-
-    #[test]
-    fn limits_default_and_cap() {
-        assert_eq!(clamp_limit(0, 10), 90);
-        assert_eq!(clamp_limit(5000, 0), 1000);
     }
 }

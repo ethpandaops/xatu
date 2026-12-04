@@ -2,12 +2,15 @@ use std::sync::Arc;
 
 use tonic::Request;
 use xatu_proto::xatu::{
-    CoordinateExecutionNodeRecordsRequest, CoordinatedNodeRecord, CreateNodeRecordsRequest,
-    coordinator_server::Coordinator,
+    CannonLocation, CannonLocationEthV2BeaconBlockVoluntaryExit, CannonType,
+    CoordinateConsensusNodeRecordsRequest, CoordinatedNodeRecord, CreateNodeRecordsRequest,
+    RelayMonitorLocation, RelayMonitorLocationBidTrace, RelayMonitorType, UpsertCannonLocationRequest,
+    UpsertRelayMonitorLocationRequest, cannon_location, coordinator_server::Coordinator,
+    relay_monitor_location,
 };
 use xatu_server::{
     coordinator::{self, CoordinatorService},
-    persistence::{self, ExecutionStatus, NodeRecord},
+    persistence,
 };
 
 const VALID_ENR: &str = "enr:-Iq4QCxbKw-XHdkvUcbd5-bJ8vEtyJr5jD3sg3XCwnkWXWwOEcuWWTrev8TnIcSsatTVd2LseQy1wH8u97vPGlxismiGAZerck1AgmlkgnY0gmlwhKdHDm2Jc2VjcDI1NmsxoQJJ3h8aUO3GJHv-bdvHtsQZ2OEisutelYfGjXO4lSg8BYN1ZHCCIzI";
@@ -21,16 +24,19 @@ fn metric(name: &str) -> f64 {
         .unwrap_or(0.0)
 }
 
-#[tokio::test]
-async fn create_node_records_skips_an_invalid_record_and_accepts_the_rest() {
-    let db = persistence::Client::new(&persistence::Config {
+fn unreachable_db() -> anyhow::Result<Arc<persistence::Client>> {
+    Ok(Arc::new(persistence::Client::new(&persistence::Config {
         enabled: true,
         connection_string: "postgres://user:password@127.0.0.1:1/xatu".into(),
         driver_name: "postgres".into(),
         ..persistence::Config::default()
-    })
-    .unwrap();
-    let service = CoordinatorService::new(coordinator::Config::default(), Arc::new(db), None).unwrap();
+    })?))
+}
+
+#[tokio::test]
+async fn create_node_records_skips_an_invalid_record_and_accepts_the_rest() {
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), unreachable_db().unwrap(), None).unwrap();
     let received = r#"xatu_server_coordinator_node_records_received_total{sentry_id="unknown"}"#;
     let invalid = r#"xatu_server_coordinator_node_records_invalid_total{sentry_id="unknown"}"#;
 
@@ -45,78 +51,93 @@ async fn create_node_records_skips_an_invalid_record_and_accepts_the_rest() {
 }
 
 #[tokio::test]
-#[ignore = "needs PostgreSQL with migrations/postgres applied at XATU_POSTGRES_TEST_DSN (default postgres://user:password@127.0.0.1:5432/xatu)"]
-async fn coordinate_execution_releases_failing_records_and_hands_out_the_freshest() {
-    let dsn = std::env::var("XATU_POSTGRES_TEST_DSN")
-        .unwrap_or_else(|_| "postgres://user:password@127.0.0.1:5432/xatu".into());
-    let (raw, conn) = tokio_postgres::connect(&dsn, tokio_postgres::NoTls)
-        .await
-        .unwrap();
-    tokio::spawn(conn);
-    let db = Arc::new(
-        persistence::Client::new(&persistence::Config {
-            enabled: true,
-            connection_string: dsn,
-            driver_name: "postgres".into(),
-            ..persistence::Config::default()
-        })
-        .unwrap(),
-    );
-    let [connected, failing, new, fresh, stale] =
-        ["connected", "failing", "new", "fresh", "stale"].map(|n| format!("enr:-coordinate-freshness-{n}"));
-    let all = [&connected, &failing, &new, &fresh, &stale];
-    for table in ["node_record_activity", "node_record_execution", "node_record"] {
-        for enr in all {
-            raw.execute(&format!("DELETE FROM {table} WHERE enr = $1"), &[enr])
-                .await
-                .unwrap();
-        }
-    }
-    let records: Vec<NodeRecord> = all
-        .iter()
-        .map(|enr| NodeRecord {
-            enr: (*enr).clone(),
-            id: Some("v4".into()),
-            ..NodeRecord::default()
+async fn coordinate_fetches_no_more_records_when_the_client_already_has_more_than_its_limit() {
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), unreachable_db().unwrap(), None).unwrap();
+    let node_records = (0..6)
+        .map(|i| CoordinatedNodeRecord {
+            node_record: format!("enr:{i}"),
+            connected: true,
+            connection_attempts: 0,
         })
         .collect();
-    db.insert_node_records(&records).await.unwrap();
-    for enr in [&fresh, &stale] {
-        db.insert_node_record_execution(&ExecutionStatus {
-            enr: enr.clone(),
-            network_id: "7703".into(),
-            ..ExecutionStatus::default()
-        })
-        .await
-        .unwrap();
-    }
-    raw.execute(
-        "UPDATE node_record_execution SET create_time = now() - interval '3 days' WHERE enr = $1",
-        &[&stale],
-    )
-    .await
-    .unwrap();
-    let service = CoordinatorService::new(coordinator::Config::default(), db, None).unwrap();
-    let reported = |enr: &String, connected: bool, connection_attempts: u32| CoordinatedNodeRecord {
-        node_record: enr.clone(),
-        connected,
-        connection_attempts,
-    };
 
     let res = service
-        .coordinate_execution_node_records(Request::new(CoordinateExecutionNodeRecordsRequest {
-            node_records: vec![
-                reported(&connected, true, 50),
-                reported(&failing, false, 3),
-                reported(&new, false, 1),
-            ],
-            limit: 3,
-            network_ids: vec![7703],
-            client_id: "coordinate-freshness".into(),
-            ..CoordinateExecutionNodeRecordsRequest::default()
+        .coordinate_consensus_node_records(Request::new(CoordinateConsensusNodeRecordsRequest {
+            client_id: "client".into(),
+            node_records,
+            limit: 5,
+            ..Default::default()
         }))
-        .await
-        .unwrap();
+        .await;
 
-    assert_eq!(res.into_inner().node_records, vec![connected, new, fresh]);
+    let Err(status) = res else {
+        unreachable!("the database is unreachable");
+    };
+    assert!(
+        status
+            .message()
+            .starts_with("failed to upsert node record activities to db"),
+        "{status:?}"
+    );
+}
+
+#[tokio::test]
+async fn upsert_cannon_location_rejects_data_that_does_not_match_its_type() {
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), unreachable_db().unwrap(), None).unwrap();
+    let mismatched = CannonLocation {
+        network_id: "1".into(),
+        r#type: CannonType::BeaconApiEthV1BeaconBlobSidecar as i32,
+        data: Some(cannon_location::Data::EthV2BeaconBlockVoluntaryExit(
+            CannonLocationEthV2BeaconBlockVoluntaryExit::default(),
+        )),
+    };
+    let missing = CannonLocation {
+        data: None,
+        ..mismatched.clone()
+    };
+
+    for location in [mismatched, missing] {
+        let res = service
+            .upsert_cannon_location(Request::new(UpsertCannonLocationRequest {
+                location: Some(location),
+            }))
+            .await;
+        let Err(status) = res else {
+            unreachable!("the location has no data for its type");
+        };
+        assert_eq!(status.code(), tonic::Code::InvalidArgument, "{status:?}");
+    }
+}
+
+#[tokio::test]
+async fn upsert_relay_monitor_location_rejects_data_that_does_not_match_its_type() {
+    let service =
+        CoordinatorService::new(coordinator::Config::default(), unreachable_db().unwrap(), None).unwrap();
+    let mismatched = RelayMonitorLocation {
+        meta_network_name: "mainnet".into(),
+        meta_client_name: "client".into(),
+        relay_name: "relay".into(),
+        r#type: RelayMonitorType::RelayMonitorPayloadDelivered as i32,
+        data: Some(relay_monitor_location::Data::BidTrace(
+            RelayMonitorLocationBidTrace::default(),
+        )),
+    };
+    let missing = RelayMonitorLocation {
+        data: None,
+        ..mismatched.clone()
+    };
+
+    for location in [mismatched, missing] {
+        let res = service
+            .upsert_relay_monitor_location(Request::new(UpsertRelayMonitorLocationRequest {
+                location: Some(location),
+            }))
+            .await;
+        let Err(status) = res else {
+            unreachable!("the location has no data for its type");
+        };
+        assert_eq!(status.code(), tonic::Code::InvalidArgument, "{status:?}");
+    }
 }

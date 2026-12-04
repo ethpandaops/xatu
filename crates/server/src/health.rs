@@ -1,6 +1,5 @@
 use std::{collections::HashMap, sync::Arc};
 
-use parking_lot::RwLock;
 use tokio::sync::watch;
 use tonic::{Request, Response, Status, codec::CompressionEncoding};
 
@@ -26,20 +25,24 @@ pub use pb::{health_check_response::ServingStatus, health_server::HealthServer};
 
 const SERVICE: &str = "grpc.health.v1.Health";
 
-type Statuses = Arc<RwLock<HashMap<String, watch::Sender<Option<ServingStatus>>>>>;
+#[derive(Default)]
+struct State {
+    statuses: HashMap<String, ServingStatus>,
+    shut_down: bool,
+}
 
 /// The gRPC health service: `Check`, `Watch` (unknown
 /// services stream `SERVICE_UNKNOWN`) and `List`, each instrumented with the
 /// `grpc_server_*` metrics.
 #[derive(Clone)]
 pub struct Health {
-    statuses: Statuses,
+    state: Arc<watch::Sender<State>>,
 }
 
 impl Default for Health {
     fn default() -> Self {
         let health = Self {
-            statuses: Arc::default(),
+            state: Arc::new(watch::Sender::new(State::default())),
         };
         health.set("", ServingStatus::Serving);
         health
@@ -55,32 +58,27 @@ impl Health {
         ]
     }
 
+    /// Sets the status of `service` (`""` is the whole server), unless the
+    /// health service has shut down.
     pub fn set(&self, service: &str, status: ServingStatus) {
-        let mut statuses = self.statuses.write();
-        match statuses.get(service) {
-            Some(tx) => {
-                tx.send_if_modified(|v| {
-                    let changed = *v != Some(status);
-                    *v = Some(status);
-                    changed
-                });
-            }
-            None => {
-                statuses.insert(service.to_string(), watch::channel(Some(status)).0);
-            }
-        }
+        self.state.send_if_modified(|s| {
+            !s.shut_down && s.statuses.insert(service.to_string(), status) != Some(status)
+        });
+    }
+
+    /// Marks every service `NOT_SERVING`, ends every `Watch` stream once it has
+    /// sent that, and ignores later updates.
+    pub fn shutdown(&self) {
+        self.state.send_modify(|s| {
+            s.shut_down = true;
+            s.statuses
+                .values_mut()
+                .for_each(|status| *status = ServingStatus::NotServing);
+        });
     }
 
     fn get(&self, service: &str) -> Option<ServingStatus> {
-        self.statuses.read().get(service).and_then(|tx| *tx.borrow())
-    }
-
-    fn subscribe(&self, service: &str) -> watch::Receiver<Option<ServingStatus>> {
-        self.statuses
-            .write()
-            .entry(service.to_string())
-            .or_insert_with(|| watch::channel(None).0)
-            .subscribe()
+        self.state.borrow().statuses.get(service).copied()
     }
 
     pub fn service(&self) -> HealthServer<Self> {
@@ -116,10 +114,11 @@ impl HealthApi for Health {
     ) -> Result<Response<HealthListResponse>, Status> {
         observe(SERVICE, "List", async {
             let statuses = self
+                .state
+                .borrow()
                 .statuses
-                .read()
                 .iter()
-                .filter_map(|(name, tx)| tx.borrow().map(|s| (name.clone(), response(s))))
+                .map(|(name, status)| (name.clone(), response(*status)))
                 .collect();
             Ok(Response::new(HealthListResponse { statuses }))
         })
@@ -132,18 +131,44 @@ impl HealthApi for Health {
         &self,
         request: Request<HealthCheckRequest>,
     ) -> Result<Response<Self::WatchStream>, Status> {
-        let rx = self.subscribe(&request.get_ref().service);
-        let stream = futures::stream::unfold((rx, true), |(mut rx, first)| async move {
-            if !first && rx.changed().await.is_err() {
-                return None;
-            }
-            let status = rx.borrow_and_update().unwrap_or(ServingStatus::ServiceUnknown);
-            Some((Ok(response(status)), (rx, false)))
+        let watcher = Watcher {
+            rx: self.state.subscribe(),
+            service: request.into_inner().service,
+            sent: None,
+        };
+        let stream = futures::stream::unfold(watcher, |mut w| async move {
+            let status = w.next().await?;
+            Some((Ok(response(status)), w))
         });
         Ok(Response::new(ObservedStream::new(
             SERVICE,
             "Watch",
             Box::pin(stream),
         )))
+    }
+}
+
+struct Watcher {
+    rx: watch::Receiver<State>,
+    service: String,
+    sent: Option<ServingStatus>,
+}
+
+impl Watcher {
+    async fn next(&mut self) -> Option<ServingStatus> {
+        loop {
+            let (status, shut_down) = {
+                let state = self.rx.borrow_and_update();
+                let status = state.statuses.get(&self.service).copied();
+                (status.unwrap_or(ServingStatus::ServiceUnknown), state.shut_down)
+            };
+            if self.sent != Some(status) {
+                self.sent = Some(status);
+                return Some(status);
+            }
+            if shut_down || self.rx.changed().await.is_err() {
+                return None;
+            }
+        }
     }
 }

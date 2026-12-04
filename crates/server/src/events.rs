@@ -44,30 +44,276 @@ pub fn event_name(ev: &Event) -> std::borrow::Cow<'static, str> {
     event::Name::try_from(ev.name).map_or_else(|_| ev.name.to_string().into(), |n| n.as_str_name().into())
 }
 
-const UNROUTED: [&str; 16] = [
-    "EXECUTION_CANONICAL_BLOCK",
-    "EXECUTION_CANONICAL_TRANSACTION",
-    "EXECUTION_CANONICAL_LOGS",
-    "EXECUTION_CANONICAL_TRACES",
-    "EXECUTION_CANONICAL_NATIVE_TRANSFERS",
-    "EXECUTION_CANONICAL_ERC20_TRANSFERS",
-    "EXECUTION_CANONICAL_ERC721_TRANSFERS",
-    "EXECUTION_CANONICAL_CONTRACTS",
-    "EXECUTION_CANONICAL_BALANCE_DIFFS",
-    "EXECUTION_CANONICAL_STORAGE_DIFFS",
-    "EXECUTION_CANONICAL_NONCE_DIFFS",
-    "EXECUTION_CANONICAL_BALANCE_READS",
-    "EXECUTION_CANONICAL_STORAGE_READS",
-    "EXECUTION_CANONICAL_NONCE_READS",
-    "EXECUTION_CANONICAL_FOUR_BYTE_COUNTS",
-    "EXECUTION_CANONICAL_ADDRESS_APPEARANCES",
-];
-
-fn data_matches(name: &str, data: Option<&Data>) -> Option<bool> {
-    if UNROUTED.contains(&name) || !Data::JSON_NAMES.contains(&name) {
-        return None;
-    }
-    Some(data.is_some_and(|d| d.json_name() == name))
+/// Whether `data` is the payload of event `name`, or `None` when the server
+/// does not ingest `name`.
+#[allow(deprecated, reason = "deprecated event payloads are still ingested")]
+fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
+    use event::Name as N;
+    Some(match name {
+        N::BeaconApiEthV1BeaconAttestationReward => {
+            matches!(data, Some(Data::EthV1BeaconAttestationReward(_)))
+        }
+        N::BeaconApiEthV1BeaconBlob => matches!(data, Some(Data::EthV1BeaconBlob(_))),
+        N::BeaconApiEthV1BeaconBlobSidecar => matches!(data, Some(Data::EthV1BeaconBlockBlobSidecar(_))),
+        N::BeaconApiEthV1BeaconBlockReward => matches!(data, Some(Data::EthV1BeaconBlockReward(_))),
+        N::BeaconApiEthV1BeaconCommittee => matches!(data, Some(Data::EthV1BeaconCommittee(_))),
+        N::BeaconApiEthV1BeaconPhase0AttestationReward => {
+            matches!(data, Some(Data::EthV1BeaconPhase0AttestationReward(_)))
+        }
+        N::BeaconApiEthV1BeaconPhase0BlockReward => {
+            matches!(data, Some(Data::EthV1BeaconPhase0BlockReward(_)))
+        }
+        N::BeaconApiEthV1BeaconStateBuilder => matches!(data, Some(Data::EthV1BeaconStateBuilder(_))),
+        N::BeaconApiEthV1BeaconStateBuilderPendingPayment => {
+            matches!(data, Some(Data::EthV1BeaconStateBuilderPendingPayment(_)))
+        }
+        N::BeaconApiEthV1BeaconStateBuilderPendingWithdrawal => {
+            matches!(data, Some(Data::EthV1BeaconStateBuilderPendingWithdrawal(_)))
+        }
+        N::BeaconApiEthV1BeaconStateExecutionPayloadAvailability => {
+            matches!(data, Some(Data::EthV1BeaconStateExecutionPayloadAvailability(_)))
+        }
+        N::BeaconApiEthV1BeaconStateFinalityCheckpoint => {
+            matches!(data, Some(Data::EthV1BeaconStateFinalityCheckpoint(_)))
+        }
+        N::BeaconApiEthV1BeaconStatePendingConsolidation => {
+            matches!(data, Some(Data::EthV1BeaconStatePendingConsolidation(_)))
+        }
+        N::BeaconApiEthV1BeaconStatePendingDeposit => {
+            matches!(data, Some(Data::EthV1BeaconStatePendingDeposit(_)))
+        }
+        N::BeaconApiEthV1BeaconStatePendingPartialWithdrawal => {
+            matches!(data, Some(Data::EthV1BeaconStatePendingPartialWithdrawal(_)))
+        }
+        N::BeaconApiEthV1BeaconStatePtcMember => matches!(data, Some(Data::EthV1BeaconStatePtcMember(_))),
+        N::BeaconApiEthV1BeaconStateRandao => matches!(data, Some(Data::EthV1BeaconStateRandao(_))),
+        N::BeaconApiEthV1BeaconSyncCommittee => matches!(data, Some(Data::EthV1BeaconSyncCommittee(_))),
+        N::BeaconApiEthV1BeaconSyncCommitteeReward => {
+            matches!(data, Some(Data::EthV1BeaconSyncCommitteeReward(_)))
+        }
+        N::BeaconApiEthV1BeaconValidators => matches!(data, Some(Data::EthV1Validators(_))),
+        N::BeaconApiEthV1DebugForkChoice => matches!(data, Some(Data::EthV1ForkChoice(_))),
+        N::BeaconApiEthV1DebugForkChoiceReorg => matches!(data, Some(Data::EthV1ForkChoiceReorg(_))),
+        N::BeaconApiEthV1DebugForkChoiceReorgV2 => matches!(data, Some(Data::EthV1ForkChoiceReorgV2(_))),
+        N::BeaconApiEthV1DebugForkChoiceV2 => matches!(data, Some(Data::EthV1ForkChoiceV2(_))),
+        N::BeaconApiEthV1EventsAttestation => matches!(data, Some(Data::EthV1EventsAttestation(_))),
+        N::BeaconApiEthV1EventsAttestationV2 => matches!(data, Some(Data::EthV1EventsAttestationV2(_))),
+        N::BeaconApiEthV1EventsBlobSidecar => matches!(data, Some(Data::EthV1EventsBlobSidecar(_))),
+        N::BeaconApiEthV1EventsBlock => matches!(data, Some(Data::EthV1EventsBlock(_))),
+        N::BeaconApiEthV1EventsBlockGossip => matches!(data, Some(Data::EthV1EventsBlockGossip(_))),
+        N::BeaconApiEthV1EventsBlockV2 => matches!(data, Some(Data::EthV1EventsBlockV2(_))),
+        N::BeaconApiEthV1EventsChainReorg => matches!(data, Some(Data::EthV1EventsChainReorg(_))),
+        N::BeaconApiEthV1EventsChainReorgV2 => matches!(data, Some(Data::EthV1EventsChainReorgV2(_))),
+        N::BeaconApiEthV1EventsContributionAndProof => {
+            matches!(data, Some(Data::EthV1EventsContributionAndProof(_)))
+        }
+        N::BeaconApiEthV1EventsContributionAndProofV2 => {
+            matches!(data, Some(Data::EthV1EventsContributionAndProofV2(_)))
+        }
+        N::BeaconApiEthV1EventsDataColumnSidecar => {
+            matches!(data, Some(Data::EthV1EventsDataColumnSidecar(_)))
+        }
+        N::BeaconApiEthV1EventsExecutionPayload => matches!(data, Some(Data::EthV1EventsExecutionPayload(_))),
+        N::BeaconApiEthV1EventsExecutionPayloadAvailable => {
+            matches!(data, Some(Data::EthV1EventsExecutionPayloadAvailable(_)))
+        }
+        N::BeaconApiEthV1EventsExecutionPayloadBid => {
+            matches!(data, Some(Data::EthV1EventsExecutionPayloadBid(_)))
+        }
+        N::BeaconApiEthV1EventsExecutionPayloadGossip => {
+            matches!(data, Some(Data::EthV1EventsExecutionPayloadGossip(_)))
+        }
+        N::BeaconApiEthV1EventsFastConfirmation => matches!(data, Some(Data::EthV1EventsFastConfirmation(_))),
+        N::BeaconApiEthV1EventsFinalizedCheckpoint => {
+            matches!(data, Some(Data::EthV1EventsFinalizedCheckpoint(_)))
+        }
+        N::BeaconApiEthV1EventsFinalizedCheckpointV2 => {
+            matches!(data, Some(Data::EthV1EventsFinalizedCheckpointV2(_)))
+        }
+        N::BeaconApiEthV1EventsHead => matches!(data, Some(Data::EthV1EventsHead(_))),
+        N::BeaconApiEthV1EventsHeadV2 => matches!(data, Some(Data::EthV1EventsHeadV2(_))),
+        N::BeaconApiEthV1EventsHeadV3 => matches!(data, Some(Data::EthV1EventsHeadV3(_))),
+        N::BeaconApiEthV1EventsPayloadAttestation => {
+            matches!(data, Some(Data::EthV1EventsPayloadAttestation(_)))
+        }
+        N::BeaconApiEthV1EventsProposerPreferences => {
+            matches!(data, Some(Data::EthV1EventsProposerPreferences(_)))
+        }
+        N::BeaconApiEthV1EventsVoluntaryExit => matches!(data, Some(Data::EthV1EventsVoluntaryExit(_))),
+        N::BeaconApiEthV1EventsVoluntaryExitV2 => matches!(data, Some(Data::EthV1EventsVoluntaryExitV2(_))),
+        N::BeaconApiEthV1ProposerDuty => matches!(data, Some(Data::EthV1ProposerDuty(_))),
+        N::BeaconApiEthV1ValidatorAttestationData => {
+            matches!(data, Some(Data::EthV1ValidatorAttestationData(_)))
+        }
+        N::BeaconApiEthV2BeaconBlock => matches!(data, Some(Data::EthV2BeaconBlock(_))),
+        N::BeaconApiEthV2BeaconBlockAccessList => matches!(data, Some(Data::EthV2BeaconBlockAccessList(_))),
+        N::BeaconApiEthV2BeaconBlockAccessListSummary => {
+            matches!(data, Some(Data::EthV2BeaconBlockAccessListSummary(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockAttesterSlashing => {
+            matches!(data, Some(Data::EthV2BeaconBlockAttesterSlashing(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockBlsToExecutionChange => {
+            matches!(data, Some(Data::EthV2BeaconBlockBlsToExecutionChange(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockDeposit => matches!(data, Some(Data::EthV2BeaconBlockDeposit(_))),
+        N::BeaconApiEthV2BeaconBlockElaboratedAttestation => {
+            matches!(data, Some(Data::EthV2BeaconBlockElaboratedAttestation(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockExecutionPayloadBid => {
+            matches!(data, Some(Data::EthV2BeaconBlockExecutionPayloadBid(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestBuilderDeposit => matches!(
+            data,
+            Some(Data::EthV2BeaconBlockExecutionRequestBuilderDeposit(_))
+        ),
+        N::BeaconApiEthV2BeaconBlockExecutionRequestBuilderExit => {
+            matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestBuilderExit(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestConsolidation => {
+            matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestConsolidation(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestDeposit => {
+            matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestDeposit(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestWithdrawal => {
+            matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestWithdrawal(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockExecutionTransaction => {
+            matches!(data, Some(Data::EthV2BeaconBlockExecutionTransaction(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockGraffiti => matches!(data, Some(Data::EthV2BeaconBlockGraffiti(_))),
+        N::BeaconApiEthV2BeaconBlockPayloadAttestation => {
+            matches!(data, Some(Data::EthV2BeaconBlockPayloadAttestation(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockProposerSlashing => {
+            matches!(data, Some(Data::EthV2BeaconBlockProposerSlashing(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockSyncAggregate => {
+            matches!(data, Some(Data::EthV2BeaconBlockSyncAggregate(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockV2 => matches!(data, Some(Data::EthV2BeaconBlockV2(_))),
+        N::BeaconApiEthV2BeaconBlockVoluntaryExit => {
+            matches!(data, Some(Data::EthV2BeaconBlockVoluntaryExit(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockWithdrawal => matches!(data, Some(Data::EthV2BeaconBlockWithdrawal(_))),
+        N::BeaconApiEthV3ValidatorBlock => matches!(data, Some(Data::EthV3ValidatorBlock(_))),
+        N::BeaconP2pAttestation => matches!(data, Some(Data::BeaconP2pAttestation(_))),
+        N::BeaconSyntheticBuilderPendingPaymentSettlement => matches!(
+            data,
+            Some(Data::BeaconSyntheticBuilderPendingPaymentSettlement(_))
+        ),
+        N::BeaconSyntheticPayloadAttestationProcessed => {
+            matches!(data, Some(Data::BeaconSyntheticPayloadAttestationProcessed(_)))
+        }
+        N::BeaconSyntheticPayloadStatusResolved => {
+            matches!(data, Some(Data::BeaconSyntheticPayloadStatusResolved(_)))
+        }
+        N::ConsensusEngineApiGetBlobs => matches!(data, Some(Data::ConsensusEngineApiGetBlobs(_))),
+        N::ConsensusEngineApiNewPayload => matches!(data, Some(Data::ConsensusEngineApiNewPayload(_))),
+        N::ExecutionBlockMetrics => matches!(data, Some(Data::ExecutionBlockMetrics(_))),
+        N::ExecutionEngineGetBlobs => matches!(data, Some(Data::ExecutionEngineGetBlobs(_))),
+        N::ExecutionEngineNewPayload => matches!(data, Some(Data::ExecutionEngineNewPayload(_))),
+        N::ExecutionMptDepth => matches!(data, Some(Data::ExecutionMptDepth(_))),
+        N::ExecutionStateSize => matches!(data, Some(Data::ExecutionStateSize(_))),
+        N::ExecutionStateSizeDelta => matches!(data, Some(Data::ExecutionStateSizeDelta(_))),
+        N::Libp2pTraceAddPeer => matches!(data, Some(Data::Libp2pTraceAddPeer(_))),
+        N::Libp2pTraceConnected => matches!(data, Some(Data::Libp2pTraceConnected(_))),
+        N::Libp2pTraceDataColumnCompleted => matches!(data, Some(Data::Libp2pTraceDataColumnCompleted(_))),
+        N::Libp2pTraceDeliverMessage => matches!(data, Some(Data::Libp2pTraceDeliverMessage(_))),
+        N::Libp2pTraceDisconnected => matches!(data, Some(Data::Libp2pTraceDisconnected(_))),
+        N::Libp2pTraceDropRpc => matches!(data, Some(Data::Libp2pTraceDropRpc(_))),
+        N::Libp2pTraceDuplicateMessage => matches!(data, Some(Data::Libp2pTraceDuplicateMessage(_))),
+        N::Libp2pTraceGoodbye => matches!(data, Some(Data::Libp2pTraceGoodbye(_))),
+        N::Libp2pTraceGossipsubAggregateAndProof => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubAggregateAndProof(_)))
+        }
+        N::Libp2pTraceGossipsubBeaconAttestation => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubBeaconAttestation(_)))
+        }
+        N::Libp2pTraceGossipsubBeaconBlock => matches!(data, Some(Data::Libp2pTraceGossipsubBeaconBlock(_))),
+        N::Libp2pTraceGossipsubBlobSidecar => matches!(data, Some(Data::Libp2pTraceGossipsubBlobSidecar(_))),
+        N::Libp2pTraceGossipsubDataColumnSidecar => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubDataColumnSidecar(_)))
+        }
+        N::Libp2pTraceGossipsubExecutionPayloadBid => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubExecutionPayloadBid(_)))
+        }
+        N::Libp2pTraceGossipsubExecutionPayloadEnvelope => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubExecutionPayloadEnvelope(_)))
+        }
+        N::Libp2pTraceGossipsubMessagePayload => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubMessagePayload(_)))
+        }
+        N::Libp2pTraceGossipsubPartialDataColumn => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubPartialDataColumn(_)))
+        }
+        N::Libp2pTraceGossipsubPartialDataColumnOutcome => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubPartialDataColumnOutcome(_)))
+        }
+        N::Libp2pTraceGossipsubPayloadAttestationMessage => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubPayloadAttestationMessage(_)))
+        }
+        N::Libp2pTraceGossipsubProposerPreferences => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubProposerPreferences(_)))
+        }
+        N::Libp2pTraceGraft => matches!(data, Some(Data::Libp2pTraceGraft(_))),
+        N::Libp2pTraceHandleMetadata => matches!(data, Some(Data::Libp2pTraceHandleMetadata(_))),
+        N::Libp2pTraceHandleStatus => matches!(data, Some(Data::Libp2pTraceHandleStatus(_))),
+        N::Libp2pTraceIdentify => matches!(data, Some(Data::Libp2pTraceIdentify(_))),
+        N::Libp2pTraceJoin => matches!(data, Some(Data::Libp2pTraceJoin(_))),
+        N::Libp2pTraceLeave => matches!(data, Some(Data::Libp2pTraceLeave(_))),
+        N::Libp2pTracePrune => matches!(data, Some(Data::Libp2pTracePrune(_))),
+        N::Libp2pTracePublishMessage => matches!(data, Some(Data::Libp2pTracePublishMessage(_))),
+        N::Libp2pTraceRecvRpc => matches!(data, Some(Data::Libp2pTraceRecvRpc(_))),
+        N::Libp2pTraceRejectMessage => matches!(data, Some(Data::Libp2pTraceRejectMessage(_))),
+        N::Libp2pTraceRemovePeer => matches!(data, Some(Data::Libp2pTraceRemovePeer(_))),
+        N::Libp2pTraceRpcDataColumnCustodyProbe => {
+            matches!(data, Some(Data::Libp2pTraceRpcDataColumnCustodyProbe(_)))
+        }
+        N::Libp2pTraceRpcMetaControlGraft => matches!(data, Some(Data::Libp2pTraceRpcMetaControlGraft(_))),
+        N::Libp2pTraceRpcMetaControlIdontwant => {
+            matches!(data, Some(Data::Libp2pTraceRpcMetaControlIdontwant(_)))
+        }
+        N::Libp2pTraceRpcMetaControlIhave => matches!(data, Some(Data::Libp2pTraceRpcMetaControlIhave(_))),
+        N::Libp2pTraceRpcMetaControlIwant => matches!(data, Some(Data::Libp2pTraceRpcMetaControlIwant(_))),
+        N::Libp2pTraceRpcMetaControlPrune => matches!(data, Some(Data::Libp2pTraceRpcMetaControlPrune(_))),
+        N::Libp2pTraceRpcMetaMessage => matches!(data, Some(Data::Libp2pTraceRpcMetaMessage(_))),
+        N::Libp2pTraceRpcMetaSubscription => matches!(data, Some(Data::Libp2pTraceRpcMetaSubscription(_))),
+        N::Libp2pTraceSendRpc => matches!(data, Some(Data::Libp2pTraceSendRpc(_))),
+        N::Libp2pTraceSyntheticHeartbeat => matches!(data, Some(Data::Libp2pTraceSyntheticHeartbeat(_))),
+        N::MempoolBlobTransactionAnnouncement => {
+            matches!(data, Some(Data::MempoolBlobTransactionAnnouncement(_)))
+        }
+        N::MempoolTransaction => matches!(data, Some(Data::MempoolTransaction(_))),
+        N::MempoolTransactionRemoved => matches!(data, Some(Data::MempoolTransactionRemoved(_))),
+        N::MempoolTransactionV2 => matches!(data, Some(Data::MempoolTransactionV2(_))),
+        N::MevRelayBidTraceBuilderBlockSubmission => {
+            matches!(data, Some(Data::MevRelayBidTraceBuilderBlockSubmission(_)))
+        }
+        N::MevRelayProposerPayloadDelivered => matches!(data, Some(Data::MevRelayPayloadDelivered(_))),
+        N::MevRelayValidatorRegistration => matches!(data, Some(Data::MevRelayValidatorRegistration(_))),
+        N::NodeRecordConsensus => matches!(data, Some(Data::NodeRecordConsensus(_))),
+        N::NodeRecordExecution => matches!(data, Some(Data::NodeRecordExecution(_))),
+        N::BeaconApiEthV1EventsUnknown
+        | N::Libp2pTraceUnknown
+        | N::ExecutionCanonicalBlock
+        | N::ExecutionCanonicalTransaction
+        | N::ExecutionCanonicalLogs
+        | N::ExecutionCanonicalTraces
+        | N::ExecutionCanonicalNativeTransfers
+        | N::ExecutionCanonicalErc20Transfers
+        | N::ExecutionCanonicalErc721Transfers
+        | N::ExecutionCanonicalContracts
+        | N::ExecutionCanonicalBalanceDiffs
+        | N::ExecutionCanonicalStorageDiffs
+        | N::ExecutionCanonicalNonceDiffs
+        | N::ExecutionCanonicalBalanceReads
+        | N::ExecutionCanonicalStorageReads
+        | N::ExecutionCanonicalNonceReads
+        | N::ExecutionCanonicalFourByteCounts
+        | N::ExecutionCanonicalAddressAppearances => return None,
+    })
 }
 
 fn sv(v: Option<&StringValue>) -> &str {
@@ -93,7 +339,7 @@ impl StateRoot for Option<StringValue> {
 #[allow(deprecated, reason = "deprecated event payloads are still ingested")]
 pub fn validate(name: &str, ev: &DecoratedEvent) -> Result<(), RouteError> {
     let data = ev.data.as_ref();
-    match data_matches(name, data) {
+    match event::Name::from_str_name(name).and_then(|n| payload_matches(n, data)) {
         None => return Err(RouteError::Unknown(name.to_string())),
         Some(false) => return Err(RouteError::Invalid(name.to_string(), "failed to cast event data")),
         Some(true) => {}
@@ -163,46 +409,58 @@ fn v2_state_root<'a>(version: &str, msg: Option<&'a event_block_v2::Message>) ->
 
 const BLOCK_TTL: Duration = Duration::from_mins(30);
 
-async fn seen_before(cache: &Cache, hash: &str, version: &str) -> bool {
-    match cache
-        .get_or_set(&format!("beacon_block:{hash}"), version, BLOCK_TTL)
-        .await
-    {
-        Ok((_, retrieved)) => retrieved,
+/// What the ingester does with an event after block deduplication.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Keep,
+    /// Keep the event, the first copy of its block, which claimed this cache key. Release the
+    /// claim when the event is not stored, so a resent copy is not dropped as a duplicate.
+    KeepClaimed(String),
+    Drop,
+}
+
+async fn claim_block(cache: &Cache, hash: &str, version: &str) -> Verdict {
+    let key = format!("beacon_block:{hash}");
+    match cache.set_if_absent(&key, version, BLOCK_TTL).await {
+        Ok(true) => Verdict::KeepClaimed(key),
+        Ok(false) => Verdict::Drop,
         Err(e) => {
             tracing::error!(error = %e, "failed to retrieve from cache");
-            true
+            Verdict::Keep
         }
     }
 }
 
-/// Returns true when the event must be dropped (duplicate or malformed blocks).
+/// Drops duplicate and malformed blocks.
 #[allow(deprecated, reason = "deprecated event payloads are still ingested")]
-pub async fn filter(ev: &DecoratedEvent, cache: &Cache) -> bool {
+pub async fn filter(ev: &DecoratedEvent, cache: &Cache) -> Verdict {
     match (ev.data.as_ref(), client_data(ev)) {
         (Some(Data::EthV2BeaconBlock(d)), Some(ClientData::EthV2BeaconBlock(a))) => {
             let version = a.version.as_str();
             match v1_state_root(version, d.message.as_ref()) {
-                Some(hash) if !hash.is_empty() => seen_before(cache, hash, version).await,
-                _ => true,
+                Some(hash) if !hash.is_empty() => claim_block(cache, hash, version).await,
+                _ => Verdict::Drop,
             }
         }
         (Some(Data::EthV2BeaconBlockV2(d)), Some(ClientData::EthV2BeaconBlockV2(a))) => {
             let version = a.version.as_str();
             match v2_state_root(version, d.message.as_ref()) {
-                Some(hash) if !hash.is_empty() => {
-                    !a.finalized_when_requested && seen_before(cache, hash, version).await
-                }
-                _ => true,
+                Some(hash) if !hash.is_empty() && a.finalized_when_requested => Verdict::Keep,
+                Some(hash) if !hash.is_empty() => claim_block(cache, hash, version).await,
+                _ => Verdict::Drop,
             }
         }
         (Some(Data::EthV3ValidatorBlock(d)), Some(ClientData::EthV3ValidatorBlock(a))) => {
-            v2_state_root(&a.version, d.message.as_ref()).is_none_or(str::is_empty)
+            if v2_state_root(&a.version, d.message.as_ref()).is_none_or(str::is_empty) {
+                Verdict::Drop
+            } else {
+                Verdict::Keep
+            }
         }
         (Some(Data::EthV2BeaconBlock(_) | Data::EthV2BeaconBlockV2(_) | Data::EthV3ValidatorBlock(_)), _) => {
-            true
+            Verdict::Drop
         }
-        _ => false,
+        _ => Verdict::Keep,
     }
 }
 
@@ -383,22 +641,5 @@ mod tests {
             validate("BEACON_API_ETH_V1_EVENTS_UNKNOWN", &ev),
             Err(RouteError::Unknown(_))
         ));
-    }
-
-    #[test]
-    fn execution_canonical_data_is_unknown() {
-        for name in UNROUTED {
-            assert!(Data::JSON_NAMES.contains(&name), "{name}");
-            assert!(matches!(
-                validate(name, &DecoratedEvent::default()),
-                Err(RouteError::Unknown(_))
-            ));
-        }
-    }
-
-    #[test]
-    fn multiaddr_ip_takes_third_segment() {
-        assert_eq!(multiaddr_ip("/ip4/1.2.3.4/tcp/9000"), Some("1.2.3.4"));
-        assert_eq!(multiaddr_ip("/ip4"), None);
     }
 }

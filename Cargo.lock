@@ -10617,6 +10617,7 @@ dependencies = [
  "futures",
  "hex",
  "memchr",
+ "moka",
  "parking_lot",
  "prometheus 0.14.0",
  "rand 0.9.5",

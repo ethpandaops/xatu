@@ -45,6 +45,7 @@ alloy-json-rpc.workspace = true
 tokio-util.workspace = true
 rand.workspace = true
 memchr.workspace = true
+moka = { workspace = true, features = ["sync"] }
 parking_lot.workspace = true
 
 [dev-dependencies]

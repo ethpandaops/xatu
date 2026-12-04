@@ -5,7 +5,7 @@ use std::{
         Arc, OnceLock,
         atomic::{AtomicBool, AtomicU32, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -136,25 +136,10 @@ pub(crate) enum DutyUpdate {
     Proposers(Arc<Vec<ProposerData>>),
 }
 
-struct TtlMap<V>(RwLock<HashMap<u64, (Instant, Arc<V>)>>);
+type Duties<V> = moka::sync::Cache<u64, Arc<V>>;
 
-impl<V> TtlMap<V> {
-    fn new() -> Self {
-        Self(RwLock::new(HashMap::new()))
-    }
-
-    fn get(&self, k: u64) -> Option<Arc<V>> {
-        let m = self.0.read();
-        m.get(&k)
-            .filter(|(at, _)| at.elapsed() < DUTIES_TTL)
-            .map(|(_, v)| v.clone())
-    }
-
-    fn set(&self, k: u64, v: Arc<V>) {
-        let mut m = self.0.write();
-        m.retain(|_, (at, _)| at.elapsed() < DUTIES_TTL);
-        m.insert(k, (Instant::now(), v));
-    }
+fn duties<V: Send + Sync + 'static>() -> Duties<V> {
+    moka::sync::Cache::builder().time_to_live(DUTIES_TTL).build()
 }
 
 pub(crate) struct BeaconNode {
@@ -171,8 +156,8 @@ pub(crate) struct BeaconNode {
     first_healthy: Notify,
     committees_enabled: bool,
     proposers_enabled: bool,
-    committees: TtlMap<EpochCommittees>,
-    proposers: TtlMap<Vec<ProposerData>>,
+    committees: Duties<EpochCommittees>,
+    proposers: Duties<Vec<ProposerData>>,
     committee_lock: Mutex<()>,
     proposer_lock: Mutex<()>,
     last_sync_state: AtomicBool,
@@ -229,8 +214,8 @@ impl BeaconNode {
                 first_healthy: Notify::new(),
                 committees_enabled,
                 proposers_enabled,
-                committees: TtlMap::new(),
-                proposers: TtlMap::new(),
+                committees: duties(),
+                proposers: duties(),
                 committee_lock: Mutex::new(()),
                 proposer_lock: Mutex::new(()),
                 last_sync_state: AtomicBool::new(false),
@@ -420,7 +405,7 @@ impl BeaconNode {
             return Ok(());
         }
         let epoch = self.wallclock().map_or(0, |w| w.current_epoch());
-        if self.committees.get(epoch).is_none() {
+        if self.committees.get(&epoch).is_none() {
             bail!("duties for epoch {epoch} are not ready");
         }
         Ok(())
@@ -755,7 +740,7 @@ impl BeaconNode {
             .wallclock()
             .ok_or_else(|| anyhow!("metadata service is not ready"))?;
         let epoch = w.current_epoch();
-        if self.committees.get(epoch).is_none() || override_cache {
+        if self.committees.get(&epoch).is_none() || override_cache {
             self.fetch_beacon_committee(epoch, false).await?;
         }
         Ok(())
@@ -769,7 +754,7 @@ impl BeaconNode {
             return;
         };
         let epoch = w.current_epoch().wrapping_sub(1);
-        if self.committees.get(epoch).is_none()
+        if self.committees.get(&epoch).is_none()
             && let Err(e) = self.fetch_beacon_committee(epoch, false).await
         {
             tracing::debug!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch beacon committee for epoch {epoch}");
@@ -784,7 +769,7 @@ impl BeaconNode {
         if !self.committees_enabled {
             bail!("beacon committees are not enabled");
         }
-        if check_cache && let Some(c) = self.committees.get(epoch) {
+        if check_cache && let Some(c) = self.committees.get(&epoch) {
             return Ok(c);
         }
         let committees = self.load_beacon_committee(epoch).await?;
@@ -811,7 +796,7 @@ impl BeaconNode {
             })?
             .ok_or_else(|| anyhow!("beacon committees not found"))?;
         let committees = Arc::new(EpochCommittees::new(rsp.data));
-        self.committees.set(epoch, committees.clone());
+        self.committees.insert(epoch, committees.clone());
         Ok(committees)
     }
 
@@ -828,7 +813,7 @@ impl BeaconNode {
     }
 
     async fn fetch_proposer_duties(&self, epoch: u64) -> Result<()> {
-        if self.proposers.get(epoch).is_some() {
+        if self.proposers.get(&epoch).is_some() {
             return Ok(());
         }
         let _guard = self.proposer_lock.lock().await;
@@ -846,25 +831,27 @@ impl BeaconNode {
                 anyhow!(e)
             })?;
         let duties = Arc::new(rsp.data);
-        self.proposers.set(epoch, duties.clone());
+        self.proposers.insert(epoch, duties.clone());
         let _ = self.duty_tx.send(DutyUpdate::Proposers(duties));
         Ok(())
     }
 
     pub(crate) fn attestation_duties(&self, epoch: u64) -> Result<Arc<EpochCommittees>> {
         self.committees
-            .get(epoch)
+            .get(&epoch)
             .ok_or_else(|| anyhow!("duties for epoch {epoch} are not known"))
     }
 
     pub(crate) fn proposer_duties(&self, epoch: u64) -> Result<Arc<Vec<ProposerData>>> {
         self.proposers
-            .get(epoch)
+            .get(&epoch)
             .ok_or_else(|| anyhow!("duties for epoch {epoch} are not known"))
     }
 
     pub(crate) fn validator_index(&self, epoch: u64, slot: u64, index: u64, position: u64) -> Option<u64> {
-        self.committees.get(epoch)?.validator_index(slot, index, position)
+        self.committees
+            .get(&epoch)?
+            .validator_index(slot, index, position)
     }
 
     pub(crate) async fn last_committee_index(&self, slot: u64) -> Result<u64> {

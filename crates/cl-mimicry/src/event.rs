@@ -8,7 +8,7 @@ use ssz::Decode;
 
 use crate::ssz as wire;
 
-/// A Hermes `host.TraceEvent` as handed to the cl-mimicry processor.
+/// A Hermes trace event as handed to the cl-mimicry processor.
 #[derive(Debug)]
 pub struct TraceEvent {
     pub kind: String,
@@ -38,25 +38,18 @@ pub enum Payload {
     PayloadStatusResolved(PayloadStatusResolved),
     BuilderPendingPaymentSettlement(BuilderPendingPaymentSettlement),
     PayloadAttestationProcessed(PayloadAttestationProcessed),
-    Other(String, Option<GossipMeta>),
+    Other(Option<GossipMeta>),
 }
 
 #[derive(Debug)]
 pub enum Gossip {
-    Phase0Block(Box<wire::SignedBeaconBlockPhase0>),
-    AltairBlock(Box<wire::SignedBeaconBlockAltair>),
-    BellatrixBlock(Box<wire::SignedBeaconBlockBellatrix>),
-    CapellaBlock(Box<wire::SignedBeaconBlockCapella>),
-    DenebBlock(Box<wire::SignedBeaconBlockDeneb>),
-    ElectraBlock(Box<wire::SignedBeaconBlockElectra>),
-    FuluBlock(Box<wire::SignedBeaconBlockFulu>),
-    GloasBlock(Box<wire::SignedBeaconBlockGloas>),
+    Block(Box<dyn wire::SignedBlock>),
     Attestation(Box<wire::AttestationBase>),
-    AttestationElectra(Box<wire::AttestationElectra>),
+    AttestationElectra,
     SingleAttestation(Box<wire::SingleAttestation>),
     AggregateBase(Box<wire::SignedAggregateAndProofBase>),
     AggregateElectra(Box<wire::SignedAggregateAndProofElectra>),
-    AggregateGloas(Box<wire::SignedAggregateAndProofElectra>),
+    AggregateGloas(Box<wire::SignedAggregateAndProofGloas>),
     BlobSidecar(Box<wire::BlobSidecar>),
     DataColumnSidecar(Box<wire::DataColumnSidecarFulu>),
     DataColumnSidecarGloas(Box<wire::DataColumnSidecarGloas>),
@@ -66,7 +59,7 @@ pub enum Gossip {
     ProposerPreferences(Box<wire::SignedProposerPreferences>),
 }
 
-/// `TraceEventPayloadMetaData`.
+/// The peer, topic and message of a gossip trace event.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct GossipMeta {
@@ -80,7 +73,7 @@ pub struct GossipMeta {
     pub msg_size: i64,
 }
 
-/// A value of a Hermes `map[string]any` payload, tagged with the Go type name Hermes reports for it
+/// A value of a Hermes map payload, tagged with the type name Hermes reports for it
 /// (`peer.ID`, `primitives.Slot`, `time.Time`, ...), so a field of an unexpected type is skipped.
 #[derive(Debug, Clone)]
 pub enum TypedValue {
@@ -90,7 +83,7 @@ pub enum TypedValue {
     Int(i64),
     Int64(i64),
     Uint64(u64),
-    Uint32(u32),
+    Uint32,
     Float64(f64),
     Bool(bool),
     Nil,
@@ -98,7 +91,7 @@ pub enum TypedValue {
     Epoch(u64),
     Time(i128),
     Map(TypedMap),
-    Other(String),
+    Other,
 }
 
 pub type TypedMap = HashMap<String, TypedValue>;
@@ -127,7 +120,7 @@ fn typed_value(kind: &str, value: serde_json::Value) -> Result<TypedValue> {
         "int" => TypedValue::Int(as_i64(&value)?),
         "int64" => TypedValue::Int64(as_i64(&value)?),
         "uint64" => TypedValue::Uint64(as_u64(&value)?),
-        "uint32" => TypedValue::Uint32(u32::try_from(as_u64(&value)?)?),
+        "uint32" => u32::try_from(as_u64(&value)?).map(|_| TypedValue::Uint32)?,
         "float64" => TypedValue::Float64(
             value
                 .as_f64()
@@ -139,7 +132,7 @@ fn typed_value(kind: &str, value: serde_json::Value) -> Result<TypedValue> {
         "primitives.Epoch" => TypedValue::Epoch(as_u64(&value)?),
         "time.Time" => TypedValue::Time(parse_time(&as_str(value)?)?),
         "map" => TypedValue::Map(serde_json::from_value(value)?),
-        other => TypedValue::Other(other.to_string()),
+        _ => TypedValue::Other,
     })
 }
 
@@ -520,6 +513,10 @@ fn ssz_decode<T: Decode>(bytes: &[u8]) -> Result<Box<T>> {
         .map_err(|e| anyhow!("ssz decode: {e:?}"))
 }
 
+fn block<T: Decode + wire::SignedBlock + 'static>(bytes: &[u8]) -> Result<Gossip> {
+    Ok(Gossip::Block(ssz_decode::<T>(bytes)?))
+}
+
 impl TraceEvent {
     /// Parses one NDJSON input line into the payload type Hermes would have produced.
     pub fn from_json_line(line: &str) -> Result<Self> {
@@ -561,29 +558,31 @@ fn decode_payload(payload_type: &str, data: Option<&RawValue>) -> Result<Payload
         "Connection" => Payload::Connection(json(data)?),
         "Heartbeat" => Payload::Heartbeat(json(data)?),
         "Identify" => Payload::Identify(json(data)?),
-        "Phase0Block" => gossip(|b| Ok(Gossip::Phase0Block(ssz_decode(b)?)))?,
-        "AltairBlock" => gossip(|b| Ok(Gossip::AltairBlock(ssz_decode(b)?)))?,
-        "BellatrixBlock" => gossip(|b| Ok(Gossip::BellatrixBlock(ssz_decode(b)?)))?,
-        "CapellaBlock" => gossip(|b| Ok(Gossip::CapellaBlock(ssz_decode(b)?)))?,
-        "DenebBlock" => gossip(|b| Ok(Gossip::DenebBlock(ssz_decode(b)?)))?,
-        "ElectraBlock" => gossip(|b| Ok(Gossip::ElectraBlock(ssz_decode(b)?)))?,
-        "FuluBlock" => gossip(|b| Ok(Gossip::FuluBlock(ssz_decode(b)?)))?,
-        "GloasBlock" => gossip(|b| Ok(Gossip::GloasBlock(ssz_decode(b)?)))?,
-        "Attestation" => gossip(|b| Ok(Gossip::Attestation(ssz_decode(b)?)))?,
-        "AttestationElectra" => gossip(|b| Ok(Gossip::AttestationElectra(ssz_decode(b)?)))?,
-        "SingleAttestation" => gossip(|b| Ok(Gossip::SingleAttestation(ssz_decode(b)?)))?,
-        "SignedAggregateAttestationAndProof" => gossip(|b| Ok(Gossip::AggregateBase(ssz_decode(b)?)))?,
-        "SignedAggregateAttestationAndProofElectra" => {
-            gossip(|b| Ok(Gossip::AggregateElectra(ssz_decode(b)?)))?
+        "Phase0Block" => gossip(block::<wire::SignedBeaconBlockPhase0>)?,
+        "AltairBlock" => gossip(block::<wire::SignedBeaconBlockAltair>)?,
+        "BellatrixBlock" => gossip(block::<wire::SignedBeaconBlockBellatrix>)?,
+        "CapellaBlock" => gossip(block::<wire::SignedBeaconBlockCapella>)?,
+        "DenebBlock" => gossip(block::<wire::SignedBeaconBlockDeneb>)?,
+        "ElectraBlock" => gossip(block::<wire::SignedBeaconBlockElectra>)?,
+        "FuluBlock" => gossip(block::<wire::SignedBeaconBlockFulu>)?,
+        "GloasBlock" => gossip(block::<wire::SignedBeaconBlockGloas>)?,
+        "Attestation" => gossip(|b| ssz_decode(b).map(Gossip::Attestation))?,
+        "AttestationElectra" => {
+            gossip(|b| ssz_decode::<wire::AttestationElectra>(b).map(|_| Gossip::AttestationElectra))?
         }
-        "SignedAggregateAttestationAndProofGloas" => gossip(|b| Ok(Gossip::AggregateGloas(ssz_decode(b)?)))?,
-        "BlobSidecar" => gossip(|b| Ok(Gossip::BlobSidecar(ssz_decode(b)?)))?,
-        "DataColumnSidecar" => gossip(|b| Ok(Gossip::DataColumnSidecar(ssz_decode(b)?)))?,
-        "DataColumnSidecarGloas" => gossip(|b| Ok(Gossip::DataColumnSidecarGloas(ssz_decode(b)?)))?,
-        "ExecutionPayloadEnvelope" => gossip(|b| Ok(Gossip::ExecutionPayloadEnvelope(ssz_decode(b)?)))?,
-        "ExecutionPayloadBid" => gossip(|b| Ok(Gossip::ExecutionPayloadBid(ssz_decode(b)?)))?,
-        "PayloadAttestationMessage" => gossip(|b| Ok(Gossip::PayloadAttestationMessage(ssz_decode(b)?)))?,
-        "ProposerPreferences" => gossip(|b| Ok(Gossip::ProposerPreferences(ssz_decode(b)?)))?,
+        "SingleAttestation" => gossip(|b| ssz_decode(b).map(Gossip::SingleAttestation))?,
+        "SignedAggregateAttestationAndProof" => gossip(|b| ssz_decode(b).map(Gossip::AggregateBase))?,
+        "SignedAggregateAttestationAndProofElectra" => {
+            gossip(|b| ssz_decode(b).map(Gossip::AggregateElectra))?
+        }
+        "SignedAggregateAttestationAndProofGloas" => gossip(|b| ssz_decode(b).map(Gossip::AggregateGloas))?,
+        "BlobSidecar" => gossip(|b| ssz_decode(b).map(Gossip::BlobSidecar))?,
+        "DataColumnSidecar" => gossip(|b| ssz_decode(b).map(Gossip::DataColumnSidecar))?,
+        "DataColumnSidecarGloas" => gossip(|b| ssz_decode(b).map(Gossip::DataColumnSidecarGloas))?,
+        "ExecutionPayloadEnvelope" => gossip(|b| ssz_decode(b).map(Gossip::ExecutionPayloadEnvelope))?,
+        "ExecutionPayloadBid" => gossip(|b| ssz_decode(b).map(Gossip::ExecutionPayloadBid))?,
+        "PayloadAttestationMessage" => gossip(|b| ssz_decode(b).map(Gossip::PayloadAttestationMessage))?,
+        "ProposerPreferences" => gossip(|b| ssz_decode(b).map(Gossip::ProposerPreferences))?,
         "MessagePayload" => Payload::MessagePayload(json(data)?),
         "PartialDataColumn" => Payload::PartialDataColumn(json(data)?),
         "PartialDataColumnOutcome" => Payload::PartialDataColumnOutcome(json(data)?),
@@ -596,19 +595,19 @@ fn decode_payload(payload_type: &str, data: Option<&RawValue>) -> Result<Payload
             Payload::BuilderPendingPaymentSettlement(json(data)?)
         }
         "BeaconSyntheticPayloadAttestationProcessed" => Payload::PayloadAttestationProcessed(json(data)?),
-        other => Payload::Other(other.to_string(), json::<GossipMeta>(data).ok()),
+        _ => Payload::Other(json::<GossipMeta>(data).ok()),
     })
 }
 
 impl TraceEvent {
-    /// `GetMsgID`: the `MsgID` of a map payload or of a pointer-to-struct payload.
+    /// The `MsgID` of the event's payload, or "" when it has none.
     pub fn msg_id(&self) -> &str {
         match &self.payload {
             Payload::Map(m) => match m.get("MsgID") {
                 Some(TypedValue::String(s)) => s,
                 _ => "",
             },
-            Payload::Gossip(meta, _) | Payload::Other(_, Some(meta)) => &meta.msg_id,
+            Payload::Gossip(meta, _) | Payload::Other(Some(meta)) => &meta.msg_id,
             Payload::MessagePayload(p) => &p.meta.msg_id,
             Payload::PartialDataColumn(p) => &p.meta.msg_id,
             Payload::PartialDataColumnOutcome(p) => &p.meta.msg_id,

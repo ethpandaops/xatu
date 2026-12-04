@@ -12,9 +12,12 @@ use axum::extract::State;
 use futures::Stream;
 use prometheus::{CounterVec, HistogramVec};
 use tonic::{Code, Request, Response, Status};
+use xatu_common::output::xatu::code_name;
 use xatu_proto::xatu::{CreateEventsRequest, CreateEventsResponse, event_ingester_server::EventIngester};
 
 use crate::ingest::{AuthError, Origin, Pipeline};
+
+const MODULE: &str = "event-ingester";
 
 struct Metrics {
     started: CounterVec,
@@ -58,48 +61,6 @@ static METRICS: LazyLock<Metrics> = LazyLock::new(|| {
     }
 });
 
-const CODES: [Code; 17] = [
-    Code::Ok,
-    Code::Cancelled,
-    Code::Unknown,
-    Code::InvalidArgument,
-    Code::DeadlineExceeded,
-    Code::NotFound,
-    Code::AlreadyExists,
-    Code::PermissionDenied,
-    Code::ResourceExhausted,
-    Code::FailedPrecondition,
-    Code::Aborted,
-    Code::OutOfRange,
-    Code::Unimplemented,
-    Code::Internal,
-    Code::Unavailable,
-    Code::DataLoss,
-    Code::Unauthenticated,
-];
-
-fn code_name(code: Code) -> &'static str {
-    match code {
-        Code::Ok => "OK",
-        Code::Cancelled => "Canceled",
-        Code::Unknown => "Unknown",
-        Code::InvalidArgument => "InvalidArgument",
-        Code::DeadlineExceeded => "DeadlineExceeded",
-        Code::NotFound => "NotFound",
-        Code::AlreadyExists => "AlreadyExists",
-        Code::PermissionDenied => "PermissionDenied",
-        Code::ResourceExhausted => "ResourceExhausted",
-        Code::FailedPrecondition => "FailedPrecondition",
-        Code::Aborted => "Aborted",
-        Code::OutOfRange => "OutOfRange",
-        Code::Unimplemented => "Unimplemented",
-        Code::Internal => "Internal",
-        Code::Unavailable => "Unavailable",
-        Code::DataLoss => "DataLoss",
-        Code::Unauthenticated => "Unauthenticated",
-    }
-}
-
 /// gRPC method type label, as `grpc_prometheus` derives it from the stream flags.
 pub fn method_type(client_streaming: bool, server_streaming: bool) -> &'static str {
     match (client_streaming, server_streaming) {
@@ -120,7 +81,7 @@ pub fn register(service: &str, methods: &[(String, &'static str)]) {
         m.received.with_label_values(&labels);
         m.sent.with_label_values(&labels);
         m.seconds.with_label_values(&labels);
-        for code in CODES {
+        for code in (0..17).map(Code::from_i32) {
             m.handled
                 .with_label_values(&[*typ, service, method.as_str(), code_name(code)]);
         }
@@ -363,13 +324,13 @@ impl EventIngester for EventIngesterService {
                 })?;
             let events = request.into_inner().events;
             tracing::debug!(
-                "server/module" = "event-ingester",
+                "server/module" = MODULE,
                 events = events.len(),
                 "Received batch of events"
             );
             let count = self
                 .pipeline
-                .process_and_send(events, identity.as_ref(), &origin)
+                .process_and_send(MODULE, events, identity.as_ref(), &origin)
                 .await
                 .map_err(|e| Status::internal(e.to_string()))?;
             Ok(Response::new(CreateEventsResponse {

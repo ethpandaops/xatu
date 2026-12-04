@@ -100,8 +100,6 @@ struct Metrics {
     in_progress: GaugeVec,
 }
 
-// `prometheus.ExponentialBucketsRange(1, 50000, 10)` of the Prometheus Go client, bit for bit, so the `le`
-// labels of existing series stay the same.
 const BATCH_SIZE_BUCKETS: [f64; 10] = [
     1.0,
     3.327_421_191_989_242_5,
@@ -166,12 +164,13 @@ pub struct BatchItemProcessor<T: Send + Sync + 'static> {
     name: String,
     opts: Options,
     exporter: Arc<dyn ItemExporter<T>>,
-    tx: std::sync::RwLock<Option<mpsc::Sender<Item<T>>>>,
+    tx: parking_lot::RwLock<Option<mpsc::Sender<Item<T>>>>,
     rx: Mutex<Option<mpsc::Receiver<Item<T>>>>,
     stopping: AtomicBool,
     pending: AtomicUsize,
     failed: AtomicU64,
     task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    this: std::sync::Weak<Self>,
 }
 
 struct Abandoned<'a, T: Send + Sync + 'static> {
@@ -226,16 +225,17 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             shipping_method = opts.shipping_method.as_str(),
             "Batch item processor initialized"
         );
-        Ok(Arc::new(Self {
+        Ok(Arc::new_cyclic(|this| Self {
             name,
             opts,
             exporter,
-            tx: std::sync::RwLock::new(Some(tx)),
+            tx: parking_lot::RwLock::new(Some(tx)),
             rx: Mutex::new(Some(rx)),
             stopping: AtomicBool::new(false),
             pending: AtomicUsize::new(0),
             failed: AtomicU64::new(0),
             task: Mutex::new(None),
+            this: this.clone(),
         }))
     }
 
@@ -280,7 +280,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             async move {
                 let mut batch = Vec::with_capacity(max);
                 let mut flush = false;
-                let mut deadline = Some(tokio::time::Instant::now() + timeout);
+                let mut deadline = tokio::time::Instant::now().checked_add(timeout);
                 loop {
                     let full = batch.len() >= max;
                     let idle_now = batches.is_empty() && idle.load(Ordering::Acquire) == workers;
@@ -306,7 +306,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                         }
                         () = sleep_until_some(deadline) => {
                             if batch.is_empty() {
-                                deadline = Some(tokio::time::Instant::now() + timeout);
+                                deadline = tokio::time::Instant::now().checked_add(timeout);
                             } else {
                                 deadline = None;
                                 flush = false;
@@ -316,7 +316,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                                 }
                             }
                         }
-                        () = picked_up.notified() => deadline = Some(tokio::time::Instant::now() + timeout),
+                        () = picked_up.notified() => deadline = tokio::time::Instant::now().checked_add(timeout),
                         () = freed.notified(), if flush => {}
                     }
                 }
@@ -352,7 +352,12 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
         } else {
             tokio::time::timeout(self.opts.export_timeout, export)
                 .await
-                .unwrap_or_else(|_| Err(anyhow!("context deadline exceeded")))
+                .unwrap_or_else(|_| {
+                    Err(anyhow!(
+                        "export timed out after {}",
+                        crate::duration::format(self.opts.export_timeout)
+                    ))
+                })
         };
         m.export_duration
             .with_label_values(&[&self.name])
@@ -391,7 +396,6 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
     fn queued(&self) -> usize {
         self.tx
             .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
             .map_or(0, |tx| self.opts.max_queue_size - tx.capacity())
     }
@@ -400,12 +404,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
         if items.is_empty() {
             return Ok(());
         }
-        let Some(tx) = self
-            .tx
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
-        else {
+        let Some(tx) = self.tx.read().clone() else {
             bail!("processor is shutting down");
         };
         let cx = crate::observability::current_context();
@@ -444,6 +443,9 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                             .dropped
                             .with_label_values(&[&self.name])
                             .inc_by(unqueued as f64);
+                        for w in waiters {
+                            let _ = w.await;
+                        }
                         bail!("queue is full");
                     }
                     Err(mpsc::error::TrySendError::Closed(_)) => {
@@ -482,7 +484,8 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             .inc_by(items as f64);
     }
 
-    /// Rejects new writes, waits until every queued item has been exported, then
+    /// Rejects new writes, waits until every queued item has been exported (starting
+    /// the processor first if it was never started), then
     /// shuts the exporter down. There is no deadline of
     /// its own: a caller bounds it by dropping the future (for example with
     /// `tokio::time::timeout`), which stops the workers and counts every item not
@@ -492,10 +495,10 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             return Ok(());
         }
         tracing::info!("Stopping processor");
-        self.tx
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
+        if let Some(this) = self.this.upgrade() {
+            this.start().await;
+        }
+        self.tx.write().take();
         let mut abandoned = Abandoned {
             processor: self,
             task: self.task.lock().await.take(),

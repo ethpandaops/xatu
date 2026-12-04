@@ -84,12 +84,16 @@ impl Flatten for Batch {
         let Some(p) = payload!(event, ExecutionCanonicalBalanceDiffs) else {
             return Err(invalid("nil execution_canonical_balance_diffs payload"));
         };
-        let now = now_secs();
+        let mut checked = Vec::new();
         for x in p.balance_diffs.as_slice() {
             let v0 = parse_u256(x.from_value.as_str())
                 .map_err(|e| FlattenError::Invalid(format!("u256_invalid: {e}")))?;
             let v1 = parse_u256(x.to_value.as_str())
                 .map_err(|e| FlattenError::Invalid(format!("u256_invalid: {e}")))?;
+            checked.push((x, v0, v1));
+        }
+        let now = now_secs();
+        for (x, v0, v1) in checked {
             self.updated_date_time.push(now);
             self.block_number.push(x.block_number);
             self.transaction_index.push(x.transaction_index);

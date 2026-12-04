@@ -335,7 +335,6 @@ impl Flatten for Batch {
         if p.message
             .as_ref()
             .and_then(|x| x.aggregator_index.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil payload.message.aggregator_index"));
@@ -345,7 +344,6 @@ impl Flatten for Batch {
                 .as_ref()
                 .and_then(|x| x.contribution.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .map(|v| v.value)
                 .is_none()
         {
             return Err(invalid("nil payload.message.contribution?.slot"));
@@ -354,33 +352,24 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.aggregator_index.push(
-            p.message
-                .as_ref()
-                .and_then(|x| x.aggregator_index.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.contribution_slot.push(
+        self.aggregator_index
+            .push(u64v(p.message.as_ref().and_then(|x| x.aggregator_index.as_ref())) as u32);
+        self.contribution_slot.push(u64v(
             p.message
                 .as_ref()
                 .and_then(|x| x.contribution.as_ref())
-                .and_then(|x| x.slot.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.slot.as_ref()),
+        ) as u32);
         self.contribution_slot_start_date_time.push(
             a.and_then(|x| x.contribution.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.contribution_propagation_slot_start_diff.push(
+        self.contribution_propagation_slot_start_diff.push(u64v(
             a.and_then(|x| x.contribution.as_ref())
                 .and_then(|x| x.propagation.as_ref())
-                .and_then(|x| x.slot_start_diff.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.slot_start_diff.as_ref()),
+        ) as u32);
         self.contribution_beacon_block_root.push(
             p.message
                 .as_ref()
@@ -408,13 +397,11 @@ impl Flatten for Batch {
                 .and_then(|x| x.contribution.as_ref())
                 .map_or("", |x| x.signature.as_str()),
         );
-        self.contribution_epoch.push(
+        self.contribution_epoch.push(u64v(
             a.and_then(|x| x.contribution.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.contribution_epoch_start_date_time.push(
             a.and_then(|x| x.contribution.as_ref())
                 .and_then(|x| x.epoch.as_ref())

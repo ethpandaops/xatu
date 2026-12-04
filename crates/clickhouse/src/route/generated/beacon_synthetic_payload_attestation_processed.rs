@@ -340,40 +340,28 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot
-            .push(p.slot.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.slot.push(u64v(p.slot.as_ref()) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.propagation_slot_start_diff.push(
+        self.propagation_slot_start_diff.push(u64v(
             a.and_then(|x| x.propagation.as_ref())
-                .and_then(|x| x.slot_start_diff.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.slot_start_diff.as_ref()),
+        ) as u32);
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.beacon_block_root.push(p.beacon_block_root.as_str());
-        self.validator_index
-            .push(p.validator_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.validator_index.push(u64v(p.validator_index.as_ref()) as u32);
         self.payload_present.push(p.payload_present);
         self.blob_data_available.push(p.blob_data_available);
         self.peer_id.push(p.peer_id.as_str());
-        self.processing_duration_ms.push(
-            p.processing_duration_ms
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.processing_duration_ms
+            .push(u64v(p.processing_duration_ms.as_ref()));
         self.received_at.push(p.received_at.as_ref());
         self.append_metadata(event);
         self.rows += 1;

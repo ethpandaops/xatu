@@ -321,70 +321,46 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot.push(
-            a.and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.slot
+            .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_slot.push(
+        self.wallclock_slot.push(u64v(
             a.and_then(|x| x.wallclock_slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_slot_start_date_time.push(
             a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_epoch.push(
+        self.wallclock_epoch.push(u64v(
             a.and_then(|x| x.wallclock_epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_epoch_start_date_time.push(
             a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.propagation_slot_start_diff.push(
+        self.propagation_slot_start_diff.push(u64v(
             a.and_then(|x| x.propagation.as_ref())
-                .and_then(|x| x.slot_start_diff.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.block_root.push(
-            p.beacon_block_root
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+                .and_then(|x| x.slot_start_diff.as_ref()),
+        ) as u32);
+        self.block_root.push(strv(p.beacon_block_root.as_ref()));
         self.builder_index.push(
             p.builder_index
                 .as_ref()
                 .map(|v| v.value)
                 .and_then(nullable_builder_index),
         );
-        self.block_hash.push(
-            p.block_hash
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+        self.block_hash.push(strv(p.block_hash.as_ref()));
         self.peer_id_unique_key.push(
             (a.is_some())
                 .then(|| {
@@ -398,16 +374,9 @@ impl Flatten for Batch {
                 })
                 .unwrap_or_default(),
         );
-        self.message_id.push(
-            a.and_then(|x| x.message_id.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.message_size.push(
-            a.and_then(|x| x.message_size.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.message_id.push(strv(a.and_then(|x| x.message_id.as_ref())));
+        self.message_size
+            .push(u32v(a.and_then(|x| x.message_size.as_ref())));
         self.topic_layer.push(topic.layer);
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);

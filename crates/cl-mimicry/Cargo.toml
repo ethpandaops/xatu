@@ -16,11 +16,13 @@ anyhow.workspace = true
 async-channel.workspace = true
 axum.workspace = true
 base64.workspace = true
+bls.workspace = true
 chrono.workspace = true
 clap.workspace = true
 ethereum_ssz.workspace = true
 ethereum_ssz_derive.workspace = true
 hex.workspace = true
+parking_lot.workspace = true
 prometheus.workspace = true
 regex.workspace = true
 rsntp.workspace = true
@@ -30,8 +32,12 @@ serde_yaml.workspace = true
 siphasher.workspace = true
 ssz_types.workspace = true
 tokio.workspace = true
+tokio-util = { workspace = true, features = ["codec"] }
 tracing.workspace = true
 tree_hash.workspace = true
 tree_hash_derive.workspace = true
 types.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

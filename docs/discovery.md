@@ -42,6 +42,7 @@ Discovery requires a single `yaml` config file. An example file can be found [he
 | coordinator.type | string | `xatu` | Where node records are kept: `xatu` (a [xatu server](./server.md) coordinator) or `clickhouse` (a `discovery_node_record` table, created if missing) |
 | coordinator.address | string |  | `xatu` type only. The address of the [xatu server](./server.md) |
 | coordinator.clickhouse.dsn | string |  | `clickhouse` type only. DSN of the database holding `discovery_node_record`, such as `clickhouse://default:password@localhost:9000/mainnet` |
+| coordinator.clickhouse.tls | object |  | `clickhouse` type only. TLS for that database (`enabled`, `caFile`, `certFile`, `keyFile`, `insecureSkipVerify`); `xatu run` sets it from `clickhouse.tls` when it sets the DSN |
 | coordinator.maxQueueSize | int | `51200` | The maximum queue size to buffer node records for delayed processing. If the queue gets full it drops the node records |
 | coordinator.batchTimeout | string | `5s` | The maximum duration for constructing a batch. Processor forcefully sends available node records when timeout is reached |
 | coordinator.exportTimeout | string | `30s` | The maximum duration for exporting node records. If the timeout is reached, the export will be cancelled |

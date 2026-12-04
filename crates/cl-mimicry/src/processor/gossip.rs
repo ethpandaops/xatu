@@ -40,7 +40,7 @@ use super::{Emitted, Processor, single};
 use crate::{
     event::{Gossip, GossipMeta, Payload, TraceEvent},
     ssz as wire,
-    util::{boolv, diff_ms, hex0x, sv, u32v, u64v},
+    util::{boolv, diff_ms, hex0x, positive_ms, sv, u32v, u64v},
     wallclock::Window,
 };
 
@@ -105,17 +105,20 @@ impl Processor {
             },
             epoch: epoch.epoch_v2(),
             propagation: PropagationV2 {
-                slot_start_diff: u64v(diff_ms(self.adjusted(event.timestamp_ns), slot.start_ns) as u64),
+                slot_start_diff: u64v(positive_ms(diff_ms(
+                    self.adjusted(event.timestamp_ns),
+                    slot.start_ns,
+                ))),
             },
         }
     }
 
     pub(super) fn handle_gossipsub_event(&self, event: &TraceEvent) -> Result<Vec<Emitted>> {
         if event.topic.is_empty() {
-            bail!("missing topic in handleHermesGossipSubEvent event");
+            bail!("missing topic in gossipsub event");
         }
         let Some(name) = map_gossip_topic(&event.topic) else {
-            tracing::trace!(module = crate::MODULE, component = "processor", topic = %event.topic, "unsupported topic in handleHermesGossipSubEvent event");
+            tracing::trace!(module = crate::MODULE, component = "processor", topic = %event.topic, "unsupported topic in gossipsub event");
             return Ok(Vec::new());
         };
         let e = &self.events;
@@ -171,8 +174,7 @@ impl Processor {
                 }
             }
             Name::Libp2pTraceGossipsubBeaconBlock => {
-                let (meta, g) = gossip
-                    .ok_or_else(|| anyhow!("handleGossipBeaconBlock(): called with unknown block type"))?;
+                let (meta, g) = gossip.ok_or_else(|| anyhow!("unknown beacon block type"))?;
                 self.beacon_block(event, meta, g)
                     .context("failed to handle gossipsub beacon block")
             }
@@ -219,49 +221,10 @@ impl Processor {
     }
 
     fn beacon_block(&self, event: &TraceEvent, meta: &GossipMeta, g: &Gossip) -> Result<Vec<Emitted>> {
-        let (root, slot, proposer) = match g {
-            Gossip::Phase0Block(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::AltairBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::BellatrixBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::CapellaBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::DenebBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::ElectraBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::FuluBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::GloasBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            _ => bail!("handleGossipBeaconBlock(): called with unknown block type"),
+        let Gossip::Block(block) = g else {
+            bail!("unknown beacon block type");
         };
+        let (root, slot, proposer) = block.summary();
         let data = BeaconBlock {
             slot: u64v(slot),
             block: sv(hex0x(root.as_slice())),
@@ -344,7 +307,10 @@ impl Processor {
             slot: Some(slot.slot_v2()),
             epoch: Some(epoch.epoch_v2()),
             propagation: Some(PropagationV2 {
-                slot_start_diff: u64v(diff_ms(self.adjusted(event.timestamp_ns), slot.start_ns) as u64),
+                slot_start_diff: u64v(positive_ms(diff_ms(
+                    self.adjusted(event.timestamp_ns),
+                    slot.start_ns,
+                ))),
             }),
             attesting_validator,
             wallclock_epoch: Some(we.epoch_v2()),
@@ -375,7 +341,17 @@ impl Processor {
                     att.data.index,
                 )
             }
-            Gossip::AggregateElectra(a) | Gossip::AggregateGloas(a) => {
+            Gossip::AggregateElectra(a) => {
+                let att = &a.message.aggregate;
+                (
+                    a.message.aggregator_index,
+                    att.aggregation_bits.as_ssz_bytes(),
+                    &att.data,
+                    &att.signature,
+                    att.committee_bits.iter().position(|b| b).unwrap_or(0) as u64,
+                )
+            }
+            Gossip::AggregateGloas(a) => {
                 let att = &a.message.aggregate;
                 (
                     a.message.aggregator_index,
@@ -423,7 +399,7 @@ impl Processor {
             wallclock_epoch: Some(we.epoch_v2()),
             wallclock_slot: Some(ws.slot_v2()),
             propagation: Some(PropagationV2 {
-                slot_start_diff: u64v(if diff > 0 { diff as u64 } else { 0 }),
+                slot_start_diff: u64v(positive_ms(diff)),
             }),
             aggregator_index: u64v(aggregator_index),
             metadata: Some(trace_meta(meta)),
@@ -503,7 +479,7 @@ impl Processor {
                     header.slot.as_u64(),
                 )
             }
-            _ => bail!("handleGossipDataColumnSidecar() called with nil data column sidecar"),
+            _ => bail!("unknown data column sidecar type"),
         };
         let c = self.common(event, slot_number);
         let extra = AdditionalLibP2pTraceGossipSubDataColumnSidecarData {
@@ -710,7 +686,10 @@ impl Processor {
             Some(slot.slot_v2()),
             Some(epoch.epoch_v2()),
             Some(PropagationV2 {
-                slot_start_diff: u64v(diff_ms(self.adjusted(event.timestamp_ns), slot.start_ns) as u64),
+                slot_start_diff: u64v(positive_ms(diff_ms(
+                    self.adjusted(event.timestamp_ns),
+                    slot.start_ns,
+                ))),
             }),
         )
     }

@@ -4,10 +4,15 @@ pub mod s3blobstore;
 pub mod stdout;
 pub mod xatu;
 
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use xatu_proto::xatu::DecoratedEvent;
 
@@ -55,6 +60,54 @@ pub trait Sink: Send + Sync {
     /// processor report 0.
     fn failed_items(&self) -> u64 {
         0
+    }
+}
+
+const SINK_ERROR_LOG_WINDOW: Duration = Duration::from_secs(10);
+
+/// Limits an error line repeated for one sink to one every 10 seconds.
+#[derive(Default)]
+pub struct SinkErrorLimiter(Mutex<(Option<Instant>, u64)>);
+
+impl SinkErrorLimiter {
+    /// The number of errors suppressed since the last line when a line may be
+    /// logged now; `None`, counting this error as suppressed, otherwise.
+    pub fn allow(&self) -> Option<u64> {
+        let mut state = self.0.lock();
+        let now = Instant::now();
+        if state
+            .0
+            .is_some_and(|last| now.duration_since(last) < SINK_ERROR_LOG_WINDOW)
+        {
+            state.1 += 1;
+            return None;
+        }
+        state.0 = Some(now);
+        Some(std::mem::take(&mut state.1))
+    }
+}
+
+/// Hands `event` to each sink in turn, logging a failure as `Failed to send
+/// event to sink` with `event_type` and the number of failures suppressed
+/// since the last line, through the sink's limiter in `limiters`.
+pub async fn send_to_sinks(
+    sinks: &[Arc<dyn Sink>],
+    limiters: &[SinkErrorLimiter],
+    event: &Event,
+    event_type: &str,
+) {
+    for (sink, limiter) in sinks.iter().zip(limiters) {
+        if let Err(e) = sink.handle_new_decorated_event(event.clone()).await
+            && let Some(suppressed) = limiter.allow()
+        {
+            tracing::error!(
+                error = %e,
+                sink = sink.sink_type(),
+                event_type,
+                suppressed,
+                "Failed to send event to sink"
+            );
+        }
     }
 }
 
@@ -137,16 +190,7 @@ impl Sink for BatchSink {
 }
 
 pub fn decode<T: DeserializeOwned>(raw: &Option<serde_yaml::Value>) -> Result<T> {
-    let v = raw
-        .clone()
-        .unwrap_or(serde_yaml::Value::Mapping(serde_yaml::Mapping::default()));
-    let mut v = if v.is_null() {
-        serde_yaml::Value::Mapping(serde_yaml::Mapping::default())
-    } else {
-        v
-    };
-    crate::config::strip_nulls(&mut v);
-    Ok(serde_yaml::from_value(v)?)
+    crate::config::from_value(raw.clone().unwrap_or_default())
 }
 
 pub type Headers = HashMap<String, String>;
@@ -192,9 +236,9 @@ pub fn new_sink(cfg: &Config, default_shipping: ShippingMethod) -> Result<Arc<dy
             &cfg.filter,
             shipping,
         )?),
-        "unknown" => bail!("sink type is required"),
+        "" => bail!("sink type is required"),
         other => match registered(other) {
-            Some((factory, _)) => factory(cfg, shipping)?,
+            Some(factory) => factory(cfg, shipping)?,
             None => return Err(anyhow!("sink type {other} is unknown")),
         },
     };
@@ -203,36 +247,22 @@ pub fn new_sink(cfg: &Config, default_shipping: ShippingMethod) -> Result<Arc<dy
 
 pub type SinkFactory = fn(&Config, ShippingMethod) -> Result<Arc<dyn Sink>>;
 
-/// Decodes a sink's raw `config` block into its typed config with defaults applied.
-pub type ConfigResolver = fn(Option<&serde_yaml::Value>) -> Result<serde_json::Value>;
+type Registry = HashMap<&'static str, SinkFactory>;
 
-type Registry = HashMap<&'static str, (SinkFactory, ConfigResolver)>;
-
-static EXTRA_SINKS: std::sync::LazyLock<std::sync::RwLock<Registry>> =
+static EXTRA_SINKS: std::sync::LazyLock<parking_lot::RwLock<Registry>> =
     std::sync::LazyLock::new(Default::default);
 
 /// Registers a sink type implemented outside this crate, such as `clickhouse`.
-pub fn register_sink(sink_type: &'static str, factory: SinkFactory, resolve_config: ConfigResolver) {
-    EXTRA_SINKS
-        .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(sink_type, (factory, resolve_config));
+pub fn register_sink(sink_type: &'static str, factory: SinkFactory) {
+    EXTRA_SINKS.write().insert(sink_type, factory);
 }
 
-pub(crate) fn registered(sink_type: &str) -> Option<(SinkFactory, ConfigResolver)> {
-    EXTRA_SINKS
-        .read()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(sink_type)
-        .copied()
+fn registered(sink_type: &str) -> Option<SinkFactory> {
+    EXTRA_SINKS.read().get(sink_type).copied()
 }
 
 pub fn new_sinks(cfgs: &[Config], default_shipping: ShippingMethod) -> Result<Vec<Arc<dyn Sink>>> {
     cfgs.iter().map(|c| new_sink(c, default_shipping)).collect()
-}
-
-pub fn to_json_line(event: &DecoratedEvent) -> Result<String> {
-    Ok(serde_json::to_string(event)?)
 }
 
 #[cfg(test)]
@@ -246,9 +276,9 @@ mod tests {
 
     #[test]
     fn unknown_and_missing_sink_types_are_rejected() {
-        assert_eq!(error("name: a\n"), "sink type  is unknown");
-        assert_eq!(error("{}"), "sink type  is unknown");
-        assert_eq!(error("type: unknown\n"), "sink type is required");
+        assert_eq!(error("name: a\n"), "sink type is required");
+        assert_eq!(error("{}"), "sink type is required");
+        assert_eq!(error("type: unknown\n"), "sink type unknown is unknown");
         assert_eq!(error("type: s4\n"), "sink type s4 is unknown");
     }
 }

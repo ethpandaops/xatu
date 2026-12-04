@@ -9,6 +9,7 @@ use ssz_types::{
     BitList, BitVector, FixedVector, ProgressiveVariableList, VariableList,
     typenum::{U1, U2, U4, U8, U16, U17, U20, U32, U64, U96, U128, U256, U512, U2048, U4096, U8192, U131072},
 };
+use tree_hash::TreeHash as _;
 use tree_hash_derive::TreeHash;
 use types::{
     AttestationData, BeaconBlockHeader, BlsToExecutionChange, ConsolidationRequest, Deposit, DepositRequest,
@@ -381,6 +382,12 @@ pub struct SignedExecutionPayloadEnvelope {
     pub signature: Sig,
 }
 
+/// A signed beacon block of any fork, reduced to what the beacon block event reports.
+pub trait SignedBlock: std::fmt::Debug + Send + Sync {
+    /// The block's tree hash root, slot and proposer index.
+    fn summary(&self) -> (Hash256, u64, u64);
+}
+
 macro_rules! block {
     ($block:ident, $signed:ident, $body:ty) => {
         #[derive(Debug, Clone, Encode, Decode, TreeHash)]
@@ -396,6 +403,16 @@ macro_rules! block {
         pub struct $signed {
             pub message: $block,
             pub signature: Sig,
+        }
+
+        impl SignedBlock for $signed {
+            fn summary(&self) -> (Hash256, u64, u64) {
+                (
+                    self.message.tree_hash_root(),
+                    self.message.slot,
+                    self.message.proposer_index,
+                )
+            }
         }
     };
 }
@@ -432,6 +449,19 @@ pub struct AggregateAndProofElectra {
 #[derive(Debug, Clone, Encode, Decode, TreeHash)]
 pub struct SignedAggregateAndProofElectra {
     pub message: AggregateAndProofElectra,
+    pub signature: Sig,
+}
+
+#[derive(Debug, Clone, Encode, Decode, TreeHash)]
+pub struct AggregateAndProofGloas {
+    pub aggregator_index: u64,
+    pub aggregate: AttestationGloas,
+    pub selection_proof: Sig,
+}
+
+#[derive(Debug, Clone, Encode, Decode, TreeHash)]
+pub struct SignedAggregateAndProofGloas {
+    pub message: AggregateAndProofGloas,
     pub signature: Sig,
 }
 

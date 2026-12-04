@@ -5,15 +5,13 @@ use alloy_rlp::{Decodable, Encodable};
 use futures::{SinkExt, StreamExt};
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
-    DisconnectReason, EthVersion, HelloMessage, HelloMessageWithProtocols, P2PStream, Status, StatusEth69,
-    StatusMessage, UnauthedP2PStream,
+    EthVersion, HelloMessage, P2PStream, Status, StatusEth69, StatusMessage, UnauthedP2PStream,
     errors::{P2PHandshakeError, P2PStreamError},
-    protocol::Protocol,
 };
 use reth_network_peers::{AnyNode, NodeRecord, pk2id};
 use secp256k1::SecretKey;
 use tokio::{net::TcpStream, time::timeout};
-use xatu_common::rpcbootstrap::Bootstrap;
+use xatu_common::rpcbootstrap::{Bootstrap, disconnect_reason, hello};
 use xatu_proto::xatu::{ExecutionNodeStatus, execution_node_status};
 
 const STATUS: u8 = 0x00;
@@ -58,42 +56,11 @@ fn parse_record(record: &str) -> Result<NodeRecord, Failure> {
     }
 }
 
-fn hello(key: &SecretKey) -> HelloMessageWithProtocols {
-    HelloMessageWithProtocols::builder(pk2id(&key.public_key()))
-        .client_version(CLIENT_NAME)
-        .protocols([
-            Protocol::eth(EthVersion::Eth70),
-            Protocol::eth(EthVersion::Eth69),
-            Protocol::eth(EthVersion::Eth68),
-        ])
-        .port(0)
-        .build()
-}
-
-fn reason_string(reason: DisconnectReason) -> String {
-    match reason {
-        DisconnectReason::DisconnectRequested => "disconnect requested",
-        DisconnectReason::TcpSubsystemError => "network error",
-        DisconnectReason::ProtocolBreach => "breach of protocol",
-        DisconnectReason::UselessPeer => "useless peer",
-        DisconnectReason::TooManyPeers => "too many peers",
-        DisconnectReason::AlreadyConnected => "already connected",
-        DisconnectReason::IncompatibleP2PProtocolVersion => "incompatible p2p protocol version",
-        DisconnectReason::NullNodeIdentity => "invalid node identity",
-        DisconnectReason::ClientQuitting => "client quitting",
-        DisconnectReason::UnexpectedHandshakeIdentity => "unexpected identity",
-        DisconnectReason::ConnectedToSelf => "connected to self",
-        DisconnectReason::PingTimeout => "read timeout",
-        DisconnectReason::SubprotocolSpecific => "subprotocol error",
-    }
-    .to_string()
-}
-
 fn session_failure(e: &P2PStreamError) -> Failure {
     match e {
         P2PStreamError::Disconnected(reason)
         | P2PStreamError::HandshakeError(P2PHandshakeError::Disconnected(reason)) => {
-            Failure::Disconnected(reason_string(*reason))
+            Failure::Disconnected(disconnect_reason(*reason).to_string())
         }
         other => {
             tracing::debug!(error = %other, "error handling session");
@@ -139,7 +106,7 @@ async fn session(
     bootstrap: Option<&Bootstrap>,
 ) -> Result<ExecutionNodeStatus, Failure> {
     let (mut stream, their_hello) = UnauthedP2PStream::new(ecies)
-        .handshake(hello(key))
+        .handshake(hello(pk2id(&key.public_key()), CLIENT_NAME))
         .await
         .map_err(|e| session_failure(&e))?;
     let version = stream
@@ -151,7 +118,7 @@ async fn session(
             .status(version, None)
             .await
             .map_err(|e| provided_status_failure("failed to build initial provided Status", &e))?;
-        send(&mut stream, encode_status(&status)).await;
+        send(&mut stream, encode(STATUS, &status)).await;
     }
     loop {
         let msg = match timeout(READ_TIMEOUT, stream.next()).await {
@@ -173,7 +140,7 @@ async fn session(
                     .await
                     .map_err(|e| provided_status_failure("failed to build provided Status", &e))?;
             }
-            None => send(&mut stream, encode_status(&peer)).await,
+            None => send(&mut stream, encode(STATUS, &peer)).await,
         }
         return Ok(status);
     }
@@ -190,13 +157,6 @@ fn provided_status_failure(context: &str, e: &anyhow::Error) -> Failure {
     Failure::Disconnected("unknown".to_string())
 }
 
-fn encode_status(status: &StatusMessage) -> Bytes {
-    match status {
-        StatusMessage::Legacy(s) => encode(STATUS, s),
-        StatusMessage::Eth69(s) => encode(STATUS, s),
-    }
-}
-
 fn decode_status(
     record: &str,
     hello: &HelloMessage,
@@ -207,7 +167,12 @@ fn decode_status(
         tracing::debug!(error = %e, "error decoding status");
         Failure::Disconnected("unknown".to_string())
     };
-    let mut status = ExecutionNodeStatus {
+    let peer = if version < EthVersion::Eth69 {
+        StatusMessage::Legacy(Status::decode(body).map_err(decode_err)?)
+    } else {
+        StatusMessage::Eth69(StatusEth69::decode(body).map_err(decode_err)?)
+    };
+    let status = ExecutionNodeStatus {
         node_record: record.to_string(),
         name: hello.client_version.clone(),
         protocol_version: hello.protocol_version as u64,
@@ -219,28 +184,14 @@ fn decode_status(
                 version: c.version as u32,
             })
             .collect(),
+        network_id: peer.chain().id(),
+        head: peer.blockhash().to_vec(),
+        genesis: peer.genesis().to_vec(),
+        fork_id: Some(execution_node_status::ForkId {
+            hash: peer.forkid().hash.0.to_vec(),
+            next: peer.forkid().next,
+        }),
         ..Default::default()
-    };
-    let peer = if version < EthVersion::Eth69 {
-        let s = Status::decode(body).map_err(decode_err)?;
-        status.network_id = s.chain.id();
-        status.head = s.blockhash.to_vec();
-        status.genesis = s.genesis.to_vec();
-        status.fork_id = Some(execution_node_status::ForkId {
-            hash: s.forkid.hash.0.to_vec(),
-            next: s.forkid.next,
-        });
-        StatusMessage::Legacy(s)
-    } else {
-        let s = StatusEth69::decode(body).map_err(decode_err)?;
-        status.network_id = s.chain.id();
-        status.head = s.blockhash.to_vec();
-        status.genesis = s.genesis.to_vec();
-        status.fork_id = Some(execution_node_status::ForkId {
-            hash: s.forkid.hash.0.to_vec(),
-            next: s.forkid.next,
-        });
-        StatusMessage::Eth69(s)
     };
     Ok((status, peer))
 }

@@ -79,6 +79,7 @@ pub(crate) struct CoordinatorConfig {
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct CoordinatorClickHouseConfig {
     pub(crate) dsn: String,
+    pub(crate) tls: xatu_clickhouse::config::TlsConfig,
 }
 
 impl CoordinatorConfig {
@@ -414,38 +415,18 @@ impl P2pConfig {
     pub(crate) fn kind(&self) -> Result<P2pKind> {
         match self.p2p_type.as_str() {
             "static" => {
-                let c: StaticConfig = serde_yaml::from_value(self.raw())?;
+                let c: StaticConfig = xatu_common::config::decode(&self.raw())?;
                 c.validate()?;
                 Ok(P2pKind::Static(c))
             }
             "xatu" => {
-                let c: XatuConfig = serde_yaml::from_value(self.raw())?;
+                let c: XatuConfig = xatu_common::config::decode(&self.raw())?;
                 c.validate()?;
                 Ok(P2pKind::Xatu(c))
             }
             "unknown" => bail!("p2p type is required"),
             other => bail!("p2p type {other} is unknown"),
         }
-    }
-
-    pub(crate) fn parity(&self) -> Result<(Option<serde_json::Value>, Vec<String>)> {
-        fn typed<T: serde::de::DeserializeOwned + Serialize>(
-            raw: serde_yaml::Value,
-            ignored: &mut Vec<String>,
-        ) -> Result<serde_json::Value> {
-            let c: T = serde_ignored::deserialize(raw, |p| ignored.push(format!("p2p.config.{p}")))?;
-            Ok(serde_json::to_value(c)?)
-        }
-        let mut ignored = Vec::new();
-        if self.config.as_ref().is_none_or(serde_yaml::Value::is_null) {
-            return Ok((None, ignored));
-        }
-        let value = match self.p2p_type.as_str() {
-            "static" => typed::<StaticConfig>(self.raw(), &mut ignored)?,
-            "xatu" => typed::<XatuConfig>(self.raw(), &mut ignored)?,
-            _ => serde_json::to_value(self.raw())?,
-        };
-        Ok((Some(value), ignored))
     }
 }
 

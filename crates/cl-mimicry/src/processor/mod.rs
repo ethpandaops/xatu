@@ -11,10 +11,7 @@ use std::sync::{
 use anyhow::Result;
 use xatu_proto::{
     pbjson_types::StringValue,
-    xatu::{
-        ClientMeta, DecoratedEvent, Event, Meta, client_meta::AdditionalData, decorated_event::Data,
-        event::Name,
-    },
+    xatu::{ClientMeta, DecoratedEvent, client_meta::AdditionalData, decorated_event::Data, event::Name},
 };
 
 use crate::{
@@ -23,7 +20,7 @@ use crate::{
     event::TraceEvent,
     metrics::Metrics,
     sharding::{Reason, TopicConfigMemo, UnifiedSharder},
-    util::{sv, timestamp},
+    util::{i64v, sv, timestamp},
     wallclock::Wallclock,
 };
 
@@ -41,7 +38,7 @@ pub struct Processor {
     events: EventConfig,
 }
 
-/// A batch handed to the output handler: `HandleDecoratedEvent` or `HandleDecoratedEvents`.
+/// A batch of decorated events handed to the outputs together.
 pub type Emitted = Vec<DecoratedEvent>;
 
 pub struct ProcessorParts {
@@ -98,7 +95,7 @@ impl Processor {
         &self.network
     }
 
-    /// `HandleHermesEvent`: routes a trace event and returns the batches to output.
+    /// Routes a trace event and returns the batches to output.
     pub fn handle_hermes_event(&self, event: &TraceEvent) -> Result<Vec<Emitted>> {
         tracing::trace!(module = crate::MODULE, component = "processor", r#type = %event.kind, "Received Hermes event");
         let trace_meta = xatu_proto::xatu::libp2p::TraceEventMetadata {
@@ -135,13 +132,15 @@ impl Processor {
 
     fn meta_with(&self, additional: AdditionalData) -> ClientMeta {
         let mut meta = self.client_meta.clone();
-        meta.clock_drift = u64::try_from(self.clock_drift.load(Ordering::Relaxed) / 1_000_000).unwrap_or(0);
+        let drift_ms = self.clock_drift.load(Ordering::Relaxed) / 1_000_000;
+        meta.clock_drift = drift_ms as u64;
+        meta.clock_drift_ms = i64v(drift_ms);
         meta.additional_data = Some(additional);
         meta
     }
 
     fn decorated(&self, name: Name, event: &TraceEvent, client: ClientMeta, data: Data) -> DecoratedEvent {
-        decorated_at(name, self.adjusted(event.timestamp_ns), new_id(), client, data)
+        DecoratedEvent::new(name, timestamp(self.adjusted(event.timestamp_ns)), client, data)
     }
 
     fn adjusted(&self, ns: i128) -> i128 {
@@ -265,31 +264,6 @@ impl Processor {
         }
         out
     }
-}
-
-pub(crate) fn decorated_at(
-    name: Name,
-    at_ns: i128,
-    id: String,
-    client: ClientMeta,
-    data: Data,
-) -> DecoratedEvent {
-    DecoratedEvent {
-        event: Some(Event {
-            name: name as i32,
-            date_time: Some(timestamp(at_ns)),
-            id,
-        }),
-        meta: Some(Meta {
-            client: Some(client),
-            server: None,
-        }),
-        data: Some(data),
-    }
-}
-
-pub fn new_id() -> String {
-    uuid::Uuid::new_v4().to_string()
 }
 
 #[expect(

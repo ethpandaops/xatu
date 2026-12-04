@@ -1,4 +1,3 @@
-use super::enrichment::network_name;
 use crate::route::generated::libp2p_peer::Batch;
 use crate::route::prelude::*;
 

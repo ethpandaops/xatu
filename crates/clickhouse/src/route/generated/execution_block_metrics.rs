@@ -371,13 +371,13 @@ impl Flatten for Batch {
         let Some(p) = payload!(event, ExecutionBlockMetrics) else {
             return Err(invalid("nil execution_block_metrics payload"));
         };
-        if p.block_number.as_ref().map(|v| v.value).is_none() {
+        if p.block_number.as_ref().is_none() {
             return Err(invalid("nil payload.block_number"));
         }
-        if p.gas_used.as_ref().map(|v| v.value).is_none() {
+        if p.gas_used.as_ref().is_none() {
             return Err(invalid("nil payload.gas_used"));
         }
-        if p.tx_count.as_ref().map(|v| v.value).is_none() {
+        if p.tx_count.as_ref().is_none() {
             return Err(invalid("nil payload.tx_count"));
         }
         let now = now_secs();
@@ -385,13 +385,10 @@ impl Flatten for Batch {
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
         self.source.push(p.source.as_str());
-        self.block_number
-            .push(p.block_number.as_ref().map(|v| v.value).unwrap_or_default());
+        self.block_number.push(u64v(p.block_number.as_ref()));
         self.block_hash.push(p.block_hash.as_str());
-        self.gas_used
-            .push(p.gas_used.as_ref().map(|v| v.value).unwrap_or_default());
-        self.tx_count
-            .push(p.tx_count.as_ref().map(|v| v.value).unwrap_or_default());
+        self.gas_used.push(u64v(p.gas_used.as_ref()));
+        self.tx_count.push(u32v(p.tx_count.as_ref()));
         self.execution_ms
             .push(p.execution_ms.as_ref().map(|v| v.value).unwrap_or_default());
         self.state_read_ms
@@ -404,90 +401,36 @@ impl Flatten for Batch {
             .push(p.total_ms.as_ref().map(|v| v.value).unwrap_or_default());
         self.mgas_per_sec
             .push(p.mgas_per_sec.as_ref().map(|v| v.value).unwrap_or_default());
-        self.state_reads_accounts.push(
-            p.state_reads
-                .as_ref()
-                .and_then(|x| x.accounts.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_reads_storage_slots.push(
-            p.state_reads
-                .as_ref()
-                .and_then(|x| x.storage_slots.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_reads_code.push(
-            p.state_reads
-                .as_ref()
-                .and_then(|x| x.code.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_reads_code_bytes.push(
-            p.state_reads
-                .as_ref()
-                .and_then(|x| x.code_bytes.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_writes_accounts.push(
+        self.state_reads_accounts
+            .push(u64v(p.state_reads.as_ref().and_then(|x| x.accounts.as_ref())));
+        self.state_reads_storage_slots.push(u64v(
+            p.state_reads.as_ref().and_then(|x| x.storage_slots.as_ref()),
+        ));
+        self.state_reads_code
+            .push(u64v(p.state_reads.as_ref().and_then(|x| x.code.as_ref())));
+        self.state_reads_code_bytes
+            .push(u64v(p.state_reads.as_ref().and_then(|x| x.code_bytes.as_ref())));
+        self.state_writes_accounts
+            .push(u64v(p.state_writes.as_ref().and_then(|x| x.accounts.as_ref())));
+        self.state_writes_accounts_deleted.push(u64v(
+            p.state_writes.as_ref().and_then(|x| x.accounts_deleted.as_ref()),
+        ));
+        self.state_writes_storage_slots.push(u64v(
+            p.state_writes.as_ref().and_then(|x| x.storage_slots.as_ref()),
+        ));
+        self.state_writes_storage_slots_deleted.push(u64v(
             p.state_writes
                 .as_ref()
-                .and_then(|x| x.accounts.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_writes_accounts_deleted.push(
-            p.state_writes
-                .as_ref()
-                .and_then(|x| x.accounts_deleted.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_writes_storage_slots.push(
-            p.state_writes
-                .as_ref()
-                .and_then(|x| x.storage_slots.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_writes_storage_slots_deleted.push(
-            p.state_writes
-                .as_ref()
-                .and_then(|x| x.storage_slots_deleted.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_writes_code.push(
-            p.state_writes
-                .as_ref()
-                .and_then(|x| x.code.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.state_writes_code_bytes.push(
-            p.state_writes
-                .as_ref()
-                .and_then(|x| x.code_bytes.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.account_cache_hits.push(
-            p.account_cache
-                .as_ref()
-                .and_then(|x| x.hits.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.account_cache_misses.push(
-            p.account_cache
-                .as_ref()
-                .and_then(|x| x.misses.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+                .and_then(|x| x.storage_slots_deleted.as_ref()),
+        ));
+        self.state_writes_code
+            .push(u64v(p.state_writes.as_ref().and_then(|x| x.code.as_ref())));
+        self.state_writes_code_bytes
+            .push(u64v(p.state_writes.as_ref().and_then(|x| x.code_bytes.as_ref())));
+        self.account_cache_hits
+            .push(i64v(p.account_cache.as_ref().and_then(|x| x.hits.as_ref())));
+        self.account_cache_misses
+            .push(i64v(p.account_cache.as_ref().and_then(|x| x.misses.as_ref())));
         self.account_cache_hit_rate.push(
             p.account_cache
                 .as_ref()
@@ -495,20 +438,10 @@ impl Flatten for Batch {
                 .map(|v| v.value)
                 .unwrap_or_default(),
         );
-        self.storage_cache_hits.push(
-            p.storage_cache
-                .as_ref()
-                .and_then(|x| x.hits.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.storage_cache_misses.push(
-            p.storage_cache
-                .as_ref()
-                .and_then(|x| x.misses.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.storage_cache_hits
+            .push(i64v(p.storage_cache.as_ref().and_then(|x| x.hits.as_ref())));
+        self.storage_cache_misses
+            .push(i64v(p.storage_cache.as_ref().and_then(|x| x.misses.as_ref())));
         self.storage_cache_hit_rate.push(
             p.storage_cache
                 .as_ref()
@@ -516,20 +449,10 @@ impl Flatten for Batch {
                 .map(|v| v.value)
                 .unwrap_or_default(),
         );
-        self.code_cache_hits.push(
-            p.code_cache
-                .as_ref()
-                .and_then(|x| x.hits.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.code_cache_misses.push(
-            p.code_cache
-                .as_ref()
-                .and_then(|x| x.misses.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.code_cache_hits
+            .push(i64v(p.code_cache.as_ref().and_then(|x| x.hits.as_ref())));
+        self.code_cache_misses
+            .push(i64v(p.code_cache.as_ref().and_then(|x| x.misses.as_ref())));
         self.code_cache_hit_rate.push(
             p.code_cache
                 .as_ref()
@@ -537,20 +460,10 @@ impl Flatten for Batch {
                 .map(|v| v.value)
                 .unwrap_or_default(),
         );
-        self.code_cache_hit_bytes.push(
-            p.code_cache
-                .as_ref()
-                .and_then(|x| x.hit_bytes.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.code_cache_miss_bytes.push(
-            p.code_cache
-                .as_ref()
-                .and_then(|x| x.miss_bytes.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.code_cache_hit_bytes
+            .push(i64v(p.code_cache.as_ref().and_then(|x| x.hit_bytes.as_ref())));
+        self.code_cache_miss_bytes
+            .push(i64v(p.code_cache.as_ref().and_then(|x| x.miss_bytes.as_ref())));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

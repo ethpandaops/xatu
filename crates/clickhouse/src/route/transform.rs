@@ -1,7 +1,7 @@
 use pbjson_types::UInt64Value;
 use ruint::aliases::U256;
 
-use crate::route::convert::{parse_u64_strict, parse_u256, seahash_i64};
+use crate::route::convert::{parse_ipv6, parse_u64_strict, parse_u256, seahash_i64};
 
 pub(crate) fn nonempty(s: &str) -> Option<&str> {
     (!s.is_empty()).then_some(s)
@@ -62,7 +62,6 @@ pub(crate) fn depth_map(src: &std::collections::HashMap<u32, u64>) -> std::colle
         .collect()
 }
 
-// Overflow saturates; anything but decimal digits is zero.
 pub(crate) fn u64_digits(s: &str) -> u64 {
     if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) {
         s.parse::<u64>().unwrap_or(u64::MAX)
@@ -152,4 +151,79 @@ pub(crate) fn seahash_or_zero(s: &str) -> i64 {
 
 pub(crate) fn nonzero_string(v: u64) -> String {
     if v == 0 { String::new() } else { v.to_string() }
+}
+
+pub(crate) struct Multiaddr<'a> {
+    pub(crate) protocol: &'a str,
+    pub(crate) ip: Option<std::net::Ipv6Addr>,
+    pub(crate) transport_protocol: &'a str,
+    pub(crate) port: Option<u16>,
+}
+
+pub(crate) fn parse_multiaddr(addr: &str) -> Multiaddr<'_> {
+    let parts: Vec<&str> = addr.split('/').collect();
+    let (protocol, ip, transport_protocol, port) = match parts[..] {
+        [_, protocol, ip, transport, port, ..] => {
+            (protocol, ip, transport, parse_u64_strict(port).unwrap_or(0))
+        }
+        _ => ("", "", "", 0),
+    };
+    Multiaddr {
+        protocol,
+        ip: (!addr.is_empty()).then(|| parse_ipv6(ip)),
+        transport_protocol,
+        port: (port > 0).then_some(port as u16),
+    }
+}
+
+pub(crate) fn conn_direction(direction: Option<u32>) -> &'static str {
+    match direction {
+        None => "",
+        Some(1) => "inbound",
+        Some(2) => "outbound",
+        Some(_) => "unknown",
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Client<'a> {
+    pub(crate) implementation: String,
+    pub(crate) version: &'a str,
+    pub(crate) version_major: &'a str,
+    pub(crate) version_minor: &'a str,
+    pub(crate) version_patch: &'a str,
+}
+
+pub(crate) fn parse_consensus_client(name: &str) -> Client<'_> {
+    client(name, |parts, _| parts.len() > 2 && parts[0] == parts[1])
+}
+
+pub(crate) fn parse_execution_client(name: &str) -> Client<'_> {
+    client(name, |parts, implementation| {
+        implementation == "coregeth" && parts.len() > 2
+    })
+}
+
+fn client(name: &str, skip_one: fn(&[&str], &str) -> bool) -> Client<'_> {
+    let parts: Vec<&str> = name.splitn(4, '/').collect();
+    if parts.len() <= 1 {
+        return Client::default();
+    }
+    let implementation = parts[0].to_lowercase();
+    let version = if skip_one(&parts, &implementation) {
+        parts[2]
+    } else {
+        parts[1]
+    };
+    let mut numbers = version.splitn(3, '.');
+    let major = numbers.next().unwrap_or("");
+    let minor = numbers.next().unwrap_or("");
+    let patch = numbers.next().unwrap_or("");
+    Client {
+        implementation,
+        version,
+        version_major: major.strip_prefix('v').unwrap_or(major),
+        version_minor: minor,
+        version_patch: patch.find(['-', '+', ' ']).map_or(patch, |i| &patch[..i]),
+    }
 }

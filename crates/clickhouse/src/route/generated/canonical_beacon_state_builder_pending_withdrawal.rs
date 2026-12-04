@@ -101,10 +101,10 @@ impl Flatten for Batch {
             ));
         };
         let a = additional_data!(event, EthV1BeaconStateBuilderPendingWithdrawal);
-        if p.amount.as_ref().map(|v| v.value).is_none() {
+        if p.amount.as_ref().is_none() {
             return Err(invalid("nil payload.amount"));
         }
-        if p.builder_index.as_ref().map(|v| v.value).is_none() {
+        if p.builder_index.as_ref().is_none() {
             return Err(invalid("nil payload.builder_index"));
         }
         if p.fee_recipient.is_empty() {
@@ -112,38 +112,26 @@ impl Flatten for Batch {
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
-        if a.and_then(|x| x.position_in_queue.as_ref())
-            .map(|v| v.value)
-            .is_none()
-        {
+        if a.and_then(|x| x.position_in_queue.as_ref()).is_none() {
             return Err(invalid("nil additional.position_in_queue"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.state_id.push(a.map_or("", |x| x.state_id.as_str()));
-        self.position_in_queue.push(
-            a.and_then(|x| x.position_in_queue.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.position_in_queue
+            .push(u64v(a.and_then(|x| x.position_in_queue.as_ref())) as u32);
         self.fee_recipient.push(p.fee_recipient.as_str());
-        self.amount
-            .push(p.amount.as_ref().map(|v| v.value).unwrap_or_default());
+        self.amount.push(u64v(p.amount.as_ref()));
         self.builder_index.push(
             p.builder_index
                 .as_ref()

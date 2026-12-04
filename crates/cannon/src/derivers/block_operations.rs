@@ -1,6 +1,5 @@
-use anyhow::{Result, bail};
-use ssz::Encode;
-use types::{AttesterSlashingRef, SignedBeaconBlock};
+use anyhow::{Result, anyhow, bail};
+use types::{BeaconBlockBodyRef, IndexedAttestationRef, SignedBeaconBlock};
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -99,13 +98,10 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
         clippy::unnecessary_wraps,
         reason = "optional proto message fields take an Option"
     )]
-    fn conv<S: Encode>(
-        indices: &[u64],
-        data: &types::AttestationData,
-        sig: &S,
-    ) -> Option<v1::IndexedAttestationV2> {
+    fn conv(a: IndexedAttestationRef<'_, E>) -> Option<v1::IndexedAttestationV2> {
+        let data = a.data();
         Some(v1::IndexedAttestationV2 {
-            attesting_indices: indices.iter().copied().filter_map(u64v).collect(),
+            attesting_indices: a.attesting_indices_iter().copied().filter_map(u64v).collect(),
             data: Some(v1::AttestationDataV2 {
                 slot: u64v(data.slot.as_u64()),
                 index: u64v(data.index),
@@ -119,67 +115,24 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
                     root: root(&data.target.root),
                 }),
             }),
-            signature: ssz_hex(sig),
+            signature: ssz_hex(a.signature()),
         })
     }
     b.message()
         .body()
         .attester_slashings()
-        .map(|s| match s {
-            AttesterSlashingRef::Base(s) => v1::AttesterSlashingV2 {
-                attestation_1: conv(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: conv(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
-            AttesterSlashingRef::Electra(s) => v1::AttesterSlashingV2 {
-                attestation_1: conv(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: conv(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
-            AttesterSlashingRef::Gloas(s) => v1::AttesterSlashingV2 {
-                attestation_1: conv(
-                    &s.attestation_1.attesting_indices,
-                    &s.attestation_1.data,
-                    &s.attestation_1.signature,
-                ),
-                attestation_2: conv(
-                    &s.attestation_2.attesting_indices,
-                    &s.attestation_2.data,
-                    &s.attestation_2.signature,
-                ),
-            },
+        .map(|s| v1::AttesterSlashingV2 {
+            attestation_1: conv(s.attestation_1()),
+            attestation_2: conv(s.attestation_2()),
         })
         .collect()
 }
 
-macro_rules! basic_list {
-    ($b:expr, $field:ident) => {
-        match $b {
-            SignedBeaconBlock::Base(b) => &b.message.body.$field[..],
-            SignedBeaconBlock::Altair(b) => &b.message.body.$field[..],
-            SignedBeaconBlock::Bellatrix(b) => &b.message.body.$field[..],
-            SignedBeaconBlock::Capella(b) => &b.message.body.$field[..],
-            SignedBeaconBlock::Deneb(b) => &b.message.body.$field[..],
-            SignedBeaconBlock::Electra(b) => &b.message.body.$field[..],
-            SignedBeaconBlock::Fulu(b) => &b.message.body.$field[..],
-            SignedBeaconBlock::Gloas(b) => &b.message.body.$field[..],
-            other => bail!("unsupported block version {}", other.fork_name_unchecked()),
-        }
-    };
+fn body(b: &SignedBeaconBlock<E>) -> Result<BeaconBlockBodyRef<'_, E>> {
+    if let SignedBeaconBlock::Heze(_) = b {
+        bail!("unsupported block version {}", b.fork_name_unchecked());
+    }
+    Ok(b.message().body())
 }
 
 fn proposer_slashings(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::ProposerSlashingV2>> {
@@ -195,7 +148,8 @@ fn proposer_slashings(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::ProposerSlashi
             signature: ssz_hex(&h.signature),
         })
     };
-    Ok(basic_list!(b, proposer_slashings)
+    Ok(body(b)?
+        .proposer_slashings()
         .iter()
         .map(|s| v1::ProposerSlashingV2 {
             signed_header_1: header(&s.signed_header_1),
@@ -205,7 +159,8 @@ fn proposer_slashings(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::ProposerSlashi
 }
 
 fn voluntary_exits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::SignedVoluntaryExitV2>> {
-    Ok(basic_list!(b, voluntary_exits)
+    Ok(body(b)?
+        .voluntary_exits()
         .iter()
         .map(|e| v1::SignedVoluntaryExitV2 {
             message: Some(v1::VoluntaryExitV2 {
@@ -218,7 +173,8 @@ fn voluntary_exits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::SignedVoluntaryEx
 }
 
 fn deposits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::DepositV2>> {
-    Ok(basic_list!(b, deposits)
+    Ok(body(b)?
+        .deposits()
         .iter()
         .map(|d| v1::DepositV2 {
             proof: d.proof.iter().map(root).collect(),
@@ -233,17 +189,15 @@ fn deposits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::DepositV2>> {
 }
 
 fn bls_changes(b: &SignedBeaconBlock<E>) -> Result<Vec<v2::SignedBlsToExecutionChangeV2>> {
-    let changes = match b {
-        SignedBeaconBlock::Capella(b) => &b.message.body.bls_to_execution_changes[..],
-        SignedBeaconBlock::Deneb(b) => &b.message.body.bls_to_execution_changes[..],
-        SignedBeaconBlock::Electra(b) => &b.message.body.bls_to_execution_changes[..],
-        SignedBeaconBlock::Fulu(b) => &b.message.body.bls_to_execution_changes[..],
-        SignedBeaconBlock::Gloas(b) => &b.message.body.bls_to_execution_changes[..],
-        other => bail!(
-            "failed to obtain BLS to execution changes: unsupported block version {}",
-            other.fork_name_unchecked()
-        ),
-    };
+    let changes = body(b)
+        .ok()
+        .and_then(|body| body.bls_to_execution_changes().ok())
+        .ok_or_else(|| {
+            anyhow!(
+                "failed to obtain BLS to execution changes: unsupported block version {}",
+                b.fork_name_unchecked()
+            )
+        })?;
     Ok(changes
         .iter()
         .map(|c| v2::SignedBlsToExecutionChangeV2 {

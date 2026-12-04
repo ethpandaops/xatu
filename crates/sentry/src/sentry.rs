@@ -3,7 +3,7 @@ use std::{
     future::Future,
     hash::{Hash, Hasher},
     sync::{
-        Arc, Mutex, OnceLock, RwLock,
+        Arc, OnceLock,
         atomic::{AtomicI64, AtomicU64, Ordering},
     },
     time::{Duration, Instant, SystemTime},
@@ -12,15 +12,16 @@ use std::{
 use anyhow::{Result, anyhow};
 use eth2::types::{BlockId, EventKind};
 use futures::{FutureExt, Stream, StreamExt};
+use parking_lot::{Mutex, RwLock};
 use prometheus::{CounterVec, GaugeVec};
 use tokio::sync::mpsc;
-use tokio_util::sync::CancellationToken;
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use tracing::Instrument;
 use types::{
     Hash256, PayloadAttestationMessage, SignedBeaconBlock, SignedExecutionPayloadBidGloas,
     SignedProposerPreferences,
 };
-use xatu_common::output::Sink;
+use xatu_common::output::{Sink, SinkErrorLimiter};
 use xatu_proto::{
     pbjson_types::{Int64Value, UInt64Value},
     xatu::{
@@ -36,17 +37,15 @@ use xatu_proto::{
 };
 
 use crate::{
-    beacon::{BeaconNode, DutyUpdate, EpochCommittees, Spec},
+    beacon::{BeaconNode, DutyUpdate, EpochCommittees, NETWORK_NAME_UNKNOWN, Spec},
     block,
     cache::{DuplicateCache, hash_bytes},
     config::Config,
     events::{self, Converted, Stamp, decorate, root},
     forkchoice::ForkChoice,
-    hexfmt::prefixed,
-    networks::NETWORK_NAME_UNKNOWN,
     sse,
 };
-use xatu_common::duration;
+use xatu_common::{bytes::hex0x, duration};
 
 const DEFAULT_TOPICS: &[&str] = &[
     "attestation",
@@ -73,7 +72,7 @@ pub(crate) struct Sentry {
     id: String,
     pub(crate) beacon: Arc<BeaconNode>,
     sinks: Vec<Arc<dyn Sink>>,
-    sink_suppress: Vec<Mutex<(Option<Instant>, u64)>>,
+    sink_suppress: Vec<SinkErrorLimiter>,
     pub(crate) cache: DuplicateCache,
     clock_drift_ms: AtomicI64,
     metrics: Metrics,
@@ -83,6 +82,8 @@ pub(crate) struct Sentry {
     stream_counts: Mutex<HashMap<String, Arc<AtomicU64>>>,
     producers: Mutex<Vec<tokio::task::AbortHandle>>,
     subscriptions: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    tasks: TaskTracker,
+    abandon_tasks: CancellationToken,
     stopping: CancellationToken,
     drain_deadline: OnceLock<Instant>,
     pub(crate) fork_choice: ForkChoice,
@@ -96,7 +97,7 @@ impl Sentry {
         beacon: Arc<BeaconNode>,
         sinks: Vec<Arc<dyn Sink>>,
     ) -> Arc<Self> {
-        let sink_suppress = sinks.iter().map(|_| Mutex::new((None, 0))).collect();
+        let sink_suppress = sinks.iter().map(|_| SinkErrorLimiter::default()).collect();
         Arc::new(Self {
             config,
             preset_name,
@@ -129,6 +130,8 @@ impl Sentry {
             stream_counts: Mutex::new(HashMap::new()),
             producers: Mutex::new(Vec::new()),
             subscriptions: Mutex::new(Vec::new()),
+            tasks: TaskTracker::new(),
+            abandon_tasks: CancellationToken::new(),
             stopping: CancellationToken::new(),
             drain_deadline: OnceLock::new(),
             fork_choice: ForkChoice::new(),
@@ -161,12 +164,6 @@ impl Sentry {
         }
         let node_version = self.beacon.node_version();
         let meta = ClientMeta {
-            name,
-            version: xatu_common::version::short(),
-            id: self.id.clone(),
-            implementation: xatu_common::version::IMPLEMENTATION.to_string(),
-            module_name: ModuleName::Sentry as i32,
-            os: xatu_common::version::os().to_string(),
             clock_drift: 0,
             clock_drift_ms: None,
             ethereum: Some(client_meta::Ethereum {
@@ -176,40 +173,30 @@ impl Sentry {
                 }),
                 execution: Some(client_meta::ethereum::Execution::default()),
                 consensus: Some(client_meta::ethereum::Consensus {
-                    implementation: client_from_string(&node_version),
+                    implementation: xatu_common::version::client_from_version(&node_version),
                     version: node_version,
                 }),
             }),
             labels: self.config.labels.clone(),
             preset_name: self.preset_name.clone(),
             additional_data: None,
+            ..xatu_common::version::client_meta(name, &self.id, ModuleName::Sentry)
         };
-        *self
-            .base_meta
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(meta);
+        *self.base_meta.write() = Arc::new(meta);
         Ok(())
     }
 
     /// The client meta for an event whose timestamps were shifted by
     /// `drift_ms`, the NTP correction read once for that event.
     pub(crate) fn client_meta(&self, drift_ms: i64) -> ClientMeta {
-        let base = self
-            .base_meta
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
+        let base = self.base_meta.read().clone();
         if base.id.is_empty()
             && let Err(e) = self.refresh_meta()
         {
             tracing::error!(module = "sentry", error = %e, "Failed to create client meta");
         }
-        let mut meta = (**self
-            .base_meta
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner))
-        .clone();
-        meta.clock_drift = self.clock_drift_ms.load(Ordering::Relaxed) as u64;
+        let mut meta = (**self.base_meta.read()).clone();
+        meta.clock_drift = drift_ms as u64;
         meta.clock_drift_ms = Some(Int64Value { value: drift_ms });
         meta
     }
@@ -234,23 +221,17 @@ impl Sentry {
         self.exported.fetch_add(1, Ordering::Relaxed);
         let event = Arc::new(event);
         for (i, sink) in self.sinks.iter().enumerate() {
-            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await {
-                let mut s = self.sink_suppress[i]
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if s.0.is_some_and(|t| t.elapsed() < Duration::from_secs(10)) {
-                    s.1 += 1;
-                    continue;
-                }
+            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await
+                && let Some(suppressed) = self.sink_suppress[i].allow()
+            {
                 tracing::error!(
                     module = "sentry",
                     error = %e,
                     sink = sink.sink_type(),
                     event_type = event_type,
-                    suppressed = s.1,
+                    suppressed,
                     "Failed to send event to sink"
                 );
-                *s = (Some(Instant::now()), 0);
             }
         }
         Ok(())
@@ -275,7 +256,6 @@ impl Sentry {
     fn stream_counter(&self, topic: &str) -> Arc<AtomicU64> {
         self.stream_counts
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(topic.to_string())
             .or_default()
             .clone()
@@ -409,6 +389,12 @@ impl Sentry {
                 Some(Ok(chunk)) => {
                     decoder.push(&chunk);
                     self.enqueue(&mut decoder, topic, queue, overflow);
+                    if decoder.overflowed() {
+                        return Attempt::Failed(format!(
+                            "event stream message is larger than {} bytes",
+                            sse::MAX_MESSAGE
+                        ));
+                    }
                 }
                 Some(Err(e)) => return Attempt::Failed(e.to_string()),
                 None if self.stopping.is_cancelled() => {
@@ -524,16 +510,6 @@ impl Sentry {
 
     async fn on_typed(self: &Arc<Self>, ev: EventKind<Spec>, stamp: Stamp) -> Result<()> {
         let now = stamp.at;
-        if let EventKind::Block(b) = &ev
-            && self.config.beacon_blob_enabled()
-        {
-            let me = self.clone();
-            let (root, slot) = (b.block, b.slot.as_u64());
-            tokio::spawn(async move {
-                tokio::time::sleep(Duration::from_secs(1)).await;
-                me.fetch_and_emit_beacon_blobs(root, slot).await;
-            });
-        }
         self.beacon.synced()?;
         let w = self
             .beacon
@@ -556,11 +532,19 @@ impl Sentry {
                 if Self::dedupe_typed(&c.block, b)? {
                     return Ok(());
                 }
+                if self.config.beacon_blob.enabled {
+                    let me = self.clone();
+                    let (root, slot) = (b.block, b.slot.as_u64());
+                    self.spawn_task(async move {
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        me.fetch_and_emit_beacon_blobs(root, slot).await;
+                    });
+                }
                 let converted = events::block(&w, now, b);
                 self.emit(converted, stamp).await?;
                 let me = self.clone();
                 let root = b.block;
-                tokio::spawn(async move {
+                self.spawn_task(async move {
                     tokio::time::sleep(Duration::from_secs(1)).await;
                     me.fetch_and_emit_block(root, stamp).await;
                 });
@@ -650,10 +634,10 @@ impl Sentry {
                 }
                 self.emit(events::chain_reorg(&w, now, &r), stamp).await?;
                 let me = self.clone();
-                tokio::spawn(async move { me.beacon.on_chain_reorg().await });
-                if self.config.fork_choice().enabled && self.config.fork_choice().on_re_org_event.enabled {
+                self.spawn_task(async move { me.beacon.on_chain_reorg().await });
+                if self.config.fork_choice.enabled && self.config.fork_choice.on_re_org_event.enabled {
                     let me = self.clone();
-                    tokio::spawn(async move {
+                    self.spawn_task(async move {
                         if let Err(e) = me.on_reorg_fork_choice(&r, stamp).await {
                             tracing::error!(module = "sentry", error = %e, "Failed to fetch fork choice after re-org event");
                         }
@@ -751,7 +735,7 @@ impl Sentry {
         let Some(w) = self.beacon.wallclock() else {
             return;
         };
-        if data.slot < w.current_slot().wrapping_sub(16) {
+        if data.slot < w.current_slot().saturating_sub(16) {
             return;
         }
         if matches!(data.version, "phase0" | "altair") {
@@ -762,17 +746,7 @@ impl Sentry {
                 "Failed to get execution transactions"
             );
         }
-        let mut tx_bytes = Vec::new();
-        let mut tx_size = 0u64;
-        for t in &data.transactions {
-            tx_size += t.len() as u64;
-            tx_bytes.extend_from_slice(t);
-        }
-        let compressed = |b: &[u8]| {
-            snap::raw::Encoder::new()
-                .compress_vec(b)
-                .map_or(0, |c| c.len() as u64)
-        };
+        let tx_bytes = data.transactions.concat();
         let extra = AdditionalEthV2BeaconBlockV2Data {
             slot: Some(w.slot_v2(data.slot, true)),
             epoch: Some(w.epoch_v2(w.epoch_of_slot(data.slot))),
@@ -783,14 +757,16 @@ impl Sentry {
                 value: data.message_ssz.len() as u64,
             }),
             total_bytes_compressed: Some(UInt64Value {
-                value: compressed(&data.message_ssz),
+                value: block::snappy_len(&data.message_ssz),
             }),
             transactions_count: Some(UInt64Value {
                 value: data.transactions.len() as u64,
             }),
-            transactions_total_bytes: Some(UInt64Value { value: tx_size }),
+            transactions_total_bytes: Some(UInt64Value {
+                value: tx_bytes.len() as u64,
+            }),
             transactions_total_bytes_compressed: Some(UInt64Value {
-                value: compressed(&tx_bytes),
+                value: block::snappy_len(&tx_bytes),
             }),
             payload_present: None,
         };
@@ -855,7 +831,7 @@ impl Sentry {
                 block_root: root(&block_root),
                 block_parent_root: root(&parent),
                 proposer_index: Some(UInt64Value { value: proposer }),
-                kzg_commitment: prefixed(&commitment.0),
+                kzg_commitment: hex0x(&commitment.0),
                 versioned_hash: root(&versioned),
             };
             if self.beacon.synced().is_err() {
@@ -931,7 +907,7 @@ impl Sentry {
                 name: Name::BeaconApiEthV1ProposerDuty,
                 data: Data::EthV1ProposerDuty(ev1::ProposerDuty {
                     slot: Some(UInt64Value { value: slot }),
-                    pubkey: prefixed(&duty.pubkey.serialize()),
+                    pubkey: hex0x(&duty.pubkey.serialize()),
                     validator_index: Some(UInt64Value {
                         value: duty.validator_index,
                     }),
@@ -960,12 +936,12 @@ impl Sentry {
             while let Some(update) = rx.recv().await {
                 match update {
                     DutyUpdate::Proposers(duties) => {
-                        if me.config.proposer_duty_enabled() {
+                        if me.config.proposer_duty.enabled {
                             me.emit_proposer_duties(&duties).await;
                         }
                     }
                     DutyUpdate::Committees(epoch, committees) => {
-                        if !me.config.beacon_committees_enabled() || !is_ready.load(Ordering::Relaxed) {
+                        if !me.config.beacon_committees.enabled || !is_ready.load(Ordering::Relaxed) {
                             continue;
                         }
                         let current = me.beacon.wallclock().map_or(0, |w| w.current_epoch());
@@ -1001,7 +977,7 @@ impl Sentry {
             }
         });
         let epoch = self.beacon.wallclock().map_or(0, |w| w.current_epoch());
-        if self.config.beacon_committees_enabled() {
+        if self.config.beacon_committees.enabled {
             match self.beacon.attestation_duties(epoch) {
                 Ok(c) => self.emit_committees(epoch, &c).await,
                 Err(e) => {
@@ -1009,14 +985,14 @@ impl Sentry {
                 }
             }
         }
-        if self.config.proposer_duty_enabled() {
+        if self.config.proposer_duty.enabled {
             match self.beacon.proposer_duties(epoch) {
                 Ok(d) => self.emit_proposer_duties(&d).await,
                 Err(e) => tracing::error!(module = "sentry", error = %e, "Failed to obtain proposer duties"),
             }
         }
         self.spawn_subscriptions();
-        if self.config.beacon_blob_enabled() {
+        if self.config.beacon_blob.enabled {
             tracing::info!(module = "sentry", "Beacon blob metadata emission enabled");
         }
         crate::schedules::start(self);
@@ -1046,7 +1022,6 @@ impl Sentry {
         let mut counts: Vec<(String, u64)> = self
             .stream_counts
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
             .map(|(k, v)| (k.clone(), v.swap(0, Ordering::Relaxed)))
             .filter(|(_, c)| *c > 0)
@@ -1083,31 +1058,48 @@ impl Sentry {
         F: Future<Output = ()> + Send + 'static,
     {
         let handle = tokio::spawn(fut).abort_handle();
-        self.producers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(handle);
+        self.producers.lock().push(handle);
+    }
+
+    /// Runs `fut` in the background until it finishes or until shutdown gives up waiting for it,
+    /// whichever comes first. Shutdown waits for these tasks before it stops the sinks.
+    pub(crate) fn spawn_task<F>(&self, fut: F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let abandon = self.abandon_tasks.clone();
+        self.tasks.spawn(async move {
+            tokio::select! {
+                () = abandon.cancelled() => {}
+                () = fut => {}
+            }
+        });
+    }
+
+    async fn stop_tasks(&self) {
+        self.tasks.close();
+        if tokio::time::timeout(TASK_DRAIN, self.tasks.wait()).await.is_err() {
+            tracing::warn!(
+                module = "sentry",
+                tasks = self.tasks.len(),
+                "Background tasks did not finish in time, abandoning them"
+            );
+            self.abandon_tasks.cancel();
+            self.tasks.wait().await;
+        }
     }
 
     fn spawn_subscription<F>(&self, fut: F)
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        self.subscriptions
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(tokio::spawn(fut));
+        self.subscriptions.lock().push(tokio::spawn(fut));
     }
 
     async fn stop_subscriptions(&self) {
         let _ = self.drain_deadline.set(Instant::now() + SUBSCRIPTION_DRAIN);
         self.stopping.cancel();
-        let subscriptions = std::mem::take(
-            &mut *self
-                .subscriptions
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        );
+        let subscriptions = std::mem::take(&mut *self.subscriptions.lock());
         let aborts: Vec<_> = subscriptions
             .iter()
             .map(tokio::task::JoinHandle::abort_handle)
@@ -1128,14 +1120,11 @@ impl Sentry {
 
     pub(crate) async fn shutdown(&self) -> Result<()> {
         self.stop_subscriptions().await;
-        for handle in self
-            .producers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .drain(..)
-        {
+        for handle in self.producers.lock().drain(..) {
             handle.abort();
         }
+        self.stop_tasks().await;
+        self.beacon.stop().await;
         self.execution.shutdown().await;
         tracing::info!(module = "sentry", "Flushing sinks");
         let mut errs = Vec::new();
@@ -1162,6 +1151,8 @@ impl Sentry {
 const BLOCK_FETCH_ATTEMPTS: u32 = 3;
 
 const SUBSCRIPTION_DRAIN: Duration = Duration::from_secs(1);
+
+const TASK_DRAIN: Duration = Duration::from_secs(10);
 
 const EVENT_QUEUE: usize = 65_536;
 
@@ -1197,44 +1188,6 @@ fn subscriber_error(e: &anyhow::Error, topic: &str) {
     }
 }
 
-pub(crate) fn client_from_string(version: &str) -> String {
-    const IDS: &[&str] = &[
-        "tysm",
-        "caplin",
-        "lighthouse",
-        "nimbus",
-        "teku",
-        "prysm",
-        "lodestar",
-        "grandine",
-        "silver",
-        "geth",
-        "besu",
-        "nethermind",
-        "erigon",
-        "reth",
-        "ethereumjs",
-        "ethrex",
-    ];
-    let lower = version.to_lowercase();
-    if let Some(id) = IDS.iter().find(|id| lower.contains(*id)) {
-        return (*id).to_string();
-    }
-    if let Some((name, rest)) = lower.split_once('/') {
-        let valid_name = name.len() >= 2
-            && name.len() <= 32
-            && name.starts_with(|c: char| c.is_ascii_lowercase())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
-        let rest = rest.strip_prefix('v').unwrap_or(rest);
-        if valid_name && rest.starts_with(|c: char| c.is_ascii_digit()) {
-            return name.to_string();
-        }
-    }
-    "unknown".to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use xatu_common::{
@@ -1265,7 +1218,7 @@ mod tests {
             "recorder"
         }
         async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
-            self.0.lock().unwrap().extend(events);
+            self.0.lock().extend(events);
             Ok(())
         }
     }
@@ -1326,6 +1279,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn blocks_are_emitted_in_the_first_slots_after_genesis() {
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1;
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon, vec![recorder.clone()]);
+
+        sentry.fetch_and_emit_block(Hash256::ZERO, sentry.stamp()).await;
+
+        let blocks: Vec<_> = recorder
+            .0
+            .lock()
+            .iter()
+            .filter_map(|e| match &e.data {
+                Some(Data::EthV2BeaconBlockV2(b)) => Some(b.message.is_some()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(blocks, [true]);
+    }
+
+    #[tokio::test]
     async fn each_beacon_committee_is_emitted_once_per_epoch() {
         let genesis_time = SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1338,8 +1327,8 @@ mod tests {
                 override_network_name: "mocknet".to_string(),
                 ..Default::default()
             },
-            beacon_committees: Some(EnabledConfig { enabled: true }),
-            proposer_duty: Some(EnabledConfig { enabled: false }),
+            beacon_committees: EnabledConfig { enabled: true },
+            proposer_duty: EnabledConfig { enabled: false },
             ..Default::default()
         };
         let (beacon, duties) = BeaconNode::new(&config.ethereum, true, false).unwrap();
@@ -1362,7 +1351,7 @@ mod tests {
         tokio::time::sleep(after_two_refetches).await;
 
         let mut emitted: HashMap<(u64, u64, u64), usize> = HashMap::new();
-        for event in recorder.0.lock().unwrap().iter() {
+        for event in recorder.0.lock().iter() {
             let Some(Data::EthV1BeaconCommittee(c)) = &event.data else {
                 continue;
             };
@@ -1381,6 +1370,124 @@ mod tests {
             "{:?}",
             emitted.iter().filter(|(_, n)| **n > 1).collect::<Vec<_>>()
         );
+    }
+
+    #[tokio::test]
+    async fn blinded_proposals_are_skipped() {
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon.clone(), vec![recorder.clone()]);
+        let slot = beacon.wallclock().unwrap().current_slot();
+
+        sentry
+            .clone()
+            .fetch_decorated_validator_block(slot)
+            .await
+            .unwrap();
+
+        assert!(recorder.0.lock().is_empty());
+    }
+
+    #[tokio::test]
+    async fn current_epoch_proposer_duties_are_emitted_once_at_startup() {
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            beacon_committees: EnabledConfig { enabled: false },
+            proposer_duty: EnabledConfig { enabled: true },
+            ..Default::default()
+        };
+        let (beacon, duties) = BeaconNode::new(&config.ethereum, false, true).unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon.clone(), vec![recorder.clone()]);
+        let is_ready = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        sentry.spawn_duty_watcher(duties, is_ready.clone());
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        is_ready.store(true, Ordering::Relaxed);
+        let epoch = beacon.wallclock().unwrap().current_epoch();
+        sentry.on_ready().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+
+        let w = beacon.wallclock().unwrap().clone();
+        let mut emitted: HashMap<u64, usize> = HashMap::new();
+        for event in recorder.0.lock().iter() {
+            if let Some(Data::EthV1ProposerDuty(d)) = &event.data {
+                *emitted.entry(d.slot.unwrap().value).or_default() += 1;
+            }
+        }
+        let current: Vec<_> = emitted
+            .iter()
+            .filter(|(slot, _)| w.epoch_of_slot(**slot) == epoch)
+            .map(|(_, n)| *n)
+            .collect();
+        assert_eq!(current, vec![1; 16], "{emitted:?}");
+        sentry.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shutdown_finishes_in_flight_tasks_abandons_stuck_ones_and_stops_pollers() {
+        struct Dropped(Arc<std::sync::atomic::AtomicBool>);
+        impl Drop for Dropped {
+            fn drop(&mut self) {
+                self.0.store(true, Ordering::SeqCst);
+            }
+        }
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: "http://127.0.0.1:1".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        beacon.spawn_pollers();
+        let sentry = Sentry::new(config, String::new(), beacon.clone(), Vec::new());
+        let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let done = finished.clone();
+        sentry.spawn_task(async move {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            done.store(true, Ordering::SeqCst);
+        });
+        let stuck = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let guard = Dropped(stuck.clone());
+        sentry.spawn_task(async move {
+            let _guard = guard;
+            std::future::pending::<()>().await;
+        });
+
+        let started = tokio::time::Instant::now();
+        sentry.shutdown().await.unwrap();
+
+        assert!(finished.load(Ordering::SeqCst));
+        assert!(stuck.load(Ordering::SeqCst));
+        assert_eq!(Arc::strong_count(&beacon), 2, "beacon pollers outlived shutdown");
+        assert!(started.elapsed() < TASK_DRAIN + Duration::from_secs(5));
     }
 
     struct Unavailable;
@@ -1447,16 +1554,5 @@ mod tests {
             failed,
             ["xatu_processor_items_failed_total{processor=\"xatu_output_unavailable_summary\"} 7"]
         );
-    }
-
-    #[test]
-    fn client_names_match_ethcore() {
-        assert_eq!(
-            client_from_string("Lighthouse/v8.0.0-abc/x86_64-linux"),
-            "lighthouse"
-        );
-        assert_eq!(client_from_string("Prysm/v6.0.0"), "prysm");
-        assert_eq!(client_from_string("foo/v1.2"), "foo");
-        assert_eq!(client_from_string("whatever"), "unknown");
     }
 }

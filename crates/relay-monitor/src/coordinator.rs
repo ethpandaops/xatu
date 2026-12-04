@@ -4,34 +4,26 @@ use std::sync::{
 };
 
 use anyhow::{Result, anyhow, bail};
-use tonic::{
-    Code, Request, Status,
-    codec::CompressionEncoding,
-    metadata::{Ascii, MetadataKey, MetadataValue},
-    transport::Channel,
-};
-use xatu_common::output::xatu::{KeepAliveConfig, endpoint};
+use tonic::{Request, Status};
+use xatu_common::output::xatu::{CoordinatorRpc, code_name};
 use xatu_proto::xatu::{
-    GetRelayMonitorLocationRequest, RelayMonitorLocation, RelayMonitorType,
-    UpsertRelayMonitorLocationRequest, coordinator_client::CoordinatorClient,
+    GetRelayMonitorLocationRequest, RelayMonitorLocation, RelayMonitorType, UpsertRelayMonitorLocationRequest,
 };
 
 use crate::config::CoordinatorConfig;
 
 #[derive(Clone)]
 pub(crate) struct Coordinator {
-    client: CoordinatorClient<Channel>,
-    headers: Vec<(MetadataKey<Ascii>, MetadataValue<Ascii>)>,
+    rpc: CoordinatorRpc,
     closed: Arc<AtomicBool>,
 }
 
 fn status_error(status: &Status) -> anyhow::Error {
-    let code = match status.code() {
-        Code::Ok => "OK".to_string(),
-        Code::Cancelled => "Canceled".to_string(),
-        other => format!("{other:?}"),
-    };
-    anyhow!("rpc error: code = {code} desc = {}", status.message())
+    anyhow!(
+        "rpc error: code = {} desc = {}",
+        code_name(status.code()),
+        status.message()
+    )
 }
 
 impl Coordinator {
@@ -39,21 +31,8 @@ impl Coordinator {
         if config.address.is_empty() {
             bail!("address is required");
         }
-        let keep_alive = KeepAliveConfig {
-            enabled: Some(false),
-            ..KeepAliveConfig::default()
-        };
-        let channel = endpoint(&config.address, config.tls, &keep_alive)?.connect_lazy();
-        let client = CoordinatorClient::new(channel)
-            .send_compressed(CompressionEncoding::Gzip)
-            .accept_compressed(CompressionEncoding::Gzip);
-        let mut headers = Vec::new();
-        for (k, v) in &config.headers {
-            headers.push((MetadataKey::from_bytes(k.to_lowercase().as_bytes())?, v.parse()?));
-        }
         Ok(Self {
-            client,
-            headers,
+            rpc: CoordinatorRpc::new(&config.address, config.tls, &config.headers)?,
             closed: Arc::new(AtomicBool::new(false)),
         })
     }
@@ -68,11 +47,7 @@ impl Coordinator {
                 "grpc: the client connection is closing",
             )));
         }
-        let mut req = Request::new(msg);
-        for (k, v) in &self.headers {
-            req.metadata_mut().insert(k.clone(), v.clone());
-        }
-        Ok(req)
+        Ok(self.rpc.request(msg))
     }
 
     pub(crate) async fn get_relay_monitor_location(
@@ -89,6 +64,7 @@ impl Coordinator {
             r#type: typ as i32,
         })?;
         let res = self
+            .rpc
             .client
             .clone()
             .get_relay_monitor_location(req)
@@ -101,7 +77,8 @@ impl Coordinator {
         let req = self.request(UpsertRelayMonitorLocationRequest {
             location: Some(location),
         })?;
-        self.client
+        self.rpc
+            .client
             .clone()
             .upsert_relay_monitor_location(req)
             .await

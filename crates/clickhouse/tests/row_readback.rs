@@ -41,7 +41,7 @@ fn fixture() -> anyhow::Result<Fixture> {
 async fn write_and_read_back(
     dsn: &str,
 ) -> anyhow::Result<BTreeMap<String, (Expected, Vec<BTreeMap<String, String>>)>> {
-    let admin = xatu_clickhouse::dsn::client(dsn)?;
+    let admin = xatu_clickhouse::dsn::client(dsn, &xatu_clickhouse::config::TlsConfig::default())?;
     let schema = admin.database().to_string();
     let database = format!("xatu_row_readback_{}", uuid::Uuid::new_v4().simple());
     admin.execute(&format!("CREATE DATABASE {database}")).await?;
@@ -96,7 +96,7 @@ async fn write_and_read_back_into(
 
     let base = dsn.rsplit_once('/').map_or(dsn, |(b, _)| b);
     let cfg: ClickHouseConfig =
-        serde_yaml::from_str(&format!("dsn: {base}/{database}\nchgo: {{maxRetries: 0}}"))?;
+        serde_yaml::from_str(&format!("dsn: {base}/{database}\nwriter: {{maxRetries: 0}}"))?;
     let mut writer = Writer::new(&cfg, Metrics::new("xatu", "row_readback_test"))?;
     writer.register_routes(&routes);
     let writer = Arc::new(writer);

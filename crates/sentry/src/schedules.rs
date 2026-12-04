@@ -8,10 +8,11 @@ use anyhow::{Result, anyhow};
 use bls::SignatureBytes;
 use eth2::types::{FullBlockContents, ProduceBlockV3Response, SkipRandaoVerification};
 use futures::future::join_all;
-use types::Slot;
+use types::{Graffiti, Slot};
 use xatu_proto::{
     Timestamp,
     pbjson_types::UInt64Value,
+    wrappers::u64v,
     xatu::{
         client_meta::{
             AdditionalData, AdditionalEthV1AttestationSourceV2Data, AdditionalEthV1AttestationTargetV2Data,
@@ -19,21 +20,20 @@ use xatu_proto::{
             AttestationDataSnapshot,
         },
         decorated_event::Data,
-        eth::v1 as ev1,
         event::Name,
     },
 };
 
 use crate::{
     beacon::lh,
-    events::{ChainReorg, Converted, Stamp, decorate, root},
+    block,
+    events::{ChainReorg, Converted, Stamp, attestation_data, decorate},
     forkchoice::{Snapshot, reorg_converted},
-    hexfmt::prefixed,
     produce_block_v4,
     sentry::Sentry,
     wallclock::millis_since,
 };
-use xatu_common::duration;
+use xatu_common::{bytes::hex0x, duration};
 
 fn spawn_interval<F, Fut>(sentry: &Arc<Sentry>, every: Duration, what: &'static str, f: F)
 where
@@ -45,9 +45,8 @@ where
         let mut t = tokio::time::interval(every.max(Duration::from_millis(1)));
         loop {
             t.tick().await;
-            let me = me.clone();
-            let fut = f(me);
-            tokio::spawn(async move {
+            let fut = f(me.clone());
+            me.spawn_task(async move {
                 if let Err(e) = fut.await {
                     tracing::error!(
                         module = "sentry",
@@ -82,11 +81,11 @@ where
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
                 };
-                let me = me.clone();
+                let task = me.clone();
                 let f = f.clone();
-                tokio::spawn(async move {
+                me.spawn_task(async move {
                     tokio::time::sleep(offset).await;
-                    if let Err(e) = f(me, slot).await {
+                    if let Err(e) = f(task, slot).await {
                         tracing::error!(
                             module = "sentry",
                             proccer = "at_slot_time",
@@ -102,7 +101,7 @@ where
 }
 
 pub(crate) fn start(sentry: &Arc<Sentry>) {
-    let fc = sentry.config.fork_choice();
+    let fc = &sentry.config.fork_choice;
     if fc.enabled {
         if fc.interval.enabled {
             spawn_interval(sentry, fc.interval.every, "debug fork choice", |s| async move {
@@ -118,7 +117,7 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
             );
         }
     }
-    let ad = sentry.config.attestation_data();
+    let ad = &sentry.config.attestation_data;
     if ad.enabled {
         if ad.interval.enabled {
             spawn_interval(
@@ -137,7 +136,7 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
             );
         }
     }
-    let vb = sentry.config.validator_block();
+    let vb = &sentry.config.validator_block;
     if vb.enabled {
         if vb.interval.enabled {
             spawn_interval(
@@ -188,10 +187,10 @@ impl Sentry {
             .gloas_active_at(w.epoch_of_slot(slot))
             .map_err(|e| anyhow!("failed to get fork at slot {slot}: {e}"))?;
         let (data, execution_value, consensus_value) = if gloas {
-            let p = produce_block_v4::produce(&self.beacon, slot, &prefixed(&INFINITY_RANDAO_REVEAL))
+            let p = produce_block_v4::produce(&self.beacon, slot, &hex0x(&INFINITY_RANDAO_REVEAL))
                 .await
                 .inspect_err(|e| tracing::error!(module = "sentry", error = %e, "Failed to get proposal"))?;
-            let mut data = crate::block::convert_gloas_proposal(&p.block)?;
+            let mut data = block::convert_gloas_proposal(&p.block)?;
             data.transactions = p.envelope.map_or_else(Vec::new, |e| {
                 e.payload.transactions.iter().map(|t| t.to_vec()).collect()
             });
@@ -205,7 +204,7 @@ impl Sentry {
                 .get_validator_blocks_v3_modular::<crate::beacon::Spec>(
                     Slot::new(slot),
                     &randao,
-                    None,
+                    Some(&Graffiti::default()),
                     SkipRandaoVerification::Yes,
                     Some(0),
                     None,
@@ -218,25 +217,19 @@ impl Sentry {
             let block = match rsp.data {
                 ProduceBlockV3Response::Full(FullBlockContents::BlockContents(c)) => c.block,
                 ProduceBlockV3Response::Full(FullBlockContents::Block(b)) => b,
-                ProduceBlockV3Response::Blinded(_) => return Err(anyhow!("unexpected blinded proposal")),
+                ProduceBlockV3Response::Blinded(_) => {
+                    tracing::debug!(module = "sentry", version = %meta.consensus_version, "Ignoring blinded proposal");
+                    return Ok(());
+                }
             };
             (
-                crate::block::convert_proposal(&block)?,
-                meta.execution_payload_value.as_limbs()[0],
-                meta.consensus_block_value.as_limbs()[0],
+                block::convert_proposal(&block)?,
+                meta.execution_payload_value,
+                meta.consensus_block_value,
             )
         };
         let duration = started.elapsed();
-        let mut tx_bytes = Vec::new();
-        for t in &data.transactions {
-            tx_bytes.extend_from_slice(t);
-        }
-        let compressed = |b: &[u8]| {
-            snap::raw::Encoder::new()
-                .compress_vec(b)
-                .map_or(0, |c| c.len() as u64)
-        };
-        let u64v = |value: u64| Some(UInt64Value { value });
+        let tx_bytes = data.transactions.concat();
         let extra = AdditionalEthV3ValidatorBlockData {
             version: data.version.to_string(),
             requested_at: Some(Timestamp::from(request_at)),
@@ -244,10 +237,10 @@ impl Sentry {
             slot: Some(w.slot_v2(data.slot, true)),
             epoch: Some(w.epoch_v2(w.epoch_of_slot(data.slot))),
             total_bytes: u64v(data.body_ssz.len() as u64),
-            total_bytes_compressed: u64v(compressed(&data.body_ssz)),
+            total_bytes_compressed: u64v(block::snappy_len(&data.body_ssz)),
             transactions_count: u64v(data.transactions.len() as u64),
             transactions_total_bytes: u64v(tx_bytes.len() as u64),
-            transactions_total_bytes_compressed: u64v(compressed(&tx_bytes)),
+            transactions_total_bytes_compressed: u64v(block::snappy_len(&tx_bytes)),
             execution_value: execution_value.to_string(),
             consensus_value: consensus_value.to_string(),
         };
@@ -314,7 +307,7 @@ impl Sentry {
             .ok_or_else(|| anyhow!("wallclock is not available"))?
             .clone();
         let slot = w.current_slot();
-        let committees = if self.config.attestation_data().all_committees {
+        let committees = if self.config.attestation_data.all_committees {
             self.beacon.last_committee_index(slot).await? + 1
         } else {
             1
@@ -340,23 +333,7 @@ impl Sentry {
             let s = d.slot.as_u64();
             let c = Converted {
                 name: Name::BeaconApiEthV1ValidatorAttestationData,
-                data: Data::EthV1ValidatorAttestationData(ev1::AttestationDataV2 {
-                    slot: Some(UInt64Value { value: s }),
-                    index: Some(UInt64Value { value: d.index }),
-                    beacon_block_root: root(&d.beacon_block_root),
-                    source: Some(ev1::CheckpointV2 {
-                        epoch: Some(UInt64Value {
-                            value: d.source.epoch.as_u64(),
-                        }),
-                        root: root(&d.source.root),
-                    }),
-                    target: Some(ev1::CheckpointV2 {
-                        epoch: Some(UInt64Value {
-                            value: d.target.epoch.as_u64(),
-                        }),
-                        root: root(&d.target.root),
-                    }),
-                }),
+                data: Data::EthV1ValidatorAttestationData(attestation_data(&d)),
                 extra: Some(AdditionalData::EthV1ValidatorAttestationData(
                     AdditionalEthV1ValidatorAttestationDataData {
                         slot: Some(w.slot_v2(s, true)),

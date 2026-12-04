@@ -26,10 +26,10 @@ crc32fast.workspace = true
 futures.workspace = true
 hex.workspace = true
 moka = { workspace = true, features = ["sync"] }
+parking_lot.workspace = true
 prometheus.workspace = true
 rand.workspace = true
 regex.workspace = true
-reqwest.workspace = true
 reth-chainspec.workspace = true
 reth-ecies.workspace = true
 reth-eth-wire.workspace = true
@@ -38,11 +38,11 @@ rsntp.workspace = true
 secp256k1.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-serde_ignored.workspace = true
 serde_yaml.workspace = true
 sha2.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
-tokio-util.workspace = true
+tokio-util = { workspace = true, features = ["rt"] }
 tonic.workspace = true
 tracing.workspace = true
 uuid.workspace = true

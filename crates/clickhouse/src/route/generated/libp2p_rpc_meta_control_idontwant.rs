@@ -238,19 +238,12 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.control_index
-            .push(p.control_index.as_ref().map(|v| v.value).unwrap_or_default() as i32);
-        self.message_index
-            .push(p.message_index.as_ref().map(|v| v.value).unwrap_or_default() as i32);
+        self.control_index.push(u32v(p.control_index.as_ref()) as i32);
+        self.message_index.push(u32v(p.message_index.as_ref()) as i32);
         self.rpc_meta_unique_key.push(rpc_root_key(
             p.root_event_id.as_ref().map(|v| v.value.as_str()).unwrap_or(""),
         ));
-        self.message_id.push(
-            p.message_id
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+        self.message_id.push(strv(p.message_id.as_ref()));
         self.peer_id_unique_key.push(peer_key(
             p.peer_id.as_ref().map(|v| v.value.as_str()).unwrap_or(""),
             network_name(event),

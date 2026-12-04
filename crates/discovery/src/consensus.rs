@@ -2,7 +2,7 @@ use std::{
     collections::HashMap,
     str::FromStr,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc,
         atomic::{AtomicI64, Ordering},
     },
     time::{Duration, Instant},
@@ -19,6 +19,8 @@ use libp2p::{
     swarm::{ConnectionId, NetworkBehaviour, SwarmEvent, dial_opts::DialOpts},
     tcp, yamux,
 };
+use parking_lot::Mutex;
+use ssz::Encode;
 use tokio::{
     sync::{Semaphore, mpsc, oneshot},
     time::{sleep, timeout},
@@ -47,10 +49,6 @@ const REQ_CREATE_STREAM: &str = "failed to create stream";
 const REQ_READ_RESPONSE: &str = "failed to read response";
 const REQ_INVALID_RESPONSE: &str = "received invalid response";
 const REQ_DECODE_RESPONSE: &str = "failed to decode response";
-
-pub(crate) enum CrawlOutcome {
-    Success(Box<ConsensusNodeStatus>),
-}
 
 #[derive(NetworkBehaviour)]
 struct Behaviour {
@@ -123,7 +121,6 @@ pub(crate) struct Crawler {
     dial_slots: Arc<Semaphore>,
     queued: AtomicI64,
     cooloff: Mutex<HashMap<PeerId, Instant>>,
-    pending: Mutex<HashMap<String, oneshot::Sender<CrawlOutcome>>>,
 }
 
 fn rpc_behaviour(protocols: &[&'static str]) -> request_response::Behaviour<SszSnappy> {
@@ -190,29 +187,17 @@ impl Crawler {
             )),
             queued: AtomicI64::new(0),
             cooloff: Mutex::new(HashMap::new()),
-            pending: Mutex::new(HashMap::new()),
         }))
     }
 
-    pub(crate) fn crawl(self: &Arc<Self>, record: &str) -> Result<oneshot::Receiver<CrawlOutcome>> {
+    pub(crate) fn crawl(self: &Arc<Self>, record: &str) -> Result<oneshot::Receiver<ConsensusNodeStatus>> {
         let enr = Enr::from_str(record).map_err(|e| anyhow!("failed to parse node record: {e}"))?;
         let target = Target::from_enr(&enr)?;
         let (tx, rx) = oneshot::channel();
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(record.to_string(), tx);
         let this = self.clone();
         let record = record.to_string();
-        tokio::spawn(async move { this.run(record, enr, target).await });
+        tokio::spawn(async move { this.run(record, enr, target, tx).await });
         Ok(rx)
-    }
-
-    pub(crate) fn forget(&self, record: &str) {
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(record);
     }
 
     fn on_our_network(&self, enr: &Enr) -> Result<(), String> {
@@ -240,12 +225,17 @@ impl Crawler {
     fn cooling_off(&self, peer: &PeerId) -> bool {
         self.cooloff
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
             .get(peer)
             .is_some_and(|at| at.elapsed() < self.config.cooloff_duration)
     }
 
-    async fn run(self: Arc<Self>, record: String, enr: Enr, target: Target) {
+    async fn run(
+        self: Arc<Self>,
+        record: String,
+        enr: Enr,
+        target: Target,
+        reply: oneshot::Sender<ConsensusNodeStatus>,
+    ) {
         if let Err(e) = self.on_our_network(&enr) {
             tracing::debug!(enr = %record, error = %e, "Crawler: Node is not on our network, skipping");
             return;
@@ -278,16 +268,9 @@ impl Crawler {
                 Ok(status) => {
                     CRAWLER
                         .successful
-                        .with_label_values(&[&client_from_string(&status.name)])
+                        .with_label_values(&[&xatu_common::version::client_from_version(&status.name)])
                         .inc();
-                    let tx = self
-                        .pending
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .remove(&record);
-                    if let Some(tx) = tx {
-                        let _ = tx.send(CrawlOutcome::Success(Box::new(status)));
-                    }
+                    let _ = reply.send(status);
                     self.goodbye(target.peer).await;
                     return;
                 }
@@ -298,10 +281,7 @@ impl Crawler {
                         return;
                     }
                     attempts += 1;
-                    self.cooloff
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .remove(&target.peer);
+                    self.cooloff.lock().remove(&target.peer);
                     sleep(self.config.retry_delay * attempts).await;
                 }
             }
@@ -367,7 +347,7 @@ impl Crawler {
             return Err(Failure::retry(ERR_IDENTIFY_TIMEOUT));
         }
         {
-            let mut cooloff = self.cooloff.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut cooloff = self.cooloff.lock();
             cooloff.retain(|_, at| at.elapsed() < self.config.cooloff_duration);
             cooloff.insert(target.peer, Instant::now());
         }
@@ -378,7 +358,7 @@ impl Crawler {
                 target.peer,
                 Rpc::Status,
                 identity.pick(STATUS_V2, STATUS_V1),
-                ours.to_ssz(),
+                ours.as_ssz_bytes(),
             )
             .await
             .map_err(|()| Failure::retry(ERR_REQUEST_STATUS))?;
@@ -415,10 +395,10 @@ impl Crawler {
             next_fork_digest: enr_bytes(enr, "nfd"),
             finalized_root: theirs.finalized_root.to_vec(),
             finalized_epoch: theirs.finalized_epoch.to_be_bytes().to_vec(),
-            finalized_epoch_start_date_time: Some(chain.epoch_start(theirs.finalized_epoch).into()),
+            finalized_epoch_start_date_time: chain.epoch_start(theirs.finalized_epoch).map(Into::into),
             head_root: theirs.head_root.to_vec(),
             head_slot: theirs.head_slot.to_be_bytes().to_vec(),
-            head_slot_start_date_time: Some(chain.slot_start(theirs.head_slot).into()),
+            head_slot_start_date_time: chain.slot_start(theirs.head_slot).map(Into::into),
             cgc: enr_bytes(enr, "cgc"),
             network_id: chain.network_id,
         })
@@ -570,7 +550,7 @@ fn on_rpc(swarm: &mut Swarm<Behaviour>, st: &mut State, beacon: &Beacon, which: 
                 let _ = match which {
                     "status" => b.status.send_response(
                         channel,
-                        (StreamProtocol::new(STATUS_V1), beacon.status().to_ssz()),
+                        (StreamProtocol::new(STATUS_V1), beacon.status().as_ssz_bytes()),
                     ),
                     "metadata" => b
                         .metadata
@@ -657,8 +637,6 @@ fn on_event(swarm: &mut Swarm<Behaviour>, st: &mut State, beacon: &Beacon, ev: S
     }
 }
 
-// ethcore's host only sets the `(direction, state)` series that have connections, so a series keeps its last
-// value once its connections close.
 fn update_peer_metrics(st: &State) {
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for direction in st.connections.values() {
@@ -672,55 +650,93 @@ fn update_peer_metrics(st: &State) {
     }
 }
 
-fn client_from_string(version: &str) -> String {
-    const IDS: &[&str] = &[
-        "tysm",
-        "caplin",
-        "lighthouse",
-        "nimbus",
-        "teku",
-        "prysm",
-        "lodestar",
-        "grandine",
-        "silver",
-        "geth",
-        "besu",
-        "nethermind",
-        "erigon",
-        "reth",
-        "ethereumjs",
-        "ethrex",
-    ];
-    let lower = version.to_lowercase();
-    if let Some(id) = IDS.iter().find(|id| lower.contains(*id)) {
-        return (*id).to_string();
-    }
-    if let Some((name, rest)) = lower.split_once('/') {
-        let valid_name = (2..=32).contains(&name.len())
-            && name.starts_with(|c: char| c.is_ascii_lowercase())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
-        let rest = rest.strip_prefix('v').unwrap_or(rest);
-        if valid_name && rest.starts_with(|c: char| c.is_ascii_digit()) {
-            return name.to_string();
-        }
-    }
-    UNKNOWN.to_string()
-}
-
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use std::net::Ipv4Addr;
+
+    use enr::CombinedKey;
+    use futures::stream::FuturesUnordered;
+    use libp2p::{multiaddr::Protocol, request_response::ResponseChannel};
+
     use super::*;
 
-    #[test]
-    fn agents_map_to_ethcore_client_names() {
-        assert_eq!(
-            client_from_string("Lighthouse/v8.0.0-abc/x86_64-linux"),
-            "lighthouse"
-        );
-        assert_eq!(client_from_string("erigon/caplin"), "caplin");
-        assert_eq!(client_from_string("ethlambda/v1.0.0"), "ethlambda");
-        assert_eq!(client_from_string("whatever"), "unknown");
+    type Channel = ResponseChannel<(StreamProtocol, Vec<u8>)>;
+
+    async fn after(delay: Duration, rpc: Rpc, channel: Channel) -> (Rpc, Channel) {
+        sleep(delay).await;
+        (rpc, channel)
+    }
+
+    /// Serves a peer on the crawler's network that answers each status and
+    /// metadata request `delay` after receiving it, and returns its node record.
+    pub(crate) async fn slow_peer(crawler: &Crawler, delay: Duration) -> String {
+        let keypair = identity::secp256k1::Keypair::generate();
+        let enr_key = CombinedKey::secp256k1_from_bytes(&mut keypair.secret().to_bytes()).unwrap();
+        let mut swarm = SwarmBuilder::with_existing_identity(keypair.into())
+            .with_tokio()
+            .with_tcp(tcp::Config::default(), noise::Config::new, yamux::Config::default)
+            .unwrap()
+            .with_behaviour(|key| Behaviour {
+                identify: identify::Behaviour::new(
+                    identify::Config::new("eth2/1.0.0".to_string(), key.public())
+                        .with_agent_version("Lighthouse/v8.0.0".to_string()),
+                ),
+                status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
+                metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
+                ping: rpc_behaviour(&[PING_V1]),
+                goodbye: rpc_behaviour(&[GOODBYE_V1]),
+            })
+            .unwrap()
+            .build();
+        swarm.listen_on("/ip4/127.0.0.1/tcp/0".parse().unwrap()).unwrap();
+        let port = loop {
+            if let SwarmEvent::NewListenAddr { address, .. } = swarm.select_next_some().await
+                && let Some(Protocol::Tcp(port)) = address.iter().find(|p| matches!(p, Protocol::Tcp(_)))
+            {
+                break port;
+            }
+        };
+        let fork_digest = crawler.beacon.status().fork_digest;
+        let mut eth2 = fork_digest.to_vec();
+        eth2.extend_from_slice(&[0u8; 12]);
+        let enr = Enr::builder()
+            .ip4(Ipv4Addr::LOCALHOST)
+            .tcp4(port)
+            .add_value("eth2", &Bytes::from(eth2))
+            .build(&enr_key)
+            .unwrap();
+        let status = ChainStatus {
+            fork_digest,
+            ..ChainStatus::default()
+        }
+        .as_ssz_bytes();
+        tokio::spawn(async move {
+            let mut pending = FuturesUnordered::new();
+            loop {
+                tokio::select! {
+                    ev = swarm.select_next_some() => match ev {
+                        SwarmEvent::Behaviour(BehaviourEvent::Status(request_response::Event::Message {
+                            message: request_response::Message::Request { channel, .. },
+                            ..
+                        })) => pending.push(after(delay, Rpc::Status, channel)),
+                        SwarmEvent::Behaviour(BehaviourEvent::Metadata(request_response::Event::Message {
+                            message: request_response::Message::Request { channel, .. },
+                            ..
+                        })) => pending.push(after(delay, Rpc::Metadata, channel)),
+                        _ => {}
+                    },
+                    Some((rpc, channel)) = pending.next(), if !pending.is_empty() => {
+                        let b = swarm.behaviour_mut();
+                        let _ = match rpc {
+                            Rpc::Status => b.status.send_response(channel, (StreamProtocol::new(STATUS_V1), status.clone())),
+                            Rpc::Metadata | Rpc::Goodbye => b
+                                .metadata
+                                .send_response(channel, (StreamProtocol::new(METADATA_V2), metadata_ssz())),
+                        };
+                    }
+                }
+            }
+        });
+        enr.to_base64()
     }
 }

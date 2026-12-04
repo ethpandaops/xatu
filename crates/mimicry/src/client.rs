@@ -1,10 +1,4 @@
-use std::{
-    collections::HashMap,
-    future::poll_fn,
-    net::SocketAddr,
-    sync::{Arc, Mutex, PoisonError},
-    time::Duration,
-};
+use std::{collections::HashMap, future::poll_fn, net::SocketAddr, sync::Arc, time::Duration};
 
 use alloy_primitives::{
     B256,
@@ -13,15 +7,16 @@ use alloy_primitives::{
 use alloy_rlp::{Decodable, Encodable, Header};
 use anyhow::{Result, anyhow, bail};
 use futures::{SinkExt, StreamExt};
+use parking_lot::Mutex;
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
-    BlockBodies, BlockHeaders, DisconnectReason, EthVersion, GetBlockBodies, GetBlockHeaders,
+    BlockBodies, BlockHeaders, EthMessageID, EthVersion, GetBlockBodies, GetBlockHeaders,
     GetPooledTransactions, GetReceipts, GetReceipts70, HelloMessage, HelloMessageWithProtocols,
     NewPooledTransactionHashes68, P2PStream, PooledTransactions, Receipts69, Receipts70, Status, StatusEth69,
     StatusMessage, UnauthedP2PStream, errors::P2PHandshakeError, errors::P2PStreamError,
-    message::RequestPair, protocol::Protocol,
+    message::RequestPair,
 };
-use reth_network_peers::{NodeRecord, pk2id};
+use reth_network_peers::NodeRecord;
 use secp256k1::SecretKey;
 use tokio::{
     net::TcpStream,
@@ -30,26 +25,13 @@ use tokio::{
 };
 
 use crate::{
-    bootstrap::{Bootstrap, WireReceipt},
+    bootstrap::{Bootstrap, WireReceipt, disconnect_reason},
     events::{BroadcastTransaction, PooledTransaction, Received},
 };
 
 const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(30);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
-
-const STATUS: u8 = 0x00;
-const TRANSACTIONS: u8 = 0x02;
-const GET_BLOCK_HEADERS: u8 = 0x03;
-const BLOCK_HEADERS: u8 = 0x04;
-const GET_BLOCK_BODIES: u8 = 0x05;
-const BLOCK_BODIES: u8 = 0x06;
-const NEW_POOLED_TRANSACTION_HASHES: u8 = 0x08;
-const GET_POOLED_TRANSACTIONS: u8 = 0x09;
-const POOLED_TRANSACTIONS: u8 = 0x0a;
-const GET_RECEIPTS: u8 = 0x0f;
-const RECEIPTS: u8 = 0x10;
-const BLOCK_RANGE_UPDATE: u8 = 0x11;
 
 type Stream = P2PStream<ECIESStream<TcpStream>>;
 type PooledResult = std::result::Result<Vec<Received<PooledTransaction>>, String>;
@@ -62,16 +44,9 @@ pub(crate) trait SessionHandler: Send + Sync {
     fn on_transactions(&self, txs: Vec<Received<BroadcastTransaction>>) -> impl Future<Output = ()> + Send;
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
 pub(crate) struct DecodeError(String);
-
-impl std::fmt::Display for DecodeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for DecodeError {}
 
 #[derive(Clone)]
 pub(crate) struct ClientHandle {
@@ -83,12 +58,9 @@ impl ClientHandle {
     pub(crate) async fn request_pooled_transactions(&self, hashes: Vec<B256>) -> PooledRequest {
         let request_id: u64 = rand::random();
         let (tx, rx) = oneshot::channel();
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(request_id, tx);
+        self.pending.lock().insert(request_id, tx);
         let msg = encode(
-            GET_POOLED_TRANSACTIONS,
+            EthMessageID::GetPooledTransactions,
             &RequestPair {
                 request_id,
                 message: GetPooledTransactions(hashes),
@@ -125,10 +97,7 @@ impl PooledRequest {
 
 impl Drop for PooledRequest {
     fn drop(&mut self) {
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.request_id);
+        self.pending.lock().remove(&self.request_id);
     }
 }
 
@@ -157,48 +126,17 @@ pub(crate) async fn dial(node: &NodeRecord, key: &SecretKey) -> Result<(Connecti
     ))
 }
 
-pub(crate) fn hello(key: &SecretKey, client_name: &str) -> HelloMessageWithProtocols {
-    HelloMessageWithProtocols::builder(pk2id(&key.public_key()))
-        .client_version(client_name)
-        .protocols([
-            Protocol::eth(EthVersion::Eth70),
-            Protocol::eth(EthVersion::Eth69),
-            Protocol::eth(EthVersion::Eth68),
-        ])
-        .port(0)
-        .build()
-}
-
-pub(crate) fn reason_string(reason: DisconnectReason) -> String {
-    match reason {
-        DisconnectReason::DisconnectRequested => "disconnect requested",
-        DisconnectReason::TcpSubsystemError => "network error",
-        DisconnectReason::ProtocolBreach => "breach of protocol",
-        DisconnectReason::UselessPeer => "useless peer",
-        DisconnectReason::TooManyPeers => "too many peers",
-        DisconnectReason::AlreadyConnected => "already connected",
-        DisconnectReason::IncompatibleP2PProtocolVersion => "incompatible p2p protocol version",
-        DisconnectReason::NullNodeIdentity => "invalid node identity",
-        DisconnectReason::ClientQuitting => "client quitting",
-        DisconnectReason::UnexpectedHandshakeIdentity => "unexpected identity",
-        DisconnectReason::ConnectedToSelf => "connected to self",
-        DisconnectReason::PingTimeout => "read timeout",
-        DisconnectReason::SubprotocolSpecific => "subprotocol error",
-    }
-    .to_string()
-}
-
-fn encode<T: Encodable>(id: u8, msg: &T) -> Bytes {
+fn encode<T: Encodable>(id: EthMessageID, msg: &T) -> Bytes {
     let mut buf = BytesMut::with_capacity(1 + msg.length());
-    buf.put_u8(id);
+    buf.put_u8(id.to_u8());
     msg.encode(&mut buf);
     buf.freeze()
 }
 
 fn encode_status(status: &StatusMessage) -> Bytes {
     match status {
-        StatusMessage::Legacy(s) => encode(STATUS, s),
-        StatusMessage::Eth69(s) => encode(STATUS, s),
+        StatusMessage::Legacy(s) => encode(EthMessageID::Status, s),
+        StatusMessage::Eth69(s) => encode(EthMessageID::Status, s),
     }
 }
 
@@ -218,7 +156,7 @@ impl From<P2PStreamError> for Ended {
         match e {
             P2PStreamError::Disconnected(reason)
             | P2PStreamError::HandshakeError(P2PHandshakeError::Disconnected(reason)) => {
-                Self::Disconnected(reason_string(reason))
+                Self::Disconnected(disconnect_reason(reason).to_string())
             }
             other => Self::Error(other.into()),
         }
@@ -234,7 +172,7 @@ impl Connection {
     ) -> Option<String> {
         let pending = self.pending.clone();
         let res = self.session(hello, handler, bootstrap).await;
-        pending.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        pending.lock().clear();
         match res {
             Ok(()) => None,
             Err(Ended::Disconnected(reason)) => Some(reason),
@@ -320,12 +258,13 @@ impl Session {
         msg: &[u8],
         handler: &H,
     ) -> std::result::Result<(), Ended> {
-        let Some((&id, mut body)) = msg.split_first() else {
+        let mut body = msg;
+        let Ok(id) = EthMessageID::decode(&mut body) else {
             return Ok(());
         };
         let buf = &mut body;
         match id {
-            STATUS => {
+            EthMessageID::Status => {
                 let status = if self.version < EthVersion::Eth69 {
                     StatusMessage::Legacy(
                         Status::decode(buf).map_err(|e| anyhow!("error decoding status: {e}"))?,
@@ -349,26 +288,28 @@ impl Session {
                     self.status_sent = true;
                 }
             }
-            TRANSACTIONS => match decode_transactions::<BroadcastTransaction>(buf) {
+            EthMessageID::Transactions => match decode_transactions::<BroadcastTransaction>(buf) {
                 Ok(txs) => handler.on_transactions(txs).await,
                 Err(e) => tracing::error!(error = %e, "failed to decode transactions"),
             },
-            NEW_POOLED_TRANSACTION_HASHES => {
+            EthMessageID::NewPooledTransactionHashes => {
                 let hashes = NewPooledTransactionHashes68::decode(buf)
                     .map_err(|e| anyhow!("error decoding new pooled transaction hashes: {e}"))?;
                 handler.on_announcement(hashes).await;
             }
-            GET_POOLED_TRANSACTIONS => {
+            EthMessageID::GetPooledTransactions => {
                 let req = RequestPair::<GetPooledTransactions>::decode(buf)
                     .map_err(|e| anyhow!("error decoding get pooled transactions: {e}"))?;
                 let res = RequestPair {
                     request_id: req.request_id,
                     message: PooledTransactions::<PooledTransaction>(Vec::new()),
                 };
-                stream.send(encode(POOLED_TRANSACTIONS, &res)).await?;
+                stream
+                    .send(encode(EthMessageID::PooledTransactions, &res))
+                    .await?;
             }
-            POOLED_TRANSACTIONS => self.pooled_transactions(body),
-            GET_BLOCK_HEADERS => {
+            EthMessageID::PooledTransactions => self.pooled_transactions(body),
+            EthMessageID::GetBlockHeaders => {
                 let req = RequestPair::<GetBlockHeaders>::decode(buf)
                     .map_err(|e| anyhow!("error decoding get block headers: {e}"))?;
                 let headers = match &self.bootstrap {
@@ -382,9 +323,9 @@ impl Session {
                     request_id: req.request_id,
                     message: BlockHeaders::<alloy_consensus::Header>(headers),
                 };
-                stream.send(encode(BLOCK_HEADERS, &res)).await?;
+                stream.send(encode(EthMessageID::BlockHeaders, &res)).await?;
             }
-            GET_BLOCK_BODIES => {
+            EthMessageID::GetBlockBodies => {
                 let req = RequestPair::<GetBlockBodies>::decode(buf)
                     .map_err(|e| anyhow!("error decoding get block bodies: {e}"))?;
                 let bodies = match &self.bootstrap {
@@ -398,9 +339,9 @@ impl Session {
                     request_id: req.request_id,
                     message: BlockBodies::<alloy_consensus::BlockBody<BroadcastTransaction>>(bodies),
                 };
-                stream.send(encode(BLOCK_BODIES, &res)).await?;
+                stream.send(encode(EthMessageID::BlockBodies, &res)).await?;
             }
-            GET_RECEIPTS => {
+            EthMessageID::GetReceipts => {
                 let out = if self.version >= EthVersion::Eth70 {
                     let req = RequestPair::<GetReceipts70>::decode(buf)
                         .map_err(|e| anyhow!("error decoding eth/70 get block receipts: {e}"))?;
@@ -408,7 +349,7 @@ impl Session {
                         .receipts(&req.message.block_hashes, req.message.first_block_receipt_index)
                         .await?;
                     encode(
-                        RECEIPTS,
+                        EthMessageID::Receipts,
                         &RequestPair {
                             request_id: req.request_id,
                             message: Receipts70::<WireReceipt> {
@@ -422,7 +363,7 @@ impl Session {
                         .map_err(|e| anyhow!("error decoding get block receipts: {e}"))?;
                     let receipts = self.receipts(&req.message.0, 0).await?;
                     encode(
-                        RECEIPTS,
+                        EthMessageID::Receipts,
                         &RequestPair {
                             request_id: req.request_id,
                             message: Receipts69::<WireReceipt>(receipts),
@@ -431,10 +372,13 @@ impl Session {
                 };
                 stream.send(out).await?;
             }
-            BLOCK_HEADERS | BLOCK_RANGE_UPDATE => {
-                tracing::trace!(code = u64::from(id) + 0x10, "received message");
+            EthMessageID::BlockHeaders | EthMessageID::BlockRangeUpdate => {
+                tracing::trace!(code = u64::from(id.to_u8()) + 0x10, "received message");
             }
-            other => tracing::debug!(code = u64::from(other) + 0x10, "received unhandled message code"),
+            other => tracing::debug!(
+                code = u64::from(other.to_u8()) + 0x10,
+                "received unhandled message code"
+            ),
         }
         Ok(())
     }
@@ -465,11 +409,7 @@ impl Session {
                 (id, Err(e.to_string()))
             }
         };
-        let waiter = self
-            .pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&request_id);
+        let waiter = self.pending.lock().remove(&request_id);
         if let Some(waiter) = waiter {
             let _ = waiter.send(result);
         }
@@ -538,16 +478,6 @@ mod tests {
     };
 
     use super::*;
-
-    #[test]
-    fn hello_advertises_eth_68_to_70_without_listen_port() {
-        let key = SecretKey::from_secret_bytes([7; 32]).unwrap_or_else(|_| unreachable!());
-        let hello = hello(&key, "xatu/test");
-        let msg = hello.message();
-        assert_eq!(msg.port, 0);
-        let versions: Vec<u8> = msg.capabilities.iter().map(|c| c.version as u8).collect();
-        assert_eq!(versions, vec![70, 69, 68]);
-    }
 
     const DYNAMIC_FEE_TX: &str = "02f8698501a5cdc3058293490e0e825208944d713ded9ad1cf80e4a439f168fd79e8504536e28080c001a06501dfe3910a599a5d92368f8d64f9ce72d675a31ff436b8f3e8cebe881bb7e6a0419df4095d204b3f719ba942313621a1c3fe7e372208b600dba89d1ea1468ae5";
     const FRAME_TX: &str = "06f8e18501a5cdc305c08301717f9487f4e342fa4a02ba22d2cceaf889e74897d464cef866ca010380c4821388808080de02049420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080dc02049420a518a530f6c882288b7eb134d5a67a02e7908cc201808080de02809420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080f848f846018080b84101257063ab5e3dc0bbbb13cd3a82121e324232051af202968a1686a0e5f4b028eb32623a330d787d0a9160a7a26a98c2b968960036daa5040278014fd03edd0ef3cd8705e28155b2e8008477359400c0";
@@ -677,11 +607,5 @@ mod tests {
         assert_eq!(with_blob.blob_sidecars_size, "131072");
         assert_eq!(with_blob.blob_sidecars_empty_size, "131071");
         assert_eq!(with_blob.size, wrapped.len().to_string());
-    }
-
-    #[test]
-    fn reasons_use_geth_wording() {
-        assert_eq!(reason_string(DisconnectReason::TooManyPeers), "too many peers");
-        assert_eq!(reason_string(DisconnectReason::ClientQuitting), "client quitting");
     }
 }

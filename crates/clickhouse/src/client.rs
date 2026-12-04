@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use tokio::sync::{Semaphore, SemaphorePermit};
 
-use crate::config::{ChGoConfig, TlsConfig};
+use crate::config::{TlsConfig, WriterConfig};
 use crate::dsn::{Endpoint, Protocol};
 use crate::native::{self, Connector, Row};
 use crate::{WriteError, tls};
@@ -14,7 +14,7 @@ const HTTP_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// A `ClickHouse` client for a writer DSN: the native protocol for native DSNs and
 /// the HTTP interface for `http://` and `https://` DSNs. Queries run on pooled
-/// connections, with the `chgo` block's pool limits and the `chgo_pool_*` statistics.
+/// connections, with the `writer` block's pool limits and the `chgo_pool_*` statistics.
 #[derive(Clone)]
 pub struct Client {
     inner: Arc<Inner>,
@@ -72,10 +72,10 @@ fn http_sql(sql: &str) -> String {
 impl Client {
     /// A client for `endpoint` with the default pool and timeouts.
     pub fn new(endpoint: &Endpoint, tls: &TlsConfig) -> Result<Self> {
-        Self::with_config(endpoint, tls, &ChGoConfig::default())
+        Self::with_config(endpoint, tls, &WriterConfig::default())
     }
 
-    pub(crate) fn with_config(endpoint: &Endpoint, tls: &TlsConfig, chgo: &ChGoConfig) -> Result<Self> {
+    pub(crate) fn with_config(endpoint: &Endpoint, tls: &TlsConfig, settings: &WriterConfig) -> Result<Self> {
         let backend = match endpoint.protocol {
             Protocol::Http => Backend::Http(http_client(endpoint, tls)?),
             Protocol::Native => Backend::Native(Connector {
@@ -89,15 +89,15 @@ impl Client {
                 database: endpoint.database.clone(),
                 user: endpoint.user.clone(),
                 password: endpoint.password.clone(),
-                dial_timeout: chgo.dial_timeout.get(),
-                read_timeout: chgo.read_timeout.get(),
+                dial_timeout: settings.dial_timeout.get(),
+                read_timeout: settings.read_timeout.get(),
             }),
         };
         Ok(Self {
             inner: Arc::new(Inner {
                 backend,
                 database: endpoint.database.clone(),
-                pool: Pool::new(chgo),
+                pool: Pool::new(settings),
             }),
         })
     }
@@ -349,10 +349,6 @@ struct Idle {
     last_used: Instant,
 }
 
-// For the `chgo_pool_*` metrics: an acquire
-// that finds no idle connection dials one (an empty acquire), connections older
-// than `connMaxLifetime` close, and connections idle for `connMaxIdleTime`
-// close down to `minConns`.
 struct Pool {
     permits: Semaphore,
     max: usize,
@@ -413,14 +409,14 @@ pub(crate) fn nanos(d: Duration) -> u64 {
 }
 
 impl Pool {
-    fn new(chgo: &ChGoConfig) -> Self {
-        let max = usize::try_from(chgo.max_conns).unwrap_or(64).max(1);
-        let min = usize::try_from(chgo.min_conns).unwrap_or(0).min(max);
+    fn new(settings: &WriterConfig) -> Self {
+        let max = usize::try_from(settings.max_conns).unwrap_or(64).max(1);
+        let min = usize::try_from(settings.min_conns).unwrap_or(0).min(max);
         Self::with_limits(
             max,
             min,
-            chgo.conn_max_lifetime.get(),
-            chgo.conn_max_idle_time.get(),
+            settings.conn_max_lifetime.get(),
+            settings.conn_max_idle_time.get(),
         )
     }
 

@@ -6,12 +6,8 @@ use std::{
 };
 
 use axum::{Router, routing::get};
-use prometheus::{Encoder, Registry, TextEncoder};
+use prometheus::{Encoder, TextEncoder};
 use regex::Regex;
-
-pub fn registry() -> &'static Registry {
-    prometheus::default_registry()
-}
 
 /// The default registry in the Prometheus text format, with `le` and `quantile`
 /// label values in exponent form from 1e6 (`1e+06`, not `1000000`), so existing
@@ -89,9 +85,12 @@ pub fn parse_addr(addr: &str) -> anyhow::Result<SocketAddr> {
     Ok(normalize_addr(addr).parse()?)
 }
 
-/// Registers a collector with the default registry. When a collector with the
-/// same descriptors was registered here before, returns that one instead, so
-/// the values recorded through it are the ones served.
+/// Registers a collector with the default registry. When a collector of the same
+/// type and descriptors was registered here before, returns that one instead, so
+/// the values recorded through it are the ones served. Any other registration
+/// failure, such as the same descriptors registered with another collector type
+/// or outside this function, is logged as a warning and `collector` is returned
+/// unregistered.
 pub fn register<C: prometheus::core::Collector + Clone + 'static>(collector: C) -> C {
     let descriptors: Vec<u64> = collector.desc().iter().map(|d| d.id).collect();
     let mut registered = REGISTERED.lock().unwrap_or_else(PoisonError::into_inner);
@@ -102,7 +101,6 @@ pub fn register<C: prometheus::core::Collector + Clone + 'static>(collector: C) 
         Ok(()) => {
             registered.insert(descriptors, Box::new(collector.clone()));
         }
-        Err(prometheus::Error::AlreadyReg) => {}
         Err(e) => tracing::warn!(error = %e, "failed to register metric"),
     }
     collector

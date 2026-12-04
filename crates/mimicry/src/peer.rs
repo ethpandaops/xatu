@@ -1,14 +1,15 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use alloy_primitives::B256;
 use anyhow::{Result, anyhow};
 use async_trait::async_trait;
+use parking_lot::Mutex;
 use reth_eth_wire::{HelloMessage, NewPooledTransactionHashes68, StatusMessage};
-use reth_network_peers::{AnyNode, NodeRecord};
+use reth_network_peers::{AnyNode, NodeRecord, pk2id};
 use tracing::Instrument;
 use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod};
 use xatu_proto::xatu::{
@@ -21,6 +22,7 @@ use xatu_proto::xatu::{
 };
 
 use crate::{
+    bootstrap,
     cache::SharedCache,
     client::{self, ClientHandle, Connection, SessionHandler},
     context::Context,
@@ -112,7 +114,7 @@ pub(crate) async fn connect(ctx: Arc<Context>, cache: SharedCache, record: &str)
     })?;
     proc.start().instrument(log).await;
     inner.ctx.register_fetch_queue(&proc);
-    *inner.proc.lock().unwrap_or_else(PoisonError::into_inner) = Some(proc.clone());
+    *inner.proc.lock() = Some(proc.clone());
     Ok(ConnectedPeer {
         inner,
         connection,
@@ -127,18 +129,17 @@ pub(crate) struct Disconnect {
 
 impl ConnectedPeer {
     pub(crate) async fn run(self) -> Disconnect {
-        let hello = client::hello(&self.inner.ctx.key, &self.inner.ctx.client_name);
+        let hello = bootstrap::hello(
+            pk2id(&self.inner.ctx.key.public_key()),
+            &self.inner.ctx.client_name,
+        );
         let bootstrap = self.inner.ctx.bootstrap.clone();
         let reason = Box::pin(self.connection.run(hello, self.inner.as_ref(), bootstrap)).await;
         let reason = reason.unwrap_or_else(|| "unknown".into());
         tracing::debug!(node_record = %self.inner.node_record, reason = %reason, "disconnected from client");
-        let status_received = self.inner.lock().connected_labels.is_some();
+        let status_received = self.inner.state.lock().connected_labels.is_some();
         self.inner.mark_disconnected(&reason);
-        self.inner
-            .proc
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
+        self.inner.proc.lock().take();
         if let Err(e) = self
             .proc
             .shutdown()
@@ -155,13 +156,9 @@ impl ConnectedPeer {
 }
 
 impl PeerInner {
-    fn lock(&self) -> std::sync::MutexGuard<'_, PeerState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     fn client_meta(&self) -> ClientMeta {
         let mut meta = self.ctx.client_meta();
-        let state = self.lock();
+        let state = self.state.lock();
         meta.ethereum = Some(Ethereum {
             network: Some(Network {
                 name: state.network_name.clone(),
@@ -177,7 +174,7 @@ impl PeerInner {
     }
 
     fn should_get_transactions(&self) -> bool {
-        let mut state = self.lock();
+        let mut state = self.state.lock();
         match state.ignore_before {
             None => true,
             Some(t) if Instant::now() < t => false,
@@ -189,7 +186,7 @@ impl PeerInner {
     }
 
     fn mark_connected(&self) {
-        let mut state = self.lock();
+        let mut state = self.state.lock();
         if state.connected_labels.is_some() {
             return;
         }
@@ -211,7 +208,7 @@ impl PeerInner {
     }
 
     fn mark_disconnected(&self, reason: &str) {
-        let mut state = self.lock();
+        let mut state = self.state.lock();
         let m = &*METRICS;
         m.disconnects
             .with_label_values(&[normalize_label(&state.implementation), normalize_label(reason)])
@@ -229,7 +226,7 @@ impl PeerInner {
     }
 
     async fn handle_transaction<T: MempoolTransaction>(&self, tx: &Received<T>) {
-        let chain_id = self.lock().network_id;
+        let chain_id = self.state.lock().network_id;
         let (event, err) = events::transaction_event(tx, self.client_meta(), chain_id);
         if let Some(e) = err {
             tracing::error!(error = %e, node_record = %self.node_record, "Failed to get extra transaction data");
@@ -242,7 +239,7 @@ impl PeerInner {
             return;
         }
         let (implementation, version) = {
-            let state = self.lock();
+            let state = self.state.lock();
             (state.implementation.clone(), state.version.clone())
         };
         for (i, hash) in hashes.hashes.iter().enumerate() {
@@ -263,7 +260,7 @@ impl PeerInner {
 
 impl SessionHandler for PeerInner {
     fn on_hello(&self, hello: &HelloMessage) {
-        let mut state = self.lock();
+        let mut state = self.state.lock();
         let mut split = hello.client_version.splitn(2, '/');
         state.implementation = split.next().unwrap_or_default().to_lowercase();
         state.version = split.next().unwrap_or_default().to_string();
@@ -288,7 +285,7 @@ impl SessionHandler for PeerInner {
         };
         let fork_id = status.forkid();
         let node_status = {
-            let state = self.lock();
+            let state = self.state.lock();
             ExecutionNodeStatus {
                 node_record: self.node_record.clone(),
                 name: state.name.clone(),
@@ -317,10 +314,12 @@ impl SessionHandler for PeerInner {
             tracing::error!(error = %e, node_record = %self.node_record, "failed to handle execution status");
         }
         {
-            let mut state = self.lock();
+            let mut state = self.state.lock();
             let override_name = &self.ctx.ethereum.override_network_name;
             state.network_name = if override_name.is_empty() {
-                network_name(network_id).to_string()
+                xatu_common::networks::name(network_id)
+                    .unwrap_or("unknown")
+                    .to_string()
             } else {
                 tracing::info!(network = %override_name, node_record = %self.node_record, "Using override network name");
                 override_name.clone()
@@ -340,7 +339,7 @@ impl SessionHandler for PeerInner {
         let event = events::node_record_event(&node_status, self.client_meta());
         self.ctx.handle_event(event).await;
         self.mark_connected();
-        self.lock().ignore_before = Some(Instant::now() + self.ctx.capture_delay);
+        self.state.lock().ignore_before = Some(Instant::now() + self.ctx.capture_delay);
     }
 
     async fn on_announcement(&self, hashes: NewPooledTransactionHashes68) {
@@ -365,7 +364,7 @@ impl SessionHandler for PeerInner {
         if items.is_empty() {
             return;
         }
-        let proc = self.proc.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let proc = self.proc.lock().clone();
         if let Some(proc) = proc
             && let Err(e) = proc.write(items).await
         {
@@ -382,17 +381,6 @@ impl SessionHandler for PeerInner {
                 self.handle_transaction(tx).await;
             }
         }
-    }
-}
-
-pub(crate) fn network_name(id: u64) -> &'static str {
-    match id {
-        1 => "mainnet",
-        5 => "goerli",
-        11_155_111 => "sepolia",
-        17_000 => "holesky",
-        560_048 => "hoodi",
-        _ => "unknown",
     }
 }
 

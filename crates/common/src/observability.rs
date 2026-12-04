@@ -2,16 +2,17 @@ use std::{
     collections::{BTreeMap, HashMap},
     future::Future,
     sync::{
-        Arc, LazyLock, OnceLock,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, LazyLock, Mutex, PoisonError, RwLock,
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
 
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
+use http_body_util::BodyExt as _;
 use opentelemetry::{
-    Context, InstrumentationScope, KeyValue,
+    Context, KeyValue,
     baggage::{BaggageExt, KeyValueMetadata},
     context::FutureExt,
     propagation::{Extractor, Injector, TextMapCompositePropagator, TextMapPropagator},
@@ -27,6 +28,11 @@ use opentelemetry_sdk::{
         BatchSpanProcessor, Sampler, SamplingDecision, SamplingResult, SdkTracer, SdkTracerProvider,
         ShouldSample, Span, SpanData, SpanProcessor,
     },
+};
+use rustls::{
+    DigitallySignedStruct, SignatureScheme,
+    client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+    pki_types::{CertificateDer, ServerName, UnixTime},
 };
 use serde::{Deserialize, Serialize};
 use tracing::{Metadata, level_filters::LevelFilter, subscriber::Interest};
@@ -62,7 +68,8 @@ pub struct RetryConfig {
 }
 
 /// `tracing.tls`: TLS client settings (lowercased field names). `minversion` and `maxversion` are TLS
-/// protocol numbers: 771 (`0x0303`) for TLS 1.2 and 772 (`0x0304`) for TLS 1.3.
+/// protocol numbers: 771 (`0x0303`) for TLS 1.2 and 772 (`0x0304`) for TLS 1.3. `servername` is the
+/// name the collector's certificate is verified against instead of the endpoint's host.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TlsConfig {
@@ -180,44 +187,45 @@ fn format_rate(v: f64) -> String {
 const DEFAULT_EXPORT_TIMEOUT: Duration = Duration::from_secs(10);
 const BATCH_EXPORT_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
-const OTELHTTP_SCOPE: &str = "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp";
-const OTELGRPC_SCOPE: &str = "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc";
-const OTEL_CONTRIB_VERSION: &str = "0.70.0";
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
-static ACTIVE_GUARDS: AtomicUsize = AtomicUsize::new(0);
 
 struct Pipeline {
     processor: BatchSpanProcessor,
     sampler: Sampler,
+    service_name: String,
+    config: TracingConfig,
 }
 
-static PIPELINE: OnceLock<Pipeline> = OnceLock::new();
+static PIPELINE: RwLock<Option<Arc<Pipeline>>> = RwLock::new(None);
+static ACTIVE_GUARDS: Mutex<usize> = Mutex::new(0);
+
+fn pipeline() -> Option<Arc<Pipeline>> {
+    PIPELINE.read().unwrap_or_else(PoisonError::into_inner).clone()
+}
 
 #[derive(Debug, Clone)]
 struct Deferred;
 
 impl SpanProcessor for Deferred {
     fn on_start(&self, span: &mut Span, cx: &Context) {
-        if let Some(p) = PIPELINE.get() {
+        if let Some(p) = pipeline() {
             p.processor.on_start(span, cx);
         }
     }
 
     fn on_end(&self, span: SpanData) {
-        if let Some(p) = PIPELINE.get() {
+        if let Some(p) = pipeline() {
             p.processor.on_end(span);
         }
     }
 
     fn force_flush(&self) -> OTelSdkResult {
-        PIPELINE.get().map_or(Ok(()), |p| p.processor.force_flush())
+        pipeline().map_or(Ok(()), |p| p.processor.force_flush())
     }
 
     fn shutdown_with_timeout(&self, timeout: Duration) -> OTelSdkResult {
-        PIPELINE
-            .get()
-            .map_or(Ok(()), |p| p.processor.shutdown_with_timeout(timeout))
+        pipeline().map_or(Ok(()), |p| p.processor.shutdown_with_timeout(timeout))
     }
 }
 
@@ -231,7 +239,7 @@ impl ShouldSample for Deferred {
         attributes: &[KeyValue],
         links: &[Link],
     ) -> SamplingResult {
-        match PIPELINE.get() {
+        match pipeline() {
             Some(p) => p
                 .sampler
                 .should_sample(parent_context, trace_id, name, span_kind, attributes, links),
@@ -251,20 +259,13 @@ static PROVIDER: LazyLock<SdkTracerProvider> = LazyLock::new(|| {
         .build()
 });
 
-fn scoped_tracer(name: String, version: Option<&'static str>) -> SdkTracer {
-    let mut scope = InstrumentationScope::builder(name);
-    if let Some(v) = version {
-        scope = scope.with_version(v);
-    }
-    PROVIDER.tracer_with_scope(scope.build())
+fn scoped_tracer(scope: &str) -> SdkTracer {
+    PROVIDER.tracer(format!("{}/{scope}", crate::version::full()))
 }
 
-static TRACER: LazyLock<SdkTracer> =
-    LazyLock::new(|| scoped_tracer(format!("{}/observability", crate::version::full()), None));
-static HTTP_TRACER: LazyLock<SdkTracer> =
-    LazyLock::new(|| scoped_tracer(OTELHTTP_SCOPE.into(), Some(OTEL_CONTRIB_VERSION)));
-static GRPC_TRACER: LazyLock<SdkTracer> =
-    LazyLock::new(|| scoped_tracer(OTELGRPC_SCOPE.into(), Some(OTEL_CONTRIB_VERSION)));
+static TRACER: LazyLock<SdkTracer> = LazyLock::new(|| scoped_tracer("observability"));
+static HTTP_TRACER: LazyLock<SdkTracer> = LazyLock::new(|| scoped_tracer("http"));
+static GRPC_TRACER: LazyLock<SdkTracer> = LazyLock::new(|| scoped_tracer("grpc"));
 
 fn propagator() -> TextMapCompositePropagator {
     TextMapCompositePropagator::new(vec![
@@ -287,7 +288,7 @@ pub fn tracer() -> &'static SdkTracer {
 }
 
 /// Flushes and shuts the trace pipeline down (5 s budget) when the last
-/// active guard is dropped.
+/// active guard is dropped. A later [`setup`] starts a new pipeline.
 #[must_use = "dropping the last guard shuts tracing down"]
 pub struct Guard {
     active: bool,
@@ -295,13 +296,21 @@ pub struct Guard {
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        if !self.active || ACTIVE_GUARDS.fetch_sub(1, Ordering::AcqRel) != 1 {
+        if !self.active {
             return;
         }
-        if let Err(e) = PROVIDER.shutdown_with_timeout(SHUTDOWN_TIMEOUT) {
-            tracing::warn!(error = %e, "observability shutdown reported errors");
+        let mut guards = ACTIVE_GUARDS.lock().unwrap_or_else(PoisonError::into_inner);
+        *guards = guards.saturating_sub(1);
+        if *guards > 0 {
+            return;
         }
         ENABLED.store(false, Ordering::Relaxed);
+        let Some(pipeline) = PIPELINE.write().unwrap_or_else(PoisonError::into_inner).take() else {
+            return;
+        };
+        if let Err(e) = pipeline.processor.shutdown_with_timeout(SHUTDOWN_TIMEOUT) {
+            tracing::warn!(error = %e, "observability shutdown reported errors");
+        }
     }
 }
 
@@ -310,10 +319,12 @@ impl Drop for Guard {
 /// context and baggage propagators, and enables spans from `xatu*` crates'
 /// `tracing` spans. Keep the guard alive for the life of the component.
 ///
-/// Every later call in the same process, such as another service under
-/// `xatu run`, validates its own config and then shares the pipeline the first
-/// call created, so all services' spans keep being exported until the last
-/// guard is dropped.
+/// Every later call in the same process while a guard is alive, such as another
+/// service under `xatu run`, validates its own config and then shares the
+/// pipeline the first call created (its exporter, sampling and service name), so
+/// all services' spans keep being exported until the last guard is dropped. A
+/// call after the last guard was dropped, such as a restarted service, starts a
+/// new pipeline from its own config.
 pub fn setup(config: &TracingConfig, service_name: &str, service_version: &str) -> Result<Guard> {
     if !config.enabled {
         return Ok(Guard { active: false });
@@ -326,17 +337,36 @@ pub fn setup(config: &TracingConfig, service_name: &str, service_version: &str) 
     }
     let exporter =
         exporter(config).map_err(|e| anyhow!("create trace provider: creating OTLP trace exporter: {e}"))?;
-    if PIPELINE.get().is_none() {
-        let resource = Resource::builder()
-            .with_service_name(service_name.to_string())
-            .with_attribute(KeyValue::new("service.version", service_version.to_string()))
-            .build();
-        let mut processor = BatchSpanProcessor::builder(exporter).build();
-        processor.set_resource(&resource);
-        let sampler = Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(config.sampling.rate)));
-        let _ = PIPELINE.set(Pipeline { processor, sampler });
+    let mut guards = ACTIVE_GUARDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut active = PIPELINE.write().unwrap_or_else(PoisonError::into_inner);
+    match active.as_deref() {
+        Some(shared) if shared.service_name != service_name || shared.config != *config => {
+            tracing::warn!(
+                service = service_name,
+                tracing_service = shared.service_name,
+                "Tracing is already running in this process; this service's spans use its exporter, sampling and service name"
+            );
+        }
+        Some(_) => {}
+        None => {
+            let resource = Resource::builder()
+                .with_service_name(service_name.to_string())
+                .with_attribute(KeyValue::new("service.version", service_version.to_string()))
+                .build();
+            let mut processor = BatchSpanProcessor::builder(exporter).build();
+            processor.set_resource(&resource);
+            let sampler = Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(config.sampling.rate)));
+            *active = Some(Arc::new(Pipeline {
+                processor,
+                sampler,
+                service_name: service_name.to_string(),
+                config: config.clone(),
+            }));
+        }
     }
-    ACTIVE_GUARDS.fetch_add(1, Ordering::AcqRel);
+    drop(active);
+    *guards += 1;
+    drop(guards);
     opentelemetry::global::set_text_map_propagator(propagator());
     opentelemetry::global::set_tracer_provider(PROVIDER.clone());
     ENABLED.store(true, Ordering::Relaxed);
@@ -370,14 +400,20 @@ fn exporter(config: &TracingConfig) -> Result<SpanExporter> {
         config.timeout
     };
     let mut client = reqwest::blocking::Client::builder().timeout(attempt_timeout);
-    if let Some(tls) = &config.tls {
-        client = client.danger_accept_invalid_certs(tls.insecure_skip_verify);
-        if let Some(v) = tls_version(tls.min_version) {
-            client = client.min_tls_version(v);
+    match &config.tls {
+        Some(tls) if !tls.server_name.is_empty() && !tls.insecure_skip_verify => {
+            client = client.use_preconfigured_tls(verifying_server_name(tls)?);
         }
-        if let Some(v) = tls_version(tls.max_version) {
-            client = client.max_tls_version(v);
+        Some(tls) => {
+            client = client.danger_accept_invalid_certs(tls.insecure_skip_verify);
+            if let Some(v) = tls_version(tls.min_version) {
+                client = client.min_tls_version(v);
+            }
+            if let Some(v) = tls_version(tls.max_version) {
+                client = client.max_tls_version(v);
+            }
         }
+        None => {}
     }
     let client = std::thread::spawn(move || client.build())
         .join()
@@ -413,6 +449,73 @@ fn exporter(config: &TracingConfig) -> Result<SpanExporter> {
         builder = builder.with_compression(Compression::Gzip);
     }
     Ok(builder.build()?)
+}
+
+fn verifying_server_name(tls: &TlsConfig) -> Result<rustls::ClientConfig> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let roots = Arc::new(rustls::RootCertStore {
+        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    });
+    let verifier =
+        rustls::client::WebPkiServerVerifier::builder_with_provider(roots, provider.clone()).build()?;
+    let name = ServerName::try_from(tls.server_name.clone())
+        .map_err(|e| anyhow!("tls.servername {:?}: {e}", tls.server_name))?;
+    let versions: Vec<&'static rustls::SupportedProtocolVersion> = [
+        (0x0303, &rustls::version::TLS12),
+        (0x0304, &rustls::version::TLS13),
+    ]
+    .into_iter()
+    .filter(|(v, _)| tls_version(tls.min_version).is_none() || *v >= tls.min_version)
+    .filter(|(v, _)| tls_version(tls.max_version).is_none() || *v <= tls.max_version)
+    .map(|(_, version)| version)
+    .collect();
+    Ok(rustls::ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(&versions)?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(VerifyAs { name, verifier }))
+        .with_no_client_auth())
+}
+
+#[derive(Debug)]
+struct VerifyAs {
+    name: ServerName<'static>,
+    verifier: Arc<rustls::client::WebPkiServerVerifier>,
+}
+
+impl ServerCertVerifier for VerifyAs {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        self.verifier
+            .verify_server_cert(end_entity, intermediates, &self.name, ocsp_response, now)
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.verifier.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.verifier.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.verifier.supported_verify_schemes()
+    }
 }
 
 fn tls_version(version: u16) -> Option<reqwest::tls::Version> {
@@ -552,29 +655,6 @@ pub fn extract(carrier: &dyn Extractor) -> Context {
     PROPAGATOR.extract(carrier)
 }
 
-struct MetadataExtractor<'a>(&'a tonic::metadata::MetadataMap);
-
-impl Extractor for MetadataExtractor<'_> {
-    fn get(&self, key: &str) -> Option<&str> {
-        self.0.get(key).and_then(|v| v.to_str().ok())
-    }
-
-    fn keys(&self) -> Vec<&str> {
-        self.0
-            .keys()
-            .map(|k| match k {
-                tonic::metadata::KeyRef::Ascii(k) => k.as_str(),
-                tonic::metadata::KeyRef::Binary(k) => k.as_str(),
-            })
-            .collect()
-    }
-}
-
-/// The remote parent carried in incoming gRPC metadata (what otelgrpc's server handler extracts).
-pub fn extract_grpc(metadata: &tonic::metadata::MetadataMap) -> Context {
-    extract(&MetadataExtractor(metadata))
-}
-
 struct HeaderExtractor<'a>(&'a axum::http::HeaderMap);
 
 impl Extractor for HeaderExtractor<'_> {
@@ -592,19 +672,12 @@ pub fn extract_http(headers: &axum::http::HeaderMap) -> Context {
     extract(&HeaderExtractor(headers))
 }
 
-/// Makes `parent` (from `extract_grpc` or `extract_http`) the parent of a `tracing`
-/// span, as otelgrpc's server handler parents its span on the caller's.
-pub fn set_parent(span: &tracing::Span, parent: Context) {
-    if enabled() {
-        let _ = tracing_opentelemetry::OpenTelemetrySpanExt::set_parent(span, parent);
-    }
-}
-
 /// otelgrpc's server stats handler as axum middleware for a tonic router
 /// (`.layer(axum::middleware::from_fn(observability::grpc_server))`): a server span
 /// named after the full method, parented on the caller's trace context from the
 /// request metadata and current while the handler runs, so events written from it
-/// carry the trace to the sinks.
+/// carry the trace to the sinks. The span ends with the call's gRPC status, from
+/// the response headers or, once the body has been sent, its trailers.
 pub async fn grpc_server(
     req: axum::extract::Request,
     next: axum::middleware::Next,
@@ -637,30 +710,50 @@ pub async fn grpc_server(
         .start_with_context(&*GRPC_TRACER, &parent);
     let cx = parent.with_span(span);
     let res = next.run(req).with_context(cx.clone()).await;
-    let span = cx.span();
-    let code = match tonic::Status::from_header_map(res.headers()) {
-        Some(status) => {
-            if matches!(
-                status.code(),
-                tonic::Code::Unknown
-                    | tonic::Code::DeadlineExceeded
-                    | tonic::Code::Unimplemented
-                    | tonic::Code::Internal
-                    | tonic::Code::Unavailable
-                    | tonic::Code::DataLoss
-            ) {
-                span.set_status(Status::error(status.message().to_string()));
-            }
-            status.code()
+    if let Some(status) = tonic::Status::from_header_map(res.headers()) {
+        end_grpc_server_span(&cx, Some(&status));
+        return res;
+    }
+    let (parts, body) = res.into_parts();
+    let mut cx = Some(cx);
+    let body = body.map_frame(move |frame| {
+        if frame.is_trailers()
+            && let Some(cx) = cx.take()
+        {
+            end_grpc_server_span(
+                &cx,
+                frame
+                    .trailers_ref()
+                    .and_then(tonic::Status::from_header_map)
+                    .as_ref(),
+            );
         }
-        None => tonic::Code::Ok,
-    };
-    span.set_attribute(KeyValue::new("rpc.response.status_code", grpc_canonical(code)));
-    span.end();
-    res
+        frame
+    });
+    axum::response::Response::from_parts(parts, axum::body::Body::new(body))
 }
 
-/// otelhttp's server handler as axum middleware (`Router::layer(axum::middleware::from_fn(..))`):
+fn end_grpc_server_span(cx: &Context, status: Option<&tonic::Status>) {
+    let span = cx.span();
+    let code = status.map_or(tonic::Code::Ok, tonic::Status::code);
+    if matches!(
+        code,
+        tonic::Code::Unknown
+            | tonic::Code::DeadlineExceeded
+            | tonic::Code::Unimplemented
+            | tonic::Code::Internal
+            | tonic::Code::Unavailable
+            | tonic::Code::DataLoss
+    ) {
+        span.set_status(Status::error(
+            status.map_or_else(String::new, |s| s.message().to_string()),
+        ));
+    }
+    span.set_attribute(KeyValue::new("rpc.response.status_code", grpc_canonical(code)));
+    span.end();
+}
+
+/// Tracing middleware for an axum router (`Router::layer(axum::middleware::from_fn(..))`):
 /// a server span named `METHOD /route` (or `METHOD` for an unmatched path), parented on
 /// the caller's trace context from the request headers and current while the handler runs.
 pub async fn http_server(
@@ -880,24 +973,14 @@ pub(crate) fn join_errors(errors: &[anyhow::Error]) -> Result<()> {
     ))
 }
 
-// otelhttp creates a client span only without a valid parent; with one, its span is a no-op and the parent
-// itself is propagated.
 pub(crate) fn http_client_context(parent: Option<&Context>, url: &reqwest::Url) -> Option<Context> {
     if !enabled() {
         return None;
     }
     let parent = parent.cloned().unwrap_or_default();
-    if parent.span().span_context().is_valid() {
-        return Some(parent);
-    }
-    let mut full = url.clone();
-    if !full.username().is_empty() || full.password().is_some() {
-        let _ = full.set_username("REDACTED");
-        let _ = full.set_password(Some("REDACTED"));
-    }
     let attributes = vec![
         KeyValue::new("http.request.method", "POST"),
-        KeyValue::new("url.full", full.to_string()),
+        KeyValue::new("url.full", crate::redact::origin(url.as_str())),
         KeyValue::new("server.address", url.host_str().unwrap_or_default().to_string()),
         KeyValue::new(
             "server.port",
@@ -909,7 +992,7 @@ pub(crate) fn http_client_context(parent: Option<&Context>, url: &reqwest::Url) 
         .span_builder("HTTP POST")
         .with_kind(SpanKind::Client)
         .with_attributes(attributes)
-        .start_with_context(&*HTTP_TRACER, &Context::new());
+        .start_with_context(&*HTTP_TRACER, &parent);
     Some(parent.with_span(span))
 }
 
@@ -929,7 +1012,13 @@ pub(crate) fn http_client_response(
             }
         }
         Err(e) => {
-            let error_type = if e.is_connect() { "*net.OpError" } else { "_OTHER" };
+            let error_type = if e.is_timeout() {
+                "timeout"
+            } else if e.is_connect() {
+                "connect"
+            } else {
+                "_OTHER"
+            };
             span.set_attribute(KeyValue::new("error.type", error_type));
             span.set_status(Status::error(e.to_string()));
         }

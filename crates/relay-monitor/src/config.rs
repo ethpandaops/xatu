@@ -1,85 +1,50 @@
 use std::{collections::HashMap, time::Duration};
 
 use anyhow::{Result, bail};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use xatu_common::output;
-
-fn null_default<'de, D, T>(d: D) -> Result<T, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Default + Deserialize<'de>,
-{
-    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
-}
-
-fn serialize_durations<S: Serializer>(v: &[Duration], s: S) -> Result<S::Ok, S::Error> {
-    s.collect_seq(v.iter().map(|d| format!("{}s", d.as_secs_f64())))
-}
-
-fn durations<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Duration>, D::Error> {
-    let raw: Option<Vec<String>> = Option::deserialize(d)?;
-    raw.unwrap_or_default()
-        .iter()
-        .map(|s| xatu_common::duration::parse(s).map_err(serde::de::Error::custom))
-        .collect()
-}
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct Config {
-    #[serde(rename = "logging", deserialize_with = "null_default")]
+    #[serde(rename = "logging")]
     pub(crate) logging_level: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) metrics_addr: String,
     pub(crate) pprof_addr: Option<String>,
     pub(crate) probe_addr: Option<String>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) name: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) ethereum: EthereumConfig,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) outputs: Vec<output::Config>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) labels: HashMap<String, String>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) ntp_server: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) schedule: Schedule,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) relays: Vec<RelayConfig>,
     pub(crate) fetch_proposer_payload_delivered: Option<bool>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) validator_registrations: RegistrationsConfig,
     pub(crate) coordinator: Option<CoordinatorConfig>,
     pub(crate) consistency: Option<ConsistencyConfig>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) tracing: xatu_common::observability::TracingConfig,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct EthereumConfig {
-    #[serde(deserialize_with = "null_default")]
     pub(crate) network: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) beacon_node_url: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) beacon_node_headers: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct Schedule {
-    #[serde(deserialize_with = "durations", serialize_with = "serialize_durations")]
+    #[serde(with = "xatu_common::duration::vec")]
     pub(crate) at_slot_times: Vec<Duration>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct RelayConfig {
-    #[serde(deserialize_with = "null_default")]
     pub(crate) url: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) name: String,
     pub(crate) batch: Option<BatchConfig>,
 }
@@ -108,9 +73,7 @@ pub(crate) struct RegistrationsConfig {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct CoordinatorConfig {
-    #[serde(deserialize_with = "null_default")]
     pub(crate) address: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) headers: HashMap<String, String>,
     pub(crate) tls: bool,
 }
@@ -162,7 +125,7 @@ impl Config {
         if self.ntp_server.is_empty() {
             self.ntp_server = "time.google.com".into();
         }
-        if self.fetch_proposer_payload_delivered != Some(true) {
+        if self.fetch_proposer_payload_delivered.is_none() {
             self.fetch_proposer_payload_delivered = Some(true);
         }
         let r = &mut self.validator_registrations;
@@ -263,9 +226,10 @@ impl ConsistencyConfig {
         if self.check_every_duration.is_zero() {
             bail!("checkEveryDuration must be positive");
         }
-        if self.rate_limit_per_relay <= 0.0 {
+        if self.rate_limit_per_relay.is_nan() || self.rate_limit_per_relay <= 0.0 {
             bail!("rateLimitPerRelay must be positive (supports decimals, e.g., 0.5 for 1 req/2s)");
         }
+        self.request_interval()?;
         if self.batch_size <= 0 {
             bail!("batchSize must be positive");
         }
@@ -285,6 +249,11 @@ impl ConsistencyConfig {
         Ok(())
     }
 
+    pub(crate) fn request_interval(&self) -> Result<Duration> {
+        Duration::try_from_secs_f64(1.0 / self.rate_limit_per_relay)
+            .map_err(|_| anyhow::anyhow!("rateLimitPerRelay {} is too small", self.rate_limit_per_relay))
+    }
+
     pub(crate) fn backfill_enabled(&self) -> bool {
         self.backfill.as_ref().is_some_and(|b| b.enabled)
     }
@@ -299,7 +268,7 @@ mod tests {
     use super::*;
 
     fn parse(yaml: &str) -> Config {
-        let mut c: Config = serde_yaml::from_str(yaml).unwrap();
+        let mut c: Config = xatu_common::config::from_value(serde_yaml::from_str(yaml).unwrap()).unwrap();
         c.apply_defaults();
         c
     }
@@ -349,6 +318,10 @@ mod tests {
             parse(&bad_batch).validate().unwrap_err().to_string(),
             "invalid consistency config: batchSize exceeds maximum allowed value of 200 (relay API limit)"
         );
+        for rate in [".nan", "1.0e-300"] {
+            let bad_rate = format!("{with_schedule}consistency: {{rateLimitPerRelay: {rate}}}\n");
+            assert!(parse(&bad_rate).validate().is_err(), "{rate}");
+        }
         let bad_shard = format!("{with_schedule}validatorRegistrations: {{numShards: 2, shard: 2}}\n");
         assert_eq!(
             parse(&bad_shard).validate().unwrap_err().to_string(),
@@ -357,8 +330,8 @@ mod tests {
     }
 
     #[test]
-    fn payload_delivered_fetching_cannot_be_disabled() {
-        let c = parse("fetchProposerPayloadDelivered: false\n");
-        assert!(c.fetch_proposer_payload_delivered());
+    fn payload_delivered_fetching_defaults_on_and_can_be_disabled() {
+        assert!(parse("{}\n").fetch_proposer_payload_delivered());
+        assert!(!parse("fetchProposerPayloadDelivered: false\n").fetch_proposer_payload_delivered());
     }
 }

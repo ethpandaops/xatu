@@ -257,35 +257,14 @@ impl Flatten for Batch {
             network_name(event),
         ));
         self.error.push(p.error.as_ref().map(|v| v.value.as_str()));
-        self.protocol.push(
-            p.protocol_id
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.direction
-            .push(p.direction.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
-        self.attnets.push(
-            p.metadata
-                .as_ref()
-                .and_then(|x| x.attnets.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.seq_number.push(
-            p.metadata
-                .as_ref()
-                .and_then(|x| x.seq_number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.syncnets.push(
-            p.metadata
-                .as_ref()
-                .and_then(|x| x.syncnets.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+        self.protocol.push(strv(p.protocol_id.as_ref()));
+        self.direction.push(strv(p.direction.as_ref()));
+        self.attnets
+            .push(strv(p.metadata.as_ref().and_then(|x| x.attnets.as_ref())));
+        self.seq_number
+            .push(u64v(p.metadata.as_ref().and_then(|x| x.seq_number.as_ref())));
+        self.syncnets
+            .push(strv(p.metadata.as_ref().and_then(|x| x.syncnets.as_ref())));
         self.custody_group_count.push(
             p.metadata
                 .as_ref()

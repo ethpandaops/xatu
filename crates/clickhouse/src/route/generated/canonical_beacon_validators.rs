@@ -122,49 +122,37 @@ impl Flatten for Batch {
         let a = additional_data!(event, EthV1Validators);
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
         for x in p.validators.as_slice() {
-            if x.index.as_ref().map(|v| v.value).is_none() {
+            if x.index.as_ref().is_none() {
                 return Err(invalid("nil item.index"));
             }
-            if x.status.as_ref().map(|v| v.value.as_str()).is_none() {
+            if x.status.as_ref().is_none() {
                 return Err(invalid("nil item.status"));
             }
             if x.data.as_ref().is_none() {
                 return Err(invalid("nil item.data"));
             }
-            if x.data
-                .as_ref()
-                .and_then(|x| x.slashed.as_ref())
-                .map(|v| v.value)
-                .is_none()
-            {
+            if x.data.as_ref().and_then(|x| x.slashed.as_ref()).is_none() {
                 return Err(invalid("nil item.data.slashed"));
             }
         }
         let now = now_secs();
         for x in p.validators.as_slice() {
             self.updated_date_time.push(now);
-            self.epoch.push(
-                a.and_then(|x| x.epoch.as_ref())
-                    .and_then(|x| x.number.as_ref())
-                    .map(|v| v.value)
-                    .unwrap_or_default() as u32,
-            );
+            self.epoch
+                .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
             self.epoch_start_date_time.push(
                 a.and_then(|x| x.epoch.as_ref())
                     .and_then(|x| x.start_date_time.as_ref()),
             );
-            self.index
-                .push(x.index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+            self.index.push(u64v(x.index.as_ref()) as u32);
             self.balance
                 .push(Some(x.balance.as_ref().map(|v| v.value).unwrap_or_default()));
-            self.status
-                .push(x.status.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
+            self.status.push(strv(x.status.as_ref()));
             self.effective_balance.push(Some(
                 x.data
                     .as_ref()
@@ -172,13 +160,8 @@ impl Flatten for Batch {
                     .map(|v| v.value)
                     .unwrap_or_default(),
             ));
-            self.slashed.push(
-                x.data
-                    .as_ref()
-                    .and_then(|x| x.slashed.as_ref())
-                    .map(|v| v.value)
-                    .unwrap_or_default(),
-            );
+            self.slashed
+                .push(boolv(x.data.as_ref().and_then(|x| x.slashed.as_ref())));
             self.activation_epoch.push(Some(
                 x.data
                     .as_ref()

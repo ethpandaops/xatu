@@ -1,38 +1,35 @@
-use std::{
-    collections::HashMap,
-    convert::Infallible,
-    sync::{Arc, RwLock},
-};
+use std::{collections::HashMap, sync::Arc};
 
 use tokio::sync::watch;
-use tonic::{
-    Request, Response, Status,
-    body::Body,
-    codec::CompressionEncoding,
-    codegen::{BoxFuture, Context, EnabledCompressionEncodings, Poll, Service, StdError, http},
-    server::{NamedService, UnaryService},
-};
-use tonic_health::pb::{
-    HealthCheckRequest, HealthCheckResponse,
-    health_check_response::ServingStatus,
-    health_server::{Health as HealthApi, HealthServer},
-};
+use tonic::{Request, Response, Status, codec::CompressionEncoding};
 
 use crate::grpc::{ObservedStream, observe};
 
+#[allow(
+    clippy::all,
+    clippy::pedantic,
+    clippy::allow_attributes_without_reason,
+    unreachable_pub,
+    unused_qualifications,
+    rustdoc::bare_urls,
+    reason = "tonic and prost generated code"
+)]
+mod pb {
+    include!(concat!(env!("OUT_DIR"), "/grpc.health.v1.rs"));
+}
+
+use pb::{
+    HealthCheckRequest, HealthCheckResponse, HealthListRequest, HealthListResponse,
+    health_server::Health as HealthApi,
+};
+pub use pb::{health_check_response::ServingStatus, health_server::HealthServer};
+
 const SERVICE: &str = "grpc.health.v1.Health";
 
-type Statuses = Arc<RwLock<HashMap<String, watch::Sender<Option<ServingStatus>>>>>;
-
-/// `grpc.health.v1.HealthListRequest`, which `tonic-health` does not generate.
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct HealthListRequest {}
-
-/// `grpc.health.v1.HealthListResponse`, which `tonic-health` does not generate.
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct HealthListResponse {
-    #[prost(map = "string, message", tag = "1")]
-    pub statuses: HashMap<String, HealthCheckResponse>,
+#[derive(Default)]
+struct State {
+    statuses: HashMap<String, ServingStatus>,
+    shut_down: bool,
 }
 
 /// The gRPC health service: `Check`, `Watch` (unknown
@@ -40,13 +37,13 @@ pub struct HealthListResponse {
 /// `grpc_server_*` metrics.
 #[derive(Clone)]
 pub struct Health {
-    statuses: Statuses,
+    state: Arc<watch::Sender<State>>,
 }
 
 impl Default for Health {
     fn default() -> Self {
         let health = Self {
-            statuses: Arc::default(),
+            state: Arc::new(watch::Sender::new(State::default())),
         };
         health.set("", ServingStatus::Serving);
         health
@@ -62,49 +59,33 @@ impl Health {
         ]
     }
 
+    /// Sets the status of `service` (`""` is the whole server), unless the
+    /// health service has shut down.
     pub fn set(&self, service: &str, status: ServingStatus) {
-        let mut statuses = self
-            .statuses
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match statuses.get(service) {
-            Some(tx) => {
-                tx.send_if_modified(|v| {
-                    let changed = *v != Some(status);
-                    *v = Some(status);
-                    changed
-                });
-            }
-            None => {
-                statuses.insert(service.to_string(), watch::channel(Some(status)).0);
-            }
-        }
+        self.state.send_if_modified(|s| {
+            !s.shut_down && s.statuses.insert(service.to_string(), status) != Some(status)
+        });
+    }
+
+    /// Marks every service `NOT_SERVING`, ends every `Watch` stream once it has
+    /// sent that, and ignores later updates.
+    pub fn shutdown(&self) {
+        self.state.send_modify(|s| {
+            s.shut_down = true;
+            s.statuses
+                .values_mut()
+                .for_each(|status| *status = ServingStatus::NotServing);
+        });
     }
 
     fn get(&self, service: &str) -> Option<ServingStatus> {
-        self.statuses
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(service)
-            .and_then(|tx| *tx.borrow())
+        self.state.borrow().statuses.get(service).copied()
     }
 
-    fn subscribe(&self, service: &str) -> watch::Receiver<Option<ServingStatus>> {
-        self.statuses
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .entry(service.to_string())
-            .or_insert_with(|| watch::channel(None).0)
-            .subscribe()
-    }
-
-    pub fn service(&self) -> HealthService {
-        HealthService {
-            server: HealthServer::new(self.clone())
-                .accept_compressed(CompressionEncoding::Gzip)
-                .send_compressed(CompressionEncoding::Gzip),
-            health: self.clone(),
-        }
+    pub fn service(&self) -> HealthServer<Self> {
+        HealthServer::new(self.clone())
+            .accept_compressed(CompressionEncoding::Gzip)
+            .send_compressed(CompressionEncoding::Gzip)
     }
 }
 
@@ -128,19 +109,37 @@ impl HealthApi for Health {
         .await
     }
 
+    async fn list(
+        &self,
+        _request: Request<HealthListRequest>,
+    ) -> Result<Response<HealthListResponse>, Status> {
+        observe(SERVICE, "List", async {
+            let statuses = self
+                .state
+                .borrow()
+                .statuses
+                .iter()
+                .map(|(name, status)| (name.clone(), response(*status)))
+                .collect();
+            Ok(Response::new(HealthListResponse { statuses }))
+        })
+        .await
+    }
+
     type WatchStream = ObservedStream<HealthCheckResponse>;
 
     async fn watch(
         &self,
         request: Request<HealthCheckRequest>,
     ) -> Result<Response<Self::WatchStream>, Status> {
-        let rx = self.subscribe(&request.get_ref().service);
-        let stream = futures::stream::unfold((rx, true), |(mut rx, first)| async move {
-            if !first && rx.changed().await.is_err() {
-                return None;
-            }
-            let status = rx.borrow_and_update().unwrap_or(ServingStatus::ServiceUnknown);
-            Some((Ok(response(status)), (rx, false)))
+        let watcher = Watcher {
+            rx: self.state.subscribe(),
+            service: request.into_inner().service,
+            sent: None,
+        };
+        let stream = futures::stream::unfold(watcher, |mut w| async move {
+            let status = w.next().await?;
+            Some((Ok(response(status)), w))
         });
         Ok(Response::new(ObservedStream::new(
             SERVICE,
@@ -150,65 +149,27 @@ impl HealthApi for Health {
     }
 }
 
-struct List(Health);
-
-impl UnaryService<HealthListRequest> for List {
-    type Response = HealthListResponse;
-    type Future = BoxFuture<Response<HealthListResponse>, Status>;
-
-    fn call(&mut self, _request: Request<HealthListRequest>) -> Self::Future {
-        let health = self.0.clone();
-        Box::pin(async move {
-            observe(SERVICE, "List", async {
-                let statuses = health
-                    .statuses
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .iter()
-                    .filter_map(|(name, tx)| tx.borrow().map(|s| (name.clone(), response(s))))
-                    .collect();
-                Ok(Response::new(HealthListResponse { statuses }))
-            })
-            .await
-        })
-    }
+struct Watcher {
+    rx: watch::Receiver<State>,
+    service: String,
+    sent: Option<ServingStatus>,
 }
 
-/// `HealthServer` plus the `List` method.
-#[derive(Clone)]
-pub struct HealthService {
-    server: HealthServer<Health>,
-    health: Health,
-}
-
-impl NamedService for HealthService {
-    const NAME: &'static str = SERVICE;
-}
-
-impl<B> Service<http::Request<B>> for HealthService
-where
-    B: tonic::codegen::Body + Send + 'static,
-    B::Error: Into<StdError> + Send + 'static,
-{
-    type Response = http::Response<Body>;
-    type Error = Infallible;
-    type Future = BoxFuture<Self::Response, Self::Error>;
-
-    fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-        Poll::Ready(Ok(()))
-    }
-
-    fn call(&mut self, req: http::Request<B>) -> Self::Future {
-        if req.uri().path() != "/grpc.health.v1.Health/List" {
-            return self.server.call(req);
+impl Watcher {
+    async fn next(&mut self) -> Option<ServingStatus> {
+        loop {
+            let (status, shut_down) = {
+                let state = self.rx.borrow_and_update();
+                let status = state.statuses.get(&self.service).copied();
+                (status.unwrap_or(ServingStatus::ServiceUnknown), state.shut_down)
+            };
+            if self.sent != Some(status) {
+                self.sent = Some(status);
+                return Some(status);
+            }
+            if shut_down || self.rx.changed().await.is_err() {
+                return None;
+            }
         }
-        let list = List(self.health.clone());
-        Box::pin(async move {
-            let mut gzip = EnabledCompressionEncodings::default();
-            gzip.enable(CompressionEncoding::Gzip);
-            let mut grpc = tonic::server::Grpc::new(tonic_prost::ProstCodec::default())
-                .apply_compression_config(gzip, gzip);
-            Ok(grpc.unary(list, req).await)
-        })
     }
 }

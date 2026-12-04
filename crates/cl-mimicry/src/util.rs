@@ -1,29 +1,8 @@
 #![expect(clippy::unnecessary_wraps, reason = "proto wrapper fields are optional")]
 
-use xatu_proto::{
-    Timestamp,
-    pbjson_types::{BoolValue, FloatValue, Int64Value, StringValue, UInt32Value, UInt64Value},
-};
-
-pub(crate) fn sv(value: impl Into<String>) -> Option<StringValue> {
-    Some(StringValue { value: value.into() })
-}
-
-pub(crate) fn u64v(value: u64) -> Option<UInt64Value> {
-    Some(UInt64Value { value })
-}
-
-pub(crate) fn u32v(value: u32) -> Option<UInt32Value> {
-    Some(UInt32Value { value })
-}
-
-pub(crate) fn i64v(value: i64) -> Option<Int64Value> {
-    Some(Int64Value { value })
-}
-
-pub(crate) fn boolv(value: bool) -> Option<BoolValue> {
-    Some(BoolValue { value })
-}
+pub(crate) use xatu_common::bytes::hex0x;
+pub(crate) use xatu_proto::wrappers::{boolv, i64v, sv, u32v, u64v};
+use xatu_proto::{Timestamp, pbjson_types::FloatValue};
 
 pub(crate) fn f32v(value: f32) -> Option<FloatValue> {
     Some(FloatValue { value })
@@ -36,11 +15,8 @@ pub(crate) fn timestamp(ns: i128) -> Timestamp {
     }
 }
 
-pub(crate) fn hex0x(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(2 + bytes.len() * 2);
-    s.push_str("0x");
-    s.push_str(&hex::encode(bytes));
-    s
+pub(crate) fn positive_ms(diff_ms: i64) -> u64 {
+    u64::try_from(diff_ms).unwrap_or(0)
 }
 
 pub(crate) fn diff_ms(a_ns: i128, b_ns: i128) -> i64 {

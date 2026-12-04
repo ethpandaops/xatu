@@ -8,40 +8,37 @@ use std::{
 
 use alloy_primitives::B256;
 use anyhow::Result;
-use futures::future::BoxFuture;
-use tokio::task::JoinHandle;
+use tokio::{sync::broadcast::error::RecvError, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
-use super::client::{Client, StateSize};
-use crate::config::StateSizeConfig;
+use super::client::Client;
+use crate::{config::StateSizeConfig, sentry::Sentry};
 
 const COMPONENT: &str = "execution/state_size_watcher";
 
-pub(crate) type StateSizeCallback = Arc<dyn Fn(StateSize) -> BoxFuture<'static, Result<()>> + Send + Sync>;
-
 pub(crate) struct StateSizeWatcher {
+    sentry: Arc<Sentry>,
     client: Arc<Client>,
     config: StateSizeConfig,
-    callback: StateSizeCallback,
     cancel: CancellationToken,
     subscribed: Arc<AtomicBool>,
-    task: std::sync::Mutex<Option<JoinHandle<()>>>,
+    task: parking_lot::Mutex<Option<JoinHandle<()>>>,
 }
 
 impl StateSizeWatcher {
     pub(crate) fn new(
+        sentry: Arc<Sentry>,
         client: Arc<Client>,
         config: StateSizeConfig,
-        callback: StateSizeCallback,
         cancel: CancellationToken,
     ) -> Arc<Self> {
         Arc::new(Self {
+            sentry,
             client,
             config,
-            callback,
             cancel,
             subscribed: Arc::new(AtomicBool::new(false)),
-            task: std::sync::Mutex::new(None),
+            task: parking_lot::Mutex::new(None),
         })
     }
 
@@ -82,19 +79,12 @@ impl StateSizeWatcher {
                 None
             }
         };
-        *self
-            .task
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = task;
+        *self.task.lock() = task;
     }
 
     pub(crate) async fn stop(&self) {
         self.cancel.cancel();
-        let task = self
-            .task
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
+        let task = self.task.lock().take();
         if let Some(task) = task {
             let _ = task.await;
         }
@@ -137,10 +127,7 @@ impl StateSizeWatcher {
         const INITIAL: Duration = Duration::from_millis(500);
         const MAX: Duration = Duration::from_secs(15);
         let mut backoff = INITIAL;
-        loop {
-            if self.cancel.is_cancelled() {
-                return;
-            }
+        while !self.cancel.is_cancelled() {
             tracing::info!(
                 module = "sentry",
                 component = COMPONENT,
@@ -150,8 +137,57 @@ impl StateSizeWatcher {
                 () = self.cancel.cancelled() => return,
                 r = self.client.subscribe("newHeads") => r,
             };
-            let (ws, id, mut sub) = match subscribed {
-                Ok(s) => s,
+            match subscribed {
+                Ok((ws, id, mut sub)) => {
+                    backoff = INITIAL;
+                    self.subscribed.store(true, Ordering::Relaxed);
+                    tracing::info!(
+                        module = "sentry",
+                        component = COMPONENT,
+                        "Successfully subscribed to execution layer blocks"
+                    );
+                    let error = loop {
+                        let item = tokio::select! {
+                            () = self.cancel.cancelled() => {
+                                if let Some(f) = ws.pubsub_frontend() {
+                                    let _ = f.unsubscribe(id);
+                                }
+                                return;
+                            }
+                            item = sub.recv() => item,
+                        };
+                        let header = match item {
+                            Ok(raw) => match serde_json::from_str::<alloy_consensus::Header>(raw.get()) {
+                                Ok(h) => h,
+                                Err(e) => break e.to_string(),
+                            },
+                            Err(RecvError::Lagged(_)) => break "subscription queue overflow".to_string(),
+                            Err(RecvError::Closed) => break "websocket connection closed".to_string(),
+                        };
+                        let hash: B256 = header.hash_slow();
+                        tracing::debug!(
+                            module = "sentry",
+                            component = COMPONENT,
+                            block_number = %format!("{:#x}", header.number),
+                            block_hash = %hash,
+                            "Received new block, fetching state size"
+                        );
+                        if let Err(e) = self.fetch_and_report(&hash.to_string()).await {
+                            tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to fetch and report state size");
+                        }
+                    };
+                    self.subscribed.store(false, Ordering::Relaxed);
+                    if let Some(f) = ws.pubsub_frontend() {
+                        let _ = f.unsubscribe(id);
+                    }
+                    tracing::warn!(
+                        module = "sentry",
+                        component = COMPONENT,
+                        error,
+                        retry_in = backoff.as_nanos() as u64,
+                        "Block subscription error, reconnecting"
+                    );
+                }
                 Err(e) => {
                     tracing::error!(
                         module = "sentry",
@@ -160,90 +196,12 @@ impl StateSizeWatcher {
                         retry_in = backoff.as_nanos() as u64,
                         "Failed to subscribe to new heads, will retry"
                     );
-                    if !self.sleep(backoff).await {
-                        return;
-                    }
-                    backoff = (backoff * 2).min(MAX);
-                    continue;
-                }
-            };
-            backoff = INITIAL;
-            self.subscribed.store(true, Ordering::Relaxed);
-            tracing::info!(
-                module = "sentry",
-                component = COMPONENT,
-                "Successfully subscribed to execution layer blocks"
-            );
-            loop {
-                let item = tokio::select! {
-                    () = self.cancel.cancelled() => {
-                        if let Some(f) = ws.pubsub_frontend() {
-                            let _ = f.unsubscribe(id);
-                        }
-                        return;
-                    }
-                    item = sub.recv() => item,
-                };
-                let raw = match item {
-                    Ok(raw) => raw,
-                    Err(e) => {
-                        self.subscribed.store(false, Ordering::Relaxed);
-                        let error = match e {
-                            tokio::sync::broadcast::error::RecvError::Lagged(_) => {
-                                "subscription queue overflow"
-                            }
-                            tokio::sync::broadcast::error::RecvError::Closed => "websocket connection closed",
-                        };
-                        if let Some(f) = ws.pubsub_frontend() {
-                            let _ = f.unsubscribe(id);
-                        }
-                        tracing::warn!(
-                            module = "sentry",
-                            component = COMPONENT,
-                            error,
-                            retry_in = backoff.as_nanos() as u64,
-                            "Block subscription error, reconnecting"
-                        );
-                        if !self.sleep(backoff).await {
-                            return;
-                        }
-                        backoff = (backoff * 2).min(MAX);
-                        break;
-                    }
-                };
-                let header = match serde_json::from_str::<alloy_consensus::Header>(raw.get()) {
-                    Ok(h) => h,
-                    Err(e) => {
-                        self.subscribed.store(false, Ordering::Relaxed);
-                        tracing::warn!(
-                            module = "sentry",
-                            component = COMPONENT,
-                            error = %e,
-                            retry_in = backoff.as_nanos() as u64,
-                            "Block subscription error, reconnecting"
-                        );
-                        if let Some(f) = ws.pubsub_frontend() {
-                            let _ = f.unsubscribe(id);
-                        }
-                        if !self.sleep(backoff).await {
-                            return;
-                        }
-                        backoff = (backoff * 2).min(MAX);
-                        break;
-                    }
-                };
-                let hash: B256 = header.hash_slow();
-                tracing::debug!(
-                    module = "sentry",
-                    component = COMPONENT,
-                    block_number = %format!("{:#x}", header.number),
-                    block_hash = %hash,
-                    "Received new block, fetching state size"
-                );
-                if let Err(e) = self.fetch_and_report(&hash.to_string()).await {
-                    tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to fetch and report state size");
                 }
             }
+            if !self.sleep(backoff).await {
+                return;
+            }
+            backoff = (backoff * 2).min(MAX);
         }
     }
 
@@ -262,7 +220,7 @@ impl StateSizeWatcher {
             state_root = %result.state_root,
             "Fetched state size data"
         );
-        if let Err(e) = (self.callback)(result).await {
+        if let Err(e) = super::process_state_size(&self.sentry, &self.client, result).await {
             tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to process state size data");
             return Err(e);
         }

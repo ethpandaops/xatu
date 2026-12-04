@@ -22,7 +22,11 @@ use serde_json::Value;
 use slot_clock::{SlotClock, SystemTimeSlotClock};
 use ssz::Decode;
 use tokio::sync::{Mutex, Semaphore, mpsc};
-use tokio_util::io::{StreamReader, SyncIoBridge};
+use tokio_util::{
+    io::{StreamReader, SyncIoBridge},
+    sync::CancellationToken,
+    task::TaskTracker,
+};
 use types::{
     BeaconState, ChainSpec, Epoch, EthSpec, Hash256, MainnetEthSpec, SignedBeaconBlock,
     SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Transactions,
@@ -53,7 +57,7 @@ pub(crate) struct Metadata {
     pub(crate) spec: Arc<ChainSpec>,
     pub(crate) raw: HashMap<String, Value>,
     pub(crate) genesis_time: u64,
-    pub(crate) seconds_per_slot: u64,
+    pub(crate) slot_duration: Duration,
     pub(crate) slots_per_epoch: u64,
     pub(crate) epochs_per_sync_committee_period: u64,
     pub(crate) sync_committee_size: u64,
@@ -79,6 +83,18 @@ fn spec_u64(raw: &HashMap<String, Value>, key: &str) -> Option<u64> {
         Value::Number(n) => n.as_u64(),
         _ => None,
     }
+}
+
+fn set_fork_epochs(spec: &mut ChainSpec, raw: &HashMap<String, Value>) {
+    let fork = |name: &str| spec_u64(raw, &format!("{name}_FORK_EPOCH")).map(Epoch::new);
+    spec.altair_fork_epoch = fork("ALTAIR");
+    spec.bellatrix_fork_epoch = fork("BELLATRIX");
+    spec.capella_fork_epoch = fork("CAPELLA");
+    spec.deneb_fork_epoch = fork("DENEB");
+    spec.electra_fork_epoch = fork("ELECTRA");
+    spec.fulu_fork_epoch = fork("FULU");
+    spec.gloas_fork_epoch = fork("GLOAS");
+    spec.heze_fork_epoch = fork("HEZE");
 }
 
 const BEACON_MODULE: &str = "cannon/ethereum/beacon";
@@ -170,6 +186,8 @@ pub(crate) struct BeaconNode {
     metrics: Metrics,
     archive: Option<Arc<Archive>>,
     archive_network: String,
+    tasks: TaskTracker,
+    stopping: CancellationToken,
 }
 
 impl BeaconNode {
@@ -258,6 +276,8 @@ impl BeaconNode {
             metrics: Metrics::new(),
             archive,
             archive_network,
+            tasks: TaskTracker::new(),
+            stopping: CancellationToken::new(),
         }))
     }
 
@@ -305,9 +325,11 @@ impl BeaconNode {
 
     pub(crate) fn slot_start(&self, slot: u64) -> Duration {
         self.meta().map_or(Duration::ZERO, |m| {
-            Duration::from_secs(
+            let slot_ms = u64::try_from(m.slot_duration.as_millis()).unwrap_or(u64::MAX);
+            Duration::from_millis(
                 m.genesis_time
-                    .saturating_add(slot.saturating_mul(m.seconds_per_slot)),
+                    .saturating_mul(1000)
+                    .saturating_add(slot.saturating_mul(slot_ms)),
             )
         })
     }
@@ -337,28 +359,24 @@ impl BeaconNode {
         let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(err)?.data;
         let genesis: GenesisData = self.client.get_beacon_genesis().await.map_err(err)?.data;
         let version = self.client.get_node_version().await.map_err(err)?.data.version;
-        let seconds_per_slot = spec_u64(&raw, "SECONDS_PER_SLOT").context("spec has no SECONDS_PER_SLOT")?;
+        let slot_duration = spec_u64(&raw, "SECONDS_PER_SLOT")
+            .map(Duration::from_secs)
+            .or_else(|| spec_u64(&raw, "SLOT_DURATION_MS").map(Duration::from_millis))
+            .context("spec has no SECONDS_PER_SLOT")?;
         let slots_per_epoch = spec_u64(&raw, "SLOTS_PER_EPOCH").context("spec has no SLOTS_PER_EPOCH")?;
         if slots_per_epoch != 32 {
             bail!("only mainnet-preset networks (SLOTS_PER_EPOCH=32) are supported, got {slots_per_epoch}");
         }
-        let mut spec = ChainSpec::mainnet().set_slot_duration_ms::<E>(seconds_per_slot * 1000);
-        let fork = |name: &str| spec_u64(&raw, &format!("{name}_FORK_EPOCH")).map(Epoch::new);
-        spec.altair_fork_epoch = fork("ALTAIR");
-        spec.bellatrix_fork_epoch = fork("BELLATRIX");
-        spec.capella_fork_epoch = fork("CAPELLA");
-        spec.deneb_fork_epoch = fork("DENEB");
-        spec.electra_fork_epoch = fork("ELECTRA");
-        spec.fulu_fork_epoch = fork("FULU");
-        spec.gloas_fork_epoch = fork("GLOAS");
-        spec.heze_fork_epoch = fork("HEZE");
+        let slot_ms = u64::try_from(slot_duration.as_millis()).unwrap_or(u64::MAX);
+        let mut spec = ChainSpec::mainnet().set_slot_duration_ms::<E>(slot_ms);
+        set_fork_epochs(&mut spec, &raw);
         if let Some(id) = spec_u64(&raw, "DEPOSIT_CHAIN_ID") {
             spec.deposit_chain_id = id;
         }
         let meta = Metadata {
             spec: Arc::new(spec),
             genesis_time: genesis.genesis_time,
-            seconds_per_slot,
+            slot_duration,
             slots_per_epoch,
             epochs_per_sync_committee_period: spec_u64(&raw, "EPOCHS_PER_SYNC_COMMITTEE_PERIOD")
                 .unwrap_or(256),
@@ -374,14 +392,15 @@ impl BeaconNode {
             let _ = self.clock.set(SystemTimeSlotClock::new(
                 Slot::new(0),
                 Duration::from_secs(genesis.genesis_time),
-                Duration::from_secs(seconds_per_slot),
+                slot_duration,
             ));
         }
         if self.network.get().is_none() {
             let root = util::hex0x(genesis.genesis_validators_root.as_slice());
-            let id = known_network_id(&root);
             let name = if self.override_network_name.is_empty() {
-                id.and_then(network_name).unwrap_or("unknown").to_string()
+                xatu_common::networks::from_genesis_root(&root)
+                    .map_or("unknown", |(_, name)| name)
+                    .to_string()
             } else {
                 self.override_network_name.clone()
             };
@@ -404,16 +423,12 @@ impl BeaconNode {
         let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(err)?.data;
         let current = self.meta()?;
         let mut spec = (*current.spec).clone();
-        let fork = |name: &str| spec_u64(&raw, &format!("{name}_FORK_EPOCH")).map(Epoch::new);
-        spec.electra_fork_epoch = fork("ELECTRA");
-        spec.fulu_fork_epoch = fork("FULU");
-        spec.gloas_fork_epoch = fork("GLOAS");
-        spec.heze_fork_epoch = fork("HEZE");
+        set_fork_epochs(&mut spec, &raw);
         let meta = Metadata {
             spec: Arc::new(spec),
             raw,
             genesis_time: current.genesis_time,
-            seconds_per_slot: current.seconds_per_slot,
+            slot_duration: current.slot_duration,
             slots_per_epoch: current.slots_per_epoch,
             epochs_per_sync_committee_period: current.epochs_per_sync_committee_period,
             sync_committee_size: current.sync_committee_size,
@@ -439,6 +454,27 @@ impl BeaconNode {
             .data;
         *self.finality.write().map_err(|_| anyhow!("lock poisoned"))? = Some(data);
         Ok(())
+    }
+
+    fn spawn<F>(&self, fut: F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let stopping = self.stopping.clone();
+        self.tasks.spawn(async move {
+            tokio::select! {
+                () = stopping.cancelled() => {}
+                () = fut => {}
+            }
+        });
+    }
+
+    /// Stops the refresh loops and preload workers [`Self::start`] runs in the background, and waits
+    /// for them.
+    pub(crate) async fn stop(&self) {
+        self.stopping.cancel();
+        self.tasks.close();
+        self.tasks.wait().await;
     }
 
     pub(crate) async fn start(self: &Arc<Self>) -> Result<()> {
@@ -478,7 +514,7 @@ impl BeaconNode {
         }
 
         let node = Arc::clone(self);
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(3));
             loop {
                 tick.tick().await;
@@ -489,7 +525,7 @@ impl BeaconNode {
         });
 
         let node = Arc::clone(self);
-        tokio::spawn(async move {
+        self.spawn(async move {
             loop {
                 tokio::time::sleep(node.duration_to_next_epoch() + Duration::from_secs(3)).await;
                 if let Err(e) = node.refresh_finality().await {
@@ -502,7 +538,7 @@ impl BeaconNode {
         });
 
         let node = Arc::clone(self);
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_mins(15));
             tick.tick().await;
             loop {
@@ -520,7 +556,7 @@ impl BeaconNode {
             for _ in 0..self.cfg.block_preload_workers.max(1) {
                 let node = Arc::clone(self);
                 let rx = Arc::clone(&rx);
-                tokio::spawn(async move {
+                self.spawn(async move {
                     loop {
                         let next = rx.lock().await.recv().await;
                         let Some(slot) = next else { return };
@@ -535,7 +571,7 @@ impl BeaconNode {
         }
         if let Some(mut rx) = self.validators_rx.lock().await.take() {
             let node = Arc::clone(self);
-            tokio::spawn(async move {
+            self.spawn(async move {
                 while let Some(state) = rx.recv().await {
                     let _ = node.get_validators(&state).await;
                 }
@@ -686,28 +722,6 @@ impl BeaconNode {
         Ok(committees)
     }
 
-    pub(crate) async fn validator_index(
-        &self,
-        epoch: u64,
-        slot: u64,
-        index: u64,
-        position: usize,
-    ) -> Result<u64> {
-        let committees = self
-            .fetch_beacon_committee(epoch)
-            .await
-            .with_context(|| format!("error fetching beacon committee for epoch {epoch}"))?;
-        for c in committees.iter() {
-            if c.slot.as_u64() != slot || c.index != index {
-                continue;
-            }
-            return c.validators.get(position).copied().ok_or_else(|| {
-                anyhow!("position {position} is out of range for slot {slot} in epoch {epoch} in committee {index}")
-            });
-        }
-        bail!("validator index not found")
-    }
-
     pub(crate) async fn get_validators(&self, state: &str) -> Result<Arc<Vec<ValidatorData>>> {
         if let Some(v) = self.validators.get(state).await {
             return Ok(v);
@@ -722,13 +736,17 @@ impl BeaconNode {
         res.map_err(|e| anyhow!("{e:#}"))
     }
 
+    fn api_url(&self, path: &[&str]) -> Option<reqwest::Url> {
+        let mut url = self.client.server().expose_full().clone();
+        url.path_segments_mut().ok()?.pop_if_empty().extend(path);
+        Some(url)
+    }
+
     async fn fetch_validators(&self, state: &str) -> Result<Vec<ValidatorData>> {
         let id = StateId::from_str(state).map_err(|e| anyhow!(e))?;
-        let mut url = self.client.server().expose_full().clone();
-        url.path_segments_mut()
-            .map_err(|()| anyhow!("invalid beacon node url"))?
-            .pop_if_empty()
-            .extend(["eth", "v1", "beacon", "states", &id.to_string(), "validators"]);
+        let url = self
+            .api_url(&["eth", "v1", "beacon", "states", &id.to_string(), "validators"])
+            .ok_or_else(|| anyhow!("invalid beacon node url"))?;
         let response = self
             .client
             .get_response(url, |b| b.accept(Accept::Json))
@@ -852,11 +870,9 @@ impl BeaconNode {
     }
 
     async fn fetch_envelope(&self, block_id: &str) -> Result<SharedEnvelope> {
-        let mut url = self.client.server().expose_full().clone();
-        url.path_segments_mut()
-            .map_err(|()| anyhow!("invalid beacon node url"))?
-            .pop_if_empty()
-            .extend(["eth", "v1", "beacon", "execution_payload_envelopes", block_id]);
+        let url = self
+            .api_url(&["eth", "v1", "beacon", "execution_payload_envelopes", block_id])
+            .ok_or_else(|| anyhow!("invalid beacon node url"))?;
         let response = match self.client.get_response(url, |b| b.accept(Accept::Ssz)).await {
             Ok(r) => r,
             Err(e) if is_status(&e, &[404]) => {
@@ -877,19 +893,11 @@ impl BeaconNode {
             }
             Err(e) => return Err(err(e)),
         };
-        let version = response
-            .headers()
-            .get("Eth-Consensus-Version")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default()
-            .to_string();
+        let version = consensus_version(&response);
         if version != "gloas" && version != "heze" {
             bail!("execution payload envelope not available for block version {version}");
         }
-        let ssz = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"));
+        let ssz = is_ssz(&response);
         let bytes = response.bytes().await?;
         let envelope = if ssz {
             SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes(&bytes)
@@ -962,27 +970,32 @@ impl BeaconNode {
         let spec = Arc::clone(&self.meta()?.spec);
         let id = StateId::from_str(state_id).map_err(|e| anyhow!(e))?;
         let path = self.client.get_debug_beacon_states_path(id).map_err(err)?;
-        let response = self
+        let mut response = self
             .client
             .get_response(path, |b| b.accept(Accept::Ssz))
             .await
             .map_err(err)
             .with_context(|| format!("failed to open beacon state {state_id}"))?;
-        let version = response
-            .headers()
-            .get("Eth-Consensus-Version")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default()
-            .to_string();
+        let version = consensus_version(&response);
         if version != fork {
             bail!("beacon state {state_id} has consensus version {version:?}, expected {fork}");
         }
-        let bytes = response
-            .bytes()
+        let too_large =
+            || anyhow!("beacon state {state_id} is larger than {MAX_BEACON_STATE_SSZ_SIZE} bytes");
+        let size = response.content_length().unwrap_or(0);
+        if size > MAX_BEACON_STATE_SSZ_SIZE as u64 {
+            return Err(too_large());
+        }
+        let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or(0));
+        while let Some(chunk) = response
+            .chunk()
             .await
-            .with_context(|| format!("failed to read beacon state {state_id}"))?;
-        if bytes.len() > MAX_BEACON_STATE_SSZ_SIZE {
-            bail!("beacon state {state_id} is larger than {MAX_BEACON_STATE_SSZ_SIZE} bytes");
+            .with_context(|| format!("failed to read beacon state {state_id}"))?
+        {
+            if bytes.len() + chunk.len() > MAX_BEACON_STATE_SSZ_SIZE {
+                return Err(too_large());
+            }
+            bytes.extend_from_slice(&chunk);
         }
         BeaconState::from_ssz_bytes(&bytes, &spec)
             .map_err(|e| anyhow!("failed to decode beacon state {state_id}: {e:?}"))
@@ -1021,11 +1034,30 @@ impl BeaconNode {
     }
 }
 
+fn consensus_version(response: &reqwest::Response) -> String {
+    response
+        .headers()
+        .get("Eth-Consensus-Version")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn is_ssz(response: &reqwest::Response) -> bool {
+    response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"))
+}
+
 pub(crate) fn gloas_bid(block: &SignedBeaconBlock<E>) -> Result<&types::ExecutionPayloadBidGloas<E>> {
-    if !block.fork_name_unchecked().gloas_enabled() {
-        bail!("block version {} predates gloas", block.fork_name_unchecked());
+    match block {
+        SignedBeaconBlock::Gloas(b) => Ok(&b.message.body.signed_execution_payload_bid.message),
+        b if !b.fork_name_unchecked().gloas_enabled() => {
+            bail!("block version {} predates gloas", b.fork_name_unchecked())
+        }
+        _ => bail!("gloas block is missing its execution payload bid"),
     }
-    crate::gloas::bid(block).ok_or_else(|| anyhow!("gloas block is missing its execution payload bid"))
 }
 
 fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::CanonicalBlock {
@@ -1152,10 +1184,7 @@ async fn fetch_blobs(
         }
         other => other?,
     };
-    let ssz = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"));
+    let ssz = is_ssz(&response);
     let bytes = response.bytes().await?;
     if ssz {
         let size = E::bytes_per_blob();
@@ -1181,28 +1210,6 @@ async fn fetch_blobs(
 
 pub(crate) fn is_status(e: &eth2::Error, codes: &[u16]) -> bool {
     e.status().is_some_and(|s| codes.contains(&s.as_u16()))
-}
-
-fn known_network_id(genesis_validators_root: &str) -> Option<u64> {
-    match genesis_validators_root {
-        "0x4b363db94e286120d76eb905340fdd4e54bfe9f06bf33ff6cf5ad27f511bfe95" => Some(1),
-        "0x043db0d9a83813551ee2f33450d23797757d430911a9320530ad8a0eabc43efb" => Some(5),
-        "0xd8ea171f3c94aea21ebc42a1ed61052acf3f9209c00e4efbaaddac09ed9b8078" => Some(11_155_111),
-        "0x9143aa7c615a7f7115e2b6aac319c03529df8242ae705fba9df39b79c59fa8b1" => Some(17000),
-        "0x212f13fc4df078b6cb7db228f1c8307566dcecf900867401a92023d7ba99cb5f" => Some(560_048),
-        _ => None,
-    }
-}
-
-fn network_name(id: u64) -> Option<&'static str> {
-    match id {
-        1 => Some("mainnet"),
-        5 => Some("goerli"),
-        11_155_111 => Some("sepolia"),
-        17000 => Some("holesky"),
-        560_048 => Some("hoodi"),
-        _ => None,
-    }
 }
 
 fn sync_gate(syncing: &SyncingData, current_slot: u64) -> Result<()> {
@@ -1268,6 +1275,143 @@ mod tests {
         );
         let blobs = fetch_blobs(&client, "11718177").await.unwrap();
         assert_eq!(blobs, vec![vec![1; size], vec![2; size]]);
+    }
+
+    async fn mock_node(spec: Value) -> String {
+        use axum::{Json, Router, routing::get};
+        use serde_json::json;
+        let app = Router::new()
+            .route(
+                "/eth/v1/config/spec",
+                get(move || async move { Json(json!({ "data": spec })) }),
+            )
+            .route(
+                "/eth/v1/beacon/genesis",
+                get(|| async {
+                    Json(json!({"data": {
+                        "genesis_time": "1000",
+                        "genesis_validators_root": format!("0x{}", "11".repeat(32)),
+                        "genesis_fork_version": "0x00000000"
+                    }}))
+                }),
+            )
+            .route(
+                "/eth/v1/node/version",
+                get(|| async { Json(json!({"data": {"version": "Lighthouse/v8.3.3"}})) }),
+            )
+            .route(
+                "/eth/v2/debug/beacon/states/{state}",
+                get(|| async {
+                    axum::response::Response::builder()
+                        .header("Eth-Consensus-Version", "phase0")
+                        .header("Content-Length", (MAX_BEACON_STATE_SSZ_SIZE + 1).to_string())
+                        .body(axum::body::Body::from_stream(futures::stream::pending::<
+                            std::result::Result<Vec<u8>, std::io::Error>,
+                        >()))
+                        .unwrap()
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    #[tokio::test]
+    async fn slot_times_follow_slot_duration_ms_when_seconds_per_slot_is_absent() {
+        let address = mock_node(serde_json::json!({
+            "SLOT_DURATION_MS": "6000",
+            "SLOTS_PER_EPOCH": "32",
+            "DEPOSIT_CHAIN_ID": "7",
+        }))
+        .await;
+        let beacon = BeaconNode::new(
+            "test",
+            &BeaconConfig {
+                address,
+                ..Default::default()
+            },
+            &BlockArchiveConfig::default(),
+            "devnet",
+        )
+        .unwrap();
+
+        tokio::time::timeout(Duration::from_secs(5), beacon.start())
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(beacon.slot_start(3), Duration::from_secs(1018));
+        assert_eq!(
+            beacon.meta().unwrap().spec.get_slot_duration(),
+            Duration::from_secs(6)
+        );
+    }
+
+    #[tokio::test]
+    async fn oversized_beacon_states_are_refused_before_reading_them() {
+        let address = mock_node(serde_json::json!({
+            "SECONDS_PER_SLOT": "12",
+            "SLOTS_PER_EPOCH": "32",
+            "DEPOSIT_CHAIN_ID": "7",
+        }))
+        .await;
+        let beacon = BeaconNode::new(
+            "test",
+            &BeaconConfig {
+                address,
+                ..Default::default()
+            },
+            &BlockArchiveConfig::default(),
+            "devnet",
+        )
+        .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), beacon.start())
+            .await
+            .unwrap()
+            .unwrap();
+
+        let err = tokio::time::timeout(Duration::from_secs(5), beacon.phase0_state("0"))
+            .await
+            .unwrap()
+            .err()
+            .map(|e| e.to_string());
+
+        assert_eq!(
+            err,
+            Some(format!(
+                "beacon state 0 is larger than {MAX_BEACON_STATE_SSZ_SIZE} bytes"
+            ))
+        );
+    }
+
+    #[tokio::test]
+    async fn stop_ends_the_background_loops() {
+        let address = mock_node(serde_json::json!({
+            "SECONDS_PER_SLOT": "12",
+            "SLOTS_PER_EPOCH": "32",
+            "DEPOSIT_CHAIN_ID": "7",
+        }))
+        .await;
+        let beacon = BeaconNode::new(
+            "test",
+            &BeaconConfig {
+                address,
+                ..Default::default()
+            },
+            &BlockArchiveConfig::default(),
+            "devnet",
+        )
+        .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), beacon.start())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(Arc::strong_count(&beacon) > 1);
+
+        beacon.stop().await;
+
+        assert_eq!(Arc::strong_count(&beacon), 1);
     }
 
     #[test]

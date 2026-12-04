@@ -1,29 +1,24 @@
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex, PoisonError, Weak,
+        Arc, Weak,
         atomic::{AtomicBool, AtomicI64, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::Result;
+use parking_lot::Mutex;
 use secp256k1::SecretKey;
-use tonic::{
-    Request,
-    codec::CompressionEncoding,
-    metadata::{AsciiMetadataKey, AsciiMetadataValue},
-    transport::Channel,
-};
 use xatu_common::{
-    output::{Event, Sink},
+    output::{Sink, SinkErrorLimiter, xatu::CoordinatorRpc as Rpc},
     processor::BatchItemProcessor,
 };
 use xatu_proto::pbjson_types::Int64Value;
 use xatu_proto::xatu::{
     ClientMeta, CoordinateExecutionNodeRecordsRequest, CoordinateExecutionNodeRecordsResponse,
     CoordinatedNodeRecord, CreateExecutionNodeRecordStatusRequest, DecoratedEvent, ExecutionNodeStatus,
-    coordinator_client::CoordinatorClient, event::Name,
+    event::Name,
 };
 
 use crate::{bootstrap::Bootstrap, config::EthereumConfig, metrics::METRICS, peer::TxHashItem};
@@ -34,7 +29,7 @@ pub(crate) struct Context {
     base_meta: ClientMeta,
     drift_ms: AtomicI64,
     sinks: Vec<Arc<dyn Sink>>,
-    suppressors: Vec<Mutex<Suppressor>>,
+    suppressors: Vec<SinkErrorLimiter>,
     pub(crate) ethereum: EthereumConfig,
     pub(crate) capture_delay: Duration,
     pub(crate) key: SecretKey,
@@ -55,7 +50,7 @@ impl Context {
         status_reporter: Option<Arc<CoordinatorRpc>>,
         bootstrap: Option<Arc<Bootstrap>>,
     ) -> Self {
-        let suppressors = sinks.iter().map(|_| Mutex::new(Suppressor::default())).collect();
+        let suppressors = sinks.iter().map(|_| SinkErrorLimiter::default()).collect();
         Self {
             base_meta,
             drift_ms: AtomicI64::new(0),
@@ -83,7 +78,7 @@ impl Context {
     }
 
     pub(crate) fn register_fetch_queue(&self, queue: &Arc<FetchQueue>) {
-        let mut queues = self.fetch_queues.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut queues = self.fetch_queues.lock();
         queues.retain(|q| q.strong_count() > 0);
         queues.push(Arc::downgrade(queue));
     }
@@ -93,7 +88,6 @@ impl Context {
         let queues: Vec<Arc<FetchQueue>> = self
             .fetch_queues
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
             .drain(..)
             .filter_map(|q| q.upgrade())
             .collect();
@@ -143,88 +137,24 @@ impl Context {
             .decorated_events
             .with_label_values(&[name, network.as_str()])
             .inc();
-        let event: Event = Arc::new(event);
-        for (sink, suppressor) in self.sinks.iter().zip(&self.suppressors) {
-            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await {
-                let allowed = suppressor
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .allow(Instant::now());
-                if let Some(suppressed) = allowed {
-                    tracing::error!(
-                        error = %e,
-                        sink = sink.sink_type(),
-                        event_type = name,
-                        suppressed,
-                        "Failed to send event to sink"
-                    );
-                }
-            }
-        }
+        xatu_common::output::send_to_sinks(&self.sinks, &self.suppressors, &Arc::new(event), name).await;
     }
 }
 
-#[derive(Default)]
-struct Suppressor {
-    last: Option<Instant>,
-    suppressed: u64,
-}
-
-impl Suppressor {
-    const WINDOW: Duration = Duration::from_secs(10);
-
-    fn allow(&mut self, now: Instant) -> Option<u64> {
-        if self
-            .last
-            .is_some_and(|last| now.duration_since(last) < Self::WINDOW)
-        {
-            self.suppressed += 1;
-            return None;
-        }
-        self.last = Some(now);
-        Some(std::mem::take(&mut self.suppressed))
-    }
-}
-
-pub(crate) struct CoordinatorRpc {
-    client: CoordinatorClient<Channel>,
-    headers: Vec<(AsciiMetadataKey, AsciiMetadataValue)>,
-}
+pub(crate) struct CoordinatorRpc(Rpc);
 
 impl CoordinatorRpc {
     pub(crate) fn new(address: &str, tls: bool, headers: &HashMap<String, String>) -> Result<Self> {
-        let endpoint = xatu_common::output::xatu::endpoint(
-            address,
-            tls,
-            &xatu_common::output::xatu::KeepAliveConfig {
-                enabled: Some(false),
-                ..Default::default()
-            },
-        )?;
-        let client = CoordinatorClient::new(endpoint.connect_lazy())
-            .send_compressed(CompressionEncoding::Gzip)
-            .accept_compressed(CompressionEncoding::Gzip);
-        let headers = headers
-            .iter()
-            .map(|(k, v)| Ok((k.to_lowercase().parse()?, v.parse()?)))
-            .collect::<Result<_>>()?;
-        Ok(Self { client, headers })
-    }
-
-    fn request<T>(&self, msg: T) -> Request<T> {
-        let mut req = Request::new(msg);
-        for (k, v) in &self.headers {
-            req.metadata_mut().insert(k.clone(), v.clone());
-        }
-        req
+        Ok(Self(Rpc::new(address, tls, headers)?))
     }
 
     pub(crate) async fn report(&self, status: &ExecutionNodeStatus) -> Result<()> {
         tracing::debug!(record = %status.node_record, "found execution node status, sending to coordinator");
-        let req = self.request(CreateExecutionNodeRecordStatusRequest {
+        let req = self.0.request(CreateExecutionNodeRecordStatusRequest {
             status: Some(status.clone()),
         });
-        self.client
+        self.0
+            .client
             .clone()
             .create_execution_node_record_status(req)
             .await?;
@@ -243,8 +173,9 @@ impl CoordinatorRpc {
         &self,
         request: CoordinateExecutionNodeRecordsRequest,
     ) -> Result<CoordinateExecutionNodeRecordsResponse> {
-        let req = self.request(request);
+        let req = self.0.request(request);
         Ok(self
+            .0
             .client
             .clone()
             .coordinate_execution_node_records(req)

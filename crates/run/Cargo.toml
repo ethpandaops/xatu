@@ -28,7 +28,6 @@ xatu-mimicry = { workspace = true, optional = true }
 xatu-discovery = { workspace = true, optional = true }
 xatu-relay-monitor = { workspace = true, optional = true }
 anyhow.workspace = true
-axum.workspace = true
 clap.workspace = true
 futures.workspace = true
 prometheus.workspace = true

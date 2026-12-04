@@ -1,7 +1,10 @@
 use std::{collections::HashMap, net::IpAddr, path::Path, sync::LazyLock};
 
 use anyhow::{Result, anyhow, bail};
-use maxminddb::Reader;
+use maxminddb::{
+    Reader,
+    geoip2::{Asn, City},
+};
 use prometheus::CounterVec;
 use serde::{Deserialize, Serialize};
 use xatu_proto::xatu::server_meta::Geo;
@@ -132,62 +135,6 @@ struct GeoNamesConfig {
     countries: String,
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Names<'a> {
-    #[serde(borrow)]
-    en: Option<&'a str>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct CityRecordCountry<'a> {
-    iso_code: Option<&'a str>,
-    geoname_id: Option<u32>,
-    #[serde(borrow)]
-    names: Option<Names<'a>>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct CityRecordContinent<'a> {
-    code: Option<&'a str>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct CityRecordCity<'a> {
-    geoname_id: Option<u32>,
-    #[serde(borrow)]
-    names: Option<Names<'a>>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct CityRecordLocation {
-    latitude: Option<f64>,
-    longitude: Option<f64>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct CityRecord<'a> {
-    #[serde(borrow)]
-    country: Option<CityRecordCountry<'a>>,
-    #[serde(borrow)]
-    continent: Option<CityRecordContinent<'a>>,
-    #[serde(borrow)]
-    city: Option<CityRecordCity<'a>>,
-    location: Option<CityRecordLocation>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct AsnRecord<'a> {
-    autonomous_system_number: Option<u32>,
-    autonomous_system_organization: Option<&'a str>,
-}
-
 static LOOKUPS: LazyLock<CounterVec> = LazyLock::new(|| {
     xatu_common::metrics::counter_vec(
         "xatu_server_geoip_provider_lookup_ip_total",
@@ -312,21 +259,19 @@ impl Provider {
             counter("none");
             return Ok(LookupResult::default());
         }
-        let mut result = LookupResult::default();
         let city = self
             .city
             .lookup(ip)
-            .and_then(|r| r.decode::<CityRecord<'_>>())
+            .and_then(|r| r.decode::<City<'_>>())
             .inspect_err(|_| counter("error"))?
             .unwrap_or_default();
-        let country = city.country.unwrap_or_default();
-        let continent = city.continent.unwrap_or_default();
-        let c = city.city.unwrap_or_default();
-        let location = city.location.unwrap_or_default();
-        result.city_name = c.names.and_then(|n| n.en).unwrap_or_default().to_string();
-        result.country_name = country.names.and_then(|n| n.en).unwrap_or_default().to_string();
-        result.country_code = country.iso_code.unwrap_or_default().to_string();
-        result.continent_code = continent.code.unwrap_or_default().to_string();
+        let mut result = LookupResult {
+            city_name: city.city.names.english.unwrap_or_default().to_string(),
+            country_name: city.country.names.english.unwrap_or_default().to_string(),
+            country_code: city.country.iso_code.unwrap_or_default().to_string(),
+            continent_code: city.continent.code.unwrap_or_default().to_string(),
+            ..LookupResult::default()
+        };
         let set = |r: &mut LookupResult, coords: Option<&(f64, f64)>| {
             if let Some((lat, lon)) = coords {
                 r.latitude = *lat;
@@ -335,18 +280,18 @@ impl Provider {
         };
         match precision {
             Precision::Full | Precision::None => {
-                result.latitude = location.latitude.unwrap_or_default();
-                result.longitude = location.longitude.unwrap_or_default();
+                result.latitude = city.location.latitude.unwrap_or_default();
+                result.longitude = city.location.longitude.unwrap_or_default();
             }
             Precision::City => {
-                let id = c.geoname_id.unwrap_or_default();
+                let id = city.city.geoname_id.unwrap_or_default();
                 if id > 0 {
                     set(&mut result, self.city_coords.as_ref().and_then(|m| m.get(&id)));
                 }
             }
             Precision::Country => {
                 result.city_name.clear();
-                let id = country.geoname_id.unwrap_or_default();
+                let id = city.country.geoname_id.unwrap_or_default();
                 if id > 0 {
                     set(&mut result, self.country_coords.as_ref().and_then(|m| m.get(&id)));
                 }
@@ -364,12 +309,16 @@ impl Provider {
         let asn = self
             .asn
             .lookup(ip)
-            .and_then(|r| r.decode::<AsnRecord<'_>>())
-            .inspect_err(|_| counter("error"))?
+            .and_then(|r| r.decode::<Asn<'_>>())
+            .inspect_err(|_| counter("error"))?;
+        result.autonomous_system_number = asn
+            .as_ref()
+            .and_then(|a| a.autonomous_system_number)
             .unwrap_or_default();
-        result.autonomous_system_number = asn.autonomous_system_number.unwrap_or_default();
-        result.autonomous_system_organization =
-            asn.autonomous_system_organization.unwrap_or_default().to_string();
+        result.autonomous_system_organization = asn
+            .and_then(|a| a.autonomous_system_organization)
+            .unwrap_or_default()
+            .to_string();
         counter("ok");
         Ok(result)
     }

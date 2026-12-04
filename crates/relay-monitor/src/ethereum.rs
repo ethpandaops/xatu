@@ -1,5 +1,5 @@
 use std::{
-    sync::{Arc, OnceLock},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -12,8 +12,9 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use sensitive_url::SensitiveUrl;
 use serde::{Deserialize, Serialize};
 
-use crate::{config::EthereumConfig, wallclock::Wallclock};
-use xatu_common::duration;
+use xatu_common::{duration, wallclock::Wallclock};
+
+use crate::config::EthereumConfig;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Validator {
@@ -31,7 +32,6 @@ struct SpecSubset {
 
 pub(crate) struct BeaconNode {
     client: BeaconNodeHttpClient,
-    wallclock: OnceLock<Arc<Wallclock>>,
 }
 
 const BEACON_MODULE: &str = "consensus/beacon";
@@ -52,7 +52,6 @@ impl BeaconNode {
             .map_err(|e| anyhow!("invalid beaconNodeUrl: {e:?}"))?;
         Ok(Self {
             client: BeaconNodeHttpClient::from_components(url, http, Timeouts::set_all(REQUEST_TIMEOUT)),
-            wallclock: OnceLock::new(),
         })
     }
 
@@ -78,7 +77,8 @@ impl BeaconNode {
             genesis.genesis_time,
             Duration::from_secs(seconds_per_slot),
             slots_per_epoch,
-        ))
+        )
+        .wrap_overflowing_slots())
     }
 
     pub(crate) async fn start(&self) -> Result<Arc<Wallclock>> {
@@ -105,7 +105,6 @@ impl BeaconNode {
             }
         };
         let wallclock = Arc::new(wallclock);
-        let _ = self.wallclock.set(wallclock.clone());
         tracing::info!(
             component = "relaymonitor/ethereum/beacon",
             current_slot = wallclock.current_slot(),

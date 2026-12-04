@@ -10,11 +10,12 @@ use types::{
     AttestationData, Hash256, PayloadAttestationMessage, SignedContributionAndProof,
     SignedExecutionPayloadBidGloas, SignedProposerPreferences, SignedVoluntaryExit,
 };
+use xatu_common::bytes::hex0x;
 use xatu_proto::{
-    Timestamp,
-    pbjson_types::{UInt32Value, UInt64Value},
+    pbjson_types::UInt32Value,
+    wrappers::u64v,
     xatu::{
-        AttestingValidatorV2, ClientMeta, DecoratedEvent, Event, Meta,
+        AttestingValidatorV2, ClientMeta, DecoratedEvent,
         client_meta::{
             AdditionalData, AdditionalEthV1AttestationSourceV2Data, AdditionalEthV1AttestationTargetV2Data,
             AdditionalEthV1EventsAttestationV2Data, AdditionalEthV1EventsBlobSidecarData,
@@ -38,7 +39,7 @@ use xatu_proto::{
 use crate::{
     beacon::{BeaconNode, Spec},
     block,
-    hexfmt::{prefixed, prefixed_or_empty, trimmed},
+    hexfmt::{prefixed_or_empty, trimmed},
     wallclock::Wallclock,
 };
 
@@ -76,27 +77,11 @@ pub(crate) struct Converted {
 
 pub(crate) fn decorate(c: Converted, now: SystemTime, mut meta: ClientMeta) -> DecoratedEvent {
     meta.additional_data = c.extra;
-    DecoratedEvent {
-        event: Some(Event {
-            name: c.name as i32,
-            date_time: Some(Timestamp::from(now)),
-            id: uuid::Uuid::new_v4().to_string(),
-        }),
-        meta: Some(Meta {
-            client: Some(meta),
-            server: None,
-        }),
-        data: Some(c.data),
-    }
+    DecoratedEvent::new(c.name, now, meta, c.data)
 }
 
 pub(crate) fn root(h: &Hash256) -> String {
-    prefixed(h.as_slice())
-}
-
-#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
-fn u64v(value: u64) -> Option<UInt64Value> {
-    Some(UInt64Value { value })
+    hex0x(h.as_slice())
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
@@ -107,15 +92,14 @@ fn checkpoint(c: &types::Checkpoint) -> Option<ev1::CheckpointV2> {
     })
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
-fn attestation_data(d: &AttestationData) -> Option<ev1::AttestationDataV2> {
-    Some(ev1::AttestationDataV2 {
+pub(crate) fn attestation_data(d: &AttestationData) -> ev1::AttestationDataV2 {
+    ev1::AttestationDataV2 {
         slot: u64v(d.slot.as_u64()),
         index: u64v(d.index),
         beacon_block_root: root(&d.beacon_block_root),
         source: checkpoint(&d.source),
         target: checkpoint(&d.target),
-    })
+    }
 }
 
 fn attestation_extra(
@@ -233,7 +217,7 @@ pub(crate) fn attestation(
             } else {
                 trimmed(signature)
             },
-            data: attestation_data(d),
+            data: Some(attestation_data(d)),
         }),
         extra: Some(AdditionalData::EthV1EventsAttestationV2(attestation_extra(
             w, now, d, attesting,
@@ -256,7 +240,7 @@ pub(crate) fn single_attestation(
         data: Data::EthV1EventsAttestationV2(ev1::AttestationV2 {
             aggregation_bits: String::new(),
             signature: String::new(),
-            data: attestation_data(&a.data),
+            data: Some(attestation_data(&a.data)),
         }),
         extra: Some(AdditionalData::EthV1EventsAttestationV2(attestation_extra(
             w,
@@ -301,7 +285,7 @@ pub(crate) fn block(w: &Wallclock, now: SystemTime, b: &SseBlock) -> Converted {
             builder_index: b.builder_index.as_ref().and_then(|q| u64v(q.value)),
             block_hash: b
                 .block_hash
-                .map_or_else(String::new, |h| prefixed(h.into_root().as_slice())),
+                .map_or_else(String::new, |h| hex0x(h.into_root().as_slice())),
         }),
         extra: Some(AdditionalData::EthV1EventsBlockV2(
             AdditionalEthV1EventsBlockV2Data {
@@ -360,7 +344,7 @@ pub(crate) fn voluntary_exit(w: &Wallclock, e: &SignedVoluntaryExit) -> Converte
     Converted {
         name: Name::BeaconApiEthV1EventsVoluntaryExitV2,
         data: Data::EthV1EventsVoluntaryExitV2(ev1::EventVoluntaryExitV2 {
-            signature: prefixed(&e.signature.serialize()),
+            signature: hex0x(&e.signature.serialize()),
             message: Some(ev1::EventVoluntaryExitMessageV2 {
                 epoch: u64v(epoch),
                 validator_index: u64v(e.message.validator_index),
@@ -386,15 +370,15 @@ pub(crate) fn contribution_and_proof(
     Converted {
         name: Name::BeaconApiEthV1EventsContributionAndProofV2,
         data: Data::EthV1EventsContributionAndProofV2(ev1::EventContributionAndProofV2 {
-            signature: trimmed(prefixed(&c.signature.serialize())),
+            signature: trimmed(hex0x(&c.signature.serialize())),
             message: Some(ev1::ContributionAndProofV2 {
                 aggregator_index: u64v(c.message.aggregator_index),
-                selection_proof: trimmed(prefixed(&c.message.selection_proof.serialize())),
+                selection_proof: trimmed(hex0x(&c.message.selection_proof.serialize())),
                 contribution: Some(ev1::SyncCommitteeContributionV2 {
                     slot: u64v(slot),
                     subcommittee_index: u64v(contribution.subcommittee_index),
                     aggregation_bits: prefixed_or_empty(&contribution.aggregation_bits.as_ssz_bytes()),
-                    signature: trimmed(prefixed(&contribution.signature.serialize())),
+                    signature: trimmed(hex0x(&contribution.signature.serialize())),
                     beacon_block_root: root(&contribution.beacon_block_root),
                 }),
             }),
@@ -419,7 +403,7 @@ pub(crate) fn blob_sidecar(w: &Wallclock, now: SystemTime, b: &SseBlobSidecar) -
             block_root: root(&b.block_root),
             slot: u64v(slot),
             index: u64v(b.index),
-            kzg_commitment: prefixed(&b.kzg_commitment.0),
+            kzg_commitment: hex0x(&b.kzg_commitment.0),
             versioned_hash: root(&b.versioned_hash),
         }),
         extra: Some(AdditionalData::EthV1EventsBlobSidecar(
@@ -439,7 +423,7 @@ pub(crate) fn execution_payload(w: &Wallclock, now: SystemTime, e: &SseExecution
         data: Data::EthV1EventsExecutionPayload(ev1::ExecutionPayloadEvent {
             slot: u64v(slot),
             builder_index: u64v(e.builder_index),
-            block_hash: prefixed(e.block_hash.into_root().as_slice()),
+            block_hash: hex0x(e.block_hash.into_root().as_slice()),
             block_root: root(&e.block_root),
             execution_optimistic: e.execution_optimistic,
         }),
@@ -464,7 +448,7 @@ pub(crate) fn execution_payload_gossip(
         data: Data::EthV1EventsExecutionPayloadGossip(ev1::ExecutionPayloadEvent {
             slot: u64v(slot),
             builder_index: u64v(e.builder_index),
-            block_hash: prefixed(e.block_hash.into_root().as_slice()),
+            block_hash: hex0x(e.block_hash.into_root().as_slice()),
             block_root: root(&e.block_root),
             execution_optimistic: false,
         }),
@@ -743,7 +727,7 @@ pub(crate) fn payload_attestation(
         data: Data::EthV1EventsPayloadAttestation(ev1::PayloadAttestationMessage {
             validator_index: u64v(m.validator_index),
             data: block::payload_attestation_data(&m.data),
-            signature: prefixed(&m.signature.serialize()),
+            signature: hex0x(&m.signature.serialize()),
         }),
         extra: Some(AdditionalData::EthV1EventsPayloadAttestation(
             AdditionalEthV1EventsPayloadAttestationData {
@@ -772,7 +756,7 @@ pub(crate) fn proposer_preferences(
                 target_gas_limit: u64v(m.target_gas_limit),
                 dependent_root: root(&m.dependent_root),
             }),
-            signature: prefixed(&p.signature.serialize()),
+            signature: hex0x(&p.signature.serialize()),
         }),
         extra: Some(AdditionalData::EthV1EventsProposerPreferences(
             AdditionalEthV1EventsProposerPreferencesData {
@@ -809,6 +793,18 @@ mod tests {
             ..Default::default()
         };
         BeaconNode::new(&cfg, false, false).unwrap().0
+    }
+
+    #[test]
+    fn signatures_that_are_not_curve_points_are_kept() {
+        let raw = format!(
+            r#"{{"version":"gloas","data":{{"validator_index":"7","data":{{"beacon_block_root":"{ROOT}","slot":"9","payload_present":true,"blob_data_available":false}},"signature":"{}"}}}}"#,
+            sig()
+        );
+
+        let m: PayloadAttestationMessage = versioned(&raw).unwrap();
+
+        assert_eq!(hex0x(&m.signature.serialize()), sig());
     }
 
     #[test]

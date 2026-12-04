@@ -3,6 +3,7 @@ modules:
   - path: .
     name: github.com/ethpandaops/xatu
     excludes:
+      - crates
       - pkg/proto/clickhouse
 lint:
   use:

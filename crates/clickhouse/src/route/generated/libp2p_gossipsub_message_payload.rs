@@ -264,10 +264,7 @@ impl Flatten for Batch {
                 .map(|v| v.value.as_str())
                 .unwrap_or(""),
         );
-        if a.and_then(|x| x.message_id.as_ref())
-            .map(|v| v.value.as_str())
-            .is_none()
-        {
+        if a.and_then(|x| x.message_id.as_ref()).is_none() {
             return Err(invalid("nil additional.message_id"));
         }
         if a.and_then(|x| x.wallclock_epoch.as_ref()).is_none() {
@@ -280,22 +277,18 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.wallclock_slot.push(
+        self.wallclock_slot.push(u64v(
             a.and_then(|x| x.wallclock_slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_slot_start_date_time.push(
             a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_epoch.push(
+        self.wallclock_epoch.push(u64v(
             a.and_then(|x| x.wallclock_epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_epoch_start_date_time.push(
             a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
@@ -304,16 +297,9 @@ impl Flatten for Batch {
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);
         self.topic_encoding.push(topic.encoding);
-        self.message_id.push(
-            a.and_then(|x| x.message_id.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.message_size.push(
-            a.and_then(|x| x.message_size.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.message_id.push(strv(a.and_then(|x| x.message_id.as_ref())));
+        self.message_size
+            .push(u32v(a.and_then(|x| x.message_size.as_ref())));
         self.message_data.push(p.data.as_slice());
         self.append_metadata(event);
         self.rows += 1;

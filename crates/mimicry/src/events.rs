@@ -6,16 +6,21 @@ use std::{
 use alloy_consensus::{
     EthereumTxEnvelope, Transaction, TxEip4844, TxEip4844WithSidecar, transaction::SignerRecoverable,
 };
-use alloy_eips::{eip2718::Encodable2718, eip7594::BlobTransactionSidecarVariant};
-use alloy_primitives::{B256, Bytes, hex};
+use alloy_eips::{
+    eip2718::{EIP4844_TX_TYPE_ID, Encodable2718},
+    eip4844::DATA_GAS_PER_BLOB,
+    eip7594::BlobTransactionSidecarVariant,
+};
+use alloy_primitives::{B256, Bytes};
 use anyhow::{Result, anyhow, bail};
 use regex::Regex;
+use xatu_common::bytes::{count_consecutive_empty_bytes, hex0x};
 use xatu_frametx::FrameTransaction;
 use xatu_proto::{
     Timestamp,
     pbjson_types::{Int64Value, StringValue, UInt32Value, UInt64Value},
     xatu::{
-        ClientMeta, DecoratedEvent, Event, ExecutionNodeStatus, MempoolBlobTransactionAnnouncement, Meta,
+        ClientMeta, DecoratedEvent, ExecutionNodeStatus, MempoolBlobTransactionAnnouncement,
         client_meta::{AdditionalData, AdditionalMempoolTransactionV2Data},
         decorated_event::Data,
         event::Name,
@@ -25,9 +30,6 @@ use xatu_proto::{
 
 pub(crate) type BroadcastTransaction = EthereumTxEnvelope<TxEip4844>;
 pub(crate) type PooledTransaction = EthereumTxEnvelope<TxEip4844WithSidecar<BlobTransactionSidecarVariant>>;
-
-const BLOB_GAS_PER_BLOB: u64 = 131_072;
-const BLOB_TX_TYPE: u8 = 3;
 
 pub(crate) trait MempoolTransaction: Transaction + Encodable2718 + SignerRecoverable {
     fn mempool_hash(&self) -> B256;
@@ -80,21 +82,6 @@ pub(crate) fn shift(time: SystemTime, drift_ms: i64) -> SystemTime {
     if drift_ms >= 0 { time + delta } else { time - delta }
 }
 
-pub(crate) fn decorated(name: Name, time: SystemTime, meta: ClientMeta, data: Data) -> DecoratedEvent {
-    DecoratedEvent {
-        event: Some(Event {
-            name: name as i32,
-            date_time: Some(Timestamp::from(time)),
-            id: uuid::Uuid::new_v4().to_string(),
-        }),
-        meta: Some(Meta {
-            client: Some(meta),
-            ..Meta::default()
-        }),
-        data: Some(data),
-    }
-}
-
 fn drift_ms(meta: &ClientMeta) -> i64 {
     meta.clock_drift_ms.as_ref().map_or(0, |d| d.value)
 }
@@ -106,14 +93,8 @@ pub(crate) fn transaction_event<T: MempoolTransaction>(
 ) -> (DecoratedEvent, Option<anyhow::Error>) {
     let now = shift(SystemTime::now(), drift_ms(&meta));
     let (raw, extra) = match tx {
-        Received::Transaction(tx) => (
-            format!("0x{}", hex::encode(tx.encoded_2718())),
-            transaction_data(tx, chain_id),
-        ),
-        Received::Frame { tx, raw } => (
-            format!("0x{}", hex::encode(raw)),
-            Ok(frame_transaction_data(tx, raw)),
-        ),
+        Received::Transaction(tx) => (hex0x(&tx.encoded_2718()), transaction_data(tx, chain_id)),
+        Received::Frame { tx, raw } => (hex0x(raw), Ok(frame_transaction_data(tx, raw))),
     };
     let err = match extra {
         Ok(extra) => {
@@ -123,7 +104,7 @@ pub(crate) fn transaction_event<T: MempoolTransaction>(
         Err(e) => Some(e),
     };
     (
-        decorated(
+        DecoratedEvent::new(
             Name::MempoolTransactionV2,
             now,
             meta,
@@ -168,10 +149,10 @@ fn transaction_data<T: MempoolTransaction>(
         gas_fee_cap: fee_cap.to_string(),
         ..Default::default()
     };
-    if tx.ty() == BLOB_TX_TYPE {
+    if tx.ty() == EIP4844_TX_TYPE_ID {
         let hashes = tx.blob_versioned_hashes().unwrap_or_default();
         extra.blob_gas = Some(UInt64Value {
-            value: BLOB_GAS_PER_BLOB * hashes.len() as u64,
+            value: DATA_GAS_PER_BLOB * hashes.len() as u64,
         });
         extra.blob_gas_fee_cap = tx.max_fee_per_blob_gas().unwrap_or_default().to_string();
         extra.blob_hashes = hashes.iter().map(|h| format!("{h:#x}")).collect();
@@ -217,25 +198,6 @@ fn frame_transaction_data(tx: &FrameTransaction, raw: &[u8]) -> AdditionalMempoo
     extra
 }
 
-pub(crate) fn count_consecutive_empty_bytes(bytes: &[u8], threshold: usize) -> usize {
-    let mut count = 0;
-    let mut zeros = 0;
-    for b in bytes {
-        if *b == 0 {
-            zeros += 1;
-        } else {
-            if zeros > threshold {
-                count += zeros;
-            }
-            zeros = 0;
-        }
-    }
-    if zeros > threshold {
-        count += zeros;
-    }
-    count
-}
-
 pub(crate) fn node_record_event(status: &ExecutionNodeStatus, mut meta: ClientMeta) -> DecoratedEvent {
     meta.clock_drift_ms = Some(Int64Value { value: 0 });
     let now = SystemTime::now();
@@ -253,13 +215,13 @@ pub(crate) fn node_record_event(status: &ExecutionNodeStatus, mut meta: ClientMe
         name: s(status.name.clone()),
         capabilities: s(capabilities),
         protocol_version: s(status.protocol_version.to_string()),
-        head: s(format!("0x{}", hex::encode(&status.head))),
-        genesis: s(format!("0x{}", hex::encode(&status.genesis))),
-        fork_id_hash: s(format!("0x{}", hex::encode(&fork_id.hash))),
+        head: s(hex0x(&status.head)),
+        genesis: s(hex0x(&status.genesis)),
+        fork_id_hash: s(hex0x(&fork_id.hash)),
         fork_id_next: s(fork_id.next.to_string()),
         ..Default::default()
     };
-    decorated(
+    DecoratedEvent::new(
         Name::NodeRecordExecution,
         now,
         meta,
@@ -295,7 +257,7 @@ pub(crate) fn blob_announcement_event(
         peer_implementation: a.implementation.to_string(),
         peer_version: peer_semver(a.version),
     };
-    decorated(
+    DecoratedEvent::new(
         Name::MempoolBlobTransactionAnnouncement,
         time,
         meta,
@@ -314,13 +276,6 @@ mod tests {
     }
 
     #[test]
-    fn counts_runs_longer_than_threshold() {
-        assert_eq!(count_consecutive_empty_bytes(&[0, 0, 0, 0, 0, 1, 0, 0, 1], 4), 5);
-        assert_eq!(count_consecutive_empty_bytes(&[1, 0, 0, 0, 0, 0, 0], 4), 6);
-        assert_eq!(count_consecutive_empty_bytes(&[0, 0, 0, 0], 4), 0);
-    }
-
-    #[test]
     fn blob_announcement_applies_signed_clock_drift() {
         let received_at = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
         let meta = ClientMeta {
@@ -336,8 +291,8 @@ mod tests {
         let event = blob_announcement_event(&announcement, received_at, meta);
         let date_time = event.event.and_then(|e| e.date_time);
         assert_eq!(
-            date_time.map(SystemTime::from),
-            Some(received_at - Duration::from_millis(250))
+            date_time.map(SystemTime::try_from),
+            Some(Ok(received_at - Duration::from_millis(250)))
         );
         let drift = event.meta.and_then(|m| m.client).and_then(|c| c.clock_drift_ms);
         assert_eq!(drift, Some(Int64Value { value: -250 }));

@@ -211,7 +211,7 @@ impl Flatten for Batch {
         let Some(p) = payload!(event, Libp2pTraceAddPeer) else {
             return Err(invalid("nil libp2p_trace_add_peer payload"));
         };
-        if p.peer_id.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.peer_id.as_ref().is_none() {
             return Err(invalid("nil payload.peer_id"));
         }
         let now = now_secs();
@@ -222,8 +222,7 @@ impl Flatten for Batch {
             p.peer_id.as_ref().map(|v| v.value.as_str()).unwrap_or(""),
             network_name(event),
         ));
-        self.protocol
-            .push(p.protocol.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
+        self.protocol.push(strv(p.protocol.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

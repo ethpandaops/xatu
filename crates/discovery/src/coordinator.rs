@@ -2,7 +2,7 @@ use std::{
     collections::HashMap,
     fmt::Write as _,
     str::FromStr,
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -10,81 +10,50 @@ use alloy_rlp::Bytes;
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use discv5::Enr;
+use parking_lot::Mutex;
 use reth_discv4::NodeRecord;
-use tonic::{
-    Request,
-    codec::CompressionEncoding,
-    metadata::{AsciiMetadataKey, AsciiMetadataValue},
-    transport::Channel,
-};
 use xatu_clickhouse::quote;
 use xatu_common::{
-    output::xatu::{KeepAliveConfig, endpoint},
+    output::xatu::CoordinatorRpc,
     processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod},
 };
 use xatu_proto::xatu::{
     ConsensusNodeStatus, CreateConsensusNodeRecordStatusRequest, CreateExecutionNodeRecordStatusRequest,
     CreateNodeRecordsRequest, ExecutionNodeStatus, GetDiscoveryConsensusNodeRecordRequest,
     GetDiscoveryExecutionNodeRecordRequest, ListStalledConsensusNodeRecordsRequest,
-    ListStalledExecutionNodeRecordsRequest, coordinator_client::CoordinatorClient,
+    ListStalledExecutionNodeRecordsRequest,
 };
 
 use crate::config::{COORDINATOR_TYPE_CLICKHOUSE, CoordinatorConfig};
 
 #[derive(Clone)]
-pub(crate) struct Rpc {
-    client: CoordinatorClient<Channel>,
-    headers: Arc<Vec<(AsciiMetadataKey, AsciiMetadataValue)>>,
-}
+pub(crate) struct Rpc(CoordinatorRpc);
 
 impl Rpc {
     pub(crate) fn new(address: &str, tls: bool, headers: &HashMap<String, String>) -> Result<Self> {
         if tls && address.rsplit_once(':').is_none() {
             bail!("fail to get host from address: address {address}: missing port in address");
         }
-        let ep = endpoint(
-            address,
-            tls,
-            &KeepAliveConfig {
-                enabled: Some(false),
-                ..Default::default()
-            },
-        )?;
-        let client = CoordinatorClient::new(ep.connect_lazy())
-            .send_compressed(CompressionEncoding::Gzip)
-            .accept_compressed(CompressionEncoding::Gzip);
-        let headers = headers
-            .iter()
-            .map(|(k, v)| Ok((k.to_lowercase().parse()?, v.parse()?)))
-            .collect::<Result<_>>()?;
-        Ok(Self {
-            client,
-            headers: Arc::new(headers),
-        })
-    }
-
-    fn request<T>(&self, msg: T) -> Request<T> {
-        let mut req = Request::new(msg);
-        for (k, v) in self.headers.iter() {
-            req.metadata_mut().insert(k.clone(), v.clone());
-        }
-        req
+        Ok(Self(CoordinatorRpc::new(address, tls, headers)?))
     }
 
     pub(crate) async fn create_node_records(&self, node_records: Vec<String>) -> Result<()> {
-        self.client
+        self.0
+            .client
             .clone()
-            .create_node_records(self.request(CreateNodeRecordsRequest { node_records }))
+            .create_node_records(self.0.request(CreateNodeRecordsRequest { node_records }))
             .await?;
         Ok(())
     }
 
     pub(crate) async fn list_stalled_execution(&self, page_size: i32) -> Result<Vec<String>> {
         let rsp = self
+            .0
             .client
             .clone()
             .list_stalled_execution_node_records(
-                self.request(ListStalledExecutionNodeRecordsRequest { page_size }),
+                self.0
+                    .request(ListStalledExecutionNodeRecordsRequest { page_size }),
             )
             .await?;
         Ok(rsp.into_inner().node_records)
@@ -92,30 +61,36 @@ impl Rpc {
 
     pub(crate) async fn list_stalled_consensus(&self, page_size: i32) -> Result<Vec<String>> {
         let rsp = self
+            .0
             .client
             .clone()
             .list_stalled_consensus_node_records(
-                self.request(ListStalledConsensusNodeRecordsRequest { page_size }),
+                self.0
+                    .request(ListStalledConsensusNodeRecordsRequest { page_size }),
             )
             .await?;
         Ok(rsp.into_inner().node_records)
     }
 
     pub(crate) async fn create_execution_status(&self, status: ExecutionNodeStatus) -> Result<()> {
-        self.client
+        self.0
+            .client
             .clone()
             .create_execution_node_record_status(
-                self.request(CreateExecutionNodeRecordStatusRequest { status: Some(status) }),
+                self.0
+                    .request(CreateExecutionNodeRecordStatusRequest { status: Some(status) }),
             )
             .await?;
         Ok(())
     }
 
     pub(crate) async fn create_consensus_status(&self, status: ConsensusNodeStatus) -> Result<()> {
-        self.client
+        self.0
+            .client
             .clone()
             .create_consensus_node_record_status(
-                self.request(CreateConsensusNodeRecordStatusRequest { status: Some(status) }),
+                self.0
+                    .request(CreateConsensusNodeRecordStatusRequest { status: Some(status) }),
             )
             .await?;
         Ok(())
@@ -127,9 +102,10 @@ impl Rpc {
         fork_id_hashes: Vec<Vec<u8>>,
     ) -> Result<String> {
         let rsp = self
+            .0
             .client
             .clone()
-            .get_discovery_execution_node_record(self.request(GetDiscoveryExecutionNodeRecordRequest {
+            .get_discovery_execution_node_record(self.0.request(GetDiscoveryExecutionNodeRecordRequest {
                 network_ids,
                 fork_id_hashes,
             }))
@@ -143,9 +119,10 @@ impl Rpc {
         fork_digests: Vec<Vec<u8>>,
     ) -> Result<String> {
         let rsp = self
+            .0
             .client
             .clone()
-            .get_discovery_consensus_node_record(self.request(GetDiscoveryConsensusNodeRecordRequest {
+            .get_discovery_consensus_node_record(self.0.request(GetDiscoveryConsensusNodeRecordRequest {
                 network_ids,
                 fork_digests,
             }))
@@ -162,8 +139,13 @@ pub(crate) struct Seen {
 
 pub(crate) type SeenRecords = Arc<Mutex<HashMap<String, Seen>>>;
 
+enum RecordTarget {
+    Xatu(Rpc),
+    ClickHouse(Arc<ClickHouseStore>),
+}
+
 struct NodeRecordExporter {
-    rpc: Rpc,
+    target: RecordTarget,
     seen: SeenRecords,
 }
 
@@ -171,12 +153,15 @@ struct NodeRecordExporter {
 impl ItemExporter<String> for NodeRecordExporter {
     async fn export_items(&self, items: &[Arc<String>]) -> Result<()> {
         tracing::debug!(records = items.len(), "Sending batch of records to coordinator");
-        let res = self
-            .rpc
-            .create_node_records(items.iter().map(|i| i.as_str().to_string()).collect())
-            .await;
+        let res = match &self.target {
+            RecordTarget::Xatu(rpc) => {
+                rpc.create_node_records(items.iter().map(|i| i.as_str().to_string()).collect())
+                    .await
+            }
+            RecordTarget::ClickHouse(store) => store.insert_new_node_records(items).await,
+        };
         if res.is_err() {
-            let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut seen = self.seen.lock();
             for item in items {
                 if let Some(entry) = seen.get_mut(item.as_str()) {
                     entry.resend = true;
@@ -187,111 +172,101 @@ impl ItemExporter<String> for NodeRecordExporter {
     }
 }
 
+fn record_processor(
+    config: &CoordinatorConfig,
+    target: RecordTarget,
+    seen: SeenRecords,
+) -> Result<Arc<BatchItemProcessor<String>>> {
+    BatchItemProcessor::new(
+        Arc::new(NodeRecordExporter { target, seen }),
+        format!(
+            "{}_discovery_coordinator",
+            xatu_common::version::implementation_lower()
+        ),
+        Options {
+            max_queue_size: config.max_queue_size,
+            batch_timeout: config.batch_timeout,
+            export_timeout: config.export_timeout,
+            max_export_batch_size: config.max_export_batch_size,
+            shipping_method: ShippingMethod::Async,
+            workers: 5,
+        },
+    )
+}
+
 /// Keeps discovered node records and chooses which to dial: a xatu server
 /// coordinator (`xatu`) or a `discovery_node_record` table in `ClickHouse`
 /// (`clickhouse`).
-pub(crate) enum Client {
-    Xatu(Box<XatuClient>),
-    ClickHouse(ClickHouseStore),
+pub(crate) struct Client {
+    backend: Backend,
+    records: Arc<BatchItemProcessor<String>>,
+    concurrent_execution_peers: i32,
+    concurrent_consensus_peers: i32,
+}
+
+enum Backend {
+    Xatu(Rpc),
+    ClickHouse(Arc<ClickHouseStore>),
 }
 
 impl Client {
     pub(crate) async fn new(config: &CoordinatorConfig, seen: SeenRecords) -> Result<Self> {
-        if config.r#type == COORDINATOR_TYPE_CLICKHOUSE {
-            return Ok(Self::ClickHouse(ClickHouseStore::new(config).await?));
-        }
-        Ok(Self::Xatu(Box::new(XatuClient::new(config, seen)?)))
+        let (backend, target) = if config.r#type == COORDINATOR_TYPE_CLICKHOUSE {
+            let store = Arc::new(ClickHouseStore::new(config).await?);
+            (
+                Backend::ClickHouse(store.clone()),
+                RecordTarget::ClickHouse(store),
+            )
+        } else {
+            let rpc = Rpc::new(&config.address, config.tls, &config.headers)?;
+            (Backend::Xatu(rpc.clone()), RecordTarget::Xatu(rpc))
+        };
+        Ok(Self {
+            backend,
+            records: record_processor(config, target, seen)?,
+            concurrent_execution_peers: config.concurrent_execution_peers,
+            concurrent_consensus_peers: config.concurrent_consensus_peers,
+        })
     }
 
     pub(crate) async fn start(&self) {
-        if let Self::Xatu(c) = self {
-            c.proc.start().await;
-        }
+        self.records.start().await;
     }
 
     pub(crate) async fn stop(&self) -> Result<()> {
-        match self {
-            Self::Xatu(c) => c.proc.shutdown().await,
-            Self::ClickHouse(_) => Ok(()),
-        }
+        self.records.shutdown().await
     }
 
     pub(crate) async fn handle_new_node_record(&self, record: String) -> Result<()> {
-        match self {
-            Self::Xatu(c) => c.proc.write(vec![Arc::new(record)]).await,
-            Self::ClickHouse(s) => s.handle_new_node_record(&record).await,
-        }
+        self.records.write(vec![Arc::new(record)]).await
     }
 
     pub(crate) async fn list_stale_execution(&self) -> Result<Vec<String>> {
-        match self {
-            Self::Xatu(c) => {
-                c.rpc
-                    .list_stalled_execution(c.config.concurrent_execution_peers)
-                    .await
-            }
-            Self::ClickHouse(s) => s.checkout(false, s.concurrent_execution_peers).await,
+        match &self.backend {
+            Backend::Xatu(rpc) => rpc.list_stalled_execution(self.concurrent_execution_peers).await,
+            Backend::ClickHouse(s) => s.checkout(false, self.concurrent_execution_peers).await,
         }
     }
 
     pub(crate) async fn list_stale_consensus(&self) -> Result<Vec<String>> {
-        match self {
-            Self::Xatu(c) => {
-                c.rpc
-                    .list_stalled_consensus(c.config.concurrent_consensus_peers)
-                    .await
-            }
-            Self::ClickHouse(s) => s.checkout(true, s.concurrent_consensus_peers).await,
+        match &self.backend {
+            Backend::Xatu(rpc) => rpc.list_stalled_consensus(self.concurrent_consensus_peers).await,
+            Backend::ClickHouse(s) => s.checkout(true, self.concurrent_consensus_peers).await,
         }
     }
 
     pub(crate) async fn handle_execution_status(&self, status: ExecutionNodeStatus) -> Result<()> {
-        match self {
-            Self::Xatu(c) => c.rpc.create_execution_status(status).await,
-            Self::ClickHouse(s) => s.connected(&status.node_record, false).await,
+        match &self.backend {
+            Backend::Xatu(rpc) => rpc.create_execution_status(status).await,
+            Backend::ClickHouse(s) => s.connected(&status.node_record, false).await,
         }
     }
 
     pub(crate) async fn handle_consensus_status(&self, status: ConsensusNodeStatus) -> Result<()> {
-        match self {
-            Self::Xatu(c) => c.rpc.create_consensus_status(status).await,
-            Self::ClickHouse(s) => s.connected(&status.node_record, true).await,
+        match &self.backend {
+            Backend::Xatu(rpc) => rpc.create_consensus_status(status).await,
+            Backend::ClickHouse(s) => s.connected(&status.node_record, true).await,
         }
-    }
-}
-
-pub(crate) struct XatuClient {
-    rpc: Rpc,
-    config: CoordinatorConfig,
-    proc: Arc<BatchItemProcessor<String>>,
-}
-
-impl XatuClient {
-    fn new(config: &CoordinatorConfig, seen: SeenRecords) -> Result<Self> {
-        let rpc = Rpc::new(&config.address, config.tls, &config.headers)?;
-        let proc = BatchItemProcessor::new(
-            Arc::new(NodeRecordExporter {
-                rpc: rpc.clone(),
-                seen,
-            }),
-            format!(
-                "{}_discovery_coordinator",
-                xatu_common::version::implementation_lower()
-            ),
-            Options {
-                max_queue_size: config.max_queue_size,
-                batch_timeout: config.batch_timeout,
-                export_timeout: config.export_timeout,
-                max_export_batch_size: config.max_export_batch_size,
-                shipping_method: ShippingMethod::Async,
-                workers: 5,
-            },
-        )?;
-        Ok(Self {
-            rpc,
-            config: config.clone(),
-            proc,
-        })
     }
 }
 
@@ -331,8 +306,6 @@ struct NodeRecordRow<'a> {
 
 pub(crate) struct ClickHouseStore {
     client: xatu_clickhouse::Client,
-    concurrent_execution_peers: i32,
-    concurrent_consensus_peers: i32,
 }
 
 fn unix_millis(t: SystemTime) -> i64 {
@@ -351,37 +324,35 @@ fn classify(record: &str) -> Option<bool> {
 
 impl ClickHouseStore {
     async fn new(config: &CoordinatorConfig) -> Result<Self> {
-        let client = xatu_clickhouse::dsn::client(&config.clickhouse.dsn)
+        let client = xatu_clickhouse::dsn::client(&config.clickhouse.dsn, &config.clickhouse.tls)
             .map_err(|e| anyhow!("parsing clickhouse dsn: {e}"))?;
         client
             .execute(CREATE_NODE_RECORD_TABLE)
             .await
             .map_err(|e| anyhow!("creating discovery_node_record table: {e}"))?;
-        Ok(Self {
-            client,
-            concurrent_execution_peers: config.concurrent_execution_peers,
-            concurrent_consensus_peers: config.concurrent_consensus_peers,
-        })
+        Ok(Self { client })
     }
 
-    /// Inserts the record at version 0, so a record that has already been
+    /// Inserts the records at version 0, so a record that has already been
     /// dialed keeps its newer row. Unparseable records are skipped, as the xatu
     /// server coordinator does.
-    async fn handle_new_node_record(&self, record: &str) -> Result<()> {
-        let Some(consensus) = classify(record) else {
+    async fn insert_new_node_records(&self, records: &[Arc<String>]) -> Result<()> {
+        let rows: Vec<NodeRecordRow<'_>> = records
+            .iter()
+            .filter_map(|record| {
+                classify(record).map(|consensus| NodeRecordRow {
+                    enr: record,
+                    consensus,
+                    dial_attempts: 0,
+                    last_dial_ms: 0,
+                    last_connect_ms: 0,
+                })
+            })
+            .collect();
+        if rows.is_empty() {
             return Ok(());
-        };
-        self.write(
-            0,
-            &[NodeRecordRow {
-                enr: record,
-                consensus,
-                dial_attempts: 0,
-                last_dial_ms: 0,
-                last_connect_ms: 0,
-            }],
-        )
-        .await
+        }
+        self.write(0, &rows).await
     }
 
     async fn checkout(&self, consensus: bool, limit: i32) -> Result<Vec<String>> {
@@ -451,4 +422,64 @@ impl ClickHouseStore {
 
 fn version(now: SystemTime) -> u64 {
     now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::Ipv4Addr;
+
+    use axum::Router;
+    use enr::CombinedKey;
+
+    use super::*;
+    use crate::config::CoordinatorClickHouseConfig;
+
+    async fn clickhouse(queries: Arc<Mutex<Vec<String>>>) -> String {
+        let app = Router::new().fallback(move |body: String| {
+            queries.lock().push(body);
+            async {}
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://default@{address}/default")
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn new_records_reach_clickhouse_in_one_insert() {
+        let queries = Arc::new(Mutex::new(Vec::new()));
+        let config = CoordinatorConfig {
+            r#type: COORDINATOR_TYPE_CLICKHOUSE.into(),
+            clickhouse: CoordinatorClickHouseConfig {
+                dsn: clickhouse(queries.clone()).await,
+                ..CoordinatorClickHouseConfig::default()
+            },
+            ..CoordinatorConfig::default()
+        };
+        let client = Client::new(&config, SeenRecords::default()).await.unwrap();
+        client.start().await;
+        let records: Vec<String> = (1..=3)
+            .map(|i| {
+                Enr::builder()
+                    .ip4(Ipv4Addr::new(198, 51, 100, i))
+                    .tcp4(30303)
+                    .build(&CombinedKey::generate_secp256k1())
+                    .unwrap()
+                    .to_base64()
+            })
+            .collect();
+        for record in &records {
+            client.handle_new_node_record(record.clone()).await.unwrap();
+        }
+        client.stop().await.unwrap();
+
+        let inserts: Vec<String> = queries
+            .lock()
+            .iter()
+            .filter(|q| q.starts_with("INSERT"))
+            .cloned()
+            .collect();
+        assert_eq!(inserts.len(), 1, "{inserts:?}");
+        assert!(records.iter().all(|r| inserts[0].contains(r.as_str())));
+    }
 }

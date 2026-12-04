@@ -53,7 +53,7 @@ pub(crate) enum Direction {
 }
 
 impl Direction {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Backfill => "backfill",
             Self::Head => "head",
@@ -354,7 +354,7 @@ impl BackfillingCheckpoint {
                         as f64,
                 );
 
-            if marker.finalized_epoch == 0 {
+            if marker.finalized_epoch == 0 && marker.backfill_epoch < 0 {
                 return Ok(head(checkpoint));
             }
             if marker.finalized_epoch < checkpoint {
@@ -465,7 +465,49 @@ fn backfill_look_aheads(next: u64, target: u64, count: u64) -> Vec<u64> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
     use super::*;
+    use crate::execution::iterator::tests::{Store, beacon_at, coordinator};
+
+    #[tokio::test(start_paused = true)]
+    async fn a_genesis_start_collects_every_epoch_before_the_first_finality() {
+        let finalized_epoch = Arc::new(AtomicU64::new(0));
+        let beacon = beacon_at(Arc::clone(&finalized_epoch), Arc::new(AtomicU64::new(0))).await;
+        let store = Store(Arc::new(Mutex::new(None)));
+        let iterator = BackfillingCheckpoint::new(
+            CannonType::BeaconApiEthV2BeaconBlock,
+            coordinator(&store).await,
+            beacon,
+            0,
+            IteratorConfig::default(),
+        );
+        iterator.start("phase0").unwrap();
+
+        let mut collected = Vec::new();
+        let genesis = iterator.next().await.unwrap();
+        collected.extend(genesis.epochs);
+        iterator
+            .update_location(genesis.next, genesis.direction)
+            .await
+            .unwrap();
+
+        finalized_epoch.store(2, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_secs(400)).await;
+        for _ in 0..2 {
+            let Ok(position) = tokio::time::timeout(Duration::from_secs(600), iterator.next()).await else {
+                break;
+            };
+            let position = position.unwrap();
+            collected.extend(&position.epochs);
+            iterator
+                .update_location(position.next, position.direction)
+                .await
+                .unwrap();
+        }
+
+        assert_eq!(collected, [0, 1, 2]);
+    }
 
     #[test]
     fn backfill_ranges_walk_down_to_target() {

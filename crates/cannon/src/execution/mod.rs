@@ -1,17 +1,16 @@
 mod cryo;
 mod datasets;
-mod iterator;
+pub(crate) mod iterator;
 
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
-use xatu_proto::xatu::{CannonType, DecoratedEvent, Event, Meta};
+use xatu_proto::xatu::{CannonType, DecoratedEvent};
 
 use crate::{
     beacon::BeaconNode, config::Config, config::ExecutionDeriverConfig, coordinator::Coordinator,
-    events::Ctx, output::Output, steps, util::now,
+    events::Ctx, output::Output, steps,
 };
 
 use datasets::Dataset;
@@ -98,9 +97,8 @@ impl ExecutionDeriver {
                 "Failed to process block range"
             );
         })?;
-        let rows_per_event = usize::try_from(self.cfg.chunk_size).unwrap_or(1);
         output
-            .send_rows(events, rows_per_event)
+            .send_rows(events, self.cfg.rows_per_event())
             .await
             .context("failed to send events")?;
         self.iterator.update_location(position).await
@@ -131,22 +129,11 @@ impl ExecutionDeriver {
         let rows = rows
             .context("parquet reader task failed")?
             .with_context(|| format!("failed to read cryo {} parquet", dataset.label()))?;
-        let name = dataset.event_name() as i32;
+        let name = dataset.event_name();
         Ok(dataset
-            .payloads(&rows, self.cfg.chunk_size)
+            .payloads(&rows, self.cfg.rows_per_event())
             .into_iter()
-            .map(|data| DecoratedEvent {
-                event: Some(Event {
-                    name,
-                    date_time: now(),
-                    id: Uuid::new_v4().to_string(),
-                }),
-                meta: Some(Meta {
-                    client: Some(self.ctx.client_meta.clone()),
-                    server: None,
-                }),
-                data: Some(data),
-            })
+            .map(|data| self.ctx.decorate(name, data, None))
             .collect())
     }
 }

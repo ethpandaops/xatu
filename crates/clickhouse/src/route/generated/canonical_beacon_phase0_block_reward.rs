@@ -114,19 +114,19 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_beacon_phase0_block_reward payload"));
         };
         let a = additional_data!(event, EthV1BeaconPhase0BlockReward);
-        if p.attestations.as_ref().map(|v| v.value).is_none() {
+        if p.attestations.as_ref().is_none() {
             return Err(invalid("nil payload.attestations"));
         }
-        if p.attester_slashings.as_ref().map(|v| v.value).is_none() {
+        if p.attester_slashings.as_ref().is_none() {
             return Err(invalid("nil payload.attester_slashings"));
         }
-        if p.proposer_index.as_ref().map(|v| v.value).is_none() {
+        if p.proposer_index.as_ref().is_none() {
             return Err(invalid("nil payload.proposer_index"));
         }
-        if p.proposer_slashings.as_ref().map(|v| v.value).is_none() {
+        if p.proposer_slashings.as_ref().is_none() {
             return Err(invalid("nil payload.proposer_slashings"));
         }
-        if p.total.as_ref().map(|v| v.value).is_none() {
+        if p.total.as_ref().is_none() {
             return Err(invalid("nil payload.total"));
         }
         if a.and_then(|x| x.block.as_ref()).is_none() {
@@ -134,25 +134,21 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -160,16 +156,11 @@ impl Flatten for Batch {
         );
         self.block_root
             .push(a.and_then(|x| x.block.as_ref()).map_or("", |x| x.root.as_str()));
-        self.proposer_index
-            .push(p.proposer_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.total
-            .push(p.total.as_ref().map(|v| v.value).unwrap_or_default());
-        self.attestations
-            .push(p.attestations.as_ref().map(|v| v.value).unwrap_or_default());
-        self.proposer_slashings
-            .push(p.proposer_slashings.as_ref().map(|v| v.value).unwrap_or_default());
-        self.attester_slashings
-            .push(p.attester_slashings.as_ref().map(|v| v.value).unwrap_or_default());
+        self.proposer_index.push(u64v(p.proposer_index.as_ref()) as u32);
+        self.total.push(u64v(p.total.as_ref()));
+        self.attestations.push(u64v(p.attestations.as_ref()));
+        self.proposer_slashings.push(u64v(p.proposer_slashings.as_ref()));
+        self.attester_slashings.push(u64v(p.attester_slashings.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

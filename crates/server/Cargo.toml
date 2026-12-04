@@ -28,6 +28,8 @@ http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 maxminddb.workspace = true
+moka.workspace = true
+parking_lot.workspace = true
 pbjson-types.workspace = true
 prometheus.workspace = true
 prost.workspace = true
@@ -39,14 +41,21 @@ serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
 sha2.workspace = true
+subtle.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tokio-postgres.workspace = true
+postgres-openssl.workspace = true
+openssl.workspace = true
 tonic.workspace = true
 tonic-health.workspace = true
 tonic-prost.workspace = true
 tonic-reflection.workspace = true
 tracing.workspace = true
 
+[build-dependencies]
+tonic-prost-build.workspace = true
+
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 tower.workspace = true

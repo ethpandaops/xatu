@@ -207,7 +207,7 @@ impl Flatten for Batch {
         let Some(p) = payload!(event, Libp2pTraceRemovePeer) else {
             return Err(invalid("nil libp2p_trace_remove_peer payload"));
         };
-        if p.peer_id.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.peer_id.as_ref().is_none() {
             return Err(invalid("nil payload.peer_id"));
         }
         let now = now_secs();

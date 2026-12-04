@@ -1,17 +1,9 @@
-use std::{str::FromStr, time::Duration};
+use std::str::FromStr;
 
 use alloy_primitives::B256;
-use anyhow::{Context as _, Result, anyhow, bail};
+use anyhow::{Context as _, Result, anyhow};
 use reth_chainspec::ChainSpec;
 use reth_network_peers::NodeRecord;
-
-const REQUIRED: [&str; 4] = [
-    "metadata/genesis.json",
-    "metadata/config.yaml",
-    "metadata/genesis_validators_root.txt",
-    "metadata/bootstrap_nodes.txt",
-];
-const ENODES: &str = "metadata/enodes.txt";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Devnet {
@@ -28,42 +20,14 @@ impl Devnet {
 }
 
 pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
-    if url.is_empty() {
-        bail!("url is required");
-    }
-    let base = url.trim_end_matches('/');
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()?;
-    let get = |file: &'static str| {
-        let client = client.clone();
-        let url = format!("{base}/{file}");
-        async move {
-            let res = client
-                .get(&url)
-                .send()
-                .await
-                .map_err(reqwest::Error::without_url)?;
-            if !res.status().is_success() {
-                bail!("unexpected status code: {}", res.status().as_u16());
-            }
-            Ok::<_, anyhow::Error>(res.bytes().await?.to_vec())
-        }
-    };
-    let (genesis, config, gvr, boot, enodes) = tokio::join!(
-        get(REQUIRED[0]),
-        get(REQUIRED[1]),
-        get(REQUIRED[2]),
-        get(REQUIRED[3]),
-        get(ENODES)
-    );
-    let required = |name: &str, res: Result<Vec<u8>>| res.with_context(|| format!("failed to fetch {name}"));
-    let genesis = required(REQUIRED[0], genesis)?;
-    let config = required(REQUIRED[1], config)?;
-    let gvr = required(REQUIRED[2], gvr)?;
-    let boot = required(REQUIRED[3], boot)?;
-    let mut devnet = parse(&genesis, &config, &gvr, enodes.ok().as_deref())?;
-    devnet.boot_nodes = String::from_utf8_lossy(&boot)
+    let files = xatu_common::devnet::fetch(url).await?;
+    let mut devnet = parse(
+        &files.genesis,
+        &files.config,
+        &files.genesis_validators_root,
+        files.enodes.as_deref(),
+    )?;
+    devnet.boot_nodes = String::from_utf8_lossy(&files.boot_nodes)
         .lines()
         .filter(|l| l.trim().starts_with("enr:"))
         .count();
@@ -158,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    fn genesis_hash_matches_go_ethereum() {
+    fn genesis_hash_matches_the_network_genesis_block() {
         let genesis = include_bytes!("../tests/fixtures/devnet-genesis.json");
         let gvr = "00".repeat(32);
         let devnet = parse(genesis, b"{}", gvr.as_bytes(), None).unwrap_or_else(|e| unreachable!("{e}"));

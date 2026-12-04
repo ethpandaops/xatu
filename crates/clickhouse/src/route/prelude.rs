@@ -5,8 +5,8 @@ pub(crate) use xatu_proto::xatu::{
 
 pub(crate) use crate::route::column::{Column, Push};
 pub(crate) use crate::route::convert::{
-    boolv, decode_graffiti, i64v, nullable_builder_index, parse_ipv6, parse_u64_strict, parse_u128,
-    parse_u256, seahash_i64, seahash64, strv, u64v,
+    boolv, decode_graffiti, i64v, normalize_ip_to_ipv6, nullable_builder_index, parse_u64_strict, parse_u128,
+    parse_u256, seahash_i64, seahash64, strv, u32v, u64v,
 };
 pub(crate) use crate::route::transform::*;
 pub(crate) use crate::route::{Flatten, FlattenError, Route, StaticRoute, invalid};
@@ -51,8 +51,23 @@ macro_rules! payload {
     };
 }
 
+macro_rules! server_data {
+    ($event:expr, $variant:ident) => {
+        match $event
+            .meta
+            .as_ref()
+            .and_then(|m| m.server.as_ref())
+            .and_then(|s| s.additional_data.as_ref())
+        {
+            Some(::xatu_proto::xatu::server_meta::AdditionalData::$variant(a)) => Some(a),
+            _ => None,
+        }
+    };
+}
+
 pub(crate) use additional_data;
 pub(crate) use payload;
+pub(crate) use server_data;
 
 pub(crate) fn slot_v2(slot: Option<&xatu_proto::xatu::SlotV2>) -> (u64, i64) {
     slot.map_or((0, 0), |s| {

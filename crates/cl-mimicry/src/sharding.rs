@@ -1,11 +1,7 @@
-use std::{
-    borrow::Cow,
-    collections::HashMap,
-    hash::Hasher,
-    sync::{Arc, RwLock},
-};
+use std::{borrow::Cow, collections::HashMap, hash::Hasher, sync::Arc};
 
 use anyhow::{Result, anyhow};
+use parking_lot::RwLock;
 use regex::Regex;
 use siphasher::sip::SipHasher24;
 use xatu_proto::xatu::event::Name;
@@ -158,10 +154,6 @@ impl UnifiedSharder {
                 event_type_constraint: constraint,
             });
         }
-        for (pattern, cfg) in &topics {
-            cfg.validate(pattern)
-                .map_err(|e| anyhow!("invalid sharding config: {e}"))?;
-        }
         Ok(Self {
             topics,
             no_sharding_key_enabled: config.no_sharding_key_events.as_ref().is_none_or(|c| c.enabled),
@@ -262,13 +254,20 @@ impl UnifiedSharder {
                 if let Some(config) = config {
                     let shard = get_shard(msg_id, config.total_shards);
                     let ok = config.active_shards.contains(&shard);
-                    return (
-                        ok,
-                        Reason::Owned(format!("group_c_configured_{ok}_shard_{shard}")),
-                    );
+                    let reason = if ok {
+                        "group_c_configured_true"
+                    } else {
+                        "group_c_configured_false"
+                    };
+                    return (ok, Reason::Borrowed(reason));
                 }
-                let shard = get_shard(msg_id, DEFAULT_TOTAL_SHARDS);
-                (shard == 0, Reason::Owned(format!("group_c_shard_{shard}")))
+                let ok = get_shard(msg_id, DEFAULT_TOTAL_SHARDS) == 0;
+                let reason = if ok {
+                    "group_c_no_config_true"
+                } else {
+                    "group_c_no_config_false"
+                };
+                (ok, Reason::Borrowed(reason))
             }
             ShardingGroup::D => {
                 if self.no_sharding_key_enabled {
@@ -282,19 +281,11 @@ impl UnifiedSharder {
 
     fn find_topic_config(&self, topic: &str, event_type: Name) -> Option<Arc<TopicShardingConfig>> {
         let key = (event_type, topic.to_string());
-        if let Some(cached) = self
-            .cache
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&key)
-        {
+        if let Some(cached) = self.cache.read().get(&key) {
             return cached.clone();
         }
         let config = self.match_topic_config(topic, event_type);
-        let mut cache = self
-            .cache
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut cache = self.cache.write();
         if cache.len() < MAX_TOPIC_CONFIG_CACHE_ENTRIES {
             cache.entry(key).or_insert_with(|| config.clone());
         }
@@ -373,7 +364,24 @@ mod tests {
         let (ok, reason) = s.should_process(Name::Libp2pTraceRpcMetaMessage, "m", "/eth2/x/beacon_block/ssz");
         assert!(ok);
         assert_eq!(reason, "group_a_topic_match_true");
-        let (_, reason) = s.should_process(Name::Libp2pTraceRpcMetaControlIwant, "m", "");
-        assert!(reason.starts_with("group_c_shard_"));
+        let (ok, reason) = s.should_process(Name::Libp2pTraceRpcMetaControlIwant, "m", "");
+        assert_eq!(reason, format!("group_c_no_config_{ok}"));
+    }
+
+    #[test]
+    fn group_c_reasons_leave_out_the_shard() {
+        for yaml in [
+            "topics: {}\n",
+            "topics:\n  \".*\":\n    totalShards: 64\n    activeShards: [\"0-31\"]\n",
+        ] {
+            let s = sharder(yaml);
+            let reasons: std::collections::HashSet<Reason> = (0..1_000)
+                .map(|i| {
+                    s.should_process(Name::Libp2pTraceRpcMetaControlIwant, &format!("m{i}"), "")
+                        .1
+                })
+                .collect();
+            assert_eq!(reasons.len(), 2, "{reasons:?}");
+        }
     }
 }

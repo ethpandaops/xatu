@@ -1,8 +1,5 @@
-use std::io::Write as _;
-
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
-use flate2::{Compression, write::GzEncoder};
 use futures::{StreamExt as _, TryStreamExt as _};
 use object_store::{
     Attribute, Attributes, ObjectStore as _, PutOptions,
@@ -105,14 +102,19 @@ pub fn new(
             "s3blobstore ignores shippingMethod; uploads are inline"
         );
     }
-    let scheme = if config.insecure { "http" } else { "https" };
+    let endpoint = if config.endpoint.contains("://") {
+        config.endpoint.clone()
+    } else {
+        let scheme = if config.insecure { "http" } else { "https" };
+        format!("{scheme}://{}", config.endpoint)
+    };
     let store = AmazonS3Builder::new()
-        .with_endpoint(format!("{scheme}://{}", config.endpoint))
+        .with_allow_http(config.insecure || endpoint.starts_with("http://"))
+        .with_endpoint(endpoint)
         .with_bucket_name(&config.bucket)
         .with_region(&config.region)
         .with_access_key_id(&config.access_key_id)
         .with_secret_access_key(&config.secret_access_key)
-        .with_allow_http(config.insecure)
         .with_virtual_hosted_style_request(false)
         .build()
         .map_err(|e| anyhow!("creating s3 client: constructing s3 client: {e}"))?;
@@ -125,12 +127,6 @@ pub fn new(
         key_suffix: config.key_suffix.clone(),
         concurrency: usize::try_from(config.concurrency).unwrap_or(1),
     })
-}
-
-fn gzip(data: &[u8]) -> Result<Vec<u8>> {
-    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(data)?;
-    Ok(encoder.finish()?)
 }
 
 impl S3BlobStoreSink {
@@ -157,7 +153,10 @@ impl S3BlobStoreSink {
                 !blob.is_empty()
             );
         }
-        let body = gzip(blob.as_bytes()).map_err(|e| anyhow!("gzipping blob {versioned_hash}: {e}"))?;
+        let blob = blob.to_owned();
+        let body = tokio::task::spawn_blocking(move || super::http::gzip(blob.as_bytes()))
+            .await?
+            .map_err(|e| anyhow!("gzipping blob {versioned_hash}: {e}"))?;
         let key = format!("{}{network}/{versioned_hash}{}", self.key_prefix, self.key_suffix);
         let attributes = Attributes::from_iter([
             (Attribute::ContentType, CONTENT_TYPE),

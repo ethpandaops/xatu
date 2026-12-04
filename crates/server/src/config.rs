@@ -57,7 +57,7 @@ pub struct Services {
     pub coordinator: coordinator::Config,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct KeepaliveParams {
     pub enabled: Option<bool>,
@@ -103,8 +103,8 @@ impl KeepaliveParams {
     }
 }
 
-/// CLI and environment overrides. The coordinator auth secret override is
-/// accepted but never enables coordinator auth.
+/// CLI and environment overrides. A coordinator auth secret enables
+/// coordinator auth with that secret.
 #[derive(Debug, Clone, Default)]
 pub struct Override {
     pub basic_auth_username: String,
@@ -165,6 +165,12 @@ impl Config {
                 },
             )]);
         }
+        if let Some(secret) = &o.coordinator_auth_secret {
+            tracing::info!("Enabling coordinator authentication via override");
+            let auth = &mut self.services.coordinator.auth;
+            auth.enabled = Some(true);
+            auth.secret.clone_from(secret);
+        }
         if let Some(addr) = &o.metrics_addr {
             tracing::info!(address = %addr, "Overriding metrics address");
             self.metrics_addr.clone_from(addr);
@@ -198,6 +204,18 @@ mod tests {
         assert_eq!(cfg.services.event_ingester.outputs.len(), 1);
         assert_eq!(cfg.keepalive_params.as_ref().unwrap().enabled, Some(true));
         cfg.validate_ok();
+    }
+
+    #[test]
+    fn coordinator_auth_secret_override_enables_coordinator_auth() {
+        let mut cfg = Config::default();
+        cfg.apply_overrides(&Override {
+            coordinator_auth_secret: Some("s3cret".into()),
+            ..Override::default()
+        })
+        .unwrap();
+        let auth = &cfg.services.coordinator.auth;
+        assert_eq!((auth.enabled, auth.secret.as_str()), (Some(true), "s3cret"));
     }
 
     impl Config {

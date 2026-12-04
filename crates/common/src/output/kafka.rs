@@ -332,7 +332,8 @@ impl ItemExporter<DecoratedEvent> for Exporter {
     }
 
     async fn shutdown(&self) -> Result<()> {
-        let _ = self.producer.flush(Duration::from_secs(10));
+        let producer = self.producer.clone();
+        tokio::task::spawn_blocking(move || producer.flush(SHUTDOWN_FLUSH_TIMEOUT)).await??;
         Ok(())
     }
 }
@@ -344,6 +345,7 @@ impl ItemExporter<DecoratedEvent> for Exporter {
 // ready) once less than the delivery timeout is left before the export timeout, keeping every reported
 // failure definitive. The time left after the linger is split evenly between the two.
 const DELIVERY_TIMEOUT_MARGIN: Duration = Duration::from_secs(5);
+const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub fn new(
     name: &str,
@@ -358,13 +360,13 @@ pub fn new(
     if !config.topic.is_empty() && !config.topic_pattern.is_empty() {
         bail!("topic and topicPattern are mutually exclusive");
     }
-    let export_timeout = Options::default().export_timeout;
     let linger = config.producer.flush_frequency.min(Duration::from_mins(15));
+    let export_timeout = Options::default()
+        .export_timeout
+        .max(linger * 2 + DELIVERY_TIMEOUT_MARGIN);
     let budget = export_timeout.saturating_sub(DELIVERY_TIMEOUT_MARGIN);
     let queue_wait = budget.saturating_sub(linger) / 2;
-    let delivery_timeout = budget
-        .saturating_sub(queue_wait)
-        .max(linger + Duration::from_millis(1));
+    let delivery_timeout = budget.saturating_sub(queue_wait);
     let producer: FutureProducer = config
         .producer
         .client_config(config.max_export_batch_size)?

@@ -4,13 +4,14 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
-use tokio::process::Command;
+use tokio::{process::Command, sync::Semaphore};
 
 use crate::config::CryoConfig;
 
 pub(crate) struct Runner {
     cfg: CryoConfig,
     rpc: String,
+    runs: Option<Semaphore>,
 }
 
 pub(crate) struct Collection {
@@ -54,7 +55,14 @@ impl Drop for OutputDir {
 
 impl Runner {
     pub(crate) fn new(cfg: CryoConfig, rpc: String) -> Self {
-        Self { cfg, rpc }
+        let runs = (cfg.max_concurrent_runs > 0).then(|| {
+            Semaphore::new(
+                usize::try_from(cfg.max_concurrent_runs)
+                    .unwrap_or(usize::MAX)
+                    .min(Semaphore::MAX_PERMITS),
+            )
+        });
+        Self { cfg, rpc, runs }
     }
 
     pub(crate) async fn collect(
@@ -67,6 +75,10 @@ impl Runner {
         if to < from {
             bail!("invalid range: to ({to}) < from ({from})");
         }
+        let _run = match &self.runs {
+            Some(runs) => Some(runs.acquire().await?),
+            None => None,
+        };
         create_output_dir(Path::new(&self.cfg.output_dir)).context("failed to create cryo output dir")?;
         let dir = OutputDir(
             temp_dir(
@@ -107,14 +119,21 @@ impl Runner {
         }
 
         tracing::debug!(module = "cryo", dataset, from, to, "Running cryo");
-        let output = Command::new(&self.cfg.binary_path)
+        let run = Command::new(&self.cfg.binary_path)
             .args(&args)
             .env("ETH_RPC_URL", &self.rpc)
             .env("MESC_MODE", "DISABLED")
             .stdin(Stdio::null())
             .kill_on_drop(true)
-            .output()
+            .output();
+        let output = tokio::time::timeout(self.cfg.timeout, run)
             .await
+            .map_err(|_| {
+                anyhow!(
+                    "cryo {dataset} [{from}:{to}] did not finish within {}",
+                    xatu_common::duration::format(self.cfg.timeout)
+                )
+            })?
             .with_context(|| {
                 format!(
                     "failed to start cryo {} for {dataset} [{from}:{to}]",
@@ -221,6 +240,33 @@ fn percent_decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_run_past_the_timeout_fails() {
+        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cryo = dir.join("cryo");
+        std::fs::write(&cryo, "#!/bin/sh\nsleep 5\n").unwrap();
+        std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let runner = Runner::new(
+            CryoConfig {
+                binary_path: cryo.to_string_lossy().into_owned(),
+                output_dir: dir.join("out").to_string_lossy().into_owned(),
+                timeout: std::time::Duration::from_secs(1),
+                ..CryoConfig::default()
+            },
+            "http://127.0.0.1:1".into(),
+        );
+
+        let err = runner
+            .collect("blocks", 5, 6, &[])
+            .await
+            .err()
+            .map(|e| e.to_string());
+
+        assert_eq!(err.as_deref(), Some("cryo blocks [5:6] did not finish within 1s"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[tokio::test]
     async fn failures_leave_out_the_rpc_credentials() {

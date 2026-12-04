@@ -17,7 +17,6 @@ mod events;
 mod execution;
 mod forkchoice;
 mod hexfmt;
-mod networks;
 mod produce_block_v4;
 mod schedules;
 mod sentry;
@@ -54,18 +53,14 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn flag_or_env(flag: Option<&String>, env: &str) -> Option<String> {
-    let env = std::env::var(env).ok().filter(|v| !v.is_empty());
-    env.or_else(|| flag.filter(|v| !v.is_empty()).cloned())
-}
-
 impl Args {
     fn overrides(&self) -> config::Overrides {
+        use xatu_common::config::env_or_flag;
         config::Overrides {
-            xatu_output_auth: flag_or_env(self.output_authorization.as_ref(), "AUTHORIZATION"),
-            preset: flag_or_env(self.preset.as_ref(), "PRESET"),
-            beacon_node_url: flag_or_env(self.beacon_node_url.as_ref(), "BEACON_NODE_URL"),
-            metrics_addr: flag_or_env(self.metrics_addr.as_ref(), "METRICS_ADDR"),
+            xatu_output_auth: env_or_flag(self.output_authorization.as_deref(), "AUTHORIZATION"),
+            preset: env_or_flag(self.preset.as_deref(), "PRESET"),
+            beacon_node_url: env_or_flag(self.beacon_node_url.as_deref(), "BEACON_NODE_URL"),
+            metrics_addr: env_or_flag(self.metrics_addr.as_deref(), "METRICS_ADDR"),
         }
     }
 }
@@ -81,12 +76,15 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!("Config loaded");
 
     let (config, preset) = file.resolve(&overrides)?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn(cancel_on_signal(started, shutdown.clone()));
     start(
         config,
         preset,
         overrides.xatu_output_auth.is_some(),
-        CancellationToken::new(),
-        oneshot::channel().0,
+        shutdown,
+        ready,
     )
     .await?;
     tracing::info!("Xatu sentry exited - cya!");
@@ -95,8 +93,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 
 /// Builds the sentry of a `xatu run` service from its `config` block, with the
 /// service `name` as the default name. The returned future sends `ready` once
-/// it is up, and runs it until a shutdown signal or until `shutdown` is
-/// cancelled; `xatu run` serves its metrics.
+/// it is up, and runs it until `shutdown` is cancelled; `xatu run` serves its
+/// metrics and handles signals.
 pub fn service(
     name: &str,
     config: serde_yaml::Value,
@@ -125,7 +123,7 @@ async fn start(
         xatu_common::output::new_sinks(&config.outputs, xatu_common::processor::ShippingMethod::Async)
     })?;
 
-    let mut committees = config.beacon_committees_enabled();
+    let mut committees = config.beacon_committees.enabled;
     let attestation_subscribed = config
         .ethereum
         .beacon_subscriptions
@@ -140,20 +138,20 @@ async fn start(
         );
         committees = true;
     }
-    if config.beacon_committees_enabled() {
+    if config.beacon_committees.enabled {
         tracing::info!(
             module = "sentry",
             "Enabling beacon committees as we need to fetch them on interval"
         );
     }
-    if config.proposer_duty_enabled() {
+    if config.proposer_duty.enabled {
         tracing::info!(
             module = "sentry",
             "Enabling proposer duties as we need to fetch them on interval"
         );
     }
     let (beacon, duty_rx) =
-        beacon::BeaconNode::new(&config.ethereum, committees, config.proposer_duty_enabled())?;
+        beacon::BeaconNode::new(&config.ethereum, committees, config.proposer_duty.enabled)?;
 
     if output_auth_overridden {
         tracing::info!(module = "sentry", "Overriding output authorization");
@@ -161,15 +159,8 @@ async fn start(
 
     if !config.metrics_addr.is_empty() {
         tracing::info!(module = "sentry", "Serving metrics at {}", config.metrics_addr);
-        let addr = xatu_common::metrics::normalize_addr(&config.metrics_addr);
-        let listener = tokio::net::TcpListener::bind(&addr)
-            .await
-            .map_err(|e| anyhow!("listen tcp {}: bind: {}", config.metrics_addr, os_error_text(&e)))?;
-        tokio::spawn(async move {
-            if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
-                tracing::error!(module = "sentry", error = %e, "metrics server failed");
-            }
-        });
+        let listener = xatu_common::net::bind(&config.metrics_addr).await?;
+        xatu_common::net::serve(listener, xatu_common::metrics::router());
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!(module = "sentry", "Serving pprof at {addr}");
@@ -253,21 +244,24 @@ async fn start(
     };
 
     let _ = ready.send(());
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
-    tokio::select! {
-        r = main => r?,
-        _ = tokio::signal::ctrl_c() => {
-            tracing::info!(module = "sentry", "Caught signal: interrupt");
-        }
-        _ = sigterm.recv() => {
-            tracing::info!(module = "sentry", "Caught signal: terminated");
-        }
-        () = shutdown.cancelled() => {}
+    let result = tokio::select! {
+        r = main => r,
+        () = shutdown.cancelled() => Ok(()),
+    };
+    let stopped = match tokio::time::timeout(SHUTDOWN_TIMEOUT, s.shutdown()).await {
+        Ok(stopped) => stopped,
+        Err(_) => Err(anyhow!("context deadline exceeded")),
+    };
+    result.and(stopped)
+}
+
+async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
+    if started.await.is_err() {
+        return;
     }
-    tokio::time::timeout(SHUTDOWN_TIMEOUT, s.shutdown())
-        .await
-        .map_err(|_| anyhow!("context deadline exceeded"))??;
-    Ok(())
+    let signal = xatu_common::signal::wait().await;
+    tracing::info!(module = "sentry", "Caught signal: {signal}");
+    shutdown.cancel();
 }
 
 const DEFAULT_SUBSCRIBES_ATTESTATION: bool = true;
@@ -276,21 +270,70 @@ const SUMMARY_INTERVAL: Duration = Duration::from_secs(60);
 
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(240);
 
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
-}
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::Ordering;
 
-/// Effective config after defaults and the preset, plus keys the YAML set
-/// that the config ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<config::Config>(path)?;
-    let (config, _) = config::read(path, false)?.resolve(&config::Overrides::default())?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    Ok((effective, ignored))
+    use super::*;
+
+    static STOPPED: AtomicBool = AtomicBool::new(false);
+
+    struct Stoppable;
+
+    #[async_trait::async_trait]
+    impl xatu_common::output::Sink for Stoppable {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            STOPPED.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "sentry-stoppable"
+        }
+        fn name(&self) -> &'static str {
+            "stoppable"
+        }
+        async fn handle_new_decorated_events(&self, _events: Vec<xatu_common::output::Event>) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_start_that_fails_after_the_sinks_started_stops_them() {
+        xatu_common::output::register_sink("sentry-stoppable", |_, _| Ok(Arc::new(Stoppable)));
+        let genesis_time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let config = config::Config {
+            metrics_addr: String::new(),
+            ntp_server: String::new(),
+            ethereum: config::EthereumConfig {
+                beacon_node_address: beacon::tests::mock_beacon(genesis_time).await,
+                ..Default::default()
+            },
+            outputs: vec![xatu_common::output::Config {
+                name: "stoppable".to_string(),
+                sink_type: "sentry-stoppable".to_string(),
+                config: None,
+                filter: xatu_common::filter::EventFilterConfig::default(),
+                shipping_method: None,
+            }],
+            ..Default::default()
+        };
+        let (ready, _started) = oneshot::channel();
+
+        let err = start(config, None, false, CancellationToken::new(), ready)
+            .await
+            .unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "Unable to determine Ethereum network. Provide an override network name via ethereum.overrideNetworkName"
+        );
+        assert!(STOPPED.load(Ordering::SeqCst), "the sink was not stopped");
+    }
 }

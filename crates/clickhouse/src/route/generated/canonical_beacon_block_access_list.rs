@@ -320,30 +320,26 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v2_beacon_block_access_list payload"));
         };
         let a = additional_data!(event, EthV2BeaconBlockAccessList);
-        if p.address.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.address.as_ref().is_none() {
             return Err(invalid("nil payload.address"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -351,17 +347,12 @@ impl Flatten for Batch {
         );
         self.block_root
             .push(a.and_then(|x| x.block.as_ref()).map_or("", |x| x.root.as_str()));
-        self.block_number.push(
-            a.and_then(|x| x.block_number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.block_number
+            .push(u64v(a.and_then(|x| x.block_number.as_ref())));
         self.block_hash.push(a.map_or("", |x| x.block_hash.as_str()));
-        self.address
-            .push(p.address.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
+        self.address.push(strv(p.address.as_ref()));
         self.change_type.push(p.change_type.as_str());
-        self.block_access_index
-            .push(p.block_access_index.as_ref().map(|v| v.value).unwrap_or_default());
+        self.block_access_index.push(u32v(p.block_access_index.as_ref()));
         self.storage_key
             .push(p.storage_key.as_ref().map(|v| v.value.as_str()));
         self.new_value

@@ -215,7 +215,7 @@ impl TopicStream {
         while batch.is_empty() {
             let first = tokio::select! {
                 r = self.consumer.recv() => r,
-                _ = shutdown.changed() => return Ok(None),
+                _ = shutdown.wait_for(|stop| *stop) => return Ok(None),
             };
             match first {
                 Ok(m) => {
@@ -226,29 +226,17 @@ impl TopicStream {
                     tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                     tokio::select! {
                         () = tokio::time::sleep(Duration::from_millis(100)) => {}
-                        _ = shutdown.changed() => return Ok(None),
+                        _ = shutdown.wait_for(|stop| *stop) => return Ok(None),
                     }
                 }
             }
         }
-        let deadline = if period.is_zero() {
-            None
-        } else {
-            Some(Instant::now() + period)
-        };
+        let deadline = (!period.is_zero()).then(|| Instant::now() + period);
         while batch.len() < max {
-            let recv = self.consumer.recv();
-            let msg = if let Some(d) = deadline {
-                tokio::select! {
-                    r = recv => r,
-                    () = tokio::time::sleep_until(d) => break,
-                    _ = shutdown.changed() => break,
-                }
-            } else {
-                tokio::select! {
-                    r = recv => r,
-                    _ = shutdown.changed() => break,
-                }
+            let msg = tokio::select! {
+                r = self.consumer.recv() => r,
+                () = tokio::time::sleep_until(deadline.unwrap_or_else(Instant::now)), if deadline.is_some() => break,
+                _ = shutdown.wait_for(|stop| *stop) => break,
             };
             match msg {
                 Ok(m) => batch.push(self.fetched(&m)),
@@ -306,10 +294,10 @@ impl TopicStream {
             } else {
                 tokio::select! {
                     p = self.polled_while(sem.clone().acquire_owned(), &mut stash) => p?,
-                    _ = shutdown.changed() => break,
+                    _ = shutdown.wait_for(|stop| *stop) => break,
                 }
             };
-            let tracked = self.checkpoint().track(batch);
+            let mut tracked = self.checkpoint().track(batch);
             if tracked.messages.is_empty() {
                 continue;
             }
@@ -318,7 +306,7 @@ impl TopicStream {
             while in_flight.try_join_next().is_some() {}
             in_flight.spawn(async move {
                 let _permit = permit;
-                if this.process_with_replay(&tracked.messages, shutdown_rx).await {
+                if this.process_with_replay(&mut tracked.messages, shutdown_rx).await {
                     this.store(&tracked);
                 }
             });
@@ -404,52 +392,43 @@ impl TopicStream {
         }
     }
 
-    async fn process_with_replay(&self, batch: &[Message], shutdown: watch::Receiver<bool>) -> bool {
-        let mut pending: Vec<&Message> = batch.iter().collect();
+    async fn process_with_replay(&self, batch: &mut [Message], shutdown: watch::Receiver<bool>) -> bool {
+        let mut failures = self.output.write_batch(batch).await;
+        let mut pending: Vec<Message> = failures.keys().map(|i| batch[*i].clone()).collect();
         let mut delay = Duration::from_millis(100);
         loop {
-            let owned: Vec<Message> = pending
-                .iter()
-                .map(|m| Message {
-                    payload: m.payload.clone(),
-                    kafka: m.kafka.clone(),
-                })
-                .collect();
-            let msgs: &[Message] = if pending.len() == batch.len() {
-                batch
-            } else {
-                &owned
-            };
-            let failures = self.output.write_batch(msgs).await;
-            if failures.is_empty() {
+            let Some(err) = failures.values().next() else {
                 return true;
-            }
-            if let Some(err) = failures.values().next() {
-                tracing::error!(topic = %self.topic, failed = failures.len(), error = %err, "Batch write failed; replaying nacked messages");
-            }
-            pending = failures.keys().map(|i| pending[*i]).collect();
+            };
+            tracing::error!(topic = %self.topic, failed = failures.len(), error = %err, "Batch write failed; replaying nacked messages");
             if *shutdown.borrow() {
                 return false;
             }
             let mut sd = shutdown.clone();
             tokio::select! {
                 () = tokio::time::sleep(delay) => {}
-                _ = sd.changed() => return false,
+                _ = sd.wait_for(|stop| *stop) => return false,
             }
             delay = (delay * 2).min(Duration::from_secs(5));
+            failures = self.output.write_batch(&mut pending).await;
+            pending = pending
+                .into_iter()
+                .enumerate()
+                .filter_map(|(i, m)| failures.contains_key(&i).then_some(m))
+                .collect();
         }
     }
 }
 
 fn to_message(m: &rdkafka::message::BorrowedMessage<'_>) -> Message {
-    Message {
-        payload: m.payload().map_or_default(<[u8]>::to_vec),
-        kafka: KafkaMeta {
+    Message::new(
+        m.payload().map_or_default(<[u8]>::to_vec),
+        KafkaMeta {
             topic: m.topic().to_string(),
             partition: m.partition(),
             offset: m.offset(),
         },
-    }
+    )
 }
 
 #[cfg(test)]
@@ -457,14 +436,14 @@ mod tests {
     use super::*;
 
     fn fetch(c: &Checkpointer, p: i32, o: i64) -> Fetched {
-        c.fetched(Message {
-            payload: Vec::new(),
-            kafka: KafkaMeta {
+        c.fetched(Message::new(
+            Vec::new(),
+            KafkaMeta {
                 topic: "t".into(),
                 partition: p,
                 offset: o,
             },
-        })
+        ))
     }
 
     fn offsets(tracked: &Tracked) -> Vec<(i32, i64)> {
@@ -525,5 +504,137 @@ mod tests {
         let fast = c.track(vec![fetch(&c, 0, 4)]);
         assert_eq!(c.ack(&fast), [], "offset 2 is stored already");
         assert_eq!(c.ack(&slow), [(0, 5)]);
+    }
+
+    #[derive(Clone)]
+    struct CountingRoute {
+        table: &'static str,
+        flushes: Arc<std::sync::atomic::AtomicUsize>,
+        refused_flushes: usize,
+    }
+
+    struct CountingBatch {
+        rows: usize,
+    }
+
+    impl xatu_clickhouse::route::ColumnarBatch for CountingBatch {
+        fn flatten_to(
+            &mut self,
+            _event: &xatu_proto::xatu::DecoratedEvent,
+        ) -> Result<(), xatu_clickhouse::route::FlattenError> {
+            Ok(())
+        }
+
+        fn rows(&self) -> usize {
+            self.rows
+        }
+
+        fn input(&self) -> Result<clickhouse::native::Block> {
+            Err(anyhow!("refused"))
+        }
+
+        fn native_input(&self) -> Result<xatu_clickhouse::route::column::NativeBlock> {
+            Err(anyhow!("refused"))
+        }
+    }
+
+    impl xatu_clickhouse::route::Route for CountingRoute {
+        fn event_names(&self) -> &[xatu_proto::xatu::event::Name] {
+            &[xatu_proto::xatu::event::Name::BeaconApiEthV1EventsHeadV2]
+        }
+
+        fn table_name(&self) -> &'static str {
+            self.table
+        }
+
+        fn columns(&self) -> &'static [&'static str] {
+            &["slot"]
+        }
+
+        fn should_process(&self, _event: &xatu_proto::xatu::DecoratedEvent) -> bool {
+            true
+        }
+
+        fn new_batch(&self) -> Box<dyn xatu_clickhouse::route::ColumnarBatch> {
+            let n = self.flushes.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Box::new(CountingBatch {
+                rows: usize::from(n < self.refused_flushes),
+            })
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_replay_writes_only_the_tables_that_refused_the_message() {
+        let written = CountingRoute {
+            table: "written_table",
+            flushes: Arc::default(),
+            refused_flushes: 0,
+        };
+        let flaky = CountingRoute {
+            table: "flaky_table",
+            flushes: Arc::default(),
+            refused_flushes: 2,
+        };
+        let routes: Vec<Arc<dyn xatu_clickhouse::route::Route>> =
+            vec![Arc::new(written.clone()), Arc::new(flaky.clone())];
+        let unused = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = unused.local_addr().unwrap().to_string();
+        drop(unused);
+        let clickhouse: xatu_clickhouse::config::ClickHouseConfig = serde_yaml::from_str(&format!(
+            "dsn: clickhouse://default@{address}/default\nwriter: {{maxRetries: 0}}"
+        ))
+        .unwrap();
+        let mut writer = xatu_clickhouse::Writer::new(
+            &clickhouse,
+            xatu_clickhouse::telemetry::Metrics::new("xatu", "replay_stream_test"),
+        )
+        .unwrap();
+        writer.register_routes(&routes);
+        let (_stop, shutdown) = watch::channel(false);
+        let output = Arc::new(Output {
+            topic: "t".into(),
+            encoding: "json".into(),
+            router: Arc::new(xatu_clickhouse::router::Engine::new(&routes, &[], None)),
+            writer: Arc::new(writer),
+            metrics: crate::metrics::Metrics::new("replay_stream_test"),
+            reject: None,
+            output_batch_count: 0,
+            sampler: xatu_clickhouse::telemetry::LogSampler::new(Duration::from_secs(30)),
+            group_retry: super::super::output::GroupRetryConfig {
+                max_attempts: 1,
+                base_delay: Duration::from_millis(1),
+                max_delay: Duration::from_millis(1),
+            },
+            retry_gates: Arc::default(),
+            shutdown: shutdown.clone(),
+        });
+        let cfg = KafkaConfig {
+            brokers: vec![address],
+            ..KafkaConfig::default()
+        };
+        let stream = TopicStream::new("t", cfg, "earliest", output).unwrap();
+        let mut batch = vec![Message::new(
+            br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"},"eth_v1_events_head_v2":{"slot":"7","block":"0x01"}}"#.to_vec(),
+            KafkaMeta {
+                topic: "t".into(),
+                partition: 0,
+                offset: 0,
+            },
+        )];
+
+        assert!(
+            stream.process_with_replay(&mut batch, shutdown).await,
+            "the replay writes the batch"
+        );
+        assert_eq!(
+            flaky.flushes.load(std::sync::atomic::Ordering::Relaxed),
+            3,
+            "the flaky table refuses both flushes of the first write and takes the replay"
+        );
+        assert_eq!(
+            written.flushes.load(std::sync::atomic::Ordering::Relaxed),
+            1,
+            "the replay does not write the message again to the table that took it"
+        );
     }
 }

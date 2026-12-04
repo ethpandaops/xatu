@@ -5,7 +5,8 @@ mod ethereum;
 mod monitor;
 mod registrations;
 mod relay;
-mod wallclock;
+#[cfg(test)]
+mod testutil;
 
 use std::{
     path::PathBuf,
@@ -19,7 +20,7 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
-use xatu_common::{output, processor::ShippingMethod, version};
+use xatu_common::{output, processor::ShippingMethod, version, wallclock::Wallclock};
 
 use crate::{
     config::{Config, Override},
@@ -28,7 +29,6 @@ use crate::{
     monitor::Monitor,
     registrations::RegistrationEvent,
     relay::{Params, RelayClient},
-    wallclock::Wallclock,
 };
 
 pub(crate) const NAMESPACE: &str = "xatu_relay_monitor";
@@ -60,15 +60,18 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&overrides(&args, std::env::var("METRICS_ADDR").ok()));
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn(cancel_on_signal(started, shutdown.clone()));
+    start(config, shutdown, ready).await?;
     tracing::info!("Xatu relay monitor exited - cya!");
     Ok(())
 }
 
 /// Builds the relay monitor of a `xatu run` service from its `config` block,
 /// with the service `name` as the default name. The returned future sends
-/// `ready` once it is up, and runs it until a shutdown signal or until
-/// `shutdown` is cancelled; `xatu run` serves its metrics.
+/// `ready` once it is up, and runs it until `shutdown` is cancelled; `xatu run`
+/// serves its metrics and handles signals.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
@@ -104,22 +107,14 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     let id = uuid::Uuid::new_v4().to_string();
 
     if !config.metrics_addr.is_empty() {
-        serve(
-            config.metrics_addr.clone(),
-            "metrics",
-            xatu_common::metrics::router(),
-        );
+        serve(&config.metrics_addr, "metrics", xatu_common::metrics::router()).await?;
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
         xatu_common::pprof::serve(addr).await?;
     }
     if let Some(addr) = &config.probe_addr {
-        serve(
-            addr.clone(),
-            "probe",
-            axum::Router::new().fallback(|| async { "OK" }),
-        );
+        serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?;
     }
 
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in relay monitor mode");
@@ -154,15 +149,25 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         drift.clone(),
     ));
 
+    let tasks = CancellationToken::new();
+    let _stop_tasks = tasks.clone().drop_guard();
     let (reg_tx, reg_rx) = mpsc::channel::<RegistrationEvent>(10_000);
-    tokio::spawn(handle_registration_events(monitor.clone(), reg_rx));
+    let registration_events = tokio::spawn(handle_registration_events(monitor.clone(), reg_rx));
 
-    start_crons(&monitor, &config.ntp_server, &drift);
+    start_crons(&monitor, &config.ntp_server, &drift, &tasks);
 
     if config.registrations_enabled() {
-        registrations::start(&config.validator_registrations, &relays, beacon.clone(), reg_tx)
-            .await
-            .map_err(|e| anyhow!("{e:#}\nfailed to start validator registration"))?;
+        registrations::start(
+            &config.validator_registrations,
+            &relays,
+            beacon.clone(),
+            reg_tx,
+            &tasks,
+        )
+        .await
+        .map_err(|e| anyhow!("{e:#}\nfailed to start validator registration"))?;
+    } else {
+        drop(reg_tx);
     }
 
     if let Some(coordinator) = &coordinator
@@ -172,62 +177,41 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     }
 
     let _ = ready.send(());
-    tokio::select! {
-        signal = wait_for_signal() => tracing::info!("Caught signal: {signal}"),
-        () = shutdown.cancelled() => {}
-    }
+    shutdown.cancelled().await;
+    tasks.cancel();
+    let _ = registration_events.await;
     monitor.inflight.drain().await;
     if let Some(coordinator) = &coordinator {
         coordinator.stop();
     }
     tracing::info!("Flushing sinks");
+    let mut errs = Vec::new();
     for sink in &sinks {
-        sink.stop().await?;
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
+    for e in &errs {
+        tracing::error!(error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow!(errs.join("\n")))
+    }
+}
+
+async fn serve(addr: &str, what: &'static str, app: axum::Router) -> Result<()> {
+    tracing::info!("Serving {what} at {addr}");
+    let listener = xatu_common::net::bind(addr).await?;
+    xatu_common::net::serve(listener, app);
     Ok(())
 }
 
-fn listen_error(addr: &str, e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    let text: String = chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect());
-    format!("listen tcp {addr}: bind: {text}")
-}
-
-fn serve(addr: String, what: &'static str, app: axum::Router) {
-    tokio::spawn(async move {
-        tracing::info!("Serving {what} at {addr}");
-        let listener = match tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(&addr)).await
-        {
-            Ok(l) => l,
-            Err(e) => xatu_common::logging::fatal(&listen_error(&addr, &e)),
-        };
-        if let Err(e) = axum::serve(listener, app).await {
-            xatu_common::logging::fatal(&e.to_string());
-        }
-    });
-}
-
-async fn wait_for_signal() -> &'static str {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        let Ok(mut term) = signal(SignalKind::terminate()) else {
-            let _ = tokio::signal::ctrl_c().await;
-            return "interrupt";
-        };
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => "interrupt",
-            _ = term.recv() => "terminated",
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-        "interrupt"
+async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
+    if started.await.is_ok() {
+        tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+        shutdown.cancel();
     }
 }
 
@@ -242,14 +226,17 @@ async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
     Ok(())
 }
 
-fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>) {
+fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>, cancel: &CancellationToken) {
     {
         let server = ntp_server.to_string();
         let drift = drift.clone();
+        let cancel = cancel.clone();
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(CLOCK_DRIFT_INTERVAL);
             loop {
-                ticker.tick().await;
+                if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
+                    return;
+                }
                 if let Err(e) = sync_clock_drift(&server, &drift).await {
                     tracing::error!(error = format!("{e:#}"), "Failed to sync clock drift");
                 }
@@ -358,19 +345,85 @@ async fn handle_registration_events(monitor: Arc<Monitor>, mut rx: mpsc::Receive
     }
 }
 
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config = Config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    Ok((effective, ignored))
-}
-
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::AtomicBool;
+
+    use axum::{Json, Router, routing::get};
+    use xatu_common::output::{Event, Sink};
+
     use super::*;
+
+    static SECOND_SINK_STOPPED: AtomicBool = AtomicBool::new(false);
+
+    struct StopSink {
+        fails: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl Sink for StopSink {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+
+        async fn stop(&self) -> Result<()> {
+            if self.fails {
+                bail!("flush failed");
+            }
+            SECOND_SINK_STOPPED.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+
+        fn sink_type(&self) -> &'static str {
+            "stop_test"
+        }
+
+        fn name(&self) -> &'static str {
+            if self.fails { "first" } else { "second" }
+        }
+
+        async fn handle_new_decorated_events(&self, _: Vec<Event>) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_sink_failing_to_stop_does_not_skip_the_next_one() {
+        output::register_sink("stop_test_failing", |_, _| Ok(Arc::new(StopSink { fails: true })));
+        output::register_sink("stop_test_ok", |_, _| Ok(Arc::new(StopSink { fails: false })));
+        let spec = Json(serde_json::json!({"data": {"SECONDS_PER_SLOT": "12", "SLOTS_PER_EPOCH": "32"}}));
+        let genesis = Json(serde_json::json!({"data": {
+            "genesis_time": "0",
+            "genesis_validators_root": format!("0x{}", "00".repeat(32)),
+            "genesis_fork_version": "0x00000000",
+        }}));
+        let beacon = testutil::serve(
+            Router::new()
+                .route("/eth/v1/config/spec", get(move || async move { spec }))
+                .route("/eth/v1/beacon/genesis", get(move || async move { genesis })),
+        )
+        .await;
+        let config = serde_yaml::from_str(&format!(
+            "ntpServer: 127.0.0.1:9
+ethereum: {{network: mainnet, beaconNodeUrl: '{beacon}'}}
+schedule: {{atSlotTimes: [4s]}}
+outputs:
+  - {{name: first, type: stop_test_failing}}
+  - {{name: second, type: stop_test_ok}}
+"
+        ))
+        .unwrap();
+        let shutdown = CancellationToken::new();
+        let (ready, started) = oneshot::channel();
+        let running = tokio::spawn(service("test", config, shutdown.clone(), ready).unwrap());
+
+        started.await.unwrap();
+        shutdown.cancel();
+        let result = running.await.unwrap();
+
+        assert!(SECOND_SINK_STOPPED.load(Ordering::SeqCst));
+        assert_eq!(result.unwrap_err().to_string(), "sink first: flush failed");
+    }
 
     #[test]
     fn metrics_addr_env_wins_over_flag() {

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
@@ -36,6 +37,8 @@ pub struct SinkConfig {
 /// call is one INSERT per affected table and returns only after `ClickHouse`
 /// acknowledged every table. With the async shipping method events are queued
 /// and flushed in batches, for producers that hand over one event at a time.
+/// An async batch has no deadline of its own: each insert attempt is bounded by
+/// `writer.queryTimeout` and the writer gives up after `writer.maxRetries`.
 pub struct ClickHouseSink {
     name: String,
     span: tracing::Span,
@@ -52,13 +55,7 @@ struct Flusher {
 
 /// Registers the `clickhouse` output type with `xatu_common::output`.
 pub fn register() {
-    output::register_sink(SINK_TYPE, new_sink, resolve_config);
-}
-
-fn resolve_config(raw: Option<&serde_yaml::Value>) -> Result<serde_json::Value> {
-    Ok(serde_json::to_value(output::decode::<SinkConfig>(
-        &raw.cloned(),
-    )?)?)
+    output::register_sink(SINK_TYPE, new_sink);
 }
 
 fn new_sink(cfg: &output::Config, shipping: ShippingMethod) -> Result<Arc<dyn Sink>> {
@@ -136,6 +133,7 @@ impl ClickHouseSink {
                 ),
                 Options {
                     shipping_method: ShippingMethod::Async,
+                    export_timeout: Duration::ZERO,
                     ..Options::default()
                 },
             )?),
@@ -266,17 +264,140 @@ mod tests {
 
     use super::*;
 
+    type Arrivals = Arc<std::sync::Mutex<Vec<tokio::time::Instant>>>;
+
+    async fn refuse_inserts(mut conn: tokio::net::TcpStream, inserts: Arrivals) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut request = Vec::new();
+        let mut chunk = [0u8; 8192];
+        let head_end = loop {
+            match conn.read(&mut chunk).await {
+                Ok(n) if n > 0 => request.extend_from_slice(&chunk[..n]),
+                _ => return,
+            }
+            if let Some(i) = request.windows(4).position(|w| w == b"\r\n\r\n") {
+                break i + 4;
+            }
+        };
+        let head = String::from_utf8_lossy(&request[..head_end]).to_ascii_lowercase();
+        let response: &[u8] = if head.lines().next().is_some_and(|l| l.contains("insert")) {
+            inserts.lock().unwrap().push(tokio::time::Instant::now());
+            b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 47\r\nConnection: close\r\n\r\nCode: 202. DB::Exception: Too many simultaneous"
+        } else {
+            let length = head
+                .lines()
+                .find_map(|l| l.strip_prefix("content-length:"))
+                .and_then(|v| v.trim().parse::<usize>().ok());
+            let end = |body: &[u8]| match length {
+                Some(length) => body.len() >= length,
+                None => body.ends_with(b"0\r\n\r\n"),
+            };
+            while !end(&request[head_end..]) {
+                match conn.read(&mut chunk).await {
+                    Ok(n) if n > 0 => request.extend_from_slice(&chunk[..n]),
+                    _ => return,
+                }
+            }
+            b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        };
+        let _ = conn.write_all(response).await;
+    }
+
+    async fn refusing_server() -> (u16, Arrivals) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let inserts = Arrivals::default();
+        let received = inserts.clone();
+        tokio::spawn(async move {
+            while let Ok((conn, _)) = listener.accept().await {
+                tokio::spawn(refuse_inserts(conn, received.clone()));
+            }
+        });
+        (port, inserts)
+    }
+
+    fn refused_sink(port: u16, subsystem: &str, writer: &str, shipping: ShippingMethod) -> ClickHouseSink {
+        let cfg: SinkConfig = output::decode(&Some(
+            serde_yaml::from_str(&format!(
+                "dsn: http://127.0.0.1:{port}/default\nmetricsSubsystem: {subsystem}\nfailOnMissingTables: false\nwriter: {{queryTimeout: 0s, poolMetricsInterval: 0s, adaptiveLimiter: {{enabled: false}}, {writer}}}"
+            ))
+            .unwrap(),
+        ))
+        .unwrap();
+        ClickHouseSink::new("ch", &cfg, &EventFilterConfig::default(), shipping).unwrap()
+    }
+
+    fn head_event() -> Arc<DecoratedEvent> {
+        Arc::new(
+            serde_json::from_str(
+                r#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"},"eth_v1_events_head_v2":{"slot":"7","block":"0x01"}}"#,
+            )
+            .unwrap(),
+        )
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn async_batches_keep_retrying_past_the_processor_default_export_timeout() {
+        let (port, inserts) = refusing_server().await;
+        let sink = refused_sink(
+            port,
+            "async_export_test",
+            "maxRetries: 2, retryBaseDelay: 20s, retryMaxDelay: 20s",
+            ShippingMethod::Async,
+        );
+        sink.start().await.unwrap();
+
+        sink.handle_new_decorated_events(vec![head_event()])
+            .await
+            .unwrap();
+        sink.stop().await.unwrap();
+
+        assert_eq!(
+            inserts.lock().unwrap().len(),
+            3,
+            "the last retry runs although it starts 40s after the first attempt"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn retries_back_off_exponentially_up_to_the_max_delay() {
+        let (port, inserts) = refusing_server().await;
+        let sink = refused_sink(
+            port,
+            "retry_backoff_test",
+            "maxRetries: 4, retryBaseDelay: 1s, retryMaxDelay: 3s",
+            ShippingMethod::Sync,
+        );
+        sink.start().await.unwrap();
+
+        let result = sink.handle_new_decorated_events(vec![head_event()]).await;
+        sink.stop().await.unwrap();
+
+        assert!(result.is_err(), "every attempt is refused");
+        let gaps: Vec<u64> = inserts
+            .lock()
+            .unwrap()
+            .windows(2)
+            .map(|w| (w[1] - w[0]).as_millis().try_into().unwrap())
+            .collect();
+        assert_eq!(
+            gaps,
+            [1000, 2000, 3000, 3000],
+            "the delay doubles from retryBaseDelay and stops at retryMaxDelay"
+        );
+    }
+
     #[test]
     fn sink_config_inlines_the_writer_config_with_defaults() {
         let raw = serde_yaml::from_str(
-            "dsn: clickhouse://default:@localhost:9000/default\nmetricsSubsystem: cannon\nrestrictToTablePrefixes: [canonical_]\nchgo: {adaptiveLimiter: {enabled: false}}\ndefaults: {insertSettings: {insert_quorum: 0}}\nunknownKey: 1",
+            "dsn: clickhouse://default:@localhost:9000/default\nmetricsSubsystem: cannon\nrestrictToTablePrefixes: [canonical_]\nwriter: {adaptiveLimiter: {enabled: false}}\ndefaults: {insertSettings: {insert_quorum: 0}}\nunknownKey: 1",
         )
         .unwrap();
         let cfg: SinkConfig = output::decode(&Some(raw)).unwrap();
         assert_eq!(cfg.metrics_subsystem, "cannon");
         assert_eq!(cfg.restrict_to_table_prefixes, ["canonical_"]);
-        assert!(!cfg.clickhouse.chgo.adaptive_limiter.enabled);
-        assert_eq!(cfg.clickhouse.chgo.max_conns, 64);
+        assert!(!cfg.clickhouse.writer.adaptive_limiter.enabled);
+        assert_eq!(cfg.clickhouse.writer.max_conns, 64);
         assert!(cfg.clickhouse.fail_on_missing_tables);
         let table = cfg.clickhouse.table_config_for("canonical_beacon_block");
         assert_eq!(

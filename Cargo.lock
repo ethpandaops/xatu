@@ -987,6 +987,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8bcb85e548c05d407fa6faff46b750ba287714ef32afc0f5e15b4641ffd6affb"
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3313,6 +3319,21 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
+
+[[package]]
+name = "foreign-types"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6f339eb8adc052cd2ca78910fda869aefa38d22d5cb648e6485e4d3fc06f3b1"
+dependencies = [
+ "foreign-types-shared",
+]
+
+[[package]]
+name = "foreign-types-shared"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b"
 
 [[package]]
 name = "fork_choice"
@@ -5808,6 +5829,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
+name = "openssl"
+version = "0.10.82"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4de8111e94a56adca7ebfe6c365b6d42f99deb69b74b6becacd4204e2f193aa2"
+dependencies = [
+ "bitflags 2.13.2",
+ "cfg-if",
+ "foreign-types",
+ "libc",
+ "openssl-macros",
+ "openssl-sys",
+]
+
+[[package]]
+name = "openssl-macros"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a948666b637a0f465e8564c73e89d4dde00d72d4d473cc972f390fc3dcee7d9c"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "openssl-probe"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6264,6 +6310,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715"
 dependencies = [
  "portable-atomic",
+]
+
+[[package]]
+name = "postgres-openssl"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06743eefaa1a5c0ef2ccb6d9abf6528790a229eabd62ddcabf9b2a3aeff09fa4"
+dependencies = [
+ "openssl",
+ "tokio",
+ "tokio-openssl",
+ "tokio-postgres",
 ]
 
 [[package]]
@@ -7902,6 +7960,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "saphyr-parser"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8af5472a0fd13242ab1e30a2ae6290d5b875a095dd17b21c26d01d556cf766bd"
+dependencies = [
+ "arraydeque",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "schannel"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8965,6 +9033,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-openssl"
+version = "0.6.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "59df6849caa43bb7567f9a36f863c447d95a11d5903c9cc334ba32576a27eadd"
+dependencies = [
+ "openssl",
+ "openssl-sys",
+ "tokio",
+]
+
+[[package]]
 name = "tokio-postgres"
 version = "0.7.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9037,6 +9116,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "futures-util",
  "libc",
  "pin-project-lite",
  "slab",
@@ -10273,7 +10353,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "sha2 0.10.9",
  "slot_clock",
  "snap",
  "state_processing",
@@ -10298,11 +10377,13 @@ dependencies = [
  "async-channel",
  "axum",
  "base64 0.22.1",
+ "bls",
  "chrono",
  "clap",
  "ethereum_ssz",
  "ethereum_ssz_derive",
  "hex",
+ "parking_lot",
  "prometheus 0.14.0",
  "regex",
  "rsntp",
@@ -10312,6 +10393,7 @@ dependencies = [
  "siphasher",
  "ssz_types",
  "tokio",
+ "tokio-util",
  "tracing",
  "tree_hash",
  "tree_hash_derive",
@@ -10383,14 +10465,19 @@ dependencies = [
  "axum",
  "chrono",
  "clap",
+ "ethereum_ssz",
  "flate2",
  "futures",
+ "hex",
+ "http-body-util",
  "jemalloc_pprof",
  "object_store",
  "opentelemetry",
  "opentelemetry-http",
  "opentelemetry-otlp",
+ "opentelemetry-proto",
  "opentelemetry_sdk",
+ "parking_lot",
  "pprof",
  "prometheus 0.14.0",
  "prost",
@@ -10399,17 +10486,23 @@ dependencies = [
  "reqwest 0.12.28",
  "reth-chainspec",
  "reth-eth-wire",
+ "rustls",
+ "saphyr-parser",
  "serde",
  "serde_ignored",
  "serde_json",
  "serde_yaml",
+ "slot_clock",
  "snap",
  "tikv-jemalloc-ctl",
  "tokio",
  "tonic",
+ "tower",
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "types",
+ "webpki-roots 1.0.12",
  "xatu-proto",
  "zstd 0.13.6",
 ]
@@ -10424,8 +10517,10 @@ dependencies = [
  "chrono",
  "clap",
  "clickhouse",
+ "futures",
+ "parking_lot",
+ "prometheus 0.14.0",
  "prost",
- "prost-reflect",
  "rdkafka",
  "regex",
  "serde",
@@ -10449,14 +10544,18 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum",
+ "bls",
  "clap",
  "crc32fast",
  "discv5",
  "enr",
  "eth2",
+ "ethereum_ssz",
+ "ethereum_ssz_derive",
  "futures",
  "hex",
  "libp2p",
+ "parking_lot",
  "prometheus 0.14.0",
  "rand 0.9.5",
  "reqwest 0.12.28",
@@ -10468,15 +10567,14 @@ dependencies = [
  "secp256k1 0.33.1",
  "sensitive_url",
  "serde",
- "serde_ignored",
  "serde_json",
  "serde_yaml",
- "sha2 0.10.9",
  "snap",
  "tokio",
  "tokio-util",
  "tonic",
  "tracing",
+ "types",
  "uuid",
  "xatu-clickhouse",
  "xatu-common",
@@ -10513,10 +10611,10 @@ dependencies = [
  "futures",
  "hex",
  "moka",
+ "parking_lot",
  "prometheus 0.14.0",
  "rand 0.9.5",
  "regex",
- "reqwest 0.12.28",
  "reth-chainspec",
  "reth-ecies",
  "reth-eth-wire",
@@ -10524,10 +10622,10 @@ dependencies = [
  "rsntp",
  "secp256k1 0.33.1",
  "serde",
- "serde_ignored",
  "serde_json",
  "serde_yaml",
  "sha2 0.10.9",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "tonic",
@@ -10552,6 +10650,7 @@ dependencies = [
  "tonic",
  "tonic-prost",
  "tonic-prost-build",
+ "uuid",
 ]
 
 [[package]]
@@ -10559,13 +10658,16 @@ name = "xatu-relay-monitor"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
+ "bls",
  "chrono",
  "clap",
  "eth2",
  "foldhash 0.2.0",
  "governor",
  "hex",
+ "parking_lot",
  "prometheus 0.14.0",
  "rand 0.9.5",
  "reqwest 0.12.28",
@@ -10574,13 +10676,11 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "slot_clock",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "tonic",
  "tracing",
- "types",
  "uuid",
  "xatu-common",
  "xatu-proto",
@@ -10591,7 +10691,6 @@ name = "xatu-run"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "axum",
  "clap",
  "futures",
  "prometheus 0.14.0",
@@ -10635,6 +10734,8 @@ dependencies = [
  "futures",
  "hex",
  "memchr",
+ "moka",
+ "parking_lot",
  "prometheus 0.14.0",
  "rand 0.9.5",
  "reqwest 0.12.28",
@@ -10644,7 +10745,6 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "sha2 0.10.9",
- "slot_clock",
  "snap",
  "tokio",
  "tokio-util",
@@ -10675,7 +10775,11 @@ dependencies = [
  "hyper",
  "hyper-util",
  "maxminddb",
+ "moka",
+ "openssl",
+ "parking_lot",
  "pbjson-types",
+ "postgres-openssl",
  "prometheus 0.14.0",
  "prost",
  "prost-reflect",
@@ -10686,12 +10790,14 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "sha2 0.10.9",
+ "subtle",
  "tokio",
  "tokio-postgres",
  "tokio-util",
  "tonic",
  "tonic-health",
  "tonic-prost",
+ "tonic-prost-build",
  "tonic-reflection",
  "tower",
  "tracing",

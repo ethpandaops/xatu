@@ -11,15 +11,16 @@ use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::config::Config;
+use crate::metrics::Metrics;
 use crate::source::dlq::RejectSink;
-use crate::source::lag::{self, LagTarget};
+use crate::source::lag::{self, LagTarget, LagTargets};
 use crate::source::output::{GroupRetryConfig, Output, RetryGates};
 use crate::source::stream::TopicStream;
 use crate::source::{discover_topics, start_offsets};
 use xatu_clickhouse::Writer;
 use xatu_clickhouse::route::Route;
 use xatu_clickhouse::router::Engine;
-use xatu_clickhouse::telemetry::{LogSampler, Metrics};
+use xatu_clickhouse::telemetry::{self, LogSampler};
 
 struct Shared {
     config: Config,
@@ -35,28 +36,21 @@ impl Shared {
     fn stream(&self, topic: &str, start_offset: &str, dynamic: bool) -> Result<TopicStream> {
         let kcfg = self.config.kafka.apply_topic_override(topic);
         if self.config.kafka.topic_overrides.contains_key(topic) {
-            let period = nanos(kcfg.output_batch_period.get());
-            if dynamic {
-                tracing::info!(
-                    component = COMPONENT,
-                    topic,
-                    outputBatchCount = kcfg.output_batch_count,
-                    outputBatchPeriod = period,
-                    maxInFlight = kcfg.max_in_flight,
+            tracing::info!(
+                component = COMPONENT,
+                topic,
+                outputBatchCount = kcfg.output_batch_count,
+                outputBatchPeriod = nanos(kcfg.output_batch_period.get()),
+                maxInFlight = kcfg.max_in_flight,
+                "{}",
+                if dynamic {
                     "Applied per-topic batch overrides for dynamically discovered topic"
-                );
-            } else {
-                tracing::info!(
-                    component = COMPONENT,
-                    topic,
-                    outputBatchCount = kcfg.output_batch_count,
-                    outputBatchPeriod = period,
-                    maxInFlight = kcfg.max_in_flight,
+                } else {
                     "Applied per-topic batch overrides"
-                );
-            }
+                }
+            );
         }
-        let chgo = &self.config.clickhouse.chgo;
+        let writer = &self.config.clickhouse.writer;
         let output = Arc::new(Output {
             topic: topic.to_string(),
             encoding: kcfg.encoding.clone(),
@@ -67,9 +61,9 @@ impl Shared {
             output_batch_count: usize::try_from(kcfg.output_batch_count).unwrap_or(0),
             sampler: LogSampler::new(Duration::from_secs(30)),
             group_retry: GroupRetryConfig {
-                max_attempts: chgo.group_retry_max_attempts,
-                base_delay: chgo.group_retry_base_delay.get(),
-                max_delay: chgo.group_retry_max_delay.get(),
+                max_attempts: writer.group_retry_max_attempts,
+                base_delay: writer.group_retry_base_delay.get(),
+                max_delay: writer.group_retry_max_delay.get(),
             },
             retry_gates: self.retry_gates.clone(),
             shutdown: self.shutdown.clone(),
@@ -84,7 +78,15 @@ impl Shared {
 
 const COMPONENT: &str = "consumoor";
 
-fn nanos(d: Duration) -> u64 {
+fn watch_lag(targets: &LagTargets, stream: &TopicStream) {
+    targets.lock().push(LagTarget {
+        topic: stream.topic.clone(),
+        group: stream.group.clone(),
+        consumer: stream.consumer.clone(),
+    });
+}
+
+pub(crate) fn nanos(d: Duration) -> u64 {
     u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
 }
 
@@ -97,25 +99,6 @@ fn listen_error(addr: &str, e: &std::io::Error) -> anyhow::Error {
         text
     };
     anyhow!("listen tcp {addr}: bind: {text}")
-}
-
-async fn wait_for_signal() {
-    let ctrl_c = tokio::signal::ctrl_c();
-    #[cfg(unix)]
-    {
-        let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) else {
-            let _ = ctrl_c.await;
-            return;
-        };
-        tokio::select! {
-            _ = ctrl_c => {}
-            _ = term.recv() => {}
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = ctrl_c.await;
-    }
 }
 
 fn health_router(writer: Arc<Writer>) -> Router {
@@ -162,12 +145,13 @@ pub(crate) async fn run(config: Config) -> Result<()> {
         tracing::info!(component = COMPONENT, addr = %addr, "Starting pprof server");
         xatu_common::pprof::serve(addr).await?;
     }
-    let metrics = Metrics::new("xatu", "consumoor");
-    let mut writer = Writer::new(&config.clickhouse, metrics.clone())
+    let metrics = Metrics::new(COMPONENT);
+    let writer_metrics = telemetry::Metrics::new("xatu", COMPONENT);
+    let mut writer = Writer::new(&config.clickhouse, writer_metrics.clone())
         .map_err(|e| anyhow!("creating clickhouse writer: {e}"))?;
     let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
     let disabled = config.disabled_event_enums()?;
-    let router = Arc::new(Engine::new(&routes, &disabled, Some(metrics.clone())));
+    let router = Arc::new(Engine::new(&routes, &disabled, Some(writer_metrics)));
     writer.register_routes(&routes);
     let writer = Arc::new(writer);
 
@@ -237,7 +221,7 @@ pub(crate) async fn run(config: Config) -> Result<()> {
     tracing::info!(
         component = COMPONENT,
         streams = streams.len(),
-        "Consumoor started (per-topic benthos streams)"
+        "Consumoor started (per-topic streams)"
     );
 
     let mut tasks: JoinSet<Result<()>> = JoinSet::new();
@@ -251,19 +235,15 @@ pub(crate) async fn run(config: Config) -> Result<()> {
     tasks.spawn(async move {
         axum::serve(listener, app)
             .with_graceful_shutdown(async move {
-                let _ = http_shutdown.changed().await;
+                let _ = http_shutdown.wait_for(|stop| *stop).await;
             })
             .await?;
         Ok(())
     });
 
-    let mut lag_targets = Vec::new();
+    let lag_targets = LagTargets::default();
     for s in &streams {
-        lag_targets.push(LagTarget {
-            topic: s.topic.clone(),
-            group: s.group.clone(),
-            consumer: s.consumer.clone(),
-        });
+        watch_lag(&lag_targets, s);
         tracing::info!(component = COMPONENT, topic = %s.topic, "Starting stream");
         let s = s.clone();
         let rx = shutdown_rx.clone();
@@ -274,13 +254,13 @@ pub(crate) async fn run(config: Config) -> Result<()> {
                 .map_err(|e| anyhow!("running stream for topic {topic:?}: {e}"))
         });
     }
-    let lag_monitor = !config.kafka.lag_poll_interval.get().is_zero() && !lag_targets.is_empty();
-    if lag_monitor {
+    if !config.kafka.lag_poll_interval.get().is_zero() {
+        let targets = lag_targets.clone();
         let m = metrics.clone();
         let rx = shutdown_rx.clone();
         let interval = config.kafka.lag_poll_interval.get();
         tasks.spawn(async move {
-            lag::run(lag_targets, interval, m, rx).await;
+            lag::run(targets, interval, m, rx).await;
             Ok(())
         });
     }
@@ -300,12 +280,19 @@ pub(crate) async fn run(config: Config) -> Result<()> {
             loop {
                 tokio::select! {
                     _ = ticker.tick() => {}
-                    _ = rx.changed() => {
+                    _ = rx.wait_for(|stop| *stop) => {
                         tracing::info!(component = COMPONENT, "Topic discovery watcher stopped");
                         return Ok(());
                     }
                 }
-                let current = match discover_topics(&shared.config.kafka).await {
+                let discovered = tokio::select! {
+                    d = discover_topics(&shared.config.kafka) => d,
+                    _ = rx.wait_for(|stop| *stop) => {
+                        tracing::info!(component = COMPONENT, "Topic discovery watcher stopped");
+                        return Ok(());
+                    }
+                };
+                let current = match discovered {
                     Ok(t) => t,
                     Err(e) => {
                         tracing::warn!(component = COMPONENT, error = %e, "Topic discovery failed");
@@ -318,7 +305,14 @@ pub(crate) async fn run(config: Config) -> Result<()> {
                     .filter(|t| !previous.contains(*t))
                     .cloned()
                     .collect();
-                let offsets = match start_offsets(&shared.config.kafka, &new, SystemTime::now()).await {
+                let offsets = tokio::select! {
+                    o = start_offsets(&shared.config.kafka, &new, SystemTime::now()) => o,
+                    _ = rx.wait_for(|stop| *stop) => {
+                        tracing::info!(component = COMPONENT, "Topic discovery watcher stopped");
+                        return Ok(());
+                    }
+                };
+                let offsets = match offsets {
                     Ok(o) => o,
                     Err(e) => {
                         tracing::warn!(component = COMPONENT, error = %e, "Choosing start offsets for new topics failed");
@@ -334,9 +328,6 @@ pub(crate) async fn run(config: Config) -> Result<()> {
                     match shared.stream(t, &start, true) {
                         Ok(s) => {
                             tracing::info!(component = COMPONENT, topic = %t, "Starting stream for dynamically discovered topic");
-                            if lag_monitor {
-                                tracing::warn!(component = COMPONENT, topic = %t, "Dynamically discovered topic will not have consumer lag monitoring — restart to include it");
-                            }
                             let _ = tx.send(Arc::new(s));
                         }
                         Err(e) => {
@@ -356,12 +347,13 @@ pub(crate) async fn run(config: Config) -> Result<()> {
     drop(new_stream_tx);
 
     let mut result: Result<()> = Ok(());
-    let signal = wait_for_signal();
+    let signal = xatu_common::signal::wait();
     tokio::pin!(signal);
     loop {
         tokio::select! {
-            () = &mut signal => break,
+            _ = &mut signal => break,
             Some(s) = new_stream_rx.recv() => {
+                watch_lag(&lag_targets, &s);
                 let rx = shutdown_rx.clone();
                 let topic = s.topic.clone();
                 tasks.spawn(async move {
@@ -378,12 +370,23 @@ pub(crate) async fn run(config: Config) -> Result<()> {
         }
     }
     let _ = shutdown_tx.send(true);
-    while let Some(joined) = tasks.join_next().await {
-        if let Ok(Err(e)) = joined
-            && result.is_ok()
-        {
-            result = Err(e);
+    let drained = tokio::time::timeout(config.kafka.shutdown_timeout.get(), async {
+        while let Some(joined) = tasks.join_next().await {
+            if let Ok(Err(e)) = joined
+                && result.is_ok()
+            {
+                result = Err(e);
+            }
         }
+    })
+    .await;
+    if drained.is_err() {
+        tracing::warn!(
+            component = COMPONENT,
+            "Timed out waiting for streams to stop; abandoning them"
+        );
+        tasks.abort_all();
+        while tasks.join_next().await.is_some() {}
     }
     tracing::info!(component = COMPONENT, "Stopping consumoor");
     writer.stop().await;
@@ -406,10 +409,10 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         drop(listener);
         let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-            "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{maxRetries: 0, dialTimeout: 1s}}"
+            "dsn: clickhouse://default@127.0.0.1:{port}/default\nwriter: {{maxRetries: 0, dialTimeout: 1s}}"
         ))
         .unwrap();
-        let writer = Arc::new(Writer::new(&cfg, Metrics::new("xatu", "readyz_test")).unwrap());
+        let writer = Arc::new(Writer::new(&cfg, telemetry::Metrics::new("xatu", "readyz_test")).unwrap());
         let ping_error = writer.ping().await.unwrap_err().to_string();
 
         let response = health_router(writer)

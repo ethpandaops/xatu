@@ -6,9 +6,7 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::types::BlockId;
 use prometheus::GaugeVec;
-use types::{
-    ExecPayload, ExecutionBlockHash, Hash256, SignedBeaconBlock, SignedExecutionPayloadBidRef, Slot,
-};
+use types::{ExecPayload, Hash256, SignedBeaconBlock, Slot};
 use xatu_common::metrics;
 use xatu_proto::xatu::{
     self as x, BackfillingBlockMarker, CannonLocation, CannonType, cannon_location::Data,
@@ -18,6 +16,8 @@ use crate::{
     beacon::{BeaconNode, E, err},
     config::BlockIteratorConfig,
     coordinator::Coordinator,
+    gloas,
+    iterator::Direction,
 };
 use xatu_common::duration;
 
@@ -53,21 +53,6 @@ static METRICS: LazyLock<BlockMetrics> = LazyLock::new(|| BlockMetrics {
 
 const MODULE: &str = "cannon/iterator/backfilling_block_iterator";
 const MAX_PAYLOAD_PARENT_HOPS: usize = 64;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Direction {
-    Head,
-    Backfill,
-}
-
-impl Direction {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Head => "head",
-            Self::Backfill => "backfill",
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Position {
@@ -144,8 +129,9 @@ impl Ceiling {
     // A Gloas block's own payload is not final until a finalized descendant builds on it, and the bid names
     // the payload it builds on only by hash, so the number comes from the ancestor that revealed it.
     async fn payload_parent_number(&self, block: &SignedBeaconBlock<E>) -> Result<u64> {
-        let (target, _) =
-            bid_hashes(block).context("failed to read execution payload bid from finalized beacon block")?;
+        let (target, _) = gloas::bid_hashes(block)
+            .map_err(|e| anyhow!("{e:?}"))
+            .context("failed to read execution payload bid from finalized beacon block")?;
         let mut parent_root = block.parent_root();
         for _ in 0..MAX_PAYLOAD_PARENT_HOPS {
             let identifier = format!("{parent_root:?}");
@@ -156,7 +142,9 @@ impl Ceiling {
                 .ok_or_else(|| anyhow!("beacon block {identifier} is nil"))?;
             let gloas = ancestor.fork_name_unchecked().gloas_enabled();
             let hash = if gloas {
-                bid_hashes(&ancestor).map(|(_, hash)| hash)
+                gloas::bid_hashes(&ancestor)
+                    .map(|(_, hash)| hash)
+                    .map_err(|e| anyhow!("{e:?}"))
             } else {
                 ancestor
                     .message()
@@ -206,18 +194,6 @@ impl Ceiling {
             .map(|e| e.message.payload.block_number)
             .ok_or_else(|| anyhow!("beacon block {identifier} has no execution payload envelope"))
     }
-}
-
-fn bid_hashes(block: &SignedBeaconBlock<E>) -> Result<(ExecutionBlockHash, ExecutionBlockHash)> {
-    let message = block.message();
-    let body = message.body();
-    let bid = body
-        .signed_execution_payload_bid()
-        .map_err(|e| anyhow!("{e:?}"))?;
-    Ok(match bid {
-        SignedExecutionPayloadBidRef::Gloas(b) => (b.message.parent_block_hash, b.message.block_hash),
-        SignedExecutionPayloadBidRef::Heze(b) => (b.message.parent_block_hash, b.message.block_hash),
-    })
 }
 
 pub(crate) struct BackfillingBlock {
@@ -291,6 +267,16 @@ impl BackfillingBlock {
                 .set(ceiling as f64);
 
             let Some(cursor) = self.stored_cursor().await? else {
+                let floor = self.min_backfill_block();
+                if ceiling < floor {
+                    self.update_location(Position {
+                        from: floor - 1,
+                        to: floor - 1,
+                        direction: Direction::Head,
+                    })
+                    .await?;
+                    continue;
+                }
                 return Ok(Position {
                     from: ceiling,
                     to: ceiling,
@@ -415,7 +401,7 @@ struct Cursor {
 impl Cursor {
     fn read(location: &CannonLocation) -> Result<Option<Self>> {
         let marker = marker(location)?;
-        if marker.finalized_block == 0 && marker.backfill_block <= 0 {
+        if marker.finalized_block == 0 && marker.backfill_block < 0 {
             return Ok(None);
         }
         Ok(Some(Self {
@@ -486,7 +472,7 @@ block_locations! {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::{
         Mutex,
         atomic::{AtomicU64, Ordering},
@@ -508,7 +494,7 @@ mod tests {
     use crate::config::{BeaconConfig, BlockArchiveConfig, BlockIteratorBackfillConfig, CoordinatorConfig};
 
     #[derive(Clone)]
-    struct Store(Arc<Mutex<Option<CannonLocation>>>);
+    pub(crate) struct Store(pub(crate) Arc<Mutex<Option<CannonLocation>>>);
 
     impl Store {
         fn marker(&self) -> (u64, i64) {
@@ -560,7 +546,7 @@ mod tests {
         upsert_relay_monitor_location(UpsertRelayMonitorLocationRequest) -> UpsertRelayMonitorLocationResponse,
     }
 
-    async fn coordinator(store: &Store) -> Coordinator {
+    pub(crate) async fn coordinator(store: &Store) -> Coordinator {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let service = CoordinatorServer::new(store.clone())
@@ -594,6 +580,13 @@ mod tests {
     }
 
     async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {
+        beacon_at(Arc::new(AtomicU64::new(1)), finalized_execution_block).await
+    }
+
+    pub(crate) async fn beacon_at(
+        finalized_epoch: Arc<AtomicU64>,
+        finalized_execution_block: Arc<AtomicU64>,
+    ) -> Arc<BeaconNode> {
         let finalized = Arc::clone(&finalized_execution_block);
         let app =
             Router::new()
@@ -627,7 +620,7 @@ mod tests {
                     "/eth/v1/beacon/states/head/finality_checkpoints",
                     get(move || async move {
                         let checkpoint = json!({
-                            "epoch": "1",
+                            "epoch": finalized_epoch.load(Ordering::SeqCst).to_string(),
                             "root": format!("{:?}", root(finalized.load(Ordering::SeqCst))),
                         });
                         Json(json!({ "data": {
@@ -711,6 +704,90 @@ mod tests {
         assert_eq!(store.marker(), (110, 0));
         let idle = tokio::time::timeout(Duration::from_secs(600), iterator.next()).await;
         assert!(idle.is_err(), "expected no more work, got {idle:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_genesis_start_collects_the_blocks_before_the_first_finality() {
+        let typ = CannonType::ExecutionCanonicalBlock;
+        let finalized_execution_block = Arc::new(AtomicU64::new(0));
+        let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
+        let store = Store(Arc::new(Mutex::new(None)));
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(beacon)),
+            BlockIteratorConfig {
+                max_range_size: 50,
+                backfill: BlockIteratorBackfillConfig {
+                    enabled: true,
+                    to_block: 0,
+                },
+            },
+        );
+
+        let genesis = iterator.next().await.unwrap();
+        assert_eq!(
+            genesis,
+            Position {
+                from: 0,
+                to: 0,
+                direction: Direction::Head
+            }
+        );
+        iterator.update_location(genesis).await.unwrap();
+
+        finalized_execution_block.store(61, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_secs(400)).await;
+        let head = iterator.next().await.unwrap();
+        assert_eq!(
+            head,
+            Position {
+                from: 1,
+                to: 50,
+                direction: Direction::Head
+            }
+        );
+        iterator.update_location(head).await.unwrap();
+
+        assert_eq!(store.marker(), (50, 0));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_genesis_start_of_a_state_read_dataset_waits_for_block_one() {
+        let typ = CannonType::ExecutionCanonicalBalanceReads;
+        let finalized_execution_block = Arc::new(AtomicU64::new(0));
+        let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
+        let store = Store(Arc::new(Mutex::new(None)));
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(beacon)),
+            BlockIteratorConfig {
+                max_range_size: 50,
+                backfill: BlockIteratorBackfillConfig::default(),
+            },
+        );
+
+        let finalize = {
+            let finalized_execution_block = Arc::clone(&finalized_execution_block);
+            async move {
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                finalized_execution_block.store(61, Ordering::SeqCst);
+            }
+        };
+        let (first, ()) = tokio::join!(iterator.next(), finalize);
+
+        assert_eq!(
+            first.unwrap(),
+            Position {
+                from: 1,
+                to: 50,
+                direction: Direction::Head
+            }
+        );
+        assert_eq!(store.marker(), (0, 0));
     }
 
     #[test]

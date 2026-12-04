@@ -17,9 +17,8 @@ version_ge() {
 
 OS="$(uname | tr '[:upper:]' '[:lower:]')"
 case "$OS" in
-  darwin*) OS="darwin" ;;
   linux*) OS="linux" ;;
-  *) error "Unsupported OS: $OS" ;;
+  *) error "Unsupported OS: $OS. Releases are built for Linux only." ;;
 esac
 info "Detected OS: $OS"
 
@@ -39,13 +38,9 @@ INSTALL_PATH="${BASE_INSTALL_PATH}/${STANDARD_BINARY_NAME}"
 
 fetch_latest_tag() {
   info "Fetching the latest release information from GitHub..."
-  LATEST_RELEASE_JSON=$(curl -s "https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest") || error "Failed to fetch release information."
+  LATEST_RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest") || error "Failed to fetch release information."
 
-  if [ "$OS" = "darwin" ]; then
-    TAG=$(echo "$LATEST_RELEASE_JSON" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p') || error "Failed to parse release tag."
-  else
-    TAG=$(echo "$LATEST_RELEASE_JSON" | grep -oP '"tag_name":\s*"\K(.*)(?=")') || error "Failed to parse release tag."
-  fi
+  TAG=$(echo "$LATEST_RELEASE_JSON" | grep -oP '"tag_name":\s*"\K(.*)(?=")') || error "Failed to parse release tag."
   [[ -z "$TAG" ]] && error "Release tag not found."
   info "Latest release tag: $TAG"
 }
@@ -129,7 +124,7 @@ cleanup() {
 trap cleanup EXIT
 
 info "Downloading ${ASSET_NAME}..."
-curl -L -o "${TMP_DIR}/${ASSET_NAME}" "$DOWNLOAD_URL" || error "Failed to download the asset."
+curl -fL -o "${TMP_DIR}/${ASSET_NAME}" "$DOWNLOAD_URL" || error "Failed to download the asset."
 
 info "Extracting the binary..."
 tar -xzf "${TMP_DIR}/${ASSET_NAME}" -C "$TMP_DIR" || error "Failed to extract the archive."

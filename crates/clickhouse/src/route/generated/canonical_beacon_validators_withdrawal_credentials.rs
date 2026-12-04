@@ -93,19 +93,17 @@ impl Flatten for Batch {
         let a = additional_data!(event, EthV1Validators);
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
         for x in p.validators.as_slice() {
-            if x.index.as_ref().map(|v| v.value).is_none() {
+            if x.index.as_ref().is_none() {
                 return Err(invalid("nil item.index"));
             }
             if x.data
                 .as_ref()
                 .and_then(|x| x.withdrawal_credentials.as_ref())
-                .map(|v| v.value.as_str())
                 .is_none()
             {
                 return Err(invalid("nil item.data.withdrawal_credentials"));
@@ -114,25 +112,16 @@ impl Flatten for Batch {
         let now = now_secs();
         for x in p.validators.as_slice() {
             self.updated_date_time.push(now);
-            self.epoch.push(
-                a.and_then(|x| x.epoch.as_ref())
-                    .and_then(|x| x.number.as_ref())
-                    .map(|v| v.value)
-                    .unwrap_or_default() as u32,
-            );
+            self.epoch
+                .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
             self.epoch_start_date_time.push(
                 a.and_then(|x| x.epoch.as_ref())
                     .and_then(|x| x.start_date_time.as_ref()),
             );
-            self.index
-                .push(x.index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-            self.withdrawal_credentials.push(
-                x.data
-                    .as_ref()
-                    .and_then(|x| x.withdrawal_credentials.as_ref())
-                    .map(|v| v.value.as_str())
-                    .unwrap_or_default(),
-            );
+            self.index.push(u64v(x.index.as_ref()) as u32);
+            self.withdrawal_credentials.push(strv(
+                x.data.as_ref().and_then(|x| x.withdrawal_credentials.as_ref()),
+            ));
             self.append_metadata(event);
             self.rows += 1;
         }

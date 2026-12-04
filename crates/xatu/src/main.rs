@@ -6,7 +6,7 @@ use xatu_common::{logging, version};
 #[global_allocator]
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
-#[cfg(not(feature = "heap-profiling"))]
+#[cfg(all(target_os = "linux", not(feature = "heap-profiling")))]
 #[expect(
     unsafe_code,
     reason = "jemalloc reads its startup options from this exported C symbol; without background threads an arena whose thread goes idle keeps its freed pages resident"
@@ -14,7 +14,7 @@ static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 #[unsafe(export_name = "_rjem_malloc_conf")]
 static MALLOC_CONF: &[u8; 23] = b"background_thread:true\0";
 
-#[cfg(feature = "heap-profiling")]
+#[cfg(all(target_os = "linux", feature = "heap-profiling"))]
 #[expect(
     unsafe_code,
     reason = "jemalloc reads its startup options from this exported C symbol; heap profiling stays inactive until pprofAddr activates it"

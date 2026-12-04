@@ -36,7 +36,10 @@ pub fn parse(s: &str) -> Result<Duration, String> {
         };
         total += value * mult;
     }
-    Ok(Duration::from_secs_f64(total))
+    if total * 1e9 > i64::MAX as f64 {
+        return Err(format!("duration {s:?} is out of range"));
+    }
+    Duration::try_from_secs_f64(total).map_err(|_| format!("duration {s:?} is out of range"))
 }
 
 /// Formats `d` the way [`parse`] reads it, as in config files and log fields:
@@ -104,6 +107,23 @@ pub mod option {
             Some(d) => super::serialize(d, s),
             None => s.serialize_none(),
         }
+    }
+}
+
+/// A list of duration strings; `null` decodes to an empty list.
+pub mod vec {
+    use super::{Deserialize, Deserializer, Duration, Serializer, parse};
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Duration>, D::Error> {
+        let raw: Option<Vec<String>> = Option::deserialize(d)?;
+        raw.unwrap_or_default()
+            .iter()
+            .map(|s| parse(s).map_err(serde::de::Error::custom))
+            .collect()
+    }
+
+    pub fn serialize<S: Serializer>(v: &[Duration], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(v.iter().map(|d| format!("{}s", d.as_secs_f64())))
     }
 }
 
@@ -220,5 +240,15 @@ mod tests {
         assert_eq!(parse("150ms").unwrap(), Duration::from_millis(150));
         assert_eq!(parse("2h").unwrap(), Duration::from_secs(7200));
         assert!(parse("5x").is_err());
+        assert_eq!(
+            parse("99999999999999999999h"),
+            Err("duration \"99999999999999999999h\" is out of range".to_string())
+        );
+        assert_eq!(parse("2562047h").unwrap(), Duration::from_hours(2_562_047));
+        assert_eq!(
+            parse("10000000000000000000s"),
+            Err("duration \"10000000000000000000s\" is out of range".to_string())
+        );
+        assert!(parse("2562048h").is_err());
     }
 }

@@ -526,8 +526,9 @@ tables:
       - additional.epoch.number
       - additional.epoch.start_date_time
   canonical_beacon_sync_committee:
-    custom: true
     events: [BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE]
+    columns:
+      validator_aggregates: 'validator_aggregates(payload.sync_committee.validator_aggregates)'
   canonical_beacon_sync_committee_reward:
     events: [BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE_REWARD]
     require:
@@ -805,8 +806,16 @@ tables:
     columns:
       peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
   libp2p_connected:
-    custom: true
     events: [LIBP2P_TRACE_CONNECTED]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    require:
+      - payload.remote_peer => nil RemotePeer
+    columns:
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
   libp2p_data_column_completed:
     events: [LIBP2P_TRACE_DATA_COLUMN_COMPLETED]
     let:
@@ -824,8 +833,16 @@ tables:
     columns:
       peer_id_unique_key: 'peer_key(first_nonempty(str(additional.metadata.peer_id), str(payload.peer_id)), network_name())'
   libp2p_disconnected:
-    custom: true
     events: [LIBP2P_TRACE_DISCONNECTED]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    require:
+      - payload.remote_peer => nil RemotePeer
+    columns:
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
   libp2p_drop_rpc:
     events: [LIBP2P_TRACE_DROP_RPC]
     columns:
@@ -1016,8 +1033,15 @@ tables:
       protocol: payload.protocol_id
       latency_milliseconds: 'latency_dec(payload.latency)'
   libp2p_identify:
-    custom: true
     events: [LIBP2P_TRACE_IDENTIFY]
+    let:
+      - remote: 'multiaddr(str(payload.remote_multiaddr))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    columns:
+      error: 'nonempty_opt(payload.error)'
+      remote_peer_id_unique_key: 'peer_key(first_nonempty(str(payload.remote_peer), str(additional.metadata.peer_id)), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
   libp2p_join:
     events: [LIBP2P_TRACE_JOIN]
     let:
@@ -1065,8 +1089,18 @@ tables:
     columns:
       peer_id_unique_key: 'peer_key(str(payload.peer_id), network_name())'
   libp2p_rpc_data_column_custody_probe:
-    custom: true
     events: [LIBP2P_TRACE_RPC_DATA_COLUMN_CUSTODY_PROBE]
+    columns:
+      slot: 'or(additional.slot.number, payload.slot)'
+      slot_start_date_time: 'or(additional.slot.start_date_time, payload.slot_start_date_time)'
+      epoch: 'or(additional.epoch.number, payload.epoch)'
+      epoch_start_date_time: 'or(additional.epoch.start_date_time, payload.epoch_start_date_time)'
+      wallclock_request_slot: 'or(additional.wallclock_slot.number, payload.wallclock_request_slot)'
+      wallclock_request_slot_start_date_time: 'or(additional.wallclock_slot.start_date_time, payload.wallclock_request_slot_start_date_time)'
+      wallclock_request_epoch: 'or(additional.wallclock_epoch.number, payload.wallclock_request_epoch)'
+      wallclock_request_epoch_start_date_time: 'or(additional.wallclock_epoch.start_date_time, payload.wallclock_request_epoch_start_date_time)'
+      error: 'nonempty_opt(payload.error)'
+      peer_id_unique_key: 'peer_key_or_zero(str(additional.metadata.peer_id), network_name())'
   libp2p_rpc_meta_control_graft:
     events: [LIBP2P_TRACE_RPC_META_CONTROL_GRAFT]
     let:
@@ -1127,8 +1161,16 @@ tables:
       unique_key: 'seahash_or_zero(event.id)'
       peer_id_unique_key: 'peer_key(str(payload.meta.peer_id), network_name())'
   libp2p_synthetic_heartbeat:
-    custom: true
     events: [LIBP2P_TRACE_SYNTHETIC_HEARTBEAT]
+    let:
+      - remote: 'multiaddr(str(payload.remote_maddrs))'
+      - remote_agent: 'agent(str(payload.agent_version))'
+      - remote_geo: server.peer.geo
+    columns:
+      direction: 'conn_direction(payload.direction)'
+      connection_age_ms: 'ns_to_ms(payload.connection_age_ns)'
+      remote_peer_id_unique_key: 'peer_key_or_zero(str(payload.remote_peer), network_name())'
+      remote_geo_autonomous_system_organization: 'when(is_set($remote_geo), $remote_geo.autonomous_system_organization)'
   mempool_blob_transaction_announcement:
     events: [MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT]
     additional: mempool_transaction_v2
@@ -1198,8 +1240,44 @@ tables:
       - 'payload.message?.gas_limit'
       - 'payload.message?.timestamp'
   node_record_consensus:
-    custom: true
     events: [NODE_RECORD_CONSENSUS]
+    let:
+      - client: 'consensus_client(str(payload.name))'
+      - geo: server.geo
+    require:
+      - payload.timestamp => nil Timestamp
+      - payload.finalized_epoch => nil FinalizedEpoch
+      - payload.head_slot => nil HeadSlot
+    columns:
+      peer_id_unique_key: 'when(is_set(str(payload.peer_id)), peer_key(str(payload.peer_id), network_name()))'
+      implementation: $client.implementation
+      version: $client.version
+      version_major: $client.version_major
+      version_minor: $client.version_minor
+      version_patch: $client.version_patch
+      next_fork_digest: 'nonempty_opt(payload.next_fork_digest)'
+      cgc: 'nonempty_opt(payload.cgc)'
+      finalized_epoch_start_date_time: 'or(additional.finalized_epoch.start_date_time, payload.finalized_epoch_start_date_time)'
+      head_slot_start_date_time: 'or(additional.head_slot.start_date_time, payload.head_slot_start_date_time)'
+      ip: 'when(is_set(str(payload.ip)), str(payload.ip))'
+      geo_longitude: 'some($geo.longitude)'
+      geo_latitude: 'some($geo.latitude)'
+      geo_autonomous_system_number: 'some($geo.autonomous_system_number)'
+      geo_autonomous_system_organization: 'some($geo.autonomous_system_organization)'
   node_record_execution:
-    custom: true
     events: [NODE_RECORD_EXECUTION]
+    let:
+      - client: 'execution_client(str(payload.name))'
+      - geo: server.geo
+    columns:
+      implementation: $client.implementation
+      version: $client.version
+      version_major: $client.version_major
+      version_minor: $client.version_minor
+      version_patch: $client.version_patch
+      capabilities: 'csv(str(payload.capabilities))'
+      ip: 'when(is_set(str(payload.ip)), str(payload.ip))'
+      geo_longitude: 'some($geo.longitude)'
+      geo_latitude: 'some($geo.latitude)'
+      geo_autonomous_system_number: 'some($geo.autonomous_system_number)'
+      geo_autonomous_system_organization: 'some($geo.autonomous_system_organization)'

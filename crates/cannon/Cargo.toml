@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 xatu-clickhouse.workspace = true
-xatu-common.workspace = true
+xatu-common = { workspace = true, features = ["beacon-block"] }
 xatu-frametx.workspace = true
 xatu-proto.workspace = true
 alloy-consensus.workspace = true
@@ -21,9 +21,7 @@ alloy-rlp.workspace = true
 anyhow.workspace = true
 arrow.workspace = true
 axum.workspace = true
-# Keeps BLS signatures and keys as their compressed bytes: the blst backend decompresses every
-# point on SSZ decode, and cannon only re-encodes them, never verifies them.
-bls = { workspace = true, features = ["fake_crypto"] }
+bls.workspace = true
 clap.workspace = true
 eth2.workspace = true
 ethereum_ssz.workspace = true
@@ -34,13 +32,12 @@ parquet.workspace = true
 prometheus.workspace = true
 regex.workspace = true
 reqwest.workspace = true
-tokio-util = { workspace = true, features = ["io-util"] }
+tokio-util = { workspace = true, features = ["io-util", "rt"] }
 rsntp.workspace = true
 sensitive_url.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
-sha2.workspace = true
 slot_clock.workspace = true
 snap.workspace = true
 state_processing.workspace = true

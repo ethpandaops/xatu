@@ -1,9 +1,12 @@
-use std::{net::IpAddr, str::FromStr, time::SystemTime};
+use std::{collections::HashSet, net::IpAddr, str::FromStr, time::SystemTime};
 
 use anyhow::{Result, anyhow, bail};
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
+use openssl::ssl::{SslConnector, SslMethod, SslVerifyMode};
+use postgres_openssl::MakeTlsConnector;
 use serde::{Deserialize, Serialize};
-use tokio_postgres::{NoTls, types::ToSql};
+use tokio_postgres::types::ToSql;
+use xatu_proto::xatu::ConsensusNodeStatus;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -108,22 +111,6 @@ pub struct ExecutionStatus {
     pub fork_id_next: String,
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct ConsensusStatus {
-    pub enr: String,
-    pub node_id: String,
-    pub peer_id: String,
-    pub name: String,
-    pub fork_digest: Vec<u8>,
-    pub next_fork_digest: Vec<u8>,
-    pub finalized_root: Vec<u8>,
-    pub finalized_epoch: Vec<u8>,
-    pub head_root: Vec<u8>,
-    pub head_slot: Vec<u8>,
-    pub cgc: Vec<u8>,
-    pub network_id: String,
-}
-
 #[derive(Debug, Clone)]
 pub struct Activity {
     pub enr: String,
@@ -141,6 +128,22 @@ fn refs(params: &[Param]) -> Vec<&(dyn ToSql + Sync)> {
     params.iter().map(|p| p.as_ref() as &(dyn ToSql + Sync)).collect()
 }
 
+fn any<T: ToSql + Sync + Send + 'static>(
+    params: &mut Vec<Param>,
+    column: &str,
+    values: Vec<T>,
+) -> Option<String> {
+    if values.is_empty() {
+        return None;
+    }
+    params.push(Box::new(values));
+    Some(format!("{column} = ANY(${})", params.len()))
+}
+
+fn network_id_strings(ids: &[u64]) -> Vec<String> {
+    ids.iter().map(u64::to_string).collect()
+}
+
 fn placeholders(start: usize, n: usize) -> String {
     (start..start + n)
         .map(|i| format!("${i}"))
@@ -148,12 +151,17 @@ fn placeholders(start: usize, n: usize) -> String {
         .join(", ")
 }
 
-/// PostgreSQL persistence over the tables in `migrations/postgres`.
+/// PostgreSQL persistence over the tables in `migrations/postgres`. The
+/// connection string's `sslmode` (`disable`, `prefer`, the default, or
+/// `require`) decides whether connections use TLS. Like `sslmode=require` in
+/// libpq, TLS does not verify the server certificate.
 pub struct Client {
     pool: Pool,
 }
 
 const NODE_RECORD_COLUMNS: &str = "enr, signature, seq, consecutive_dial_attempts, id, secp256k1, ip4, ip6, geo_city, geo_country, geo_country_code, geo_continent_code, geo_longitude, geo_latitude, geo_autonomous_system_number, geo_autonomous_system_organization, tcp4, tcp6, udp4, udp6, eth2, attnets, syncnets, node_id, peer_id, cgc, next_fork_digest";
+
+const ROWS_PER_STATEMENT: usize = 1000;
 
 const CONSENSUS_COLUMNS: &str = "consensus_id, enr, node_id, peer_id, create_time, name, fork_digest, next_fork_digest, finalized_root, finalized_epoch, head_root, head_slot, cgc, network_id";
 
@@ -173,15 +181,17 @@ impl Client {
     pub fn new(config: &Config) -> Result<Self> {
         if config.driver_name != "postgres" {
             bail!(
-                "sql: unknown driver \"{}\" (forgotten import?)",
+                "unsupported persistence driverName \"{}\", only \"postgres\" is supported",
                 config.driver_name
             );
         }
         let pg = tokio_postgres::Config::from_str(&config.connection_string)
             .map_err(|e| anyhow!("invalid connectionString: {e}"))?;
+        let mut tls = SslConnector::builder(SslMethod::tls())?;
+        tls.set_verify(SslVerifyMode::NONE);
         let mgr = Manager::from_config(
             pg,
-            NoTls,
+            MakeTlsConnector::new(tls.build()),
             ManagerConfig {
                 recycling_method: RecyclingMethod::Fast,
             },
@@ -207,47 +217,46 @@ impl Client {
     }
 
     pub async fn insert_node_records(&self, records: &[NodeRecord]) -> Result<()> {
-        if records.is_empty() {
-            return Ok(());
+        for batch in records.chunks(ROWS_PER_STATEMENT) {
+            let mut params: Vec<Param> = Vec::with_capacity(batch.len() * 27);
+            let mut rows = Vec::with_capacity(batch.len());
+            for r in batch {
+                let start = params.len() + 1;
+                params.push(Box::new(r.enr.clone()));
+                params.push(Box::new(r.signature.clone()));
+                params.push(Box::new(r.seq));
+                params.push(Box::new(0_i32));
+                params.push(Box::new(r.id.clone()));
+                params.push(Box::new(r.secp256k1.clone()));
+                params.push(Box::new(r.ip4));
+                params.push(Box::new(r.ip6));
+                params.push(Box::new(r.geo_city.clone()));
+                params.push(Box::new(r.geo_country.clone()));
+                params.push(Box::new(r.geo_country_code.clone()));
+                params.push(Box::new(r.geo_continent_code.clone()));
+                params.push(Box::new(r.geo_longitude));
+                params.push(Box::new(r.geo_latitude));
+                params.push(Box::new(r.geo_autonomous_system_number));
+                params.push(Box::new(r.geo_autonomous_system_organization.clone()));
+                params.push(Box::new(r.tcp4));
+                params.push(Box::new(r.tcp6));
+                params.push(Box::new(r.udp4));
+                params.push(Box::new(r.udp6));
+                params.push(Box::new(r.eth2.clone()));
+                params.push(Box::new(r.attnets.clone()));
+                params.push(Box::new(r.syncnets.clone()));
+                params.push(Box::new(r.node_id.clone()));
+                params.push(Box::new(r.peer_id.clone()));
+                params.push(Box::new(r.cgc.clone()));
+                params.push(Box::new(r.next_fork_digest.clone()));
+                rows.push(format!("({})", placeholders(start, params.len() + 1 - start)));
+            }
+            let sql = format!(
+                "INSERT INTO node_record ({NODE_RECORD_COLUMNS}) VALUES {} ON CONFLICT (enr) DO NOTHING",
+                rows.join(", ")
+            );
+            self.exec(&sql, &params).await?;
         }
-        let mut params: Vec<Param> = Vec::with_capacity(records.len() * 27);
-        let mut rows = Vec::with_capacity(records.len());
-        for r in records {
-            let start = params.len() + 1;
-            params.push(Box::new(r.enr.clone()));
-            params.push(Box::new(r.signature.clone()));
-            params.push(Box::new(r.seq));
-            params.push(Box::new(0_i32));
-            params.push(Box::new(r.id.clone()));
-            params.push(Box::new(r.secp256k1.clone()));
-            params.push(Box::new(r.ip4));
-            params.push(Box::new(r.ip6));
-            params.push(Box::new(r.geo_city.clone()));
-            params.push(Box::new(r.geo_country.clone()));
-            params.push(Box::new(r.geo_country_code.clone()));
-            params.push(Box::new(r.geo_continent_code.clone()));
-            params.push(Box::new(r.geo_longitude));
-            params.push(Box::new(r.geo_latitude));
-            params.push(Box::new(r.geo_autonomous_system_number));
-            params.push(Box::new(r.geo_autonomous_system_organization.clone()));
-            params.push(Box::new(r.tcp4));
-            params.push(Box::new(r.tcp6));
-            params.push(Box::new(r.udp4));
-            params.push(Box::new(r.udp6));
-            params.push(Box::new(r.eth2.clone()));
-            params.push(Box::new(r.attnets.clone()));
-            params.push(Box::new(r.syncnets.clone()));
-            params.push(Box::new(r.node_id.clone()));
-            params.push(Box::new(r.peer_id.clone()));
-            params.push(Box::new(r.cgc.clone()));
-            params.push(Box::new(r.next_fork_digest.clone()));
-            rows.push(format!("({})", placeholders(start, params.len() + 1 - start)));
-        }
-        let sql = format!(
-            "INSERT INTO node_record ({NODE_RECORD_COLUMNS}) VALUES {} ON CONFLICT (enr) DO NOTHING",
-            rows.join(", ")
-        );
-        self.exec(&sql, &params).await?;
         Ok(())
     }
 
@@ -273,21 +282,14 @@ impl Client {
             "eth2 IS NULL"
         };
         let sql = format!(
-            "SELECT enr FROM node_record WHERE {eth2} AND consecutive_dial_attempts < 1000 \
+            "WITH stalled AS (SELECT enr FROM node_record WHERE {eth2} AND consecutive_dial_attempts < 1000 \
              AND (last_dial_time < now() - interval '1 minute' OR last_dial_time IS NULL) \
              AND (last_connect_time < now() - interval '1 day' OR last_connect_time IS NULL) \
-             ORDER BY last_dial_time DESC LIMIT $1"
+             ORDER BY last_dial_time DESC LIMIT $1 FOR UPDATE SKIP LOCKED) \
+             UPDATE node_record SET consecutive_dial_attempts = consecutive_dial_attempts + 1, last_dial_time = now() \
+             FROM stalled WHERE node_record.enr = stalled.enr RETURNING node_record.enr"
         );
-        let enrs = self.query_strings(&sql, &[Box::new(limit)]).await?;
-        if enrs.is_empty() {
-            return Ok(enrs);
-        }
-        self.exec(
-            "UPDATE node_record SET consecutive_dial_attempts = consecutive_dial_attempts + 1, last_dial_time = now() WHERE enr = ANY($1)",
-            &[Box::new(enrs.clone())],
-        )
-        .await?;
-        Ok(enrs)
+        self.query_strings(&sql, &[Box::new(limit)]).await
     }
 
     pub async fn insert_node_record_execution(&self, s: &ExecutionStatus) -> Result<()> {
@@ -323,16 +325,8 @@ impl Client {
     ) -> Result<Vec<String>> {
         let mut params: Vec<Param> = Vec::new();
         let mut conds = Vec::new();
-        if !network_ids.is_empty() {
-            params.push(Box::new(
-                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
-            ));
-            conds.push(format!("network_id = ANY(${})", params.len()));
-        }
-        if !hashes.is_empty() {
-            params.push(Box::new(hashes.to_vec()));
-            conds.push(format!("{bytes_column} = ANY(${})", params.len()));
-        }
+        conds.extend(any(&mut params, "network_id", network_id_strings(network_ids)));
+        conds.extend(any(&mut params, bytes_column, hashes.to_vec()));
         params.push(Box::new(limit));
         let filter = if conds.is_empty() {
             String::new()
@@ -376,14 +370,14 @@ impl Client {
         .await
     }
 
-    pub async fn insert_node_record_consensus(&self, records: &[ConsensusStatus]) -> Result<()> {
+    pub async fn insert_node_record_consensus(&self, records: &[ConsensusNodeStatus]) -> Result<()> {
         let now = SystemTime::now();
         for (i, batch) in records.chunks(500).enumerate() {
             let mut params: Vec<Param> = Vec::with_capacity(batch.len() * 13);
             let mut rows = Vec::with_capacity(batch.len());
             for r in batch {
                 let start = params.len() + 1;
-                params.push(Box::new(r.enr.clone()));
+                params.push(Box::new(r.node_record.clone()));
                 params.push(Box::new(r.node_id.clone()));
                 params.push(Box::new(r.peer_id.clone()));
                 params.push(Box::new(now));
@@ -395,7 +389,7 @@ impl Client {
                 params.push(Box::new(bytes(&r.head_root)));
                 params.push(Box::new(bytes(&r.head_slot)));
                 params.push(Box::new(bytes(&r.cgc)));
-                params.push(Box::new(r.network_id.clone()));
+                params.push(Box::new(r.network_id.to_string()));
                 rows.push(format!("(DEFAULT, {})", placeholders(start, 13)));
             }
             let sql = format!(
@@ -414,28 +408,35 @@ impl Client {
         Ok(())
     }
 
+    /// Of the activities with the same ENR and client, the last one wins.
     pub async fn upsert_node_record_activities(&self, activities: &[Activity]) -> Result<()> {
-        if activities.is_empty() {
-            return Ok(());
-        }
+        let mut seen = HashSet::new();
+        let mut latest: Vec<&Activity> = activities
+            .iter()
+            .rev()
+            .filter(|a| seen.insert((a.enr.as_str(), a.client_id.as_str())))
+            .collect();
+        latest.reverse();
         let now = SystemTime::now();
-        let mut params: Vec<Param> = Vec::with_capacity(activities.len() * 5);
-        let mut rows = Vec::with_capacity(activities.len());
-        for a in activities {
-            let start = params.len() + 1;
-            params.push(Box::new(a.enr.clone()));
-            params.push(Box::new(a.client_id.clone()));
-            params.push(Box::new(now));
-            params.push(Box::new(now));
-            params.push(Box::new(a.connected));
-            rows.push(format!("(DEFAULT, {})", placeholders(start, 5)));
+        for batch in latest.chunks(ROWS_PER_STATEMENT) {
+            let mut params: Vec<Param> = Vec::with_capacity(batch.len() * 5);
+            let mut rows = Vec::with_capacity(batch.len());
+            for a in batch {
+                let start = params.len() + 1;
+                params.push(Box::new(a.enr.clone()));
+                params.push(Box::new(a.client_id.clone()));
+                params.push(Box::new(now));
+                params.push(Box::new(now));
+                params.push(Box::new(a.connected));
+                rows.push(format!("(DEFAULT, {})", placeholders(start, 5)));
+            }
+            let sql = format!(
+                "INSERT INTO node_record_activity (activity_id, enr, client_id, create_time, update_time, connected) VALUES {} \
+                 ON CONFLICT ON CONSTRAINT c_unique DO UPDATE SET update_time = EXCLUDED.update_time, connected = EXCLUDED.connected",
+                rows.join(", ")
+            );
+            self.exec(&sql, &params).await?;
         }
-        let sql = format!(
-            "INSERT INTO node_record_activity (activity_id, enr, client_id, create_time, update_time, connected) VALUES {} \
-             ON CONFLICT ON CONSTRAINT c_unique DO UPDATE SET update_time = EXCLUDED.update_time, connected = EXCLUDED.connected",
-            rows.join(", ")
-        );
-        self.exec(&sql, &params).await?;
         Ok(())
     }
 
@@ -453,20 +454,13 @@ impl Client {
             "nre.create_time > now() - interval '1 week'".to_string(),
             "(nra.active_clients < 2 OR nra.active_clients IS NULL)".to_string(),
         ];
-        if !ignored.is_empty() {
-            params.push(Box::new(ignored.to_vec()));
-            conds.push(format!("NOT (nre.enr = ANY(${}))", params.len()));
-        }
-        if !network_ids.is_empty() {
-            params.push(Box::new(
-                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
-            ));
-            conds.push(format!("nre.network_id = ANY(${})", params.len()));
-        }
-        if !fork_id_hashes.is_empty() {
-            params.push(Box::new(fork_id_hashes.to_vec()));
-            conds.push(format!("nre.fork_id_hash = ANY(${})", params.len()));
-        }
+        conds.extend(any(&mut params, "nre.enr", ignored.to_vec()).map(|c| format!("NOT ({c})")));
+        conds.extend(any(
+            &mut params,
+            "nre.network_id",
+            network_id_strings(network_ids),
+        ));
+        conds.extend(any(&mut params, "nre.fork_id_hash", fork_id_hashes.to_vec()));
         for cap in capabilities {
             params.push(Box::new(format!("%{cap}%")));
             conds.push(format!("nre.capabilities LIKE ${}", params.len()));
@@ -477,7 +471,7 @@ impl Client {
              FROM node_record_execution AS nre \
              LEFT JOIN (SELECT enr, COUNT(*) AS active_clients, SUM(connected::int) AS connected_clients \
                FROM node_record_activity WHERE update_time > now() - interval '1 hour' AND client_id <> $1 GROUP BY enr) AS nra \
-             ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY last_connect_time ASC LIMIT ${}",
+             ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY last_connect_time DESC LIMIT ${}",
             conds.join(" AND "),
             params.len()
         );
@@ -495,16 +489,12 @@ impl Client {
             "nrc.create_time > now() - interval '1 week'".to_string(),
             "(nra.active_clients < 2 OR nra.active_clients IS NULL)".to_string(),
         ];
-        if !ignored.is_empty() {
-            params.push(Box::new(ignored.to_vec()));
-            conds.push(format!("NOT (nrc.enr = ANY(${}))", params.len()));
-        }
-        if !network_ids.is_empty() {
-            params.push(Box::new(
-                network_ids.iter().map(u64::to_string).collect::<Vec<_>>(),
-            ));
-            conds.push(format!("nrc.network_id = ANY(${})", params.len()));
-        }
+        conds.extend(any(&mut params, "nrc.enr", ignored.to_vec()).map(|c| format!("NOT ({c})")));
+        conds.extend(any(
+            &mut params,
+            "nrc.network_id",
+            network_id_strings(network_ids),
+        ));
         params.push(Box::new(limit));
         let sql = format!(
             "SELECT nrc.enr, COALESCE(nra.active_clients, 0) AS active_clients, \

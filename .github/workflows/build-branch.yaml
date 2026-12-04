@@ -10,10 +10,9 @@ name: Build branch image
 # <name> is <network> for release/<network> (the devnet images, e.g.
 # xatu:glamsterdam-devnet-11), else the branch name or the docker_tag input.
 # It is built on:
-#   - pushes to release/** (including creating the branch);
-#   - workflow_dispatch, which devnet-release-branches.yaml uses on the
-#     branches it creates (a GITHUB_TOKEN branch creation starts no push
-#     workflows, a GITHUB_TOKEN dispatch does);
+#   - pushes to release/**, including creating the branch, which is how
+#     devnet-release-branches.yaml's new branches get built;
+#   - workflow_dispatch;
 #   - same-repository pull requests labelled build-docker-image, built from
 #     the PR head commit, not the merge commit.
 # Outside release/ refs, names that would overwrite a release or a devnet

@@ -333,3 +333,109 @@ impl crate::route::GeneratedBatch for Batch {
             .collect()
     }
 }
+
+use crate::route::prelude::*;
+
+pub(crate) fn route() -> Box<dyn Route> {
+    StaticRoute::<Batch>::boxed(&[Name::NodeRecordConsensus])
+}
+
+impl Flatten for Batch {
+    fn flatten_to(&mut self, event: &DecoratedEvent) -> Result<(), FlattenError> {
+        if event.event.is_none() {
+            return Ok(());
+        }
+        let Some(p) = payload!(event, NodeRecordConsensus) else {
+            return Err(invalid("nil node_record_consensus payload"));
+        };
+        let a = additional_data!(event, NodeRecordConsensus);
+        let server = server_data!(event, NodeRecordConsensus);
+        let client = parse_consensus_client(p.name.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
+        let geo = server.and_then(|x| x.geo.as_ref());
+        if p.timestamp.as_ref().is_none() {
+            return Err(invalid("nil Timestamp"));
+        }
+        if p.finalized_epoch.as_ref().is_none() {
+            return Err(invalid("nil FinalizedEpoch"));
+        }
+        if p.head_slot.as_ref().is_none() {
+            return Err(invalid("nil HeadSlot"));
+        }
+        let now = now_secs();
+        self.updated_date_time.push(now);
+        self.event_date_time
+            .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
+        self.enr.push(strv(p.enr.as_ref()));
+        self.node_id.push(strv(p.node_id.as_ref()));
+        self.peer_id_unique_key.push(
+            (!p.peer_id
+                .as_ref()
+                .map(|v| v.value.as_str())
+                .unwrap_or("")
+                .is_empty())
+            .then(|| {
+                peer_key(
+                    p.peer_id.as_ref().map(|v| v.value.as_str()).unwrap_or(""),
+                    network_name(event),
+                )
+            }),
+        );
+        self.timestamp.push(i64v(p.timestamp.as_ref()));
+        self.name.push(strv(p.name.as_ref()));
+        self.version.push(client.version);
+        self.version_major.push(client.version_major);
+        self.version_minor.push(client.version_minor);
+        self.version_patch.push(client.version_patch);
+        self.implementation.push(client.implementation);
+        self.fork_digest.push(strv(p.fork_digest.as_ref()));
+        self.next_fork_digest.push(
+            p.next_fork_digest
+                .as_ref()
+                .map(|v| v.value.as_str())
+                .filter(|v| !v.is_empty()),
+        );
+        self.finalized_root.push(strv(p.finalized_root.as_ref()));
+        self.finalized_epoch.push(u64v(p.finalized_epoch.as_ref()));
+        self.head_root.push(strv(p.head_root.as_ref()));
+        self.head_slot.push(u64v(p.head_slot.as_ref()));
+        self.cgc
+            .push(p.cgc.as_ref().map(|v| v.value.as_str()).filter(|v| !v.is_empty()));
+        self.finalized_epoch_start_date_time.push(
+            a.and_then(|x| x.finalized_epoch.as_ref())
+                .and_then(|x| x.start_date_time.as_ref())
+                .or(p.finalized_epoch_start_date_time.as_ref())
+                .map(Some),
+        );
+        self.head_slot_start_date_time.push(
+            a.and_then(|x| x.head_slot.as_ref())
+                .and_then(|x| x.start_date_time.as_ref())
+                .or(p.head_slot_start_date_time.as_ref())
+                .map(Some),
+        );
+        self.ip.push(
+            (!p.ip.as_ref().map(|v| v.value.as_str()).unwrap_or("").is_empty())
+                .then(|| p.ip.as_ref().map(|v| v.value.as_str()).unwrap_or(""))
+                .map(|v| normalize_ip_to_ipv6(v)),
+        );
+        self.tcp.push(p.tcp.as_ref().map(|v| v.value).map(|v| v as u16));
+        self.udp.push(p.udp.as_ref().map(|v| v.value).map(|v| v as u16));
+        self.quic.push(p.quic.as_ref().map(|v| v.value).map(|v| v as u16));
+        self.has_ipv6.push(boolv(p.has_ipv6.as_ref()));
+        self.geo_city.push(geo.map_or("", |x| x.city.as_str()));
+        self.geo_country.push(geo.map_or("", |x| x.country.as_str()));
+        self.geo_country_code
+            .push(geo.map_or("", |x| x.country_code.as_str()));
+        self.geo_continent_code
+            .push(geo.map_or("", |x| x.continent_code.as_str()));
+        self.geo_longitude.push(Some(geo.map_or(0.0, |x| x.longitude)));
+        self.geo_latitude.push(Some(geo.map_or(0.0, |x| x.latitude)));
+        self.geo_autonomous_system_number
+            .push(Some(geo.map_or(0, |x| x.autonomous_system_number)));
+        self.geo_autonomous_system_organization.push(Some(
+            geo.map_or("", |x| x.autonomous_system_organization.as_str()),
+        ));
+        self.append_metadata(event);
+        self.rows += 1;
+        Ok(())
+    }
+}

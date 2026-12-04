@@ -7,12 +7,13 @@ mod disc;
 mod events;
 mod execution;
 mod metrics;
+mod records;
 mod rpc;
 mod status;
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -24,7 +25,8 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 use xatu_common::{
-    output::{self, Sink},
+    bytes::hex0x,
+    output::{self, Sink, SinkErrorLimiter},
     processor::ShippingMethod,
 };
 use xatu_proto::xatu::{ConsensusNodeStatus, DecoratedEvent, ExecutionNodeStatus};
@@ -55,7 +57,6 @@ pub struct Args {
 
 const DUPLICATE_TTL: Duration = Duration::from_hours(2);
 const CACHE_METRICS_INTERVAL: Duration = Duration::from_secs(5);
-const SINK_ERROR_LOG_WINDOW: Duration = Duration::from_secs(10);
 const WORKERS_STOP_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) const MODULE_CACHE: &str = "ethcore/cache";
 pub(crate) const MODULE_DISC: &str = "ethcore/discovery/discV5";
@@ -67,36 +68,35 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
 
-    let metrics_override = std::env::var("METRICS_ADDR")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or(args.metrics_addr.filter(|v| !v.is_empty()));
-    if let Some(addr) = metrics_override {
+    if let Some(addr) = xatu_common::config::env_or_flag(args.metrics_addr.as_deref(), "METRICS_ADDR") {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            if started.await.is_ok() {
+                tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+                shutdown.cancel();
+            }
+        }
+    });
+    start(config, shutdown, ready).await?;
     tracing::info!("Xatu discovery exited - cya!");
     Ok(())
 }
 
-/// Builds the discovery of a `xatu run` service from its `config` block,
-/// keeping node records in `ClickHouse` at `dsn` unless the block sets another
-/// coordinator. The returned future sends `ready` once it is up, and runs it
-/// until a shutdown signal or until `shutdown` is cancelled; `xatu run` serves
-/// its metrics.
+/// Builds the discovery of a `xatu run` service from its `config` block. The
+/// returned future sends `ready` once it is up, and runs it
+/// until `shutdown` is cancelled; `xatu run` serves its metrics and handles
+/// signals.
 pub fn service(
-    dsn: &str,
-    mut config: serde_yaml::Value,
+    config: serde_yaml::Value,
     shutdown: CancellationToken,
     ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
-    xatu_common::config::set_default(
-        &mut config,
-        &["coordinator", "type"],
-        config::COORDINATOR_TYPE_CLICKHOUSE.into(),
-    );
-    xatu_common::config::set_default(&mut config, &["coordinator", "clickhouse", "dsn"], dsn.into());
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
@@ -159,7 +159,8 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         cancel.clone(),
     ));
 
-    let suppressors: Arc<Vec<Suppressor>> = Arc::new(sinks.iter().map(|_| Suppressor::default()).collect());
+    let suppressors: Arc<Vec<SinkErrorLimiter>> =
+        Arc::new(sinks.iter().map(|_| SinkErrorLimiter::default()).collect());
     let status = Arc::new(Status::new(
         kind.execution().clone(),
         kind.consensus().clone(),
@@ -182,20 +183,13 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     }
 
     let _ = ready.send(());
-    tokio::select! {
-        () = wait_for_signal() => {}
-        () = shutdown.cancelled() => {}
-    }
+    shutdown.cancelled().await;
     cancel.cancel();
-    tracing::info!("Flushing sinks");
-    for sink in &sinks {
-        sink.stop().await?;
-    }
+    v4.stop().await;
+    v5.stop().await;
     tracing::info!(module = MODULE_CACHE, "Stopping duplicate cache");
     let _ = records.await;
     tracing::info!(module = MODULE_CACHE, "Duplicate cache stopped");
-    v4.stop().await;
-    v5.stop().await;
     if status.wait_idle(WORKERS_STOP_TIMEOUT).await {
         tracing::info!(module = MODULE_P2P, "All active workers finished");
     } else {
@@ -204,23 +198,24 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
             "Timeout waiting for active workers to finish"
         );
     }
-    coordinator.stop().await?;
-    Ok(())
-}
-
-/// Builds the effective config the way `run` does, plus every config key the
-/// config ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let mut ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    let (p2p, p2p_ignored) = config.p2p.parity()?;
-    if let Some(p2p) = p2p {
-        effective["p2p"]["config"] = p2p;
+    tracing::info!("Flushing sinks");
+    let mut errs = Vec::new();
+    for sink in &sinks {
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
-    ignored.extend(p2p_ignored);
-    Ok((effective, ignored))
+    if let Err(e) = coordinator.stop().await {
+        errs.push(format!("coordinator: {e:#}"));
+    }
+    for e in &errs {
+        tracing::error!(error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow::anyhow!(errs.join("\n")))
+    }
 }
 
 fn serve_metrics(addr: &str) {
@@ -228,16 +223,8 @@ fn serve_metrics(addr: &str) {
         return;
     }
     tracing::info!("Serving metrics at {addr}");
-    let addr = xatu_common::metrics::normalize_addr(addr);
-    tokio::spawn(async move {
-        let served = async {
-            let listener = tokio::net::TcpListener::bind(&addr).await?;
-            axum::serve(listener, xatu_common::metrics::router()).await?;
-            Ok::<_, anyhow::Error>(())
-        };
-        if let Err(e) = served.await {
-            tracing::error!(error = %e, "Metrics server error");
-        }
+    xatu_common::net::spawn_server(addr.to_string(), xatu_common::metrics::router(), |_, e| {
+        tracing::error!(error = %e, "Metrics server error");
     });
 }
 
@@ -291,21 +278,6 @@ async fn start_crawler(
             () = sleep(delay) => {}
         }
         delay = (delay * 2).min(Duration::from_secs(15));
-    }
-}
-
-async fn wait_for_signal() {
-    let mut term = match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!(error = %e, "failed to install SIGTERM handler");
-            let _ = tokio::signal::ctrl_c().await;
-            return;
-        }
-    };
-    tokio::select! {
-        _ = tokio::signal::ctrl_c() => tracing::info!("Caught signal: interrupt"),
-        _ = term.recv() => tracing::info!("Caught signal: terminated"),
     }
 }
 
@@ -382,13 +354,17 @@ fn start_coordinator_seeds(
                     .await
                     .map_err(|e| (e, "Failed to get a consensus discovery node record")),
             ];
+            let mut seeds = Vec::new();
             for record in records {
                 match record {
-                    Ok(record) => match disc.update_boot_nodes(&[record]) {
-                        Ok(()) => disc.start(restart, found.clone(), cancel.clone()),
-                        Err(e) => tracing::error!(error = %e, "Failed to update discV5 boot nodes"),
-                    },
+                    Ok(record) => seeds.push(record),
                     Err((e, msg)) => tracing::error!(error = %e, "{msg}"),
+                }
+            }
+            if !seeds.is_empty() {
+                match disc.update_coordinator_records(&seeds) {
+                    Ok(()) => disc.start(restart, found.clone(), cancel.clone()),
+                    Err(e) => tracing::error!(error = %e, "Failed to update discV5 boot nodes"),
                 }
             }
             tokio::select! {
@@ -418,7 +394,7 @@ async fn handle_node_records(
                 return;
             }
             _ = purge.tick() => {
-                let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+                let mut seen = seen.lock();
                 let before = seen.len();
                 seen.retain(|_, entry| entry.at.elapsed() < DUPLICATE_TTL);
                 let evicted = before - seen.len();
@@ -437,7 +413,7 @@ async fn handle_node_records(
 
 async fn handle_node_record((record, source): Found, coordinator: &Client, seen: &SeenRecords) {
     {
-        let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut seen = seen.lock();
         match seen.get_mut(&record) {
             Some(entry) if entry.at.elapsed() < DUPLICATE_TTL && !entry.resend => {
                 tracing::debug!(enr = %record, time_since_first_item = ?entry.at.elapsed(), "Duplicate node received");
@@ -458,7 +434,7 @@ async fn handle_node_record((record, source): Found, coordinator: &Client, seen:
     }
     let res = coordinator.handle_new_node_record(record.clone()).await;
     let first_handoff = {
-        let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut seen = seen.lock();
         match (res.is_ok(), seen.get_mut(&record)) {
             (true, Some(entry)) => !std::mem::replace(&mut entry.counted, true),
             (false, Some(entry)) => {
@@ -475,48 +451,20 @@ async fn handle_node_record((record, source): Found, coordinator: &Client, seen:
     }
 }
 
-#[derive(Default)]
-struct Suppressor(Mutex<(Option<Instant>, u64)>);
-
-impl Suppressor {
-    fn allow(&self, now: Instant) -> Option<u64> {
-        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if state.0.is_some_and(|next| now < next) {
-            state.1 += 1;
-            return None;
-        }
-        state.0 = Some(now + SINK_ERROR_LOG_WINDOW);
-        Some(std::mem::take(&mut state.1))
-    }
-}
-
-async fn send_to_sinks(sinks: &[Arc<dyn Sink>], suppressors: &[Suppressor], event: DecoratedEvent) {
+async fn send_to_sinks(sinks: &[Arc<dyn Sink>], limiters: &[SinkErrorLimiter], event: DecoratedEvent) {
     let event_type = event
         .event
         .as_ref()
         .and_then(|e| xatu_proto::xatu::event::Name::try_from(e.name).ok())
-        .map_or_else(String::new, |n| n.as_str_name().to_string());
-    let event = Arc::new(event);
-    for (sink, suppressor) in sinks.iter().zip(suppressors) {
-        if let Err(e) = sink.handle_new_decorated_event(event.clone()).await
-            && let Some(suppressed) = suppressor.allow(Instant::now())
-        {
-            tracing::error!(
-                error = %e,
-                sink = sink.sink_type(),
-                event_type = %event_type,
-                suppressed,
-                "Failed to send event to sink"
-            );
-        }
-    }
+        .map_or("", |n| n.as_str_name());
+    output::send_to_sinks(sinks, limiters, &Arc::new(event), event_type).await;
 }
 
 fn execution_handler(
     kind: &P2pKind,
     coordinator: Arc<Client>,
     sinks: Vec<Arc<dyn Sink>>,
-    suppressors: Arc<Vec<Suppressor>>,
+    suppressors: Arc<Vec<SinkErrorLimiter>>,
     builder: Arc<EventBuilder>,
 ) -> status::ExecutionHandler {
     let network_ids = kind.network_ids().to_vec();
@@ -534,7 +482,7 @@ fn execution_handler(
             let fork = status
                 .fork_id
                 .as_ref()
-                .map_or_else(|| "0x".to_string(), |f| format!("0x{}", hex::encode(&f.hash)));
+                .map_or_else(|| "0x".to_string(), |f| hex0x(&f.hash));
             if !network_ids.is_empty() && !network_ids.contains(&status.network_id) {
                 tracing::warn!(
                     network_id = status.network_id,
@@ -569,7 +517,7 @@ fn execution_handler(
 fn consensus_handler(
     coordinator: Arc<Client>,
     sinks: Vec<Arc<dyn Sink>>,
-    suppressors: Arc<Vec<Suppressor>>,
+    suppressors: Arc<Vec<SinkErrorLimiter>>,
     builder: Arc<EventBuilder>,
 ) -> status::ConsensusHandler {
     Arc::new(move |status: ConsensusNodeStatus| {
@@ -585,7 +533,7 @@ fn consensus_handler(
                 .with_label_values(&[
                     &status.network_id.to_string(),
                     "consensus",
-                    &format!("0x{}", hex::encode(&status.fork_digest)),
+                    &hex0x(&status.fork_digest),
                 ])
                 .inc();
             send_to_sinks(&sinks, &suppressors, builder.consensus(&status)).await;
@@ -608,48 +556,158 @@ fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &Cancell
             }
             let (s, c) = (status.clone(), coordinator.clone());
             tokio::spawn(async move {
-                tracing::info!(
-                    records = s.active_execution(),
-                    "Execution records currently trying to dial"
-                );
-                if s.active_execution() == 0 {
-                    tracing::info!(
-                        "No active execution records to dial, requesting stale records from coordinator"
-                    );
-                    match c.list_stale_execution().await {
-                        Ok(records) => {
-                            tracing::info!(
-                                records = records.len(),
-                                "Adding stale execution node records to status"
-                            );
-                            s.add_execution_node_records(records);
-                        }
-                        Err(e) => tracing::error!(error = %e, "Failed to list stale execution node records"),
-                    }
-                }
+                let list = c.list_stale_execution();
+                refill_stale("Execution", s.active_execution(), list, |r| {
+                    s.add_execution_node_records(r);
+                })
+                .await;
             });
             let (s, c) = (status.clone(), coordinator.clone());
             tokio::spawn(async move {
-                tracing::info!(
-                    records = s.active_consensus(),
-                    "Consensus records currently trying to dial"
-                );
-                if s.active_consensus() == 0 {
-                    tracing::info!(
-                        "No active consensus records to dial, requesting stale records from coordinator"
-                    );
-                    match c.list_stale_consensus().await {
-                        Ok(records) => {
-                            tracing::info!(
-                                records = records.len(),
-                                "Adding stale consensus node records to status"
-                            );
-                            s.add_consensus_node_records(records);
-                        }
-                        Err(e) => tracing::error!(error = %e, "Failed to list stale consensus node records"),
-                    }
-                }
+                let list = c.list_stale_consensus();
+                refill_stale("Consensus", s.active_consensus(), list, |r| {
+                    s.add_consensus_node_records(r);
+                })
+                .await;
             });
         }
     });
+}
+
+async fn refill_stale(
+    layer: &str,
+    active: i64,
+    list: impl Future<Output = Result<Vec<String>>>,
+    add: impl FnOnce(Vec<String>),
+) {
+    tracing::info!(records = active, "{layer} records currently trying to dial");
+    if active != 0 {
+        return;
+    }
+    let layer = layer.to_lowercase();
+    tracing::info!("No active {layer} records to dial, requesting stale records from coordinator");
+    match list.await {
+        Ok(records) => {
+            tracing::info!(
+                records = records.len(),
+                "Adding stale {layer} node records to status"
+            );
+            add(records);
+        }
+        Err(e) => tracing::error!(error = %e, "Failed to list stale {layer} node records"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::Ipv4Addr;
+
+    use discv5::Enr;
+    use enr::CombinedKey;
+    use tonic::{
+        Request, Response, Status,
+        codec::CompressionEncoding,
+        transport::{Server, server::TcpIncoming},
+    };
+    use xatu_proto::xatu::{
+        self as x,
+        coordinator_server::{self, CoordinatorServer},
+    };
+
+    use super::*;
+
+    #[derive(Clone)]
+    struct Seeds(String);
+
+    macro_rules! coordinator {
+        ($($rpc:ident($req:ident) -> $res:ident),* $(,)?) => {
+            #[tonic::async_trait]
+            impl coordinator_server::Coordinator for Seeds {
+                $(async fn $rpc(&self, _: Request<x::$req>) -> std::result::Result<Response<x::$res>, Status> {
+                    Err(Status::unimplemented(stringify!($rpc)))
+                })*
+
+                async fn get_discovery_consensus_node_record(
+                    &self,
+                    _: Request<x::GetDiscoveryConsensusNodeRecordRequest>,
+                ) -> std::result::Result<Response<x::GetDiscoveryConsensusNodeRecordResponse>, Status> {
+                    Ok(Response::new(x::GetDiscoveryConsensusNodeRecordResponse {
+                        node_record: self.0.clone(),
+                    }))
+                }
+            }
+        };
+    }
+
+    coordinator! {
+        create_node_records(CreateNodeRecordsRequest) -> CreateNodeRecordsResponse,
+        list_stalled_execution_node_records(ListStalledExecutionNodeRecordsRequest) -> ListStalledExecutionNodeRecordsResponse,
+        create_execution_node_record_status(CreateExecutionNodeRecordStatusRequest) -> CreateExecutionNodeRecordStatusResponse,
+        coordinate_execution_node_records(CoordinateExecutionNodeRecordsRequest) -> CoordinateExecutionNodeRecordsResponse,
+        list_stalled_consensus_node_records(ListStalledConsensusNodeRecordsRequest) -> ListStalledConsensusNodeRecordsResponse,
+        create_consensus_node_record_status(CreateConsensusNodeRecordStatusRequest) -> CreateConsensusNodeRecordStatusResponse,
+        create_consensus_node_record_statuses(CreateConsensusNodeRecordStatusesRequest) -> CreateConsensusNodeRecordStatusesResponse,
+        coordinate_consensus_node_records(CoordinateConsensusNodeRecordsRequest) -> CoordinateConsensusNodeRecordsResponse,
+        get_discovery_node_record(GetDiscoveryNodeRecordRequest) -> GetDiscoveryNodeRecordResponse,
+        get_discovery_execution_node_record(GetDiscoveryExecutionNodeRecordRequest) -> GetDiscoveryExecutionNodeRecordResponse,
+        get_cannon_location(GetCannonLocationRequest) -> GetCannonLocationResponse,
+        upsert_cannon_location(UpsertCannonLocationRequest) -> UpsertCannonLocationResponse,
+        get_relay_monitor_location(GetRelayMonitorLocationRequest) -> GetRelayMonitorLocationResponse,
+        upsert_relay_monitor_location(UpsertRelayMonitorLocationRequest) -> UpsertRelayMonitorLocationResponse,
+    }
+
+    async fn serve(seeds: Seeds) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        tokio::spawn(
+            Server::builder()
+                .add_service(
+                    CoordinatorServer::new(seeds)
+                        .accept_compressed(CompressionEncoding::Gzip)
+                        .send_compressed(CompressionEncoding::Gzip),
+                )
+                .serve_with_incoming(TcpIncoming::from(listener)),
+        );
+        address
+    }
+
+    fn enr(last_octet: u8) -> String {
+        Enr::builder()
+            .ip4(Ipv4Addr::new(198, 51, 100, last_octet))
+            .udp4(30303)
+            .tcp4(30303)
+            .build(&CombinedKey::generate_secp256k1())
+            .unwrap()
+            .to_base64()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn coordinator_records_join_the_configured_boot_nodes() {
+        let (boot, seed) = (enr(1), enr(2));
+        let config = XatuConfig {
+            address: serve(Seeds(seed.clone())).await,
+            disc_v4: false,
+            restart: Duration::from_secs(10),
+            boot_nodes: vec![boot.clone()],
+            ..XatuConfig::default()
+        };
+        let (found_tx, mut found_rx) = mpsc::channel(64);
+        let cancel = CancellationToken::new();
+        let v5 = Arc::new(DiscV5::new());
+        start_p2p(&P2pKind::Xatu(config), &DiscV4::new(), &v5, &found_tx, &cancel).unwrap();
+
+        let mut found = Vec::new();
+        let _ = tokio::time::timeout(Duration::from_secs(35), async {
+            while let Some((record, _)) = found_rx.recv().await {
+                found.push(record);
+            }
+        })
+        .await;
+        cancel.cancel();
+        v5.stop().await;
+
+        let seen = |r: &str| found.iter().filter(|f| *f == r).count();
+        assert!(seen(&seed) >= 2, "{found:?}");
+        assert!(seen(&boot) >= 3, "{found:?}");
+    }
 }

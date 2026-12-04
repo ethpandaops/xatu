@@ -27,15 +27,17 @@ pub enum Compression {
     Snappy,
 }
 
+pub(crate) fn gzip(data: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(data)?;
+    encoder.finish()
+}
+
 impl Compression {
     pub fn compress(self, body: Vec<u8>) -> Result<Vec<u8>> {
         Ok(match self {
             Compression::None => body,
-            Compression::Gzip => {
-                let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-                e.write_all(&body)?;
-                e.finish()?
-            }
+            Compression::Gzip => gzip(&body)?,
             Compression::Zlib => {
                 let mut e = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
                 e.write_all(&body)?;
@@ -104,12 +106,17 @@ impl Exporter {
     }
 
     async fn send(&self, items: &[Arc<DecoratedEvent>], propagation: Option<&Context>) -> Result<()> {
-        let mut body = Vec::with_capacity(items.len() * 512);
-        for e in items {
-            serde_json::to_writer(&mut body, &**e)?;
-            body.push(b'\n');
-        }
-        let body = self.config.compression.compress(body)?;
+        let compression = self.config.compression;
+        let events = items.to_vec();
+        let body = tokio::task::spawn_blocking(move || {
+            let mut body = Vec::with_capacity(events.len() * 512);
+            for e in &events {
+                serde_json::to_writer(&mut body, &**e)?;
+                body.push(b'\n');
+            }
+            compression.compress(body)
+        })
+        .await??;
         let mut req = self.client.post(&self.config.address);
         for (k, v) in &self.config.headers {
             req = req.header(k, v);

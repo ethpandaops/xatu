@@ -9,33 +9,39 @@ mod tx;
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant, SystemTime},
 };
 
 use anyhow::{Result, anyhow};
+use parking_lot::Mutex;
 use serde_json::{Map, Value};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+use xatu_common::bytes::hex0x;
 use xatu_proto::{
     Timestamp,
     pbjson_types::{UInt32Value, UInt64Value},
     xatu::{
-        DecoratedEvent, Event, ExecutionStateSize, MempoolTransactionRemoved, Meta,
-        client_meta::AdditionalData, decorated_event::Data, event::Name,
+        ExecutionStateSize, MempoolTransactionRemoved, client_meta::AdditionalData, decorated_event::Data,
+        event::Name,
     },
 };
 
 use self::{
-    client::{Client, StateSize},
+    client::Client,
     mempool::{MempoolWatcher, PendingTxRecord},
     metrics::Metrics,
     removals::RemovedTx,
     state_size::StateSizeWatcher,
 };
-use crate::{events::shift, hexfmt::prefixed, networks::NETWORK_NAME_UNKNOWN, sentry::Sentry};
+use crate::{
+    beacon::NETWORK_NAME_UNKNOWN,
+    events::{Converted, decorate, shift},
+    sentry::Sentry,
+};
 
 const WATCHER_MEMPOOL: &str = "mempool";
 const WATCHER_STATE_SIZE: &str = "state_size";
@@ -85,22 +91,19 @@ pub(crate) struct Execution {
     shutting_down: AtomicBool,
 }
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
 pub(crate) fn start(sentry: &Arc<Sentry>) {
-    let Some(config) = sentry.config.execution.as_ref().filter(|e| e.enabled) else {
+    let config = &sentry.config.execution;
+    if !config.enabled {
         tracing::info!(module = "sentry", "Execution watchers disabled");
         return;
-    };
+    }
     let mut network = sentry.beacon.network().name;
     if network.is_empty() {
         network = NETWORK_NAME_UNKNOWN.to_string();
     }
     let metrics = Metrics::new(&network);
     let mut specs = vec![WATCHER_MEMPOOL];
-    if config.state_size_enabled() {
+    if config.state_size.enabled {
         specs.push(WATCHER_STATE_SIZE);
     } else {
         tracing::info!(module = "sentry", "Execution debug state size watcher disabled");
@@ -117,7 +120,7 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
     }
     let me = sentry.clone();
     let handle = tokio::spawn(async move { supervise(&me, &specs, &metrics).await });
-    *lock(&sentry.execution.supervisor) = Some(handle);
+    *sentry.execution.supervisor.lock() = Some(handle);
 }
 
 async fn supervise(s: &Arc<Sentry>, specs: &[&'static str], metrics: &Metrics) {
@@ -195,7 +198,7 @@ async fn start_watcher(s: &Arc<Sentry>, name: &'static str, metrics: &Metrics) -
             shared.stops.push(w.clone());
             drop(shared);
             if let Watcher::StateSize(ss) = &w {
-                *lock(&s.execution.state_size) = Some(ss.clone());
+                *s.execution.state_size.lock() = Some(ss.clone());
             }
             return Ok(w);
         }
@@ -239,41 +242,20 @@ async fn watch_health(s: &Arc<Sentry>, running: &[(&'static str, Watcher)]) -> b
 }
 
 fn start_mempool(s: &Arc<Sentry>, client: Arc<Client>, metrics: &Metrics) -> Result<Watcher> {
-    let Some(config) = s.config.execution.clone() else {
-        return Err(anyhow!("execution config missing"));
-    };
-    let process = {
-        let s = s.clone();
-        let client = client.clone();
-        Arc::new(move |record: PendingTxRecord, data: Arc<Value>| {
-            let s = s.clone();
-            let client = client.clone();
-            Box::pin(async move { process_mempool_transaction(&s, &client, &record, &data).await })
-                as futures::future::BoxFuture<'static, Result<()>>
-        }) as mempool::ProcessCallback
-    };
-    let removed = if config.removed_txs_enabled && config.tx_pool_content_enabled {
-        let s = s.clone();
-        Some(Arc::new(move |removed: Vec<RemovedTx>| {
-            let s = s.clone();
-            Box::pin(async move { process_removed(&s, removed).await })
-                as futures::future::BoxFuture<'static, ()>
-        }) as mempool::RemovedCallback)
-    } else {
-        if config.removed_txs_enabled {
-            tracing::warn!(
-                module = "sentry",
-                "removedTxsEnabled needs txPoolContentEnabled, not reporting removed transactions"
-            );
-        }
-        None
-    };
+    let config = s.config.execution.clone();
+    let track_removed = config.removed_txs_enabled && config.tx_pool_content_enabled;
+    if config.removed_txs_enabled && !track_removed {
+        tracing::warn!(
+            module = "sentry",
+            "removedTxsEnabled needs txPoolContentEnabled, not reporting removed transactions"
+        );
+    }
     let watcher = MempoolWatcher::new(
+        s.clone(),
         client,
         Arc::new(config),
         metrics.clone(),
-        process,
-        removed,
+        track_removed,
         s.execution.cancel.child_token(),
     );
     watcher
@@ -283,24 +265,9 @@ fn start_mempool(s: &Arc<Sentry>, client: Arc<Client>, metrics: &Metrics) -> Res
 }
 
 fn start_state_size(s: &Arc<Sentry>, client: Arc<Client>) -> Watcher {
-    let config = s
-        .config
-        .execution
-        .as_ref()
-        .and_then(|e| e.state_size.clone())
-        .unwrap_or_default();
-    let callback = {
-        let s = s.clone();
-        let client = client.clone();
-        Arc::new(move |data: StateSize| {
-            let s = s.clone();
-            let client = client.clone();
-            Box::pin(async move { process_state_size(&s, &client, data).await })
-                as futures::future::BoxFuture<'static, Result<()>>
-        }) as state_size::StateSizeCallback
-    };
+    let config = s.config.execution.state_size.clone();
     let trigger_mode = config.trigger_mode.clone();
-    let watcher = StateSizeWatcher::new(client, config, callback, s.execution.cancel.child_token());
+    let watcher = StateSizeWatcher::new(s.clone(), client, config, s.execution.cancel.child_token());
     watcher.start();
     tracing::info!(
         module = "sentry",
@@ -319,12 +286,7 @@ impl Execution {
         if let Some(c) = &shared.client {
             return Ok(c.clone());
         }
-        let config = s
-            .config
-            .execution
-            .clone()
-            .ok_or_else(|| anyhow!("execution config missing"))?;
-        let client = Client::new(Arc::new(config), self.cancel.child_token())
+        let client = Client::new(Arc::new(s.config.execution.clone()), self.cancel.child_token())
             .await
             .map_err(|e| anyhow!("failed to create execution client: {e}"))?;
         if let Err(e) = client.start().await {
@@ -340,7 +302,7 @@ impl Execution {
         if last {
             shared.stopped = true;
         }
-        lock(&self.state_size).take();
+        self.state_size.lock().take();
         while let Some(w) = shared.stops.pop() {
             w.stop().await;
         }
@@ -352,7 +314,7 @@ impl Execution {
     pub(crate) async fn shutdown(&self) {
         self.shutting_down.store(true, Ordering::Release);
         self.cancel.cancel();
-        let supervisor = lock(&self.supervisor).take();
+        let supervisor = self.supervisor.lock().take();
         if let Some(handle) = supervisor {
             let _ = handle.await;
         }
@@ -360,7 +322,7 @@ impl Execution {
     }
 
     pub(crate) async fn on_head_event(&self) -> Result<()> {
-        let watcher = lock(&self.state_size).clone();
+        let watcher = self.state_size.lock().clone();
         match watcher {
             Some(w) => w.on_head_event().await,
             None => Ok(()),
@@ -368,7 +330,7 @@ impl Execution {
     }
 
     fn seen_state_root(&self, root: &str, now: SystemTime) -> Option<SystemTime> {
-        let mut roots = lock(&self.state_roots);
+        let mut roots = self.state_roots.lock();
         let at = Instant::now();
         roots.retain(|_, (_, expires)| *expires > at);
         if let Some((first, expires)) = roots.get_mut(root) {
@@ -377,21 +339,6 @@ impl Execution {
         }
         roots.insert(root.to_string(), (now, at + EXECUTION_TTL));
         None
-    }
-}
-
-fn event(name: Name, at: SystemTime, meta: xatu_proto::xatu::ClientMeta, data: Data) -> DecoratedEvent {
-    DecoratedEvent {
-        event: Some(Event {
-            name: name as i32,
-            date_time: Some(Timestamp::from(at)),
-            id: uuid::Uuid::new_v4().to_string(),
-        }),
-        meta: Some(Meta {
-            client: Some(meta),
-            server: None,
-        }),
-        data: Some(data),
     }
 }
 
@@ -406,15 +353,14 @@ async fn process_mempool_transaction(
         Value::Object(m) => m,
         Value::Null => &empty,
         _ => {
-            let e =
-                anyhow!("json: cannot unmarshal non-object into Go value of type map[string]interface {{}}");
+            let e = anyhow!("expected a JSON object for the transaction");
             tracing::error!(module = "sentry", error = %e, tx_hash = %record.hash, "Failed to unmarshal transaction data");
             return Err(e);
         }
     };
     let from = fields.get("from").and_then(Value::as_str).unwrap_or_default();
     let drift = s.drift_ms();
-    let mut meta = s.client_meta(drift);
+    let meta = s.client_meta(drift);
     let tx = match tx::parse_from_pool(fields, &record.hash) {
         Ok(tx) => tx,
         Err(e) => {
@@ -431,13 +377,12 @@ async fn process_mempool_transaction(
             "Failed to get transaction sender through signature recovery"
         );
     }
-    meta.additional_data = Some(AdditionalData::MempoolTransactionV2(extra));
-    let ev = event(
-        Name::MempoolTransactionV2,
-        shift(record.first_seen, drift),
-        meta,
-        Data::MempoolTransactionV2(prefixed(&tx::raw(&tx))),
-    );
+    let c = Converted {
+        name: Name::MempoolTransactionV2,
+        data: Data::MempoolTransactionV2(hex0x(&tx::raw(&tx))),
+        extra: Some(AdditionalData::MempoolTransactionV2(extra)),
+    };
+    let ev = decorate(c, shift(record.first_seen, drift), meta);
     if let Err(e) = s.handle(ev).await {
         tracing::error!(module = "sentry", error = %e, tx_hash = %record.hash, "Failed to handle decorated event");
         return Err(e);
@@ -454,7 +399,7 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
         let mut data = MempoolTransactionRemoved {
             hash: tx.hash.clone(),
             from: tx.from.to_checksum(None),
-            to: tx.to.map_or_default(|a| prefixed(a.as_slice())),
+            to: tx.to.map_or_default(|a| hex0x(a.as_slice())),
             nonce: Some(UInt64Value { value: tx.nonce }),
             r#type: Some(UInt32Value {
                 value: u32::from(tx.ty),
@@ -475,12 +420,12 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
             data.replacement_gas_tip_cap = replacement.gas_tip_cap.to_string();
             data.replacement_gas_fee_cap = replacement.gas_fee_cap.to_string();
         }
-        let ev = event(
-            Name::MempoolTransactionRemoved,
-            shift(r.detected_at, drift),
-            meta,
-            Data::MempoolTransactionRemoved(data),
-        );
+        let c = Converted {
+            name: Name::MempoolTransactionRemoved,
+            data: Data::MempoolTransactionRemoved(data),
+            extra: None,
+        };
+        let ev = decorate(c, shift(r.detected_at, drift), meta);
         if let Err(e) = s.handle(ev).await {
             tracing::error!(module = "sentry", error = %e, tx_hash = %tx.hash, "Failed to handle decorated event");
             continue;
@@ -489,7 +434,7 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
     }
 }
 
-async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: StateSize) -> Result<()> {
+async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: ExecutionStateSize) -> Result<()> {
     let drift = s.drift_ms();
     let now = shift(SystemTime::now(), drift);
     let exec = client.metadata();
@@ -521,25 +466,12 @@ async fn process_state_size(s: &Arc<Sentry>, client: &Client, data: StateSize) -
     }
     let state_root = data.state_root.clone();
     let block_number = data.block_number.clone();
-    let ev = event(
-        Name::ExecutionStateSize,
-        now,
-        meta,
-        Data::ExecutionStateSize(ExecutionStateSize {
-            account_bytes: data.account_bytes,
-            account_trienode_bytes: data.account_trienode_bytes,
-            account_trienodes: data.account_trienodes,
-            accounts: data.accounts,
-            block_number: data.block_number,
-            contract_code_bytes: data.contract_code_bytes,
-            contract_codes: data.contract_codes,
-            state_root: data.state_root,
-            storage_bytes: data.storage_bytes,
-            storage_trienode_bytes: data.storage_trienode_bytes,
-            storage_trienodes: data.storage_trienodes,
-            storages: data.storages,
-        }),
-    );
+    let c = Converted {
+        name: Name::ExecutionStateSize,
+        data: Data::ExecutionStateSize(data),
+        extra: None,
+    };
+    let ev = decorate(c, now, meta);
     if let Err(e) = s.handle(ev).await {
         tracing::error!(
             module = "sentry",

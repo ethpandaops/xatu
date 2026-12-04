@@ -95,47 +95,34 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_beacon_state_pending_consolidation payload"));
         };
         let a = additional_data!(event, EthV1BeaconStatePendingConsolidation);
-        if p.source_index.as_ref().map(|v| v.value).is_none() {
+        if p.source_index.as_ref().is_none() {
             return Err(invalid("nil payload.source_index"));
         }
-        if p.target_index.as_ref().map(|v| v.value).is_none() {
+        if p.target_index.as_ref().is_none() {
             return Err(invalid("nil payload.target_index"));
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
-        if a.and_then(|x| x.position_in_queue.as_ref())
-            .map(|v| v.value)
-            .is_none()
-        {
+        if a.and_then(|x| x.position_in_queue.as_ref()).is_none() {
             return Err(invalid("nil additional.position_in_queue"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.state_id.push(a.map_or("", |x| x.state_id.as_str()));
-        self.position_in_queue.push(
-            a.and_then(|x| x.position_in_queue.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.source_index
-            .push(p.source_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.target_index
-            .push(p.target_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.position_in_queue
+            .push(u64v(a.and_then(|x| x.position_in_queue.as_ref())) as u32);
+        self.source_index.push(u64v(p.source_index.as_ref()) as u32);
+        self.target_index.push(u64v(p.target_index.as_ref()) as u32);
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

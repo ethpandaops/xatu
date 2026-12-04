@@ -377,12 +377,11 @@ impl Flatten for Batch {
                 .map(|v| v.value.as_str())
                 .unwrap_or(""),
         );
-        if p.column_index.as_ref().map(|v| v.value).is_none() {
+        if p.column_index.as_ref().is_none() {
             return Err(invalid("nil payload.column_index"));
         }
         if a.and_then(|x| x.metadata.as_ref())
             .and_then(|x| x.peer_id.as_ref())
-            .map(|v| v.value.as_str())
             .is_none()
         {
             return Err(invalid("nil additional.metadata.peer_id"));
@@ -397,60 +396,40 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot.push(
-            a.and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.slot
+            .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_slot.push(
+        self.wallclock_slot.push(u64v(
             a.and_then(|x| x.wallclock_slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_slot_start_date_time.push(
             a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_epoch.push(
+        self.wallclock_epoch.push(u64v(
             a.and_then(|x| x.wallclock_epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_epoch_start_date_time.push(
             a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.propagation_slot_start_diff.push(
+        self.propagation_slot_start_diff.push(u64v(
             a.and_then(|x| x.propagation.as_ref())
-                .and_then(|x| x.slot_start_diff.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.direction
-            .push(p.direction.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
-        self.capture_point.push(
-            p.capture_point
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+                .and_then(|x| x.slot_start_diff.as_ref()),
+        ) as u32);
+        self.direction.push(strv(p.direction.as_ref()));
+        self.capture_point.push(strv(p.capture_point.as_ref()));
         self.peer_id_unique_key.push(peer_key(
             a.and_then(|x| x.metadata.as_ref())
                 .and_then(|x| x.peer_id.as_ref())
@@ -462,73 +441,28 @@ impl Flatten for Batch {
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);
         self.topic_encoding.push(topic.encoding);
-        self.group_id
-            .push(p.group_id.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
-        self.group_version
-            .push(p.group_version.as_ref().map(|v| v.value).unwrap_or_default() as u8);
-        self.beacon_block_root.push(
-            p.block_root
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.column_index
-            .push(p.column_index.as_ref().map(|v| v.value).unwrap_or_default());
-        self.has_message
-            .push(p.has_message.as_ref().map(|v| v.value).unwrap_or_default());
-        self.message_size.push(
-            a.and_then(|x| x.message_size.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.cells_count
-            .push(p.cells_count.as_ref().map(|v| v.value).unwrap_or_default());
-        self.cells_bitmap.push(
-            p.cells_bitmap
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.bitmap_length
-            .push(p.bitmap_length.as_ref().map(|v| v.value).unwrap_or_default());
-        self.has_header
-            .push(p.has_header.as_ref().map(|v| v.value).unwrap_or_default());
-        self.kzg_commitments_count.push(
-            p.kzg_commitments_count
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.proposer_index
-            .push(p.proposer_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.has_metadata
-            .push(p.has_metadata.as_ref().map(|v| v.value).unwrap_or_default());
-        self.metadata_size
-            .push(p.metadata_size.as_ref().map(|v| v.value).unwrap_or_default());
-        self.metadata_available_count.push(
-            p.metadata_available_count
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.metadata_requests_count.push(
-            p.metadata_requests_count
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.metadata_available.push(
-            p.metadata_available
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.metadata_requests.push(
-            p.metadata_requests
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+        self.group_id.push(strv(p.group_id.as_ref()));
+        self.group_version.push(u32v(p.group_version.as_ref()) as u8);
+        self.beacon_block_root.push(strv(p.block_root.as_ref()));
+        self.column_index.push(u64v(p.column_index.as_ref()));
+        self.has_message.push(boolv(p.has_message.as_ref()));
+        self.message_size
+            .push(u32v(a.and_then(|x| x.message_size.as_ref())));
+        self.cells_count.push(u32v(p.cells_count.as_ref()));
+        self.cells_bitmap.push(strv(p.cells_bitmap.as_ref()));
+        self.bitmap_length.push(u32v(p.bitmap_length.as_ref()));
+        self.has_header.push(boolv(p.has_header.as_ref()));
+        self.kzg_commitments_count
+            .push(u32v(p.kzg_commitments_count.as_ref()));
+        self.proposer_index.push(u64v(p.proposer_index.as_ref()) as u32);
+        self.has_metadata.push(boolv(p.has_metadata.as_ref()));
+        self.metadata_size.push(u32v(p.metadata_size.as_ref()));
+        self.metadata_available_count
+            .push(u32v(p.metadata_available_count.as_ref()));
+        self.metadata_requests_count
+            .push(u32v(p.metadata_requests_count.as_ref()));
+        self.metadata_available.push(strv(p.metadata_available.as_ref()));
+        self.metadata_requests.push(strv(p.metadata_requests.as_ref()));
         self.unique_key
             .push(seahash_i64(event.event.as_ref().map_or("", |x| x.id.as_str())));
         self.append_metadata(event);

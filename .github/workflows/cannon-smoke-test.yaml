@@ -22,6 +22,10 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   cannon-smoke-test:
     timeout-minutes: 45
@@ -29,6 +33,8 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      with:
+        persist-credentials: false
     - name: Install dependencies
       run: |
         # Install clickhouse client
@@ -89,6 +95,8 @@ jobs:
         cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo
     - name: Fetch finalized epoch from beacon node
       id: beacon
+      env:
+        BEACON_AUTHORIZATION: ${{ secrets.PLATFORM_UTILITY_NODE_AUTHORIZATION_2 }}
       run: |
         # Read config
         BEACON_NODE="https://mainnet-archive-lb-bn.utility.production.platform.ethpandaops.io"
@@ -98,7 +106,7 @@ jobs:
         NETWORK_NAME=$(yq '.network.name' .github/cannon/seeding.yaml)
 
         echo "Fetching finalized checkpoint from $BEACON_NODE..."
-        FINALIZED_RESPONSE=$(curl -s -H "Authorization: ${{ secrets.PLATFORM_UTILITY_NODE_AUTHORIZATION_2 }}" \
+        FINALIZED_RESPONSE=$(curl -s -H "Authorization: $BEACON_AUTHORIZATION" \
           "$BEACON_NODE/eth/v1/beacon/states/finalized/finality_checkpoints")
 
         FINALIZED_EPOCH=$(echo "$FINALIZED_RESPONSE" | jq -r '.data.finalized.epoch')
@@ -342,7 +350,7 @@ jobs:
             type: clickhouse
             config:
               dsn: clickhouse://default:@xatu-clickhouse-01:9000/default
-              chgo:
+              writer:
                 adaptiveLimiter:
                   enabled: false
               # One replica per shard: no peer to form the canonical tables' default insert quorum with.
@@ -363,8 +371,10 @@ jobs:
       run: |
         cat /tmp/cannon_config.yaml
     - name: Set authorization header
+      env:
+        BEACON_AUTHORIZATION: ${{ secrets.PLATFORM_UTILITY_NODE_AUTHORIZATION_2 }}
       run: |
-        sed -i 's/AUTH_HEADER/${{ secrets.PLATFORM_UTILITY_NODE_AUTHORIZATION_2 }}/' /tmp/cannon_config.yaml
+        yq -i '(.. | select(tag == "!!str" and . == "AUTH_HEADER")) = strenv(BEACON_AUTHORIZATION)' /tmp/cannon_config.yaml
     - name: Start Xatu cannon
       run: |
         docker run -d --network xatu_xatu-net --name xatu-cannon -v /tmp/cannon_config.yaml:/etc/xatu/config.yaml ethpandaops/xatu:local cannon --config /etc/xatu/config.yaml

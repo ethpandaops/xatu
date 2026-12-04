@@ -6,10 +6,10 @@ use alloy_rlp::Decodable;
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::{
-    BeaconState, Builder, BuilderDepositRequest, BuilderExitRequest, BuilderPendingPayment,
-    BuilderPendingWithdrawal, ExecutionPayloadBidGloas, PayloadAttestation, SignedBeaconBlock,
-    SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelope,
+    BeaconState, BeaconStateError, Builder, BuilderPendingPayment, BuilderPendingWithdrawal,
+    ExecutionBlockHash, PayloadAttestation, SignedBeaconBlock, SignedExecutionPayloadEnvelope,
 };
+use xatu_common::beacon_block::{builder_deposit, builder_exit, payload_attestation_data, signed_bid};
 use xatu_proto::xatu::{
     self as x, BlockIdentifier, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -20,7 +20,7 @@ use xatu_proto::xatu::{
 
 use crate::{
     beacon::{Block, E},
-    convert::{address, root, ssz_hex},
+    convert::{root, ssz_hex},
     events::Ctx,
     util::{boolv, hex0x, strv, u32v, u64v},
 };
@@ -301,12 +301,7 @@ pub(crate) fn payload_availability(ctx: &Ctx, input: &StateInput<'_>) -> Result<
 pub(crate) fn payload_attestation(a: &PayloadAttestation<E>) -> v1::PayloadAttestation {
     v1::PayloadAttestation {
         aggregation_bits: hex0x(&a.aggregation_bits.as_ssz_bytes()),
-        data: Some(v1::PayloadAttestationData {
-            beacon_block_root: root(&a.data.beacon_block_root),
-            slot: u64v(a.data.slot.as_u64()),
-            payload_present: a.data.payload_present,
-            blob_data_available: a.data.blob_data_available,
-        }),
+        data: payload_attestation_data(&a.data),
         signature: ssz_hex(&a.signature),
     }
 }
@@ -338,32 +333,11 @@ pub(crate) fn payload_attestations(ctx: &Ctx, block: &Block) -> Vec<DecoratedEve
         .collect()
 }
 
-pub(crate) fn bid(block: &SignedBeaconBlock<E>) -> Option<&ExecutionPayloadBidGloas<E>> {
-    match block {
-        SignedBeaconBlock::Gloas(b) => Some(&b.message.body.signed_execution_payload_bid.message),
-        _ => None,
-    }
-}
-
-pub(crate) fn signed_bid(signed: &SignedExecutionPayloadBidGloas<E>) -> v1::SignedExecutionPayloadBid {
-    let m = &signed.message;
-    v1::SignedExecutionPayloadBid {
-        message: Some(v1::ExecutionPayloadBid {
-            parent_block_hash: root(&m.parent_block_hash.into_root()),
-            parent_block_root: root(&m.parent_block_root),
-            block_hash: root(&m.block_hash.into_root()),
-            prev_randao: root(&m.prev_randao),
-            fee_recipient: address(&m.fee_recipient),
-            gas_limit: u64v(m.gas_limit),
-            builder_index: u64v(m.builder_index),
-            slot: u64v(m.slot.as_u64()),
-            value: u64v(m.value),
-            execution_payment: u64v(m.execution_payment),
-            blob_kzg_commitments: m.blob_kzg_commitments.iter().map(ssz_hex).collect(),
-            execution_requests_root: root(&m.execution_requests_root),
-        }),
-        signature: ssz_hex(&signed.signature),
-    }
+pub(crate) fn bid_hashes(
+    block: &SignedBeaconBlock<E>,
+) -> Result<(ExecutionBlockHash, ExecutionBlockHash), BeaconStateError> {
+    let bid = block.message().body().signed_execution_payload_bid()?.message();
+    Ok((bid.parent_block_hash(), bid.block_hash()))
 }
 
 pub(crate) fn execution_payload_bid(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
@@ -377,22 +351,6 @@ pub(crate) fn execution_payload_bid(ctx: &Ctx, block: &Block) -> Vec<DecoratedEv
             block: Some(ctx.block_identifier(block)),
         }),
     )]
-}
-
-pub(crate) fn builder_deposit(d: &BuilderDepositRequest) -> v1::GloasBuilderDepositRequest {
-    v1::GloasBuilderDepositRequest {
-        pubkey: strv(ssz_hex(&d.pubkey)),
-        withdrawal_credentials: strv(root(&d.withdrawal_credentials)),
-        amount: u64v(d.amount),
-        signature: strv(ssz_hex(&d.signature)),
-    }
-}
-
-pub(crate) fn builder_exit(e: &BuilderExitRequest) -> v1::GloasBuilderExitRequest {
-    v1::GloasBuilderExitRequest {
-        source_address: strv(address(&e.source_address)),
-        pubkey: strv(ssz_hex(&e.pubkey)),
-    }
 }
 
 fn payload_identity(envelope: &SignedExecutionPayloadEnvelope<E>) -> (u64, String) {
@@ -530,7 +488,6 @@ pub(crate) fn access_list_summary(
     )])
 }
 
-// An undecodable list yields no rows.
 pub(crate) fn access_list(
     ctx: &Ctx,
     id: &BlockIdentifier,

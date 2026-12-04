@@ -59,13 +59,6 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn metrics_addr_override(args: &Args) -> Option<String> {
-    std::env::var("METRICS_ADDR")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or_else(|| args.metrics_addr.clone().filter(|v| !v.is_empty()))
-}
-
 fn known_network(name: &str) -> Option<(i64, u64)> {
     match name {
         "mainnet" => Some((1_606_824_023, 1)),
@@ -145,30 +138,12 @@ async fn worker(lines: Lines, processor: Arc<Processor>, output: Arc<Output>) {
     }
 }
 
-async fn serve_metrics(addr: &str) -> Result<()> {
+async fn serve(addr: &str, what: &str, app: axum::Router) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr))
         .await
-        .with_context(|| format!("failed to bind metrics address {addr}"))?;
-    tracing::info!(module = MODULE, "Serving metrics at {addr}");
-    tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
-            tracing::error!(module = MODULE, error = %e, "metrics server failed");
-        }
-    });
-    Ok(())
-}
-
-async fn serve_probe(addr: &str) -> Result<()> {
-    let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr))
-        .await
-        .with_context(|| format!("failed to bind probe address {addr}"))?;
-    tracing::info!(module = MODULE, "Serving probe at {addr}");
-    let app = axum::Router::new().fallback(|| async { "OK" });
-    tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, app).await {
-            tracing::error!(module = MODULE, error = %e, "probe server failed");
-        }
-    });
+        .with_context(|| format!("failed to bind {what} address {addr}"))?;
+    tracing::info!(module = MODULE, "Serving {what} at {addr}");
+    xatu_common::net::serve(listener, app);
     Ok(())
 }
 
@@ -196,22 +171,12 @@ fn start_clock_drift_sync(server: String, drift: Arc<AtomicI64>) {
     });
 }
 
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    Ok((effective, ignored))
-}
-
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let mut cfg: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &cfg.logging_level, "");
     tracing::info!(location = %args.config.display(), "Loaded config");
     cfg.validate()?;
-    if let Some(addr) = metrics_addr_override(&args) {
+    if let Some(addr) = xatu_common::config::env_or_flag(args.metrics_addr.as_deref(), "METRICS_ADDR") {
         tracing::info!(module = MODULE, address = %addr, "Overriding metrics address");
         cfg.metrics_addr = addr;
     }
@@ -253,10 +218,10 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     };
 
     if !cfg.metrics_addr.is_empty() {
-        serve_metrics(&cfg.metrics_addr).await?;
+        serve(&cfg.metrics_addr, "metrics", xatu_common::metrics::router()).await?;
     }
     if let Some(addr) = &cfg.probe_addr {
-        serve_probe(addr).await?;
+        serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?;
     }
     let id = uuid::Uuid::new_v4().to_string();
     tracing::info!(module = MODULE, version = %version::full(), id = %id, "Starting Xatu in consensus layer mimicry mode");
@@ -270,11 +235,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     }
 
     let client_meta = ClientMeta {
-        name: cfg.name.clone(),
-        version: version::short(),
-        id,
-        implementation: version::IMPLEMENTATION.into(),
-        os: version::os().into(),
         clock_drift: 0,
         ethereum: Some(Ethereum {
             network: Some(Network {
@@ -285,8 +245,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
             consensus: Some(Consensus::default()),
         }),
         labels: cfg.labels.clone(),
-        module_name: ModuleName::ClMimicry as i32,
-        ..Default::default()
+        ..version::client_meta(&cfg.name, id, ModuleName::ClMimicry)
     };
     let metrics = Metrics::new();
     let processor = Arc::new(Processor::new(ProcessorParts {
@@ -312,10 +271,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     }
 
     let exit_at_eof = input.exit_at_eof && input.input_type == "file";
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {
-        _ = tokio::signal::ctrl_c() => tracing::info!(module = MODULE, "Caught signal: interrupt"),
-        _ = sigterm.recv() => tracing::info!(module = MODULE, "Caught signal: terminated"),
+        signal = xatu_common::signal::wait() => tracing::info!(module = MODULE, "Caught signal: {signal}"),
         () = async {
             let _ = input_handle.await;
             while workers.join_next().await.is_some() {}
@@ -328,8 +285,18 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     })
     .await;
     tracing::info!(module = MODULE, "Flushing sinks");
+    let mut errs = Vec::new();
     for sink in &sinks {
-        sink.stop().await?;
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
-    Ok(())
+    for e in &errs {
+        tracing::error!(module = MODULE, error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow::anyhow!(errs.join("\n")))
+    }
 }

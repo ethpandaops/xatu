@@ -344,63 +344,59 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v2_beacon_block_access_list_summary payload"));
         };
         let a = additional_data!(event, EthV2BeaconBlockAccessListSummary);
-        if p.accounts_touched.as_ref().map(|v| v.value).is_none() {
+        if p.accounts_touched.as_ref().is_none() {
             return Err(invalid("nil payload.accounts_touched"));
         }
-        if p.bal_hash.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.bal_hash.as_ref().is_none() {
             return Err(invalid("nil payload.bal_hash"));
         }
-        if p.bal_size_bytes.as_ref().map(|v| v.value).is_none() {
+        if p.bal_size_bytes.as_ref().is_none() {
             return Err(invalid("nil payload.bal_size_bytes"));
         }
-        if p.balance_changes.as_ref().map(|v| v.value).is_none() {
+        if p.balance_changes.as_ref().is_none() {
             return Err(invalid("nil payload.balance_changes"));
         }
-        if p.code_changes.as_ref().map(|v| v.value).is_none() {
+        if p.code_changes.as_ref().is_none() {
             return Err(invalid("nil payload.code_changes"));
         }
-        if p.nonce_changes.as_ref().map(|v| v.value).is_none() {
+        if p.nonce_changes.as_ref().is_none() {
             return Err(invalid("nil payload.nonce_changes"));
         }
-        if p.storage_changes.as_ref().map(|v| v.value).is_none() {
+        if p.storage_changes.as_ref().is_none() {
             return Err(invalid("nil payload.storage_changes"));
         }
-        if p.storage_reads.as_ref().map(|v| v.value).is_none() {
+        if p.storage_reads.as_ref().is_none() {
             return Err(invalid("nil payload.storage_reads"));
         }
-        if p.storage_slots_changed.as_ref().map(|v| v.value).is_none() {
+        if p.storage_slots_changed.as_ref().is_none() {
             return Err(invalid("nil payload.storage_slots_changed"));
         }
-        if p.total_changes.as_ref().map(|v| v.value).is_none() {
+        if p.total_changes.as_ref().is_none() {
             return Err(invalid("nil payload.total_changes"));
         }
         if a.map_or("", |x| x.block_hash.as_str()).is_empty() {
             return Err(invalid("nil additional.block_hash"));
         }
-        if a.and_then(|x| x.block_number.as_ref()).map(|v| v.value).is_none() {
+        if a.and_then(|x| x.block_number.as_ref()).is_none() {
             return Err(invalid("nil additional.block_number"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -412,36 +408,20 @@ impl Flatten for Batch {
             a.and_then(|x| x.block.as_ref())
                 .map_or("", |x| x.version.as_str()),
         );
-        self.block_number.push(
-            a.and_then(|x| x.block_number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.block_number
+            .push(u64v(a.and_then(|x| x.block_number.as_ref())));
         self.block_hash.push(a.map_or("", |x| x.block_hash.as_str()));
-        self.accounts_touched
-            .push(p.accounts_touched.as_ref().map(|v| v.value).unwrap_or_default());
-        self.storage_slots_changed.push(
-            p.storage_slots_changed
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.storage_changes
-            .push(p.storage_changes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.storage_reads
-            .push(p.storage_reads.as_ref().map(|v| v.value).unwrap_or_default());
-        self.balance_changes
-            .push(p.balance_changes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.nonce_changes
-            .push(p.nonce_changes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.code_changes
-            .push(p.code_changes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.total_changes
-            .push(p.total_changes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.bal_size_bytes
-            .push(p.bal_size_bytes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.bal_hash
-            .push(p.bal_hash.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
+        self.accounts_touched.push(u32v(p.accounts_touched.as_ref()));
+        self.storage_slots_changed
+            .push(u32v(p.storage_slots_changed.as_ref()));
+        self.storage_changes.push(u32v(p.storage_changes.as_ref()));
+        self.storage_reads.push(u32v(p.storage_reads.as_ref()));
+        self.balance_changes.push(u32v(p.balance_changes.as_ref()));
+        self.nonce_changes.push(u32v(p.nonce_changes.as_ref()));
+        self.code_changes.push(u32v(p.code_changes.as_ref()));
+        self.total_changes.push(u32v(p.total_changes.as_ref()));
+        self.bal_size_bytes.push(u32v(p.bal_size_bytes.as_ref()));
+        self.bal_hash.push(strv(p.bal_hash.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

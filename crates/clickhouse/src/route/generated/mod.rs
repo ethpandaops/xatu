@@ -7,9 +7,11 @@
     clippy::cast_lossless,
     clippy::manual_is_variant_and,
     clippy::obfuscated_if_else,
+    clippy::redundant_closure,
     clippy::unnecessary_lazy_evaluations,
     clippy::wildcard_imports,
-    reason = "generated getter chains apply null-safe accessors and type conversions uniformly"
+    deprecated,
+    reason = "generated getter chains apply null-safe accessors and type conversions uniformly and still read deprecated fields the schema stores"
 )]
 
 pub(crate) mod beacon_api_eth_v1_beacon_blob;
@@ -219,6 +221,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_state_pending_partial_withdrawal::route(),
         canonical_beacon_state_ptc_member::route(),
         canonical_beacon_state_randao::route(),
+        canonical_beacon_sync_committee::route(),
         canonical_beacon_sync_committee_reward::route(),
         canonical_beacon_validators::route(),
         canonical_beacon_validators_pubkeys::route(),
@@ -248,8 +251,10 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         execution_state_size_delta::route(),
         execution_state_size::route(),
         libp2p_add_peer::route(),
+        libp2p_connected::route(),
         libp2p_data_column_completed::route(),
         libp2p_deliver_message::route(),
+        libp2p_disconnected::route(),
         libp2p_drop_rpc::route(),
         libp2p_duplicate_message::route(),
         libp2p_goodbye::route(),
@@ -268,6 +273,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         libp2p_graft::route(),
         libp2p_handle_metadata::route(),
         libp2p_handle_status::route(),
+        libp2p_identify::route(),
         libp2p_join::route(),
         libp2p_leave::route(),
         libp2p_prune::route(),
@@ -275,6 +281,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         libp2p_recv_rpc::route(),
         libp2p_reject_message::route(),
         libp2p_remove_peer::route(),
+        libp2p_rpc_data_column_custody_probe::route(),
         libp2p_rpc_meta_control_graft::route(),
         libp2p_rpc_meta_control_idontwant::route(),
         libp2p_rpc_meta_control_ihave::route(),
@@ -283,10 +290,13 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         libp2p_rpc_meta_message::route(),
         libp2p_rpc_meta_subscription::route(),
         libp2p_send_rpc::route(),
+        libp2p_synthetic_heartbeat::route(),
         mempool_blob_transaction_announcement::route(),
         mempool_transaction_removed::route(),
         mev_relay_bid_trace::route(),
         mev_relay_proposer_payload_delivered::route(),
         mev_relay_validator_registration::route(),
+        node_record_consensus::route(),
+        node_record_execution::route(),
     ]
 }

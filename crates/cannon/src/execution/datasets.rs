@@ -2,7 +2,10 @@ use std::{collections::HashMap, fs::File, path::PathBuf};
 
 use anyhow::{Context, Result, bail};
 use arrow::{
-    array::{Array, ArrayRef, AsArray, BooleanArray, RecordBatch, StringArray, UInt64Array},
+    array::{
+        Array, ArrayRef, AsArray, BooleanArray, LargeStringArray, RecordBatch, StringArray, StringViewArray,
+        UInt64Array,
+    },
     compute::cast,
     datatypes::{DataType, UInt64Type},
 };
@@ -553,14 +556,13 @@ impl Dataset {
         Ok(Rows { batches })
     }
 
-    pub(crate) fn payloads(self, rows: &Rows, chunk_size: i64) -> Vec<D> {
+    pub(crate) fn payloads(self, rows: &Rows, size: usize) -> Vec<D> {
         let all: Vec<Row<'_>> = rows.iter().collect();
         let index = if self.stamps_internal_index() {
             internal_index(&all)
         } else {
             vec![0; all.len()]
         };
-        let size = usize::try_from(chunk_size).ok().filter(|s| *s > 0).unwrap_or(100);
         all.chunks(size)
             .zip(index.chunks(size))
             .map(|(rows, index)| self.payload(rows, index))
@@ -840,8 +842,6 @@ fn trace(r: &Row<'_>, i: u32) -> x::ExecutionTrace {
     }
 }
 
-// 1-based ordinal within each `(block_number, transaction_hash)` group in cryo's row order, as the legacy
-// pipeline's `groupby(block_number, transaction_hash).cumcount() + 1` assigned it.
 fn internal_index(rows: &[Row<'_>]) -> Vec<u32> {
     let mut seen: HashMap<(u64, &str), u32> = HashMap::with_capacity(rows.len());
     rows.iter()
@@ -857,6 +857,8 @@ fn internal_index(rows: &[Row<'_>]) -> Vec<u32> {
 
 enum Col {
     Str(StringArray),
+    LargeStr(LargeStringArray),
+    StrView(StringViewArray),
     Int(UInt64Array),
     Bool(BooleanArray),
     Missing,
@@ -867,7 +869,6 @@ struct Batch {
     cols: HashMap<&'static str, Col>,
 }
 
-// A null or absent column reads as the zero value.
 pub(crate) struct Rows {
     batches: Vec<Batch>,
 }
@@ -894,6 +895,8 @@ impl<'a> Row<'a> {
     fn str_ref(&self, name: &str) -> &'a str {
         match self.col(name) {
             Col::Str(a) if a.is_valid(self.i) => a.value(self.i),
+            Col::LargeStr(a) if a.is_valid(self.i) => a.value(self.i),
+            Col::StrView(a) if a.is_valid(self.i) => a.value(self.i),
             _ => "",
         }
     }
@@ -966,9 +969,9 @@ fn convert(batch: &RecordBatch, fields: &'static [(&'static str, Kind)]) -> Resu
 fn column(name: &str, array: &ArrayRef, kind: Kind) -> Result<Col> {
     let dt = array.data_type();
     let col = match kind {
-        Str if matches!(dt, DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View) => {
-            Col::Str(cast(array, &DataType::Utf8)?.as_string::<i32>().clone())
-        }
+        Str if *dt == DataType::Utf8 => Col::Str(array.as_string::<i32>().clone()),
+        Str if *dt == DataType::LargeUtf8 => Col::LargeStr(array.as_string::<i64>().clone()),
+        Str if *dt == DataType::Utf8View => Col::StrView(array.as_string_view().clone()),
         Int if dt.is_integer() => Col::Int(
             cast(array, &DataType::UInt64)?
                 .as_primitive::<UInt64Type>()
@@ -1101,7 +1104,7 @@ mod tests {
             ],
         );
         let rows = Dataset::Logs.read(&[a, b]).unwrap();
-        let payloads = Dataset::Logs.payloads(&rows, 0);
+        let payloads = Dataset::Logs.payloads(&rows, 100);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(payloads.len(), 1);
         let Some(D::ExecutionCanonicalLogs(logs)) = payloads.into_iter().next() else {

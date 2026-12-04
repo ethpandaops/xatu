@@ -8,14 +8,14 @@ use std::{
 
 use secp256k1::SecretKey;
 use tokio::sync::SetOnce;
-use tokio::time::{sleep, timeout};
+use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 use xatu_common::rpcbootstrap::Bootstrap;
 use xatu_proto::xatu::{ConsensusNodeStatus, ExecutionNodeStatus};
 
 use crate::{
     config::{ConsensusConfig, ExecutionConfig},
-    consensus::{CrawlOutcome, Crawler},
+    consensus::Crawler,
     execution::{self, Failure},
     metrics::METRICS,
 };
@@ -79,14 +79,7 @@ impl Status {
     }
 
     pub(crate) fn add_execution_node_records(&self, records: Vec<String>) {
-        let active = self
-            .active_execution
-            .fetch_add(records.len() as i64, Ordering::Relaxed)
-            + records.len() as i64;
-        METRICS
-            .active_dialing
-            .with_label_values(&["execution"])
-            .set(active as f64);
+        add_active(&self.active_execution, "execution", records.len() as i64);
         for record in records {
             let cfg = self.execution.clone();
             let key = self.key;
@@ -100,24 +93,13 @@ impl Status {
                         () = dial_execution(&record, &cfg, &key, &handler, &cancel) => {}
                     }
                 }
-                let now = active.fetch_sub(1, Ordering::Relaxed) - 1;
-                METRICS
-                    .active_dialing
-                    .with_label_values(&["execution"])
-                    .set(now as f64);
+                add_active(&active, "execution", -1);
             });
         }
     }
 
     pub(crate) fn add_consensus_node_records(&self, records: Vec<String>) {
-        let active = self
-            .active_consensus
-            .fetch_add(records.len() as i64, Ordering::Relaxed)
-            + records.len() as i64;
-        METRICS
-            .active_dialing
-            .with_label_values(&["consensus"])
-            .set(active as f64);
+        add_active(&self.active_consensus, "consensus", records.len() as i64);
         for record in records {
             let crawler = self.crawler.clone();
             let handler = self.on_consensus.clone();
@@ -134,7 +116,7 @@ impl Status {
                     let result = match crawler.crawl(&record) {
                         Ok(rx) => tokio::select! {
                             () = cancel.cancelled() => None,
-                            r = timeout(wait, rx) => Some(r),
+                            r = rx => Some(r),
                         },
                         Err(e) => {
                             tracing::debug!(error = %e, module = crate::MODULE_P2P, "failed to create consensus peer");
@@ -143,13 +125,12 @@ impl Status {
                     };
                     if let Some(r) = result {
                         let connected = match r {
-                            Ok(Ok(CrawlOutcome::Success(status))) => {
-                                handler(*status).await;
+                            Ok(status) => {
+                                handler(status).await;
                                 true
                             }
-                            _ => false,
+                            Err(_) => false,
                         };
-                        crawler.forget(&record);
                         let label = if connected { "success" } else { "failed" };
                         METRICS
                             .dialed_node_records
@@ -159,14 +140,15 @@ impl Status {
                 } else if !cancel.is_cancelled() {
                     tracing::error!(module = crate::MODULE_P2P, "consensus crawler not initialized");
                 }
-                let now = active.fetch_sub(1, Ordering::Relaxed) - 1;
-                METRICS
-                    .active_dialing
-                    .with_label_values(&["consensus"])
-                    .set(now as f64);
+                add_active(&active, "consensus", -1);
             });
         }
     }
+}
+
+fn add_active(active: &AtomicI64, layer: &str, delta: i64) {
+    let now = active.fetch_add(delta, Ordering::Relaxed) + delta;
+    METRICS.active_dialing.with_label_values(&[layer]).set(now as f64);
 }
 
 async fn dial_execution(
@@ -238,3 +220,136 @@ async fn bootstrap(url: &str) -> Result<Option<Arc<Bootstrap>>, String> {
 }
 
 pub(crate) const STALE_INTERVAL: Duration = Duration::from_secs(5);
+
+#[cfg(test)]
+mod tests {
+    use std::net::Ipv4Addr;
+
+    use axum::{Json, Router, routing::get};
+    use discv5::Enr;
+    use enr::CombinedKey;
+    use serde_json::json;
+    use tokio::time::Instant;
+
+    use super::*;
+    use crate::config::EthereumConfig;
+
+    async fn beacon() -> String {
+        let root = format!("0x{}", "00".repeat(32));
+        let checkpoint = json!({ "epoch": "0", "root": root });
+        let finality = json!({ "data": {
+            "previous_justified": checkpoint,
+            "current_justified": checkpoint,
+            "finalized": checkpoint,
+        }});
+        let header = json!({ "data": {
+            "root": root,
+            "canonical": true,
+            "header": {
+                "message": {
+                    "slot": "0",
+                    "proposer_index": "0",
+                    "parent_root": root,
+                    "state_root": root,
+                    "body_root": root,
+                },
+                "signature": format!("0x{}", "00".repeat(96)),
+            },
+        }});
+        let genesis = json!({ "data": {
+            "genesis_time": "0",
+            "genesis_validators_root": root,
+            "genesis_fork_version": "0x00000000",
+        }});
+        let spec = json!({ "data": crate::beacon::tests::mainnet_spec() });
+        let app = Router::new()
+            .route(
+                "/eth/v1/beacon/genesis",
+                get(move || async move { Json(genesis) }),
+            )
+            .route("/eth/v1/config/spec", get(move || async move { Json(spec) }))
+            .route(
+                "/eth/v1/beacon/states/head/finality_checkpoints",
+                get(move || async move { Json(finality) }),
+            )
+            .route(
+                "/eth/v1/beacon/headers/head",
+                get(move || async move { Json(header) }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        address
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_peer_the_crawler_skips_releases_its_worker_at_once() {
+        let consensus = ConsensusConfig::default();
+        let eth = EthereumConfig {
+            beacon_node_address: beacon().await,
+            ..EthereumConfig::default()
+        };
+        let cancel = CancellationToken::new();
+        let crawler = Arc::new(SetOnce::new());
+        let _ = crawler.set(Crawler::new(&eth, &consensus, cancel.clone()).await.unwrap());
+        let status = Status::new(
+            ExecutionConfig::default(),
+            consensus.clone(),
+            crawler,
+            Arc::new(|_| Box::pin(async {})),
+            Arc::new(|_| Box::pin(async {})),
+            cancel,
+        );
+        let off_network = Enr::builder()
+            .ip4(Ipv4Addr::new(1, 2, 3, 4))
+            .tcp4(9000)
+            .build(&CombinedKey::generate_secp256k1())
+            .unwrap();
+
+        let started = Instant::now();
+        status.add_consensus_node_records(vec![off_network.to_base64()]);
+        assert!(status.wait_idle(consensus.connection_timeout * 2).await);
+        assert!(
+            started.elapsed() < consensus.connection_timeout,
+            "worker held for {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_crawl_finishing_after_the_connection_timeout_is_still_recorded() {
+        let consensus = ConsensusConfig::default();
+        let eth = EthereumConfig {
+            beacon_node_address: beacon().await,
+            ..EthereumConfig::default()
+        };
+        let cancel = CancellationToken::new();
+        let crawler = Crawler::new(&eth, &consensus, cancel.clone()).await.unwrap();
+        let reply_after = consensus.connection_timeout * 2 / 3;
+        let peer = crate::consensus::tests::slow_peer(&crawler, reply_after).await;
+        let ready = Arc::new(SetOnce::new());
+        let _ = ready.set(crawler);
+        let recorded = Arc::new(parking_lot::Mutex::new(Vec::new()));
+        let status = Status::new(
+            ExecutionConfig::default(),
+            consensus.clone(),
+            ready,
+            Arc::new(|_| Box::pin(async {})),
+            Arc::new({
+                let recorded = recorded.clone();
+                move |s| {
+                    recorded.lock().push(s);
+                    Box::pin(async {})
+                }
+            }),
+            cancel,
+        );
+
+        let started = Instant::now();
+        status.add_consensus_node_records(vec![peer]);
+        assert!(status.wait_idle(consensus.connection_timeout * 4).await);
+
+        assert!(started.elapsed() > consensus.connection_timeout);
+        assert_eq!(recorded.lock().len(), 1);
+    }
+}

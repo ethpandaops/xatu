@@ -98,48 +98,37 @@ impl Flatten for Batch {
             ));
         };
         let a = additional_data!(event, EthV1BeaconStateExecutionPayloadAvailability);
-        if p.available.as_ref().map(|v| v.value).is_none() {
+        if p.available.as_ref().is_none() {
             return Err(invalid("nil payload.available"));
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
         if a.and_then(|x| x.slot.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.slot.number"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
-            a.and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.slot
+            .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.state_id.push(a.map_or("", |x| x.state_id.as_str()));
-        self.available
-            .push(p.available.as_ref().map(|v| v.value).unwrap_or_default());
+        self.available.push(boolv(p.available.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

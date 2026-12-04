@@ -298,25 +298,21 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -344,31 +340,25 @@ impl Flatten for Batch {
                 .and_then(|x| x.data.as_ref())
                 .map_or("", |x| x.beacon_block_root.as_str()),
         );
-        self.attestation_1_data_slot.push(
+        self.attestation_1_data_slot.push(u64v(
             p.attestation_1
                 .as_ref()
                 .and_then(|x| x.data.as_ref())
-                .and_then(|x| x.slot.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.attestation_1_data_index.push(
+                .and_then(|x| x.slot.as_ref()),
+        ) as u32);
+        self.attestation_1_data_index.push(u64v(
             p.attestation_1
                 .as_ref()
                 .and_then(|x| x.data.as_ref())
-                .and_then(|x| x.index.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.attestation_1_data_source_epoch.push(
+                .and_then(|x| x.index.as_ref()),
+        ) as u32);
+        self.attestation_1_data_source_epoch.push(u64v(
             p.attestation_1
                 .as_ref()
                 .and_then(|x| x.data.as_ref())
                 .and_then(|x| x.source.as_ref())
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.epoch.as_ref()),
+        ) as u32);
         self.attestation_1_data_source_root.push(
             p.attestation_1
                 .as_ref()
@@ -376,15 +366,13 @@ impl Flatten for Batch {
                 .and_then(|x| x.source.as_ref())
                 .map_or("", |x| x.root.as_str()),
         );
-        self.attestation_1_data_target_epoch.push(
+        self.attestation_1_data_target_epoch.push(u64v(
             p.attestation_1
                 .as_ref()
                 .and_then(|x| x.data.as_ref())
                 .and_then(|x| x.target.as_ref())
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.epoch.as_ref()),
+        ) as u32);
         self.attestation_1_data_target_root.push(
             p.attestation_1
                 .as_ref()
@@ -408,31 +396,25 @@ impl Flatten for Batch {
                 .and_then(|x| x.data.as_ref())
                 .map_or("", |x| x.beacon_block_root.as_str()),
         );
-        self.attestation_2_data_slot.push(
+        self.attestation_2_data_slot.push(u64v(
             p.attestation_2
                 .as_ref()
                 .and_then(|x| x.data.as_ref())
-                .and_then(|x| x.slot.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.attestation_2_data_index.push(
+                .and_then(|x| x.slot.as_ref()),
+        ) as u32);
+        self.attestation_2_data_index.push(u64v(
             p.attestation_2
                 .as_ref()
                 .and_then(|x| x.data.as_ref())
-                .and_then(|x| x.index.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.attestation_2_data_source_epoch.push(
+                .and_then(|x| x.index.as_ref()),
+        ) as u32);
+        self.attestation_2_data_source_epoch.push(u64v(
             p.attestation_2
                 .as_ref()
                 .and_then(|x| x.data.as_ref())
                 .and_then(|x| x.source.as_ref())
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.epoch.as_ref()),
+        ) as u32);
         self.attestation_2_data_source_root.push(
             p.attestation_2
                 .as_ref()
@@ -440,15 +422,13 @@ impl Flatten for Batch {
                 .and_then(|x| x.source.as_ref())
                 .map_or("", |x| x.root.as_str()),
         );
-        self.attestation_2_data_target_epoch.push(
+        self.attestation_2_data_target_epoch.push(u64v(
             p.attestation_2
                 .as_ref()
                 .and_then(|x| x.data.as_ref())
                 .and_then(|x| x.target.as_ref())
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.epoch.as_ref()),
+        ) as u32);
         self.attestation_2_data_target_root.push(
             p.attestation_2
                 .as_ref()

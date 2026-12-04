@@ -130,7 +130,7 @@ impl Flatten for Batch {
         if p.block_root.is_empty() {
             return Err(invalid("nil payload.block_root"));
         }
-        if p.index.as_ref().map(|v| v.value).is_none() {
+        if p.index.as_ref().is_none() {
             return Err(invalid("nil payload.index"));
         }
         if p.kzg_commitment.is_empty() {
@@ -139,15 +139,14 @@ impl Flatten for Batch {
         if p.kzg_proof.is_empty() {
             return Err(invalid("nil payload.kzg_proof"));
         }
-        if p.proposer_index.as_ref().map(|v| v.value).is_none() {
+        if p.proposer_index.as_ref().is_none() {
             return Err(invalid("nil payload.proposer_index"));
         }
-        if p.slot.as_ref().map(|v| v.value).is_none() {
+        if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
@@ -160,7 +159,6 @@ impl Flatten for Batch {
         }
         if a.and_then(|x| x.slot.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.slot.number"));
@@ -176,22 +174,14 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
-            a.and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.slot
+            .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
@@ -202,15 +192,10 @@ impl Flatten for Batch {
             .push(a.map_or("", |x| x.versioned_hash.as_str()));
         self.kzg_commitment.push(p.kzg_commitment.as_str());
         self.kzg_proof.push(p.kzg_proof.as_str());
-        self.proposer_index
-            .push(p.proposer_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.blob_index
-            .push(p.index.as_ref().map(|v| v.value).unwrap_or_default());
-        self.blob_size.push(
-            a.and_then(|x| x.data_size.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.proposer_index.push(u64v(p.proposer_index.as_ref()) as u32);
+        self.blob_index.push(u64v(p.index.as_ref()));
+        self.blob_size
+            .push(u64v(a.and_then(|x| x.data_size.as_ref())) as u32);
         self.blob_empty_size.push(
             a.and_then(|x| x.data_empty_size.as_ref())
                 .map(|v| v.value)

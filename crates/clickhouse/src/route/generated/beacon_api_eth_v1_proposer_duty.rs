@@ -290,34 +290,29 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_proposer_duty payload"));
         };
         let a = additional_data!(event, EthV1ProposerDuty);
-        if p.slot.as_ref().map(|v| v.value).is_none() {
+        if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }
-        if p.validator_index.as_ref().map(|v| v.value).is_none() {
+        if p.validator_index.as_ref().is_none() {
             return Err(invalid("nil payload.validator_index"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot
-            .push(p.slot.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.slot.push(u64v(p.slot.as_ref()) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.proposer_validator_index
-            .push(p.validator_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+            .push(u64v(p.validator_index.as_ref()) as u32);
         self.proposer_pubkey.push(p.pubkey.as_str());
         self.append_metadata(event);
         self.rows += 1;

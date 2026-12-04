@@ -65,6 +65,9 @@ pub struct ClickHouseConfig {
     /// DSN of the database every service writes to, such as
     /// `clickhouse://default:password@localhost:9000/mainnet`.
     pub dsn: String,
+    /// TLS settings for the DSN, used by the migration and every service's
+    /// `clickhouse` output.
+    pub tls: xatu_clickhouse::config::TlsConfig,
     /// Applies the embedded schema to the DSN's database before any service
     /// starts.
     pub migrate: bool,
@@ -76,6 +79,7 @@ impl Default for ClickHouseConfig {
     fn default() -> Self {
         Self {
             dsn: String::new(),
+            tls: xatu_clickhouse::config::TlsConfig::default(),
             migrate: true,
             insert_settings: serde_yaml::Mapping::default(),
         }
@@ -133,6 +137,8 @@ pub type Running = Pin<Box<dyn Future<Output = Result<()>> + Send>>;
 
 const STOP_DEADLINE: Duration = Duration::from_secs(300);
 
+const MIN_WORKER_THREADS: usize = 2;
+
 const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 
 const FIRST_RESTART_DELAY: Duration = Duration::from_secs(1);
@@ -180,17 +186,22 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 ///
 /// Each instance of a service runs on its own runtime, whose threads add
 /// `service=<name>` to every log line, including those of the tasks the
-/// service spawns.
+/// service spawns. The services share the available parallelism: each
+/// runtime gets an equal share of it as worker threads, and at least two.
 pub async fn run_config(config: Config) -> Result<()> {
     config.validate()?;
     if config.clickhouse.migrate {
-        xatu_clickhouse::migration::up(&config.clickhouse.dsn).await?;
+        xatu_clickhouse::migration::up_with_tls(&config.clickhouse.dsn, &config.clickhouse.tls).await?;
     }
     serve_metrics(config.metrics_addr.clone());
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .div_ceil(config.services.len())
+        .max(MIN_WORKER_THREADS);
     let services = config
         .services
         .iter()
-        .map(|service| on_own_runtime(&config.clickhouse, service))
+        .map(|service| on_own_runtime(&config.clickhouse, service, workers))
         .collect();
     supervise(services, signal()).await
 }
@@ -332,36 +343,27 @@ async fn drain(mut running: JoinSet<()>) {
 }
 
 async fn signal() {
-    let terminate = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(mut term) => {
-                term.recv().await;
-            }
-            Err(_) => std::future::pending().await,
-        }
-    };
-    tokio::select! {
-        _ = tokio::signal::ctrl_c() => {}
-        () = terminate => {}
-    }
+    tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
 }
 
-fn on_own_runtime(clickhouse: &ClickHouseConfig, service: &ServiceConfig) -> Service {
+fn on_own_runtime(clickhouse: &ClickHouseConfig, service: &ServiceConfig, workers: usize) -> Service {
     let config = Arc::new((clickhouse.clone(), service.clone()));
     Service {
         name: service.name.clone(),
-        start: Box::new(move |instance| Box::pin(run_on_own_runtime(Arc::clone(&config), instance))),
+        start: Box::new(move |instance| Box::pin(run_on_own_runtime(Arc::clone(&config), workers, instance))),
     }
 }
 
 async fn run_on_own_runtime(
     config: Arc<(ClickHouseConfig, ServiceConfig)>,
+    workers: usize,
     instance: Instance,
 ) -> Result<()> {
     let name = config.1.name.clone();
     let runtime = {
         let name = name.clone();
         tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(workers)
             .enable_all()
             .thread_name(format!("xatu-{name}"))
             .on_thread_start(move || xatu_common::logging::set_thread_field("service", &name))
@@ -409,15 +411,8 @@ fn serve_metrics(addr: String) {
     if addr.is_empty() {
         return;
     }
-    tokio::spawn(async move {
-        let served = async {
-            let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(&addr)).await?;
-            axum::serve(listener, xatu_common::metrics::router()).await?;
-            Ok::<_, anyhow::Error>(())
-        };
-        if let Err(e) = served.await {
-            tracing::error!(error = %e, "Metrics server stopped");
-        }
+    xatu_common::net::spawn_server(addr, xatu_common::metrics::router(), |_, e| {
+        tracing::error!(error = %e, "Metrics server stopped");
     });
 }
 
@@ -436,6 +431,10 @@ fn clickhouse_output(
     );
     let mut config = serde_yaml::Mapping::new();
     config.insert("dsn".into(), clickhouse.dsn.clone().into());
+    config.insert(
+        "tls".into(),
+        serde_yaml::to_value(&clickhouse.tls).unwrap_or_default(),
+    );
     config.insert("metricsSubsystem".into(), metrics_subsystem.into());
     config.insert("defaults".into(), serde_yaml::Value::Mapping(defaults));
     let mut output = serde_yaml::Mapping::new();
@@ -444,6 +443,25 @@ fn clickhouse_output(
     output.insert("shippingMethod".into(), shipping.into());
     output.insert("config".into(), serde_yaml::Value::Mapping(config));
     serde_yaml::Value::Mapping(output)
+}
+
+#[cfg(any(feature = "cannon", feature = "discovery"))]
+/// Keeps a cannon's or discovery's coordinator state in the shared database
+/// unless the block sets another coordinator type or `ClickHouse` DSN.
+fn clickhouse_coordinator(config: &mut serde_yaml::Value, clickhouse: &ClickHouseConfig) {
+    xatu_common::config::set_default(config, &["coordinator", "type"], "clickhouse".into());
+    if config["coordinator"]["clickhouse"]["dsn"].is_null() {
+        xatu_common::config::set_default(
+            config,
+            &["coordinator", "clickhouse", "tls"],
+            serde_yaml::to_value(&clickhouse.tls).unwrap_or_default(),
+        );
+        xatu_common::config::set_default(
+            config,
+            &["coordinator", "clickhouse", "dsn"],
+            clickhouse.dsn.clone().into(),
+        );
+    }
 }
 
 fn prepend_output(config: &mut serde_yaml::Value, path: &[&str], output: serde_yaml::Value) {
@@ -485,13 +503,8 @@ fn new_service(
         #[cfg(feature = "cannon")]
         "cannon" => {
             outputs(&mut config, &["outputs"], "", "sync");
-            Ok(Box::pin(xatu_cannon::service(
-                name,
-                &clickhouse.dsn,
-                config,
-                shutdown,
-                ready,
-            )?))
+            clickhouse_coordinator(&mut config, clickhouse);
+            Ok(Box::pin(xatu_cannon::service(name, config, shutdown, ready)?))
         }
         #[cfg(feature = "sentry")]
         "sentry" => {
@@ -513,27 +526,14 @@ fn new_service(
         #[cfg(feature = "discovery")]
         "discovery" => {
             outputs(&mut config, &["outputs"], "discovery", "async");
-            Ok(Box::pin(xatu_discovery::service(
-                &clickhouse.dsn,
-                config,
-                shutdown,
-                ready,
-            )?))
+            clickhouse_coordinator(&mut config, clickhouse);
+            Ok(Box::pin(xatu_discovery::service(config, shutdown, ready)?))
         }
         other => {
             let _ = (&mut config, name, outputs, shutdown, ready);
             bail!("service type {other:?} is not built into this binary")
         }
     }
-}
-
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores. Service `config` blocks are checked by each component's own
-/// `parity_config`.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    Ok((serde_json::to_value(&config)?, ignored))
 }
 
 #[cfg(test)]
@@ -584,7 +584,7 @@ mod tests {
     #[test]
     fn the_clickhouse_output_goes_ahead_of_the_service_outputs() {
         let clickhouse =
-            config("clickhouse: {dsn: 'clickhouse://h:9000/db', insertSettings: {insert_quorum: 0}}")
+            config("clickhouse: {dsn: 'clickhouse://h:9000/db', tls: {enabled: true, insecureSkipVerify: true}, insertSettings: {insert_quorum: 0}}")
                 .clickhouse;
         let mut block: serde_yaml::Value =
             serde_yaml::from_str("outputs: [{name: own, type: stdout}]").unwrap();
@@ -602,6 +602,7 @@ mod tests {
         let sink: xatu_clickhouse::sink::SinkConfig =
             xatu_common::output::decode(&outputs[0].config).unwrap();
         assert_eq!(sink.clickhouse.dsn, "clickhouse://h:9000/db");
+        assert!(sink.clickhouse.tls.enabled && sink.clickhouse.tls.insecure_skip_verify);
         assert_eq!(sink.metrics_subsystem, "sentry");
         let table = sink.clickhouse.table_config_for("canonical_beacon_block");
         assert_eq!(
@@ -619,6 +620,33 @@ mod tests {
             empty["services"]["eventIngester"]["outputs"][0]["shippingMethod"],
             serde_yaml::Value::from("sync")
         );
+    }
+
+    #[cfg(any(feature = "cannon", feature = "discovery"))]
+    #[test]
+    fn coordinators_use_the_shared_database_and_its_tls() {
+        let clickhouse =
+            config("clickhouse: {dsn: 'clickhouse://h:9440/db', tls: {enabled: true, caFile: /ca.pem}}")
+                .clickhouse;
+        let mut block = serde_yaml::Value::Null;
+        clickhouse_coordinator(&mut block, &clickhouse);
+        let want: serde_yaml::Value = serde_yaml::from_str(
+            "type: clickhouse\nclickhouse:\n  dsn: 'clickhouse://h:9440/db'\n  tls: {enabled: true, caFile: /ca.pem, certFile: '', keyFile: '', insecureSkipVerify: false}",
+        )
+        .unwrap();
+        assert_eq!(block["coordinator"], want);
+
+        let mut own: serde_yaml::Value =
+            serde_yaml::from_str("coordinator: {clickhouse: {dsn: 'clickhouse://other:9000/db'}}").unwrap();
+        clickhouse_coordinator(&mut own, &clickhouse);
+        assert_eq!(
+            own["coordinator"]["clickhouse"],
+            serde_yaml::from_str::<serde_yaml::Value>("dsn: 'clickhouse://other:9000/db'").unwrap()
+        );
+
+        let mut grpc: serde_yaml::Value = serde_yaml::from_str("coordinator: {type: grpc}").unwrap();
+        clickhouse_coordinator(&mut grpc, &clickhouse);
+        assert_eq!(grpc["coordinator"]["type"], serde_yaml::Value::from("grpc"));
     }
 
     fn service(name: &str, start: impl Fn(Instance) -> Running + Send + Sync + 'static) -> Service {

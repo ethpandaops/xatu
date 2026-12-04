@@ -117,8 +117,7 @@ impl Flatten for Batch {
             self.author
                 .push(x.author.as_ref().map(|v| v.value.as_str()).filter(|v| *v != "0x"));
             self.gas_used.push(x.gas_used.as_ref().map(|v| v.value));
-            self.gas_limit
-                .push(x.gas_limit.as_ref().map(|v| v.value).unwrap_or_default());
+            self.gas_limit.push(u64v(x.gas_limit.as_ref()));
             self.extra_data.push(
                 x.extra_data
                     .as_ref()

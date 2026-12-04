@@ -24,10 +24,10 @@ use anyhow::{Context, Result, anyhow};
 use tokio::sync::{oneshot, watch};
 use tokio_util::sync::CancellationToken;
 use tonic::{codec::CompressionEncoding, server::NamedService};
-use tonic_health::pb::health_check_response::ServingStatus;
 use xatu_proto::xatu::{coordinator_server::CoordinatorServer, event_ingester_server::EventIngesterServer};
 
 pub use config::Config;
+use health::ServingStatus;
 
 const MAX_RECV_MSG_SIZE: usize = 100 * 1024 * 1024;
 const EVENT_INGESTER: &str = "xatu.EventIngester";
@@ -60,61 +60,27 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn override_value(flag: Option<&String>, env: &str) -> Option<String> {
-    let mut v = flag.cloned().unwrap_or_default();
-    if let Ok(e) = std::env::var(env)
-        && !e.is_empty()
-    {
-        v = e;
-    }
-    (!v.is_empty()).then_some(v)
-}
-
 impl Args {
     fn overrides(&self) -> config::Override {
+        use xatu_common::config::env_or_flag;
         config::Override {
-            basic_auth_username: override_value(
-                self.basic_auth_username.as_ref(),
+            basic_auth_username: env_or_flag(
+                self.basic_auth_username.as_deref(),
                 "SERVER_EVENT_INGESTER_BASIC_AUTH_USERNAME",
             )
             .unwrap_or_default(),
-            basic_auth_password: override_value(
-                self.basic_auth_password.as_ref(),
+            basic_auth_password: env_or_flag(
+                self.basic_auth_password.as_deref(),
                 "SERVER_EVENT_INGESTER_BASIC_AUTH_PASSWORD",
             )
             .unwrap_or_default(),
-            coordinator_auth_secret: override_value(
-                self.coordinator_auth_secret.as_ref(),
+            coordinator_auth_secret: env_or_flag(
+                self.coordinator_auth_secret.as_deref(),
                 "SERVER_COORDINATOR_AUTH_SECRET",
             ),
-            metrics_addr: override_value(self.metrics_addr.as_ref(), "METRICS_ADDR"),
+            metrics_addr: env_or_flag(self.metrics_addr.as_deref(), "METRICS_ADDR"),
         }
     }
-}
-
-/// Effective config and ignored keys for `bench/parity/config.py`, with the
-/// store, geoip and output `config` blocks resolved to their typed configs.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    if config.store.config.is_some() {
-        effective["store"]["config"] = match config.store.store_type.as_str() {
-            "memory" => serde_json::json!({}),
-            "redis-server" | "redis-cluster" => xatu_common::parity::to_json(
-                &xatu_common::output::decode::<store::RedisConfig>(&config.store.config)?,
-            )?,
-            _ => serde_json::to_value(&config.store.config)?,
-        };
-    }
-    if config.geoip.config.is_some() && config.geoip.provider_type == "maxmind" {
-        effective["geoip"]["config"] = xatu_common::parity::to_json(&xatu_common::output::decode::<
-            geoip::MaxmindConfig,
-        >(&config.geoip.config)?)?;
-    }
-    effective["services"]["eventIngester"]["outputs"] =
-        xatu_common::parity::outputs(&config.services.event_ingester.outputs)?;
-    Ok((effective, ignored))
 }
 
 fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) {
@@ -135,21 +101,6 @@ fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) {
     });
 }
 
-async fn shutdown_signal() {
-    let ctrl_c = tokio::signal::ctrl_c();
-    #[cfg(unix)]
-    {
-        if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            tokio::select! {
-                _ = ctrl_c => {}
-                _ = term.recv() => {}
-            }
-            return;
-        }
-    }
-    let _ = ctrl_c.await;
-}
-
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let mut cfg: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &cfg.logging_level, "");
@@ -157,7 +108,18 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     cfg.validate()?;
     cfg.apply_overrides(&args.overrides())
         .map_err(|e| anyhow!("failed to apply overrides: {e}"))?;
-    start(cfg, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            if started.await.is_ok() {
+                xatu_common::signal::wait().await;
+                shutdown.cancel();
+            }
+        }
+    });
+    start(cfg, shutdown, ready).await?;
     tracing::info!("Xatu server exited - cya!");
     Ok(())
 }
@@ -165,8 +127,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 /// Builds the server of a `xatu run` service from its `config` block, with
 /// the event ingester enabled and the service `name` as its client name salt
 /// unless the block sets them. The returned future sends `ready` once it is
-/// listening, and runs it until a shutdown signal or until `shutdown` is
-/// cancelled; `xatu run` serves its metrics.
+/// listening, and runs it until `shutdown` is cancelled; `xatu run` serves its
+/// metrics and handles signals.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
@@ -200,17 +162,22 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         None
     };
     let cache = Arc::new(store::Cache::new(&cfg.store)?);
-    cache.spawn_janitor();
     let geo = if cfg.geoip.enabled {
         Some(Arc::new(geoip::Provider::new(&cfg.geoip)?))
     } else {
         None
     };
 
-    let ingester = if cfg.services.event_ingester.enabled {
+    let event_ingester = cfg.services.event_ingester.enabled;
+    let pipeline = if event_ingester || cfg.http_ingester.enabled {
+        let module = if event_ingester {
+            "event-ingester"
+        } else {
+            "http-ingester"
+        };
         Some(Arc::new(
             ingest::Pipeline::new(
-                "event-ingester",
+                module,
                 &cfg.services.event_ingester,
                 drift.clone(),
                 geo.clone(),
@@ -233,21 +200,6 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     } else {
         None
     };
-    let http = if cfg.http_ingester.enabled {
-        Some(Arc::new(
-            ingest::Pipeline::new(
-                "http-ingester",
-                &cfg.services.event_ingester,
-                drift.clone(),
-                geo.clone(),
-                cache.clone(),
-            )
-            .map_err(|e| anyhow!("failed to create HTTP ingester: failed to create pipeline: {e}"))?,
-        ))
-    } else {
-        None
-    };
-
     spawn_clock_drift(cfg.ntp_server.clone(), drift.clone());
     if !cfg.metrics_addr.is_empty() {
         tracing::info!(component = "server", addr = %cfg.metrics_addr, "Starting metrics server");
@@ -260,31 +212,30 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
 
     let health = health::Health::default();
 
-    let limits = match &cfg.keepalive_params {
+    let limits = match cfg.keepalive_params {
         Some(k) if k.enabled == Some(true) => {
             tracing::info!(component = "server", params = %k.describe(), "Enabling keepalive");
-            serve::Limits {
-                keepalive_interval: k.time,
-                keepalive_timeout: k.timeout,
-                max_connection_idle: k.max_connection_idle,
-                max_connection_age: k.max_connection_age,
-                max_connection_age_grace: k.max_connection_age_grace,
-            }
+            k
         }
         _ => {
             tracing::info!(component = "server", "Keepalive disabled");
-            serve::Limits::default()
+            config::KeepaliveParams::default()
         }
     };
     let mut routes = tonic::service::RoutesBuilder::default();
     routes.add_service(health.service());
-    let mut registered = vec![(health::HealthService::NAME.to_string(), health::Health::methods())];
+    let mut registered = vec![(
+        health::HealthServer::<health::Health>::NAME.to_string(),
+        health::Health::methods(),
+    )];
 
-    if let Some(p) = &ingester {
-        tracing::info!("server/module" = "event-ingester", "Starting module");
+    if let Some(p) = &pipeline {
         p.start()
             .await
             .map_err(|e| anyhow!("failed to start pipeline: {e}"))?;
+    }
+    if let Some(p) = pipeline.as_ref().filter(|_| event_ingester) {
+        tracing::info!("server/module" = "event-ingester", "Starting module");
         routes.add_service(
             EventIngesterServer::new(grpc::EventIngesterService { pipeline: p.clone() })
                 .accept_compressed(CompressionEncoding::Gzip)
@@ -342,12 +293,9 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
 
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut http_task = None;
-    if let Some(p) = &http {
+    if let Some(p) = pipeline.as_ref().filter(|_| cfg.http_ingester.enabled) {
         let addr = xatu_common::metrics::normalize_addr(&cfg.http_ingester.addr);
         tracing::info!("server/module" = "http-ingester", addr = %cfg.http_ingester.addr, "Starting HTTP ingester");
-        p.start()
-            .await
-            .map_err(|e| anyhow!("failed to start pipeline: {e}"))?;
         let listener = tokio::net::TcpListener::bind(&addr).await?;
         let app = http_ingester::router(p.clone())
             .layer(axum::middleware::from_fn(xatu_common::observability::http_server));
@@ -373,11 +321,14 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
 
     let _ = ready.send(());
     tokio::select! {
-        () = shutdown_signal() => {}
         () = shutdown.cancelled() => {}
         res = &mut grpc_task => {
             res?;
             return Err(anyhow!("gRPC server exited unexpectedly"));
+        }
+        res = async { match &mut http_task { Some(t) => t.await, None => std::future::pending().await } } => {
+            res??;
+            return Err(anyhow!("HTTP ingester exited unexpectedly"));
         }
     }
     tracing::info!(
@@ -386,30 +337,28 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         "Stopping server"
     );
     tokio::time::sleep(Duration::from_secs(cfg.pre_stop_sleep_seconds)).await;
-    health.set("", ServingStatus::NotServing);
+    health.shutdown();
     let _ = stop_tx.send(true);
     grpc_task.await?;
-    if let Some(p) = &ingester {
-        tracing::info!("server/module" = "event-ingester", "Stopping module");
-        health.set("event-ingester", ServingStatus::NotServing);
-        p.stop()
+    if let Some(t) = http_task {
+        tracing::info!("server/module" = "http-ingester", "Stopping HTTP ingester");
+        t.await??;
+    }
+    let mut stopped = Ok(());
+    if let Some(p) = &pipeline {
+        if event_ingester {
+            tracing::info!("server/module" = "event-ingester", "Stopping module");
+        }
+        stopped = p
+            .stop()
             .await
-            .map_err(|e| anyhow!("rpc error: code = Internal desc = {e}"))?;
+            .map_err(|e| anyhow!("failed to stop pipeline: {e}"));
     }
     if let Some(c) = &coordinator {
         c.stop().await;
         tracing::info!("server/module" = "coordinator", "Module stopped");
-        health.set("coordinator", ServingStatus::NotServing);
     }
-    if let Some(t) = http_task {
-        tracing::info!("server/module" = "http-ingester", "Stopping HTTP ingester");
-        if let Some(p) = &http {
-            p.stop()
-                .await
-                .map_err(|e| anyhow!("failed to stop pipeline: {e}"))?;
-        }
-        t.await??;
-    }
+    stopped?;
     tracing::info!(component = "server", "Server stopped");
     Ok(())
 }

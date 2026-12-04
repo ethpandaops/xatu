@@ -247,8 +247,7 @@ impl Flatten for Batch {
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
         self.hash.push(p.hash.as_str());
-        self.size
-            .push(p.size.as_ref().map(|v| v.value).unwrap_or_default());
+        self.size.push(u32v(p.size.as_ref()));
         self.peer_implementation.push(p.peer_implementation.as_str());
         self.peer_version.push(p.peer_version.as_str());
         self.append_metadata(event);

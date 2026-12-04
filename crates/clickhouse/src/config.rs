@@ -14,17 +14,12 @@ fn sd(s: &str) -> Signed {
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct TlsConfig {
-    #[serde(default)]
     pub enabled: bool,
-    #[serde(default)]
     pub ca_file: String,
-    #[serde(default)]
     pub cert_file: String,
-    #[serde(default)]
     pub key_file: String,
-    #[serde(default)]
     pub insecure_skip_verify: bool,
 }
 
@@ -52,48 +47,21 @@ impl TlsConfig {
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableConfig {
-    #[serde(default)]
     pub skip_flatten_errors: bool,
-    #[serde(default)]
     pub insert_settings: BTreeMap<String, serde_yaml::Value>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct AdaptiveLimiterConfig {
-    #[serde(default = "default_true")]
     pub enabled: bool,
-    #[serde(default = "default_min_limit")]
     pub min_limit: u64,
-    #[serde(default = "default_max_limit")]
     pub max_limit: u64,
-    #[serde(default = "default_initial_limit")]
     pub initial_limit: u64,
-    #[serde(default = "default_initial_factor")]
     pub queue_initial_rejection_factor: f64,
-    #[serde(default = "default_max_factor")]
     pub queue_max_rejection_factor: f64,
-}
-
-fn default_true() -> bool {
-    true
-}
-fn default_min_limit() -> u64 {
-    1
-}
-fn default_max_limit() -> u64 {
-    50
-}
-fn default_initial_limit() -> u64 {
-    8
-}
-fn default_initial_factor() -> f64 {
-    2.0
-}
-fn default_max_factor() -> f64 {
-    3.0
 }
 
 impl Default for AdaptiveLimiterConfig {
@@ -114,7 +82,7 @@ impl AdaptiveLimiterConfig {
         if !self.enabled {
             return Ok(());
         }
-        let p = "clickhouse.chgo.adaptiveLimiter";
+        let p = "clickhouse.writer.adaptiveLimiter";
         if self.min_limit == 0 {
             bail!("{p}: minLimit must be > 0");
         }
@@ -138,108 +106,52 @@ impl AdaptiveLimiterConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ChGoConfig {
-    #[serde(default = "default_dial_timeout")]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct WriterConfig {
     pub dial_timeout: Signed,
-    #[serde(default = "default_read_timeout")]
     pub read_timeout: Signed,
-    #[serde(default = "default_read_timeout")]
     pub query_timeout: Signed,
-    #[serde(default = "default_max_retries")]
     pub max_retries: i64,
-    #[serde(default = "default_retry_base")]
     pub retry_base_delay: Signed,
-    #[serde(default = "default_retry_max")]
     pub retry_max_delay: Signed,
-    #[serde(default = "default_max_conns")]
     pub max_conns: i64,
-    #[serde(default = "default_min_conns")]
     pub min_conns: i64,
-    #[serde(default = "default_conn_lifetime")]
     pub conn_max_lifetime: Signed,
-    #[serde(default = "default_conn_idle")]
     pub conn_max_idle_time: Signed,
-    #[serde(default = "default_health_check")]
     pub health_check_period: Signed,
-    #[serde(default = "default_pool_metrics")]
     pub pool_metrics_interval: Signed,
-    #[serde(default)]
     pub group_retry_max_attempts: i64,
-    #[serde(default = "default_group_base")]
     pub group_retry_base_delay: Signed,
-    #[serde(default = "default_group_max")]
     pub group_retry_max_delay: Signed,
-    #[serde(default)]
     pub adaptive_limiter: AdaptiveLimiterConfig,
 }
 
-fn default_dial_timeout() -> Signed {
-    sd("5s")
-}
-fn default_read_timeout() -> Signed {
-    sd("30s")
-}
-fn default_max_retries() -> i64 {
-    3
-}
-fn default_retry_base() -> Signed {
-    sd("100ms")
-}
-fn default_retry_max() -> Signed {
-    sd("2s")
-}
-fn default_max_conns() -> i64 {
-    64
-}
-fn default_min_conns() -> i64 {
-    1
-}
-fn default_conn_lifetime() -> Signed {
-    sd("1h")
-}
-fn default_conn_idle() -> Signed {
-    sd("10m")
-}
-fn default_health_check() -> Signed {
-    sd("30s")
-}
-fn default_pool_metrics() -> Signed {
-    sd("15s")
-}
-fn default_group_base() -> Signed {
-    sd("1s")
-}
-fn default_group_max() -> Signed {
-    sd("30s")
-}
-
-impl Default for ChGoConfig {
+impl Default for WriterConfig {
     fn default() -> Self {
         Self {
-            dial_timeout: default_dial_timeout(),
-            read_timeout: default_read_timeout(),
-            query_timeout: default_read_timeout(),
+            dial_timeout: sd("5s"),
+            read_timeout: sd("30s"),
+            query_timeout: sd("30s"),
             max_retries: 3,
-            retry_base_delay: default_retry_base(),
-            retry_max_delay: default_retry_max(),
+            retry_base_delay: sd("100ms"),
+            retry_max_delay: sd("2s"),
             max_conns: 64,
             min_conns: 1,
-            conn_max_lifetime: default_conn_lifetime(),
-            conn_max_idle_time: default_conn_idle(),
-            health_check_period: default_health_check(),
-            pool_metrics_interval: default_pool_metrics(),
+            conn_max_lifetime: sd("1h"),
+            conn_max_idle_time: sd("10m"),
+            health_check_period: sd("30s"),
+            pool_metrics_interval: sd("15s"),
             group_retry_max_attempts: 0,
-            group_retry_base_delay: default_group_base(),
-            group_retry_max_delay: default_group_max(),
+            group_retry_base_delay: sd("1s"),
+            group_retry_max_delay: sd("30s"),
             adaptive_limiter: AdaptiveLimiterConfig::default(),
         }
     }
 }
 
-impl ChGoConfig {
+impl WriterConfig {
     pub fn validate(&self) -> Result<()> {
-        let p = "clickhouse.chgo";
+        let p = "clickhouse.writer";
         if self.dial_timeout.get().is_zero() {
             bail!("{p}: dialTimeout must be > 0");
         }
@@ -287,22 +199,16 @@ impl ChGoConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct ClickHouseConfig {
-    #[serde(default)]
     pub dsn: String,
-    #[serde(default)]
     pub tls: TlsConfig,
-    #[serde(default)]
     pub table_suffix: String,
-    #[serde(default = "default_true")]
     pub fail_on_missing_tables: bool,
-    #[serde(default)]
     pub defaults: TableConfig,
-    #[serde(default)]
     pub tables: BTreeMap<String, TableConfig>,
-    #[serde(default)]
-    pub chgo: ChGoConfig,
+    #[serde(alias = "chgo")]
+    pub writer: WriterConfig,
 }
 
 impl Default for ClickHouseConfig {
@@ -314,7 +220,7 @@ impl Default for ClickHouseConfig {
             fail_on_missing_tables: true,
             defaults: TableConfig::default(),
             tables: BTreeMap::new(),
-            chgo: ChGoConfig::default(),
+            writer: WriterConfig::default(),
         }
     }
 }
@@ -357,7 +263,7 @@ impl ClickHouseConfig {
         self.tls
             .validate()
             .map_err(|e| anyhow::anyhow!("clickhouse.{e}"))?;
-        self.chgo.validate()?;
+        self.writer.validate()?;
         validate_insert_settings(
             &self.defaults.insert_settings,
             "clickhouse.defaults.insertSettings",
@@ -394,6 +300,40 @@ impl ClickHouseConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_writer_block_reads_from_writer_or_its_former_key_chgo_but_not_both() {
+        let block = "{queryTimeout: 7s, maxConns: 3, adaptiveLimiter: {enabled: false}}";
+        let load = |yaml: String| -> Result<serde_json::Value, String> {
+            let direct = serde_yaml::from_str::<ClickHouseConfig>(&yaml)
+                .map(|c| serde_json::to_value(c.writer).unwrap());
+            let sink = serde_yaml::from_str::<crate::sink::SinkConfig>(&yaml)
+                .map(|c| serde_json::to_value(c.clickhouse.writer).unwrap());
+            match (direct, sink) {
+                (Ok(direct), Ok(sink)) => {
+                    assert_eq!(direct, sink, "{yaml}");
+                    Ok(direct)
+                }
+                (Err(direct), Err(sink)) => Err(format!("{direct} | {sink}")),
+                other => {
+                    panic!("the clickhouse config and the clickhouse output disagree on {yaml}: {other:?}")
+                }
+            }
+        };
+
+        let writer = load(format!("dsn: h\nwriter: {block}")).unwrap();
+        let chgo = load(format!("dsn: h\nchgo: {block}")).unwrap();
+        let both = load(format!("dsn: h\nwriter: {block}\nchgo: {block}"));
+
+        assert_eq!(writer, chgo);
+        assert_eq!(writer["queryTimeout"], serde_json::to_value(sd("7s")).unwrap());
+        assert_eq!(writer["maxConns"], 3);
+        assert!(
+            both.as_ref()
+                .is_err_and(|e| e.matches("duplicate field `writer`").count() == 2),
+            "{both:?}"
+        );
+    }
 
     #[test]
     fn canonical_tables_get_quorum_defaults() {

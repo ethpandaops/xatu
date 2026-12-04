@@ -304,3 +304,69 @@ impl crate::route::GeneratedBatch for Batch {
             .collect()
     }
 }
+
+use crate::route::prelude::*;
+
+pub(crate) fn route() -> Box<dyn Route> {
+    StaticRoute::<Batch>::boxed(&[Name::NodeRecordExecution])
+}
+
+impl Flatten for Batch {
+    fn flatten_to(&mut self, event: &DecoratedEvent) -> Result<(), FlattenError> {
+        if event.event.is_none() {
+            return Ok(());
+        }
+        let Some(p) = payload!(event, NodeRecordExecution) else {
+            return Err(invalid("nil node_record_execution payload"));
+        };
+        let server = server_data!(event, NodeRecordExecution);
+        let client = parse_execution_client(p.name.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
+        let geo = server.and_then(|x| x.geo.as_ref());
+        let now = now_secs();
+        self.updated_date_time.push(now);
+        self.event_date_time
+            .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
+        self.enr.push(strv(p.enr.as_ref()));
+        self.name.push(strv(p.name.as_ref()));
+        self.version.push(client.version);
+        self.version_major.push(client.version_major);
+        self.version_minor.push(client.version_minor);
+        self.version_patch.push(client.version_patch);
+        self.implementation.push(client.implementation);
+        self.capabilities.push(
+            nonempty(p.capabilities.as_ref().map(|v| v.value.as_str()).unwrap_or(""))
+                .map_or_else(Vec::new, |s| s.split(',').map(str::to_string).collect::<Vec<_>>()),
+        );
+        self.protocol_version.push(strv(p.protocol_version.as_ref()));
+        self.total_difficulty.push(strv(p.total_difficulty.as_ref()));
+        self.head.push(strv(p.head.as_ref()));
+        self.genesis.push(strv(p.genesis.as_ref()));
+        self.fork_id_hash.push(strv(p.fork_id_hash.as_ref()));
+        self.fork_id_next.push(strv(p.fork_id_next.as_ref()));
+        self.node_id.push(strv(p.node_id.as_ref()));
+        self.ip.push(
+            (!p.ip.as_ref().map(|v| v.value.as_str()).unwrap_or("").is_empty())
+                .then(|| p.ip.as_ref().map(|v| v.value.as_str()).unwrap_or(""))
+                .map(|v| normalize_ip_to_ipv6(v)),
+        );
+        self.tcp.push(p.tcp.as_ref().map(|v| v.value).map(|v| v as u16));
+        self.udp.push(p.udp.as_ref().map(|v| v.value).map(|v| v as u16));
+        self.has_ipv6.push(boolv(p.has_ipv6.as_ref()));
+        self.geo_city.push(geo.map_or("", |x| x.city.as_str()));
+        self.geo_country.push(geo.map_or("", |x| x.country.as_str()));
+        self.geo_country_code
+            .push(geo.map_or("", |x| x.country_code.as_str()));
+        self.geo_continent_code
+            .push(geo.map_or("", |x| x.continent_code.as_str()));
+        self.geo_longitude.push(Some(geo.map_or(0.0, |x| x.longitude)));
+        self.geo_latitude.push(Some(geo.map_or(0.0, |x| x.latitude)));
+        self.geo_autonomous_system_number
+            .push(Some(geo.map_or(0, |x| x.autonomous_system_number)));
+        self.geo_autonomous_system_organization.push(Some(
+            geo.map_or("", |x| x.autonomous_system_organization.as_str()),
+        ));
+        self.append_metadata(event);
+        self.rows += 1;
+        Ok(())
+    }
+}

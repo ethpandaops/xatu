@@ -268,7 +268,6 @@ impl Flatten for Batch {
         if a.and_then(|x| x.epoch.as_ref()).is_some()
             && a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
                 .is_none()
         {
             return Err(invalid("nil additional.epoch?.number"));
@@ -276,22 +275,16 @@ impl Flatten for Batch {
         if a.and_then(|x| x.slot.as_ref()).is_some()
             && a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
                 .is_none()
         {
             return Err(invalid("nil additional.slot?.number"));
         }
-        if a.is_some()
-            && a.and_then(|x| x.validator_index.as_ref())
-                .map(|v| v.value)
-                .is_none()
-        {
+        if a.is_some() && a.and_then(|x| x.validator_index.as_ref()).is_none() {
             return Err(invalid("nil additional?.validator_index"));
         }
         if a.and_then(|x| x.wallclock_epoch.as_ref()).is_some()
             && a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
                 .is_none()
         {
             return Err(invalid("nil additional.wallclock_epoch?.number"));
@@ -299,101 +292,55 @@ impl Flatten for Batch {
         if a.and_then(|x| x.wallclock_slot.as_ref()).is_some()
             && a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
                 .is_none()
         {
             return Err(invalid("nil additional.wallclock_slot?.number"));
         }
-        if p.message.as_ref().is_some()
-            && p.message
-                .as_ref()
-                .and_then(|x| x.gas_limit.as_ref())
-                .map(|v| v.value)
-                .is_none()
-        {
+        if p.message.as_ref().is_some() && p.message.as_ref().and_then(|x| x.gas_limit.as_ref()).is_none() {
             return Err(invalid("nil payload.message?.gas_limit"));
         }
-        if p.message.as_ref().is_some()
-            && p.message
-                .as_ref()
-                .and_then(|x| x.timestamp.as_ref())
-                .map(|v| v.value)
-                .is_none()
-        {
+        if p.message.as_ref().is_some() && p.message.as_ref().and_then(|x| x.timestamp.as_ref()).is_none() {
             return Err(invalid("nil payload.message?.timestamp"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.timestamp.push(
-            p.message
-                .as_ref()
-                .and_then(|x| x.timestamp.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as i64,
-        );
-        self.relay_name.push(
-            a.and_then(|x| x.relay.as_ref())
-                .and_then(|x| x.name.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.validator_index.push(
-            a.and_then(|x| x.validator_index.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.gas_limit.push(
-            p.message
-                .as_ref()
-                .and_then(|x| x.gas_limit.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.fee_recipient.push(
-            p.message
-                .as_ref()
-                .and_then(|x| x.fee_recipient.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.slot.push(
-            a.and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.timestamp
+            .push(u64v(p.message.as_ref().and_then(|x| x.timestamp.as_ref())) as i64);
+        self.relay_name.push(strv(
+            a.and_then(|x| x.relay.as_ref()).and_then(|x| x.name.as_ref()),
+        ));
+        self.validator_index
+            .push(u64v(a.and_then(|x| x.validator_index.as_ref())) as u32);
+        self.gas_limit
+            .push(u64v(p.message.as_ref().and_then(|x| x.gas_limit.as_ref())));
+        self.fee_recipient
+            .push(strv(p.message.as_ref().and_then(|x| x.fee_recipient.as_ref())));
+        self.slot
+            .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_slot.push(
+        self.wallclock_slot.push(u64v(
             a.and_then(|x| x.wallclock_slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_slot_start_date_time.push(
             a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_epoch.push(
+        self.wallclock_epoch.push(u64v(
             a.and_then(|x| x.wallclock_epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_epoch_start_date_time.push(
             a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),

@@ -266,3 +266,124 @@ impl crate::route::GeneratedBatch for Batch {
             .collect()
     }
 }
+
+use crate::route::prelude::*;
+
+pub(crate) fn route() -> Box<dyn Route> {
+    StaticRoute::<Batch>::boxed(&[Name::Libp2pTraceRpcDataColumnCustodyProbe])
+}
+
+impl Flatten for Batch {
+    fn flatten_to(&mut self, event: &DecoratedEvent) -> Result<(), FlattenError> {
+        if event.event.is_none() {
+            return Ok(());
+        }
+        let Some(p) = payload!(event, Libp2pTraceRpcDataColumnCustodyProbe) else {
+            return Err(invalid("nil libp2p_trace_rpc_data_column_custody_probe payload"));
+        };
+        let a = additional_data!(event, Libp2pTraceRpcDataColumnCustodyProbe);
+        let now = now_secs();
+        self.updated_date_time.push(now);
+        self.event_date_time
+            .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
+        self.slot.push(
+            a.and_then(|x| x.slot.as_ref())
+                .and_then(|x| x.number.as_ref())
+                .map(|v| v.value)
+                .or(p.slot.as_ref().map(|v| v.value).map(|v| v as u64))
+                .unwrap_or_default() as u32,
+        );
+        self.slot_start_date_time.push(
+            a.and_then(|x| x.slot.as_ref())
+                .and_then(|x| x.start_date_time.as_ref())
+                .map(|t| t.seconds)
+                .or(p.slot_start_date_time.as_ref().map(|v| v.value).map(|v| v as i64))
+                .unwrap_or_default() as i64,
+        );
+        self.epoch.push(
+            a.and_then(|x| x.epoch.as_ref())
+                .and_then(|x| x.number.as_ref())
+                .map(|v| v.value)
+                .or(p.epoch.as_ref().map(|v| v.value).map(|v| v as u64))
+                .unwrap_or_default() as u32,
+        );
+        self.epoch_start_date_time.push(
+            a.and_then(|x| x.epoch.as_ref())
+                .and_then(|x| x.start_date_time.as_ref())
+                .map(|t| t.seconds)
+                .or(p
+                    .epoch_start_date_time
+                    .as_ref()
+                    .map(|v| v.value)
+                    .map(|v| v as i64))
+                .unwrap_or_default() as i64,
+        );
+        self.wallclock_request_slot.push(
+            a.and_then(|x| x.wallclock_slot.as_ref())
+                .and_then(|x| x.number.as_ref())
+                .map(|v| v.value)
+                .or(p
+                    .wallclock_request_slot
+                    .as_ref()
+                    .map(|v| v.value)
+                    .map(|v| v as u64))
+                .unwrap_or_default() as u32,
+        );
+        self.wallclock_request_slot_start_date_time.push(
+            a.and_then(|x| x.wallclock_slot.as_ref())
+                .and_then(|x| x.start_date_time.as_ref())
+                .map(|t| t.seconds)
+                .or(p
+                    .wallclock_request_slot_start_date_time
+                    .as_ref()
+                    .map(|v| v.value)
+                    .map(|v| v as i64))
+                .unwrap_or_default() as i64,
+        );
+        self.wallclock_request_epoch.push(
+            a.and_then(|x| x.wallclock_epoch.as_ref())
+                .and_then(|x| x.number.as_ref())
+                .map(|v| v.value)
+                .or(p
+                    .wallclock_request_epoch
+                    .as_ref()
+                    .map(|v| v.value)
+                    .map(|v| v as u64))
+                .unwrap_or_default() as u32,
+        );
+        self.wallclock_request_epoch_start_date_time.push(
+            a.and_then(|x| x.wallclock_epoch.as_ref())
+                .and_then(|x| x.start_date_time.as_ref())
+                .map(|t| t.seconds)
+                .or(p
+                    .wallclock_request_epoch_start_date_time
+                    .as_ref()
+                    .map(|v| v.value)
+                    .map(|v| v as i64))
+                .unwrap_or_default() as i64,
+        );
+        self.column_index.push(u32v(p.column_index.as_ref()) as u64);
+        self.column_rows_count
+            .push(u32v(p.column_rows_count.as_ref()) as u16);
+        self.beacon_block_root.push(strv(p.beacon_block_root.as_ref()));
+        self.peer_id_unique_key.push(peer_key_or_zero(
+            a.and_then(|x| x.metadata.as_ref())
+                .and_then(|x| x.peer_id.as_ref())
+                .map(|v| v.value.as_str())
+                .unwrap_or(""),
+            network_name(event),
+        ));
+        self.result.push(strv(p.result.as_ref()));
+        self.response_time_ms
+            .push(i64v(p.response_time_ms.as_ref()) as i32);
+        self.error.push(
+            p.error
+                .as_ref()
+                .map(|v| v.value.as_str())
+                .filter(|v| !v.is_empty()),
+        );
+        self.append_metadata(event);
+        self.rows += 1;
+        Ok(())
+    }
+}

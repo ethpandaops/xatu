@@ -2,15 +2,15 @@
 // no v2 endpoint, so the JSON is decoded here.
 
 use std::{
-    collections::BTreeMap,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicI64, Ordering},
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Result, anyhow, bail};
+use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::Value;
 use xatu_proto::{
@@ -106,17 +106,11 @@ impl ForkChoice {
     }
 
     pub(crate) fn latest(&self) -> Option<Arc<Snapshot>> {
-        self.latest
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        self.latest.lock().clone()
     }
 
     pub(crate) fn set_latest(&self, s: Arc<Snapshot>) {
-        *self
-            .latest
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(s);
+        *self.latest.lock() = Some(s);
     }
 
     pub(crate) async fn fetch(&self, beacon: &crate::beacon::BeaconNode) -> Result<ev1::ForkChoiceV2> {
@@ -162,27 +156,16 @@ impl ForkChoice {
     }
 }
 
-fn canonical(v: Value) -> Value {
-    match v {
-        Value::Object(m) => {
-            let sorted: BTreeMap<String, Value> = m.into_iter().map(|(k, v)| (k, canonical(v))).collect();
-            Value::Object(sorted.into_iter().collect())
-        }
-        Value::Array(a) => Value::Array(a.into_iter().map(canonical).collect()),
-        other => other,
-    }
-}
-
 fn marshal(map: Option<serde_json::Map<String, Value>>) -> String {
     match map {
         None => "null".to_string(),
-        Some(m) => canonical(Value::Object(m)).to_string(),
+        Some(m) => Value::Object(m).to_string(),
     }
 }
 
 fn marshal_top(map: Option<serde_json::Map<String, Value>>) -> String {
     match map {
-        Some(m) if !m.is_empty() => canonical(Value::Object(m)).to_string(),
+        Some(m) if !m.is_empty() => Value::Object(m).to_string(),
         _ => String::new(),
     }
 }
@@ -197,12 +180,12 @@ fn root(s: &str) -> Result<String> {
     let out: [u8; 32] = bytes
         .try_into()
         .map_err(|b: Vec<u8>| anyhow!("incorrect length {} for root", b.len()))?;
-    Ok(crate::hexfmt::prefixed(&out))
+    Ok(xatu_common::bytes::hex0x(&out))
 }
 
 fn v1_parent_root(s: Option<&str>) -> Result<String> {
     match s {
-        None | Some("" | "0x") => Ok(crate::hexfmt::prefixed(&[0u8; 32])),
+        None | Some("" | "0x") => Ok(xatu_common::bytes::hex0x(&[0u8; 32])),
         Some(s) => root(s),
     }
 }

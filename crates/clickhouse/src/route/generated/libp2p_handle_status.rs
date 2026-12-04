@@ -318,14 +318,8 @@ impl Flatten for Batch {
             network_name(event),
         ));
         self.error.push(p.error.as_ref().map(|v| v.value.as_str()));
-        self.protocol.push(
-            p.protocol_id
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.direction
-            .push(p.direction.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
+        self.protocol.push(strv(p.protocol_id.as_ref()));
+        self.direction.push(strv(p.direction.as_ref()));
         self.request_finalized_epoch.push(
             p.request
                 .as_ref()
@@ -339,13 +333,8 @@ impl Flatten for Batch {
                 .and_then(|x| x.finalized_root.as_ref())
                 .map(|v| v.value.as_str()),
         );
-        self.request_fork_digest.push(
-            p.request
-                .as_ref()
-                .and_then(|x| x.fork_digest.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+        self.request_fork_digest
+            .push(strv(p.request.as_ref().and_then(|x| x.fork_digest.as_ref())));
         self.request_head_root.push(
             p.request
                 .as_ref()
@@ -379,13 +368,8 @@ impl Flatten for Batch {
                 .and_then(|x| x.finalized_root.as_ref())
                 .map(|v| v.value.as_str()),
         );
-        self.response_fork_digest.push(
-            p.response
-                .as_ref()
-                .and_then(|x| x.fork_digest.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+        self.response_fork_digest
+            .push(strv(p.response.as_ref().and_then(|x| x.fork_digest.as_ref())));
         self.response_head_root.push(
             p.response
                 .as_ref()

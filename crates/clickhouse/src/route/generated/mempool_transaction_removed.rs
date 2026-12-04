@@ -308,11 +308,9 @@ impl Flatten for Batch {
         self.hash.push(p.hash.as_str());
         self.from.push(p.from.as_str());
         self.to.push(nonempty(p.to.as_str()));
-        self.nonce
-            .push(p.nonce.as_ref().map(|v| v.value).unwrap_or_default());
-        self.r#type
-            .push(p.r#type.as_ref().map(|v| v.value).unwrap_or_default() as u8);
-        self.gas.push(p.gas.as_ref().map(|v| v.value).unwrap_or_default());
+        self.nonce.push(u64v(p.nonce.as_ref()));
+        self.r#type.push(u32v(p.r#type.as_ref()) as u8);
+        self.gas.push(u64v(p.gas.as_ref()));
         self.gas_tip_cap.push(v0);
         self.gas_fee_cap.push(v1);
         self.blob_gas_fee_cap

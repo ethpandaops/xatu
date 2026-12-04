@@ -102,52 +102,38 @@ impl Flatten for Batch {
             ));
         };
         let a = additional_data!(event, EthV1BeaconStatePendingPartialWithdrawal);
-        if p.amount.as_ref().map(|v| v.value).is_none() {
+        if p.amount.as_ref().is_none() {
             return Err(invalid("nil payload.amount"));
         }
-        if p.validator_index.as_ref().map(|v| v.value).is_none() {
+        if p.validator_index.as_ref().is_none() {
             return Err(invalid("nil payload.validator_index"));
         }
-        if p.withdrawable_epoch.as_ref().map(|v| v.value).is_none() {
+        if p.withdrawable_epoch.as_ref().is_none() {
             return Err(invalid("nil payload.withdrawable_epoch"));
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
-        if a.and_then(|x| x.position_in_queue.as_ref())
-            .map(|v| v.value)
-            .is_none()
-        {
+        if a.and_then(|x| x.position_in_queue.as_ref()).is_none() {
             return Err(invalid("nil additional.position_in_queue"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.state_id.push(a.map_or("", |x| x.state_id.as_str()));
-        self.position_in_queue.push(
-            a.and_then(|x| x.position_in_queue.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.validator_index
-            .push(p.validator_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.amount
-            .push(p.amount.as_ref().map(|v| v.value).unwrap_or_default() as u128);
-        self.withdrawable_epoch
-            .push(p.withdrawable_epoch.as_ref().map(|v| v.value).unwrap_or_default());
+        self.position_in_queue
+            .push(u64v(a.and_then(|x| x.position_in_queue.as_ref())) as u32);
+        self.validator_index.push(u64v(p.validator_index.as_ref()) as u32);
+        self.amount.push(u64v(p.amount.as_ref()) as u128);
+        self.withdrawable_epoch.push(u64v(p.withdrawable_epoch.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

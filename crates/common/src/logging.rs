@@ -1,16 +1,17 @@
-use std::{collections::BTreeMap, fmt::Write as _, io::Write as _, sync::OnceLock};
+use std::{cell::RefCell, collections::BTreeMap, fmt::Write as _, io::Write as _, sync::OnceLock};
 
 use chrono::{DateTime, Local, SecondsFormat, Utc};
 use serde::Serialize;
+use serde_json::Value;
 use tracing::{
     Event, Level, Metadata, Subscriber,
     field::{Field, Visit},
     level_filters::LevelFilter,
     span::{Attributes, Id, Record},
-    subscriber::Interest,
 };
 use tracing_subscriber::{
     EnvFilter, Layer,
+    filter::{FilterExt, filter_fn},
     fmt::{FmtContext, FormatEvent, FormatFields, format::Writer},
     layer::{self, Filter, SubscriberExt},
     registry::LookupSpan,
@@ -42,27 +43,31 @@ macro_rules! log_context {
     };
 }
 
-const LIST_MARKER: char = '\u{1e}';
-
 /// A list field value, logged as a JSON array in JSON
 /// mode and `[a b]` in text mode. Pass the result as a field value:
 /// `tracing::info!(peers = logging::list(&names), "Connected")`.
 pub fn list<T: Serialize>(items: &[T]) -> tracing::field::DisplayValue<List> {
-    tracing::field::display(List(
+    tracing::field::display(List(Value::Array(
         items
             .iter()
-            .map(|i| serde_json::to_value(i).unwrap_or(serde_json::Value::Null))
+            .map(|i| serde_json::to_value(i).unwrap_or(Value::Null))
             .collect(),
-    ))
+    )))
 }
 
 /// See [`list`].
-pub struct List(Vec<serde_json::Value>);
+pub struct List(Value);
+
+thread_local! {
+    static FORMATTED_LIST: RefCell<Option<(String, Value)>> = const { RefCell::new(None) };
+}
 
 impl std::fmt::Display for List {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_char(LIST_MARKER)?;
-        f.write_str(&serde_json::to_string(&self.0).map_err(|_| std::fmt::Error)?)
+        let text = text(&self.0);
+        f.write_str(&text)?;
+        FORMATTED_LIST.with(|l| *l.borrow_mut() = Some((text, self.0.clone())));
+        Ok(())
     }
 }
 
@@ -104,7 +109,7 @@ pub fn init(flags: &Flags, config_level: &str, config_format: &str) {
         .to_lowercase();
     let Some(filter_level) = parse_level(&level) else {
         fatal(&format!(
-            "invalid logging level: not a valid logrus Level: {level:?}"
+            "invalid logging level {level:?}: expected one of panic, fatal, error, warn, info, debug or trace"
         ));
     };
     let format =
@@ -126,7 +131,7 @@ pub fn init(flags: &Flags, config_level: &str, config_format: &str) {
         .with_writer(std::io::stderr)
         .event_format(Logrus { format })
         .and_then(SpanFields)
-        .with_filter(LogFilter(filter));
+        .with_filter(log_filter(filter));
     let installed = tracing_subscriber::registry()
         .with(crate::observability::layer())
         .with(fmt)
@@ -141,17 +146,8 @@ pub fn init(flags: &Flags, config_level: &str, config_format: &str) {
 /// Writes a fatal-level line in the active format (text before `init`) and
 /// exits with status 1.
 pub fn fatal(message: &str) -> ! {
-    fatal_with(message, &[])
-}
-
-/// [`fatal`] with fields.
-pub fn fatal_with(message: &str, fields: &[(&str, serde_json::Value)]) -> ! {
     let format = FORMAT.get().copied().unwrap_or(Format::Text);
-    let fields = fields
-        .iter()
-        .map(|(k, v)| ((*k).to_string(), Value::from_json(v)))
-        .collect();
-    let line = render(format, &timestamp(), "fatal", message, &fields);
+    let line = render(format, &timestamp(), "fatal", message, &BTreeMap::new());
     let _ = std::io::stderr().write_all(line.as_bytes());
     std::process::exit(1)
 }
@@ -179,82 +175,16 @@ fn logrus_level_name(level: &str) -> &'static str {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
-enum Value {
-    Str(String),
-    I64(i64),
-    U64(u64),
-    F64(f64),
-    Bool(bool),
-    List(Vec<Value>),
-    Raw(serde_json::Value),
-}
-
-impl Value {
-    fn from_json(v: &serde_json::Value) -> Self {
-        match v {
-            serde_json::Value::String(s) => Value::Str(s.clone()),
-            serde_json::Value::Bool(b) => Value::Bool(*b),
-            serde_json::Value::Number(n) => n
-                .as_u64()
-                .map(Value::U64)
-                .or_else(|| n.as_i64().map(Value::I64))
-                .or_else(|| n.as_f64().map(Value::F64))
-                .unwrap_or_else(|| Value::Raw(v.clone())),
-            serde_json::Value::Array(items) => Value::List(items.iter().map(Value::from_json).collect()),
-            other => Value::Raw(other.clone()),
-        }
+fn text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if n.is_f64() => crate::metrics::format_float(f),
+            _ => n.to_string(),
+        },
+        Value::Array(items) => format!("[{}]", items.iter().map(text).collect::<Vec<_>>().join(" ")),
+        Value::Null | Value::Bool(_) | Value::Object(_) => v.to_string(),
     }
-
-    fn text(&self) -> String {
-        match self {
-            Value::Str(s) => s.clone(),
-            Value::I64(v) => v.to_string(),
-            Value::U64(v) => v.to_string(),
-            Value::F64(v) => crate::metrics::format_float(*v),
-            Value::Bool(v) => v.to_string(),
-            Value::List(items) => {
-                let items: Vec<String> = items.iter().map(Value::text).collect();
-                format!("[{}]", items.join(" "))
-            }
-            Value::Raw(serde_json::Value::Null) => "<nil>".into(),
-            Value::Raw(v) => v.to_string(),
-        }
-    }
-
-    fn json(&self) -> String {
-        match self {
-            Value::Str(s) => serde_json::Value::String(s.clone()).to_string(),
-            Value::I64(v) => v.to_string(),
-            Value::U64(v) => v.to_string(),
-            Value::F64(v) => json_float(*v),
-            Value::Bool(v) => v.to_string(),
-            Value::List(items) => {
-                let items: Vec<String> = items.iter().map(Value::json).collect();
-                format!("[{}]", items.join(","))
-            }
-            Value::Raw(v) => v.to_string(),
-        }
-    }
-}
-
-// The logrus JSON float format: shortest digits, exponent form only below 1e-6 or from 1e21, without
-// zero-padded exponents.
-fn json_float(v: f64) -> String {
-    if !v.is_finite() {
-        return "null".into();
-    }
-    let abs = v.abs();
-    if abs != 0.0 && !(1e-6..1e21).contains(&abs) {
-        let sci = format!("{v:e}");
-        if let Some((mantissa, exp)) = sci.split_once('e') {
-            return match exp.strip_prefix('-') {
-                Some(exp) => format!("{mantissa}e-{exp}"),
-                None => format!("{mantissa}e+{exp}"),
-            };
-        }
-    }
-    v.to_string()
 }
 
 #[derive(Default)]
@@ -267,7 +197,7 @@ impl Fields {
     fn insert(&mut self, field: &Field, value: Value) {
         let name = field.name();
         if name == "message" {
-            self.message = value.text();
+            self.message = text(&value);
         } else if !name.starts_with("log.") && !name.starts_with("otel.") {
             self.fields.insert(name.to_string(), value);
         }
@@ -276,41 +206,42 @@ impl Fields {
 
 impl Visit for Fields {
     fn record_str(&mut self, field: &Field, value: &str) {
-        self.insert(field, Value::Str(value.to_string()));
+        self.insert(field, Value::from(value));
     }
 
     fn record_i64(&mut self, field: &Field, value: i64) {
-        self.insert(field, Value::I64(value));
+        self.insert(field, Value::from(value));
     }
 
     fn record_u64(&mut self, field: &Field, value: u64) {
-        self.insert(field, Value::U64(value));
+        self.insert(field, Value::from(value));
     }
 
     fn record_f64(&mut self, field: &Field, value: f64) {
-        self.insert(field, Value::F64(value));
+        self.insert(field, Value::from(value));
     }
 
     fn record_bool(&mut self, field: &Field, value: bool) {
-        self.insert(field, Value::Bool(value));
+        self.insert(field, Value::from(value));
     }
 
     fn record_error(&mut self, field: &Field, value: &(dyn std::error::Error + 'static)) {
-        self.insert(field, Value::Str(value.to_string()));
+        self.insert(field, Value::from(value.to_string()));
     }
 
     fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
-        let text = format!("{value:?}");
-        let value = text
-            .strip_prefix(LIST_MARKER)
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
-            .map_or(Value::Str(text.clone()), |list| Value::from_json(&list));
+        FORMATTED_LIST.with(|l| l.borrow_mut().take());
+        let formatted = format!("{value:?}");
+        let value = match FORMATTED_LIST.with(|l| l.borrow_mut().take()) {
+            Some((list_text, list)) if list_text == formatted => list,
+            _ => Value::String(formatted),
+        };
         self.insert(field, value);
     }
 }
 
 thread_local! {
-    static THREAD_FIELDS: std::cell::RefCell<BTreeMap<String, Value>> = const { std::cell::RefCell::new(BTreeMap::new()) };
+    static THREAD_FIELDS: RefCell<BTreeMap<String, Value>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 /// Adds `key = value` to every line logged from the current thread, below the
@@ -318,8 +249,7 @@ thread_local! {
 /// of each service's runtime.
 pub fn set_thread_field(key: &str, value: &str) {
     THREAD_FIELDS.with(|f| {
-        f.borrow_mut()
-            .insert(key.to_string(), Value::Str(value.to_string()));
+        f.borrow_mut().insert(key.to_string(), Value::from(value));
     });
 }
 
@@ -350,55 +280,20 @@ where
     }
 }
 
-struct LogFilter(EnvFilter);
-
 fn log_context(meta: &Metadata<'_>) -> bool {
     meta.is_span() && meta.target() == CONTEXT_TARGET
 }
 
-impl<S> Filter<S> for LogFilter
+fn log_filter<S>(env: EnvFilter) -> impl Filter<S>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
-    fn enabled(&self, meta: &Metadata<'_>, cx: &layer::Context<'_, S>) -> bool {
-        log_context(meta) || Filter::<S>::enabled(&self.0, meta, cx)
-    }
-
-    fn callsite_enabled(&self, meta: &'static Metadata<'static>) -> Interest {
-        if log_context(meta) {
-            Interest::always()
-        } else {
-            Filter::<S>::callsite_enabled(&self.0, meta)
-        }
-    }
-
-    fn max_level_hint(&self) -> Option<LevelFilter> {
-        Filter::<S>::max_level_hint(&self.0).map(|level| level.max(LevelFilter::INFO))
-    }
-
-    fn event_enabled(&self, event: &Event<'_>, cx: &layer::Context<'_, S>) -> bool {
-        Filter::<S>::event_enabled(&self.0, event, cx)
-    }
-
-    fn on_new_span(&self, attrs: &Attributes<'_>, id: &Id, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_new_span(&self.0, attrs, id, ctx);
-    }
-
-    fn on_record(&self, id: &Id, values: &Record<'_>, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_record(&self.0, id, values, ctx);
-    }
-
-    fn on_enter(&self, id: &Id, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_enter(&self.0, id, ctx);
-    }
-
-    fn on_exit(&self, id: &Id, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_exit(&self.0, id, ctx);
-    }
-
-    fn on_close(&self, id: Id, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_close(&self.0, id, ctx);
-    }
+    // `env` must not register `log_context!` callsites, or its span directives would apply inside them.
+    filter_fn(log_context)
+        .with_max_level_hint(LevelFilter::INFO)
+        .or(filter_fn(|meta| !log_context(meta))
+            .with_max_level_hint(LevelFilter::TRACE)
+            .and(env))
 }
 
 struct Logrus {
@@ -433,8 +328,8 @@ where
         }
         event.record(&mut fields);
         if let Some((trace_id, span_id)) = crate::observability::log_fields() {
-            fields.fields.insert("trace_id".into(), Value::Str(trace_id));
-            fields.fields.insert("span_id".into(), Value::Str(span_id));
+            fields.fields.insert("trace_id".into(), Value::String(trace_id));
+            fields.fields.insert("span_id".into(), Value::String(span_id));
         }
         let level = match *event.metadata().level() {
             Level::ERROR => "error",
@@ -481,21 +376,13 @@ fn render(
     });
     match format {
         Format::Json => {
-            let mut map: BTreeMap<String, String> = fields.map(|(k, v)| (k, v.json())).collect();
-            for (k, v) in [("level", level), ("msg", message), ("time", time)] {
-                map.insert(k.into(), Value::Str(v.into()).json());
+            let mut map: BTreeMap<String, &Value> = fields.collect();
+            let reserved =
+                [("level", level), ("msg", message), ("time", time)].map(|(k, v)| (k, Value::from(v)));
+            for (k, v) in &reserved {
+                map.insert((*k).to_string(), v);
             }
-            let mut line = String::from("{");
-            for (i, (k, v)) in map.iter().enumerate() {
-                if i > 0 {
-                    line.push(',');
-                }
-                line.push_str(&serde_json::Value::String(k.clone()).to_string());
-                line.push(':');
-                line.push_str(v);
-            }
-            line.push('}');
-            let mut line = escape_html(&line);
+            let mut line = serde_json::to_string(&map).unwrap_or_default();
             line.push('\n');
             line
         }
@@ -509,7 +396,7 @@ fn render(
                 append(&mut line, "msg", message);
             }
             for (k, v) in fields {
-                append(&mut line, &k, &v.text());
+                append(&mut line, &k, &text(v));
             }
             line.push('\n');
             line
@@ -556,14 +443,6 @@ fn quote(s: &str) -> String {
     out
 }
 
-fn escape_html(json: &str) -> String {
-    json.replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('&', "\\u0026")
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029")
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::{Arc, Mutex};
@@ -593,7 +472,7 @@ mod tests {
                 .with_writer(move || writer.clone())
                 .event_format(Logrus { format })
                 .and_then(SpanFields)
-                .with_filter(LogFilter(EnvFilter::new(level))),
+                .with_filter(log_filter(EnvFilter::new(level))),
         )
     }
 
@@ -677,17 +556,28 @@ mod tests {
         assert_eq!(
             json,
             vec![
-                r#"{"big":1e+21,"ids":[1,2],"level":"info","msg":"x","peers":["a","b c"],"rate":100,"small":1e-7}"#
+                r#"{"big":1e+21,"ids":[1,2],"level":"info","msg":"x","peers":["a","b c"],"rate":100.0,"small":1e-7}"#
             ]
+        );
+    }
+
+    #[test]
+    fn only_list_values_become_arrays() {
+        let json = capture(Format::Json, "info", || {
+            tracing::info!(peer = %"\u{1e}[1,2]", ids = list(&[1, 2]), "x");
+        });
+        assert_eq!(
+            json,
+            vec![r#"{"ids":[1,2],"level":"info","msg":"x","peer":"\u001e[1,2]"}"#]
         );
     }
 
     #[test]
     fn text_matches_logrus() {
         let mut fields = BTreeMap::new();
-        fields.insert("location".to_string(), Value::Str("server.yaml".into()));
-        fields.insert("error".to_string(), Value::Str("dial tcp: refused".into()));
-        fields.insert("count".to_string(), Value::U64(3));
+        fields.insert("location".to_string(), Value::from("server.yaml"));
+        fields.insert("error".to_string(), Value::from("dial tcp: refused"));
+        fields.insert("count".to_string(), Value::from(3u64));
         let line = render(
             Format::Text,
             "2026-12-02T12:01:33Z",
@@ -704,9 +594,9 @@ mod tests {
     #[test]
     fn json_matches_logrus() {
         let mut fields = BTreeMap::new();
-        fields.insert("level".to_string(), Value::Str("info".into()));
-        fields.insert("events".to_string(), Value::I64(512));
-        fields.insert("html".to_string(), Value::Str("<a&b>".into()));
+        fields.insert("level".to_string(), Value::from("info"));
+        fields.insert("events".to_string(), Value::from(512i64));
+        fields.insert("html".to_string(), Value::from("<a&b>"));
         let line = render(
             Format::Json,
             "2026-12-02T12:01:33Z",
@@ -714,12 +604,12 @@ mod tests {
             "Logger initialized",
             &fields,
         );
-        let v: serde_json::Value = serde_json::from_str(&line).unwrap();
+        let v: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(v["fields.level"], "info");
         assert_eq!(v["level"], "info");
         assert_eq!(v["msg"], "Logger initialized");
         assert_eq!(v["events"], 512);
-        assert!(line.contains(r"\u003ca\u0026b\u003e"));
+        assert_eq!(v["html"], "<a&b>");
         let keys: Vec<&str> = line.split("\":").filter_map(|s| s.rsplit('"').next()).collect();
         let mut sorted = keys.clone();
         sorted.sort_unstable();

@@ -21,6 +21,8 @@ use tonic::{
     transport::server::{Connected, TcpIncoming},
 };
 
+use crate::config::KeepaliveParams;
+
 const DEFAULT_KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(20);
 
 // The heads-up GOAWAY is followed by the final one after the client acks its ping or after 5 seconds, and
@@ -28,15 +30,10 @@ const DEFAULT_KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(20);
 // stopped reading would otherwise hold the connection, and the server's shutdown, open forever.
 const GOAWAY_PING_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Per-connection limits from the `keepalive` config.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Limits {
-    pub keepalive_interval: Option<Duration>,
-    pub keepalive_timeout: Option<Duration>,
-    pub max_connection_idle: Option<Duration>,
-    pub max_connection_age: Option<Duration>,
-    pub max_connection_age_grace: Option<Duration>,
-}
+// hyper drops a response body, which ends its RPC, after queueing its last frames and before the
+// connection writes them, so a connection closed as soon as its last RPC ends is first driven for up to
+// this long to write them.
+const FINAL_FRAMES_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 struct Activity {
@@ -76,7 +73,6 @@ async fn idle_for(activity: &Activity, limit: Duration) {
     }
 }
 
-// `MaxConnectionAge` gets a random jitter of +/-10%, so connections opened together do not close together.
 fn with_jitter(age: Duration) -> Duration {
     let r = age.as_nanos() / 10;
     if r == 0 {
@@ -109,7 +105,7 @@ fn serve_connection(
     io: TcpStream,
     routes: Routes,
     builder: http2::Builder<TokioExecutor>,
-    limits: Limits,
+    limits: KeepaliveParams,
     mut stop: tokio::sync::watch::Receiver<()>,
 ) {
     let info = io.connect_info();
@@ -156,7 +152,10 @@ fn serve_connection(
                     grace.set(sleep_or_pending(limits.max_connection_age_grace));
                 }
                 () = &mut grace => break,
-                () = &mut drained => break,
+                () = &mut drained => {
+                    let _ = tokio::time::timeout(FINAL_FRAMES_TIMEOUT, &mut conn).await;
+                    break;
+                }
                 () = &mut idle, if !idle_done => {
                     idle_done = true;
                 }
@@ -179,7 +178,7 @@ fn serve_connection(
 pub async fn serve(
     routes: Routes,
     incoming: TcpIncoming,
-    limits: Limits,
+    limits: KeepaliveParams,
     shutdown: impl Future<Output = ()>,
 ) {
     let mut builder = http2::Builder::new(TokioExecutor::new());
@@ -188,8 +187,8 @@ pub async fn serve(
         .initial_connection_window_size(None)
         .initial_stream_window_size(None)
         .max_concurrent_streams(None)
-        .keep_alive_interval(limits.keepalive_interval)
-        .keep_alive_timeout(limits.keepalive_timeout.unwrap_or(DEFAULT_KEEPALIVE_TIMEOUT))
+        .keep_alive_interval(limits.time)
+        .keep_alive_timeout(limits.timeout.unwrap_or(DEFAULT_KEEPALIVE_TIMEOUT))
         .adaptive_window(false)
         .max_pending_accept_reset_streams(None)
         .max_local_error_reset_streams(None)

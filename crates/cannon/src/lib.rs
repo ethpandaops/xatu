@@ -28,7 +28,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use tokio::{sync::oneshot, task::JoinSet};
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 use uuid::Uuid;
 use xatu_common::{output as sinks, version};
 use xatu_proto::{
@@ -58,7 +58,7 @@ pub struct Args {
     pub config: PathBuf,
     #[arg(
         long = "cannon-xatu-output-authorization",
-        help = "sets the authorization secret for all xatu outputs (env: CANNON_XATU_OUTPUT_AUTHORIZATION)"
+        help = "ignored: cannon has no xatu outputs (env: CANNON_XATU_OUTPUT_AUTHORIZATION)"
     )]
     pub xatu_output_authorization: Option<String>,
     #[arg(
@@ -85,67 +85,64 @@ pub struct Args {
     pub metrics_addr: Option<String>,
 }
 
-fn flag_or_env(flag: Option<&String>, env: &str) -> Option<String> {
-    let value = std::env::var(env)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or_else(|| flag.cloned())?;
-    (!value.is_empty()).then_some(value)
-}
-
 impl Args {
     fn overrides(&self) -> Overrides {
+        use xatu_common::config::env_or_flag;
         Overrides {
-            xatu_output_authorization: flag_or_env(
-                self.xatu_output_authorization.as_ref(),
+            xatu_output_authorization: env_or_flag(
+                self.xatu_output_authorization.as_deref(),
                 "CANNON_XATU_OUTPUT_AUTHORIZATION",
             ),
-            xatu_coordinator_authorization: flag_or_env(
-                self.xatu_coordinator_authorization.as_ref(),
+            xatu_coordinator_authorization: env_or_flag(
+                self.xatu_coordinator_authorization.as_deref(),
                 "CANNON_XATU_COORDINATOR_AUTHORIZATION",
             ),
-            beacon_node_url: flag_or_env(self.beacon_node_url.as_ref(), "CANNON_BEACON_NODE_URL"),
-            beacon_node_authorization_header: flag_or_env(
-                self.beacon_node_authorization_header.as_ref(),
+            beacon_node_url: env_or_flag(self.beacon_node_url.as_deref(), "CANNON_BEACON_NODE_URL"),
+            beacon_node_authorization_header: env_or_flag(
+                self.beacon_node_authorization_header.as_deref(),
                 "CANNON_BEACON_NODE_AUTHORIZATION_HEADER",
             ),
-            network_name: flag_or_env(self.network_name.as_ref(), "CANNON_NETWORK_NAME"),
-            metrics_addr: flag_or_env(self.metrics_addr.as_ref(), "METRICS_ADDR"),
+            network_name: env_or_flag(self.network_name.as_deref(), "CANNON_NETWORK_NAME"),
+            metrics_addr: env_or_flag(self.metrics_addr.as_deref(), "METRICS_ADDR"),
         }
+    }
+
+    fn resolve(&self, mut config: Config) -> Result<Config> {
+        config.apply_overrides(&self.overrides());
+        config.validate()?;
+        Ok(config)
     }
 }
 
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
-    let mut config: Config = xatu_common::config::load(&args.config)?;
+    let config: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &config.logging_level, "");
     tracing::info!(location = %args.config.display(), "Loaded config");
-    config.validate()?;
-    config.apply_overrides(&args.overrides());
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let config = args.resolve(config)?;
+    let shutdown = CancellationToken::new();
+    tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+            shutdown.cancel();
+        }
+    });
+    start(config, shutdown, oneshot::channel().0).await?;
     tracing::info!("Xatu cannon exited - cya!");
     Ok(())
 }
 
 /// Builds the cannon of a `xatu run` service from its `config` block, with the
-/// service `name` as the default name and deriver positions kept in
-/// `ClickHouse` at `dsn` unless the block sets another coordinator. The
-/// returned future sends `ready` once the derivers are running, and runs them
-/// until a shutdown signal or until `shutdown` is cancelled; `xatu run` serves
-/// its metrics.
+/// service `name` as the default name. The returned future sends `ready` once the derivers are running, and runs them
+/// until `shutdown` is cancelled; `xatu run` serves its metrics and handles
+/// signals.
 pub fn service(
     name: &str,
-    dsn: &str,
     mut config: serde_yaml::Value,
     shutdown: CancellationToken,
     ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
-    xatu_common::config::set_default(
-        &mut config,
-        &["coordinator", "type"],
-        config::COORDINATOR_TYPE_CLICKHOUSE.into(),
-    );
-    xatu_common::config::set_default(&mut config, &["coordinator", "clickhouse", "dsn"], dsn.into());
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
@@ -166,16 +163,28 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         &config.ethereum.block_archive,
         &config.ethereum.override_network_name,
     )?;
+    let result = Box::pin(run_derivers(config, sinks, Arc::clone(&beacon), shutdown, ready)).await;
+    beacon.stop().await;
+    result
+}
+
+async fn run_derivers(
+    config: Config,
+    sinks: Vec<Arc<dyn sinks::Sink>>,
+    beacon: Arc<BeaconNode>,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
+) -> Result<()> {
     let coordinator = Coordinator::new(&config.coordinator)
         .await
         .context("invalid coordinator config")?;
-    serve_metrics(&config.metrics_addr);
+    serve_metrics(&config.metrics_addr).await?;
 
     let id = Uuid::new_v4();
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in cannon mode 💣");
 
     let drift = Arc::new(AtomicI64::new(0));
-    spawn_ntp(config.ntp_server.clone(), Arc::clone(&drift));
+    let _ntp = spawn_ntp(config.ntp_server.clone(), Arc::clone(&drift));
 
     for sink in &sinks {
         sink.start().await?;
@@ -194,11 +203,11 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
             beacon.start().await?;
             tracing::info!("Internal beacon node is ready, firing up event derivers");
             let output = Arc::new(Output::new(sinks, beacon.network_name().to_string()));
-            let client_meta = client_meta(&config, &beacon, id, drift.load(Ordering::Relaxed));
-            let ctx = Arc::new(Ctx {
-                beacon: Arc::clone(&beacon),
-                client_meta,
-            });
+            let ctx = Arc::new(Ctx::new(
+                Arc::clone(&beacon),
+                client_meta(&config, &beacon, id),
+                drift,
+            ));
             let execution = if config.derivers.execution.any_enabled() {
                 tracing::info!("Execution-layer derivers enabled, firing them up");
                 execution::build(&config, &ctx, &coordinator, &beacon)
@@ -218,7 +227,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
 
     let (derivers, execution_derivers, execution_output) = tokio::select! {
         res = startup => res?,
-        () = shutdown_signal(&shutdown) => {
+        () = shutdown.cancelled() => {
             tracing::info!("Shutting down");
             stop_sinks(&sinks).await?;
             return Ok(());
@@ -248,7 +257,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
 
     let _ = ready.send(());
     let result = tokio::select! {
-        () = shutdown_signal(&shutdown) => Ok(()),
+        () = shutdown.cancelled() => Ok(()),
         Some(res) = join_failure(&mut tasks) => res,
     };
     tracing::info!("Shutting down");
@@ -279,65 +288,20 @@ async fn stop_sinks(sinks: &[Arc<dyn sinks::Sink>]) -> Result<()> {
         .await
 }
 
-async fn shutdown_signal(shutdown: &CancellationToken) {
-    tokio::select! {
-        () = signal() => {}
-        () = shutdown.cancelled() => {}
-    }
-}
-
-async fn signal() {
-    #[cfg(unix)]
-    {
-        let term = async {
-            match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-                Ok(mut s) => {
-                    s.recv().await;
-                }
-                Err(_) => std::future::pending::<()>().await,
-            }
-        };
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => tracing::info!("Caught signal: interrupt"),
-            () = term => tracing::info!("Caught signal: terminated"),
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-        tracing::info!("Caught signal: interrupt");
-    }
-}
-
-fn serve_metrics(addr: &str) {
+async fn serve_metrics(addr: &str) -> Result<()> {
     if addr.is_empty() {
-        return;
+        return Ok(());
     }
     tracing::info!("Serving metrics at {addr}");
-    let listen = xatu_common::metrics::normalize_addr(addr);
-    let addr = addr.to_string();
-    tokio::spawn(async move {
-        let listener = match tokio::net::TcpListener::bind(&listen).await {
-            Ok(l) => l,
-            Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", os_error_text(&e))),
-        };
-        if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
-            xatu_common::logging::fatal(&e.to_string());
-        }
-    });
+    let listener = xatu_common::net::bind(addr).await?;
+    xatu_common::net::serve(listener, xatu_common::metrics::router());
+    Ok(())
 }
 
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
-}
-
-fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {
-    tokio::spawn(async move {
+fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
+    let stop = CancellationToken::new();
+    let running = stop.clone();
+    tokio::spawn(running.run_until_cancelled_owned(async move {
         let client = rsntp::AsyncSntpClient::new();
         loop {
             match client.synchronize(server.as_str()).await {
@@ -351,34 +315,24 @@ fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {
             }
             tokio::time::sleep(Duration::from_secs(300)).await;
         }
-    });
+    }));
+    stop.drop_guard()
 }
 
-fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) -> ClientMeta {
+fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid) -> ClientMeta {
     let network = beacon.network();
-    let version = beacon.node_version();
     ClientMeta {
-        name: config.name.clone(),
-        version: version::short(),
-        id: id.to_string(),
-        implementation: version::IMPLEMENTATION.to_string(),
-        os: version::os().to_string(),
-        clock_drift: drift_ms as u64,
         clock_drift_ms: Some(Int64Value { value: 0 }),
-        module_name: ModuleName::Cannon as i32,
         ethereum: Some(client_meta::Ethereum {
             network: Some(client_meta::ethereum::Network {
                 name: network.name.clone(),
                 id: network.id,
             }),
             execution: Some(client_meta::ethereum::Execution::default()),
-            consensus: Some(client_meta::ethereum::Consensus {
-                implementation: util::client_from_version(&version),
-                version,
-            }),
+            consensus: Some(client_meta::ethereum::Consensus::default()),
         }),
         labels: config.labels.clone(),
-        ..Default::default()
+        ..version::client_meta(&config.name, id.to_string(), ModuleName::Cannon)
     }
 }
 
@@ -690,12 +644,42 @@ fn build_derivers(
         .collect()
 }
 
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    Ok((effective, ignored))
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overrides_apply_before_validation() {
+        let args = Args {
+            config: PathBuf::new(),
+            xatu_output_authorization: None,
+            xatu_coordinator_authorization: None,
+            beacon_node_url: Some("http://beacon:5052".into()),
+            beacon_node_authorization_header: None,
+            network_name: None,
+            metrics_addr: None,
+        };
+        let config: Config =
+            serde_yaml::from_str("name: test\ncoordinator:\n  address: localhost:8080\n").unwrap();
+
+        let config = args.resolve(config).unwrap();
+
+        assert_eq!(config.ethereum.beacon.address, "http://beacon:5052");
+    }
+
+    #[test]
+    fn a_zero_or_negative_chunk_size_means_the_default() {
+        let config = |chunk_size: i64| -> Config {
+            serde_yaml::from_str(&format!(
+                "name: test\nethereum:\n  beacon:\n    address: http://beacon:5052\n  execution:\n    address: http://el:8545\ncoordinator:\n  address: localhost:8080\nderivers:\n  execution:\n    logs:\n      enabled: true\n      chunkSize: {chunk_size}\n"
+            ))
+            .unwrap()
+        };
+
+        for (chunk_size, rows_per_event) in [(0, 100), (-5, 100), (37, 37)] {
+            let config = config(chunk_size);
+            assert!(config.validate().is_ok(), "chunkSize {chunk_size}");
+            assert_eq!(config.derivers.execution.logs.rows_per_event(), rows_per_event);
+        }
+    }
 }

@@ -77,3 +77,44 @@ impl crate::route::GeneratedBatch for Batch {
             .collect()
     }
 }
+
+use crate::route::prelude::*;
+
+pub(crate) fn route() -> Box<dyn Route> {
+    StaticRoute::<Batch>::boxed(&[Name::BeaconApiEthV1BeaconSyncCommittee])
+}
+
+impl Flatten for Batch {
+    fn flatten_to(&mut self, event: &DecoratedEvent) -> Result<(), FlattenError> {
+        if event.event.is_none() {
+            return Ok(());
+        }
+        let Some(p) = payload!(event, EthV1BeaconSyncCommittee) else {
+            return Err(invalid("nil eth_v1_beacon_sync_committee payload"));
+        };
+        let a = additional_data!(event, EthV1BeaconSyncCommittee);
+        let now = now_secs();
+        self.updated_date_time.push(now);
+        self.event_date_time
+            .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
+        self.epoch_start_date_time.push(
+            a.and_then(|x| x.epoch.as_ref())
+                .and_then(|x| x.start_date_time.as_ref()),
+        );
+        self.sync_committee_period
+            .push(u64v(a.and_then(|x| x.sync_committee_period.as_ref())));
+        self.validator_aggregates.push(
+            p.sync_committee
+                .as_ref()
+                .map_or(&[][..], |x| x.validator_aggregates.as_slice())
+                .iter()
+                .map(|agg| wrapped_u32s(&agg.validators))
+                .collect::<Vec<_>>(),
+        );
+        self.append_metadata(event);
+        self.rows += 1;
+        Ok(())
+    }
+}

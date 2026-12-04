@@ -318,16 +318,16 @@ impl Flatten for Batch {
             return Err(invalid("nil consensus_engine_api_get_blobs payload"));
         };
         let a = additional_data!(event, ConsensusEngineApiGetBlobs);
-        if p.duration_ms.as_ref().map(|v| v.value).is_none() {
+        if p.duration_ms.as_ref().is_none() {
             return Err(invalid("nil payload.duration_ms"));
         }
-        if p.requested_count.as_ref().map(|v| v.value).is_none() {
+        if p.requested_count.as_ref().is_none() {
             return Err(invalid("nil payload.requested_count"));
         }
-        if p.returned_count.as_ref().map(|v| v.value).is_none() {
+        if p.returned_count.as_ref().is_none() {
             return Err(invalid("nil payload.returned_count"));
         }
-        if p.slot.as_ref().map(|v| v.value).is_none() {
+        if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }
         let now = now_secs();
@@ -335,31 +335,23 @@ impl Flatten for Batch {
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
         self.requested_date_time.push(p.requested_at.as_ref());
-        self.duration_ms
-            .push(p.duration_ms.as_ref().map(|v| v.value).unwrap_or_default());
-        self.slot
-            .push(p.slot.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.duration_ms.push(u64v(p.duration_ms.as_ref()));
+        self.slot.push(u64v(p.slot.as_ref()) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.block_root.push(p.block_root.as_str());
         self.parent_block_root.push(p.parent_block_root.as_str());
-        self.requested_count
-            .push(p.requested_count.as_ref().map(|v| v.value).unwrap_or_default());
+        self.requested_count.push(u32v(p.requested_count.as_ref()));
         self.versioned_hashes.push(p.versioned_hashes.as_slice());
-        self.returned_count
-            .push(p.returned_count.as_ref().map(|v| v.value).unwrap_or_default());
+        self.returned_count.push(u32v(p.returned_count.as_ref()));
         self.status.push(p.status.as_str());
         self.error_message.push(nonempty(p.error_message.as_str()));
         self.method_version.push(p.method_version.as_str());

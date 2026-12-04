@@ -30,6 +30,9 @@ fn clear_path(msg: &mut DynamicMessage, fields: &[&str]) -> bool {
     let Some(fd) = msg.descriptor().get_field_by_name(first) else {
         return false;
     };
+    if !msg.has_field(&fd) {
+        return false;
+    }
     if rest.is_empty() {
         msg.clear_field(&fd);
         return true;
@@ -94,5 +97,28 @@ mod tests {
         let client = ev.meta.unwrap().client.unwrap();
         assert_eq!(client.name, "");
         assert_eq!(client.version, "v");
+    }
+
+    #[test]
+    fn absent_fields_are_not_reported_as_redacted() {
+        let r = Redacter::new(vec!["meta.client.name".into(), "meta.client.version".into()]).unwrap();
+        let mut without_meta = DecoratedEvent::default();
+        let mut without_name = DecoratedEvent {
+            meta: Some(Meta {
+                client: Some(ClientMeta {
+                    version: "v".into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        assert_eq!(r.apply(&mut without_meta).unwrap(), Vec::<String>::new());
+        assert_eq!(without_meta, DecoratedEvent::default());
+        assert_eq!(
+            r.apply(&mut without_name).unwrap(),
+            vec!["meta.client.version".to_string()]
+        );
     }
 }

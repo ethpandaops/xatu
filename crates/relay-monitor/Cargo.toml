@@ -10,16 +10,18 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-xatu-common.workspace = true
+xatu-common = { workspace = true, features = ["wallclock"] }
 xatu-proto.workspace = true
 anyhow.workspace = true
 axum.workspace = true
+bls.workspace = true
 chrono.workspace = true
 clap.workspace = true
 eth2.workspace = true
 foldhash.workspace = true
 governor.workspace = true
 hex.workspace = true
+parking_lot.workspace = true
 prometheus.workspace = true
 rand.workspace = true
 reqwest.workspace = true
@@ -29,13 +31,13 @@ serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
 thiserror.workspace = true
-slot_clock.workspace = true
 tokio.workspace = true
-tokio-util.workspace = true
+tokio-util = { workspace = true, features = ["rt"] }
 tonic.workspace = true
 tracing.workspace = true
-types.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 serde_yaml.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

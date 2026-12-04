@@ -47,20 +47,6 @@ pub(crate) struct RemovedTx {
     pub(crate) detected_at: SystemTime,
 }
 
-fn is_hex_address(s: &str) -> bool {
-    let s = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
-    s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-fn hex_address(s: &str) -> Address {
-    let s = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
-    let mut out = [0u8; 20];
-    if hex::decode_to_slice(s, &mut out).is_err() {
-        return Address::ZERO;
-    }
-    Address::from(out)
-}
-
 fn hex_uint(fields: &Map<String, Value>, key: &str) -> Result<u64> {
     match fields.get(key).and_then(Value::as_str) {
         None => Ok(0),
@@ -78,21 +64,20 @@ fn hex_big(fields: &Map<String, Value>, key: &str) -> Option<U256> {
 fn parse_pool_tx(fields: &Map<String, Value>) -> Result<PoolTx> {
     let hash = fields.get("hash").and_then(Value::as_str).unwrap_or_default();
     let from = fields.get("from").and_then(Value::as_str).unwrap_or_default();
-    if !is_hex_address(from) || hash.len() != 66 {
+    let (Ok(from), 66) = (from.parse::<Address>(), hash.len()) else {
         bail!("transaction without hash or sender");
-    }
+    };
     let nonce = hex_uint(fields, "nonce")?;
     let gas = hex_uint(fields, "gas")?;
     let ty = hex_uint(fields, "type")?;
     let to = fields
         .get("to")
         .and_then(Value::as_str)
-        .filter(|to| is_hex_address(to))
-        .map(hex_address);
+        .and_then(|to| to.parse().ok());
     let gas_price = hex_big(fields, "gasPrice");
     Ok(PoolTx {
         hash: hash.to_lowercase(),
-        from: hex_address(from),
+        from,
         to,
         nonce,
         ty: ty as u8,

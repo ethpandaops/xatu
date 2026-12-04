@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use pbjson_types::{BoolValue, Int32Value, Int64Value, StringValue, UInt32Value, UInt64Value};
+use pbjson_types::{BoolValue, Int64Value, StringValue, UInt32Value, UInt64Value};
 use ruint::aliases::U256;
 
 pub const BUILDER_INDEX_SELF_BUILT: u64 = u64::MAX;
@@ -14,10 +14,6 @@ pub fn u32v(v: Option<&UInt32Value>) -> u32 {
 }
 
 pub fn i64v(v: Option<&Int64Value>) -> i64 {
-    v.map_or(0, |v| v.value)
-}
-
-pub fn i32v(v: Option<&Int32Value>) -> i32 {
     v.map_or(0, |v| v.value)
 }
 
@@ -127,20 +123,6 @@ pub fn parse_u256(s: &str) -> Result<U256, String> {
         return Err(format!("invalid UInt256 value: {s:?}"));
     }
     U256::from_str_radix(hex, 16).map_err(|_| format!("UInt256 value out of range: {s:?}"))
-}
-
-pub fn scale_decimal(s: &str, scale: i32) -> Result<i64, String> {
-    if scale <= 0 {
-        return Err(format!("invalid decimal scale: {scale}"));
-    }
-    let trimmed = s.trim();
-    if trimmed.is_empty() {
-        return Ok(0);
-    }
-    let f: f64 = trimmed
-        .parse()
-        .map_err(|e| format!("invalid decimal value: {e}"))?;
-    Ok((f * 10f64.powi(scale)).round() as i64)
 }
 
 const SEA_A: u64 = 0x16f1_1fe8_9b0d_677c;

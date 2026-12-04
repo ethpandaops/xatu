@@ -1,21 +1,29 @@
 use std::{
     collections::HashMap,
     sync::{
-        Arc, LazyLock, Mutex,
+        Arc, LazyLock,
         atomic::{AtomicI64, Ordering},
     },
     time::{Duration, Instant, SystemTime},
 };
 
 use anyhow::Result;
+use parking_lot::Mutex;
 use prometheus::CounterVec;
-use tokio::sync::{mpsc, watch};
-use xatu_common::{metrics::counter_vec, output::Sink, version};
+use tokio_util::{
+    sync::CancellationToken,
+    task::{TaskTracker, task_tracker::TaskTrackerToken},
+};
+use xatu_common::{
+    metrics::counter_vec,
+    output::{Sink, SinkErrorLimiter, send_to_sinks},
+    version,
+    wallclock::Wallclock,
+};
 use xatu_proto::{
-    Timestamp,
     pbjson_types::Int64Value,
     xatu::{
-        ClientMeta, DecoratedEvent, Event, Meta, ModuleName,
+        ClientMeta, DecoratedEvent, ModuleName,
         client_meta::{
             AdditionalData, AdditionalMevRelayBidTraceBuilderBlockSubmissionData,
             AdditionalMevRelayPayloadDeliveredData, AdditionalMevRelayValidatorRegistrationData, Ethereum,
@@ -32,7 +40,6 @@ use crate::{
     config::Config,
     ethereum::Validator,
     relay::{Params, RelayClient},
-    wallclock::Wallclock,
 };
 
 static DECORATED_EVENTS: LazyLock<CounterVec> = LazyLock::new(|| {
@@ -44,32 +51,6 @@ static DECORATED_EVENTS: LazyLock<CounterVec> = LazyLock::new(|| {
 });
 
 const DUPLICATE_TTL: Duration = Duration::from_mins(13);
-const SUPPRESS_WINDOW: Duration = Duration::from_secs(10);
-
-struct Suppressor {
-    state: Mutex<(Option<Instant>, u64)>,
-}
-
-impl Suppressor {
-    fn allow(&self) -> Option<u64> {
-        let mut s = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let now = Instant::now();
-        match s.0 {
-            Some(last) if now.duration_since(last) < SUPPRESS_WINDOW => {
-                s.1 += 1;
-                None
-            }
-            _ => {
-                let suppressed = s.1;
-                *s = (Some(now), 0);
-                Some(suppressed)
-            }
-        }
-    }
-}
 
 pub(crate) struct FetchSummary {
     pub(crate) highest_slot: u64,
@@ -85,44 +66,31 @@ pub(crate) struct Monitor {
     pub(crate) inflight: Inflight,
     clock_drift_nanos: Arc<AtomicI64>,
     sinks: Vec<Arc<dyn Sink>>,
-    suppress: Vec<Suppressor>,
-    bid_cache: HashMap<String, BidCache>,
+    suppress: Vec<SinkErrorLimiter>,
+    seen_bids: HashMap<String, BidCache>,
+    seen_payloads: HashMap<String, BidCache>,
 }
 
+#[derive(Default)]
 pub(crate) struct Inflight {
-    stop: watch::Sender<bool>,
-    guard: Mutex<Option<mpsc::Sender<()>>>,
-    drained: tokio::sync::Mutex<mpsc::Receiver<()>>,
+    stop: CancellationToken,
+    fetches: TaskTracker,
 }
 
 impl Inflight {
-    fn new() -> Self {
-        let (tx, rx) = mpsc::channel(1);
-        Self {
-            stop: watch::Sender::new(false),
-            guard: Mutex::new(Some(tx)),
-            drained: tokio::sync::Mutex::new(rx),
-        }
-    }
-
-    pub(crate) fn begin(&self) -> Option<mpsc::Sender<()>> {
-        self.guard
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+    pub(crate) fn begin(&self) -> Option<TaskTrackerToken> {
+        let token = self.fetches.token();
+        (!self.fetches.is_closed()).then_some(token)
     }
 
     pub(crate) async fn stopped(&self) {
-        let _ = self.stop.subscribe().wait_for(|stopped| *stopped).await;
+        self.stop.cancelled().await;
     }
 
     pub(crate) async fn drain(&self) {
-        self.stop.send_replace(true);
-        self.guard
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
-        let _ = self.drained.lock().await.recv().await;
+        self.fetches.close();
+        self.stop.cancel();
+        self.fetches.wait().await;
     }
 }
 
@@ -152,10 +120,7 @@ impl BidCache {
     fn insert(&self, key: (u64, BlockHash)) -> bool {
         let now = Instant::now();
         let fresh = |last: Instant| now.duration_since(last) < DUPLICATE_TTL;
-        let mut g = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut g = self.state.lock();
         let expired = (now.duration_since(g.rotated_at) >= DUPLICATE_TTL).then(|| {
             g.rotated_at = now;
             let current = std::mem::take(&mut g.current);
@@ -204,26 +169,25 @@ impl Monitor {
         sinks: Vec<Arc<dyn Sink>>,
         clock_drift_nanos: Arc<AtomicI64>,
     ) -> Self {
-        let bid_cache = relays
-            .iter()
-            .map(|r| (r.name().to_string(), BidCache::new()))
-            .collect();
-        let suppress = sinks
-            .iter()
-            .map(|_| Suppressor {
-                state: Mutex::new((None, 0)),
-            })
-            .collect();
+        let caches = |relays: &[Arc<RelayClient>]| {
+            relays
+                .iter()
+                .map(|r| (r.name().to_string(), BidCache::new()))
+                .collect()
+        };
+        let (seen_bids, seen_payloads) = (caches(&relays), caches(&relays));
+        let suppress = sinks.iter().map(|_| SinkErrorLimiter::default()).collect();
         Self {
             config,
             id,
             wallclock,
             relays,
-            inflight: Inflight::new(),
+            inflight: Inflight::default(),
             clock_drift_nanos,
             sinks,
             suppress,
-            bid_cache,
+            seen_bids,
+            seen_payloads,
         }
     }
 
@@ -236,21 +200,14 @@ impl Monitor {
         if drift_nanos >= 0 { t + abs } else { t - abs }
     }
 
-    fn is_new(&self, relay: &str, slot: u64, block_hash: &str) -> bool {
-        self.bid_cache
-            .get(relay)
+    fn is_new(seen: &HashMap<String, BidCache>, relay: &str, slot: u64, block_hash: &str) -> bool {
+        seen.get(relay)
             .is_none_or(|cache| cache.insert((slot, BlockHash::new(block_hash))))
     }
 
     fn client_meta(&self, drift_nanos: i64, additional_data: AdditionalData) -> ClientMeta {
         ClientMeta {
-            name: self.config.name.clone(),
-            version: version::short(),
-            id: self.id.clone(),
-            implementation: version::IMPLEMENTATION.to_string(),
-            module_name: ModuleName::RelayMonitor as i32,
-            os: version::os().to_string(),
-            clock_drift: (self.drift_nanos() / 1_000_000) as u64,
+            clock_drift: (drift_nanos / 1_000_000) as u64,
             clock_drift_ms: Some(Int64Value {
                 value: drift_nanos / 1_000_000,
             }),
@@ -264,7 +221,7 @@ impl Monitor {
             }),
             labels: self.config.labels.clone(),
             additional_data: Some(additional_data),
-            ..ClientMeta::default()
+            ..version::client_meta(&self.config.name, &self.id, ModuleName::RelayMonitor)
         }
     }
 
@@ -276,18 +233,12 @@ impl Monitor {
         data: Data,
     ) -> DecoratedEvent {
         let drift = self.drift_nanos();
-        DecoratedEvent {
-            event: Some(Event {
-                name: name as i32,
-                date_time: Some(Timestamp::from(Self::with_drift(at, drift))),
-                id: uuid::Uuid::new_v4().to_string(),
-            }),
-            meta: Some(Meta {
-                client: Some(self.client_meta(drift, additional)),
-                server: None,
-            }),
-            data: Some(data),
-        }
+        DecoratedEvent::new(
+            name,
+            Self::with_drift(at, drift),
+            self.client_meta(drift, additional),
+            data,
+        )
     }
 
     pub(crate) async fn publish(&self, name: Name, events: Vec<Arc<DecoratedEvent>>) {
@@ -299,20 +250,7 @@ impl Monitor {
             .with_label_values(&[event_type])
             .inc_by(events.len() as f64);
         for event in events {
-            for (i, sink) in self.sinks.iter().enumerate() {
-                let Err(e) = sink.handle_new_decorated_event(event.clone()).await else {
-                    continue;
-                };
-                if let Some(suppressed) = self.suppress[i].allow() {
-                    tracing::error!(
-                        error = %e,
-                        sink = sink.sink_type(),
-                        event_type,
-                        suppressed,
-                        "Failed to send event to sink"
-                    );
-                }
-            }
+            send_to_sinks(&self.sinks, &self.suppress, &event, event_type).await;
         }
     }
 
@@ -336,9 +274,9 @@ impl Monitor {
         let start = w.slot_start(wallclock_slot);
         let ms = |t: SystemTime| t.duration_since(start).unwrap_or_default().as_millis() as u64;
         Timing {
-            slot: w.slot_v2(slot),
+            slot: w.slot_v2(slot, true),
             epoch: w.epoch_v2(w.epoch_of_slot(slot)),
-            wallclock_slot: w.slot_v2(wallclock_slot),
+            wallclock_slot: w.slot_v2(wallclock_slot, true),
             wallclock_epoch: w.epoch_v2(w.epoch_at(requested_at)),
             requested_at_slot_time: ms(requested_at),
             response_at_slot_time: ms(response_at),
@@ -369,7 +307,7 @@ impl Monitor {
             summary.lowest_slot = summary.lowest_slot.min(bid_slot);
             let slot = fixed_slot.unwrap_or(bid_slot);
             let block_hash = bid.block_hash.as_ref().map_or("", |h| h.value.as_str());
-            if !self.is_new(relay.name(), slot, block_hash) {
+            if !Self::is_new(&self.seen_bids, relay.name(), slot, block_hash) {
                 continue;
             }
             events.push(Arc::new(self.bid_trace_event(
@@ -442,7 +380,7 @@ impl Monitor {
                 slot
             } else {
                 let block_hash = payload.block_hash.as_ref().map_or("", |h| h.value.as_str());
-                if !self.is_new(relay.name(), payload_slot, block_hash) {
+                if !Self::is_new(&self.seen_payloads, relay.name(), payload_slot, block_hash) {
                     continue;
                 }
                 payload_slot
@@ -498,14 +436,16 @@ impl Monitor {
             .as_ref()
             .and_then(|m| m.timestamp)
             .map_or(0, |t| t.value);
-        let registered_at = SystemTime::UNIX_EPOCH + Duration::from_secs(timestamp);
+        let registered_at = SystemTime::UNIX_EPOCH
+            .checked_add(Duration::from_secs(timestamp))
+            .unwrap_or(SystemTime::UNIX_EPOCH);
         let registered_slot = w.slot_at(registered_at);
         let wallclock_slot = w.slot_at(now);
         let additional =
             AdditionalData::MevRelayValidatorRegistration(AdditionalMevRelayValidatorRegistrationData {
                 relay: Some(Self::relay_proto(relay)),
-                slot: Some(w.slot_v2(registered_slot)),
-                wallclock_slot: Some(w.slot_v2(wallclock_slot)),
+                slot: Some(w.slot_v2(registered_slot, true)),
+                wallclock_slot: Some(w.slot_v2(wallclock_slot, true)),
                 epoch: Some(w.epoch_v2(w.epoch_of_slot(registered_slot))),
                 wallclock_epoch: Some(w.epoch_v2(w.epoch_of_slot(wallclock_slot))),
                 validator_index: Some(validator.index.into()),
@@ -539,7 +479,7 @@ mod tests {
         Monitor::new(
             Config::default(),
             "test".into(),
-            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32)),
+            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32).wrap_overflowing_slots()),
             Vec::new(),
             sinks,
             Arc::new(AtomicI64::new(0)),
@@ -576,6 +516,55 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_delivered_payload_is_published_after_bids_for_the_same_block() {
+        use axum::{Json, Router, routing::get};
+
+        use crate::testutil::{Recorder, bid, relay, serve};
+
+        let hash = format!("0x{}", "ab".repeat(32));
+        let body = Json(serde_json::json!([bid(5, &hash)]));
+        let url = serve(
+            Router::new()
+                .route(
+                    "/relay/v1/data/bidtraces/builder_blocks_received",
+                    get({
+                        let body = body.clone();
+                        move || async move { body }
+                    }),
+                )
+                .route(
+                    "/relay/v1/data/bidtraces/proposer_payload_delivered",
+                    get(move || async move { body }),
+                ),
+        )
+        .await;
+        let relay = relay(&url);
+        let recorder = Arc::new(Recorder::default());
+        let m = Monitor::new(
+            Config::default(),
+            "test".into(),
+            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32)),
+            vec![relay.clone()],
+            vec![recorder.clone()],
+            Arc::new(AtomicI64::new(0)),
+        );
+        let params = Params::from([("slot", "5".to_string())]);
+
+        m.fetch_bid_traces(&relay, &params, None).await.unwrap();
+        m.fetch_proposer_payload_delivered(&relay, &params, None)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            recorder.names(),
+            [
+                Name::MevRelayBidTraceBuilderBlockSubmission,
+                Name::MevRelayProposerPayloadDelivered
+            ]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn drain_abandons_requests_still_waiting_for_a_relay() {
         let m = Arc::new(monitor(Vec::new()));
         let waiting = tokio::spawn({
@@ -592,7 +581,7 @@ mod tests {
         assert!(waiting.await.unwrap().is_none());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn drain_waits_for_running_fetches_and_refuses_new_ones() {
         let m = Arc::new(monitor(Vec::new()));
         let running = m.inflight.begin().unwrap();

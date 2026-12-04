@@ -1,11 +1,9 @@
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result, anyhow, bail};
-use tokio::sync::mpsc;
+use parking_lot::Mutex;
+use tokio::{sync::mpsc, time::Instant};
+use tokio_util::sync::CancellationToken;
 use xatu_proto::xatu::mevrelay::ValidatorRegistration;
 
 use crate::{
@@ -100,7 +98,12 @@ struct Scraper {
 }
 
 impl Scraper {
-    fn start(relay: &Arc<RelayClient>, workers: usize, events: &mpsc::Sender<RegistrationEvent>) -> Self {
+    fn start(
+        relay: &Arc<RelayClient>,
+        workers: usize,
+        events: &mpsc::Sender<RegistrationEvent>,
+        cancel: &CancellationToken,
+    ) -> Self {
         tracing::info!(
             component = SCRAPER,
             relay = relay.name(),
@@ -115,12 +118,23 @@ impl Scraper {
             let relay = relay.clone();
             let events = events.clone();
             let rate_limited_till = rate_limited_till.clone();
+            let cancel = cancel.clone();
             tokio::spawn(async move {
                 loop {
-                    let Some(validator) = rx.lock().await.recv().await else {
+                    let next = async { rx.lock().await.recv().await };
+                    let Some(Some(validator)) = cancel.run_until_cancelled(next).await else {
                         return;
                     };
-                    match relay.get_validator_registration(&validator.pubkey).await {
+                    if rate_limited(&rate_limited_till) {
+                        continue;
+                    }
+                    let Some(registration) = cancel
+                        .run_until_cancelled(relay.get_validator_registration(&validator.pubkey))
+                        .await
+                    else {
+                        return;
+                    };
+                    match registration {
                         Ok(registration) => {
                             let ev = RegistrationEvent {
                                 validator,
@@ -134,9 +148,7 @@ impl Scraper {
                         Err(RelayError::ValidatorNotRegistered) => {}
                         Err(RelayError::RateLimited) => {
                             let till = Instant::now() + RATE_LIMIT_BACKOFF;
-                            *rate_limited_till
-                                .lock()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(till);
+                            *rate_limited_till.lock() = Some(till);
                             let till_wall = chrono::Local::now() + RATE_LIMIT_BACKOFF;
                             tracing::warn!(
                                 component = SCRAPER,
@@ -166,16 +178,15 @@ impl Scraper {
     }
 
     fn add(&self, validator: Validator) {
-        let limited = self
-            .rate_limited_till
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_some_and(|till| Instant::now() < till);
-        if limited {
+        if rate_limited(&self.rate_limited_till) {
             return;
         }
         let _ = self.tx.try_send(validator);
     }
+}
+
+fn rate_limited(till: &Mutex<Option<Instant>>) -> bool {
+    till.lock().is_some_and(|till| Instant::now() < till)
 }
 
 pub(crate) async fn start(
@@ -183,6 +194,7 @@ pub(crate) async fn start(
     relays: &[Arc<RelayClient>],
     beacon: Arc<BeaconNode>,
     events: mpsc::Sender<RegistrationEvent>,
+    cancel: &CancellationToken,
 ) -> Result<()> {
     if config.enabled != Some(true) {
         tracing::info!(
@@ -214,15 +226,18 @@ pub(crate) async fn start(
     );
     let scrapers: Vec<Scraper> = relays
         .iter()
-        .map(|r| Scraper::start(r, config.workers.max(0) as usize, &events))
+        .map(|r| Scraper::start(r, config.workers.max(0) as usize, &events, cancel))
         .collect();
     {
         let walker = walker.clone();
         let interval = config.active_validators_fetch_interval;
+        let cancel = cancel.clone();
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(interval);
             loop {
-                ticker.tick().await;
+                if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
+                    return;
+                }
                 if let Err(e) = update_active_validators(&beacon, &walker).await {
                     tracing::error!(
                         component = MONITOR,
@@ -234,7 +249,7 @@ pub(crate) async fn start(
         });
     }
     let (in_shard, shard, num_shards) = {
-        let w = walker.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let w = walker.lock();
         (w.num_validators_in_shard(), w.shard, w.num_shards)
     };
     let interval = config.target_sweep_duration / in_shard.max(1) as u32;
@@ -248,15 +263,16 @@ pub(crate) async fn start(
         validators_per_second = (1.0 / interval.as_secs_f64() * 100.0).round() / 100.0,
         "Starting validator feeder"
     );
+    let cancel = cancel.clone();
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(interval.max(Duration::from_nanos(1)));
         ticker.tick().await;
         loop {
-            ticker.tick().await;
-            let next = walker
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .next();
+            if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
+                tracing::info!(component = MONITOR, "Stopping validator feeder");
+                return;
+            }
+            let next = walker.lock().next();
             match next {
                 Ok(validator) => {
                     for scraper in &scrapers {
@@ -269,10 +285,6 @@ pub(crate) async fn start(
                     "Failed to get next validator index"
                 ),
             }
-            if scrapers.iter().all(|s| s.tx.is_closed()) {
-                tracing::info!(component = MONITOR, "Stopping validator feeder");
-                return;
-            }
         }
     });
     Ok(())
@@ -283,15 +295,18 @@ async fn update_active_validators(beacon: &BeaconNode, walker: &Mutex<ValidatorS
         .active_validators()
         .await
         .context("failed to get active validators")?;
-    walker
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .update(validators)
+    walker.lock().update(validators)
 }
 
 #[cfg(test)]
 mod tests {
+    use axum::{Json, Router, http::StatusCode, response::IntoResponse, routing::get};
+
     use super::*;
+    use crate::{
+        config::EthereumConfig,
+        testutil::{relay, serve},
+    };
 
     fn validators(n: u64) -> Vec<Validator> {
         (0..n)
@@ -300,6 +315,186 @@ mod tests {
                 pubkey: format!("0x{index:096x}"),
             })
             .collect()
+    }
+
+    async fn beacon(count: u64) -> Arc<BeaconNode> {
+        let validators: Vec<serde_json::Value> = (0..count)
+            .map(|index| {
+                serde_json::json!({
+                    "index": index.to_string(),
+                    "balance": "32000000000",
+                    "status": "active_ongoing",
+                    "validator": {
+                        "pubkey": format!("0x{index:096x}"),
+                        "withdrawal_credentials": format!("0x{}", "00".repeat(32)),
+                        "effective_balance": "32000000000",
+                        "slashed": false,
+                        "activation_eligibility_epoch": "0",
+                        "activation_epoch": "0",
+                        "exit_epoch": "18446744073709551615",
+                        "withdrawable_epoch": "18446744073709551615",
+                    },
+                })
+            })
+            .collect();
+        let body = Json(serde_json::json!({ "data": validators }));
+        let url = serve(Router::new().route(
+            "/eth/v1/beacon/states/head/validators",
+            get(move || async move { body }),
+        ))
+        .await;
+        Arc::new(
+            BeaconNode::new(&EthereumConfig {
+                beacon_node_url: url,
+                ..EthereumConfig::default()
+            })
+            .unwrap(),
+        )
+    }
+
+    type Requests = Arc<Mutex<Vec<Instant>>>;
+
+    async fn relay_limiting_first_request(answer_after: Duration) -> (Arc<RelayClient>, Requests) {
+        let requests = Requests::default();
+        let log = requests.clone();
+        let url = serve(Router::new().route(
+            "/relay/v1/data/validator_registration",
+            get(move || {
+                let log = log.clone();
+                async move {
+                    let first = {
+                        let mut log = log.lock();
+                        log.push(Instant::now());
+                        log.len() == 1
+                    };
+                    if first {
+                        tokio::time::sleep(answer_after).await;
+                        return StatusCode::TOO_MANY_REQUESTS.into_response();
+                    }
+                    Json(serde_json::json!({
+                        "message": {"fee_recipient": "0x01", "gas_limit": "1", "timestamp": "1", "pubkey": "0x02"},
+                        "signature": "0x03",
+                    }))
+                    .into_response()
+                }
+            }),
+        ))
+        .await;
+        (relay(&url), requests)
+    }
+
+    fn config() -> RegistrationsConfig {
+        RegistrationsConfig {
+            enabled: Some(true),
+            num_shards: 1,
+            shard: 0,
+            active_validators_fetch_interval: Duration::from_hours(24),
+            target_sweep_duration: Duration::from_secs(3),
+            workers: 1,
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_rate_limited_relay_gets_no_requests_until_the_backoff_ends() {
+        let answer_after = Duration::from_secs(5);
+        let (relay, requests) = relay_limiting_first_request(answer_after).await;
+        let (events, mut received) = mpsc::channel(100);
+        tokio::spawn(async move { while received.recv().await.is_some() {} });
+        start(
+            &config(),
+            &[relay],
+            beacon(3).await,
+            events,
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+
+        tokio::time::sleep(Duration::from_secs(60)).await;
+
+        let requests = requests.lock().clone();
+        assert!(requests.len() >= 2, "{requests:?}");
+        let quiet = requests[1] - requests[0];
+        assert!(
+            quiet >= answer_after + RATE_LIMIT_BACKOFF,
+            "second request {quiet:?} after the first"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancelling_stops_the_scrapers_and_the_feeder() {
+        let (relay, requests) = relay_limiting_first_request(Duration::ZERO).await;
+        let (events, mut received) = mpsc::channel(100);
+        let cancel = CancellationToken::new();
+        start(&config(), &[relay], beacon(3).await, events, &cancel)
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        let before = requests.lock().len();
+
+        cancel.cancel();
+        let drained = async { while received.recv().await.is_some() {} };
+        let workers_ended = tokio::time::timeout(Duration::from_secs(60), drained).await;
+
+        assert!(before > 0);
+        assert!(workers_ended.is_ok());
+        assert_eq!(requests.lock().len(), before);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_registration_with_an_unrepresentable_timestamp_does_not_stop_later_ones() {
+        use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+
+        use xatu_common::wallclock::Wallclock;
+        use xatu_proto::xatu::event::Name;
+
+        use crate::{config::Config, monitor::Monitor, testutil::Recorder};
+
+        let requests = Arc::new(AtomicUsize::new(0));
+        let url = serve(Router::new().route(
+            "/relay/v1/data/validator_registration",
+            get(move || {
+                let first = requests.fetch_add(1, Ordering::Relaxed) == 0;
+                let timestamp = if first { "9223372036854775808" } else { "1" };
+                async move {
+                    Json(serde_json::json!({
+                        "message": {"fee_recipient": "0x01", "gas_limit": "1", "timestamp": timestamp, "pubkey": "0x02"},
+                        "signature": "0x03",
+                    }))
+                }
+            }),
+        ))
+        .await;
+        let relay = relay(&url);
+        let recorder = Arc::new(Recorder::default());
+        let monitor = Arc::new(Monitor::new(
+            Config::default(),
+            "test".into(),
+            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32)),
+            vec![relay.clone()],
+            vec![recorder.clone()],
+            Arc::new(AtomicI64::new(0)),
+        ));
+        let (events, received) = mpsc::channel(100);
+        let consumer = tokio::spawn(crate::handle_registration_events(monitor, received));
+        start(
+            &config(),
+            &[relay],
+            beacon(1).await,
+            events,
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+
+        tokio::time::sleep(Duration::from_secs(10)).await;
+
+        assert!(!consumer.is_finished());
+        assert!(
+            recorder.names().contains(&Name::MevRelayValidatorRegistration),
+            "{:?}",
+            recorder.names()
+        );
     }
 
     #[test]

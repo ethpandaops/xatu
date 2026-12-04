@@ -20,6 +20,7 @@ struct Ctx<'a> {
     pool: &'a DescriptorPool,
     payload: Option<Val>,
     additional: Option<MessageDescriptor>,
+    server: Option<MessageDescriptor>,
     lets: HashMap<String, Val>,
     item: Option<Val>,
     fallible: Vec<String>,
@@ -40,6 +41,13 @@ impl Ctx<'_> {
             "additional" => {
                 let d = self.additional.clone().context("table has no additional data")?;
                 Val::new("a", VK::Opt(Box::new(VK::Msg(d))))
+            }
+            "server" => {
+                let d = self
+                    .server
+                    .clone()
+                    .context("table has no server additional data")?;
+                Val::new("server", VK::Opt(Box::new(VK::Msg(d))))
             }
             "event" => Val::new(
                 "event.event.as_ref()",
@@ -108,6 +116,27 @@ impl Ctx<'_> {
                 return Ok(Val::new(format!("Some({})", v.code), VK::Opt(Box::new(v.kind))));
             }
             "now" => return Ok(Val::new("now", VK::Raw)),
+            "or" => {
+                let [a, b] = args else {
+                    bail!("or() takes two arguments")
+                };
+                let (a, b) = (self.eval(a)?, self.eval(b)?);
+                let (VK::Opt(ka), VK::Opt(kb)) = (&a.kind, &b.kind) else {
+                    bail!("or() needs optional values")
+                };
+                let (code, kind) = match (ka.as_ref(), kb.as_ref()) {
+                    (VK::Ts, VK::Ts) => (format!("{}.or({})", a.code, b.code), a.kind),
+                    (VK::Ts, VK::Num(_)) => (
+                        format!("{}.map(|t| t.seconds).or({}.map(|v| v as i64))", a.code, b.code),
+                        VK::Opt(Box::new(VK::Num("i64"))),
+                    ),
+                    (VK::Num(t), VK::Num(_)) => {
+                        (format!("{}.or({}.map(|v| v as {t}))", a.code, b.code), a.kind)
+                    }
+                    (x, y) => bail!("or() cannot combine {x:?} and {y:?}"),
+                };
+                return Ok(Val::new(code, kind));
+            }
             "or_default" => {
                 let [a] = args else {
                     bail!("or_default() takes one argument")
@@ -281,6 +310,17 @@ fn variant_of(
     Ok((to_camel(field), m))
 }
 
+fn server_member(pool: &DescriptorPool, event: &str) -> Option<MessageDescriptor> {
+    let o = pool
+        .get_message_by_name("xatu.ServerMeta")?
+        .oneofs()
+        .find(|o| o.name() == "AdditionalData")?;
+    match o.fields().find(|f| f.name() == event)?.kind() {
+        prost_reflect::Kind::Message(m) => Some(m),
+        _ => None,
+    }
+}
+
 fn infer_member(pool: &DescriptorPool, message: &str, oneof: &str, event: &str) -> Option<String> {
     let d = pool.get_message_by_name(message)?;
     let o = d.oneofs().find(|o| o.name() == oneof)?;
@@ -318,6 +358,7 @@ pub(crate) fn generate(
         pool,
         payload: None,
         additional: None,
+        server: server_member(pool, first),
         lets: HashMap::new(),
         item: None,
         fallible: Vec::new(),
@@ -364,12 +405,16 @@ pub(crate) fn generate(
     let mut requires = String::new();
     let mut item_requires = String::new();
     for r in &ts.require {
-        let (guard, full) = match r.split_once("?.") {
+        let (path, message) = match r.split_once(" => ") {
+            Some((path, text)) => (path, text.to_string()),
+            None => (r.as_str(), format!("nil {r}")),
+        };
+        let (guard, full) = match path.split_once("?.") {
             Some((prefix, rest)) => (Some(prefix.to_string()), format!("{prefix}.{rest}")),
-            None => (None, r.clone()),
+            None => (None, path.to_string()),
         };
         let e = parse(&full)?;
-        let v = ctx.eval(&e).with_context(|| format!("require {r}"))?;
+        let v = ctx.eval(&e).with_context(|| format!("require {path}"))?;
         let mut cond = if matches!(v.kind, VK::Bool) && matches!(e, Expr::Call(..)) {
             format!("!({})", v.code)
         } else {
@@ -379,15 +424,14 @@ pub(crate) fn generate(
             let g = ctx.eval(&parse(&prefix)?)?;
             cond = format!("{} && {cond}", crate::value::present(&g));
         }
-        let target = if r.starts_with("item") || r.contains("(item") {
+        let target = if path.starts_with("item") || path.contains("(item") {
             &mut item_requires
         } else {
             &mut requires
         };
         let _ = writeln!(
             target,
-            "        if {cond} {{\n            return Err(invalid({:?}));\n        }}",
-            format!("nil {r}")
+            "        if {cond} {{\n            return Err(invalid({message:?}));\n        }}"
         );
     }
     let pre_fallible = std::mem::take(&mut ctx.fallible);
@@ -547,6 +591,7 @@ pub(crate) fn generate(
             pool,
             payload: None,
             additional: ctx.additional.clone(),
+            server: None,
             lets: HashMap::new(),
             item: None,
             fallible: Vec::new(),
@@ -590,13 +635,26 @@ pub(crate) fn generate(
             body.push_str(&indent(&item_requires));
             body.push_str("        }\n");
         }
+        let rows = if row_fallible.is_empty() {
+            format!("{ITEM} in {list}")
+        } else {
+            let vars: Vec<&str> = row_fallible
+                .iter()
+                .filter_map(|l| l.strip_prefix("let ")?.split_once(" = ").map(|(v, _)| v))
+                .collect();
+            let row = format!("({ITEM}, {})", vars.join(", "));
+            body.push_str("        let mut checked = Vec::new();\n");
+            let _ = writeln!(body, "        for {ITEM} in {list} {{");
+            for l in &row_fallible {
+                let _ = writeln!(body, "            {l}");
+            }
+            let _ = writeln!(body, "            checked.push({row});\n        }}");
+            format!("{row} in checked")
+        };
         if uses_now {
             body.push_str("        let now = now_secs();\n");
         }
-        let _ = writeln!(body, "        for {ITEM} in {list} {{");
-        for l in &row_fallible {
-            let _ = writeln!(body, "            {l}");
-        }
+        let _ = writeln!(body, "        for {rows} {{");
         body.push_str(&indent(&pushes));
         if t.has_metadata {
             body.push_str("            self.append_metadata(event);\n");
@@ -636,6 +694,13 @@ pub(crate) fn generate(
         && uses_ident(&body, "a")
     {
         let _ = writeln!(s, "        let a = additional_data!(event, {av});");
+    }
+    if ctx.server.is_some() && uses_ident(&body, "server") {
+        let _ = writeln!(
+            s,
+            "        let server = server_data!(event, {});",
+            to_camel(&first.to_lowercase())
+        );
     }
     s.push_str(&body);
     s.push_str("        Ok(())\n    }\n}\n");

@@ -1,13 +1,13 @@
 use std::{
-    collections::HashMap,
-    sync::{LazyLock, Mutex},
+    sync::LazyLock,
     time::{Duration, Instant},
 };
 
 use anyhow::{Result, bail};
+use parking_lot::Mutex;
 use prometheus::CounterVec;
 use redis::{
-    AsyncCommands, ErrorKind, RedisResult, ServerErrorKind,
+    ErrorKind, RedisResult, ServerErrorKind,
     aio::{ConnectionManager, ConnectionManagerConfig},
     cluster::ClusterClient,
     cluster_async::ClusterConnection,
@@ -60,6 +60,7 @@ impl Default for RedisConfig {
 struct Metrics {
     get: CounterVec,
     set: CounterVec,
+    delete: CounterVec,
 }
 
 static METRICS: LazyLock<Metrics> = LazyLock::new(|| {
@@ -73,6 +74,11 @@ static METRICS: LazyLock<Metrics> = LazyLock::new(|| {
         set: xatu_common::metrics::counter_vec(
             "xatu_server_store_cache_set_total",
             "Total number of set requests",
+            l,
+        ),
+        delete: xatu_common::metrics::counter_vec(
+            "xatu_server_store_cache_delete_total",
+            "Total number of delete requests",
             l,
         ),
     }
@@ -90,6 +96,7 @@ struct Cluster {
 struct Server {
     client: redis::Client,
     conn: Mutex<(u64, ConnectionManager)>,
+    reconnecting: tokio::sync::Mutex<()>,
 }
 
 const READ_ONLY_RETRIES: usize = 3;
@@ -111,22 +118,24 @@ impl Server {
         Ok(Self {
             client,
             conn: Mutex::new((0, conn)),
+            reconnecting: tokio::sync::Mutex::new(()),
         })
     }
 
     fn conn(&self) -> (u64, ConnectionManager) {
-        self.conn
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        self.conn.lock().clone()
     }
 
     /// Replaces connection `generation` with one whose server reports the primary role, unless
-    /// another caller already replaced it. Behind a load-balanced address that also routes to
+    /// another caller already replaced it; concurrent callers wait for one reconnect. Behind a load-balanced address that also routes to
     /// replicas, a fresh connection is dialled until one lands on the primary. A failed dial or
     /// `ROLE` (a user without `@admin` may not run it) counts as one more attempt, and when no
     /// attempt reaches the primary the newest connection replaces the current one anyway.
     async fn reconnect(&self, generation: u64) {
+        let _reconnecting = self.reconnecting.lock().await;
+        if self.conn().0 != generation {
+            return;
+        }
         let mut fresh = None;
         for _ in 0..PRIMARY_DIALS {
             let Ok(mut conn) =
@@ -143,13 +152,7 @@ impl Server {
         let Some(fresh) = fresh else {
             return;
         };
-        let mut conn = self
-            .conn
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if conn.0 == generation {
-            *conn = (generation + 1, fresh);
-        }
+        *self.conn.lock() = (generation + 1, fresh);
     }
 
     async fn run<T, F, Fut>(&self, op: F) -> RedisResult<T>
@@ -180,41 +183,34 @@ enum Redis {
 }
 
 impl Redis {
-    async fn get(&self, key: &str) -> RedisResult<Option<String>> {
+    async fn query<T: redis::FromRedisValue>(&self, cmd: &redis::Cmd) -> RedisResult<T> {
         match self {
-            Self::Server(s) => s.run(|mut c| async move { c.get(key).await }).await,
+            Self::Server(s) => s.run(|mut c| async move { cmd.query_async(&mut c).await }).await,
             Self::Cluster(c) => {
                 let mut c = c
                     .conn
                     .get_or_try_init(|| c.client.get_async_connection())
                     .await?
                     .clone();
-                c.get(key).await
-            }
-        }
-    }
-
-    async fn pset_ex(&self, key: &str, value: &str, ms: u64) -> RedisResult<()> {
-        match self {
-            Self::Server(s) => {
-                s.run(|mut c| async move { c.pset_ex(key, value, ms).await })
-                    .await
-            }
-            Self::Cluster(c) => {
-                let mut c = c
-                    .conn
-                    .get_or_try_init(|| c.client.get_async_connection())
-                    .await?
-                    .clone();
-                c.pset_ex(key, value, ms).await
+                cmd.query_async(&mut c).await
             }
         }
     }
 }
 
 enum Backend {
-    Memory(Mutex<HashMap<String, (String, Instant)>>),
+    Memory(moka::future::Cache<String, Duration>),
     Redis { prefix: String, conn: Redis },
+}
+
+const MEMORY_CAPACITY: u64 = 100_000;
+
+struct EntryTtl;
+
+impl moka::Expiry<String, Duration> for EntryTtl {
+    fn expire_after_create(&self, _key: &String, ttl: &Duration, _created_at: Instant) -> Option<Duration> {
+        Some(*ttl)
+    }
 }
 
 /// The server's key/value cache (`memory`, `redis-server` or `redis-cluster`).
@@ -250,7 +246,12 @@ impl Cache {
         match config.store_type.as_str() {
             "memory" => Ok(Self {
                 cache_type: "memory",
-                backend: Backend::Memory(Mutex::new(HashMap::new())),
+                backend: Backend::Memory(
+                    moka::future::Cache::builder()
+                        .max_capacity(MEMORY_CAPACITY)
+                        .expire_after(EntryTtl)
+                        .build(),
+                ),
             }),
             "redis-server" => {
                 let c: RedisConfig = xatu_common::output::decode(&config.config)?;
@@ -288,70 +289,59 @@ impl Cache {
         }
     }
 
-    pub fn spawn_janitor(self: &std::sync::Arc<Self>) {
-        if !matches!(self.backend, Backend::Memory(_)) {
-            return;
-        }
-        let this = std::sync::Arc::downgrade(self);
-        tokio::spawn(async move {
-            let mut tick = tokio::time::interval(Duration::from_secs(60));
-            loop {
-                tick.tick().await;
-                let Some(this) = this.upgrade() else {
-                    return;
-                };
-                if let Backend::Memory(m) = &this.backend {
-                    let now = Instant::now();
-                    m.lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .retain(|_, (_, exp)| *exp > now);
-                }
+    /// Sets `key` unless it is already set, in one atomic step. Returns
+    /// whether this call set it.
+    pub async fn set_if_absent(&self, key: &str, value: &str, ttl: Duration) -> Result<bool> {
+        let m = &*METRICS;
+        let set = match &self.backend {
+            Backend::Memory(cache) => cache.entry(key.to_string()).or_insert(ttl).await.is_fresh(),
+            Backend::Redis { prefix, conn } => {
+                let mut cmd = redis::cmd("SET");
+                cmd.arg(format!("{prefix}:{key}"))
+                    .arg(value)
+                    .arg("NX")
+                    .arg("PX")
+                    .arg(ttl.as_millis() as u64);
+                conn.query::<Option<String>>(&cmd)
+                    .await
+                    .inspect_err(|_| {
+                        inc(&m.get, self.cache_type, "error");
+                        inc(&m.set, self.cache_type, "error");
+                    })?
+                    .is_some()
             }
-        });
+        };
+        if set {
+            inc(&m.get, self.cache_type, "miss");
+            inc(&m.set, self.cache_type, "ok");
+        } else {
+            inc(&m.get, self.cache_type, "hit");
+        }
+        Ok(set)
     }
 
-    /// Returns the stored value and whether it already existed. A missing key is set to `value`.
-    pub async fn get_or_set(&self, key: &str, value: &str, ttl: Duration) -> Result<(String, bool)> {
+    pub async fn delete(&self, key: &str) -> Result<()> {
         let m = &*METRICS;
         match &self.backend {
-            Backend::Memory(map) => {
-                let now = Instant::now();
-                let mut map = map.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                if let Some((v, exp)) = map.get(key)
-                    && *exp > now
-                {
-                    inc(&m.get, self.cache_type, "hit");
-                    return Ok((v.clone(), true));
-                }
-                map.insert(key.to_string(), (value.to_string(), now + ttl));
-                inc(&m.get, self.cache_type, "miss");
-                inc(&m.set, self.cache_type, "ok");
-                Ok((value.to_string(), false))
-            }
+            Backend::Memory(cache) => cache.invalidate(key).await,
             Backend::Redis { prefix, conn } => {
-                let k = format!("{prefix}:{key}");
-                let got = conn
-                    .get(&k)
+                conn.query::<()>(redis::cmd("DEL").arg(format!("{prefix}:{key}")))
                     .await
-                    .inspect_err(|_| inc(&m.get, self.cache_type, "error"))?;
-                if let Some(v) = got {
-                    inc(&m.get, self.cache_type, "hit");
-                    return Ok((v, true));
-                }
-                inc(&m.get, self.cache_type, "miss");
-                let ms = ttl.as_millis() as u64;
-                conn.pset_ex(&k, value, ms)
-                    .await
-                    .inspect_err(|_| inc(&m.set, self.cache_type, "error"))?;
-                inc(&m.set, self.cache_type, "ok");
-                Ok((value.to_string(), false))
+                    .inspect_err(|_| inc(&m.delete, self.cache_type, "error"))?;
             }
         }
+        inc(&m.delete, self.cache_type, "ok");
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
     use super::*;
 
     #[test]
@@ -381,14 +371,68 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn memory_get_or_set_reports_existing_keys() {
+    async fn memory_set_if_absent_sets_a_key_once_until_it_is_deleted() {
         let cache = Cache::new(&Config::default()).unwrap();
         let ttl = Duration::from_secs(60);
-        assert_eq!(
-            cache.get_or_set("k", "a", ttl).await.unwrap(),
-            ("a".into(), false)
+        assert!(cache.set_if_absent("k", "a", ttl).await.unwrap());
+        assert!(!cache.set_if_absent("k", "b", ttl).await.unwrap());
+        cache.delete("k").await.unwrap();
+        assert!(cache.set_if_absent("k", "c", ttl).await.unwrap());
+    }
+
+    fn metric(series: &str) -> f64 {
+        xatu_common::metrics::gather_text()
+            .lines()
+            .find_map(|l| l.strip_prefix(series)?.trim().parse().ok())
+            .unwrap_or(0.0)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn redis_failures_count_against_get_set_and_delete() {
+        let config = Config {
+            store_type: "redis-server".into(),
+            config: Some(serde_yaml::from_str("address: redis://127.0.0.1:1/0").unwrap()),
+        };
+        let cache = Cache::new(&config).unwrap();
+        let series = |op: &str, status: &str| {
+            metric(&format!(
+                r#"xatu_server_store_cache_{op}_total{{status="{status}",type="redis-server"}}"#
+            ))
+        };
+        let before = [
+            series("get", "error"),
+            series("set", "error"),
+            series("delete", "error"),
+        ];
+
+        assert!(
+            cache
+                .set_if_absent("k", "a", Duration::from_secs(60))
+                .await
+                .is_err()
         );
-        assert_eq!(cache.get_or_set("k", "b", ttl).await.unwrap(), ("a".into(), true));
+        assert!(cache.delete("k").await.is_err());
+
+        let after = [
+            series("get", "error"),
+            series("set", "error"),
+            series("delete", "error"),
+        ];
+        assert_eq!(
+            [after[0] - before[0], after[1] - before[1], after[2] - before[2]],
+            [1.0, 1.0, 1.0]
+        );
+    }
+
+    #[tokio::test]
+    async fn redis_deletes_are_counted() {
+        let (cache, _) = cache_behind_replicas(0, false).await;
+        let ok = r#"xatu_server_store_cache_delete_total{status="ok",type="redis-server"}"#;
+        let before = metric(ok);
+
+        cache.delete("k").await.unwrap();
+
+        assert_eq!(metric(ok) - before, 1.0);
     }
 
     #[tokio::test]
@@ -402,20 +446,22 @@ mod tests {
         };
         let cache = Cache::new(&config).unwrap();
         let ttl = Duration::from_secs(60);
-        assert!(cache.get_or_set("k", "a", ttl).await.is_err());
-        assert!(cache.get_or_set("k", "a", ttl).await.is_err());
+        assert!(cache.set_if_absent("k", "a", ttl).await.is_err());
+        assert!(cache.set_if_absent("k", "a", ttl).await.is_err());
     }
 
     async fn serve_replicas_then_primary(
         listener: tokio::net::TcpListener,
         replicas: usize,
         role_denied: bool,
+        accepted: Arc<AtomicUsize>,
     ) {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         for connection in 0.. {
             let Ok((stream, _)) = listener.accept().await else {
                 return;
             };
+            accepted.fetch_add(1, Ordering::SeqCst);
             tokio::spawn(async move {
                 let (read, mut write) = stream.into_split();
                 let mut lines = BufReader::new(read).lines();
@@ -439,10 +485,7 @@ mod tests {
                         }
                         "ROLE" if replica => b"*1\r\n$5\r\nslave\r\n",
                         "ROLE" => b"*1\r\n$6\r\nmaster\r\n",
-                        "GET" | "PSETEX" if replica => {
-                            b"-READONLY You can't write against a read only replica.\r\n"
-                        }
-                        "GET" => b"$-1\r\n",
+                        "SET" if replica => b"-READONLY You can't write against a read only replica.\r\n",
                         _ => b"+OK\r\n",
                     };
                     if write.write_all(reply).await.is_err() {
@@ -453,35 +496,67 @@ mod tests {
         }
     }
 
-    async fn cache_behind_replicas(replicas: usize, role_denied: bool) -> Cache {
+    async fn cache_behind_replicas(replicas: usize, role_denied: bool) -> (Cache, Arc<AtomicUsize>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        tokio::spawn(serve_replicas_then_primary(listener, replicas, role_denied));
+        let accepted = Arc::new(AtomicUsize::new(0));
+        tokio::spawn(serve_replicas_then_primary(
+            listener,
+            replicas,
+            role_denied,
+            accepted.clone(),
+        ));
         let config = Config {
             store_type: "redis-server".into(),
             config: Some(serde_yaml::from_str(&format!("address: redis://{addr}")).unwrap()),
         };
-        Cache::new(&config).unwrap()
+        (Cache::new(&config).unwrap(), accepted)
     }
 
     #[tokio::test]
     async fn redis_server_reconnects_after_a_read_only_reply() {
-        let cache = cache_behind_replicas(1, false).await;
-        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
-        assert_eq!((value.as_str(), existed), ("a", false));
+        let (cache, _) = cache_behind_replicas(1, false).await;
+        assert!(
+            cache
+                .set_if_absent("k", "a", Duration::from_secs(60))
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]
     async fn redis_server_keeps_dialling_until_it_reaches_the_primary() {
-        let cache = cache_behind_replicas(6, false).await;
-        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
-        assert_eq!((value.as_str(), existed), ("a", false));
+        let (cache, _) = cache_behind_replicas(6, false).await;
+        assert!(
+            cache
+                .set_if_absent("k", "a", Duration::from_secs(60))
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]
     async fn redis_server_keeps_the_newest_connection_when_role_is_denied() {
-        let cache = cache_behind_replicas(1, true).await;
-        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
-        assert_eq!((value.as_str(), existed), ("a", false));
+        let (cache, _) = cache_behind_replicas(1, true).await;
+        assert!(
+            cache
+                .set_if_absent("k", "a", Duration::from_secs(60))
+                .await
+                .unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn concurrent_read_only_replies_share_one_reconnect() {
+        let (cache, accepted) = cache_behind_replicas(1, false).await;
+        let ttl = Duration::from_secs(60);
+        let keys: Vec<String> = (0..8).map(|i| format!("k{i}")).collect();
+
+        let sets = futures::future::try_join_all(keys.iter().map(|k| cache.set_if_absent(k, "a", ttl)))
+            .await
+            .unwrap();
+
+        assert_eq!(sets, [true; 8]);
+        assert_eq!(accepted.load(Ordering::SeqCst), 2);
     }
 }

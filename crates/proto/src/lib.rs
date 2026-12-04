@@ -11,9 +11,11 @@
 )]
 
 pub use pbjson_types;
-pub use timestamp::Timestamp;
+pub use timestamp::{Timestamp, TimestampOutOfRange};
 
+mod decorated;
 mod timestamp;
+pub mod wrappers;
 
 pub const FILE_DESCRIPTOR_SET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/xatu_descriptor.bin"));
 

@@ -17,13 +17,8 @@ use std::{
 use anyhow::{Context as _, Result, anyhow};
 use axum::{Router, http::StatusCode};
 use tokio::sync::oneshot;
-use tokio_util::sync::CancellationToken;
-use xatu_common::{
-    output,
-    processor::ShippingMethod,
-    rpcbootstrap as bootstrap,
-    version::{self, IMPLEMENTATION},
-};
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
+use xatu_common::{output, processor::ShippingMethod, rpcbootstrap as bootstrap, version};
 use xatu_proto::xatu::{ClientMeta, ModuleName};
 
 use crate::{config::Config, context::Context, coordinator::Coordinator};
@@ -45,23 +40,22 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     xatu_common::logging::init(&log, &config.logging_level, "");
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
-    let metrics_override = std::env::var("METRICS_ADDR")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or(args.metrics_addr.filter(|v| !v.is_empty()));
-    if let Some(addr) = metrics_override {
+    if let Some(addr) = xatu_common::config::env_or_flag(args.metrics_addr.as_deref(), "METRICS_ADDR") {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn(cancel_on_signal(started, shutdown.clone()));
+    start(config, shutdown, ready).await?;
     tracing::info!("Xatu mimicry exited - cya!");
     Ok(())
 }
 
 /// Builds the mimicry of a `xatu run` service from its `config` block, with
 /// the service `name` as the default name. The returned future sends `ready`
-/// once it is up, and runs it until a shutdown signal or until `shutdown` is
-/// cancelled; `xatu run` serves its metrics.
+/// once it is up, and runs it until `shutdown` is cancelled; `xatu run` serves
+/// its metrics and handles signals.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
@@ -99,14 +93,8 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     };
     let id = uuid::Uuid::new_v4().to_string();
     let base_meta = ClientMeta {
-        name: config.name.clone(),
-        version: version::short(),
-        id: id.clone(),
-        implementation: IMPLEMENTATION.to_string(),
-        os: version::os().to_string(),
-        module_name: ModuleName::ElMimicry as i32,
         labels: config.labels.clone(),
-        ..ClientMeta::default()
+        ..version::client_meta(&config.name, &id, ModuleName::ElMimicry)
     };
     let ctx = Arc::new(Context::new(
         base_meta,
@@ -118,121 +106,92 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         bootstrap,
     ));
 
-    spawn_metrics(config.metrics_addr.clone());
+    if !config.metrics_addr.is_empty() {
+        tracing::info!("Serving metrics at {}", config.metrics_addr);
+        serve(&config.metrics_addr, xatu_common::metrics::router()).await?;
+    }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
         xatu_common::pprof::serve(addr).await?;
     }
-    if let Some(addr) = config.probe_addr.clone() {
-        spawn_probe(addr, config.capture_delay);
+    if let Some(addr) = &config.probe_addr {
+        tracing::info!("Serving probe at {addr}");
+        serve(addr, probe(config.capture_delay)).await?;
     }
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in mimicry mode");
-    spawn_clock_drift(ctx.clone(), config.ntp_server.clone());
+    let tasks = Tasks::default();
+    let _stop_tasks = tasks.cancel.clone().drop_guard();
+    spawn_clock_drift(ctx.clone(), config.ntp_server.clone(), &tasks);
 
     for sink in ctx.sinks() {
         sink.start().await?;
     }
-    coordinator.start(ctx.clone(), config.name.clone());
+    coordinator.start(ctx.clone(), config.name.clone(), &tasks);
 
     let _ = ready.send(());
-    tokio::select! {
-        signal = wait_for_signal() => tracing::info!("Caught signal: {signal}"),
-        () = shutdown.cancelled() => {}
-    }
+    shutdown.cancelled().await;
     ctx.flush_fetch_queues(FETCH_FLUSH_TIMEOUT).await;
+    tasks.stop().await;
     tracing::info!("Flushing sinks");
+    let mut errs = Vec::new();
     for sink in ctx.sinks() {
-        sink.stop().await?;
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
-    Ok(())
-}
-
-/// Effective config after defaults, plus keys the YAML set that the config
-/// ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let mut ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    let raw = &config.coordinator.config;
-    let (typed, nested) = match config.coordinator.coordinator_type.as_str() {
-        "static" => typed_with_ignored::<config::StaticConfig>(raw.as_ref())?,
-        "xatu" => typed_with_ignored::<config::XatuCoordinatorConfig>(raw.as_ref())?,
-        _ => (serde_json::to_value(raw)?, Vec::new()),
-    };
-    effective["coordinator"]["config"] = typed;
-    ignored.extend(nested.into_iter().map(|k| format!("coordinator.config.{k}")));
-    Ok((effective, ignored))
-}
-
-fn typed_with_ignored<T: serde::de::DeserializeOwned + serde::Serialize>(
-    raw: Option<&serde_yaml::Value>,
-) -> Result<(serde_json::Value, Vec<String>)> {
-    let mut value = raw
-        .cloned()
-        .filter(|v| !v.is_null())
-        .unwrap_or(serde_yaml::Value::Mapping(serde_yaml::Mapping::default()));
-    xatu_common::config::strip_nulls(&mut value);
-    let mut ignored = Vec::new();
-    let typed: T = serde_ignored::deserialize(value, |p| ignored.push(p.to_string()))?;
-    Ok((serde_json::to_value(&typed)?, ignored))
-}
-
-async fn wait_for_signal() -> &'static str {
-    use tokio::signal::unix::{SignalKind, signal};
-    let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt()))
-    else {
-        let _ = tokio::signal::ctrl_c().await;
-        return "interrupt";
-    };
-    tokio::select! {
-        _ = term.recv() => "terminated",
-        _ = int.recv() => "interrupt",
+    for e in &errs {
+        tracing::error!(error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow!(errs.join("\n")))
     }
 }
 
-fn spawn_metrics(addr: String) {
-    if addr.is_empty() {
-        return;
-    }
-    tokio::spawn(async move {
-        tracing::info!("Serving metrics at {addr}");
-        serve(&addr, xatu_common::metrics::router()).await;
-    });
+#[derive(Clone, Default)]
+pub(crate) struct Tasks {
+    tracker: TaskTracker,
+    cancel: CancellationToken,
 }
 
-fn spawn_probe(addr: String, capture_delay: Duration) {
+impl Tasks {
+    pub(crate) fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
+        let cancel = self.cancel.clone();
+        self.tracker.spawn(async move {
+            cancel.run_until_cancelled(task).await;
+        });
+    }
+
+    pub(crate) async fn stop(&self) {
+        self.cancel.cancel();
+        self.tracker.close();
+        self.tracker.wait().await;
+    }
+}
+
+async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
+    if started.await.is_ok() {
+        tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+        shutdown.cancel();
+    }
+}
+
+fn probe(capture_delay: Duration) -> Router {
     let started = Instant::now();
-    let app = Router::new().fallback(move || async move {
+    Router::new().fallback(move || async move {
         if started.elapsed() > capture_delay {
             (StatusCode::OK, "OK")
         } else {
             (StatusCode::SERVICE_UNAVAILABLE, "Service is not ready yet")
         }
-    });
-    tokio::spawn(async move {
-        tracing::info!("Serving probe at {addr}");
-        serve(&addr, app).await;
-    });
+    })
 }
 
-async fn serve(addr: &str, app: Router) {
-    let listener = match tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr)).await {
-        Ok(listener) => listener,
-        Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", os_error_text(&e))),
-    };
-    if let Err(e) = axum::serve(listener, app).await {
-        xatu_common::logging::fatal(&os_error_text(&e));
-    }
-}
-
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
+async fn serve(addr: &str, app: Router) -> Result<()> {
+    let listener = xatu_common::net::bind(addr).await?;
+    xatu_common::net::serve(listener, app);
+    Ok(())
 }
 
 fn signed_duration(nanos: i64) -> String {
@@ -244,8 +203,8 @@ fn signed_duration(nanos: i64) -> String {
     }
 }
 
-fn spawn_clock_drift(ctx: Arc<Context>, server: String) {
-    tokio::spawn(async move {
+fn spawn_clock_drift(ctx: Arc<Context>, server: String, tasks: &Tasks) {
+    tasks.spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(300));
         loop {
             tick.tick().await;

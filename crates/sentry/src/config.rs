@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
 use anyhow::{Context, Result, anyhow, bail};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use xatu_common::{observability::TracingConfig, output};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -14,16 +14,16 @@ pub struct Config {
     pub pprof_addr: Option<String>,
     pub name: String,
     pub ethereum: EthereumConfig,
-    pub execution: Option<ExecutionConfig>,
+    pub execution: ExecutionConfig,
     pub outputs: Vec<output::Config>,
     pub labels: HashMap<String, String>,
     pub ntp_server: String,
-    pub fork_choice: Option<ForkChoiceConfig>,
-    pub beacon_committees: Option<EnabledConfig>,
-    pub attestation_data: Option<AttestationDataConfig>,
-    pub proposer_duty: Option<EnabledConfig>,
-    pub validator_block: Option<ScheduleConfig>,
-    pub beacon_blob: Option<EnabledConfig>,
+    pub fork_choice: ForkChoiceConfig,
+    pub beacon_committees: EnabledConfig,
+    pub attestation_data: AttestationDataConfig,
+    pub proposer_duty: EnabledConfig,
+    pub validator_block: ScheduleConfig,
+    pub beacon_blob: EnabledConfig,
     pub tracing: TracingConfig,
 }
 
@@ -36,16 +36,16 @@ impl Default for Config {
             pprof_addr: None,
             name: String::new(),
             ethereum: EthereumConfig::default(),
-            execution: Some(ExecutionConfig::default()),
+            execution: ExecutionConfig::default(),
             outputs: Vec::new(),
             labels: HashMap::new(),
             ntp_server: "time.google.com".to_string(),
-            fork_choice: Some(ForkChoiceConfig::default()),
-            beacon_committees: Some(EnabledConfig { enabled: false }),
-            attestation_data: Some(AttestationDataConfig::default()),
-            proposer_duty: Some(EnabledConfig { enabled: true }),
-            validator_block: Some(ScheduleConfig::default()),
-            beacon_blob: Some(EnabledConfig { enabled: false }),
+            fork_choice: ForkChoiceConfig::default(),
+            beacon_committees: EnabledConfig { enabled: false },
+            attestation_data: AttestationDataConfig::default(),
+            proposer_duty: EnabledConfig { enabled: true },
+            validator_block: ScheduleConfig::default(),
+            beacon_blob: EnabledConfig { enabled: false },
             tracing: TracingConfig::default(),
         }
     }
@@ -82,7 +82,7 @@ pub struct ExecutionConfig {
     pub max_concurrency: i64,
     pub circuit_breaker_failure_threshold: i64,
     pub circuit_breaker_reset_timeout: i64,
-    pub state_size: Option<StateSizeConfig>,
+    pub state_size: StateSizeConfig,
 }
 
 impl Default for ExecutionConfig {
@@ -105,16 +105,12 @@ impl Default for ExecutionConfig {
             max_concurrency: 3,
             circuit_breaker_failure_threshold: 5,
             circuit_breaker_reset_timeout: 30,
-            state_size: Some(StateSizeConfig::default()),
+            state_size: StateSizeConfig::default(),
         }
     }
 }
 
 impl ExecutionConfig {
-    pub fn state_size_enabled(&self) -> bool {
-        self.state_size.as_ref().is_some_and(|s| s.enabled)
-    }
-
     fn validate(&self) -> Result<()> {
         if self.rpc_address.is_empty() {
             bail!("rpcAddress is required");
@@ -122,9 +118,10 @@ impl ExecutionConfig {
         if self.websocket_enabled && self.ws_address.is_empty() {
             bail!("wsAddress is required when websocketEnabled is set");
         }
-        let Some(state_size) = self.state_size.as_ref().filter(|s| s.enabled) else {
+        let state_size = &self.state_size;
+        if !state_size.enabled {
             return Ok(());
-        };
+        }
         state_size.validate().map_err(|e| anyhow!("stateSize: {e}"))?;
         if state_size.trigger_mode == "block" && !self.websocket_enabled {
             bail!("stateSize: triggerMode \"block\" needs websocketEnabled");
@@ -193,20 +190,8 @@ impl Default for IntervalConfig {
 #[serde(rename_all = "camelCase", default)]
 pub struct AtConfig {
     pub enabled: bool,
-    #[serde(deserialize_with = "durations", serialize_with = "serialize_durations")]
+    #[serde(with = "xatu_common::duration::vec")]
     pub slot_times: Vec<Duration>,
-}
-
-fn durations<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Duration>, D::Error> {
-    let raw: Option<Vec<String>> = Option::deserialize(d)?;
-    raw.unwrap_or_default()
-        .iter()
-        .map(|s| xatu_common::duration::parse(s).map_err(serde::de::Error::custom))
-        .collect()
-}
-
-fn serialize_durations<S: Serializer>(v: &[Duration], s: S) -> Result<S::Ok, S::Error> {
-    s.collect_seq(v.iter().map(|d| format!("{}s", d.as_secs_f64())))
 }
 
 impl AtConfig {
@@ -250,48 +235,6 @@ pub struct AttestationDataConfig {
 }
 
 impl Config {
-    pub fn fork_choice(&self) -> ForkChoiceConfig {
-        self.fork_choice.clone().unwrap_or_default()
-    }
-
-    pub fn attestation_data(&self) -> AttestationDataConfig {
-        self.attestation_data.clone().unwrap_or_default()
-    }
-
-    pub fn validator_block(&self) -> ScheduleConfig {
-        self.validator_block.clone().unwrap_or_default()
-    }
-
-    pub fn execution_enabled(&self) -> bool {
-        self.execution.as_ref().is_some_and(|e| e.enabled)
-    }
-
-    pub fn beacon_committees_enabled(&self) -> bool {
-        self.beacon_committees.is_some_and(|c| c.enabled)
-    }
-
-    pub fn proposer_duty_enabled(&self) -> bool {
-        self.proposer_duty
-            .unwrap_or(EnabledConfig { enabled: true })
-            .enabled
-    }
-
-    pub fn beacon_blob_enabled(&self) -> bool {
-        self.beacon_blob.is_some_and(|c| c.enabled)
-    }
-
-    fn default_nil_sub_configs(&mut self) {
-        self.execution.get_or_insert_with(ExecutionConfig::default);
-        self.fork_choice.get_or_insert_with(ForkChoiceConfig::default);
-        self.beacon_committees
-            .get_or_insert(EnabledConfig { enabled: false });
-        self.attestation_data
-            .get_or_insert_with(AttestationDataConfig::default);
-        self.proposer_duty.get_or_insert(EnabledConfig { enabled: true });
-        self.validator_block.get_or_insert_with(ScheduleConfig::default);
-        self.beacon_blob.get_or_insert(EnabledConfig { enabled: false });
-    }
-
     pub fn validate(&self) -> Result<()> {
         if self.ethereum.beacon_node_address.is_empty() {
             bail!("beaconNodeAddress is required");
@@ -304,12 +247,12 @@ impl Config {
                 .validate()
                 .map_err(|e| anyhow!("output {}: {e}", out.name))?;
         }
-        self.fork_choice()
+        self.fork_choice
             .at
             .validate()
             .map_err(|e| anyhow!("invalid forkChoice config: {e}"))?;
-        if let Some(execution) = self.execution.as_ref().filter(|e| e.enabled) {
-            execution
+        if self.execution.enabled {
+            self.execution
                 .validate()
                 .map_err(|e| anyhow!("invalid execution config: {e}"))?;
         }
@@ -360,7 +303,6 @@ pub fn get_preset(name: &str) -> Result<&'static Preset> {
         .ok_or_else(|| anyhow!("preset {name} not found"))
 }
 
-// Mappings merge key by key; every other value is replaced.
 fn merge(base: &mut serde_yaml::Value, overlay: serde_yaml::Value) {
     match (base, overlay) {
         (serde_yaml::Value::Mapping(b), serde_yaml::Value::Mapping(o)) => {
@@ -391,7 +333,7 @@ impl File {
             doc = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
         }
         xatu_common::config::strip_nulls(&mut doc);
-        let config = serde_yaml::from_value(doc.clone()).context("parsing config")?;
+        let config = xatu_common::config::decode(&doc).context("parsing config")?;
         Ok(Self { doc, config })
     }
 }
@@ -400,17 +342,13 @@ impl File {
 /// file is only allowed when a preset was given on the command line.
 pub fn read(path: &Path, allow_missing: bool) -> Result<File> {
     let doc = match std::fs::read_to_string(path) {
-        Ok(raw) => {
-            let expanded = xatu_common::config::expand_env(&raw)?;
-            xatu_common::config::parse_yaml(&expanded)
-                .with_context(|| format!("parsing config {}", path.display()))?
-        }
+        Ok(raw) => xatu_common::config::parse_yaml(&raw, path)?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound && allow_missing => {
             serde_yaml::Value::Mapping(serde_yaml::Mapping::default())
         }
         Err(e) => return Err(xatu_common::config::open_error(path, &e)),
     };
-    let config = serde_yaml::from_value(doc.clone()).context("parsing config")?;
+    let config = xatu_common::config::decode(&doc).context("parsing config")?;
     Ok(File { doc, config })
 }
 
@@ -437,7 +375,7 @@ impl File {
             let overlay: serde_yaml::Value = serde_yaml::from_str(p.value)
                 .map_err(|e| anyhow!("failed to merge config and preset: {e}"))?;
             merge(&mut self.doc, overlay);
-            self.config = serde_yaml::from_value(self.doc)
+            self.config = xatu_common::config::decode(&self.doc)
                 .map_err(|e| anyhow!("failed to merge config and preset: {e}"))?;
             preset = Some(p);
         }
@@ -457,7 +395,6 @@ impl File {
             }
         }
 
-        config.default_nil_sub_configs();
         config.validate()?;
         Ok((config, preset))
     }
@@ -514,11 +451,11 @@ mod tests {
         assert!(preset.is_none());
         assert_eq!(cfg.name, "example-instance");
         assert_eq!(cfg.ethereum.beacon_node_address, "http://localhost:5052");
-        assert!(cfg.beacon_committees_enabled());
-        assert!(cfg.proposer_duty_enabled());
-        assert_eq!(cfg.fork_choice().interval.every, Duration::from_secs(30));
+        assert!(cfg.beacon_committees.enabled);
+        assert!(cfg.proposer_duty.enabled);
+        assert_eq!(cfg.fork_choice.interval.every, Duration::from_secs(30));
         assert_eq!(cfg.outputs.len(), 3);
-        let execution = cfg.execution.unwrap();
+        let execution = cfg.execution;
         assert_eq!(execution.rpc_address, "http://localhost:8545");
         assert_eq!(execution.fetch_interval, 45);
         assert!(execution.tx_pool_content_enabled);
@@ -540,7 +477,7 @@ mod tests {
         assert_eq!(preset.map(|p| p.name), Some("ethpandaops"));
         assert_eq!(cfg.preset, "ethpandaops-production");
         assert_eq!(cfg.ethereum.beacon_node_address, "http://b");
-        assert!(!cfg.proposer_duty_enabled());
+        assert!(!cfg.proposer_duty.enabled);
         assert_eq!(cfg.labels.get("a").map(String::as_str), Some("b"));
         let headers = cfg.outputs[0].config.as_ref().unwrap().get("headers").unwrap();
         assert_eq!(headers.get("authorization").unwrap().as_str(), Some("Basic x"));

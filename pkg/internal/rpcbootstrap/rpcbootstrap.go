@@ -8,8 +8,10 @@ package rpcbootstrap
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"math"
 	"math/big"
 	"sync"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/core"
 	"github.com/ethereum/go-ethereum/core/forkid"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -35,9 +38,6 @@ const (
 	maxBootstrapBodies   = 64
 	maxBootstrapReceipts = 64
 	statusCacheTTL       = 10 * time.Second
-
-	// hoodiAmsterdamTime is Hoodi's Amsterdam activation (eth-clients/hoodi#31).
-	hoodiAmsterdamTime uint64 = 1793036568
 )
 
 // Bootstrap serves devp2p Status / headers / bodies / receipts to an eth peer
@@ -210,12 +210,29 @@ func (b *Bootstrap) CurrentStatus(ctx context.Context) (*statusSnapshot, error) 
 		return nil, fmt.Errorf("fetch latest header: %w", err)
 	}
 
-	forkID := forkid.NewID(chainConfig, genesis, head.Number.Uint64(), head.Time)
-	forkFilter := forkid.NewFilter(&bootstrapChain{
-		config:  chainConfig,
-		genesis: genesis,
-		head:    head,
-	})
+	config, err := b.ethConfig(rpcCtx)
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		forkID     forkid.ID
+		forkFilter forkid.Filter
+	)
+
+	if config != nil && config.Current != nil {
+		forkID, forkFilter, err = ethConfigFork(chainConfig, genesis, head.Time, config)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		forkID = forkid.NewID(chainConfig, genesis, head.Number.Uint64(), head.Time)
+		forkFilter = forkid.NewFilter(&bootstrapChain{
+			config:  chainConfig,
+			genesis: genesis,
+			head:    head,
+		})
+	}
 
 	b.statusCache = &statusSnapshot{
 		networkID:               networkID.Uint64(),
@@ -229,6 +246,154 @@ func (b *Bootstrap) CurrentStatus(ctx context.Context) (*statusSnapshot, error) 
 	}
 
 	return b.statusCache, nil
+}
+
+type ethConfig struct {
+	Current *ethForkConfig `json:"current"`
+	Next    *ethForkConfig `json:"next"`
+}
+
+type ethForkConfig struct {
+	ActivationTime uint64        `json:"activationTime"`
+	ForkID         hexutil.Bytes `json:"forkId"`
+}
+
+func (b *Bootstrap) ethConfig(ctx context.Context) (*ethConfig, error) {
+	var config *ethConfig
+
+	err := b.client.Client().CallContext(ctx, &config, "eth_config")
+
+	var rpcErr rpc.Error
+	if errors.As(err, &rpcErr) {
+		return nil, nil //nolint:nilnil // a node without eth_config falls back to the chain spec.
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("fetch eth_config: %w", err)
+	}
+
+	return config, nil
+}
+
+func ethConfigFork(chainConfig *params.ChainConfig, genesis *types.Block, headTime uint64, config *ethConfig) (forkid.ID, forkid.Filter, error) {
+	if len(config.Current.ForkID) != 4 {
+		return forkid.ID{}, nil, fmt.Errorf("eth_config forkId must be 4 bytes, got %s", config.Current.ForkID)
+	}
+
+	id := forkid.ID{Hash: [4]byte(config.Current.ForkID)}
+	if config.Next != nil {
+		id.Next = config.Next.ActivationTime
+	}
+
+	current := config.Current.ActivationTime
+	genesisHash := crc32.ChecksumIEEE(genesis.Hash().Bytes())
+
+	var (
+		specPast []uint64
+		shared   int
+		hash     = genesisHash
+	)
+
+	for _, fork := range specForks(chainConfig, genesis) {
+		if fork >= current {
+			break
+		}
+
+		specPast = append(specPast, fork)
+		hash = checksumUpdate(hash, fork)
+
+		reached := hash
+		if current > genesis.Time() {
+			reached = checksumUpdate(hash, current)
+		}
+
+		if checksumToBytes(reached) == id.Hash {
+			shared = len(specPast)
+		}
+	}
+
+	forks := specPast[:shared:shared]
+	if current > genesis.Time() {
+		forks = append(forks, current)
+	}
+
+	active := len(forks)
+
+	if config.Next != nil {
+		forks = append(forks, config.Next.ActivationTime)
+	}
+
+	sums := make([][4]byte, 0, len(forks)+1)
+	hash = genesisHash
+	sums = append(sums, checksumToBytes(hash))
+
+	for _, fork := range forks {
+		hash = checksumUpdate(hash, fork)
+		sums = append(sums, checksumToBytes(hash))
+	}
+
+	filter := func(remote forkid.ID) error {
+		if remote.Hash == id.Hash {
+			if remote.Next > 0 && headTime >= remote.Next {
+				return forkid.ErrLocalIncompatibleOrStale
+			}
+
+			return nil
+		}
+
+		for i, sum := range sums[:active] {
+			if sum == remote.Hash {
+				if forks[i] != remote.Next {
+					return forkid.ErrRemoteStale
+				}
+
+				return nil
+			}
+		}
+
+		for _, sum := range sums[active+1:] {
+			if sum == remote.Hash {
+				return nil
+			}
+		}
+
+		return forkid.ErrLocalIncompatibleOrStale
+	}
+
+	return id, filter, nil
+}
+
+// go-ethereum keeps its fork list private, so this walks NewID's Next. Block
+// forks all precede the first time fork, so raising both heads to Next
+// activates exactly that fork.
+func specForks(chainConfig *params.ChainConfig, genesis *types.Block) []uint64 {
+	var (
+		forks             []uint64
+		number, timestamp = uint64(0), genesis.Time()
+	)
+
+	for id := forkid.NewID(chainConfig, genesis, number, timestamp); id.Next != 0; id = forkid.NewID(chainConfig, genesis, number, timestamp) {
+		forks = append(forks, id.Next)
+		number, timestamp = max(number, id.Next), max(timestamp, id.Next)
+	}
+
+	return forks
+}
+
+func checksumUpdate(hash uint32, fork uint64) uint32 {
+	var blob [8]byte
+
+	binary.BigEndian.PutUint64(blob[:], fork)
+
+	return crc32.Update(hash, crc32.IEEETable, blob[:])
+}
+
+func checksumToBytes(hash uint32) [4]byte {
+	var blob [4]byte
+
+	binary.BigEndian.PutUint32(blob[:], hash)
+
+	return blob
 }
 
 // Headers serves a GetBlockHeaders response sourced from the backing RPC.
@@ -474,23 +639,10 @@ func bootstrapNetwork(networkID uint64) (*params.ChainConfig, *types.Block, *big
 	case 11155111:
 		return params.SepoliaChainConfig, core.DefaultSepoliaGenesisBlock().ToBlock(), copyBigInt(params.SepoliaChainConfig.TerminalTotalDifficulty), nil
 	case 560048:
-		return hoodiChainConfig(), core.DefaultHoodiGenesisBlock().ToBlock(), copyBigInt(params.HoodiChainConfig.TerminalTotalDifficulty), nil
+		return params.HoodiChainConfig, core.DefaultHoodiGenesisBlock().ToBlock(), copyBigInt(params.HoodiChainConfig.TerminalTotalDifficulty), nil
 	default:
 		return nil, nil, nil, fmt.Errorf("unsupported bootstrap RPC network id: %d", networkID)
 	}
-}
-
-// hoodiChainConfig returns go-ethereum's Hoodi config with Amsterdam scheduled when it lacks it.
-func hoodiChainConfig() *params.ChainConfig {
-	if params.HoodiChainConfig.AmsterdamTime != nil {
-		return params.HoodiChainConfig
-	}
-
-	config := *params.HoodiChainConfig
-	amsterdamTime := hoodiAmsterdamTime
-	config.AmsterdamTime = &amsterdamTime
-
-	return &config
 }
 
 func copyBigInt(v *big.Int) *big.Int {

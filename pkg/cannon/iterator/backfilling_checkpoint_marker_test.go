@@ -832,3 +832,26 @@ func TestBackfillBatches_EndForkHoldsTheHead(t *testing.T) {
 
 	assert.Len(t, h.written[BackfillingCheckpointDirectionBackfill], int(altair-1))
 }
+
+func TestHead_GenesisStartCollectsEveryEpochBeforeFirstFinality(t *testing.T) {
+	chain := &staticChain{}
+	h := newHarness(t, xatu.CannonType_BEACON_API_ETH_V2_BEACON_BLOCK, spec.DataVersionPhase0, chain, &BackfillingCheckpointConfig{})
+	h.boot()
+
+	ctx := context.Background()
+
+	require.NoError(t, h.step(ctx, failNone, nil))
+
+	chain.advance()
+	chain.advance()
+
+	require.NoError(t, h.step(ctx, failNone, nil))
+	require.NoError(t, h.step(ctx, failNone, nil))
+
+	collected := make([]phase0.Epoch, 0, len(h.steps))
+	for _, s := range h.steps {
+		collected = append(collected, s.position.Epochs()...)
+	}
+
+	assert.Equal(t, []phase0.Epoch{0, 1, 2}, collected)
+}

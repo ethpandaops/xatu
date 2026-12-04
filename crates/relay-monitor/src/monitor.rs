@@ -9,7 +9,10 @@ use std::{
 
 use anyhow::Result;
 use prometheus::CounterVec;
-use tokio::sync::{mpsc, watch};
+use tokio_util::{
+    sync::CancellationToken,
+    task::{TaskTracker, task_tracker::TaskTrackerToken},
+};
 use xatu_common::{
     metrics::counter_vec,
     output::{Sink, SinkErrorLimiter, send_to_sinks},
@@ -67,40 +70,26 @@ pub(crate) struct Monitor {
     bid_cache: HashMap<String, BidCache>,
 }
 
+#[derive(Default)]
 pub(crate) struct Inflight {
-    stop: watch::Sender<bool>,
-    guard: Mutex<Option<mpsc::Sender<()>>>,
-    drained: tokio::sync::Mutex<mpsc::Receiver<()>>,
+    stop: CancellationToken,
+    fetches: TaskTracker,
 }
 
 impl Inflight {
-    fn new() -> Self {
-        let (tx, rx) = mpsc::channel(1);
-        Self {
-            stop: watch::Sender::new(false),
-            guard: Mutex::new(Some(tx)),
-            drained: tokio::sync::Mutex::new(rx),
-        }
-    }
-
-    pub(crate) fn begin(&self) -> Option<mpsc::Sender<()>> {
-        self.guard
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+    pub(crate) fn begin(&self) -> Option<TaskTrackerToken> {
+        let token = self.fetches.token();
+        (!self.fetches.is_closed()).then_some(token)
     }
 
     pub(crate) async fn stopped(&self) {
-        let _ = self.stop.subscribe().wait_for(|stopped| *stopped).await;
+        self.stop.cancelled().await;
     }
 
     pub(crate) async fn drain(&self) {
-        self.stop.send_replace(true);
-        self.guard
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
-        let _ = self.drained.lock().await.recv().await;
+        self.fetches.close();
+        self.stop.cancel();
+        self.fetches.wait().await;
     }
 }
 
@@ -192,7 +181,7 @@ impl Monitor {
             id,
             wallclock,
             relays,
-            inflight: Inflight::new(),
+            inflight: Inflight::default(),
             clock_drift_nanos,
             sinks,
             suppress,

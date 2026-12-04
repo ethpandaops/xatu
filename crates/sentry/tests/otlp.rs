@@ -783,7 +783,7 @@ async fn optional_traffic_coverage_keeps_presence_status_and_method_order() {
             "{pointer}: {}",
             rejection.error_message
         );
-        assert!(h.take_events().is_empty());
+        assert_eq!(h.take_events(), []);
     }
 }
 

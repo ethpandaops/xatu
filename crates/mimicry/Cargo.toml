@@ -28,7 +28,6 @@ moka = { workspace = true, features = ["sync"] }
 prometheus.workspace = true
 rand.workspace = true
 regex.workspace = true
-reqwest.workspace = true
 reth-chainspec.workspace = true
 reth-ecies.workspace = true
 reth-eth-wire.workspace = true

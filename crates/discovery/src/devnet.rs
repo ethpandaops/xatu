@@ -1,15 +1,7 @@
-use std::time::Duration;
-
 use alloy_primitives::{B256, keccak256};
-use anyhow::{Context as _, Result, anyhow, bail};
+use anyhow::{Context as _, Result, anyhow};
 use reth_chainspec::ChainSpec;
 use serde_yaml::{Mapping, Value};
-
-const GENESIS: &str = "metadata/genesis.json";
-const CONFIG: &str = "metadata/config.yaml";
-const GVR: &str = "metadata/genesis_validators_root.txt";
-const BOOT_NODES: &str = "metadata/bootstrap_nodes.txt";
-const ENODES: &str = "metadata/enodes.txt";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Devnet {
@@ -21,32 +13,14 @@ pub(crate) struct Devnet {
 }
 
 pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
-    if url.is_empty() {
-        bail!("url is required");
-    }
-    let base = url.trim_end_matches('/');
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()?;
-    let get = |file: &'static str| {
-        let client = client.clone();
-        let url = format!("{base}/{file}");
-        async move {
-            let res = client.get(&url).send().await?;
-            if !res.status().is_success() {
-                bail!("unexpected status code: {}", res.status().as_u16());
-            }
-            Ok::<_, anyhow::Error>(res.bytes().await?.to_vec())
-        }
-    };
-    let (genesis, config, gvr, boot, enodes) =
-        tokio::join!(get(GENESIS), get(CONFIG), get(GVR), get(BOOT_NODES), get(ENODES));
-    let required = |name: &str, res: Result<Vec<u8>>| res.with_context(|| format!("failed to fetch {name}"));
-    let genesis = required(GENESIS, genesis)?;
-    let config = required(CONFIG, config)?;
-    let gvr = required(GVR, gvr)?;
-    let boot = required(BOOT_NODES, boot)?;
-    parse(&genesis, &config, &gvr, &boot, enodes.ok().as_deref())
+    let files = xatu_common::devnet::fetch(url).await?;
+    parse(
+        &files.genesis,
+        &files.config,
+        &files.genesis_validators_root,
+        &files.boot_nodes,
+        files.enodes.as_deref(),
+    )
 }
 
 fn lines_with_prefix(data: &[u8], prefix: &str) -> Vec<String> {

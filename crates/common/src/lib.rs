@@ -1,5 +1,6 @@
 pub mod bytes;
 pub mod config;
+pub mod devnet;
 pub mod duration;
 pub mod filter;
 pub mod logging;

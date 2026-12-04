@@ -100,8 +100,6 @@ struct Metrics {
     in_progress: GaugeVec,
 }
 
-// `prometheus.ExponentialBucketsRange(1, 50000, 10)` of the Prometheus Go client, bit for bit, so the `le`
-// labels of existing series stay the same.
 const BATCH_SIZE_BUCKETS: [f64; 10] = [
     1.0,
     3.327_421_191_989_242_5,

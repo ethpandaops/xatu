@@ -43,14 +43,7 @@ pub enum Payload {
 
 #[derive(Debug)]
 pub enum Gossip {
-    Phase0Block(Box<wire::SignedBeaconBlockPhase0>),
-    AltairBlock(Box<wire::SignedBeaconBlockAltair>),
-    BellatrixBlock(Box<wire::SignedBeaconBlockBellatrix>),
-    CapellaBlock(Box<wire::SignedBeaconBlockCapella>),
-    DenebBlock(Box<wire::SignedBeaconBlockDeneb>),
-    ElectraBlock(Box<wire::SignedBeaconBlockElectra>),
-    FuluBlock(Box<wire::SignedBeaconBlockFulu>),
-    GloasBlock(Box<wire::SignedBeaconBlockGloas>),
+    Block(Box<dyn wire::SignedBlock>),
     Attestation(Box<wire::AttestationBase>),
     AttestationElectra(Box<wire::AttestationElectra>),
     SingleAttestation(Box<wire::SingleAttestation>),
@@ -520,6 +513,10 @@ fn ssz_decode<T: Decode>(bytes: &[u8]) -> Result<Box<T>> {
         .map_err(|e| anyhow!("ssz decode: {e:?}"))
 }
 
+fn block<T: Decode + wire::SignedBlock + 'static>(bytes: &[u8]) -> Result<Gossip> {
+    Ok(Gossip::Block(ssz_decode::<T>(bytes)?))
+}
+
 impl TraceEvent {
     /// Parses one NDJSON input line into the payload type Hermes would have produced.
     pub fn from_json_line(line: &str) -> Result<Self> {
@@ -561,29 +558,29 @@ fn decode_payload(payload_type: &str, data: Option<&RawValue>) -> Result<Payload
         "Connection" => Payload::Connection(json(data)?),
         "Heartbeat" => Payload::Heartbeat(json(data)?),
         "Identify" => Payload::Identify(json(data)?),
-        "Phase0Block" => gossip(|b| Ok(Gossip::Phase0Block(ssz_decode(b)?)))?,
-        "AltairBlock" => gossip(|b| Ok(Gossip::AltairBlock(ssz_decode(b)?)))?,
-        "BellatrixBlock" => gossip(|b| Ok(Gossip::BellatrixBlock(ssz_decode(b)?)))?,
-        "CapellaBlock" => gossip(|b| Ok(Gossip::CapellaBlock(ssz_decode(b)?)))?,
-        "DenebBlock" => gossip(|b| Ok(Gossip::DenebBlock(ssz_decode(b)?)))?,
-        "ElectraBlock" => gossip(|b| Ok(Gossip::ElectraBlock(ssz_decode(b)?)))?,
-        "FuluBlock" => gossip(|b| Ok(Gossip::FuluBlock(ssz_decode(b)?)))?,
-        "GloasBlock" => gossip(|b| Ok(Gossip::GloasBlock(ssz_decode(b)?)))?,
-        "Attestation" => gossip(|b| Ok(Gossip::Attestation(ssz_decode(b)?)))?,
-        "AttestationElectra" => gossip(|b| Ok(Gossip::AttestationElectra(ssz_decode(b)?)))?,
-        "SingleAttestation" => gossip(|b| Ok(Gossip::SingleAttestation(ssz_decode(b)?)))?,
-        "SignedAggregateAttestationAndProof" => gossip(|b| Ok(Gossip::AggregateBase(ssz_decode(b)?)))?,
+        "Phase0Block" => gossip(block::<wire::SignedBeaconBlockPhase0>)?,
+        "AltairBlock" => gossip(block::<wire::SignedBeaconBlockAltair>)?,
+        "BellatrixBlock" => gossip(block::<wire::SignedBeaconBlockBellatrix>)?,
+        "CapellaBlock" => gossip(block::<wire::SignedBeaconBlockCapella>)?,
+        "DenebBlock" => gossip(block::<wire::SignedBeaconBlockDeneb>)?,
+        "ElectraBlock" => gossip(block::<wire::SignedBeaconBlockElectra>)?,
+        "FuluBlock" => gossip(block::<wire::SignedBeaconBlockFulu>)?,
+        "GloasBlock" => gossip(block::<wire::SignedBeaconBlockGloas>)?,
+        "Attestation" => gossip(|b| ssz_decode(b).map(Gossip::Attestation))?,
+        "AttestationElectra" => gossip(|b| ssz_decode(b).map(Gossip::AttestationElectra))?,
+        "SingleAttestation" => gossip(|b| ssz_decode(b).map(Gossip::SingleAttestation))?,
+        "SignedAggregateAttestationAndProof" => gossip(|b| ssz_decode(b).map(Gossip::AggregateBase))?,
         "SignedAggregateAttestationAndProofElectra" => {
-            gossip(|b| Ok(Gossip::AggregateElectra(ssz_decode(b)?)))?
+            gossip(|b| ssz_decode(b).map(Gossip::AggregateElectra))?
         }
-        "SignedAggregateAttestationAndProofGloas" => gossip(|b| Ok(Gossip::AggregateGloas(ssz_decode(b)?)))?,
-        "BlobSidecar" => gossip(|b| Ok(Gossip::BlobSidecar(ssz_decode(b)?)))?,
-        "DataColumnSidecar" => gossip(|b| Ok(Gossip::DataColumnSidecar(ssz_decode(b)?)))?,
-        "DataColumnSidecarGloas" => gossip(|b| Ok(Gossip::DataColumnSidecarGloas(ssz_decode(b)?)))?,
-        "ExecutionPayloadEnvelope" => gossip(|b| Ok(Gossip::ExecutionPayloadEnvelope(ssz_decode(b)?)))?,
-        "ExecutionPayloadBid" => gossip(|b| Ok(Gossip::ExecutionPayloadBid(ssz_decode(b)?)))?,
-        "PayloadAttestationMessage" => gossip(|b| Ok(Gossip::PayloadAttestationMessage(ssz_decode(b)?)))?,
-        "ProposerPreferences" => gossip(|b| Ok(Gossip::ProposerPreferences(ssz_decode(b)?)))?,
+        "SignedAggregateAttestationAndProofGloas" => gossip(|b| ssz_decode(b).map(Gossip::AggregateGloas))?,
+        "BlobSidecar" => gossip(|b| ssz_decode(b).map(Gossip::BlobSidecar))?,
+        "DataColumnSidecar" => gossip(|b| ssz_decode(b).map(Gossip::DataColumnSidecar))?,
+        "DataColumnSidecarGloas" => gossip(|b| ssz_decode(b).map(Gossip::DataColumnSidecarGloas))?,
+        "ExecutionPayloadEnvelope" => gossip(|b| ssz_decode(b).map(Gossip::ExecutionPayloadEnvelope))?,
+        "ExecutionPayloadBid" => gossip(|b| ssz_decode(b).map(Gossip::ExecutionPayloadBid))?,
+        "PayloadAttestationMessage" => gossip(|b| ssz_decode(b).map(Gossip::PayloadAttestationMessage))?,
+        "ProposerPreferences" => gossip(|b| ssz_decode(b).map(Gossip::ProposerPreferences))?,
         "MessagePayload" => Payload::MessagePayload(json(data)?),
         "PartialDataColumn" => Payload::PartialDataColumn(json(data)?),
         "PartialDataColumnOutcome" => Payload::PartialDataColumnOutcome(json(data)?),

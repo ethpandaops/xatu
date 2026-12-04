@@ -219,49 +219,10 @@ impl Processor {
     }
 
     fn beacon_block(&self, event: &TraceEvent, meta: &GossipMeta, g: &Gossip) -> Result<Vec<Emitted>> {
-        let (root, slot, proposer) = match g {
-            Gossip::Phase0Block(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::AltairBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::BellatrixBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::CapellaBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::DenebBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::ElectraBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::FuluBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            Gossip::GloasBlock(b) => (
-                b.message.tree_hash_root(),
-                b.message.slot,
-                b.message.proposer_index,
-            ),
-            _ => bail!("handleGossipBeaconBlock(): called with unknown block type"),
+        let Gossip::Block(block) = g else {
+            bail!("handleGossipBeaconBlock(): called with unknown block type");
         };
+        let (root, slot, proposer) = block.summary();
         let data = BeaconBlock {
             slot: u64v(slot),
             block: sv(hex0x(root.as_slice())),

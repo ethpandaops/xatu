@@ -100,11 +100,12 @@ struct Claims {
     keys: Vec<String>,
 }
 
-async fn release(cache: &Cache, keys: Vec<String>) {
-    for key in keys {
-        if let Err(e) = cache.delete(&key).await {
+async fn release(cache: &Cache, keys: &mut Vec<String>) {
+    while let Some(key) = keys.last() {
+        if let Err(e) = cache.delete(key).await {
             tracing::error!(error = %e, key, "failed to release block claim");
         }
+        keys.pop();
     }
 }
 
@@ -113,9 +114,9 @@ impl Drop for Claims {
         if self.keys.is_empty() {
             return;
         }
-        let (cache, keys) = (self.cache.clone(), std::mem::take(&mut self.keys));
+        let (cache, mut keys) = (self.cache.clone(), std::mem::take(&mut self.keys));
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move { release(&cache, keys).await });
+            runtime.spawn(async move { release(&cache, &mut keys).await });
         }
     }
 }
@@ -185,15 +186,20 @@ impl Pipeline {
         Ok(())
     }
 
+    /// Stops every sink, even when one fails to stop, and returns their errors joined.
     pub async fn stop(&self) -> Result<()> {
         use tracing::Instrument as _;
+        let mut errs = Vec::new();
         for s in &self.sinks {
-            s.stop()
-                .instrument(log_context(self.module))
-                .await
-                .map_err(|e| anyhow!("failed to stop sink {}: {e}", s.name()))?;
+            if let Err(e) = s.stop().instrument(log_context(self.module)).await {
+                errs.push(format!("failed to stop sink {}: {e}", s.name()));
+            }
         }
-        Ok(())
+        if errs.is_empty() {
+            Ok(())
+        } else {
+            Err(anyhow!(errs.join("\n")))
+        }
     }
 
     /// Resolves the caller from an `Authorization` header when authorization is enabled.
@@ -382,9 +388,10 @@ impl Pipeline {
             keys: Vec::new(),
         };
         let res = self.send(module, events, identity, origin, &mut claims).await;
-        let keys = std::mem::take(&mut claims.keys);
-        if res.is_err() {
-            release(&self.cache, keys).await;
+        if res.is_ok() {
+            claims.keys.clear();
+        } else {
+            release(&self.cache, &mut claims.keys).await;
         }
         res
     }

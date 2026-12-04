@@ -424,6 +424,12 @@ impl RelayClient {
             .timestamp
             .parse::<u64>()
             .context("failed to parse timestamp")?;
+        if std::time::UNIX_EPOCH
+            .checked_add(Duration::from_secs(timestamp))
+            .is_none()
+        {
+            return Err(anyhow!("timestamp {timestamp} is out of range").into());
+        }
         METRICS
             .validator_registrations_received
             .with_label_values(&[self.name.as_str(), self.network.as_str()])

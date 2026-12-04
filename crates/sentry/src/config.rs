@@ -333,7 +333,7 @@ impl File {
             doc = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
         }
         xatu_common::config::strip_nulls(&mut doc);
-        let config = serde_yaml::from_value(doc.clone()).context("parsing config")?;
+        let config = xatu_common::config::decode(&doc).context("parsing config")?;
         Ok(Self { doc, config })
     }
 }
@@ -348,7 +348,7 @@ pub fn read(path: &Path, allow_missing: bool) -> Result<File> {
         }
         Err(e) => return Err(xatu_common::config::open_error(path, &e)),
     };
-    let config = serde_yaml::from_value(doc.clone()).context("parsing config")?;
+    let config = xatu_common::config::decode(&doc).context("parsing config")?;
     Ok(File { doc, config })
 }
 
@@ -375,7 +375,7 @@ impl File {
             let overlay: serde_yaml::Value = serde_yaml::from_str(p.value)
                 .map_err(|e| anyhow!("failed to merge config and preset: {e}"))?;
             merge(&mut self.doc, overlay);
-            self.config = serde_yaml::from_value(self.doc)
+            self.config = xatu_common::config::decode(&self.doc)
                 .map_err(|e| anyhow!("failed to merge config and preset: {e}"))?;
             preset = Some(p);
         }

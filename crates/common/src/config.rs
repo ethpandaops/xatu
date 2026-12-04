@@ -285,6 +285,17 @@ pub fn set_default(root: &mut serde_yaml::Value, path: &[&str], value: serde_yam
     }
 }
 
+/// Decodes a parsed config value into `T`. Like Go's yaml.v3, a string field
+/// also accepts a number or boolean scalar, as its text.
+pub fn decode<T: DeserializeOwned>(value: &serde_yaml::Value) -> Result<T, serde_yaml::Error> {
+    T::deserialize(value).or_else(|err| {
+        serde_yaml::to_string(value)
+            .ok()
+            .and_then(|text| serde_yaml::from_str(&text).ok())
+            .ok_or(err)
+    })
+}
+
 /// Decodes an already expanded config block (a `xatu run` service's `config`)
 /// the way [`load`] decodes a file; a missing block decodes to the defaults.
 pub fn from_value<T: DeserializeOwned>(mut value: serde_yaml::Value) -> Result<T> {
@@ -292,12 +303,12 @@ pub fn from_value<T: DeserializeOwned>(mut value: serde_yaml::Value) -> Result<T
         value = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
     }
     strip_nulls(&mut value);
-    Ok(serde_yaml::from_value(value)?)
+    Ok(decode(&value)?)
 }
 
 pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
     let value = parse_yaml(&read(path)?, path)?;
-    serde_yaml::from_value(value).with_context(|| format!("parsing config {}", path.display()))
+    decode(&value).with_context(|| format!("parsing config {}", path.display()))
 }
 
 #[cfg(test)]

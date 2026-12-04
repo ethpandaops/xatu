@@ -395,10 +395,10 @@ impl Crawler {
             next_fork_digest: enr_bytes(enr, "nfd"),
             finalized_root: theirs.finalized_root.to_vec(),
             finalized_epoch: theirs.finalized_epoch.to_be_bytes().to_vec(),
-            finalized_epoch_start_date_time: Some(chain.epoch_start(theirs.finalized_epoch).into()),
+            finalized_epoch_start_date_time: chain.epoch_start(theirs.finalized_epoch).map(Into::into),
             head_root: theirs.head_root.to_vec(),
             head_slot: theirs.head_slot.to_be_bytes().to_vec(),
-            head_slot_start_date_time: Some(chain.slot_start(theirs.head_slot).into()),
+            head_slot_start_date_time: chain.slot_start(theirs.head_slot).map(Into::into),
             cgc: enr_bytes(enr, "cgc"),
             network_id: chain.network_id,
         })
@@ -647,5 +647,96 @@ fn update_peer_metrics(st: &State) {
             .peers
             .with_label_values(&[direction, "connected"])
             .set(count as f64);
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::net::Ipv4Addr;
+
+    use enr::CombinedKey;
+    use futures::stream::FuturesUnordered;
+    use libp2p::{multiaddr::Protocol, request_response::ResponseChannel};
+
+    use super::*;
+
+    type Channel = ResponseChannel<(StreamProtocol, Vec<u8>)>;
+
+    async fn after(delay: Duration, rpc: Rpc, channel: Channel) -> (Rpc, Channel) {
+        sleep(delay).await;
+        (rpc, channel)
+    }
+
+    /// Serves a peer on the crawler's network that answers each status and
+    /// metadata request `delay` after receiving it, and returns its node record.
+    pub(crate) async fn slow_peer(crawler: &Crawler, delay: Duration) -> String {
+        let keypair = identity::secp256k1::Keypair::generate();
+        let enr_key = CombinedKey::secp256k1_from_bytes(&mut keypair.secret().to_bytes()).unwrap();
+        let mut swarm = SwarmBuilder::with_existing_identity(keypair.into())
+            .with_tokio()
+            .with_tcp(tcp::Config::default(), noise::Config::new, yamux::Config::default)
+            .unwrap()
+            .with_behaviour(|key| Behaviour {
+                identify: identify::Behaviour::new(
+                    identify::Config::new("eth2/1.0.0".to_string(), key.public())
+                        .with_agent_version("Lighthouse/v8.0.0".to_string()),
+                ),
+                status: rpc_behaviour(&[STATUS_V2, STATUS_V1]),
+                metadata: rpc_behaviour(&[METADATA_V3, METADATA_V2]),
+                ping: rpc_behaviour(&[PING_V1]),
+                goodbye: rpc_behaviour(&[GOODBYE_V1]),
+            })
+            .unwrap()
+            .build();
+        swarm.listen_on("/ip4/127.0.0.1/tcp/0".parse().unwrap()).unwrap();
+        let port = loop {
+            if let SwarmEvent::NewListenAddr { address, .. } = swarm.select_next_some().await
+                && let Some(Protocol::Tcp(port)) = address.iter().find(|p| matches!(p, Protocol::Tcp(_)))
+            {
+                break port;
+            }
+        };
+        let fork_digest = crawler.beacon.status().fork_digest;
+        let mut eth2 = fork_digest.to_vec();
+        eth2.extend_from_slice(&[0u8; 12]);
+        let enr = Enr::builder()
+            .ip4(Ipv4Addr::LOCALHOST)
+            .tcp4(port)
+            .add_value("eth2", &Bytes::from(eth2))
+            .build(&enr_key)
+            .unwrap();
+        let status = ChainStatus {
+            fork_digest,
+            ..ChainStatus::default()
+        }
+        .as_ssz_bytes();
+        tokio::spawn(async move {
+            let mut pending = FuturesUnordered::new();
+            loop {
+                tokio::select! {
+                    ev = swarm.select_next_some() => match ev {
+                        SwarmEvent::Behaviour(BehaviourEvent::Status(request_response::Event::Message {
+                            message: request_response::Message::Request { channel, .. },
+                            ..
+                        })) => pending.push(after(delay, Rpc::Status, channel)),
+                        SwarmEvent::Behaviour(BehaviourEvent::Metadata(request_response::Event::Message {
+                            message: request_response::Message::Request { channel, .. },
+                            ..
+                        })) => pending.push(after(delay, Rpc::Metadata, channel)),
+                        _ => {}
+                    },
+                    Some((rpc, channel)) = pending.next(), if !pending.is_empty() => {
+                        let b = swarm.behaviour_mut();
+                        let _ = match rpc {
+                            Rpc::Status => b.status.send_response(channel, (StreamProtocol::new(STATUS_V1), status.clone())),
+                            Rpc::Metadata | Rpc::Goodbye => b
+                                .metadata
+                                .send_response(channel, (StreamProtocol::new(METADATA_V2), metadata_ssz())),
+                        };
+                    }
+                }
+            }
+        });
+        enr.to_base64()
     }
 }

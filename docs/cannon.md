@@ -67,6 +67,7 @@ Cannon requires a single `yaml` config file. An example file can be found [here]
 | coordinator.tls | bool |  | Server requires TLS                                                                                                                        |
 | coordinator.headers | object |  | A key value map of headers to append to requests                                                                                           |
 | coordinator.clickhouse.dsn | string |  | `clickhouse` type only. DSN of the database holding `cannon_location`, such as `clickhouse://default:password@localhost:9000/mainnet` |
+| coordinator.clickhouse.tls | object |  | `clickhouse` type only. TLS for that database (`enabled`, `caFile`, `certFile`, `keyFile`, `insecureSkipVerify`); `xatu run` sets it from `clickhouse.tls` when it sets the DSN |
 | derivers.attesterSlashing.enabled | bool | `true` | Enable the attester slashing deriver                                                                                                       |
 | derivers.attesterSlashing.headSlotLag | int | `5` | The number of slots to lag behind the head                                                                                                 |
 | derivers.blsToExecutionChange.enabled | bool | `true` | Enable the BLS to execution change deriver                                                                                                 |

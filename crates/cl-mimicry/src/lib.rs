@@ -285,8 +285,18 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     })
     .await;
     tracing::info!(module = MODULE, "Flushing sinks");
+    let mut errs = Vec::new();
     for sink in &sinks {
-        sink.stop().await?;
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
-    Ok(())
+    for e in &errs {
+        tracing::error!(module = MODULE, error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow::anyhow!(errs.join("\n")))
+    }
 }

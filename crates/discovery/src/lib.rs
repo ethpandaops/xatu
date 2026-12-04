@@ -88,23 +88,15 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     Ok(())
 }
 
-/// Builds the discovery of a `xatu run` service from its `config` block,
-/// keeping node records in `ClickHouse` at `dsn` unless the block sets another
-/// coordinator. The returned future sends `ready` once it is up, and runs it
+/// Builds the discovery of a `xatu run` service from its `config` block. The
+/// returned future sends `ready` once it is up, and runs it
 /// until `shutdown` is cancelled; `xatu run` serves its metrics and handles
 /// signals.
 pub fn service(
-    dsn: &str,
-    mut config: serde_yaml::Value,
+    config: serde_yaml::Value,
     shutdown: CancellationToken,
     ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
-    xatu_common::config::set_default(
-        &mut config,
-        &["coordinator", "type"],
-        config::COORDINATOR_TYPE_CLICKHOUSE.into(),
-    );
-    xatu_common::config::set_default(&mut config, &["coordinator", "clickhouse", "dsn"], dsn.into());
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
@@ -207,11 +199,23 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         );
     }
     tracing::info!("Flushing sinks");
+    let mut errs = Vec::new();
     for sink in &sinks {
-        sink.stop().await?;
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
-    coordinator.stop().await?;
-    Ok(())
+    if let Err(e) = coordinator.stop().await {
+        errs.push(format!("coordinator: {e:#}"));
+    }
+    for e in &errs {
+        tracing::error!(error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow::anyhow!(errs.join("\n")))
+    }
 }
 
 fn serve_metrics(addr: &str) {

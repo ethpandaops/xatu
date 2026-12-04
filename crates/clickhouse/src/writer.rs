@@ -152,9 +152,9 @@ async fn kill_query(client: Client, query_id: String, abandoned: Arc<Abandoned>)
     }
 }
 
-fn server_time_limit(deadline: Instant) -> String {
+fn server_time_limit(deadline: tokio::time::Instant) -> String {
     let left = deadline
-        .saturating_duration_since(Instant::now())
+        .saturating_duration_since(tokio::time::Instant::now())
         .max(Duration::from_millis(1));
     format!("{:.3}", left.as_secs_f64())
 }
@@ -729,7 +729,7 @@ impl Writer {
         &self,
         tw: &TableWriter,
         payload: &Payload,
-        deadline: Option<Instant>,
+        deadline: Option<tokio::time::Instant>,
     ) -> Result<(), WriteError> {
         let mut conn = self.client.acquire().await?;
         if self.abandoned.probe_first.load(Ordering::Relaxed) {
@@ -749,16 +749,22 @@ impl Writer {
             query_id: Some(query_id.clone()),
             abandoned: self.abandoned.clone(),
         };
-        let res = in_flight
-            .lease
-            .insert(
-                &tw.insert_target,
-                tw.route.as_ref().map_or(&[], |r| r.columns()),
-                &settings,
-                &query_id,
-                payload,
-            )
-            .await;
+        let insert = in_flight.lease.insert(
+            &tw.insert_target,
+            tw.route.as_ref().map_or(&[], |r| r.columns()),
+            &settings,
+            &query_id,
+            payload,
+        );
+        let res = match deadline {
+            Some(deadline) => {
+                let answer_by = deadline + answer_grace(self.settings.query_timeout.get());
+                tokio::time::timeout_at(answer_by, insert)
+                    .await
+                    .unwrap_or(Err(WriteError::Timeout))
+            }
+            None => insert.await,
+        };
         if matches!(res, Ok(()) | Err(WriteError::ClickHouse { .. })) {
             in_flight.finished();
         } else if let Some(killed) = in_flight.abandon() {
@@ -769,7 +775,7 @@ impl Writer {
 
     async fn do_with_retry<T, F, Fut>(&self, operation: &str, mut f: F) -> Result<T, WriteError>
     where
-        F: FnMut(Option<Instant>) -> Fut,
+        F: FnMut(Option<tokio::time::Instant>) -> Fut,
         Fut: Future<Output = Result<T, WriteError>>,
     {
         let max = u32::try_from(self.settings.max_retries).unwrap_or(0);
@@ -798,8 +804,9 @@ impl Writer {
             let res = if timeout.is_zero() {
                 f(None).await
             } else {
-                let deadline = Instant::now() + timeout;
-                match tokio::time::timeout(timeout + answer_grace(timeout), f(Some(deadline))).await {
+                let deadline = tokio::time::Instant::now() + timeout;
+                let limit = timeout + answer_grace(timeout) * 2 + KILL_TIMEOUT;
+                match tokio::time::timeout(limit, f(Some(deadline))).await {
                     Ok(r) => r,
                     Err(_) => Err(WriteError::Timeout),
                 }

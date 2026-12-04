@@ -102,6 +102,52 @@ pub async fn run(
         }
         let t = targets.lock().clone();
         let m = metrics.clone();
-        let _ = tokio::task::spawn_blocking(move || poll(&t, &m)).await;
+        tokio::select! {
+            _ = tokio::task::spawn_blocking(move || poll(&t, &m)) => {}
+            _ = shutdown.wait_for(|stop| *stop) => return,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rdkafka::config::FromClientConfigAndContext as _;
+
+    use super::*;
+    use crate::config::KafkaConfig;
+
+    #[tokio::test]
+    async fn shutdown_does_not_wait_for_a_poll_of_a_silent_broker() {
+        let broker = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let cfg = KafkaConfig {
+            brokers: vec![broker.local_addr().unwrap().to_string()],
+            ..KafkaConfig::default()
+        };
+        let (mut client, context) = super::super::base_client_config(&cfg).unwrap();
+        client.set("group.id", "lag_shutdown_test");
+        let consumer = StreamConsumer::from_config_and_context(&client, context).unwrap();
+        let targets = LagTargets::default();
+        targets.lock().push(LagTarget {
+            topic: "t".into(),
+            group: "lag_shutdown_test".into(),
+            consumer: Arc::new(consumer),
+        });
+        let (stop, shutdown) = watch::channel(false);
+        let monitor = tokio::spawn(run(
+            targets,
+            Duration::from_secs(3600),
+            Metrics::new("lag_shutdown_test"),
+            shutdown,
+        ));
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        stop.send(true).unwrap();
+
+        assert!(
+            tokio::time::timeout(Duration::from_secs(2), monitor)
+                .await
+                .is_ok(),
+            "the lag monitor stops without waiting out the {TIMEOUT:?} Kafka request timeout"
+        );
     }
 }

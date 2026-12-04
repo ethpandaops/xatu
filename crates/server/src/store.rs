@@ -60,6 +60,7 @@ impl Default for RedisConfig {
 struct Metrics {
     get: CounterVec,
     set: CounterVec,
+    delete: CounterVec,
 }
 
 static METRICS: LazyLock<Metrics> = LazyLock::new(|| {
@@ -73,6 +74,11 @@ static METRICS: LazyLock<Metrics> = LazyLock::new(|| {
         set: xatu_common::metrics::counter_vec(
             "xatu_server_store_cache_set_total",
             "Total number of set requests",
+            l,
+        ),
+        delete: xatu_common::metrics::counter_vec(
+            "xatu_server_store_cache_delete_total",
+            "Total number of delete requests",
             l,
         ),
     }
@@ -298,7 +304,10 @@ impl Cache {
                     .arg(ttl.as_millis() as u64);
                 conn.query::<Option<String>>(&cmd)
                     .await
-                    .inspect_err(|_| inc(&m.get, self.cache_type, "error"))?
+                    .inspect_err(|_| {
+                        inc(&m.get, self.cache_type, "error");
+                        inc(&m.set, self.cache_type, "error");
+                    })?
                     .is_some()
             }
         };
@@ -312,13 +321,16 @@ impl Cache {
     }
 
     pub async fn delete(&self, key: &str) -> Result<()> {
+        let m = &*METRICS;
         match &self.backend {
             Backend::Memory(cache) => cache.invalidate(key).await,
             Backend::Redis { prefix, conn } => {
                 conn.query::<()>(redis::cmd("DEL").arg(format!("{prefix}:{key}")))
-                    .await?;
+                    .await
+                    .inspect_err(|_| inc(&m.delete, self.cache_type, "error"))?;
             }
         }
+        inc(&m.delete, self.cache_type, "ok");
         Ok(())
     }
 }
@@ -366,6 +378,61 @@ mod tests {
         assert!(!cache.set_if_absent("k", "b", ttl).await.unwrap());
         cache.delete("k").await.unwrap();
         assert!(cache.set_if_absent("k", "c", ttl).await.unwrap());
+    }
+
+    fn metric(series: &str) -> f64 {
+        xatu_common::metrics::gather_text()
+            .lines()
+            .find_map(|l| l.strip_prefix(series)?.trim().parse().ok())
+            .unwrap_or(0.0)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn redis_failures_count_against_get_set_and_delete() {
+        let config = Config {
+            store_type: "redis-server".into(),
+            config: Some(serde_yaml::from_str("address: redis://127.0.0.1:1/0").unwrap()),
+        };
+        let cache = Cache::new(&config).unwrap();
+        let series = |op: &str, status: &str| {
+            metric(&format!(
+                r#"xatu_server_store_cache_{op}_total{{status="{status}",type="redis-server"}}"#
+            ))
+        };
+        let before = [
+            series("get", "error"),
+            series("set", "error"),
+            series("delete", "error"),
+        ];
+
+        assert!(
+            cache
+                .set_if_absent("k", "a", Duration::from_secs(60))
+                .await
+                .is_err()
+        );
+        assert!(cache.delete("k").await.is_err());
+
+        let after = [
+            series("get", "error"),
+            series("set", "error"),
+            series("delete", "error"),
+        ];
+        assert_eq!(
+            [after[0] - before[0], after[1] - before[1], after[2] - before[2]],
+            [1.0, 1.0, 1.0]
+        );
+    }
+
+    #[tokio::test]
+    async fn redis_deletes_are_counted() {
+        let (cache, _) = cache_behind_replicas(0, false).await;
+        let ok = r#"xatu_server_store_cache_delete_total{status="ok",type="redis-server"}"#;
+        let before = metric(ok);
+
+        cache.delete("k").await.unwrap();
+
+        assert_eq!(metric(ok) - before, 1.0);
     }
 
     #[tokio::test]

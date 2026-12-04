@@ -344,18 +344,21 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         tracing::info!("server/module" = "http-ingester", "Stopping HTTP ingester");
         t.await??;
     }
+    let mut stopped = Ok(());
     if let Some(p) = &pipeline {
         if event_ingester {
             tracing::info!("server/module" = "event-ingester", "Stopping module");
         }
-        p.stop()
+        stopped = p
+            .stop()
             .await
-            .map_err(|e| anyhow!("failed to stop pipeline: {e}"))?;
+            .map_err(|e| anyhow!("failed to stop pipeline: {e}"));
     }
     if let Some(c) = &coordinator {
         c.stop().await;
         tracing::info!("server/module" = "coordinator", "Module stopped");
     }
+    stopped?;
     tracing::info!(component = "server", "Server stopped");
     Ok(())
 }

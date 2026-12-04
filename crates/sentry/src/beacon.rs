@@ -655,22 +655,31 @@ impl BeaconNode {
         let Some(w) = self.wallclock().cloned() else {
             return;
         };
+        let started = w.current_epoch();
         if self.committees_enabled {
-            self.prefetch_next_epoch_committees(&w, w.current_epoch(), false);
+            self.prefetch_next_epoch_committees(&w, started, false);
         }
         let me = self.clone();
         self.spawn(async move {
             let mut rx = w.subscribe();
+            let mut last_epoch = None;
             loop {
                 let slot = match rx.recv().await {
                     Ok(s) => s,
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
                 };
-                if slot % w.slots_per_epoch() != 0 {
+                let epoch = w.epoch_of_slot(slot);
+                let new_epoch = last_epoch.map_or(
+                    epoch > started || slot % w.slots_per_epoch() == 0,
+                    |last| epoch > last,
+                );
+                if new_epoch || last_epoch.is_none() {
+                    last_epoch = Some(epoch);
+                }
+                if !new_epoch {
                     continue;
                 }
-                let epoch = w.epoch_of_slot(slot);
                 if me.committees_enabled {
                     let m = me.clone();
                     let wc = w.clone();
@@ -1075,6 +1084,51 @@ pub(crate) mod tests {
             "announced epochs {announced:?}"
         );
         assert!(beacon.attestation_duties(next).is_ok());
+    }
+
+    #[tokio::test]
+    async fn an_epoch_reached_during_a_stall_still_fetches_its_duties() {
+        let genesis_time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let config = EthereumConfig {
+            beacon_node_address: mock_beacon(genesis_time).await,
+            override_network_name: "mocknet".to_string(),
+            ..Default::default()
+        };
+        let (beacon, mut duties) = BeaconNode::new(&config, false, true).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let w = beacon.wallclock().unwrap().clone();
+        let until =
+            |t: std::time::SystemTime| t.duration_since(std::time::SystemTime::now()).unwrap_or_default();
+        let epoch = w.epoch_at(std::time::SystemTime::now() + Duration::from_secs(1)) + 1;
+
+        tokio::time::sleep(until(w.epoch_start(epoch)).saturating_sub(Duration::from_millis(100))).await;
+        std::thread::sleep(
+            until(w.slot_start(epoch * SLOTS_PER_EPOCH + 1)) + Duration::from_millis(SLOT_MS / 2),
+        );
+        let fetched = tokio::time::timeout(Duration::from_secs(2), async {
+            while let Some(update) = duties.recv().await {
+                if let DutyUpdate::Proposers(d) = update
+                    && d.first()
+                        .is_some_and(|d| w.epoch_of_slot(d.slot.as_u64()) == epoch)
+                {
+                    return true;
+                }
+            }
+            false
+        })
+        .await;
+
+        assert_eq!(
+            fetched,
+            Ok(true),
+            "proposer duties of epoch {epoch}, first seen at its second slot"
+        );
     }
 
     #[test]

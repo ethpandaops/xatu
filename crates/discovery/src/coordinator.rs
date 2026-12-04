@@ -324,7 +324,7 @@ fn classify(record: &str) -> Option<bool> {
 
 impl ClickHouseStore {
     async fn new(config: &CoordinatorConfig) -> Result<Self> {
-        let client = xatu_clickhouse::dsn::client(&config.clickhouse.dsn)
+        let client = xatu_clickhouse::dsn::client(&config.clickhouse.dsn, &config.clickhouse.tls)
             .map_err(|e| anyhow!("parsing clickhouse dsn: {e}"))?;
         client
             .execute(CREATE_NODE_RECORD_TABLE)
@@ -452,6 +452,7 @@ mod tests {
             r#type: COORDINATOR_TYPE_CLICKHOUSE.into(),
             clickhouse: CoordinatorClickHouseConfig {
                 dsn: clickhouse(queries.clone()).await,
+                ..CoordinatorClickHouseConfig::default()
             },
             ..CoordinatorConfig::default()
         };

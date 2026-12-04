@@ -7,7 +7,7 @@ use std::{
 };
 
 use alloy_primitives::B256;
-use moka::{notification::RemovalCause, sync::Cache};
+use moka::{notification::RemovalCause, policy::EvictionPolicy, sync::Cache};
 
 use crate::{Tasks, metrics::CACHE_METRICS};
 
@@ -33,6 +33,7 @@ impl SharedCache {
         let evictions = counters.clone();
         let transactions = Cache::builder()
             .max_capacity(TRANSACTION_CAPACITY)
+            .eviction_policy(EvictionPolicy::lru())
             .time_to_idle(Duration::from_secs(3600))
             .eviction_listener(move |_, (), cause: RemovalCause| {
                 if cause.was_evicted() {

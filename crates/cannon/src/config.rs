@@ -235,6 +235,7 @@ pub struct CoordinatorClickHouseConfig {
     /// DSN of the database that holds the `cannon_location` table, such as
     /// `clickhouse://default:password@localhost:9000/mainnet`.
     pub dsn: String,
+    pub tls: xatu_clickhouse::config::TlsConfig,
 }
 
 impl CoordinatorConfig {

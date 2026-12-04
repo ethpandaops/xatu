@@ -445,6 +445,24 @@ fn clickhouse_output(
     serde_yaml::Value::Mapping(output)
 }
 
+/// Keeps a cannon's or discovery's coordinator state in the shared database
+/// unless the block sets another coordinator type or `ClickHouse` DSN.
+fn clickhouse_coordinator(config: &mut serde_yaml::Value, clickhouse: &ClickHouseConfig) {
+    xatu_common::config::set_default(config, &["coordinator", "type"], "clickhouse".into());
+    if config["coordinator"]["clickhouse"]["dsn"].is_null() {
+        xatu_common::config::set_default(
+            config,
+            &["coordinator", "clickhouse", "tls"],
+            serde_yaml::to_value(&clickhouse.tls).unwrap_or_default(),
+        );
+        xatu_common::config::set_default(
+            config,
+            &["coordinator", "clickhouse", "dsn"],
+            clickhouse.dsn.clone().into(),
+        );
+    }
+}
+
 fn prepend_output(config: &mut serde_yaml::Value, path: &[&str], output: serde_yaml::Value) {
     xatu_common::config::set_default(config, path, serde_yaml::Value::Sequence(Vec::new()));
     let mut node = config;
@@ -484,13 +502,8 @@ fn new_service(
         #[cfg(feature = "cannon")]
         "cannon" => {
             outputs(&mut config, &["outputs"], "", "sync");
-            Ok(Box::pin(xatu_cannon::service(
-                name,
-                &clickhouse.dsn,
-                config,
-                shutdown,
-                ready,
-            )?))
+            clickhouse_coordinator(&mut config, clickhouse);
+            Ok(Box::pin(xatu_cannon::service(name, config, shutdown, ready)?))
         }
         #[cfg(feature = "sentry")]
         "sentry" => {
@@ -512,12 +525,8 @@ fn new_service(
         #[cfg(feature = "discovery")]
         "discovery" => {
             outputs(&mut config, &["outputs"], "discovery", "async");
-            Ok(Box::pin(xatu_discovery::service(
-                &clickhouse.dsn,
-                config,
-                shutdown,
-                ready,
-            )?))
+            clickhouse_coordinator(&mut config, clickhouse);
+            Ok(Box::pin(xatu_discovery::service(config, shutdown, ready)?))
         }
         other => {
             let _ = (&mut config, name, outputs, shutdown, ready);
@@ -610,6 +619,32 @@ mod tests {
             empty["services"]["eventIngester"]["outputs"][0]["shippingMethod"],
             serde_yaml::Value::from("sync")
         );
+    }
+
+    #[test]
+    fn coordinators_use_the_shared_database_and_its_tls() {
+        let clickhouse =
+            config("clickhouse: {dsn: 'clickhouse://h:9440/db', tls: {enabled: true, caFile: /ca.pem}}")
+                .clickhouse;
+        let mut block = serde_yaml::Value::Null;
+        clickhouse_coordinator(&mut block, &clickhouse);
+        let want: serde_yaml::Value = serde_yaml::from_str(
+            "type: clickhouse\nclickhouse:\n  dsn: 'clickhouse://h:9440/db'\n  tls: {enabled: true, caFile: /ca.pem, certFile: '', keyFile: '', insecureSkipVerify: false}",
+        )
+        .unwrap();
+        assert_eq!(block["coordinator"], want);
+
+        let mut own: serde_yaml::Value =
+            serde_yaml::from_str("coordinator: {clickhouse: {dsn: 'clickhouse://other:9000/db'}}").unwrap();
+        clickhouse_coordinator(&mut own, &clickhouse);
+        assert_eq!(
+            own["coordinator"]["clickhouse"],
+            serde_yaml::from_str::<serde_yaml::Value>("dsn: 'clickhouse://other:9000/db'").unwrap()
+        );
+
+        let mut grpc: serde_yaml::Value = serde_yaml::from_str("coordinator: {type: grpc}").unwrap();
+        clickhouse_coordinator(&mut grpc, &clickhouse);
+        assert_eq!(grpc["coordinator"]["type"], serde_yaml::Value::from("grpc"));
     }
 
     fn service(name: &str, start: impl Fn(Instance) -> Running + Send + Sync + 'static) -> Service {

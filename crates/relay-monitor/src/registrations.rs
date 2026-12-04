@@ -441,6 +441,62 @@ mod tests {
         assert_eq!(requests.lock().len(), before);
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn a_registration_with_an_unrepresentable_timestamp_does_not_stop_later_ones() {
+        use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+
+        use xatu_common::wallclock::Wallclock;
+        use xatu_proto::xatu::event::Name;
+
+        use crate::{config::Config, monitor::Monitor, testutil::Recorder};
+
+        let requests = Arc::new(AtomicUsize::new(0));
+        let url = serve(Router::new().route(
+            "/relay/v1/data/validator_registration",
+            get(move || {
+                let first = requests.fetch_add(1, Ordering::Relaxed) == 0;
+                let timestamp = if first { "9223372036854775808" } else { "1" };
+                async move {
+                    Json(serde_json::json!({
+                        "message": {"fee_recipient": "0x01", "gas_limit": "1", "timestamp": timestamp, "pubkey": "0x02"},
+                        "signature": "0x03",
+                    }))
+                }
+            }),
+        ))
+        .await;
+        let relay = relay(&url);
+        let recorder = Arc::new(Recorder::default());
+        let monitor = Arc::new(Monitor::new(
+            Config::default(),
+            "test".into(),
+            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32)),
+            vec![relay.clone()],
+            vec![recorder.clone()],
+            Arc::new(AtomicI64::new(0)),
+        ));
+        let (events, received) = mpsc::channel(100);
+        let consumer = tokio::spawn(crate::handle_registration_events(monitor, received));
+        start(
+            &config(),
+            &[relay],
+            beacon(1).await,
+            events,
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+
+        tokio::time::sleep(Duration::from_secs(10)).await;
+
+        assert!(!consumer.is_finished());
+        assert!(
+            recorder.names().contains(&Name::MevRelayValidatorRegistration),
+            "{:?}",
+            recorder.names()
+        );
+    }
+
     #[test]
     fn walks_within_shard_and_wraps() {
         let mut w = ValidatorSetWalker::new(1, 3);

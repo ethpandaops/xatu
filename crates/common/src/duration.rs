@@ -36,6 +36,9 @@ pub fn parse(s: &str) -> Result<Duration, String> {
         };
         total += value * mult;
     }
+    if total * 1e9 > i64::MAX as f64 {
+        return Err(format!("duration {s:?} is out of range"));
+    }
     Duration::try_from_secs_f64(total).map_err(|_| format!("duration {s:?} is out of range"))
 }
 
@@ -241,5 +244,11 @@ mod tests {
             parse("99999999999999999999h"),
             Err("duration \"99999999999999999999h\" is out of range".to_string())
         );
+        assert_eq!(parse("2562047h").unwrap(), Duration::from_hours(2_562_047));
+        assert_eq!(
+            parse("10000000000000000000s"),
+            Err("duration \"10000000000000000000s\" is out of range".to_string())
+        );
+        assert!(parse("2562048h").is_err());
     }
 }

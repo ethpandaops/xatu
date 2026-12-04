@@ -1,4 +1,4 @@
-use std::{num::NonZeroU32, sync::Arc, sync::LazyLock, time::Duration};
+use std::{num::NonZeroU32, sync::Arc, sync::LazyLock};
 
 use anyhow::{Result, anyhow, bail};
 use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
@@ -299,7 +299,7 @@ pub(crate) fn start(monitor: &Arc<Monitor>, coordinator: &Coordinator) -> Result
             consistency.check_every_duration
         );
     }
-    let period = Duration::from_secs_f64(1.0 / consistency.rate_limit_per_relay);
+    let period = consistency.request_interval()?;
     for relay in &monitor.relays {
         let quota = Quota::with_period(period)
             .unwrap_or_else(|| Quota::per_second(NonZeroU32::MAX))

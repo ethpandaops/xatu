@@ -47,20 +47,22 @@ type otelMetricsSumBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	ValueInt                                  *proto.ColNullable[int64]
 	rows                                      int
 }
 
 func newotelMetricsSumBatch() *otelMetricsSumBatch {
 	return &otelMetricsSumBatch{
-		EventDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		StartDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		Attributes:                                proto.NewMap[string, string](new(proto.ColStr), new(proto.ColStr)),
-		MetaClientIP:                              new(proto.ColIPv6).Nullable(),
-		MetaClientGeoLongitude:                    new(proto.ColFloat64).Nullable(),
-		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
-		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
+		EventDateTime:                       func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		StartDateTime:                       func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		Attributes:                          proto.NewMap[string, string](new(proto.ColStr), new(proto.ColStr)),
+		MetaClientIP:                        new(proto.ColIPv6).Nullable(),
+		MetaClientGeoLongitude:              new(proto.ColFloat64).Nullable(),
+		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
+		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		ValueInt:                                  new(proto.ColInt64).Nullable(),
 	}
 }
 
@@ -152,6 +154,7 @@ func (b *otelMetricsSumBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "value_int", Data: b.ValueInt},
 	}
 }
 
@@ -190,6 +193,7 @@ func (b *otelMetricsSumBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.ValueInt.Reset()
 	b.rows = 0
 }
 
@@ -198,7 +202,7 @@ func (b *otelMetricsSumBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 34)
+		row := make(map[string]any, 35)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["start_date_time"] = b.StartDateTime.Row(i).UnixNano()
@@ -256,6 +260,11 @@ func (b *otelMetricsSumBatch) Snapshot() []map[string]any {
 			row["meta_client_clock_drift"] = v.Value
 		} else {
 			row["meta_client_clock_drift"] = nil
+		}
+		if v := b.ValueInt.Row(i); v.Set {
+			row["value_int"] = v.Value
+		} else {
+			row["value_int"] = nil
 		}
 		out[i] = row
 	}

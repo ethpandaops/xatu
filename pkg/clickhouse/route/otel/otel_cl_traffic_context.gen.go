@@ -62,6 +62,19 @@ type otelClTrafficContextBatch struct {
 	MetaConsensusVersionPatch                 proto.ColStr
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
+	StreamIoRxStatus                          *proto.ColNullable[string]
+	StreamIoRxHook                            *proto.ColNullable[string]
+	StreamIoRxDispatchBeforeHook              *proto.ColNullable[string]
+	StreamIoTxStatus                          *proto.ColNullable[string]
+	StreamIoTxHook                            *proto.ColNullable[string]
+	StreamIoTxDispatchBeforeHook              *proto.ColNullable[string]
+	RPCIoRxHook                               *proto.ColNullable[string]
+	RPCIoRxDispatchBeforeHook                 *proto.ColNullable[string]
+	RPCIoTxHook                               *proto.ColNullable[string]
+	RPCIoTxDispatchBeforeHook                 *proto.ColNullable[string]
+	RPCIoMethod                               *proto.ColArr[string]
+	RPCIoRxStatus                             *proto.ColArr[string]
+	RPCIoTxStatus                             *proto.ColArr[string]
 	rows                                      int
 }
 
@@ -87,6 +100,19 @@ func newotelClTrafficContextBatch() *otelClTrafficContextBatch {
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		StreamIoRxStatus:                          new(proto.ColStr).Nullable(),
+		StreamIoRxHook:                            new(proto.ColStr).Nullable(),
+		StreamIoRxDispatchBeforeHook:              new(proto.ColStr).Nullable(),
+		StreamIoTxStatus:                          new(proto.ColStr).Nullable(),
+		StreamIoTxHook:                            new(proto.ColStr).Nullable(),
+		StreamIoTxDispatchBeforeHook:              new(proto.ColStr).Nullable(),
+		RPCIoRxHook:                               new(proto.ColStr).Nullable(),
+		RPCIoRxDispatchBeforeHook:                 new(proto.ColStr).Nullable(),
+		RPCIoTxHook:                               new(proto.ColStr).Nullable(),
+		RPCIoTxDispatchBeforeHook:                 new(proto.ColStr).Nullable(),
+		RPCIoMethod:                               proto.NewArray[string](new(proto.ColStr)),
+		RPCIoRxStatus:                             proto.NewArray[string](new(proto.ColStr)),
+		RPCIoTxStatus:                             proto.NewArray[string](new(proto.ColStr)),
 	}
 }
 
@@ -193,6 +219,19 @@ func (b *otelClTrafficContextBatch) Input() proto.Input {
 		{Name: "meta_consensus_version_patch", Data: &b.MetaConsensusVersionPatch},
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
+		{Name: "stream_io_rx_status", Data: b.StreamIoRxStatus},
+		{Name: "stream_io_rx_hook", Data: b.StreamIoRxHook},
+		{Name: "stream_io_rx_dispatch_before_hook", Data: b.StreamIoRxDispatchBeforeHook},
+		{Name: "stream_io_tx_status", Data: b.StreamIoTxStatus},
+		{Name: "stream_io_tx_hook", Data: b.StreamIoTxHook},
+		{Name: "stream_io_tx_dispatch_before_hook", Data: b.StreamIoTxDispatchBeforeHook},
+		{Name: "rpc_io_rx_hook", Data: b.RPCIoRxHook},
+		{Name: "rpc_io_rx_dispatch_before_hook", Data: b.RPCIoRxDispatchBeforeHook},
+		{Name: "rpc_io_tx_hook", Data: b.RPCIoTxHook},
+		{Name: "rpc_io_tx_dispatch_before_hook", Data: b.RPCIoTxDispatchBeforeHook},
+		{Name: "rpc_io_method", Data: b.RPCIoMethod},
+		{Name: "rpc_io_rx_status", Data: b.RPCIoRxStatus},
+		{Name: "rpc_io_tx_status", Data: b.RPCIoTxStatus},
 	}
 }
 
@@ -246,6 +285,19 @@ func (b *otelClTrafficContextBatch) Reset() {
 	b.MetaConsensusVersionPatch.Reset()
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
+	b.StreamIoRxStatus.Reset()
+	b.StreamIoRxHook.Reset()
+	b.StreamIoRxDispatchBeforeHook.Reset()
+	b.StreamIoTxStatus.Reset()
+	b.StreamIoTxHook.Reset()
+	b.StreamIoTxDispatchBeforeHook.Reset()
+	b.RPCIoRxHook.Reset()
+	b.RPCIoRxDispatchBeforeHook.Reset()
+	b.RPCIoTxHook.Reset()
+	b.RPCIoTxDispatchBeforeHook.Reset()
+	b.RPCIoMethod.Reset()
+	b.RPCIoRxStatus.Reset()
+	b.RPCIoTxStatus.Reset()
 	b.rows = 0
 }
 
@@ -254,7 +306,7 @@ func (b *otelClTrafficContextBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 49)
+		row := make(map[string]any, 62)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -328,6 +380,59 @@ func (b *otelClTrafficContextBatch) Snapshot() []map[string]any {
 		} else {
 			row["meta_client_clock_drift"] = nil
 		}
+		if v := b.StreamIoRxStatus.Row(i); v.Set {
+			row["stream_io_rx_status"] = v.Value
+		} else {
+			row["stream_io_rx_status"] = nil
+		}
+		if v := b.StreamIoRxHook.Row(i); v.Set {
+			row["stream_io_rx_hook"] = v.Value
+		} else {
+			row["stream_io_rx_hook"] = nil
+		}
+		if v := b.StreamIoRxDispatchBeforeHook.Row(i); v.Set {
+			row["stream_io_rx_dispatch_before_hook"] = v.Value
+		} else {
+			row["stream_io_rx_dispatch_before_hook"] = nil
+		}
+		if v := b.StreamIoTxStatus.Row(i); v.Set {
+			row["stream_io_tx_status"] = v.Value
+		} else {
+			row["stream_io_tx_status"] = nil
+		}
+		if v := b.StreamIoTxHook.Row(i); v.Set {
+			row["stream_io_tx_hook"] = v.Value
+		} else {
+			row["stream_io_tx_hook"] = nil
+		}
+		if v := b.StreamIoTxDispatchBeforeHook.Row(i); v.Set {
+			row["stream_io_tx_dispatch_before_hook"] = v.Value
+		} else {
+			row["stream_io_tx_dispatch_before_hook"] = nil
+		}
+		if v := b.RPCIoRxHook.Row(i); v.Set {
+			row["rpc_io_rx_hook"] = v.Value
+		} else {
+			row["rpc_io_rx_hook"] = nil
+		}
+		if v := b.RPCIoRxDispatchBeforeHook.Row(i); v.Set {
+			row["rpc_io_rx_dispatch_before_hook"] = v.Value
+		} else {
+			row["rpc_io_rx_dispatch_before_hook"] = nil
+		}
+		if v := b.RPCIoTxHook.Row(i); v.Set {
+			row["rpc_io_tx_hook"] = v.Value
+		} else {
+			row["rpc_io_tx_hook"] = nil
+		}
+		if v := b.RPCIoTxDispatchBeforeHook.Row(i); v.Set {
+			row["rpc_io_tx_dispatch_before_hook"] = v.Value
+		} else {
+			row["rpc_io_tx_dispatch_before_hook"] = nil
+		}
+		row["rpc_io_method"] = b.RPCIoMethod.Row(i)
+		row["rpc_io_rx_status"] = b.RPCIoRxStatus.Row(i)
+		row["rpc_io_tx_status"] = b.RPCIoTxStatus.Row(i)
 		out[i] = row
 	}
 

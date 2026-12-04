@@ -1492,6 +1492,442 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 		}
 	}
 
+	// Add filter for column: stream_io_rx_status
+	if req.StreamIoRxStatus != nil {
+		switch filter := req.StreamIoRxStatus.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("stream_io_rx_status", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("stream_io_rx_status", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("stream_io_rx_status", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("stream_io_rx_status", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("stream_io_rx_status", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("stream_io_rx_status", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("stream_io_rx_status", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("stream_io_rx_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("stream_io_rx_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("stream_io_rx_status")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("stream_io_rx_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: stream_io_rx_hook
+	if req.StreamIoRxHook != nil {
+		switch filter := req.StreamIoRxHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("stream_io_rx_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("stream_io_rx_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("stream_io_rx_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("stream_io_rx_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("stream_io_rx_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("stream_io_rx_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("stream_io_rx_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("stream_io_rx_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("stream_io_rx_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("stream_io_rx_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("stream_io_rx_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: stream_io_rx_dispatch_before_hook
+	if req.StreamIoRxDispatchBeforeHook != nil {
+		switch filter := req.StreamIoRxDispatchBeforeHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("stream_io_rx_dispatch_before_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("stream_io_rx_dispatch_before_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("stream_io_rx_dispatch_before_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("stream_io_rx_dispatch_before_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("stream_io_rx_dispatch_before_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("stream_io_rx_dispatch_before_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("stream_io_rx_dispatch_before_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("stream_io_rx_dispatch_before_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("stream_io_rx_dispatch_before_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("stream_io_rx_dispatch_before_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("stream_io_rx_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: stream_io_tx_status
+	if req.StreamIoTxStatus != nil {
+		switch filter := req.StreamIoTxStatus.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("stream_io_tx_status", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("stream_io_tx_status", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("stream_io_tx_status", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("stream_io_tx_status", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("stream_io_tx_status", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("stream_io_tx_status", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("stream_io_tx_status", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("stream_io_tx_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("stream_io_tx_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("stream_io_tx_status")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("stream_io_tx_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: stream_io_tx_hook
+	if req.StreamIoTxHook != nil {
+		switch filter := req.StreamIoTxHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("stream_io_tx_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("stream_io_tx_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("stream_io_tx_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("stream_io_tx_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("stream_io_tx_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("stream_io_tx_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("stream_io_tx_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("stream_io_tx_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("stream_io_tx_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("stream_io_tx_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("stream_io_tx_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: stream_io_tx_dispatch_before_hook
+	if req.StreamIoTxDispatchBeforeHook != nil {
+		switch filter := req.StreamIoTxDispatchBeforeHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("stream_io_tx_dispatch_before_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("stream_io_tx_dispatch_before_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("stream_io_tx_dispatch_before_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("stream_io_tx_dispatch_before_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("stream_io_tx_dispatch_before_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("stream_io_tx_dispatch_before_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("stream_io_tx_dispatch_before_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("stream_io_tx_dispatch_before_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("stream_io_tx_dispatch_before_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("stream_io_tx_dispatch_before_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("stream_io_tx_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: rpc_io_rx_hook
+	if req.RpcIoRxHook != nil {
+		switch filter := req.RpcIoRxHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("rpc_io_rx_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("rpc_io_rx_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("rpc_io_rx_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("rpc_io_rx_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("rpc_io_rx_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("rpc_io_rx_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("rpc_io_rx_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("rpc_io_rx_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("rpc_io_rx_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("rpc_io_rx_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("rpc_io_rx_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: rpc_io_rx_dispatch_before_hook
+	if req.RpcIoRxDispatchBeforeHook != nil {
+		switch filter := req.RpcIoRxDispatchBeforeHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("rpc_io_rx_dispatch_before_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("rpc_io_rx_dispatch_before_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("rpc_io_rx_dispatch_before_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("rpc_io_rx_dispatch_before_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("rpc_io_rx_dispatch_before_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("rpc_io_rx_dispatch_before_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("rpc_io_rx_dispatch_before_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("rpc_io_rx_dispatch_before_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("rpc_io_rx_dispatch_before_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("rpc_io_rx_dispatch_before_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("rpc_io_rx_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: rpc_io_tx_hook
+	if req.RpcIoTxHook != nil {
+		switch filter := req.RpcIoTxHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("rpc_io_tx_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("rpc_io_tx_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("rpc_io_tx_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("rpc_io_tx_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("rpc_io_tx_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("rpc_io_tx_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("rpc_io_tx_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("rpc_io_tx_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("rpc_io_tx_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("rpc_io_tx_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("rpc_io_tx_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: rpc_io_tx_dispatch_before_hook
+	if req.RpcIoTxDispatchBeforeHook != nil {
+		switch filter := req.RpcIoTxDispatchBeforeHook.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("rpc_io_tx_dispatch_before_hook", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("rpc_io_tx_dispatch_before_hook", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("rpc_io_tx_dispatch_before_hook", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("rpc_io_tx_dispatch_before_hook", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("rpc_io_tx_dispatch_before_hook", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("rpc_io_tx_dispatch_before_hook", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("rpc_io_tx_dispatch_before_hook", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("rpc_io_tx_dispatch_before_hook", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("rpc_io_tx_dispatch_before_hook", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("rpc_io_tx_dispatch_before_hook")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("rpc_io_tx_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: rpc_io_method
+	if req.RpcIoMethod != nil {
+		switch filter := req.RpcIoMethod.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("rpc_io_method", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("rpc_io_method", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("rpc_io_method", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("rpc_io_method", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("rpc_io_method", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("rpc_io_method", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("rpc_io_method", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("rpc_io_method", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("rpc_io_method")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("rpc_io_method")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: rpc_io_rx_status
+	if req.RpcIoRxStatus != nil {
+		switch filter := req.RpcIoRxStatus.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("rpc_io_rx_status", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("rpc_io_rx_status", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("rpc_io_rx_status", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("rpc_io_rx_status", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("rpc_io_rx_status", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("rpc_io_rx_status", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("rpc_io_rx_status", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("rpc_io_rx_status", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("rpc_io_rx_status")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("rpc_io_rx_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: rpc_io_tx_status
+	if req.RpcIoTxStatus != nil {
+		switch filter := req.RpcIoTxStatus.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("rpc_io_tx_status", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("rpc_io_tx_status", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("rpc_io_tx_status", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("rpc_io_tx_status", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("rpc_io_tx_status", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("rpc_io_tx_status", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("rpc_io_tx_status", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("rpc_io_tx_status", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("rpc_io_tx_status")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("rpc_io_tx_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -1589,7 +2025,7 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_validators_root", "genesis_date_time", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "descriptor_id", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_validators_root", "genesis_date_time", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "descriptor_id", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1603,7 +2039,7 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status"}
 
 	return BuildParameterizedQuery("otel_cl_traffic_context", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1623,7 +2059,7 @@ func BuildGetOtelClTrafficContextQuery(req *GetOtelClTrafficContextRequest, opti
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_cl_traffic_context", columns, qb, orderByClause, 1, 0, options...)

@@ -61,6 +61,19 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_version_patch: StrCol,
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
+    pub(crate) stream_io_rx_status: Nullable<StrCol>,
+    pub(crate) stream_io_rx_hook: Nullable<StrCol>,
+    pub(crate) stream_io_rx_dispatch_before_hook: Nullable<StrCol>,
+    pub(crate) stream_io_tx_status: Nullable<StrCol>,
+    pub(crate) stream_io_tx_hook: Nullable<StrCol>,
+    pub(crate) stream_io_tx_dispatch_before_hook: Nullable<StrCol>,
+    pub(crate) rpc_io_rx_hook: Nullable<StrCol>,
+    pub(crate) rpc_io_rx_dispatch_before_hook: Nullable<StrCol>,
+    pub(crate) rpc_io_tx_hook: Nullable<StrCol>,
+    pub(crate) rpc_io_tx_dispatch_before_hook: Nullable<StrCol>,
+    pub(crate) rpc_io_method: Arr<String>,
+    pub(crate) rpc_io_rx_status: Arr<String>,
+    pub(crate) rpc_io_tx_status: Arr<String>,
     pub(crate) rows: usize,
 }
 
@@ -170,6 +183,19 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_version_patch",
         "meta_consensus_implementation",
         "meta_client_clock_drift",
+        "stream_io_rx_status",
+        "stream_io_rx_hook",
+        "stream_io_rx_dispatch_before_hook",
+        "stream_io_tx_status",
+        "stream_io_tx_hook",
+        "stream_io_tx_dispatch_before_hook",
+        "rpc_io_rx_hook",
+        "rpc_io_rx_dispatch_before_hook",
+        "rpc_io_tx_hook",
+        "rpc_io_tx_dispatch_before_hook",
+        "rpc_io_method",
+        "rpc_io_rx_status",
+        "rpc_io_tx_status",
     ];
 
     fn rows(&self) -> usize {
@@ -256,6 +282,25 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_consensus_implementation")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
+        self.stream_io_rx_status
+            .encode_into(&mut b, "stream_io_rx_status")?;
+        self.stream_io_rx_hook.encode_into(&mut b, "stream_io_rx_hook")?;
+        self.stream_io_rx_dispatch_before_hook
+            .encode_into(&mut b, "stream_io_rx_dispatch_before_hook")?;
+        self.stream_io_tx_status
+            .encode_into(&mut b, "stream_io_tx_status")?;
+        self.stream_io_tx_hook.encode_into(&mut b, "stream_io_tx_hook")?;
+        self.stream_io_tx_dispatch_before_hook
+            .encode_into(&mut b, "stream_io_tx_dispatch_before_hook")?;
+        self.rpc_io_rx_hook.encode_into(&mut b, "rpc_io_rx_hook")?;
+        self.rpc_io_rx_dispatch_before_hook
+            .encode_into(&mut b, "rpc_io_rx_dispatch_before_hook")?;
+        self.rpc_io_tx_hook.encode_into(&mut b, "rpc_io_tx_hook")?;
+        self.rpc_io_tx_dispatch_before_hook
+            .encode_into(&mut b, "rpc_io_tx_dispatch_before_hook")?;
+        self.rpc_io_method.encode_into(&mut b, "rpc_io_method")?;
+        self.rpc_io_rx_status.encode_into(&mut b, "rpc_io_rx_status")?;
+        self.rpc_io_tx_status.encode_into(&mut b, "rpc_io_tx_status")?;
         Ok(b)
     }
 
@@ -377,6 +422,31 @@ impl crate::route::GeneratedBatch for Batch {
                     "meta_client_clock_drift".into(),
                     self.meta_client_clock_drift.snap(i),
                 );
+                r.insert("stream_io_rx_status".into(), self.stream_io_rx_status.snap(i));
+                r.insert("stream_io_rx_hook".into(), self.stream_io_rx_hook.snap(i));
+                r.insert(
+                    "stream_io_rx_dispatch_before_hook".into(),
+                    self.stream_io_rx_dispatch_before_hook.snap(i),
+                );
+                r.insert("stream_io_tx_status".into(), self.stream_io_tx_status.snap(i));
+                r.insert("stream_io_tx_hook".into(), self.stream_io_tx_hook.snap(i));
+                r.insert(
+                    "stream_io_tx_dispatch_before_hook".into(),
+                    self.stream_io_tx_dispatch_before_hook.snap(i),
+                );
+                r.insert("rpc_io_rx_hook".into(), self.rpc_io_rx_hook.snap(i));
+                r.insert(
+                    "rpc_io_rx_dispatch_before_hook".into(),
+                    self.rpc_io_rx_dispatch_before_hook.snap(i),
+                );
+                r.insert("rpc_io_tx_hook".into(), self.rpc_io_tx_hook.snap(i));
+                r.insert(
+                    "rpc_io_tx_dispatch_before_hook".into(),
+                    self.rpc_io_tx_dispatch_before_hook.snap(i),
+                );
+                r.insert("rpc_io_method".into(), self.rpc_io_method.snap(i));
+                r.insert("rpc_io_rx_status".into(), self.rpc_io_rx_status.snap(i));
+                r.insert("rpc_io_tx_status".into(), self.rpc_io_tx_status.snap(i));
                 r
             })
             .collect()
@@ -546,6 +616,90 @@ impl Flatten for Batch {
                         .map_or("", |x| x.dispatch_before_hook.as_str())
                         .to_string()
                 })
+                .collect::<Vec<_>>(),
+        );
+        self.stream_io_rx_status.push(nonempty(
+            p.stream_io
+                .as_ref()
+                .and_then(|x| x.rx.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        ));
+        self.stream_io_rx_hook.push(nonempty(
+            p.stream_io
+                .as_ref()
+                .and_then(|x| x.rx.as_ref())
+                .map_or("", |x| x.hook.as_str()),
+        ));
+        self.stream_io_rx_dispatch_before_hook.push(nonempty(
+            p.stream_io
+                .as_ref()
+                .and_then(|x| x.rx.as_ref())
+                .map_or("", |x| x.dispatch_before_hook.as_str()),
+        ));
+        self.stream_io_tx_status.push(nonempty(
+            p.stream_io
+                .as_ref()
+                .and_then(|x| x.tx.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        ));
+        self.stream_io_tx_hook.push(nonempty(
+            p.stream_io
+                .as_ref()
+                .and_then(|x| x.tx.as_ref())
+                .map_or("", |x| x.hook.as_str()),
+        ));
+        self.stream_io_tx_dispatch_before_hook.push(nonempty(
+            p.stream_io
+                .as_ref()
+                .and_then(|x| x.tx.as_ref())
+                .map_or("", |x| x.dispatch_before_hook.as_str()),
+        ));
+        self.rpc_io_rx_hook.push(nonempty(
+            p.rpc_io
+                .as_ref()
+                .and_then(|x| x.rx.as_ref())
+                .map_or("", |x| x.hook.as_str()),
+        ));
+        self.rpc_io_rx_dispatch_before_hook.push(nonempty(
+            p.rpc_io
+                .as_ref()
+                .and_then(|x| x.rx.as_ref())
+                .map_or("", |x| x.dispatch_before_hook.as_str()),
+        ));
+        self.rpc_io_tx_hook.push(nonempty(
+            p.rpc_io
+                .as_ref()
+                .and_then(|x| x.tx.as_ref())
+                .map_or("", |x| x.hook.as_str()),
+        ));
+        self.rpc_io_tx_dispatch_before_hook.push(nonempty(
+            p.rpc_io
+                .as_ref()
+                .and_then(|x| x.tx.as_ref())
+                .map_or("", |x| x.dispatch_before_hook.as_str()),
+        ));
+        self.rpc_io_method.push(
+            p.rpc_io
+                .as_ref()
+                .map_or(&[][..], |x| x.methods.as_slice())
+                .iter()
+                .map(|x| x.method.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.rpc_io_rx_status.push(
+            p.rpc_io
+                .as_ref()
+                .map_or(&[][..], |x| x.methods.as_slice())
+                .iter()
+                .map(|x| x.rx.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.rpc_io_tx_status.push(
+            p.rpc_io
+                .as_ref()
+                .map_or(&[][..], |x| x.methods.as_slice())
+                .iter()
+                .map(|x| x.tx.as_str().to_string())
                 .collect::<Vec<_>>(),
         );
         self.append_metadata(event);

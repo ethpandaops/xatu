@@ -29,7 +29,7 @@ message OtelMetricsSum {
   string metric_unit = 19;
   // Data point attributes, non-string values as their decimal or boolean string
   map<string, string> attributes = 20;
-  // Data point value. Integer points are stored exactly, the sentry rejects integers beyond 2^53
+  // Float64 representation of the point value, use value_int for exact integer arithmetic
   double value = 21;
   // Aggregation temporality: delta (the value covers start_date_time to event_date_time) or cumulative (since start_date_time)
   string aggregation_temporality = 22;
@@ -77,6 +77,8 @@ message OtelMetricsSum {
   string meta_consensus_implementation = 43;
   // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
   google.protobuf.Int64Value meta_client_clock_drift = 44;
+  // Exact OTLP integer value, NULL for floating-point values, missing values or rows written before this column was added
+  google.protobuf.Int64Value value_int = 45;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; start_date_time retains its legacy microsecond units.
@@ -116,7 +118,7 @@ message ListOtelMetricsSumRequest {
   UInt32Filter updated_date_time = 10;
   // Filter by metric_unit - Metric unit in UCUM, for example By (optional)
   StringFilter metric_unit = 11;
-  // Filter by value - Data point value. Integer points are stored exactly, the sentry rejects integers beyond 2^53 (optional)
+  // Filter by value - Float64 representation of the point value, use value_int for exact integer arithmetic (optional)
   google.protobuf.DoubleValue value = 12;
   // Filter by aggregation_temporality - Aggregation temporality: delta (the value covers start_date_time to event_date_time) or cumulative (since start_date_time) (optional)
   StringFilter aggregation_temporality = 13;
@@ -162,6 +164,8 @@ message ListOtelMetricsSumRequest {
   StringFilter meta_consensus_implementation = 33;
   // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
   NullableInt64Filter meta_client_clock_drift = 34;
+  // Filter by value_int - Exact OTLP integer value, NULL for floating-point values, missing values or rows written before this column was added (optional)
+  NullableInt64Filter value_int = 35;
 
   // The maximum number of otel_metrics_sum to return.
   // If unspecified, at most 100 items will be returned.

@@ -184,3 +184,37 @@ fn dropped_rpcs_carry_drop_rpc_additional_data() {
         "{additional:?}"
     );
 }
+
+#[test]
+fn messages_seen_before_their_slot_starts_report_no_propagation_delay() {
+    let events = EventConfig {
+        gossip_sub_partial_data_column_enabled: true,
+        ..EventConfig::default()
+    };
+    let p = processor(
+        events,
+        "topics:\n  \".*\":\n    totalShards: 1\n    activeShards: [0]\n",
+    )
+    .unwrap();
+    let wallclock_slot = 15_778_798;
+    let line = format!(
+        r#"{{"Timestamp":"2026-12-02T00:00:00Z","Type":"GOSSIPSUB_PARTIAL_DATA_COLUMN","PeerID":"{PEER}","Topic":"/eth2/x/data_column_sidecar_1/ssz_snappy","PayloadType":"PartialDataColumn","Data":{{"PeerID":"{PEER}","Topic":"/eth2/x/data_column_sidecar_1/ssz_snappy","MsgID":"m","Slot":{}}}}}"#,
+        wallclock_slot + 2
+    );
+    let out = p
+        .handle_hermes_event(&TraceEvent::from_json_line(&line).unwrap())
+        .unwrap();
+    let Some(AdditionalData::Libp2pTraceGossipsubPartialDataColumn(extra)) = out[0][0]
+        .meta
+        .as_ref()
+        .and_then(|m| m.client.as_ref())
+        .and_then(|c| c.additional_data.clone())
+    else {
+        panic!("unexpected event {:?}", out[0][0]);
+    };
+    assert_eq!(
+        extra.wallclock_slot.unwrap().number.unwrap().value,
+        wallclock_slot
+    );
+    assert_eq!(extra.propagation.unwrap().slot_start_diff.unwrap().value, 0);
+}

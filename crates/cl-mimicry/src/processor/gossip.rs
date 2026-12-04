@@ -40,7 +40,7 @@ use super::{Emitted, Processor, single};
 use crate::{
     event::{Gossip, GossipMeta, Payload, TraceEvent},
     ssz as wire,
-    util::{boolv, diff_ms, hex0x, sv, u32v, u64v},
+    util::{boolv, diff_ms, hex0x, positive_ms, sv, u32v, u64v},
     wallclock::Window,
 };
 
@@ -105,7 +105,10 @@ impl Processor {
             },
             epoch: epoch.epoch_v2(),
             propagation: PropagationV2 {
-                slot_start_diff: u64v(diff_ms(self.adjusted(event.timestamp_ns), slot.start_ns) as u64),
+                slot_start_diff: u64v(positive_ms(diff_ms(
+                    self.adjusted(event.timestamp_ns),
+                    slot.start_ns,
+                ))),
             },
         }
     }
@@ -343,7 +346,10 @@ impl Processor {
             slot: Some(slot.slot_v2()),
             epoch: Some(epoch.epoch_v2()),
             propagation: Some(PropagationV2 {
-                slot_start_diff: u64v(diff_ms(self.adjusted(event.timestamp_ns), slot.start_ns) as u64),
+                slot_start_diff: u64v(positive_ms(diff_ms(
+                    self.adjusted(event.timestamp_ns),
+                    slot.start_ns,
+                ))),
             }),
             attesting_validator,
             wallclock_epoch: Some(we.epoch_v2()),
@@ -422,7 +428,7 @@ impl Processor {
             wallclock_epoch: Some(we.epoch_v2()),
             wallclock_slot: Some(ws.slot_v2()),
             propagation: Some(PropagationV2 {
-                slot_start_diff: u64v(if diff > 0 { diff as u64 } else { 0 }),
+                slot_start_diff: u64v(positive_ms(diff)),
             }),
             aggregator_index: u64v(aggregator_index),
             metadata: Some(trace_meta(meta)),
@@ -709,7 +715,10 @@ impl Processor {
             Some(slot.slot_v2()),
             Some(epoch.epoch_v2()),
             Some(PropagationV2 {
-                slot_start_diff: u64v(diff_ms(self.adjusted(event.timestamp_ns), slot.start_ns) as u64),
+                slot_start_diff: u64v(positive_ms(diff_ms(
+                    self.adjusted(event.timestamp_ns),
+                    slot.start_ns,
+                ))),
             }),
         )
     }

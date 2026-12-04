@@ -43,6 +43,10 @@ pub(crate) fn hex0x(bytes: &[u8]) -> String {
     s
 }
 
+pub(crate) fn positive_ms(diff_ms: i64) -> u64 {
+    u64::try_from(diff_ms).unwrap_or(0)
+}
+
 pub(crate) fn diff_ms(a_ns: i128, b_ns: i128) -> i64 {
     saturating_diff_ns(a_ns, b_ns) / 1_000_000
 }

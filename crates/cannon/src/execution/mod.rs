@@ -142,7 +142,7 @@ impl ExecutionDeriver {
                     id: Uuid::new_v4().to_string(),
                 }),
                 meta: Some(Meta {
-                    client: Some(self.ctx.client_meta.clone()),
+                    client: Some(self.ctx.client_meta()),
                     server: None,
                 }),
                 data: Some(data),

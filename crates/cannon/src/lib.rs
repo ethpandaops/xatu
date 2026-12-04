@@ -194,11 +194,11 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
             beacon.start().await?;
             tracing::info!("Internal beacon node is ready, firing up event derivers");
             let output = Arc::new(Output::new(sinks, beacon.network_name().to_string()));
-            let client_meta = client_meta(&config, &beacon, id, drift.load(Ordering::Relaxed));
-            let ctx = Arc::new(Ctx {
-                beacon: Arc::clone(&beacon),
-                client_meta,
-            });
+            let ctx = Arc::new(Ctx::new(
+                Arc::clone(&beacon),
+                client_meta(&config, &beacon, id),
+                drift,
+            ));
             let execution = if config.derivers.execution.any_enabled() {
                 tracing::info!("Execution-layer derivers enabled, firing them up");
                 execution::build(&config, &ctx, &coordinator, &beacon)
@@ -354,16 +354,14 @@ fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {
     });
 }
 
-fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) -> ClientMeta {
+fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid) -> ClientMeta {
     let network = beacon.network();
-    let version = beacon.node_version();
     ClientMeta {
         name: config.name.clone(),
         version: version::short(),
         id: id.to_string(),
         implementation: version::IMPLEMENTATION.to_string(),
         os: version::os().to_string(),
-        clock_drift: drift_ms as u64,
         clock_drift_ms: Some(Int64Value { value: 0 }),
         module_name: ModuleName::Cannon as i32,
         ethereum: Some(client_meta::Ethereum {
@@ -372,10 +370,7 @@ fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) ->
                 id: network.id,
             }),
             execution: Some(client_meta::ethereum::Execution::default()),
-            consensus: Some(client_meta::ethereum::Consensus {
-                implementation: util::client_from_version(&version),
-                version,
-            }),
+            consensus: Some(client_meta::ethereum::Consensus::default()),
         }),
         labels: config.labels.clone(),
         ..Default::default()

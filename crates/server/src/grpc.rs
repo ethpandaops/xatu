@@ -59,26 +59,6 @@ static METRICS: LazyLock<Metrics> = LazyLock::new(|| {
     }
 });
 
-const CODES: [Code; 17] = [
-    Code::Ok,
-    Code::Cancelled,
-    Code::Unknown,
-    Code::InvalidArgument,
-    Code::DeadlineExceeded,
-    Code::NotFound,
-    Code::AlreadyExists,
-    Code::PermissionDenied,
-    Code::ResourceExhausted,
-    Code::FailedPrecondition,
-    Code::Aborted,
-    Code::OutOfRange,
-    Code::Unimplemented,
-    Code::Internal,
-    Code::Unavailable,
-    Code::DataLoss,
-    Code::Unauthenticated,
-];
-
 /// gRPC method type label, as `grpc_prometheus` derives it from the stream flags.
 pub fn method_type(client_streaming: bool, server_streaming: bool) -> &'static str {
     match (client_streaming, server_streaming) {
@@ -99,7 +79,7 @@ pub fn register(service: &str, methods: &[(String, &'static str)]) {
         m.received.with_label_values(&labels);
         m.sent.with_label_values(&labels);
         m.seconds.with_label_values(&labels);
-        for code in CODES {
+        for code in (0..17).map(Code::from_i32) {
             m.handled
                 .with_label_values(&[*typ, service, method.as_str(), code_name(code)]);
         }

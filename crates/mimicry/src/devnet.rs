@@ -158,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn genesis_hash_matches_go_ethereum() {
+    fn genesis_hash_matches_the_network_genesis_block() {
         let genesis = include_bytes!("../tests/fixtures/devnet-genesis.json");
         let gvr = "00".repeat(32);
         let devnet = parse(genesis, b"{}", gvr.as_bytes(), None).unwrap_or_else(|e| unreachable!("{e}"));

@@ -1,3 +1,8 @@
+#![expect(
+    clippy::unnecessary_wraps,
+    reason = "optional proto message fields take an Option"
+)]
+
 use anyhow::{Result, bail};
 use ssz::Encode;
 use types::{
@@ -28,10 +33,6 @@ pub(crate) fn address(a: &alloy_primitives::Address) -> String {
     a.to_checksum(None)
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "optional proto message fields take an Option"
-)]
 fn eth1(d: &Eth1Data) -> Option<v1::Eth1Data> {
     Some(v1::Eth1Data {
         deposit_root: root(&d.deposit_root),
@@ -40,10 +41,6 @@ fn eth1(d: &Eth1Data) -> Option<v1::Eth1Data> {
     })
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "optional proto message fields take an Option"
-)]
 fn checkpoint(c: &types::Checkpoint) -> Option<v1::Checkpoint> {
     Some(v1::Checkpoint {
         epoch: c.epoch.as_u64(),
@@ -51,10 +48,6 @@ fn checkpoint(c: &types::Checkpoint) -> Option<v1::Checkpoint> {
     })
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "optional proto message fields take an Option"
-)]
 fn attestation_data(d: &AttestationData) -> Option<v1::AttestationData> {
     Some(v1::AttestationData {
         slot: d.slot.as_u64(),
@@ -78,10 +71,6 @@ fn attestations<'a>(atts: impl Iterator<Item = AttestationRef<'a, E>>) -> Vec<v1
     .collect()
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "optional proto message fields take an Option"
-)]
 fn indexed(a: IndexedAttestationRef<'_, E>) -> Option<v1::IndexedAttestation> {
     Some(v1::IndexedAttestation {
         attesting_indices: a.attesting_indices_to_vec(),
@@ -127,10 +116,6 @@ fn exits(es: &[SignedVoluntaryExit]) -> Vec<v1::SignedVoluntaryExit> {
         .collect()
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "optional proto message fields take an Option"
-)]
 fn sync_aggregate(s: &SyncAggregate<E>) -> Option<v1::SyncAggregate> {
     Some(v1::SyncAggregate {
         sync_committee_bits: ssz_hex(&s.sync_committee_bits),

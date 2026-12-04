@@ -1,3 +1,8 @@
+#![expect(
+    clippy::unnecessary_wraps,
+    reason = "optional proto message fields take an Option"
+)]
+
 use std::sync::Arc;
 
 use uuid::Uuid;
@@ -39,10 +44,6 @@ impl Ctx {
         self.beacon.meta().map_or(32, |m| m.slots_per_epoch)
     }
 
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "optional proto message fields take an Option"
-    )]
     pub(crate) fn slot_v2(&self, slot: u64) -> Option<SlotV2> {
         Some(SlotV2 {
             number: u64v(slot),
@@ -50,10 +51,6 @@ impl Ctx {
         })
     }
 
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "optional proto message fields take an Option"
-    )]
     pub(crate) fn epoch_v2(&self, epoch: u64) -> Option<EpochV2> {
         Some(EpochV2 {
             number: u64v(epoch),

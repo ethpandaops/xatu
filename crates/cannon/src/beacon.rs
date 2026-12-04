@@ -692,28 +692,6 @@ impl BeaconNode {
         Ok(committees)
     }
 
-    pub(crate) async fn validator_index(
-        &self,
-        epoch: u64,
-        slot: u64,
-        index: u64,
-        position: usize,
-    ) -> Result<u64> {
-        let committees = self
-            .fetch_beacon_committee(epoch)
-            .await
-            .with_context(|| format!("error fetching beacon committee for epoch {epoch}"))?;
-        for c in committees.iter() {
-            if c.slot.as_u64() != slot || c.index != index {
-                continue;
-            }
-            return c.validators.get(position).copied().ok_or_else(|| {
-                anyhow!("position {position} is out of range for slot {slot} in epoch {epoch} in committee {index}")
-            });
-        }
-        bail!("validator index not found")
-    }
-
     pub(crate) async fn get_validators(&self, state: &str) -> Result<Arc<Vec<ValidatorData>>> {
         if let Some(v) = self.validators.get(state).await {
             return Ok(v);

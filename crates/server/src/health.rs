@@ -1,8 +1,6 @@
-use std::{
-    collections::HashMap,
-    sync::{Arc, RwLock},
-};
+use std::{collections::HashMap, sync::Arc};
 
+use parking_lot::RwLock;
 use tokio::sync::watch;
 use tonic::{Request, Response, Status, codec::CompressionEncoding};
 
@@ -58,10 +56,7 @@ impl Health {
     }
 
     pub fn set(&self, service: &str, status: ServingStatus) {
-        let mut statuses = self
-            .statuses
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut statuses = self.statuses.write();
         match statuses.get(service) {
             Some(tx) => {
                 tx.send_if_modified(|v| {
@@ -77,17 +72,12 @@ impl Health {
     }
 
     fn get(&self, service: &str) -> Option<ServingStatus> {
-        self.statuses
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(service)
-            .and_then(|tx| *tx.borrow())
+        self.statuses.read().get(service).and_then(|tx| *tx.borrow())
     }
 
     fn subscribe(&self, service: &str) -> watch::Receiver<Option<ServingStatus>> {
         self.statuses
             .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(service.to_string())
             .or_insert_with(|| watch::channel(None).0)
             .subscribe()
@@ -128,7 +118,6 @@ impl HealthApi for Health {
             let statuses = self
                 .statuses
                 .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .iter()
                 .filter_map(|(name, tx)| tx.borrow().map(|s| (name.clone(), response(s))))
                 .collect();

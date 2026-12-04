@@ -1,10 +1,11 @@
 use std::{
     collections::HashMap,
-    sync::{LazyLock, Mutex},
+    sync::LazyLock,
     time::{Duration, Instant},
 };
 
 use anyhow::{Result, bail};
+use parking_lot::Mutex;
 use prometheus::CounterVec;
 use redis::{
     AsyncCommands, ErrorKind, RedisResult, ServerErrorKind,
@@ -115,10 +116,7 @@ impl Server {
     }
 
     fn conn(&self) -> (u64, ConnectionManager) {
-        self.conn
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        self.conn.lock().clone()
     }
 
     /// Replaces connection `generation` with one whose server reports the primary role, unless
@@ -139,10 +137,7 @@ impl Server {
         let Some(fresh) = fresh else {
             return Ok(());
         };
-        let mut conn = self
-            .conn
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut conn = self.conn.lock();
         if conn.0 == generation {
             *conn = (generation + 1, fresh);
         }
@@ -296,9 +291,7 @@ impl Cache {
                 };
                 if let Backend::Memory(m) = &this.backend {
                     let now = Instant::now();
-                    m.lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .retain(|_, (_, exp)| *exp > now);
+                    m.lock().retain(|_, (_, exp)| *exp > now);
                 }
             }
         });
@@ -310,7 +303,7 @@ impl Cache {
         match &self.backend {
             Backend::Memory(map) => {
                 let now = Instant::now();
-                let mut map = map.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut map = map.lock();
                 if let Some((v, exp)) = map.get(key)
                     && *exp > now
                 {

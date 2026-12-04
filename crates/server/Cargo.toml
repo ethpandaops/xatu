@@ -28,6 +28,7 @@ http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 maxminddb.workspace = true
+parking_lot.workspace = true
 pbjson-types.workspace = true
 prometheus.workspace = true
 prost.workspace = true

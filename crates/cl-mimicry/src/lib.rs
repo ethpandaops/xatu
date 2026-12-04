@@ -138,21 +138,12 @@ async fn worker(lines: Lines, processor: Arc<Processor>, output: Arc<Output>) {
     }
 }
 
-async fn serve_metrics(addr: &str) -> Result<()> {
+async fn serve(addr: &str, what: &str, app: axum::Router) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr))
         .await
-        .with_context(|| format!("failed to bind metrics address {addr}"))?;
-    tracing::info!(module = MODULE, "Serving metrics at {addr}");
-    xatu_common::net::serve(listener, xatu_common::metrics::router());
-    Ok(())
-}
-
-async fn serve_probe(addr: &str) -> Result<()> {
-    let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr))
-        .await
-        .with_context(|| format!("failed to bind probe address {addr}"))?;
-    tracing::info!(module = MODULE, "Serving probe at {addr}");
-    xatu_common::net::serve(listener, axum::Router::new().fallback(|| async { "OK" }));
+        .with_context(|| format!("failed to bind {what} address {addr}"))?;
+    tracing::info!(module = MODULE, "Serving {what} at {addr}");
+    xatu_common::net::serve(listener, app);
     Ok(())
 }
 
@@ -237,10 +228,10 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     };
 
     if !cfg.metrics_addr.is_empty() {
-        serve_metrics(&cfg.metrics_addr).await?;
+        serve(&cfg.metrics_addr, "metrics", xatu_common::metrics::router()).await?;
     }
     if let Some(addr) = &cfg.probe_addr {
-        serve_probe(addr).await?;
+        serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?;
     }
     let id = uuid::Uuid::new_v4().to_string();
     tracing::info!(module = MODULE, version = %version::full(), id = %id, "Starting Xatu in consensus layer mimicry mode");

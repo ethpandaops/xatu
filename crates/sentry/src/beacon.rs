@@ -30,8 +30,6 @@ pub(crate) type Spec = types::MainnetEthSpec;
 
 const DUTIES_TTL: Duration = Duration::from_hours(1);
 
-// Forks in order. `GENESIS` is not one of them, so phase0 only counts when a spec names
-// `PHASE0_FORK_EPOCH`.
 const FORK_ORDER: &[&str] = &[
     "phase0",
     "altair",

@@ -90,7 +90,6 @@ impl Wallclock {
     }
 }
 
-// Negative differences wrap.
 pub(crate) fn millis_since(a: SystemTime, b: SystemTime) -> u64 {
     match a.duration_since(b) {
         Ok(d) => d.as_millis() as u64,

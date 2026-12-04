@@ -360,7 +360,6 @@ pub fn get_preset(name: &str) -> Result<&'static Preset> {
         .ok_or_else(|| anyhow!("preset {name} not found"))
 }
 
-// Mappings merge key by key; every other value is replaced.
 fn merge(base: &mut serde_yaml::Value, overlay: serde_yaml::Value) {
     match (base, overlay) {
         (serde_yaml::Value::Mapping(b), serde_yaml::Value::Mapping(o)) => {

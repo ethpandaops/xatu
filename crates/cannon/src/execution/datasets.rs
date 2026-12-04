@@ -840,8 +840,6 @@ fn trace(r: &Row<'_>, i: u32) -> x::ExecutionTrace {
     }
 }
 
-// 1-based ordinal within each `(block_number, transaction_hash)` group in cryo's row order, as the legacy
-// pipeline's `groupby(block_number, transaction_hash).cumcount() + 1` assigned it.
 fn internal_index(rows: &[Row<'_>]) -> Vec<u32> {
     let mut seen: HashMap<(u64, &str), u32> = HashMap::with_capacity(rows.len());
     rows.iter()
@@ -867,7 +865,6 @@ struct Batch {
     cols: HashMap<&'static str, Col>,
 }
 
-// A null or absent column reads as the zero value.
 pub(crate) struct Rows {
     batches: Vec<Batch>,
 }

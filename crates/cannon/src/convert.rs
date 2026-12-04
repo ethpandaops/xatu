@@ -304,7 +304,6 @@ macro_rules! header {
     };
 }
 
-// The event's proposer slashings are always empty.
 pub(crate) fn event_block_v2(block: &SignedBeaconBlock<E>) -> Result<v2::EventBlockV2> {
     let signature = ssz_hex(block.signature());
     let atts = || attestations(block.message().body().attestations());

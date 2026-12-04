@@ -17,7 +17,6 @@ pub struct Config {
     pub coordinator: CoordinatorConfig,
     pub outputs: Vec<output::Config>,
     pub labels: HashMap<String, String>,
-    #[serde(rename = "ntpServer")]
     pub ntp_server: String,
     #[serde(with = "xatu_common::duration")]
     pub capture_delay: Duration,
@@ -69,7 +68,6 @@ pub struct EthereumConfig {
     pub blob_transaction_batch_size: i64,
     pub transaction_batch_size: i64,
     pub blob_announcements_enabled: bool,
-    #[serde(rename = "bootstrapRpcUrl")]
     pub bootstrap_rpc_url: String,
     pub private_key: String,
 }
@@ -182,7 +180,7 @@ pub struct XatuCoordinatorConfig {
     pub headers: HashMap<String, String>,
     pub tls: bool,
     pub network_ids: Vec<u64>,
-    #[serde(rename = "forkIdHashes", deserialize_with = "fork_id_hashes")]
+    #[serde(deserialize_with = "fork_id_hashes")]
     pub fork_id_hashes: Vec<String>,
     pub capabilities: Vec<String>,
     pub max_peers: u32,

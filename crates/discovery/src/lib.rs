@@ -213,21 +213,6 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     Ok(())
 }
 
-/// Builds the effective config the way `run` does, plus every config key the
-/// config ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let mut ignored = xatu_common::parity::ignored_keys::<Config>(path)?;
-    let config: Config = xatu_common::config::load(path)?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    let (p2p, p2p_ignored) = config.p2p.parity()?;
-    if let Some(p2p) = p2p {
-        effective["p2p"]["config"] = p2p;
-    }
-    ignored.extend(p2p_ignored);
-    Ok((effective, ignored))
-}
-
 fn serve_metrics(addr: &str) {
     if addr.is_empty() {
         return;

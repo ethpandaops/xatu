@@ -245,8 +245,8 @@ mod tests {
         let event = blob_announcement_event(&announcement, received_at, meta);
         let date_time = event.event.and_then(|e| e.date_time);
         assert_eq!(
-            date_time.map(SystemTime::from),
-            Some(received_at - Duration::from_millis(250))
+            date_time.map(SystemTime::try_from),
+            Some(Ok(received_at - Duration::from_millis(250)))
         );
         let drift = event.meta.and_then(|m| m.client).and_then(|c| c.clock_drift_ms);
         assert_eq!(drift, Some(Int64Value { value: -250 }));

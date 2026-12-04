@@ -95,18 +95,14 @@ impl Sink for TestSink {
 }
 
 fn register_test_sink() {
-    output::register_sink(
-        "test",
-        |config: &output::Config, _: ShippingMethod| {
-            let state = sink_state(&config.name);
-            state.created.fetch_add(1, Ordering::SeqCst);
-            Ok(Arc::new(TestSink {
-                name: config.name.clone(),
-                state,
-            }))
-        },
-        |_| Ok(serde_json::json!({})),
-    );
+    output::register_sink("test", |config: &output::Config, _: ShippingMethod| {
+        let state = sink_state(&config.name);
+        state.created.fetch_add(1, Ordering::SeqCst);
+        Ok(Arc::new(TestSink {
+            name: config.name.clone(),
+            state,
+        }))
+    });
 }
 
 async fn pipeline(sink: &str, store: &str) -> Result<Pipeline> {

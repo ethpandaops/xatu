@@ -3,8 +3,8 @@
 //!
 //! `/debug/pprof/profile` returns a CPU profile and `/debug/pprof/heap` a
 //! jemalloc heap profile, both gzipped pprof protobufs readable by
-//! `go tool pprof`. The interface's Go runtime profiles (goroutine, mutex and
-//! the like) return 404.
+//! `pprof`. The interface's profiles this implementation cannot produce
+//! (goroutine, mutex and the like) return 404.
 //!
 //! The heap profile needs the `heap-profiling` feature, which builds jemalloc
 //! with profiling support. That build roughly doubles jemalloc's alloc/free
@@ -35,6 +35,7 @@ use tokio::sync::Mutex;
 const NOSNIFF: (HeaderName, &str) = (header::X_CONTENT_TYPE_OPTIONS, "nosniff");
 const TEXT: &str = "text/plain; charset=utf-8";
 const CPU_SAMPLE_HZ: i32 = 100;
+const MAX_CPU_PROFILE_SECONDS: i64 = 3600;
 const UNWIND_BLOCKLIST: [&str; 4] = ["libc", "libgcc", "pthread", "vdso"];
 #[cfg(feature = "heap-profiling")]
 const HEAP_DROP_FRAMES: &str = r"_rjem_\w+|do_rallocx|imalloc\w*|ialloc\w*|prof_backtrace\w*|(__rustc::)?__rust_(alloc|alloc_zeroed|realloc)|<tikv_jemallocator::Jemalloc as core::alloc::global::GlobalAlloc>::\w+";
@@ -56,7 +57,7 @@ const PROFILES: [(&str, &str); 3] = [
     ),
     (
         "profile",
-        "CPU profile. You can specify the duration in the seconds GET parameter. After you get the profile file, use the go tool pprof command to investigate the profile.",
+        "CPU profile. You can specify the duration in the seconds GET parameter. After you get the profile file, use the pprof tool to investigate the profile.",
     ),
 ];
 
@@ -185,9 +186,7 @@ async fn unknown_profile(Path(name): Path<String>) -> Response {
     if UNSUPPORTED_PROFILES.contains(&name.as_str()) {
         serve_error(
             StatusCode::NOT_FOUND,
-            &format!(
-                "Unknown profile: {name} is a Go runtime profile with no equivalent in this implementation"
-            ),
+            &format!("Unknown profile: {name} is not available in this implementation"),
         )
     } else {
         serve_error(StatusCode::NOT_FOUND, "Unknown profile")
@@ -200,6 +199,12 @@ async fn cpu_profile(Query(query): Query<HashMap<String, String>>) -> Response {
         .and_then(|s| s.parse::<i64>().ok())
         .filter(|s| *s > 0)
         .unwrap_or(30);
+    if seconds > MAX_CPU_PROFILE_SECONDS {
+        return serve_error(
+            StatusCode::BAD_REQUEST,
+            &format!("profile duration of {seconds}s exceeds the limit of {MAX_CPU_PROFILE_SECONDS}s"),
+        );
+    }
     let guard = match pprof::ProfilerGuardBuilder::default()
         .frequency(CPU_SAMPLE_HZ)
         .blocklist(&UNWIND_BLOCKLIST)

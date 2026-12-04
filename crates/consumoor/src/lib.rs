@@ -26,9 +26,3 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> anyhow::Result
     tracing::info!("Xatu consumoor exited - cya!");
     Ok(())
 }
-
-pub fn parity_config(path: &std::path::Path) -> anyhow::Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<config::Config>(path)?;
-    let cfg: config::Config = xatu_common::config::load(path)?;
-    Ok((serde_json::to_value(&cfg)?, ignored))
-}

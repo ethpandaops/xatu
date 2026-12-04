@@ -236,9 +236,9 @@ pub fn new_sink(cfg: &Config, default_shipping: ShippingMethod) -> Result<Arc<dy
             &cfg.filter,
             shipping,
         )?),
-        "unknown" => bail!("sink type is required"),
+        "" => bail!("sink type is required"),
         other => match registered(other) {
-            Some((factory, _)) => factory(cfg, shipping)?,
+            Some(factory) => factory(cfg, shipping)?,
             None => return Err(anyhow!("sink type {other} is unknown")),
         },
     };
@@ -247,20 +247,17 @@ pub fn new_sink(cfg: &Config, default_shipping: ShippingMethod) -> Result<Arc<dy
 
 pub type SinkFactory = fn(&Config, ShippingMethod) -> Result<Arc<dyn Sink>>;
 
-/// Decodes a sink's raw `config` block into its typed config with defaults applied.
-pub type ConfigResolver = fn(Option<&serde_yaml::Value>) -> Result<serde_json::Value>;
-
-type Registry = HashMap<&'static str, (SinkFactory, ConfigResolver)>;
+type Registry = HashMap<&'static str, SinkFactory>;
 
 static EXTRA_SINKS: std::sync::LazyLock<parking_lot::RwLock<Registry>> =
     std::sync::LazyLock::new(Default::default);
 
 /// Registers a sink type implemented outside this crate, such as `clickhouse`.
-pub fn register_sink(sink_type: &'static str, factory: SinkFactory, resolve_config: ConfigResolver) {
-    EXTRA_SINKS.write().insert(sink_type, (factory, resolve_config));
+pub fn register_sink(sink_type: &'static str, factory: SinkFactory) {
+    EXTRA_SINKS.write().insert(sink_type, factory);
 }
 
-pub(crate) fn registered(sink_type: &str) -> Option<(SinkFactory, ConfigResolver)> {
+fn registered(sink_type: &str) -> Option<SinkFactory> {
     EXTRA_SINKS.read().get(sink_type).copied()
 }
 
@@ -279,9 +276,9 @@ mod tests {
 
     #[test]
     fn unknown_and_missing_sink_types_are_rejected() {
-        assert_eq!(error("name: a\n"), "sink type  is unknown");
-        assert_eq!(error("{}"), "sink type  is unknown");
-        assert_eq!(error("type: unknown\n"), "sink type is required");
+        assert_eq!(error("name: a\n"), "sink type is required");
+        assert_eq!(error("{}"), "sink type is required");
+        assert_eq!(error("type: unknown\n"), "sink type unknown is unknown");
         assert_eq!(error("type: s4\n"), "sink type s4 is unknown");
     }
 }

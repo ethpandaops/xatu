@@ -30,6 +30,7 @@ regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
+saphyr-parser.workspace = true
 serde_ignored.workspace = true
 snap.workspace = true
 tokio.workspace = true
@@ -43,6 +44,9 @@ opentelemetry_sdk.workspace = true
 opentelemetry-otlp.workspace = true
 opentelemetry-http.workspace = true
 reqwest = { workspace = true, features = ["blocking"] }
+rustls.workspace = true
+webpki-roots.workspace = true
+http-body-util.workspace = true
 zstd.workspace = true
 alloy-consensus = { workspace = true, optional = true, features = ["serde"] }
 alloy-eips = { workspace = true, optional = true, features = ["serde"] }
@@ -70,3 +74,5 @@ wallclock = ["dep:slot_clock"]
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+opentelemetry-proto.workspace = true
+tower.workspace = true

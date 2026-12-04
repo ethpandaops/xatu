@@ -11,7 +11,6 @@ pub mod net;
 pub mod networks;
 pub mod observability;
 pub mod output;
-pub mod parity;
 pub mod pprof;
 pub mod processor;
 pub mod redact;

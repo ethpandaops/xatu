@@ -225,3 +225,63 @@ async fn a_full_queue_counts_every_item_it_rejects() {
         .map(str::to_string);
     assert_eq!(dropped.as_deref(), Some("15"));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_batch_timeout_beyond_the_clock_never_fires() {
+    let exporter = Arc::new(SlowExporter {
+        delay: Duration::ZERO,
+        exported: Mutex::default(),
+    });
+    let opts = Options {
+        batch_timeout: Duration::MAX,
+        export_timeout: Duration::ZERO,
+        shipping_method: ShippingMethod::Sync,
+        workers: 1,
+        ..Options::default()
+    };
+    let proc = BatchItemProcessor::new(exporter.clone(), "test-endless-batch-timeout", opts).unwrap();
+    proc.start().await;
+    proc.write((0..3).map(Arc::new).collect()).await.unwrap();
+    proc.shutdown().await.unwrap();
+    let total: usize = exporter.exported.lock().iter().map(|(_, n)| n).sum();
+    assert_eq!(total, 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_exports_items_written_before_start() {
+    let exporter = Arc::new(SlowExporter {
+        delay: Duration::from_millis(10),
+        exported: Mutex::default(),
+    });
+    let opts = Options {
+        export_timeout: Duration::ZERO,
+        ..Options::default()
+    };
+    let proc = BatchItemProcessor::new(exporter.clone(), "test-never-started", opts).unwrap();
+    proc.write((0..10).map(Arc::new).collect()).await.unwrap();
+    proc.shutdown().await.unwrap();
+    let total: usize = exporter.exported.lock().iter().map(|(_, n)| n).sum();
+    assert_eq!(total, 10);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sync_write_cut_short_by_a_full_queue_returns_after_its_queued_items_are_exported() {
+    let exporter = Arc::new(SlowExporter {
+        delay: Duration::from_secs(1),
+        exported: Mutex::default(),
+    });
+    let opts = Options {
+        max_queue_size: 2,
+        batch_timeout: Duration::from_secs(5),
+        export_timeout: Duration::ZERO,
+        max_export_batch_size: 2,
+        shipping_method: ShippingMethod::Sync,
+        workers: 2,
+    };
+    let proc = BatchItemProcessor::new(exporter.clone(), "test-sync-full", opts).unwrap();
+    proc.start().await;
+    let err = proc.write((0..4).map(Arc::new).collect()).await.unwrap_err();
+    assert_eq!(err.to_string(), "queue is full");
+    let total: usize = exporter.exported.lock().iter().map(|(_, n)| n).sum();
+    assert_eq!(total, 2);
+}

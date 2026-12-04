@@ -1,4 +1,4 @@
-use std::{io::Read as _, sync::Arc};
+use std::{future::IntoFuture as _, io::Read as _, sync::Arc};
 
 use object_store::{Attribute, ObjectStoreExt as _, aws::AmazonS3Builder, path::Path};
 use xatu_common::{output, processor::ShippingMethod};
@@ -139,5 +139,31 @@ async fn start_fails_for_a_missing_bucket() {
     assert_eq!(
         err.to_string(),
         "bucket \"does-not-exist\" does not exist or is not accessible"
+    );
+}
+
+#[tokio::test]
+async fn an_endpoint_with_a_scheme_is_used_as_written() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let no_such_bucket = axum::Router::new().fallback(|| async {
+        (
+            axum::http::StatusCode::NOT_FOUND,
+            "<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message></Error>",
+        )
+    });
+    tokio::spawn(axum::serve(listener, no_such_bucket).into_future());
+    let yaml = format!(
+        "name: blobs\ntype: s3blobstore\nconfig:\n  endpoint: http://{addr}\n  bucket: missing\n  region: us-east-1\n  accessKeyId: {ACCESS_KEY}\n  secretAccessKey: {SECRET_KEY}\n"
+    );
+    let cfg: output::Config = serde_yaml::from_str(&yaml).unwrap();
+    let err = output::new_sink(&cfg, ShippingMethod::Sync)
+        .unwrap()
+        .start()
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "bucket \"missing\" does not exist or is not accessible"
     );
 }

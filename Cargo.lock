@@ -987,6 +987,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8bcb85e548c05d407fa6faff46b750ba287714ef32afc0f5e15b4641ffd6affb"
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7954,6 +7960,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "saphyr-parser"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8af5472a0fd13242ab1e30a2ae6290d5b875a095dd17b21c26d01d556cf766bd"
+dependencies = [
+ "arraydeque",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "schannel"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10450,11 +10466,13 @@ dependencies = [
  "flate2",
  "futures",
  "hex",
+ "http-body-util",
  "jemalloc_pprof",
  "object_store",
  "opentelemetry",
  "opentelemetry-http",
  "opentelemetry-otlp",
+ "opentelemetry-proto",
  "opentelemetry_sdk",
  "parking_lot",
  "pprof",
@@ -10465,6 +10483,8 @@ dependencies = [
  "reqwest 0.12.28",
  "reth-chainspec",
  "reth-eth-wire",
+ "rustls",
+ "saphyr-parser",
  "serde",
  "serde_ignored",
  "serde_json",
@@ -10474,10 +10494,12 @@ dependencies = [
  "tikv-jemalloc-ctl",
  "tokio",
  "tonic",
+ "tower",
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
  "types",
+ "webpki-roots 1.0.12",
  "xatu-proto",
  "zstd 0.13.6",
 ]
@@ -10540,7 +10562,6 @@ dependencies = [
  "secp256k1 0.33.1",
  "sensitive_url",
  "serde",
- "serde_ignored",
  "serde_json",
  "serde_yaml",
  "sha2 0.10.9",
@@ -10583,7 +10604,6 @@ dependencies = [
  "rsntp",
  "secp256k1 0.33.1",
  "serde",
- "serde_ignored",
  "serde_json",
  "serde_yaml",
  "sha2 0.10.9",

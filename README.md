@@ -95,7 +95,7 @@ addr: "${XATU_ADDR:-:8080}"
 - `${VAR:-default}` is replaced with the value of `VAR`, or with `default` when `VAR` is unset or empty.
 - A bare `$VAR`, `$$` and an unclosed `${` are left as written.
 - Only values are expanded, after the YAML is parsed, so a variable's value is used exactly as set, whatever characters it contains. Keys and comments are not expanded.
-- An unquoted placeholder takes the type of its value, so `port: ${PORT}` can set a number. A quoted placeholder, or a value such as `null` that would otherwise decode as empty, is always a string.
+- An unquoted placeholder takes the type of its value, so `port: ${PORT}` can set a number, and an unquoted value that expands to nothing, such as `timeout: ${TIMEOUT:-}`, is unset and takes the field's default. A quoted placeholder, or a value such as `null`, is always a string.
 - `${EVENT_NAME}` and `${event-name}` are not expanded, because the kafka output's `topicPattern` uses them.
 
 ### Install via bash script

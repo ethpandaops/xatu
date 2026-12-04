@@ -43,16 +43,33 @@ impl From<SystemTime> for Timestamp {
     }
 }
 
-impl From<Timestamp> for SystemTime {
-    fn from(t: Timestamp) -> Self {
-        let nanos = Duration::from_nanos(t.nanos.max(0) as u64);
+impl TryFrom<Timestamp> for SystemTime {
+    type Error = TimestampOutOfRange;
+
+    fn try_from(t: Timestamp) -> Result<Self, TimestampOutOfRange> {
+        let nanos = Duration::from_nanos(u64::try_from(t.nanos).map_err(|_| TimestampOutOfRange)?);
+        let seconds = Duration::from_secs(t.seconds.unsigned_abs());
         if t.seconds >= 0 {
-            UNIX_EPOCH + Duration::from_secs(t.seconds as u64) + nanos
+            UNIX_EPOCH.checked_add(seconds)
         } else {
-            UNIX_EPOCH - Duration::from_secs(t.seconds.unsigned_abs()) + nanos
+            UNIX_EPOCH.checked_sub(seconds)
         }
+        .and_then(|t| t.checked_add(nanos))
+        .ok_or(TimestampOutOfRange)
     }
 }
+
+/// A [`Timestamp`] with negative nanoseconds or outside the range of [`SystemTime`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimestampOutOfRange;
+
+impl std::fmt::Display for TimestampOutOfRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("timestamp out of range")
+    }
+}
+
+impl std::error::Error for TimestampOutOfRange {}
 
 impl<Tz: chrono::TimeZone> From<DateTime<Tz>> for Timestamp {
     fn from(t: DateTime<Tz>) -> Self {
@@ -137,6 +154,30 @@ mod tests {
         for (ts, json) in cases {
             assert_eq!(serde_json::to_string(&ts).unwrap(), json);
             assert_eq!(serde_json::from_str::<Timestamp>(json).unwrap(), ts);
+        }
+    }
+
+    #[test]
+    fn converts_to_system_time_only_within_its_range() {
+        let t = Timestamp {
+            seconds: -1,
+            nanos: 500_000_000,
+        };
+        assert_eq!(
+            SystemTime::try_from(t),
+            Ok(UNIX_EPOCH - Duration::from_millis(500))
+        );
+        for t in [
+            Timestamp {
+                seconds: i64::MAX,
+                nanos: 1_999_999_999,
+            },
+            Timestamp {
+                seconds: 0,
+                nanos: -1,
+            },
+        ] {
+            assert_eq!(SystemTime::try_from(t), Err(TimestampOutOfRange));
         }
     }
 }

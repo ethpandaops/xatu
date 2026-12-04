@@ -268,13 +268,3 @@ const DEFAULT_SUBSCRIBES_ATTESTATION: bool = true;
 const SUMMARY_INTERVAL: Duration = Duration::from_secs(60);
 
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(240);
-
-/// Effective config after defaults and the preset, plus keys the YAML set
-/// that the config ignores.
-pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<String>)> {
-    let ignored = xatu_common::parity::ignored_keys::<config::Config>(path)?;
-    let (config, _) = config::read(path, false)?.resolve(&config::Overrides::default())?;
-    let mut effective = serde_json::to_value(&config)?;
-    effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
-    Ok((effective, ignored))
-}

@@ -343,11 +343,7 @@ impl File {
 /// file is only allowed when a preset was given on the command line.
 pub fn read(path: &Path, allow_missing: bool) -> Result<File> {
     let doc = match std::fs::read_to_string(path) {
-        Ok(raw) => {
-            let expanded = xatu_common::config::expand_env(&raw)?;
-            xatu_common::config::parse_yaml(&expanded)
-                .with_context(|| format!("parsing config {}", path.display()))?
-        }
+        Ok(raw) => xatu_common::config::parse_yaml(&raw, path)?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound && allow_missing => {
             serde_yaml::Value::Mapping(serde_yaml::Mapping::default())
         }

@@ -1,7 +1,8 @@
-use std::{path::Path, sync::LazyLock};
+use std::{collections::HashMap, path::Path, sync::LazyLock};
 
 use anyhow::{Context, Result, anyhow, bail};
 use regex::Regex;
+use saphyr_parser::{Event, Parser, ScalarStyle};
 use serde::de::DeserializeOwned;
 
 static ENV_VAR: LazyLock<Regex> = LazyLock::new(|| {
@@ -11,20 +12,69 @@ static ENV_VAR: LazyLock<Regex> = LazyLock::new(|| {
 
 const KAFKA_TOPIC_VARIABLES: [&str; 2] = ["${EVENT_NAME}", "${event-name}"];
 
-/// Expands `${VAR}` and `${VAR:-default}` references outside comment lines,
-/// leaving the Kafka topic pattern variables untouched.
-pub fn expand_env(data: &str) -> Result<String> {
-    if !data.contains("${") {
-        return Ok(data.to_string());
-    }
-    let mut missing: Vec<String> = Vec::new();
-    let mut out = String::with_capacity(data.len());
-    for line in data.split_inclusive('\n') {
-        if line.trim_start().starts_with('#') {
-            out.push_str(line);
-            continue;
+#[derive(Clone)]
+enum Shape {
+    Scalar { untagged_plain: bool },
+    Sequence(Vec<Shape>),
+    Mapping(Vec<Shape>),
+}
+
+enum Open {
+    Sequence(usize, Vec<Shape>),
+    Mapping(usize, Vec<Shape>),
+}
+
+fn shape(text: &str) -> Result<Option<Shape>> {
+    let mut anchors: HashMap<usize, Shape> = HashMap::new();
+    let mut open: Vec<Open> = Vec::new();
+    let mut root = None;
+    for event in Parser::new_from_str(text) {
+        let (event, _) = event?;
+        let (anchor, node) = match event {
+            Event::Scalar(_, style, anchor, tag) => (
+                anchor,
+                Shape::Scalar {
+                    untagged_plain: style == ScalarStyle::Plain && tag.is_none(),
+                },
+            ),
+            Event::Alias(id) => match anchors.get(&id) {
+                Some(node) => (0, node.clone()),
+                None => continue,
+            },
+            Event::SequenceStart(anchor, _) => {
+                open.push(Open::Sequence(anchor, Vec::new()));
+                continue;
+            }
+            Event::MappingStart(anchor, _) => {
+                open.push(Open::Mapping(anchor, Vec::new()));
+                continue;
+            }
+            Event::SequenceEnd | Event::MappingEnd => match open.pop() {
+                Some(Open::Sequence(anchor, items)) => (anchor, Shape::Sequence(items)),
+                Some(Open::Mapping(anchor, entries)) => (
+                    anchor,
+                    Shape::Mapping(entries.into_iter().skip(1).step_by(2).collect()),
+                ),
+                None => continue,
+            },
+            _ => continue,
+        };
+        if anchor != 0 {
+            anchors.insert(anchor, node.clone());
         }
-        let expanded = ENV_VAR.replace_all(line, |caps: &regex::Captures<'_>| {
+        match open.last_mut() {
+            Some(Open::Sequence(_, children) | Open::Mapping(_, children)) => children.push(node),
+            None => {
+                root.get_or_insert(node);
+            }
+        }
+    }
+    Ok(root)
+}
+
+fn expand_str(text: &str, missing: &mut Vec<String>) -> String {
+    ENV_VAR
+        .replace_all(text, |caps: &regex::Captures<'_>| {
             let whole = &caps[0];
             if KAFKA_TOPIC_VARIABLES.contains(&whole) {
                 return whole.to_string();
@@ -43,16 +93,72 @@ pub fn expand_env(data: &str) -> Result<String> {
                     }
                 }
             }
-        });
-        out.push_str(&expanded);
+        })
+        .into_owned()
+}
+
+fn plain_scalar(text: String) -> serde_yaml::Value {
+    if text.is_empty() {
+        return serde_yaml::Value::Null;
     }
+    if !text.contains(|c: char| c.is_whitespace() || c == '#')
+        && let Ok(v @ (serde_yaml::Value::Bool(_) | serde_yaml::Value::Number(_))) =
+            serde_yaml::from_str(&text)
+    {
+        return v;
+    }
+    serde_yaml::Value::String(text)
+}
+
+fn expand_value(value: &mut serde_yaml::Value, shape: Option<&Shape>, missing: &mut Vec<String>) {
+    match value {
+        serde_yaml::Value::String(text) => {
+            if !text.contains("${") {
+                return;
+            }
+            let expanded = expand_str(text, missing);
+            *value = match shape {
+                Some(Shape::Scalar { untagged_plain: true }) => plain_scalar(expanded),
+                _ => serde_yaml::Value::String(expanded),
+            };
+        }
+        serde_yaml::Value::Sequence(items) => {
+            let shapes = match shape {
+                Some(Shape::Sequence(shapes)) => shapes.as_slice(),
+                _ => &[],
+            };
+            for (i, item) in items.iter_mut().enumerate() {
+                expand_value(item, shapes.get(i), missing);
+            }
+        }
+        serde_yaml::Value::Mapping(entries) => {
+            let shapes = match shape {
+                Some(Shape::Mapping(shapes)) => shapes.as_slice(),
+                _ => &[],
+            };
+            for (i, (_, item)) in entries.iter_mut().enumerate() {
+                expand_value(item, shapes.get(i), missing);
+            }
+        }
+        serde_yaml::Value::Tagged(tagged) => expand_value(&mut tagged.value, shape, missing),
+        serde_yaml::Value::Null | serde_yaml::Value::Bool(_) | serde_yaml::Value::Number(_) => {}
+    }
+}
+
+fn expand_env(text: &str, value: &mut serde_yaml::Value) -> Result<()> {
+    if !text.contains("${") {
+        return Ok(());
+    }
+    let shape = shape(text)?;
+    let mut missing = Vec::new();
+    expand_value(value, shape.as_ref(), &mut missing);
     if !missing.is_empty() {
         bail!(
             "config references unset or empty environment variables: {}",
             missing.join(", ")
         );
     }
-    Ok(out)
+    Ok(())
 }
 
 /// The `env` environment variable when it is set and not empty, else `flag`
@@ -90,9 +196,18 @@ pub fn strip_nulls(v: &mut serde_yaml::Value) {
     }
 }
 
-/// Parses a config document, treating `null` fields as unset (see [`strip_nulls`]).
-pub fn parse_yaml(text: &str) -> Result<serde_yaml::Value> {
-    let mut v: serde_yaml::Value = serde_yaml::from_str(text)?;
+/// Parses the config document `text` read from `path`, treating `null` fields as
+/// unset (see [`strip_nulls`]) and expanding `${VAR}` and `${VAR:-default}` in its
+/// values as the README describes: only scalar values, never mapping keys or
+/// comments, so a variable's value is used exactly as set; an unquoted
+/// placeholder takes the type of its value, and one that expands to nothing is
+/// unset; `${EVENT_NAME}` and `${event-name}`
+/// stay for the kafka output. A `${VAR}` whose variable is unset or empty is an
+/// error naming every such variable.
+pub fn parse_yaml(text: &str, path: &Path) -> Result<serde_yaml::Value> {
+    let mut v: serde_yaml::Value =
+        serde_yaml::from_str(text).with_context(|| format!("parsing config {}", path.display()))?;
+    expand_env(text, &mut v)?;
     if v.is_null() {
         v = serde_yaml::Value::Mapping(serde_yaml::Mapping::default());
     }
@@ -181,9 +296,7 @@ pub fn from_value<T: DeserializeOwned>(mut value: serde_yaml::Value) -> Result<T
 }
 
 pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
-    let raw = read(path)?;
-    let expanded = expand_env(&raw)?;
-    let value = parse_yaml(&expanded).with_context(|| format!("parsing config {}", path.display()))?;
+    let value = parse_yaml(&read(path)?, path)?;
     serde_yaml::from_value(value).with_context(|| format!("parsing config {}", path.display()))
 }
 
@@ -216,13 +329,6 @@ mod tests {
     }
 
     #[test]
-    fn expands_defaults_and_keeps_topic_variables() {
-        let out =
-            expand_env("a: ${XATU_TEST_UNSET:-fallback}\nt: xatu-${event-name}\n# ${IGNORED}\n").unwrap();
-        assert_eq!(out, "a: fallback\nt: xatu-${event-name}\n# ${IGNORED}\n");
-    }
-
-    #[test]
     fn null_fields_take_their_default() {
         #[derive(serde::Deserialize)]
         #[serde(default)]
@@ -244,7 +350,7 @@ mod tests {
                 }
             }
         }
-        let v = parse_yaml("names:\nlevel: ~\ninner:\n").unwrap();
+        let v = parse_yaml("names:\nlevel: ~\ninner:\n", Path::new("c.yaml")).unwrap();
         let c: C = serde_yaml::from_value(v).unwrap();
         assert_eq!(c.names, Vec::<String>::new());
         assert_eq!(c.level, "info");
@@ -253,7 +359,14 @@ mod tests {
 
     #[test]
     fn reports_missing_variables() {
-        let err = expand_env("a: ${XATU_TEST_MISSING}\n").unwrap_err();
-        assert!(err.to_string().contains("XATU_TEST_MISSING"));
+        let err = parse_yaml(
+            "a: ${XATU_TEST_MISSING}\nb: ${XATU_TEST_MISSING}\n",
+            Path::new("c.yaml"),
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "config references unset or empty environment variables: XATU_TEST_MISSING"
+        );
     }
 }

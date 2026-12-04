@@ -556,14 +556,13 @@ impl Dataset {
         Ok(Rows { batches })
     }
 
-    pub(crate) fn payloads(self, rows: &Rows, chunk_size: i64) -> Vec<D> {
+    pub(crate) fn payloads(self, rows: &Rows, size: usize) -> Vec<D> {
         let all: Vec<Row<'_>> = rows.iter().collect();
         let index = if self.stamps_internal_index() {
             internal_index(&all)
         } else {
             vec![0; all.len()]
         };
-        let size = usize::try_from(chunk_size).ok().filter(|s| *s > 0).unwrap_or(100);
         all.chunks(size)
             .zip(index.chunks(size))
             .map(|(rows, index)| self.payload(rows, index))
@@ -1105,7 +1104,7 @@ mod tests {
             ],
         );
         let rows = Dataset::Logs.read(&[a, b]).unwrap();
-        let payloads = Dataset::Logs.payloads(&rows, 0);
+        let payloads = Dataset::Logs.payloads(&rows, 100);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(payloads.len(), 1);
         let Some(D::ExecutionCanonicalLogs(logs)) = payloads.into_iter().next() else {

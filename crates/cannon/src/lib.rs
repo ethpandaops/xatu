@@ -677,17 +677,18 @@ mod tests {
     }
 
     #[test]
-    fn an_enabled_execution_deriver_needs_a_positive_chunk_size() {
-        let config: Config = serde_yaml::from_str(
-            "name: test\nethereum:\n  beacon:\n    address: http://beacon:5052\n  execution:\n    address: http://el:8545\ncoordinator:\n  address: localhost:8080\nderivers:\n  execution:\n    logs:\n      enabled: true\n      chunkSize: 0\n",
-        )
-        .unwrap();
+    fn a_zero_or_negative_chunk_size_means_the_default() {
+        let config = |chunk_size: i64| -> Config {
+            serde_yaml::from_str(&format!(
+                "name: test\nethereum:\n  beacon:\n    address: http://beacon:5052\n  execution:\n    address: http://el:8545\ncoordinator:\n  address: localhost:8080\nderivers:\n  execution:\n    logs:\n      enabled: true\n      chunkSize: {chunk_size}\n"
+            ))
+            .unwrap()
+        };
 
-        let err = config.validate().err().map(|e| e.to_string());
-
-        assert_eq!(
-            err.as_deref(),
-            Some("invalid derivers config: execution.logs: chunkSize must be at least 1, got 0")
-        );
+        for (chunk_size, rows_per_event) in [(0, 100), (-5, 100), (37, 37)] {
+            let config = config(chunk_size);
+            assert!(config.validate().is_ok(), "chunkSize {chunk_size}");
+            assert_eq!(config.derivers.execution.logs.rows_per_event(), rows_per_event);
+        }
     }
 }

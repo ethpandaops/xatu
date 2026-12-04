@@ -97,9 +97,8 @@ impl ExecutionDeriver {
                 "Failed to process block range"
             );
         })?;
-        let rows_per_event = usize::try_from(self.cfg.chunk_size).unwrap_or(1);
         output
-            .send_rows(events, rows_per_event)
+            .send_rows(events, self.cfg.rows_per_event())
             .await
             .context("failed to send events")?;
         self.iterator.update_location(position).await
@@ -132,7 +131,7 @@ impl ExecutionDeriver {
             .with_context(|| format!("failed to read cryo {} parquet", dataset.label()))?;
         let name = dataset.event_name();
         Ok(dataset
-            .payloads(&rows, self.cfg.chunk_size)
+            .payloads(&rows, self.cfg.rows_per_event())
             .into_iter()
             .map(|data| self.ctx.decorate(name, data, None))
             .collect())

@@ -391,7 +391,7 @@ struct Cursor {
 impl Cursor {
     fn read(location: &CannonLocation) -> Result<Option<Self>> {
         let marker = marker(location)?;
-        if marker.finalized_block == 0 && marker.backfill_block <= 0 {
+        if marker.finalized_block == 0 && marker.backfill_block < 0 {
             return Ok(None);
         }
         Ok(Some(Self {
@@ -462,7 +462,7 @@ block_locations! {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::{
         Mutex,
         atomic::{AtomicU64, Ordering},
@@ -484,7 +484,7 @@ mod tests {
     use crate::config::{BeaconConfig, BlockArchiveConfig, BlockIteratorBackfillConfig, CoordinatorConfig};
 
     #[derive(Clone)]
-    struct Store(Arc<Mutex<Option<CannonLocation>>>);
+    pub(crate) struct Store(pub(crate) Arc<Mutex<Option<CannonLocation>>>);
 
     impl Store {
         fn marker(&self) -> (u64, i64) {
@@ -536,7 +536,7 @@ mod tests {
         upsert_relay_monitor_location(UpsertRelayMonitorLocationRequest) -> UpsertRelayMonitorLocationResponse,
     }
 
-    async fn coordinator(store: &Store) -> Coordinator {
+    pub(crate) async fn coordinator(store: &Store) -> Coordinator {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let service = CoordinatorServer::new(store.clone())
@@ -570,6 +570,13 @@ mod tests {
     }
 
     async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {
+        beacon_at(Arc::new(AtomicU64::new(1)), finalized_execution_block).await
+    }
+
+    pub(crate) async fn beacon_at(
+        finalized_epoch: Arc<AtomicU64>,
+        finalized_execution_block: Arc<AtomicU64>,
+    ) -> Arc<BeaconNode> {
         let finalized = Arc::clone(&finalized_execution_block);
         let app =
             Router::new()
@@ -603,7 +610,7 @@ mod tests {
                     "/eth/v1/beacon/states/head/finality_checkpoints",
                     get(move || async move {
                         let checkpoint = json!({
-                            "epoch": "1",
+                            "epoch": finalized_epoch.load(Ordering::SeqCst).to_string(),
                             "root": format!("{:?}", root(finalized.load(Ordering::SeqCst))),
                         });
                         Json(json!({ "data": {
@@ -687,6 +694,53 @@ mod tests {
         assert_eq!(store.marker(), (110, 0));
         let idle = tokio::time::timeout(Duration::from_secs(600), iterator.next()).await;
         assert!(idle.is_err(), "expected no more work, got {idle:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_genesis_start_collects_the_blocks_before_the_first_finality() {
+        let typ = CannonType::ExecutionCanonicalBlock;
+        let finalized_execution_block = Arc::new(AtomicU64::new(0));
+        let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
+        let store = Store(Arc::new(Mutex::new(None)));
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(beacon)),
+            BlockIteratorConfig {
+                max_range_size: 50,
+                backfill: BlockIteratorBackfillConfig {
+                    enabled: true,
+                    to_block: 0,
+                },
+            },
+        );
+
+        let genesis = iterator.next().await.unwrap();
+        assert_eq!(
+            genesis,
+            Position {
+                from: 0,
+                to: 0,
+                direction: Direction::Head
+            }
+        );
+        iterator.update_location(genesis).await.unwrap();
+
+        finalized_execution_block.store(61, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_secs(400)).await;
+        let head = iterator.next().await.unwrap();
+        assert_eq!(
+            head,
+            Position {
+                from: 1,
+                to: 50,
+                direction: Direction::Head
+            }
+        );
+        iterator.update_location(head).await.unwrap();
+
+        assert_eq!(store.marker(), (50, 0));
     }
 
     #[test]

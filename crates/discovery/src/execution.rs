@@ -151,7 +151,7 @@ async fn session(
             .status(version, None)
             .await
             .map_err(|e| provided_status_failure("failed to build initial provided Status", &e))?;
-        send(&mut stream, encode_status(&status)).await;
+        send(&mut stream, encode(STATUS, &status)).await;
     }
     loop {
         let msg = match timeout(READ_TIMEOUT, stream.next()).await {
@@ -173,7 +173,7 @@ async fn session(
                     .await
                     .map_err(|e| provided_status_failure("failed to build provided Status", &e))?;
             }
-            None => send(&mut stream, encode_status(&peer)).await,
+            None => send(&mut stream, encode(STATUS, &peer)).await,
         }
         return Ok(status);
     }
@@ -190,13 +190,6 @@ fn provided_status_failure(context: &str, e: &anyhow::Error) -> Failure {
     Failure::Disconnected("unknown".to_string())
 }
 
-fn encode_status(status: &StatusMessage) -> Bytes {
-    match status {
-        StatusMessage::Legacy(s) => encode(STATUS, s),
-        StatusMessage::Eth69(s) => encode(STATUS, s),
-    }
-}
-
 fn decode_status(
     record: &str,
     hello: &HelloMessage,
@@ -207,7 +200,12 @@ fn decode_status(
         tracing::debug!(error = %e, "error decoding status");
         Failure::Disconnected("unknown".to_string())
     };
-    let mut status = ExecutionNodeStatus {
+    let peer = if version < EthVersion::Eth69 {
+        StatusMessage::Legacy(Status::decode(body).map_err(decode_err)?)
+    } else {
+        StatusMessage::Eth69(StatusEth69::decode(body).map_err(decode_err)?)
+    };
+    let status = ExecutionNodeStatus {
         node_record: record.to_string(),
         name: hello.client_version.clone(),
         protocol_version: hello.protocol_version as u64,
@@ -219,28 +217,14 @@ fn decode_status(
                 version: c.version as u32,
             })
             .collect(),
+        network_id: peer.chain().id(),
+        head: peer.blockhash().to_vec(),
+        genesis: peer.genesis().to_vec(),
+        fork_id: Some(execution_node_status::ForkId {
+            hash: peer.forkid().hash.0.to_vec(),
+            next: peer.forkid().next,
+        }),
         ..Default::default()
-    };
-    let peer = if version < EthVersion::Eth69 {
-        let s = Status::decode(body).map_err(decode_err)?;
-        status.network_id = s.chain.id();
-        status.head = s.blockhash.to_vec();
-        status.genesis = s.genesis.to_vec();
-        status.fork_id = Some(execution_node_status::ForkId {
-            hash: s.forkid.hash.0.to_vec(),
-            next: s.forkid.next,
-        });
-        StatusMessage::Legacy(s)
-    } else {
-        let s = StatusEth69::decode(body).map_err(decode_err)?;
-        status.network_id = s.chain.id();
-        status.head = s.blockhash.to_vec();
-        status.genesis = s.genesis.to_vec();
-        status.fork_id = Some(execution_node_status::ForkId {
-            hash: s.forkid.hash.0.to_vec(),
-            next: s.forkid.next,
-        });
-        StatusMessage::Eth69(s)
     };
     Ok((status, peer))
 }

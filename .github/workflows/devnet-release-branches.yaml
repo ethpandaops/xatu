@@ -124,7 +124,11 @@ jobs:
             base=$(highest "$class" "$own" <<<"$active")
             [[ -n $base ]] || base=$(highest "$class" "$own" <<<"$existing")
             if [[ -n $base ]]; then
-              sha=$(gh api "repos/${REPO}/git/ref/heads/${base}" --jq '.object.sha')
+              if ! sha=$(gh api "repos/${REPO}/git/ref/heads/${base}" --jq '.object.sha'); then
+                echo "::error::${network}: can't read ${base}, skipping"
+                failed=1
+                continue
+              fi
             else
               base=master
               sha=$master
@@ -139,7 +143,9 @@ jobs:
             echo "missing=false" >> "$GITHUB_OUTPUT"
             echo "No release branches missing." >> "$GITHUB_STEP_SUMMARY"
           fi
-          exit "$failed"
+          # A read error fails the job after the create step, so one
+          # unreadable repo doesn't hold back the other networks.
+          echo "failed=${failed}" >> "$GITHUB_OUTPUT"
 
       - name: Get ethpandaops-ci token
         id: app-token
@@ -189,3 +195,9 @@ jobs:
             echo "| ${network} | ${base} ${sha:0:7} | ${result} |" >> "$GITHUB_STEP_SUMMARY"
           done < "$RUNNER_TEMP/plan.tsv"
           exit "$failed"
+
+      - name: Fail on read errors
+        if: steps.plan.outputs.failed == '1'
+        run: |
+          echo "::error::Some devnet repos or branches could not be read; see the first step."
+          exit 1

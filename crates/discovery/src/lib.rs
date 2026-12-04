@@ -12,13 +12,16 @@ mod status;
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, OnceLock, PoisonError},
+    sync::{Arc, Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result};
 use futures::FutureExt;
-use tokio::{sync::mpsc, time::sleep};
+use tokio::{
+    sync::{SetOnce, mpsc},
+    time::sleep,
+};
 use tokio_util::sync::CancellationToken;
 use xatu_common::{
     output::{self, Sink},
@@ -142,7 +145,7 @@ async fn start(config: Config) -> Result<()> {
         id,
         network_override: eth.network_override.clone(),
     });
-    let crawler = Arc::new(OnceLock::new());
+    let crawler = Arc::new(SetOnce::new());
     tokio::spawn(start_crawler(
         eth.clone(),
         kind.consensus().clone(),
@@ -260,7 +263,7 @@ async fn apply_network_config(x: &mut XatuConfig) -> Result<()> {
 async fn start_crawler(
     eth: config::EthereumConfig,
     consensus: config::ConsensusConfig,
-    slot: Arc<OnceLock<Arc<consensus::Crawler>>>,
+    slot: Arc<SetOnce<Arc<consensus::Crawler>>>,
     cancel: CancellationToken,
 ) {
     metrics::init_crawler();

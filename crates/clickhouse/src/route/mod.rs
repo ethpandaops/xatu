@@ -5,6 +5,8 @@ mod golden;
 pub mod meta;
 #[cfg(test)]
 pub(crate) mod snapshot;
+#[cfg(test)]
+mod tests;
 pub(crate) mod transform;
 
 mod all;

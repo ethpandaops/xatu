@@ -248,10 +248,14 @@ impl Flatten for Batch {
         {
             return Err(invalid("nil payload.attestation_1.data.beacon_block_root"));
         }
-        if p.attestation_1
-            .as_ref()
-            .map_or("", |x| x.signature.as_str())
-            .is_empty()
+        if !(a
+            .and_then(|x| x.block.as_ref())
+            .map_or("", |x| x.version.as_str())
+            .eq("pq"))
+            && p.attestation_1
+                .as_ref()
+                .map_or("", |x| x.signature.as_str())
+                .is_empty()
         {
             return Err(invalid("nil payload.attestation_1.signature"));
         }
@@ -263,10 +267,14 @@ impl Flatten for Batch {
         {
             return Err(invalid("nil payload.attestation_2.data.beacon_block_root"));
         }
-        if p.attestation_2
-            .as_ref()
-            .map_or("", |x| x.signature.as_str())
-            .is_empty()
+        if !(a
+            .and_then(|x| x.block.as_ref())
+            .map_or("", |x| x.version.as_str())
+            .eq("pq"))
+            && p.attestation_2
+                .as_ref()
+                .map_or("", |x| x.signature.as_str())
+                .is_empty()
         {
             return Err(invalid("nil payload.attestation_2.signature"));
         }

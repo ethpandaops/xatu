@@ -207,9 +207,9 @@ tables:
     events: [BEACON_API_ETH_V2_BEACON_BLOCK_ATTESTER_SLASHING]
     require:
       - payload.attestation_1.data.beacon_block_root
-      - payload.attestation_1.signature
+      - 'payload.attestation_1.signature unless eq(additional.block.version, "pq")'
       - payload.attestation_2.data.beacon_block_root
-      - payload.attestation_2.signature
+      - 'payload.attestation_2.signature unless eq(additional.block.version, "pq")'
       - additional.block.epoch.start_date_time
       - additional.block.root
       - additional.block.slot.start_date_time
@@ -863,6 +863,7 @@ tables:
       - additional.wallclock_slot
     columns:
       committee_index: payload.message.aggregate.data.index
+      attestation_data_index: payload.message.aggregate.data.original_data_index
       peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
   libp2p_gossipsub_beacon_attestation:
     events: [LIBP2P_TRACE_GOSSIPSUB_BEACON_ATTESTATION]

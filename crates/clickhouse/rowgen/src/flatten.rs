@@ -363,13 +363,17 @@ pub(crate) fn generate(
 
     let mut requires = String::new();
     let mut item_requires = String::new();
-    for r in &ts.require {
-        let (guard, full) = match r.split_once("?.") {
+    for entry in &ts.require {
+        let (head, unless) = entry
+            .split_once(" unless ")
+            .map_or((entry.as_str(), None), |(head, cond)| (head, Some(cond)));
+        let req = head.to_string();
+        let (guard, full) = match req.split_once("?.") {
             Some((prefix, rest)) => (Some(prefix.to_string()), format!("{prefix}.{rest}")),
-            None => (None, r.clone()),
+            None => (None, req.clone()),
         };
         let e = parse(&full)?;
-        let v = ctx.eval(&e).with_context(|| format!("require {r}"))?;
+        let v = ctx.eval(&e).with_context(|| format!("require {req}"))?;
         let mut cond = if matches!(v.kind, VK::Bool) && matches!(e, Expr::Call(..)) {
             format!("!({})", v.code)
         } else {
@@ -379,7 +383,13 @@ pub(crate) fn generate(
             let g = ctx.eval(&parse(&prefix)?)?;
             cond = format!("{} && {cond}", crate::value::present(&g));
         }
-        let target = if r.starts_with("item") || r.contains("(item") {
+        if let Some(unless) = unless {
+            let skip = ctx
+                .eval(&parse(unless)?)
+                .with_context(|| format!("require {req} unless {unless}"))?;
+            cond = format!("!({}) && {cond}", funcs::coerce(&skip, funcs::P::Bool)?);
+        }
+        let target = if req.starts_with("item") || req.contains("(item") {
             &mut item_requires
         } else {
             &mut requires
@@ -387,7 +397,7 @@ pub(crate) fn generate(
         let _ = writeln!(
             target,
             "        if {cond} {{\n            return Err(invalid({:?}));\n        }}",
-            format!("nil {r}")
+            format!("nil {req}")
         );
     }
     let pre_fallible = std::mem::take(&mut ctx.fallible);

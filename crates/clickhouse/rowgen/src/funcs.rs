@@ -93,6 +93,7 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
     Some(match name {
         "str" => f(&[P::Str], str_, false, "{0}"),
         "eq_fold" => f(&[P::Str, P::Str], bool_, false, "{0}.eq_ignore_ascii_case({1})"),
+        "eq" => f(&[P::Str, P::Str], bool_, false, "{0}.eq({1})"),
         "not" => f(&[P::Bool], bool_, false, "!{0}"),
         "first_nonempty" => f(&[P::Str, P::Str], str_, false, "first_nonempty({0}, {1})"),
         "u128" => f(&[P::Str], u128_, true, "parse_u128({0})"),

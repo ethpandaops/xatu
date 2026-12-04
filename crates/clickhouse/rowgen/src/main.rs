@@ -29,7 +29,8 @@
 //! the transform library in `funcs.rs` (`some`, `when`, `or_default`, `pluck`,
 //! `is_set`, `enum_short`, plus the named helpers in `route/transform.rs`).
 //! `require` lists paths that make the event invalid when nil or empty;
-//! `a?.b` only checks `b` when `a` is present.
+//! `a?.b` only checks `b` when `a` is present, and `a unless cond` only when
+//! `cond` is false.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;

@@ -30,7 +30,7 @@ struct Case {
     #[serde(default)]
     invalid: BTreeSet<String>,
     #[serde(default)]
-    readback: BTreeMap<String, serde::de::IgnoredAny>,
+    readback: BTreeMap<String, Value>,
 }
 
 fn fixture() -> Fixture {

@@ -104,6 +104,7 @@ impl Decoder {
             match name {
                 "event" => value.clone_into(&mut self.event),
                 "data" => {
+                    self.data.reserve(value.len() + 1);
                     self.data.push_str(value);
                     self.data.push('\n');
                 }

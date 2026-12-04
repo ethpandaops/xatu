@@ -178,7 +178,7 @@ impl CallCountedAsDeadlineExceededUnlessHandled {
     fn handled(&mut self, code: Code) {
         self.handled = true;
         let m = &*CLIENT_METRICS;
-        if code != Code::Ok {
+        if code == Code::Ok {
             m.received.with_label_values(&UNARY).inc();
         }
         m.handled

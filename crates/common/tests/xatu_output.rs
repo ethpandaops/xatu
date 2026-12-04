@@ -80,3 +80,54 @@ async fn a_batch_dropped_after_its_retries_counts_as_failed_once() {
         ["xatu_processor_items_failed_total{processor=\"xatu_output_xatu_exhausted-retries\"} 5"]
     );
 }
+
+struct Accepting;
+
+#[tonic::async_trait]
+impl EventIngester for Accepting {
+    async fn create_events(
+        &self,
+        _: Request<CreateEventsRequest>,
+    ) -> Result<Response<CreateEventsResponse>, Status> {
+        Ok(Response::new(CreateEventsResponse::default()))
+    }
+}
+
+#[tokio::test]
+async fn a_successful_call_counts_its_response_as_received() {
+    let incoming = TcpIncoming::bind(([127, 0, 0, 1], 0).into()).unwrap();
+    let addr = incoming.local_addr().unwrap();
+    tokio::spawn(
+        Server::builder()
+            .add_service(EventIngesterServer::new(Accepting).accept_compressed(CompressionEncoding::Gzip))
+            .serve_with_incoming(incoming),
+    );
+    let config = xatu::Config {
+        address: addr.to_string(),
+        ..Default::default()
+    };
+    let sink = xatu::new(
+        "accepted",
+        config,
+        &EventFilterConfig::default(),
+        ShippingMethod::Sync,
+    )
+    .unwrap();
+    sink.start().await.unwrap();
+    sink.handle_new_decorated_events(vec![Arc::new(DecoratedEvent::default())])
+        .await
+        .unwrap();
+    sink.stop().await.unwrap();
+
+    let received: Vec<String> = metrics::gather_text()
+        .lines()
+        .filter(|l| l.starts_with("grpc_client_msg_received_total"))
+        .map(str::to_string)
+        .collect();
+    assert_eq!(
+        received,
+        [
+            "grpc_client_msg_received_total{grpc_method=\"CreateEvents\",grpc_service=\"xatu.EventIngester\",grpc_type=\"unary\"} 1"
+        ]
+    );
+}

@@ -482,6 +482,7 @@ impl Coordinator for CoordinatorService {
     ) -> Result<Response<CreateNodeRecordsResponse>, Status> {
         observe(SERVICE, "CreateNodeRecords", async {
             self.check_auth(&request)?;
+            let mut rows = Vec::new();
             for record in &request.get_ref().node_records {
                 METRICS.node_records.with_label_values(&["unknown"]).inc();
                 let parsed = match crate::enr::parse(record) {
@@ -494,9 +495,11 @@ impl Coordinator for CoordinatorService {
                 };
                 let mut row = NodeRecord::from_enr(parsed);
                 self.enrich(&mut row);
-                if let Err(e) = self.node_records.write(vec![Arc::new(row)]).await {
-                    tracing::error!(component = "node_record", error = %e, "failed to write record");
-                }
+                rows.push(Arc::new(row));
+            }
+            if let Err(e) = self.node_records.write(rows).await {
+                tracing::error!(component = "node_record", error = %e, "failed to write record");
+                return Err(Status::unavailable(format!("failed to write node records: {e}")));
             }
             Ok(Response::new(CreateNodeRecordsResponse {}))
         })

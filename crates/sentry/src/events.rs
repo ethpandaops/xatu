@@ -738,13 +738,17 @@ pub(crate) fn payload_attestation(
     now: SystemTime,
     m: &PayloadAttestationMessage,
 ) -> Converted {
-    let slot = m.data.slot.as_u64();
+    let slot = m.data().slot.as_u64();
+    let signature = match m {
+        PayloadAttestationMessage::Gloas(m) => prefixed(&m.signature.serialize()),
+        PayloadAttestationMessage::Pq(m) => prefixed(m.signature.as_bytes()),
+    };
     Converted {
         name: Name::BeaconApiEthV1EventsPayloadAttestation,
         data: Data::EthV1EventsPayloadAttestation(ev1::PayloadAttestationMessage {
-            validator_index: u64v(m.validator_index),
-            data: block::payload_attestation_data(&m.data),
-            signature: prefixed(&m.signature.serialize()),
+            validator_index: u64v(*m.validator_index()),
+            data: block::payload_attestation_data(m.data()),
+            signature,
         }),
         extra: Some(AdditionalData::EthV1EventsPayloadAttestation(
             AdditionalEthV1EventsPayloadAttestationData {
@@ -761,7 +765,10 @@ pub(crate) fn proposer_preferences(
     now: SystemTime,
     p: &SignedProposerPreferences,
 ) -> Converted {
-    let m = &p.message;
+    let (m, signature) = match p {
+        SignedProposerPreferences::Gloas(p) => (&p.message, prefixed(&p.signature.serialize())),
+        SignedProposerPreferences::Pq(p) => (&p.message, prefixed(p.signature.as_bytes())),
+    };
     let slot = m.proposal_slot.as_u64();
     Converted {
         name: Name::BeaconApiEthV1EventsProposerPreferences,
@@ -773,7 +780,7 @@ pub(crate) fn proposer_preferences(
                 target_gas_limit: u64v(m.target_gas_limit),
                 dependent_root: root(&m.dependent_root),
             }),
-            signature: prefixed(&p.signature.serialize()),
+            signature,
         }),
         extra: Some(AdditionalData::EthV1EventsProposerPreferences(
             AdditionalEthV1EventsProposerPreferencesData {

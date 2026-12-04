@@ -525,7 +525,7 @@ fn convert_ref(block: BeaconBlockRef<'_, Spec>, signature: String) -> Result<Blo
             signature,
             Vec::new()
         ),
-        other @ BeaconBlockRef::Heze(_) => {
+        other @ (BeaconBlockRef::Pq(_) | BeaconBlockRef::Heze(_)) => {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }
     })
@@ -533,7 +533,10 @@ fn convert_ref(block: BeaconBlockRef<'_, Spec>, signature: String) -> Result<Blo
 
 pub(crate) fn convert(block: &SignedBeaconBlock<Spec>) -> Result<BlockData> {
     let signature = {
-        let s = block.signature().serialize();
+        let s = match block {
+            SignedBeaconBlock::Pq(b) => b.signature.as_bytes().to_vec(),
+            _ => block.signature().map_or_default(|s| s.serialize().to_vec()),
+        };
         if s.iter().all(|b| *b == 0) {
             String::new()
         } else {

@@ -3,7 +3,7 @@ use std::time::Duration;
 use anyhow::{Result, anyhow, bail};
 use serde::Deserialize;
 use serde_json::value::RawValue;
-use types::{BeaconBlockGloas, ExecutionPayloadEnvelope};
+use types::{BeaconBlockGloas, ExecutionPayloadEnvelopeGloas};
 
 use crate::beacon::{BeaconNode, Spec};
 
@@ -16,7 +16,7 @@ const MAX_BODY: usize = 64 << 20;
 
 pub(crate) struct Proposal {
     pub(crate) block: BeaconBlockGloas<Spec>,
-    pub(crate) envelope: Option<ExecutionPayloadEnvelope<Spec>>,
+    pub(crate) envelope: Option<ExecutionPayloadEnvelopeGloas<Spec>>,
     pub(crate) consensus_value: u64,
     pub(crate) execution_value: u64,
 }
@@ -40,7 +40,7 @@ struct Contents {
     #[serde(default)]
     block: Option<BeaconBlockGloas<Spec>>,
     #[serde(default)]
-    execution_payload_envelope: Option<ExecutionPayloadEnvelope<Spec>>,
+    execution_payload_envelope: Option<ExecutionPayloadEnvelopeGloas<Spec>>,
 }
 
 // The low 64 bits of a decimal integer of any size.

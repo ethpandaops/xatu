@@ -32,6 +32,11 @@ allow = [
 ]
 
 [[licenses.clarify]]
+crate = "aggregation"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
 crate = "bls"
 expression = "Apache-2.0"
 license-files = []
@@ -42,12 +47,227 @@ expression = "Apache-2.0"
 license-files = []
 
 [[licenses.clarify]]
+crate = "claims"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
 crate = "eth2"
 expression = "Apache-2.0"
 license-files = []
 
 [[licenses.clarify]]
 crate = "eth2_interop_keypairs"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_dispatch"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_keccak_gkr"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_keccak_gkr_armaes"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_keccak_gkr_armsha3"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_keccak_gkr_x86avx2"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_keccak_gkr_x86v3clmul"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_keccak_gkr_x86v3gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_keccak_gkr_x86v4"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_keccak_gkr_x86v4gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_lean_vm_core"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_lean_vm_core_armaes"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_lean_vm_core_armsha3"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_lean_vm_core_x86avx2"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_lean_vm_core_x86v3clmul"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_lean_vm_core_x86v3gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_lean_vm_core_x86v4"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_lean_vm_core_x86v4gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_parallel"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_pcs"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_pcs_armaes"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_pcs_armsha3"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_pcs_x86avx2"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_pcs_x86v3clmul"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_pcs_x86v3gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_pcs_x86v4"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_pcs_x86v4gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_primitives"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_primitives_armaes"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_primitives_armsha3"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_primitives_x86avx2"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_primitives_x86v3clmul"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_primitives_x86v3gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_primitives_x86v4"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "experimental_primitives_x86v4gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fiat_shamir_prover"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fiat_shamir_prover_armaes"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fiat_shamir_prover_armsha3"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fiat_shamir_prover_x86avx2"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fiat_shamir_prover_x86v3clmul"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fiat_shamir_prover_x86v3gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fiat_shamir_prover_x86v4"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "fiat_shamir_prover_x86v4gfni"
 expression = "Apache-2.0"
 license-files = []
 
@@ -67,7 +287,82 @@ expression = "Apache-2.0"
 license-files = []
 
 [[licenses.clarify]]
+crate = "isa"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "keccak256"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "keccak256_armaes"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "keccak256_armsha3"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "keccak256_x86avx2"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "keccak256_x86v3clmul"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "keccak256_x86v3gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "keccak256_x86v4"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "keccak256_x86v4gfni"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
 crate = "kzg"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "lean_da"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "lean_sphincs"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "lean_vm"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "lean_vrf"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "lean_xmss"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "lighthouse_version"
 expression = "Apache-2.0"
 license-files = []
 
@@ -87,6 +382,16 @@ expression = "Apache-2.0"
 license-files = []
 
 [[licenses.clarify]]
+crate = "pq_measurement"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "pq_prover"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
 crate = "pretty_reqwest_error"
 expression = "Apache-2.0"
 license-files = []
@@ -98,6 +403,31 @@ license-files = []
 
 [[licenses.clarify]]
 crate = "slot_clock"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "stable_keccak_gkr"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "stable_lean_vm_core"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "stable_parallel"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "stable_pcs"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "stable_primitives"
 expression = "Apache-2.0"
 license-files = []
 
@@ -117,7 +447,22 @@ expression = "Apache-2.0"
 license-files = []
 
 [[licenses.clarify]]
+crate = "verifier"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
 crate = "workspace_members"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "xmss"
+expression = "Apache-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "zkdsl_compiler"
 expression = "Apache-2.0"
 license-files = []
 
@@ -131,6 +476,7 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-git = [
     "https://github.com/sigp/lighthouse",
+    "https://github.com/leanEthereum/leanVM",
     "https://github.com/sigp/ssz_types",
     "https://github.com/sigp/milhouse",
     "https://github.com/sigp/ethereum_ssz",

@@ -27,7 +27,7 @@ impl Deriver {
             let data = attestation.data();
             let slot = data.slot.as_u64();
             let epoch = slot / spe;
-            let signature = ssz_hex(attestation.signature());
+            let signature = attestation.signature().map_or_default(ssz_hex);
             let mut push = |index: u64, validators: Vec<u64>, payload_present: Option<bool>| {
                 let att = v1::ElaboratedAttestation {
                     signature: signature.clone(),
@@ -67,15 +67,17 @@ impl Deriver {
                     ),
                 ));
             };
-            let (committee_bits, payload_present) = match attestation {
+            let (committee_bits, payload_present): (Option<Vec<bool>>, _) = match attestation {
                 AttestationRef::Base(_) => (None, None),
-                AttestationRef::Electra(a) => (Some(&a.committee_bits), None),
-                AttestationRef::Gloas(a) => (Some(&a.committee_bits), Some(data.index == 1)),
+                AttestationRef::Electra(a) => (Some(a.committee_bits.iter().collect()), None),
+                AttestationRef::Gloas(a) => (Some(a.committee_bits.iter().collect()), Some(data.index == 1)),
+                AttestationRef::Pq(a) => (Some(a.committee_bits.iter().collect()), Some(data.index == 1)),
             };
             let aggregation_bit = |i: usize| match attestation {
                 AttestationRef::Base(a) => a.aggregation_bits.get(i).unwrap_or(false),
                 AttestationRef::Electra(a) => a.aggregation_bits.get(i).unwrap_or(false),
                 AttestationRef::Gloas(a) => a.aggregation_bits.get(i).unwrap_or(false),
+                AttestationRef::Pq(a) => a.aggregation_bits.get(i).unwrap_or(false),
             };
             match (attestation, committee_bits) {
                 (AttestationRef::Base(a), _) => {
@@ -99,8 +101,8 @@ impl Deriver {
                         .await
                         .context("failed to get committees for epoch")?;
                     let mut offset = 0usize;
-                    for committee_index in 0..committee_bits.len() {
-                        if !committee_bits.get(committee_index).unwrap_or(false) {
+                    for (committee_index, set) in committee_bits.into_iter().enumerate() {
+                        if !set {
                             continue;
                         }
                         let committee = committees

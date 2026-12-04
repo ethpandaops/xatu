@@ -10,8 +10,8 @@ use eth2::{
     BeaconNodeHttpClient, Timeouts,
     mixin::{RequestAccept, ResponseOptional},
     types::{
-        Accept, BlockId, CommitteeData, FinalityCheckpointsData, GenericResponse, GenesisData, StateId,
-        SyncingData, ValidatorData,
+        Accept, BlockHeaderSignature, BlockId, CommitteeData, FinalityCheckpointsData, GenericResponse,
+        GenesisData, StateId, SyncingData, ValidatorStatus,
     },
 };
 use futures::TryStreamExt;
@@ -25,7 +25,7 @@ use tokio::sync::{Mutex, Semaphore, mpsc};
 use tokio_util::io::{StreamReader, SyncIoBridge};
 use types::{
     BeaconState, ChainSpec, Epoch, EthSpec, Hash256, MainnetEthSpec, SignedBeaconBlock,
-    SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Transactions,
+    SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelopeGloas, Slot, Transactions,
 };
 use xatu_common::metrics;
 
@@ -45,7 +45,32 @@ pub(crate) struct Block {
 
 pub(crate) type SharedBlock = Option<Arc<Block>>;
 
-pub(crate) type SharedEnvelope = Option<Arc<SignedExecutionPayloadEnvelope<E>>>;
+// `types::Validator` holds the PQ registry entry, so validators are read with the beacon API's own fields: a
+// 48-byte BLS public key, or a 32-byte XMSS key from the PQ fork.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct ValidatorData {
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub(crate) index: u64,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub(crate) balance: u64,
+    pub(crate) status: ValidatorStatus,
+    pub(crate) validator: Validator,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct Validator {
+    pub(crate) pubkey: String,
+    pub(crate) withdrawal_credentials: Hash256,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub(crate) effective_balance: u64,
+    pub(crate) slashed: bool,
+    pub(crate) activation_eligibility_epoch: Epoch,
+    pub(crate) activation_epoch: Epoch,
+    pub(crate) exit_epoch: Epoch,
+    pub(crate) withdrawable_epoch: Epoch,
+}
+
+pub(crate) type SharedEnvelope = Option<Arc<SignedExecutionPayloadEnvelopeGloas<E>>>;
 
 const MAX_BEACON_STATE_SSZ_SIZE: usize = 1 << 30;
 
@@ -892,10 +917,10 @@ impl BeaconNode {
             .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"));
         let bytes = response.bytes().await?;
         let envelope = if ssz {
-            SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes(&bytes)
+            SignedExecutionPayloadEnvelopeGloas::<E>::from_ssz_bytes(&bytes)
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e:?}"))?
         } else {
-            serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelope<E>>>(&bytes)
+            serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopeGloas<E>>>(&bytes)
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
                 .data
         };
@@ -1039,10 +1064,20 @@ fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::CanonicalBlock
                 .with_context(|| format!("failed to fetch block header at slot {slot}"))?;
             Ok(header.map(|h| blockarchive::BlockId {
                 root: h.data.root,
-                signature: h.data.header.signature.serialize().to_vec(),
+                signature: match h.data.header.signature {
+                    BlockHeaderSignature::Bls(s) => s.serialize().to_vec(),
+                    BlockHeaderSignature::Xmss(s) => s.as_bytes().to_vec(),
+                },
             }))
         })
     })
+}
+
+pub(crate) fn signature_bytes(block: &SignedBeaconBlock<E>) -> Vec<u8> {
+    match block {
+        SignedBeaconBlock::Pq(b) => b.signature.as_bytes().to_vec(),
+        _ => block.signature().map_or_default(|s| s.serialize().to_vec()),
+    }
 }
 
 // `ssz_types` hashes byte lists one byte at a time, so the transactions root is computed from whole
@@ -1218,7 +1253,6 @@ fn sync_gate(syncing: &SyncingData, current_slot: u64) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use bls::Signature;
     use types::{BeaconBlock, ForkName};
 
     use super::*;
@@ -1300,7 +1334,7 @@ mod tests {
         ];
         for fork in ForkName::list_all() {
             let spec = fork.make_genesis_spec(ChainSpec::mainnet());
-            let mut block = SignedBeaconBlock::from_block(BeaconBlock::<E>::empty(&spec), Signature::empty());
+            let mut block = SignedBeaconBlock::with_empty_signature(BeaconBlock::<E>::empty(&spec));
             if let Some(list) = transactions_mut(&mut block) {
                 *list = Transactions::<E>::new(txs.iter().map(|t| t.clone().try_into().unwrap()).collect())
                     .unwrap();

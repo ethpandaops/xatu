@@ -26,6 +26,7 @@ bls = { workspace = true, features = ["fake_crypto"] }
 clap.workspace = true
 eth2.workspace = true
 ethereum_ssz.workspace = true
+ethereum_serde_utils.workspace = true
 futures.workspace = true
 kzg.workspace = true
 moka.workspace = true

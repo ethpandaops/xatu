@@ -216,6 +216,7 @@ fn bid_hashes(block: &SignedBeaconBlock<E>) -> Result<(ExecutionBlockHash, Execu
         .map_err(|e| anyhow!("{e:?}"))?;
     Ok(match bid {
         SignedExecutionPayloadBidRef::Gloas(b) => (b.message.parent_block_hash, b.message.block_hash),
+        SignedExecutionPayloadBidRef::Pq(b) => (b.message.parent_block_hash, b.message.block_hash),
         SignedExecutionPayloadBidRef::Heze(b) => (b.message.parent_block_hash, b.message.block_hash),
     })
 }

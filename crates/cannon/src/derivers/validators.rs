@@ -1,5 +1,4 @@
 use anyhow::{Context, Result};
-use eth2::types::ValidatorData;
 use xatu_proto::xatu::{
     self as x, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -10,7 +9,8 @@ use xatu_proto::xatu::{
 
 use super::Deriver;
 use crate::{
-    convert::{root, ssz_hex},
+    beacon::ValidatorData,
+    convert::root,
     iterator::Position,
     output::Output,
     util::{boolv, u64v},
@@ -57,7 +57,7 @@ impl Deriver {
                     balance: u64v(v.balance),
                     status: crate::util::strv(v.status.to_string()),
                     data: Some(v1::ValidatorData {
-                        pubkey: crate::util::strv(ssz_hex(&v.validator.pubkey)),
+                        pubkey: crate::util::strv(v.validator.pubkey.to_lowercase()),
                         withdrawal_credentials: crate::util::strv(root(&v.validator.withdrawal_credentials)),
                         effective_balance: u64v(v.validator.effective_balance),
                         slashed: boolv(v.validator.slashed),

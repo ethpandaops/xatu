@@ -2,7 +2,7 @@ use std::{collections::HashMap, sync::Arc, thread};
 
 use anyhow::{Result, anyhow, bail};
 use ssz::Decode;
-use types::{ChainSpec, ExecutionBlockHash, SignedBeaconBlock, SignedExecutionPayloadEnvelope};
+use types::{ChainSpec, ExecutionBlockHash, SignedBeaconBlock, SignedExecutionPayloadEnvelopeGloas};
 
 use super::e2store::decompress;
 use crate::beacon::{Block, E, block_root};
@@ -94,7 +94,7 @@ fn bid_hashes(block: &SignedBeaconBlock<E>) -> Result<(ExecutionBlockHash, Execu
     Ok((bid.parent_block_hash(), bid.block_hash()))
 }
 
-type Envelope = Option<Arc<SignedExecutionPayloadEnvelope<E>>>;
+type Envelope = Option<Arc<SignedExecutionPayloadEnvelopeGloas<E>>>;
 
 pub(super) fn decode_envelopes(
     blocks: &HashMap<u64, Arc<Block>>,
@@ -112,7 +112,7 @@ pub(super) fn decode_envelopes(
     let decoded = decode_parallel(raw, |slot, compressed| {
         let block = &blocks[&slot];
         let ssz = decompress(compressed)?;
-        let envelope = SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes(&ssz)
+        let envelope = SignedExecutionPayloadEnvelopeGloas::<E>::from_ssz_bytes(&ssz)
             .map_err(|e| anyhow!("failed to decode envelope: {e:?}"))?;
         if envelope.message.beacon_block_root != block.root {
             bail!(

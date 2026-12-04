@@ -8,7 +8,7 @@ use ssz::Encode;
 use types::{
     BeaconState, Builder, BuilderDepositRequest, BuilderExitRequest, BuilderPendingPayment,
     BuilderPendingWithdrawal, ExecutionPayloadBidGloas, PayloadAttestation, SignedBeaconBlock,
-    SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelope,
+    SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelopeGloas,
 };
 use xatu_proto::xatu::{
     self as x, BlockIdentifier, DecoratedEvent,
@@ -395,7 +395,7 @@ pub(crate) fn builder_exit(e: &BuilderExitRequest) -> v1::GloasBuilderExitReques
     }
 }
 
-fn payload_identity(envelope: &SignedExecutionPayloadEnvelope<E>) -> (u64, String) {
+fn payload_identity(envelope: &SignedExecutionPayloadEnvelopeGloas<E>) -> (u64, String) {
     let payload = &envelope.message.payload;
     (payload.block_number, root(&payload.block_hash.into_root()))
 }
@@ -403,7 +403,7 @@ fn payload_identity(envelope: &SignedExecutionPayloadEnvelope<E>) -> (u64, Strin
 pub(crate) fn builder_deposits(
     ctx: &Ctx,
     id: &BlockIdentifier,
-    envelope: &SignedExecutionPayloadEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
 ) -> Vec<DecoratedEvent> {
     let (number, hash) = payload_identity(envelope);
     envelope
@@ -432,7 +432,7 @@ pub(crate) fn builder_deposits(
 pub(crate) fn builder_exits(
     ctx: &Ctx,
     id: &BlockIdentifier,
-    envelope: &SignedExecutionPayloadEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
 ) -> Vec<DecoratedEvent> {
     let (number, hash) = payload_identity(envelope);
     envelope
@@ -479,7 +479,7 @@ pub(crate) fn access_list_summary(
     ctx: &Ctx,
     id: &BlockIdentifier,
     slot: u64,
-    envelope: &SignedExecutionPayloadEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
 ) -> Result<Vec<DecoratedEvent>> {
     let raw = &envelope.message.payload.block_access_list[..];
     if raw.is_empty() {
@@ -534,7 +534,7 @@ pub(crate) fn access_list_summary(
 pub(crate) fn access_list(
     ctx: &Ctx,
     id: &BlockIdentifier,
-    envelope: &SignedExecutionPayloadEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
 ) -> Vec<DecoratedEvent> {
     let raw = &envelope.message.payload.block_access_list[..];
     let Ok(accounts) = decode_bal(raw) else {

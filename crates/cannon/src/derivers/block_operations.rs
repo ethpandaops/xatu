@@ -1,5 +1,4 @@
 use anyhow::{Result, bail};
-use ssz::Encode;
 use types::{AttesterSlashingRef, SignedBeaconBlock};
 use xatu_proto::xatu::{
     DecoratedEvent,
@@ -99,10 +98,10 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
         clippy::unnecessary_wraps,
         reason = "optional proto message fields take an Option"
     )]
-    fn conv<S: Encode>(
+    fn conv(
         indices: &[u64],
         data: &types::AttestationData,
-        sig: &S,
+        signature: String,
     ) -> Option<v1::IndexedAttestationV2> {
         Some(v1::IndexedAttestationV2 {
             attesting_indices: indices.iter().copied().filter_map(u64v).collect(),
@@ -120,7 +119,7 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
                 }),
                 original_data_index: None,
             }),
-            signature: ssz_hex(sig),
+            signature,
         })
     }
     b.message()
@@ -131,36 +130,48 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
                 attestation_1: conv(
                     &s.attestation_1.attesting_indices,
                     &s.attestation_1.data,
-                    &s.attestation_1.signature,
+                    ssz_hex(&s.attestation_1.signature),
                 ),
                 attestation_2: conv(
                     &s.attestation_2.attesting_indices,
                     &s.attestation_2.data,
-                    &s.attestation_2.signature,
+                    ssz_hex(&s.attestation_2.signature),
                 ),
             },
             AttesterSlashingRef::Electra(s) => v1::AttesterSlashingV2 {
                 attestation_1: conv(
                     &s.attestation_1.attesting_indices,
                     &s.attestation_1.data,
-                    &s.attestation_1.signature,
+                    ssz_hex(&s.attestation_1.signature),
                 ),
                 attestation_2: conv(
                     &s.attestation_2.attesting_indices,
                     &s.attestation_2.data,
-                    &s.attestation_2.signature,
+                    ssz_hex(&s.attestation_2.signature),
                 ),
             },
             AttesterSlashingRef::Gloas(s) => v1::AttesterSlashingV2 {
                 attestation_1: conv(
                     &s.attestation_1.attesting_indices,
                     &s.attestation_1.data,
-                    &s.attestation_1.signature,
+                    ssz_hex(&s.attestation_1.signature),
                 ),
                 attestation_2: conv(
                     &s.attestation_2.attesting_indices,
                     &s.attestation_2.data,
-                    &s.attestation_2.signature,
+                    ssz_hex(&s.attestation_2.signature),
+                ),
+            },
+            AttesterSlashingRef::Pq(s) => v1::AttesterSlashingV2 {
+                attestation_1: conv(
+                    &s.attestation_1.attesting_indices,
+                    &s.attestation_1.data,
+                    String::new(),
+                ),
+                attestation_2: conv(
+                    &s.attestation_2.attesting_indices,
+                    &s.attestation_2.data,
+                    String::new(),
                 ),
             },
         })
@@ -184,7 +195,7 @@ macro_rules! basic_list {
 }
 
 fn proposer_slashings(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::ProposerSlashingV2>> {
-    let header = |h: &types::SignedBeaconBlockHeader| {
+    let header = |h: &types::SignedBeaconBlockHeaderBase| {
         Some(v1::SignedBeaconBlockHeaderV2 {
             message: Some(v1::BeaconBlockHeaderV2 {
                 slot: u64v(h.message.slot.as_u64()),

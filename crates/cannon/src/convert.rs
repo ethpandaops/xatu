@@ -2,7 +2,7 @@ use anyhow::{Result, bail};
 use ssz::Encode;
 use types::{
     AttestationData, AttestationRef, AttesterSlashingRef, ConsolidationRequest, Deposit, DepositRequest,
-    Eth1Data, ExecutionRequestsElectra, ExecutionRequestsGloas, ProposerSlashing, SignedBeaconBlock,
+    Eth1Data, ExecutionRequestsElectra, ExecutionRequestsGloas, ProposerSlashingBase, SignedBeaconBlock,
     SignedBlsToExecutionChange, SignedVoluntaryExit, SyncAggregate, Withdrawal, WithdrawalRequest,
 };
 use xatu_proto::xatu::eth::{
@@ -11,7 +11,7 @@ use xatu_proto::xatu::eth::{
 };
 
 use crate::{
-    beacon::E,
+    beacon::{E, signature_bytes},
     gloas,
     util::{hex0x, strv, u64v},
 };
@@ -82,6 +82,11 @@ fn attestations<'a>(atts: impl Iterator<Item = AttestationRef<'a, E>>) -> Vec<v1
             data: attestation_data(&a.data),
             signature: ssz_hex(&a.signature),
         },
+        AttestationRef::Pq(a) => v1::Attestation {
+            aggregation_bits: ssz_hex(&a.aggregation_bits),
+            data: attestation_data(&a.data),
+            signature: String::new(),
+        },
     })
     .collect()
 }
@@ -90,11 +95,11 @@ fn attestations<'a>(atts: impl Iterator<Item = AttestationRef<'a, E>>) -> Vec<v1
     clippy::unnecessary_wraps,
     reason = "optional proto message fields take an Option"
 )]
-fn indexed<S: Encode>(indices: &[u64], data: &AttestationData, sig: &S) -> Option<v1::IndexedAttestation> {
+fn indexed(indices: &[u64], data: &AttestationData, signature: String) -> Option<v1::IndexedAttestation> {
     Some(v1::IndexedAttestation {
         attesting_indices: indices.to_vec(),
         data: attestation_data(data),
-        signature: ssz_hex(sig),
+        signature,
     })
 }
 
@@ -107,36 +112,48 @@ fn attester_slashings<'a>(
                 attestation_1: indexed(
                     &s.attestation_1.attesting_indices,
                     &s.attestation_1.data,
-                    &s.attestation_1.signature,
+                    ssz_hex(&s.attestation_1.signature),
                 ),
                 attestation_2: indexed(
                     &s.attestation_2.attesting_indices,
                     &s.attestation_2.data,
-                    &s.attestation_2.signature,
+                    ssz_hex(&s.attestation_2.signature),
                 ),
             },
             AttesterSlashingRef::Electra(s) => v1::AttesterSlashing {
                 attestation_1: indexed(
                     &s.attestation_1.attesting_indices,
                     &s.attestation_1.data,
-                    &s.attestation_1.signature,
+                    ssz_hex(&s.attestation_1.signature),
                 ),
                 attestation_2: indexed(
                     &s.attestation_2.attesting_indices,
                     &s.attestation_2.data,
-                    &s.attestation_2.signature,
+                    ssz_hex(&s.attestation_2.signature),
                 ),
             },
             AttesterSlashingRef::Gloas(s) => v1::AttesterSlashing {
                 attestation_1: indexed(
                     &s.attestation_1.attesting_indices,
                     &s.attestation_1.data,
-                    &s.attestation_1.signature,
+                    ssz_hex(&s.attestation_1.signature),
                 ),
                 attestation_2: indexed(
                     &s.attestation_2.attesting_indices,
                     &s.attestation_2.data,
-                    &s.attestation_2.signature,
+                    ssz_hex(&s.attestation_2.signature),
+                ),
+            },
+            AttesterSlashingRef::Pq(s) => v1::AttesterSlashing {
+                attestation_1: indexed(
+                    &s.attestation_1.attesting_indices,
+                    &s.attestation_1.data,
+                    String::new(),
+                ),
+                attestation_2: indexed(
+                    &s.attestation_2.attesting_indices,
+                    &s.attestation_2.data,
+                    String::new(),
                 ),
             },
         })
@@ -306,7 +323,6 @@ macro_rules! header {
 
 // The event's proposer slashings are always empty.
 pub(crate) fn event_block_v2(block: &SignedBeaconBlock<E>) -> Result<v2::EventBlockV2> {
-    let signature = ssz_hex(block.signature());
     let atts = || attestations(block.message().body().attestations());
     let slashings = || attester_slashings(block.message().body().attester_slashings());
     let commitments = |c: &types::KzgCommitments<E>| c.iter().map(ssz_hex).collect::<Vec<_>>();
@@ -532,14 +548,15 @@ pub(crate) fn event_block_v2(block: &SignedBeaconBlock<E>) -> Result<v2::EventBl
                 )),
             )
         }
-        other @ SignedBeaconBlock::Heze(_) => {
+        other @ (SignedBeaconBlock::Pq(_) | SignedBeaconBlock::Heze(_)) => {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }
     };
-    let signature = if block.signature().as_ssz_bytes().iter().all(|b| *b == 0) {
+    let signature = signature_bytes(block);
+    let signature = if signature.iter().all(|b| *b == 0) {
         String::new()
     } else {
-        signature
+        hex0x(&signature)
     };
     Ok(v2::EventBlockV2 {
         signature,
@@ -548,7 +565,7 @@ pub(crate) fn event_block_v2(block: &SignedBeaconBlock<E>) -> Result<v2::EventBl
     })
 }
 
-fn proposer_slashings(_slashings: &[ProposerSlashing]) -> Vec<v1::ProposerSlashing> {
+fn proposer_slashings(_slashings: &[ProposerSlashingBase]) -> Vec<v1::ProposerSlashing> {
     Vec::new()
 }
 

@@ -805,7 +805,7 @@ impl Archive {
                 size,
             );
         };
-        let got_sig = got.block.signature().serialize().to_vec();
+        let got_sig = crate::beacon::signature_bytes(&got.block);
         if got.root != want.root || got_sig != want.signature {
             return (
                 Err(FetchError::NotCanonical(format!(
@@ -1125,8 +1125,8 @@ mod tests {
     use bls::Signature;
     use ssz::Encode;
     use types::{
-        BeaconBlock, ExecutionBlockHash, ExecutionPayloadEnvelope, ForkName, SignedBeaconBlock,
-        SignedExecutionPayloadEnvelope,
+        BeaconBlock, ExecutionBlockHash, ExecutionPayloadEnvelopeGloas, ForkName, SignedBeaconBlock,
+        SignedExecutionPayloadEnvelopeGloas,
     };
 
     use super::*;
@@ -1172,15 +1172,15 @@ mod tests {
                         head = payload_hash(slot);
                     }
                 }
-                let mut block = SignedBeaconBlock::from_block(message, signature(slot));
+                let mut block = SignedBeaconBlock::from_block(message, signature(slot)).unwrap();
                 let gloas = block.fork_name_unchecked().gloas_enabled();
                 let root = block_root(&mut block);
                 parent = root;
                 let envelope = (gloas && applied).then(|| {
-                    let mut message = ExecutionPayloadEnvelope::<E>::empty();
+                    let mut message = ExecutionPayloadEnvelopeGloas::<E>::empty();
                     message.payload.block_hash = payload_hash(slot);
                     message.beacon_block_root = root;
-                    SignedExecutionPayloadEnvelope {
+                    SignedExecutionPayloadEnvelopeGloas {
                         message,
                         signature: Signature::empty(),
                     }

@@ -174,7 +174,7 @@ impl Sentry {
                 }),
                 execution: Some(client_meta::ethereum::Execution::default()),
                 consensus: Some(client_meta::ethereum::Consensus {
-                    implementation: client_from_string(&node_version),
+                    implementation: xatu_common::version::client_from_version(&node_version),
                     version: node_version,
                 }),
             }),
@@ -1190,44 +1190,6 @@ fn subscriber_error(e: &anyhow::Error, topic: &str) {
     }
 }
 
-pub(crate) fn client_from_string(version: &str) -> String {
-    const IDS: &[&str] = &[
-        "tysm",
-        "caplin",
-        "lighthouse",
-        "nimbus",
-        "teku",
-        "prysm",
-        "lodestar",
-        "grandine",
-        "silver",
-        "geth",
-        "besu",
-        "nethermind",
-        "erigon",
-        "reth",
-        "ethereumjs",
-        "ethrex",
-    ];
-    let lower = version.to_lowercase();
-    if let Some(id) = IDS.iter().find(|id| lower.contains(*id)) {
-        return (*id).to_string();
-    }
-    if let Some((name, rest)) = lower.split_once('/') {
-        let valid_name = name.len() >= 2
-            && name.len() <= 32
-            && name.starts_with(|c: char| c.is_ascii_lowercase())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
-        let rest = rest.strip_prefix('v').unwrap_or(rest);
-        if valid_name && rest.starts_with(|c: char| c.is_ascii_digit()) {
-            return name.to_string();
-        }
-    }
-    "unknown".to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use crate::config::{EnabledConfig, EthereumConfig};
@@ -1313,16 +1275,5 @@ mod tests {
             "{:?}",
             emitted.iter().filter(|(_, n)| **n > 1).collect::<Vec<_>>()
         );
-    }
-
-    #[test]
-    fn client_names_match_ethcore() {
-        assert_eq!(
-            client_from_string("Lighthouse/v8.0.0-abc/x86_64-linux"),
-            "lighthouse"
-        );
-        assert_eq!(client_from_string("Prysm/v6.0.0"), "prysm");
-        assert_eq!(client_from_string("foo/v1.2"), "foo");
-        assert_eq!(client_from_string("whatever"), "unknown");
     }
 }

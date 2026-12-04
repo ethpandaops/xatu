@@ -314,7 +314,7 @@ fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) ->
             }),
             execution: Some(client_meta::ethereum::Execution::default()),
             consensus: Some(client_meta::ethereum::Consensus {
-                implementation: util::client_from_version(&version),
+                implementation: version::client_from_version(&version),
                 version,
             }),
         }),

@@ -278,7 +278,7 @@ impl Crawler {
                 Ok(status) => {
                     CRAWLER
                         .successful
-                        .with_label_values(&[&client_from_string(&status.name)])
+                        .with_label_values(&[&xatu_common::version::client_from_version(&status.name)])
                         .inc();
                     let tx = self
                         .pending
@@ -669,58 +669,5 @@ fn update_peer_metrics(st: &State) {
             .peers
             .with_label_values(&[direction, "connected"])
             .set(count as f64);
-    }
-}
-
-fn client_from_string(version: &str) -> String {
-    const IDS: &[&str] = &[
-        "tysm",
-        "caplin",
-        "lighthouse",
-        "nimbus",
-        "teku",
-        "prysm",
-        "lodestar",
-        "grandine",
-        "silver",
-        "geth",
-        "besu",
-        "nethermind",
-        "erigon",
-        "reth",
-        "ethereumjs",
-        "ethrex",
-    ];
-    let lower = version.to_lowercase();
-    if let Some(id) = IDS.iter().find(|id| lower.contains(*id)) {
-        return (*id).to_string();
-    }
-    if let Some((name, rest)) = lower.split_once('/') {
-        let valid_name = (2..=32).contains(&name.len())
-            && name.starts_with(|c: char| c.is_ascii_lowercase())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
-        let rest = rest.strip_prefix('v').unwrap_or(rest);
-        if valid_name && rest.starts_with(|c: char| c.is_ascii_digit()) {
-            return name.to_string();
-        }
-    }
-    UNKNOWN.to_string()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn agents_map_to_ethcore_client_names() {
-        assert_eq!(
-            client_from_string("Lighthouse/v8.0.0-abc/x86_64-linux"),
-            "lighthouse"
-        );
-        assert_eq!(client_from_string("erigon/caplin"), "caplin");
-        assert_eq!(client_from_string("ethlambda/v1.0.0"), "ethlambda");
-        assert_eq!(client_from_string("whatever"), "unknown");
     }
 }

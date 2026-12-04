@@ -1,8 +1,7 @@
-use std::{sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use anyhow::{Result, bail};
 use async_trait::async_trait;
-use futures::future::join_all;
 use opentelemetry::Context;
 use prost::Message;
 use rdkafka::{
@@ -123,10 +122,14 @@ impl ProducerConfig {
         Ok(())
     }
 
-    pub fn marshal_event(&self, e: &DecoratedEvent) -> Result<Vec<u8>> {
+    pub fn marshal_event(&self, e: &DecoratedEvent, capacity: usize) -> Result<Vec<u8>> {
         Ok(match self.encoding {
             Encoding::Protobuf => e.encode_to_vec(),
-            Encoding::Json => serde_json::to_vec(e)?,
+            Encoding::Json => {
+                let mut out = Vec::with_capacity(capacity);
+                serde_json::to_writer(&mut out, e)?;
+                out
+            }
         })
     }
 
@@ -257,8 +260,12 @@ impl Exporter {
     async fn send(&self, items: &[Arc<DecoratedEvent>], contexts: &[Context]) -> Result<()> {
         let deadline = tokio::time::Instant::now() + self.queue_wait;
         let mut msgs = Vec::with_capacity(items.len());
+        let mut topics: HashMap<i32, Arc<str>> = HashMap::new();
+        let fixed_topic: Arc<str> = Arc::from(self.config.topic.as_str());
+        let mut capacity = 0;
         for (i, e) in items.iter().enumerate() {
-            let payload = self.config.producer.marshal_event(e)?;
+            let payload = self.config.producer.marshal_event(e, capacity)?;
+            capacity = payload.len();
             let key = e.event.as_ref().map_or_default(|e| e.id.clone());
             let trace_headers = contexts.get(i).map_or_default(observability::injected);
             let header_bytes: usize = trace_headers.iter().map(|(k, v)| k.len() + v.len() + 10).sum();
@@ -267,9 +274,12 @@ impl Exporter {
                 continue;
             }
             let topic = if self.config.topic_pattern.is_empty() {
-                self.config.topic.clone()
+                fixed_topic.clone()
             } else {
-                resolve_topic(&self.config.topic_pattern, e)
+                topics
+                    .entry(e.event.as_ref().map_or(i32::MIN, |e| e.name))
+                    .or_insert_with(|| Arc::from(resolve_topic(&self.config.topic_pattern, e)))
+                    .clone()
             };
             let headers = (!trace_headers.is_empty()).then(|| {
                 trace_headers.iter().fold(OwnedHeaders::new(), |h, (k, v)| {
@@ -283,20 +293,43 @@ impl Exporter {
         }
         let mut backoff = Duration::from_millis(250);
         loop {
-            let queue_timeout = deadline.saturating_duration_since(tokio::time::Instant::now());
-            let results = join_all(msgs.iter().map(|(topic, key, payload, headers)| {
+            let start = tokio::time::Instant::now();
+            let queue_timeout = deadline.saturating_duration_since(start);
+            let mut deliveries = Vec::with_capacity(msgs.len());
+            for (topic, key, payload, headers) in &msgs {
                 let mut record = FutureRecord::to(topic)
                     .key(key.as_bytes())
                     .payload(payload.as_slice());
                 if let Some(h) = headers {
                     record = record.headers(h.clone());
                 }
-                self.producer.send(record, queue_timeout)
-            }))
-            .await;
+                deliveries.push(loop {
+                    match self.producer.send_result(record) {
+                        Ok(delivery) => break Ok(delivery),
+                        Err((KafkaError::MessageProduction(RDKafkaErrorCode::QueueFull), queued))
+                            if start.elapsed() < queue_timeout =>
+                        {
+                            record = queued;
+                            tokio::time::sleep(QUEUE_FULL_BACKOFF).await;
+                        }
+                        Err((e, _)) => break Err(e),
+                    }
+                });
+            }
+            let mut results = Vec::with_capacity(deliveries.len());
+            for delivery in deliveries {
+                results.push(match delivery {
+                    Ok(delivery) => match delivery.await {
+                        Ok(Ok(_)) => Ok(()),
+                        Ok(Err((e, _))) => Err(e),
+                        Err(_) => Err(KafkaError::Canceled),
+                    },
+                    Err(e) => Err(e),
+                });
+            }
             let mut retry = Vec::new();
             for (res, msg) in results.into_iter().zip(msgs) {
-                if let Err((err, _)) = res {
+                if let Err(err) = res {
                     if !topic_not_ready(&err) {
                         return Err(err.into());
                     }
@@ -351,6 +384,8 @@ const LIBRDKAFKA_DEFAULT_QUEUE_MESSAGES: usize = 100_000;
 const LIBRDKAFKA_DEFAULT_QUEUE_KBYTES: usize = 1 << 20;
 const LIBRDKAFKA_MAX_QUEUE_LIMIT: usize = i32::MAX as usize;
 const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
+
+const QUEUE_FULL_BACKOFF: Duration = Duration::from_millis(100);
 
 pub fn new(
     name: &str,

@@ -89,6 +89,7 @@ struct Cluster {
 struct Server {
     client: redis::Client,
     conn: Mutex<(u64, ConnectionManager)>,
+    reconnecting: tokio::sync::Mutex<()>,
 }
 
 const READ_ONLY_RETRIES: usize = 3;
@@ -110,6 +111,7 @@ impl Server {
         Ok(Self {
             client,
             conn: Mutex::new((0, conn)),
+            reconnecting: tokio::sync::Mutex::new(()),
         })
     }
 
@@ -121,11 +123,15 @@ impl Server {
     }
 
     /// Replaces connection `generation` with one whose server reports the primary role, unless
-    /// another caller already replaced it. Behind a load-balanced address that also routes to
+    /// another caller already replaced it; concurrent callers wait for one reconnect. Behind a load-balanced address that also routes to
     /// replicas, a fresh connection is dialled until one lands on the primary. A failed dial or
     /// `ROLE` (a user without `@admin` may not run it) counts as one more attempt, and when no
     /// attempt reaches the primary the newest connection replaces the current one anyway.
     async fn reconnect(&self, generation: u64) {
+        let _reconnecting = self.reconnecting.lock().await;
+        if self.conn().0 != generation {
+            return;
+        }
         let mut fresh = None;
         for _ in 0..PRIMARY_DIALS {
             let Ok(mut conn) =
@@ -142,13 +148,10 @@ impl Server {
         let Some(fresh) = fresh else {
             return;
         };
-        let mut conn = self
+        *self
             .conn
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if conn.0 == generation {
-            *conn = (generation + 1, fresh);
-        }
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = (generation + 1, fresh);
     }
 
     async fn run<T, F, Fut>(&self, op: F) -> RedisResult<T>
@@ -327,6 +330,11 @@ impl Cache {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
     use super::*;
 
     #[test]
@@ -384,12 +392,14 @@ mod tests {
         listener: tokio::net::TcpListener,
         replicas: usize,
         role_denied: bool,
+        accepted: Arc<AtomicUsize>,
     ) {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         for connection in 0.. {
             let Ok((stream, _)) = listener.accept().await else {
                 return;
             };
+            accepted.fetch_add(1, Ordering::SeqCst);
             tokio::spawn(async move {
                 let (read, mut write) = stream.into_split();
                 let mut lines = BufReader::new(read).lines();
@@ -424,20 +434,26 @@ mod tests {
         }
     }
 
-    async fn cache_behind_replicas(replicas: usize, role_denied: bool) -> Cache {
+    async fn cache_behind_replicas(replicas: usize, role_denied: bool) -> (Cache, Arc<AtomicUsize>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        tokio::spawn(serve_replicas_then_primary(listener, replicas, role_denied));
+        let accepted = Arc::new(AtomicUsize::new(0));
+        tokio::spawn(serve_replicas_then_primary(
+            listener,
+            replicas,
+            role_denied,
+            accepted.clone(),
+        ));
         let config = Config {
             store_type: "redis-server".into(),
             config: Some(serde_yaml::from_str(&format!("address: redis://{addr}")).unwrap()),
         };
-        Cache::new(&config).unwrap()
+        (Cache::new(&config).unwrap(), accepted)
     }
 
     #[tokio::test]
     async fn redis_server_reconnects_after_a_read_only_reply() {
-        let cache = cache_behind_replicas(1, false).await;
+        let (cache, _) = cache_behind_replicas(1, false).await;
         assert!(
             cache
                 .set_if_absent("k", "a", Duration::from_secs(60))
@@ -448,7 +464,7 @@ mod tests {
 
     #[tokio::test]
     async fn redis_server_keeps_dialling_until_it_reaches_the_primary() {
-        let cache = cache_behind_replicas(6, false).await;
+        let (cache, _) = cache_behind_replicas(6, false).await;
         assert!(
             cache
                 .set_if_absent("k", "a", Duration::from_secs(60))
@@ -459,12 +475,26 @@ mod tests {
 
     #[tokio::test]
     async fn redis_server_keeps_the_newest_connection_when_role_is_denied() {
-        let cache = cache_behind_replicas(1, true).await;
+        let (cache, _) = cache_behind_replicas(1, true).await;
         assert!(
             cache
                 .set_if_absent("k", "a", Duration::from_secs(60))
                 .await
                 .unwrap()
         );
+    }
+
+    #[tokio::test]
+    async fn concurrent_read_only_replies_share_one_reconnect() {
+        let (cache, accepted) = cache_behind_replicas(1, false).await;
+        let ttl = Duration::from_secs(60);
+        let keys: Vec<String> = (0..8).map(|i| format!("k{i}")).collect();
+
+        let sets = futures::future::try_join_all(keys.iter().map(|k| cache.set_if_absent(k, "a", ttl)))
+            .await
+            .unwrap();
+
+        assert_eq!(sets, [true; 8]);
+        assert_eq!(accepted.load(Ordering::SeqCst), 2);
     }
 }

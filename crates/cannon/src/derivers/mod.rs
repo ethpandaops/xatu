@@ -312,6 +312,31 @@ fn fork_version(fork: &str) -> u64 {
     }
 }
 
+pub(crate) async fn retry_steps<F, Fut>(module: &'static str, name: &'static str, mut step: F) -> Result<()>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<()>>,
+{
+    let mut backoff = Duration::from_millis(500);
+    loop {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        match step().await {
+            Ok(()) => backoff = Duration::from_millis(500),
+            Err(e) => {
+                tracing::warn!(
+                    module,
+                    r#type = name,
+                    error = format!("{e:#}"),
+                    next_attempt = u64::try_from(backoff.as_nanos()).unwrap_or(u64::MAX),
+                    "Failed to process"
+                );
+                tokio::time::sleep(backoff).await;
+                backoff = backoff.mul_f64(1.5).min(Duration::from_secs(180));
+            }
+        }
+    }
+}
+
 pub(crate) struct Deriver {
     pub(crate) kind: Kind,
     pub(crate) cannon_type: CannonType,
@@ -420,24 +445,7 @@ impl Deriver {
             _ => self.iterator.start(self.fork),
         }
         .context("failed to start iterator")?;
-        let mut backoff = Duration::from_millis(500);
-        loop {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            match self.step(&output).await {
-                Ok(()) => backoff = Duration::from_millis(500),
-                Err(e) => {
-                    tracing::warn!(
-                        module,
-                        r#type = name,
-                        error = format!("{e:#}"),
-                        next_attempt = u64::try_from(backoff.as_nanos()).unwrap_or(u64::MAX),
-                        "Failed to process"
-                    );
-                    tokio::time::sleep(backoff).await;
-                    backoff = backoff.mul_f64(1.5).min(Duration::from_secs(180));
-                }
-            }
-        }
+        retry_steps(module, name, || self.step(&output)).await
     }
 
     fn failed_epoch(&self, epoch: u64, e: anyhow::Error) -> anyhow::Error {

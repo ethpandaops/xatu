@@ -2,7 +2,7 @@ mod cryo;
 mod datasets;
 mod iterator;
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use uuid::Uuid;
@@ -10,7 +10,7 @@ use xatu_proto::xatu::{CannonType, DecoratedEvent, Event, Meta};
 
 use crate::{
     beacon::BeaconNode, config::Config, config::ExecutionDeriverConfig, coordinator::Coordinator,
-    events::Ctx, output::Output, util::now,
+    derivers::retry_steps, events::Ctx, output::Output, util::now,
 };
 
 use datasets::Dataset;
@@ -72,24 +72,7 @@ impl ExecutionDeriver {
         }
         tracing::info!(module, r#type = name, "Execution {label} deriver enabled");
         self.iterator.start();
-        let mut backoff = Duration::from_millis(500);
-        loop {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            match self.step(&output).await {
-                Ok(()) => backoff = Duration::from_millis(500),
-                Err(e) => {
-                    tracing::warn!(
-                        module,
-                        r#type = name,
-                        error = format!("{e:#}"),
-                        next_attempt = u64::try_from(backoff.as_nanos()).unwrap_or(u64::MAX),
-                        "Failed to process"
-                    );
-                    tokio::time::sleep(backoff).await;
-                    backoff = backoff.mul_f64(1.5).min(Duration::from_secs(180));
-                }
-            }
-        }
+        retry_steps(module, name, || self.step(&output)).await
     }
 
     async fn step(&self, output: &Output) -> Result<()> {

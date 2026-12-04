@@ -44,154 +44,30 @@ pub fn event_name(ev: &Event) -> std::borrow::Cow<'static, str> {
     event::Name::try_from(ev.name).map_or_else(|_| ev.name.to_string().into(), |n| n.as_str_name().into())
 }
 
-macro_rules! routes {
-    ($($name:literal => $variant:ident,)*) => {
-        #[allow(deprecated, reason = "deprecated event payloads are still ingested")]
-        fn data_matches(name: &str, data: Option<&Data>) -> Option<bool> {
-            Some(match name {
-                $($name => matches!(data, Some(Data::$variant(_))),)*
-                _ => return None,
-            })
-        }
-    };
-}
+const UNROUTED: [&str; 16] = [
+    "EXECUTION_CANONICAL_BLOCK",
+    "EXECUTION_CANONICAL_TRANSACTION",
+    "EXECUTION_CANONICAL_LOGS",
+    "EXECUTION_CANONICAL_TRACES",
+    "EXECUTION_CANONICAL_NATIVE_TRANSFERS",
+    "EXECUTION_CANONICAL_ERC20_TRANSFERS",
+    "EXECUTION_CANONICAL_ERC721_TRANSFERS",
+    "EXECUTION_CANONICAL_CONTRACTS",
+    "EXECUTION_CANONICAL_BALANCE_DIFFS",
+    "EXECUTION_CANONICAL_STORAGE_DIFFS",
+    "EXECUTION_CANONICAL_NONCE_DIFFS",
+    "EXECUTION_CANONICAL_BALANCE_READS",
+    "EXECUTION_CANONICAL_STORAGE_READS",
+    "EXECUTION_CANONICAL_NONCE_READS",
+    "EXECUTION_CANONICAL_FOUR_BYTE_COUNTS",
+    "EXECUTION_CANONICAL_ADDRESS_APPEARANCES",
+];
 
-routes! {
-    "BEACON_API_ETH_V1_BEACON_ATTESTATION_REWARD" => EthV1BeaconAttestationReward,
-    "BEACON_API_ETH_V1_BEACON_BLOB" => EthV1BeaconBlob,
-    "BEACON_API_ETH_V1_BEACON_BLOB_SIDECAR" => EthV1BeaconBlockBlobSidecar,
-    "BEACON_API_ETH_V1_BEACON_BLOCK_REWARD" => EthV1BeaconBlockReward,
-    "BEACON_API_ETH_V1_BEACON_COMMITTEE" => EthV1BeaconCommittee,
-    "BEACON_API_ETH_V1_BEACON_PHASE0_ATTESTATION_REWARD" => EthV1BeaconPhase0AttestationReward,
-    "BEACON_API_ETH_V1_BEACON_PHASE0_BLOCK_REWARD" => EthV1BeaconPhase0BlockReward,
-    "BEACON_API_ETH_V1_BEACON_STATE_BUILDER" => EthV1BeaconStateBuilder,
-    "BEACON_API_ETH_V1_BEACON_STATE_BUILDER_PENDING_PAYMENT" => EthV1BeaconStateBuilderPendingPayment,
-    "BEACON_API_ETH_V1_BEACON_STATE_BUILDER_PENDING_WITHDRAWAL" => EthV1BeaconStateBuilderPendingWithdrawal,
-    "BEACON_API_ETH_V1_BEACON_STATE_EXECUTION_PAYLOAD_AVAILABILITY" => EthV1BeaconStateExecutionPayloadAvailability,
-    "BEACON_API_ETH_V1_BEACON_STATE_FINALITY_CHECKPOINT" => EthV1BeaconStateFinalityCheckpoint,
-    "BEACON_API_ETH_V1_BEACON_STATE_PENDING_CONSOLIDATION" => EthV1BeaconStatePendingConsolidation,
-    "BEACON_API_ETH_V1_BEACON_STATE_PENDING_DEPOSIT" => EthV1BeaconStatePendingDeposit,
-    "BEACON_API_ETH_V1_BEACON_STATE_PENDING_PARTIAL_WITHDRAWAL" => EthV1BeaconStatePendingPartialWithdrawal,
-    "BEACON_API_ETH_V1_BEACON_STATE_PTC_MEMBER" => EthV1BeaconStatePtcMember,
-    "BEACON_API_ETH_V1_BEACON_STATE_RANDAO" => EthV1BeaconStateRandao,
-    "BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE" => EthV1BeaconSyncCommittee,
-    "BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE_REWARD" => EthV1BeaconSyncCommitteeReward,
-    "BEACON_API_ETH_V1_BEACON_VALIDATORS" => EthV1Validators,
-    "BEACON_API_ETH_V1_DEBUG_FORK_CHOICE" => EthV1ForkChoice,
-    "BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_REORG" => EthV1ForkChoiceReorg,
-    "BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_REORG_V2" => EthV1ForkChoiceReorgV2,
-    "BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_V2" => EthV1ForkChoiceV2,
-    "BEACON_API_ETH_V1_EVENTS_ATTESTATION" => EthV1EventsAttestation,
-    "BEACON_API_ETH_V1_EVENTS_ATTESTATION_V2" => EthV1EventsAttestationV2,
-    "BEACON_API_ETH_V1_EVENTS_BLOB_SIDECAR" => EthV1EventsBlobSidecar,
-    "BEACON_API_ETH_V1_EVENTS_BLOCK" => EthV1EventsBlock,
-    "BEACON_API_ETH_V1_EVENTS_BLOCK_GOSSIP" => EthV1EventsBlockGossip,
-    "BEACON_API_ETH_V1_EVENTS_BLOCK_V2" => EthV1EventsBlockV2,
-    "BEACON_API_ETH_V1_EVENTS_CHAIN_REORG" => EthV1EventsChainReorg,
-    "BEACON_API_ETH_V1_EVENTS_CHAIN_REORG_V2" => EthV1EventsChainReorgV2,
-    "BEACON_API_ETH_V1_EVENTS_CONTRIBUTION_AND_PROOF" => EthV1EventsContributionAndProof,
-    "BEACON_API_ETH_V1_EVENTS_CONTRIBUTION_AND_PROOF_V2" => EthV1EventsContributionAndProofV2,
-    "BEACON_API_ETH_V1_EVENTS_DATA_COLUMN_SIDECAR" => EthV1EventsDataColumnSidecar,
-    "BEACON_API_ETH_V1_EVENTS_EXECUTION_PAYLOAD" => EthV1EventsExecutionPayload,
-    "BEACON_API_ETH_V1_EVENTS_EXECUTION_PAYLOAD_AVAILABLE" => EthV1EventsExecutionPayloadAvailable,
-    "BEACON_API_ETH_V1_EVENTS_EXECUTION_PAYLOAD_BID" => EthV1EventsExecutionPayloadBid,
-    "BEACON_API_ETH_V1_EVENTS_EXECUTION_PAYLOAD_GOSSIP" => EthV1EventsExecutionPayloadGossip,
-    "BEACON_API_ETH_V1_EVENTS_FAST_CONFIRMATION" => EthV1EventsFastConfirmation,
-    "BEACON_API_ETH_V1_EVENTS_FINALIZED_CHECKPOINT" => EthV1EventsFinalizedCheckpoint,
-    "BEACON_API_ETH_V1_EVENTS_FINALIZED_CHECKPOINT_V2" => EthV1EventsFinalizedCheckpointV2,
-    "BEACON_API_ETH_V1_EVENTS_HEAD" => EthV1EventsHead,
-    "BEACON_API_ETH_V1_EVENTS_HEAD_V2" => EthV1EventsHeadV2,
-    "BEACON_API_ETH_V1_EVENTS_HEAD_V3" => EthV1EventsHeadV3,
-    "BEACON_API_ETH_V1_EVENTS_PAYLOAD_ATTESTATION" => EthV1EventsPayloadAttestation,
-    "BEACON_API_ETH_V1_EVENTS_PROPOSER_PREFERENCES" => EthV1EventsProposerPreferences,
-    "BEACON_API_ETH_V1_EVENTS_VOLUNTARY_EXIT" => EthV1EventsVoluntaryExit,
-    "BEACON_API_ETH_V1_EVENTS_VOLUNTARY_EXIT_V2" => EthV1EventsVoluntaryExitV2,
-    "BEACON_API_ETH_V1_PROPOSER_DUTY" => EthV1ProposerDuty,
-    "BEACON_API_ETH_V1_VALIDATOR_ATTESTATION_DATA" => EthV1ValidatorAttestationData,
-    "BEACON_API_ETH_V2_BEACON_BLOCK" => EthV2BeaconBlock,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_ACCESS_LIST" => EthV2BeaconBlockAccessList,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_ACCESS_LIST_SUMMARY" => EthV2BeaconBlockAccessListSummary,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_ATTESTER_SLASHING" => EthV2BeaconBlockAttesterSlashing,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_BLS_TO_EXECUTION_CHANGE" => EthV2BeaconBlockBlsToExecutionChange,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_DEPOSIT" => EthV2BeaconBlockDeposit,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_ELABORATED_ATTESTATION" => EthV2BeaconBlockElaboratedAttestation,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_PAYLOAD_BID" => EthV2BeaconBlockExecutionPayloadBid,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_DEPOSIT" => EthV2BeaconBlockExecutionRequestBuilderDeposit,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_EXIT" => EthV2BeaconBlockExecutionRequestBuilderExit,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_CONSOLIDATION" => EthV2BeaconBlockExecutionRequestConsolidation,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_DEPOSIT" => EthV2BeaconBlockExecutionRequestDeposit,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_WITHDRAWAL" => EthV2BeaconBlockExecutionRequestWithdrawal,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_TRANSACTION" => EthV2BeaconBlockExecutionTransaction,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_GRAFFITI" => EthV2BeaconBlockGraffiti,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_PAYLOAD_ATTESTATION" => EthV2BeaconBlockPayloadAttestation,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_PROPOSER_SLASHING" => EthV2BeaconBlockProposerSlashing,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_SYNC_AGGREGATE" => EthV2BeaconBlockSyncAggregate,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_V2" => EthV2BeaconBlockV2,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_VOLUNTARY_EXIT" => EthV2BeaconBlockVoluntaryExit,
-    "BEACON_API_ETH_V2_BEACON_BLOCK_WITHDRAWAL" => EthV2BeaconBlockWithdrawal,
-    "BEACON_API_ETH_V3_VALIDATOR_BLOCK" => EthV3ValidatorBlock,
-    "BEACON_P2P_ATTESTATION" => BeaconP2pAttestation,
-    "BEACON_SYNTHETIC_BUILDER_PENDING_PAYMENT_SETTLEMENT" => BeaconSyntheticBuilderPendingPaymentSettlement,
-    "BEACON_SYNTHETIC_PAYLOAD_ATTESTATION_PROCESSED" => BeaconSyntheticPayloadAttestationProcessed,
-    "BEACON_SYNTHETIC_PAYLOAD_STATUS_RESOLVED" => BeaconSyntheticPayloadStatusResolved,
-    "CONSENSUS_ENGINE_API_GET_BLOBS" => ConsensusEngineApiGetBlobs,
-    "CONSENSUS_ENGINE_API_NEW_PAYLOAD" => ConsensusEngineApiNewPayload,
-    "EXECUTION_BLOCK_METRICS" => ExecutionBlockMetrics,
-    "EXECUTION_ENGINE_GET_BLOBS" => ExecutionEngineGetBlobs,
-    "EXECUTION_ENGINE_NEW_PAYLOAD" => ExecutionEngineNewPayload,
-    "EXECUTION_MPT_DEPTH" => ExecutionMptDepth,
-    "EXECUTION_STATE_SIZE" => ExecutionStateSize,
-    "EXECUTION_STATE_SIZE_DELTA" => ExecutionStateSizeDelta,
-    "LIBP2P_TRACE_ADD_PEER" => Libp2pTraceAddPeer,
-    "LIBP2P_TRACE_CONNECTED" => Libp2pTraceConnected,
-    "LIBP2P_TRACE_DATA_COLUMN_COMPLETED" => Libp2pTraceDataColumnCompleted,
-    "LIBP2P_TRACE_DELIVER_MESSAGE" => Libp2pTraceDeliverMessage,
-    "LIBP2P_TRACE_DISCONNECTED" => Libp2pTraceDisconnected,
-    "LIBP2P_TRACE_DROP_RPC" => Libp2pTraceDropRpc,
-    "LIBP2P_TRACE_DUPLICATE_MESSAGE" => Libp2pTraceDuplicateMessage,
-    "LIBP2P_TRACE_GOODBYE" => Libp2pTraceGoodbye,
-    "LIBP2P_TRACE_GOSSIPSUB_AGGREGATE_AND_PROOF" => Libp2pTraceGossipsubAggregateAndProof,
-    "LIBP2P_TRACE_GOSSIPSUB_BEACON_ATTESTATION" => Libp2pTraceGossipsubBeaconAttestation,
-    "LIBP2P_TRACE_GOSSIPSUB_BEACON_BLOCK" => Libp2pTraceGossipsubBeaconBlock,
-    "LIBP2P_TRACE_GOSSIPSUB_BLOB_SIDECAR" => Libp2pTraceGossipsubBlobSidecar,
-    "LIBP2P_TRACE_GOSSIPSUB_DATA_COLUMN_SIDECAR" => Libp2pTraceGossipsubDataColumnSidecar,
-    "LIBP2P_TRACE_GOSSIPSUB_EXECUTION_PAYLOAD_BID" => Libp2pTraceGossipsubExecutionPayloadBid,
-    "LIBP2P_TRACE_GOSSIPSUB_EXECUTION_PAYLOAD_ENVELOPE" => Libp2pTraceGossipsubExecutionPayloadEnvelope,
-    "LIBP2P_TRACE_GOSSIPSUB_MESSAGE_PAYLOAD" => Libp2pTraceGossipsubMessagePayload,
-    "LIBP2P_TRACE_GOSSIPSUB_PARTIAL_DATA_COLUMN" => Libp2pTraceGossipsubPartialDataColumn,
-    "LIBP2P_TRACE_GOSSIPSUB_PARTIAL_DATA_COLUMN_OUTCOME" => Libp2pTraceGossipsubPartialDataColumnOutcome,
-    "LIBP2P_TRACE_GOSSIPSUB_PAYLOAD_ATTESTATION_MESSAGE" => Libp2pTraceGossipsubPayloadAttestationMessage,
-    "LIBP2P_TRACE_GOSSIPSUB_PROPOSER_PREFERENCES" => Libp2pTraceGossipsubProposerPreferences,
-    "LIBP2P_TRACE_GRAFT" => Libp2pTraceGraft,
-    "LIBP2P_TRACE_HANDLE_METADATA" => Libp2pTraceHandleMetadata,
-    "LIBP2P_TRACE_HANDLE_STATUS" => Libp2pTraceHandleStatus,
-    "LIBP2P_TRACE_IDENTIFY" => Libp2pTraceIdentify,
-    "LIBP2P_TRACE_JOIN" => Libp2pTraceJoin,
-    "LIBP2P_TRACE_LEAVE" => Libp2pTraceLeave,
-    "LIBP2P_TRACE_PRUNE" => Libp2pTracePrune,
-    "LIBP2P_TRACE_PUBLISH_MESSAGE" => Libp2pTracePublishMessage,
-    "LIBP2P_TRACE_RECV_RPC" => Libp2pTraceRecvRpc,
-    "LIBP2P_TRACE_REJECT_MESSAGE" => Libp2pTraceRejectMessage,
-    "LIBP2P_TRACE_REMOVE_PEER" => Libp2pTraceRemovePeer,
-    "LIBP2P_TRACE_RPC_META_CONTROL_GRAFT" => Libp2pTraceRpcMetaControlGraft,
-    "LIBP2P_TRACE_RPC_META_CONTROL_IDONTWANT" => Libp2pTraceRpcMetaControlIdontwant,
-    "LIBP2P_TRACE_RPC_META_CONTROL_IHAVE" => Libp2pTraceRpcMetaControlIhave,
-    "LIBP2P_TRACE_RPC_META_CONTROL_IWANT" => Libp2pTraceRpcMetaControlIwant,
-    "LIBP2P_TRACE_RPC_META_CONTROL_PRUNE" => Libp2pTraceRpcMetaControlPrune,
-    "LIBP2P_TRACE_RPC_META_MESSAGE" => Libp2pTraceRpcMetaMessage,
-    "LIBP2P_TRACE_RPC_META_SUBSCRIPTION" => Libp2pTraceRpcMetaSubscription,
-    "LIBP2P_TRACE_SEND_RPC" => Libp2pTraceSendRpc,
-    "LIBP2P_TRACE_SYNTHETIC_HEARTBEAT" => Libp2pTraceSyntheticHeartbeat,
-    "MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT" => MempoolBlobTransactionAnnouncement,
-    "MEMPOOL_TRANSACTION" => MempoolTransaction,
-    "MEMPOOL_TRANSACTION_REMOVED" => MempoolTransactionRemoved,
-    "MEMPOOL_TRANSACTION_V2" => MempoolTransactionV2,
-    "MEV_RELAY_BID_TRACE_BUILDER_BLOCK_SUBMISSION" => MevRelayBidTraceBuilderBlockSubmission,
-    "MEV_RELAY_PROPOSER_PAYLOAD_DELIVERED" => MevRelayPayloadDelivered,
-    "MEV_RELAY_VALIDATOR_REGISTRATION" => MevRelayValidatorRegistration,
-    "NODE_RECORD_CONSENSUS" => NodeRecordConsensus,
-    "NODE_RECORD_EXECUTION" => NodeRecordExecution,
-    "LIBP2P_TRACE_RPC_DATA_COLUMN_CUSTODY_PROBE" => Libp2pTraceRpcDataColumnCustodyProbe,
+fn data_matches(name: &str, data: Option<&Data>) -> Option<bool> {
+    if UNROUTED.contains(&name) || !Data::JSON_NAMES.contains(&name) {
+        return None;
+    }
+    Some(data.is_some_and(|d| d.json_name() == name))
 }
 
 fn sv(v: Option<&StringValue>) -> &str {
@@ -524,6 +400,17 @@ mod tests {
             validate("BEACON_API_ETH_V1_EVENTS_UNKNOWN", &ev),
             Err(RouteError::Unknown(_))
         ));
+    }
+
+    #[test]
+    fn execution_canonical_data_is_unknown() {
+        for name in UNROUTED {
+            assert!(Data::JSON_NAMES.contains(&name), "{name}");
+            assert!(matches!(
+                validate(name, &DecoratedEvent::default()),
+                Err(RouteError::Unknown(_))
+            ));
+        }
     }
 
     #[test]

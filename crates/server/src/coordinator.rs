@@ -7,7 +7,7 @@ use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use prometheus::CounterVec;
 use rand::Rng;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize};
 use tonic::{Request, Response, Status};
 use xatu_common::{
     bytes::hex0x,
@@ -142,125 +142,77 @@ impl ItemExporter<NodeRecord> for NodeRecordExporter {
     }
 }
 
-macro_rules! cannon_types {
-    ($($ty:ident => $variant:ident,)*) => {
-        fn marshal_cannon(msg: &CannonLocation) -> Result<(String, String)> {
-            let typ = enum_name(CannonType::try_from(msg.r#type).ok().map(|t| t.as_str_name()), msg.r#type);
-            let data = msg.data.as_ref();
-            let value = match typ.as_str() {
-                $(stringify!($ty) => match data {
-                    Some(cannon_location::Data::$variant(d)) => json(d)?,
-                    _ => "{}".to_string(),
-                },)*
-                _ => bail!("unknown type: {typ}"),
-            };
-            Ok((typ, value))
-        }
-
-        fn unmarshal_cannon(network_id: &str, typ: &str, value: &str) -> Result<CannonLocation> {
-            let data = match typ {
-                $(stringify!($ty) => cannon_location::Data::$variant(parse(value)?),)*
-                _ => bail!("unknown type: {typ}"),
-            };
-            Ok(CannonLocation {
-                network_id: network_id.to_string(),
-                r#type: CannonType::from_str_name(typ).map_or(0, |t| t as i32),
-                data: Some(data),
-            })
-        }
-    };
-}
-
 fn enum_name(name: Option<&str>, value: i32) -> String {
     name.map_or_else(|| value.to_string(), str::to_string)
 }
 
-fn json<T: Serialize>(v: &T) -> Result<String> {
+fn json(v: &impl Serialize) -> Result<String> {
     serde_json::to_string(v).map_err(|e| anyhow!("failed to marshal location: {e}"))
 }
 
-fn parse<T: DeserializeOwned>(v: &str) -> Result<T> {
-    serde_json::from_str(v).map_err(|e| anyhow!("failed to unmarshal location: {e}"))
+fn marshal(
+    typ: String,
+    json_names: &[&str],
+    data: Option<(&str, impl Serialize)>,
+    missing: &str,
+) -> Result<(String, String)> {
+    if !json_names.contains(&typ.as_str()) {
+        bail!("unknown type: {typ}");
+    }
+    let value = match data {
+        Some((name, v)) if name == typ => json(&v)?,
+        _ => missing.to_string(),
+    };
+    Ok((typ, value))
 }
 
-cannon_types! {
-    BEACON_API_ETH_V2_BEACON_BLOCK_VOLUNTARY_EXIT => EthV2BeaconBlockVoluntaryExit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_PROPOSER_SLASHING => EthV2BeaconBlockProposerSlashing,
-    BEACON_API_ETH_V2_BEACON_BLOCK_DEPOSIT => EthV2BeaconBlockDeposit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_ATTESTER_SLASHING => EthV2BeaconBlockAttesterSlashing,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_TRANSACTION => EthV2BeaconBlockExecutionTransaction,
-    BEACON_API_ETH_V2_BEACON_BLOCK_BLS_TO_EXECUTION_CHANGE => EthV2BeaconBlockBlsToExecutionChange,
-    BEACON_API_ETH_V2_BEACON_BLOCK_WITHDRAWAL => EthV2BeaconBlockWithdrawal,
-    BEACON_API_ETH_V2_BEACON_BLOCK => EthV2BeaconBlock,
-    BEACON_API_ETH_V1_BEACON_BLOB_SIDECAR => EthV1BeaconBlobSidecar,
-    BEACON_API_ETH_V1_PROPOSER_DUTY => EthV1BeaconProposerDuty,
-    BEACON_API_ETH_V2_BEACON_BLOCK_ELABORATED_ATTESTATION => EthV2BeaconBlockElaboratedAttestation,
-    BEACON_API_ETH_V1_BEACON_VALIDATORS => EthV1BeaconValidators,
-    BEACON_API_ETH_V1_BEACON_COMMITTEE => EthV1BeaconCommittee,
-    BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE => EthV1BeaconSyncCommittee,
-    BEACON_API_ETH_V2_BEACON_BLOCK_SYNC_AGGREGATE => EthV2BeaconBlockSyncAggregate,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_DEPOSIT => EthV2BeaconBlockExecutionRequestDeposit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_WITHDRAWAL => EthV2BeaconBlockExecutionRequestWithdrawal,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_CONSOLIDATION => EthV2BeaconBlockExecutionRequestConsolidation,
-    BEACON_API_ETH_V1_BEACON_BLOCK_REWARD => EthV1BeaconBlockReward,
-    BEACON_API_ETH_V1_BEACON_ATTESTATION_REWARD => EthV1BeaconAttestationReward,
-    BEACON_API_ETH_V1_BEACON_PHASE0_REWARD => EthV1BeaconPhase0Reward,
-    BEACON_API_ETH_V1_BEACON_SYNC_COMMITTEE_REWARD => EthV1BeaconSyncCommitteeReward,
-    BEACON_API_ETH_V1_BEACON_STATE_RANDAO => EthV1BeaconStateRandao,
-    BEACON_API_ETH_V1_BEACON_STATE_FINALITY_CHECKPOINT => EthV1BeaconStateFinalityCheckpoint,
-    BEACON_API_ETH_V1_BEACON_STATE_PENDING_DEPOSIT => EthV1BeaconStatePendingDeposit,
-    BEACON_API_ETH_V1_BEACON_STATE_PENDING_PARTIAL_WITHDRAWAL => EthV1BeaconStatePendingPartialWithdrawal,
-    BEACON_API_ETH_V1_BEACON_STATE_PENDING_CONSOLIDATION => EthV1BeaconStatePendingConsolidation,
-    BEACON_API_ETH_V1_BEACON_STATE_PTC_MEMBER => EthV1BeaconStatePtcMember,
-    BEACON_API_ETH_V1_BEACON_STATE_BUILDER => EthV1BeaconStateBuilder,
-    BEACON_API_ETH_V1_BEACON_STATE_BUILDER_PENDING_PAYMENT => EthV1BeaconStateBuilderPendingPayment,
-    BEACON_API_ETH_V1_BEACON_STATE_BUILDER_PENDING_WITHDRAWAL => EthV1BeaconStateBuilderPendingWithdrawal,
-    BEACON_API_ETH_V1_BEACON_STATE_EXECUTION_PAYLOAD_AVAILABILITY => EthV1BeaconStateExecutionPayloadAvailability,
-    BEACON_API_ETH_V2_BEACON_BLOCK_GRAFFITI => EthV2BeaconBlockGraffiti,
-    EXECUTION_CANONICAL_BLOCK => ExecutionCanonicalBlock,
-    EXECUTION_CANONICAL_TRANSACTION => ExecutionCanonicalTransaction,
-    EXECUTION_CANONICAL_LOGS => ExecutionCanonicalLogs,
-    EXECUTION_CANONICAL_TRACES => ExecutionCanonicalTraces,
-    EXECUTION_CANONICAL_NATIVE_TRANSFERS => ExecutionCanonicalNativeTransfers,
-    EXECUTION_CANONICAL_ERC20_TRANSFERS => ExecutionCanonicalErc20Transfers,
-    EXECUTION_CANONICAL_ERC721_TRANSFERS => ExecutionCanonicalErc721Transfers,
-    EXECUTION_CANONICAL_CONTRACTS => ExecutionCanonicalContracts,
-    EXECUTION_CANONICAL_BALANCE_DIFFS => ExecutionCanonicalBalanceDiffs,
-    EXECUTION_CANONICAL_STORAGE_DIFFS => ExecutionCanonicalStorageDiffs,
-    EXECUTION_CANONICAL_NONCE_DIFFS => ExecutionCanonicalNonceDiffs,
-    EXECUTION_CANONICAL_BALANCE_READS => ExecutionCanonicalBalanceReads,
-    EXECUTION_CANONICAL_STORAGE_READS => ExecutionCanonicalStorageReads,
-    EXECUTION_CANONICAL_NONCE_READS => ExecutionCanonicalNonceReads,
-    EXECUTION_CANONICAL_FOUR_BYTE_COUNTS => ExecutionCanonicalFourByteCounts,
-    EXECUTION_CANONICAL_ADDRESS_APPEARANCES => ExecutionCanonicalAddressAppearances,
-    BEACON_API_ETH_V2_BEACON_BLOCK_ACCESS_LIST => EthV2BeaconBlockAccessList,
-    BEACON_API_ETH_V2_BEACON_BLOCK_PAYLOAD_ATTESTATION => EthV2BeaconBlockPayloadAttestation,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_PAYLOAD_BID => EthV2BeaconBlockExecutionPayloadBid,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_DEPOSIT => EthV2BeaconBlockExecutionRequestBuilderDeposit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_EXIT => EthV2BeaconBlockExecutionRequestBuilderExit,
-    BEACON_API_ETH_V2_BEACON_BLOCK_ACCESS_LIST_SUMMARY => EthV2BeaconBlockAccessListSummary,
+fn parse<'a, T>(
+    typ: &str,
+    value: &'a str,
+    deserialize: impl FnOnce(
+        &mut serde_json::Deserializer<serde_json::de::StrRead<'a>>,
+    ) -> Option<serde_json::Result<T>>,
+) -> Result<T> {
+    let mut de = serde_json::Deserializer::from_str(value);
+    deserialize(&mut de)
+        .ok_or_else(|| anyhow!("unknown type: {typ}"))?
+        .and_then(|v| de.end().map(|()| v))
+        .map_err(|e| anyhow!("failed to unmarshal location: {e}"))
+}
+
+fn marshal_cannon(msg: &CannonLocation) -> Result<(String, String)> {
+    marshal(
+        enum_name(
+            CannonType::try_from(msg.r#type).ok().map(|t| t.as_str_name()),
+            msg.r#type,
+        ),
+        cannon_location::Data::JSON_NAMES,
+        msg.data.as_ref().map(|d| (d.json_name(), d.value())),
+        "{}",
+    )
+}
+
+fn unmarshal_cannon(network_id: &str, typ: &str, value: &str) -> Result<CannonLocation> {
+    let data = parse(typ, value, |de| cannon_location::Data::deserialize_value(typ, de))?;
+    Ok(CannonLocation {
+        network_id: network_id.to_string(),
+        r#type: CannonType::from_str_name(typ).map_or(0, |t| t as i32),
+        data: Some(data),
+    })
 }
 
 fn marshal_relay(msg: &RelayMonitorLocation) -> Result<(String, String)> {
-    let typ = RelayMonitorType::try_from(msg.r#type).ok();
-    let (name, value) = match (typ, msg.data.as_ref()) {
-        (Some(RelayMonitorType::RelayMonitorBidTrace), Some(relay_monitor_location::Data::BidTrace(d))) => {
-            ("RELAY_MONITOR_BID_TRACE", json(d)?)
-        }
-        (Some(RelayMonitorType::RelayMonitorBidTrace), _) => ("RELAY_MONITOR_BID_TRACE", String::new()),
-        (
-            Some(RelayMonitorType::RelayMonitorPayloadDelivered),
-            Some(relay_monitor_location::Data::PayloadDelivered(d)),
-        ) => ("RELAY_MONITOR_PAYLOAD_DELIVERED", json(d)?),
-        (Some(RelayMonitorType::RelayMonitorPayloadDelivered), _) => {
-            ("RELAY_MONITOR_PAYLOAD_DELIVERED", String::new())
-        }
-        _ => bail!(
-            "unknown type: {}",
-            enum_name(typ.map(|t| t.as_str_name()), msg.r#type)
+    marshal(
+        enum_name(
+            RelayMonitorType::try_from(msg.r#type)
+                .ok()
+                .map(|t| t.as_str_name()),
+            msg.r#type,
         ),
-    };
-    Ok((name.to_string(), value))
+        relay_monitor_location::Data::JSON_NAMES,
+        msg.data.as_ref().map(|d| (d.json_name(), d.value())),
+        "",
+    )
 }
 
 fn unmarshal_relay(
@@ -268,22 +220,14 @@ fn unmarshal_relay(
     typ: &str,
     value: &str,
 ) -> Result<RelayMonitorLocation> {
-    let (t, data) = match typ {
-        "RELAY_MONITOR_BID_TRACE" => (
-            RelayMonitorType::RelayMonitorBidTrace,
-            relay_monitor_location::Data::BidTrace(parse(value)?),
-        ),
-        "RELAY_MONITOR_PAYLOAD_DELIVERED" => (
-            RelayMonitorType::RelayMonitorPayloadDelivered,
-            relay_monitor_location::Data::PayloadDelivered(parse(value)?),
-        ),
-        _ => bail!("unknown type: {typ}"),
-    };
+    let data = parse(typ, value, |de| {
+        relay_monitor_location::Data::deserialize_value(typ, de)
+    })?;
     Ok(RelayMonitorLocation {
         meta_network_name: req.meta_network_name.clone(),
         meta_client_name: req.meta_client_name.clone(),
         relay_name: req.relay_name.clone(),
-        r#type: t as i32,
+        r#type: RelayMonitorType::from_str_name(typ).map_or(0, |t| t as i32),
         data: Some(data),
     })
 }

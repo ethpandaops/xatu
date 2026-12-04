@@ -297,41 +297,33 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_events_blob_sidecar payload"));
         };
         let a = additional_data!(event, EthV1EventsBlobSidecar);
-        if p.index.as_ref().map(|v| v.value).is_none() {
+        if p.index.as_ref().is_none() {
             return Err(invalid("nil payload.index"));
         }
-        if p.slot.as_ref().map(|v| v.value).is_none() {
+        if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot
-            .push(p.slot.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.slot.push(u64v(p.slot.as_ref()) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.propagation_slot_start_diff.push(
+        self.propagation_slot_start_diff.push(u64v(
             a.and_then(|x| x.propagation.as_ref())
-                .and_then(|x| x.slot_start_diff.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.slot_start_diff.as_ref()),
+        ) as u32);
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.block_root.push(p.block_root.as_str());
-        self.blob_index
-            .push(p.index.as_ref().map(|v| v.value).unwrap_or_default());
+        self.blob_index.push(u64v(p.index.as_ref()));
         self.kzg_commitment.push(p.kzg_commitment.as_str());
         self.versioned_hash.push(p.versioned_hash.as_str());
         self.append_metadata(event);

@@ -329,33 +329,20 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_validator_attestation_data payload"));
         };
         let a = additional_data!(event, EthV1ValidatorAttestationData);
-        if p.slot.as_ref().map(|v| v.value).is_none() {
+        if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }
-        if p.source.as_ref().is_some()
-            && p.source
-                .as_ref()
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .is_none()
-        {
+        if p.source.as_ref().is_some() && p.source.as_ref().and_then(|x| x.epoch.as_ref()).is_none() {
             return Err(invalid("nil payload.source?.epoch"));
         }
-        if p.target.as_ref().is_some()
-            && p.target
-                .as_ref()
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .is_none()
-        {
+        if p.target.as_ref().is_some() && p.target.as_ref().and_then(|x| x.epoch.as_ref()).is_none() {
             return Err(invalid("nil payload.target?.epoch"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot
-            .push(p.slot.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.slot.push(u64v(p.slot.as_ref()) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
@@ -368,23 +355,14 @@ impl Flatten for Batch {
                 .unwrap_or_default(),
         );
         self.beacon_block_root.push(p.beacon_block_root.as_str());
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.source_epoch.push(
-            p.source
-                .as_ref()
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.source_epoch
+            .push(u64v(p.source.as_ref().and_then(|x| x.epoch.as_ref())) as u32);
         self.source_epoch_start_date_time.push(
             a.and_then(|x| x.source.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -392,13 +370,8 @@ impl Flatten for Batch {
         );
         self.source_root
             .push(p.source.as_ref().map_or("", |x| x.root.as_str()));
-        self.target_epoch.push(
-            p.target
-                .as_ref()
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.target_epoch
+            .push(u64v(p.target.as_ref().and_then(|x| x.epoch.as_ref())) as u32);
         self.target_epoch_start_date_time.push(
             a.and_then(|x| x.target.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -410,18 +383,14 @@ impl Flatten for Batch {
             a.and_then(|x| x.snapshot.as_ref())
                 .and_then(|x| x.timestamp.as_ref()),
         );
-        self.request_duration.push(
+        self.request_duration.push(u64v(
             a.and_then(|x| x.snapshot.as_ref())
-                .and_then(|x| x.request_duration_ms.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.request_slot_start_diff.push(
+                .and_then(|x| x.request_duration_ms.as_ref()),
+        ) as u32);
+        self.request_slot_start_diff.push(u64v(
             a.and_then(|x| x.snapshot.as_ref())
-                .and_then(|x| x.requested_at_slot_start_diff_ms.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.requested_at_slot_start_diff_ms.as_ref()),
+        ) as u32);
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

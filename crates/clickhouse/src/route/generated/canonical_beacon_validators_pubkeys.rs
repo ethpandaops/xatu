@@ -89,46 +89,30 @@ impl Flatten for Batch {
         let a = additional_data!(event, EthV1Validators);
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
         for x in p.validators.as_slice() {
-            if x.index.as_ref().map(|v| v.value).is_none() {
+            if x.index.as_ref().is_none() {
                 return Err(invalid("nil item.index"));
             }
-            if x.data
-                .as_ref()
-                .and_then(|x| x.pubkey.as_ref())
-                .map(|v| v.value.as_str())
-                .is_none()
-            {
+            if x.data.as_ref().and_then(|x| x.pubkey.as_ref()).is_none() {
                 return Err(invalid("nil item.data.pubkey"));
             }
         }
         let now = now_secs();
         for x in p.validators.as_slice() {
             self.updated_date_time.push(now);
-            self.epoch.push(
-                a.and_then(|x| x.epoch.as_ref())
-                    .and_then(|x| x.number.as_ref())
-                    .map(|v| v.value)
-                    .unwrap_or_default() as u32,
-            );
+            self.epoch
+                .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
             self.epoch_start_date_time.push(
                 a.and_then(|x| x.epoch.as_ref())
                     .and_then(|x| x.start_date_time.as_ref()),
             );
-            self.index
-                .push(x.index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-            self.pubkey.push(
-                x.data
-                    .as_ref()
-                    .and_then(|x| x.pubkey.as_ref())
-                    .map(|v| v.value.as_str())
-                    .unwrap_or_default(),
-            );
+            self.index.push(u64v(x.index.as_ref()) as u32);
+            self.pubkey
+                .push(strv(x.data.as_ref().and_then(|x| x.pubkey.as_ref())));
             self.append_metadata(event);
             self.rows += 1;
         }

@@ -126,52 +126,41 @@ impl Flatten for Batch {
             ));
         };
         let a = additional_data!(event, EthV2BeaconBlockExecutionRequestDeposit);
-        if p.amount.as_ref().map(|v| v.value).is_none() {
+        if p.amount.as_ref().is_none() {
             return Err(invalid("nil payload.amount"));
         }
-        if p.index.as_ref().map(|v| v.value).is_none() {
+        if p.index.as_ref().is_none() {
             return Err(invalid("nil payload.index"));
         }
-        if p.pubkey.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.pubkey.as_ref().is_none() {
             return Err(invalid("nil payload.pubkey"));
         }
-        if p.signature.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.signature.as_ref().is_none() {
             return Err(invalid("nil payload.signature"));
         }
-        if p.withdrawal_credentials
-            .as_ref()
-            .map(|v| v.value.as_str())
-            .is_none()
-        {
+        if p.withdrawal_credentials.as_ref().is_none() {
             return Err(invalid("nil payload.withdrawal_credentials"));
         }
-        if a.and_then(|x| x.position_in_block.as_ref())
-            .map(|v| v.value)
-            .is_none()
-        {
+        if a.and_then(|x| x.position_in_block.as_ref()).is_none() {
             return Err(invalid("nil additional.position_in_block"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -183,25 +172,14 @@ impl Flatten for Batch {
             a.and_then(|x| x.block.as_ref())
                 .map_or("", |x| x.version.as_str()),
         );
-        self.position_in_block.push(
-            a.and_then(|x| x.position_in_block.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.pubkey
-            .push(p.pubkey.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
-        self.withdrawal_credentials.push(
-            p.withdrawal_credentials
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.amount
-            .push(p.amount.as_ref().map(|v| v.value).unwrap_or_default() as u128);
-        self.signature
-            .push(p.signature.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
-        self.index
-            .push(p.index.as_ref().map(|v| v.value).unwrap_or_default());
+        self.position_in_block
+            .push(u64v(a.and_then(|x| x.position_in_block.as_ref())) as u32);
+        self.pubkey.push(strv(p.pubkey.as_ref()));
+        self.withdrawal_credentials
+            .push(strv(p.withdrawal_credentials.as_ref()));
+        self.amount.push(u64v(p.amount.as_ref()) as u128);
+        self.signature.push(strv(p.signature.as_ref()));
+        self.index.push(u64v(p.index.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

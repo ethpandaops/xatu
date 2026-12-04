@@ -207,7 +207,7 @@ impl Flatten for Batch {
         if p.from.is_empty() {
             return Err(invalid("nil payload.from"));
         }
-        if p.gas.as_ref().map(|v| v.value).is_none() {
+        if p.gas.as_ref().is_none() {
             return Err(invalid("nil payload.gas"));
         }
         if p.gas_price.is_empty() {
@@ -216,10 +216,10 @@ impl Flatten for Batch {
         if p.hash.is_empty() {
             return Err(invalid("nil payload.hash"));
         }
-        if p.nonce.as_ref().map(|v| v.value).is_none() {
+        if p.nonce.as_ref().is_none() {
             return Err(invalid("nil payload.nonce"));
         }
-        if p.r#type.as_ref().map(|v| v.value).is_none() {
+        if p.r#type.as_ref().is_none() {
             return Err(invalid("nil payload.type"));
         }
         if a.and_then(|x| x.block.as_ref())
@@ -263,25 +263,21 @@ impl Flatten for Batch {
         .map_err(|e| FlattenError::Invalid(format!("u256_list: {e}")))?;
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -293,25 +289,20 @@ impl Flatten for Batch {
             a.and_then(|x| x.block.as_ref())
                 .map_or("", |x| x.version.as_str()),
         );
-        self.position.push(
-            a.and_then(|x| x.position_in_block.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.position
+            .push(u64v(a.and_then(|x| x.position_in_block.as_ref())) as u32);
         self.hash.push(p.hash.as_str());
         self.from.push(p.from.as_str());
         self.to.push(nonempty(p.to.as_str()));
-        self.nonce
-            .push(p.nonce.as_ref().map(|v| v.value).unwrap_or_default());
+        self.nonce.push(u64v(p.nonce.as_ref()));
         self.gas_price.push(v0);
-        self.gas.push(p.gas.as_ref().map(|v| v.value).unwrap_or_default());
+        self.gas.push(u64v(p.gas.as_ref()));
         self.gas_tip_cap
             .push(nonempty(p.gas_tip_cap.as_str()).and_then(|s| parse_u128(s).ok()));
         self.gas_fee_cap
             .push(nonempty(p.gas_fee_cap.as_str()).and_then(|s| parse_u128(s).ok()));
         self.value.push(v1);
-        self.r#type
-            .push(p.r#type.as_ref().map(|v| v.value).unwrap_or_default() as u8);
+        self.r#type.push(u32v(p.r#type.as_ref()) as u8);
         self.size
             .push(parse_u32_strict(a.map_or("", |x| x.size.as_str())).unwrap_or_default());
         self.call_data_size

@@ -408,7 +408,7 @@ impl Flatten for Batch {
         let Some(p) = payload!(event, ExecutionStateSizeDelta) else {
             return Err(invalid("nil execution_state_size_delta payload"));
         };
-        if p.block_number.as_ref().map(|v| v.value).is_none() {
+        if p.block_number.as_ref().is_none() {
             return Err(invalid("nil payload.block_number"));
         }
         if p.parent_state_root.is_empty() {
@@ -419,114 +419,45 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.block_number
-            .push(p.block_number.as_ref().map(|v| v.value).unwrap_or_default());
+        self.block_number.push(u64v(p.block_number.as_ref()));
         self.state_root.push(p.state_root.as_str());
         self.parent_state_root.push(p.parent_state_root.as_str());
-        self.account_writes
-            .push(p.account_writes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.account_write_bytes.push(
-            p.account_write_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.account_trienode_writes.push(
-            p.account_trienode_writes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.account_trienode_write_bytes.push(
-            p.account_trienode_write_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.contract_code_writes.push(
-            p.contract_code_writes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.contract_code_write_bytes.push(
-            p.contract_code_write_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.storage_writes
-            .push(p.storage_writes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.storage_write_bytes.push(
-            p.storage_write_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.storage_trienode_writes.push(
-            p.storage_trienode_writes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.storage_trienode_write_bytes.push(
-            p.storage_trienode_write_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.account_deletes
-            .push(p.account_deletes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.account_delete_bytes.push(
-            p.account_delete_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.account_trienode_deletes.push(
-            p.account_trienode_deletes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.account_trienode_delete_bytes.push(
-            p.account_trienode_delete_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.contract_code_deletes.push(
-            p.contract_code_deletes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.contract_code_delete_bytes.push(
-            p.contract_code_delete_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.storage_deletes
-            .push(p.storage_deletes.as_ref().map(|v| v.value).unwrap_or_default());
-        self.storage_delete_bytes.push(
-            p.storage_delete_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.storage_trienode_deletes.push(
-            p.storage_trienode_deletes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.storage_trienode_delete_bytes.push(
-            p.storage_trienode_delete_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.account_writes.push(u64v(p.account_writes.as_ref()));
+        self.account_write_bytes
+            .push(u64v(p.account_write_bytes.as_ref()));
+        self.account_trienode_writes
+            .push(u64v(p.account_trienode_writes.as_ref()));
+        self.account_trienode_write_bytes
+            .push(u64v(p.account_trienode_write_bytes.as_ref()));
+        self.contract_code_writes
+            .push(u64v(p.contract_code_writes.as_ref()));
+        self.contract_code_write_bytes
+            .push(u64v(p.contract_code_write_bytes.as_ref()));
+        self.storage_writes.push(u64v(p.storage_writes.as_ref()));
+        self.storage_write_bytes
+            .push(u64v(p.storage_write_bytes.as_ref()));
+        self.storage_trienode_writes
+            .push(u64v(p.storage_trienode_writes.as_ref()));
+        self.storage_trienode_write_bytes
+            .push(u64v(p.storage_trienode_write_bytes.as_ref()));
+        self.account_deletes.push(u64v(p.account_deletes.as_ref()));
+        self.account_delete_bytes
+            .push(u64v(p.account_delete_bytes.as_ref()));
+        self.account_trienode_deletes
+            .push(u64v(p.account_trienode_deletes.as_ref()));
+        self.account_trienode_delete_bytes
+            .push(u64v(p.account_trienode_delete_bytes.as_ref()));
+        self.contract_code_deletes
+            .push(u64v(p.contract_code_deletes.as_ref()));
+        self.contract_code_delete_bytes
+            .push(u64v(p.contract_code_delete_bytes.as_ref()));
+        self.storage_deletes.push(u64v(p.storage_deletes.as_ref()));
+        self.storage_delete_bytes
+            .push(u64v(p.storage_delete_bytes.as_ref()));
+        self.storage_trienode_deletes
+            .push(u64v(p.storage_trienode_deletes.as_ref()));
+        self.storage_trienode_delete_bytes
+            .push(u64v(p.storage_trienode_delete_bytes.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

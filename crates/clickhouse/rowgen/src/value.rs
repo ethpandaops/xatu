@@ -56,17 +56,20 @@ pub(crate) fn wrapper(desc: &MessageDescriptor) -> Option<&'static str> {
         .map(|(_, t)| *t)
 }
 
+const WRAPPER_VALUE: &str = ".map(|v| v.value)";
+const WRAPPER_STR: &str = ".map(|v| v.value.as_str())";
+
 fn wrapper_kind(t: &str) -> (VK, &'static str) {
     match t {
-        "bool" => (VK::Bool, ".map(|v| v.value)"),
-        "str" => (VK::Str, ".map(|v| v.value.as_str())"),
+        "bool" => (VK::Bool, WRAPPER_VALUE),
+        "str" => (VK::Str, WRAPPER_STR),
         "bytes" => (VK::Bytes, ".map(|v| v.value.as_slice())"),
-        "u64" => (VK::Num("u64"), ".map(|v| v.value)"),
-        "u32" => (VK::Num("u32"), ".map(|v| v.value)"),
-        "i64" => (VK::Num("i64"), ".map(|v| v.value)"),
-        "i32" => (VK::Num("i32"), ".map(|v| v.value)"),
-        "f64" => (VK::Num("f64"), ".map(|v| v.value)"),
-        _ => (VK::Num("f32"), ".map(|v| v.value)"),
+        "u64" => (VK::Num("u64"), WRAPPER_VALUE),
+        "u32" => (VK::Num("u32"), WRAPPER_VALUE),
+        "i64" => (VK::Num("i64"), WRAPPER_VALUE),
+        "i32" => (VK::Num("i32"), WRAPPER_VALUE),
+        "f64" => (VK::Num("f64"), WRAPPER_VALUE),
+        _ => (VK::Num("f32"), WRAPPER_VALUE),
     }
 }
 
@@ -338,10 +341,22 @@ fn scalar_conv(c: &str, kind: &VK, target: &Kind) -> Result<String> {
                 scalar_conv("v", inner, target)?
             )
         }
-        (VK::Opt(inner), _) => scalar_conv(&format!("{c}.unwrap_or_default()"), inner, target)?,
+        (VK::Opt(inner), _) => scalar_conv(&or_default(c, inner), inner, target)?,
         (VK::List(elem), Kind::Arr(e)) => list_conv(c, elem, e)?,
         (k, t) => bail!("no conversion from {k:?} to {t:?}"),
     })
+}
+
+fn or_default(c: &str, inner: &VK) -> String {
+    let wrapped = c.strip_suffix(WRAPPER_VALUE);
+    match (wrapped, inner) {
+        (Some(base), VK::Num(t @ ("u64" | "u32" | "i64" | "i32"))) => format!("{t}v({base})"),
+        (Some(base), VK::Bool) => format!("boolv({base})"),
+        _ => match c.strip_suffix(WRAPPER_STR) {
+            Some(base) if matches!(inner, VK::Str) => format!("strv({base})"),
+            _ => format!("{c}.unwrap_or_default()"),
+        },
+    }
 }
 
 fn list_conv(c: &str, elem: &VK, e: &str) -> Result<String> {
@@ -374,7 +389,13 @@ pub(crate) fn present(v: &Val) -> String {
 pub(crate) fn missing(v: &Val) -> String {
     let c = v.code.strip_suffix(".as_str()").unwrap_or(&v.code);
     match &v.kind {
-        VK::Opt(_) => format!("{c}.is_none()"),
+        VK::Opt(_) => {
+            let c = c
+                .strip_suffix(WRAPPER_VALUE)
+                .or_else(|| c.strip_suffix(WRAPPER_STR))
+                .unwrap_or(c);
+            format!("{c}.is_none()")
+        }
         VK::Str | VK::Bytes | VK::Owned | VK::List(_) | VK::Map(_) => format!("{c}.is_empty()"),
         VK::Bool => format!("!{c}"),
         VK::Num(_) | VK::Enum(_) => format!("{c} == {}", zero(&v.kind)),

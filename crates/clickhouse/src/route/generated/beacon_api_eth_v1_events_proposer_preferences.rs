@@ -317,48 +317,28 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot.push(
-            a.and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.slot
+            .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.propagation_slot_start_diff.push(
+        self.propagation_slot_start_diff.push(u64v(
             a.and_then(|x| x.propagation.as_ref())
-                .and_then(|x| x.slot_start_diff.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as i32,
-        );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.slot_start_diff.as_ref()),
+        ) as i32);
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.validator_index.push(
-            p.message
-                .as_ref()
-                .and_then(|x| x.validator_index.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.validator_index
+            .push(u64v(p.message.as_ref().and_then(|x| x.validator_index.as_ref())) as u32);
         self.fee_recipient
             .push(p.message.as_ref().map_or("", |x| x.fee_recipient.as_str()));
-        self.target_gas_limit.push(
-            p.message
-                .as_ref()
-                .and_then(|x| x.target_gas_limit.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.target_gas_limit
+            .push(u64v(p.message.as_ref().and_then(|x| x.target_gas_limit.as_ref())));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

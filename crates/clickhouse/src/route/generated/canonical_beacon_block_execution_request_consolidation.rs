@@ -114,13 +114,13 @@ impl Flatten for Batch {
             ));
         };
         let a = additional_data!(event, EthV2BeaconBlockExecutionRequestConsolidation);
-        if p.source_address.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.source_address.as_ref().is_none() {
             return Err(invalid("nil payload.source_address"));
         }
-        if p.source_pubkey.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.source_pubkey.as_ref().is_none() {
             return Err(invalid("nil payload.source_pubkey"));
         }
-        if p.target_pubkey.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.target_pubkey.as_ref().is_none() {
             return Err(invalid("nil payload.target_pubkey"));
         }
         if a.and_then(|x| x.block.as_ref())
@@ -135,33 +135,26 @@ impl Flatten for Batch {
         {
             return Err(invalid("nil additional.block.version"));
         }
-        if a.and_then(|x| x.position_in_block.as_ref())
-            .map(|v| v.value)
-            .is_none()
-        {
+        if a.and_then(|x| x.position_in_block.as_ref()).is_none() {
             return Err(invalid("nil additional.position_in_block"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -173,29 +166,11 @@ impl Flatten for Batch {
             a.and_then(|x| x.block.as_ref())
                 .map_or("", |x| x.version.as_str()),
         );
-        self.position_in_block.push(
-            a.and_then(|x| x.position_in_block.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.source_address.push(
-            p.source_address
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.source_pubkey.push(
-            p.source_pubkey
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.target_pubkey.push(
-            p.target_pubkey
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+        self.position_in_block
+            .push(u64v(a.and_then(|x| x.position_in_block.as_ref())) as u32);
+        self.source_address.push(strv(p.source_address.as_ref()));
+        self.source_pubkey.push(strv(p.source_pubkey.as_ref()));
+        self.target_pubkey.push(strv(p.target_pubkey.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

@@ -294,7 +294,6 @@ impl Flatten for Batch {
         if a.and_then(|x| x.epoch.as_ref()).is_some()
             && a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
                 .is_none()
         {
             return Err(invalid("nil additional.epoch?.number"));
@@ -302,7 +301,6 @@ impl Flatten for Batch {
         if a.and_then(|x| x.wallclock_epoch.as_ref()).is_some()
             && a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
                 .is_none()
         {
             return Err(invalid("nil additional.wallclock_epoch?.number"));
@@ -310,24 +308,23 @@ impl Flatten for Batch {
         if a.and_then(|x| x.wallclock_slot.as_ref()).is_some()
             && a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
                 .is_none()
         {
             return Err(invalid("nil additional.wallclock_slot?.number"));
         }
-        if p.block_number.as_ref().map(|v| v.value).is_none() {
+        if p.block_number.as_ref().is_none() {
             return Err(invalid("nil payload.block_number"));
         }
-        if p.gas_limit.as_ref().map(|v| v.value).is_none() {
+        if p.gas_limit.as_ref().is_none() {
             return Err(invalid("nil payload.gas_limit"));
         }
-        if p.gas_used.as_ref().map(|v| v.value).is_none() {
+        if p.gas_used.as_ref().is_none() {
             return Err(invalid("nil payload.gas_used"));
         }
-        if p.num_tx.as_ref().map(|v| v.value).is_none() {
+        if p.num_tx.as_ref().is_none() {
             return Err(invalid("nil payload.num_tx"));
         }
-        if p.slot.as_ref().map(|v| v.value).is_none() {
+        if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }
         let v0 = parse_u256(p.value.as_ref().map(|v| v.value.as_str()).unwrap_or(""))
@@ -336,81 +333,46 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot
-            .push(p.slot.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.slot.push(u64v(p.slot.as_ref()) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_slot.push(
+        self.wallclock_slot.push(u64v(
             a.and_then(|x| x.wallclock_slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_slot_start_date_time.push(
             a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_epoch.push(
+        self.wallclock_epoch.push(u64v(
             a.and_then(|x| x.wallclock_epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_epoch_start_date_time.push(
             a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.block_number
-            .push(p.block_number.as_ref().map(|v| v.value).unwrap_or_default());
-        self.relay_name.push(
-            a.and_then(|x| x.relay.as_ref())
-                .and_then(|x| x.name.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.block_hash.push(
-            p.block_hash
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.proposer_pubkey.push(
-            p.proposer_pubkey
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.builder_pubkey.push(
-            p.builder_pubkey
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.proposer_fee_recipient.push(
-            p.proposer_fee_recipient
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.gas_limit
-            .push(p.gas_limit.as_ref().map(|v| v.value).unwrap_or_default());
-        self.gas_used
-            .push(p.gas_used.as_ref().map(|v| v.value).unwrap_or_default());
+        self.block_number.push(u64v(p.block_number.as_ref()));
+        self.relay_name.push(strv(
+            a.and_then(|x| x.relay.as_ref()).and_then(|x| x.name.as_ref()),
+        ));
+        self.block_hash.push(strv(p.block_hash.as_ref()));
+        self.proposer_pubkey.push(strv(p.proposer_pubkey.as_ref()));
+        self.builder_pubkey.push(strv(p.builder_pubkey.as_ref()));
+        self.proposer_fee_recipient
+            .push(strv(p.proposer_fee_recipient.as_ref()));
+        self.gas_limit.push(u64v(p.gas_limit.as_ref()));
+        self.gas_used.push(u64v(p.gas_used.as_ref()));
         self.value.push(v0);
-        self.num_tx
-            .push(p.num_tx.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.num_tx.push(u64v(p.num_tx.as_ref()) as u32);
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

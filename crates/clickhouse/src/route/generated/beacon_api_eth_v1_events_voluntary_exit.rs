@@ -296,18 +296,12 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_events_voluntary_exit_v2 payload"));
         };
         let a = additional_data!(event, EthV1EventsVoluntaryExitV2);
-        if p.message
-            .as_ref()
-            .and_then(|x| x.epoch.as_ref())
-            .map(|v| v.value)
-            .is_none()
-        {
+        if p.message.as_ref().and_then(|x| x.epoch.as_ref()).is_none() {
             return Err(invalid("nil payload.message.epoch"));
         }
         if p.message
             .as_ref()
             .and_then(|x| x.validator_index.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil payload.message.validator_index"));
@@ -316,44 +310,28 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.epoch.push(
-            p.message
-                .as_ref()
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(p.message.as_ref().and_then(|x| x.epoch.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_slot.push(
+        self.wallclock_slot.push(u64v(
             a.and_then(|x| x.wallclock_slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_slot_start_date_time.push(
             a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.wallclock_epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.wallclock_epoch_start_date_time.push(
             a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.validator_index.push(
-            p.message
-                .as_ref()
-                .and_then(|x| x.validator_index.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.validator_index
+            .push(u64v(p.message.as_ref().and_then(|x| x.validator_index.as_ref())) as u32);
         self.signature.push(p.signature.as_str());
         self.append_metadata(event);
         self.rows += 1;

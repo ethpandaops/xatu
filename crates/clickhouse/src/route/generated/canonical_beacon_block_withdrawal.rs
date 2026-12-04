@@ -121,36 +121,32 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v2_beacon_block_withdrawal payload"));
         };
         let a = additional_data!(event, EthV2BeaconBlockWithdrawal);
-        if p.amount.as_ref().map(|v| v.value).is_none() {
+        if p.amount.as_ref().is_none() {
             return Err(invalid("nil payload.amount"));
         }
-        if p.index.as_ref().map(|v| v.value).is_none() {
+        if p.index.as_ref().is_none() {
             return Err(invalid("nil payload.index"));
         }
-        if p.validator_index.as_ref().map(|v| v.value).is_none() {
+        if p.validator_index.as_ref().is_none() {
             return Err(invalid("nil payload.validator_index"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -162,13 +158,11 @@ impl Flatten for Batch {
             a.and_then(|x| x.block.as_ref())
                 .map_or("", |x| x.version.as_str()),
         );
-        self.withdrawal_index
-            .push(p.index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.withdrawal_index.push(u64v(p.index.as_ref()) as u32);
         self.withdrawal_validator_index
-            .push(p.validator_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+            .push(u64v(p.validator_index.as_ref()) as u32);
         self.withdrawal_address.push(p.address.as_str());
-        self.withdrawal_amount
-            .push(p.amount.as_ref().map(|v| v.value).unwrap_or_default() as u128);
+        self.withdrawal_amount.push(u64v(p.amount.as_ref()) as u128);
         self.withdrawal_type.push(p.withdrawal_type.as_str());
         self.append_metadata(event);
         self.rows += 1;

@@ -235,8 +235,7 @@ impl Flatten for Batch {
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);
         self.topic_encoding.push(topic.encoding);
-        self.message_id
-            .push(p.msg_id.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
+        self.message_id.push(strv(p.msg_id.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

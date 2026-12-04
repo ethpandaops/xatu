@@ -92,7 +92,6 @@ impl Flatten for Batch {
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
@@ -105,12 +104,8 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),

@@ -257,10 +257,8 @@ impl Flatten for Batch {
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);
         self.topic_encoding.push(topic.encoding);
-        self.seq_number
-            .push(p.seq_number.as_ref().map(|v| v.value).unwrap_or_default());
-        self.local_delivery
-            .push(p.local.as_ref().map(|v| v.value).unwrap_or_default());
+        self.seq_number.push(u64v(p.seq_number.as_ref()));
+        self.local_delivery.push(boolv(p.local.as_ref()));
         self.peer_id_unique_key.push(peer_key(
             first_nonempty(
                 a.and_then(|x| x.metadata.as_ref())
@@ -271,12 +269,9 @@ impl Flatten for Batch {
             ),
             network_name(event),
         ));
-        self.message_id
-            .push(p.msg_id.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
-        self.message_size
-            .push(p.msg_size.as_ref().map(|v| v.value).unwrap_or_default());
-        self.reason
-            .push(p.reason.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
+        self.message_id.push(strv(p.msg_id.as_ref()));
+        self.message_size.push(u32v(p.msg_size.as_ref()));
+        self.reason.push(strv(p.reason.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

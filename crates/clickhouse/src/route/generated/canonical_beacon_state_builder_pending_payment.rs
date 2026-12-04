@@ -116,68 +116,55 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_beacon_state_builder_pending_payment payload"));
         };
         let a = additional_data!(event, EthV1BeaconStateBuilderPendingPayment);
-        if p.amount.as_ref().map(|v| v.value).is_none() {
+        if p.amount.as_ref().is_none() {
             return Err(invalid("nil payload.amount"));
         }
-        if p.builder_index.as_ref().map(|v| v.value).is_none() {
+        if p.builder_index.as_ref().is_none() {
             return Err(invalid("nil payload.builder_index"));
         }
         if p.fee_recipient.is_empty() {
             return Err(invalid("nil payload.fee_recipient"));
         }
-        if p.payment_index.as_ref().map(|v| v.value).is_none() {
+        if p.payment_index.as_ref().is_none() {
             return Err(invalid("nil payload.payment_index"));
         }
-        if p.proposer_index.as_ref().map(|v| v.value).is_none() {
+        if p.proposer_index.as_ref().is_none() {
             return Err(invalid("nil payload.proposer_index"));
         }
-        if p.weight.as_ref().map(|v| v.value).is_none() {
+        if p.weight.as_ref().is_none() {
             return Err(invalid("nil payload.weight"));
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
         if a.and_then(|x| x.slot.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.slot.number"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.state_id.push(a.map_or("", |x| x.state_id.as_str()));
-        self.payment_index
-            .push(p.payment_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.slot.push(
-            a.and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.payment_index.push(u64v(p.payment_index.as_ref()) as u32);
+        self.slot
+            .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.weight
-            .push(p.weight.as_ref().map(|v| v.value).unwrap_or_default());
+        self.weight.push(u64v(p.weight.as_ref()));
         self.fee_recipient.push(p.fee_recipient.as_str());
-        self.amount
-            .push(p.amount.as_ref().map(|v| v.value).unwrap_or_default());
+        self.amount.push(u64v(p.amount.as_ref()));
         self.builder_index.push(
             p.builder_index
                 .as_ref()
@@ -185,8 +172,7 @@ impl Flatten for Batch {
                 .and_then(nullable_builder_index)
                 .unwrap_or_default(),
         );
-        self.proposer_index
-            .push(p.proposer_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.proposer_index.push(u64v(p.proposer_index.as_ref()) as u32);
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

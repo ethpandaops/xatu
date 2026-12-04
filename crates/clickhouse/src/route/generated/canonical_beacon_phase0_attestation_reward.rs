@@ -103,27 +103,26 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_beacon_phase0_attestation_reward payload"));
         };
         let a = additional_data!(event, EthV1BeaconPhase0AttestationReward);
-        if p.head.as_ref().map(|v| v.value).is_none() {
+        if p.head.as_ref().is_none() {
             return Err(invalid("nil payload.head"));
         }
-        if p.inactivity.as_ref().map(|v| v.value).is_none() {
+        if p.inactivity.as_ref().is_none() {
             return Err(invalid("nil payload.inactivity"));
         }
-        if p.inclusion_delay.as_ref().map(|v| v.value).is_none() {
+        if p.inclusion_delay.as_ref().is_none() {
             return Err(invalid("nil payload.inclusion_delay"));
         }
-        if p.source.as_ref().map(|v| v.value).is_none() {
+        if p.source.as_ref().is_none() {
             return Err(invalid("nil payload.source"));
         }
-        if p.target.as_ref().map(|v| v.value).is_none() {
+        if p.target.as_ref().is_none() {
             return Err(invalid("nil payload.target"));
         }
-        if p.validator_index.as_ref().map(|v| v.value).is_none() {
+        if p.validator_index.as_ref().is_none() {
             return Err(invalid("nil payload.validator_index"));
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
@@ -136,28 +135,18 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.validator_index
-            .push(p.validator_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.head
-            .push(p.head.as_ref().map(|v| v.value).unwrap_or_default());
-        self.target
-            .push(p.target.as_ref().map(|v| v.value).unwrap_or_default());
-        self.source
-            .push(p.source.as_ref().map(|v| v.value).unwrap_or_default());
-        self.inclusion_delay
-            .push(p.inclusion_delay.as_ref().map(|v| v.value).unwrap_or_default());
-        self.inactivity
-            .push(p.inactivity.as_ref().map(|v| v.value).unwrap_or_default());
+        self.validator_index.push(u64v(p.validator_index.as_ref()) as u32);
+        self.head.push(i64v(p.head.as_ref()));
+        self.target.push(i64v(p.target.as_ref()));
+        self.source.push(i64v(p.source.as_ref()));
+        self.inclusion_delay.push(u64v(p.inclusion_delay.as_ref()));
+        self.inactivity.push(i64v(p.inactivity.as_ref()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

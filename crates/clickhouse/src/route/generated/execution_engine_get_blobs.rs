@@ -300,13 +300,13 @@ impl Flatten for Batch {
         let Some(p) = payload!(event, ExecutionEngineGetBlobs) else {
             return Err(invalid("nil execution_engine_get_blobs payload"));
         };
-        if p.duration_ms.as_ref().map(|v| v.value).is_none() {
+        if p.duration_ms.as_ref().is_none() {
             return Err(invalid("nil payload.duration_ms"));
         }
-        if p.requested_count.as_ref().map(|v| v.value).is_none() {
+        if p.requested_count.as_ref().is_none() {
             return Err(invalid("nil payload.requested_count"));
         }
-        if p.returned_count.as_ref().map(|v| v.value).is_none() {
+        if p.returned_count.as_ref().is_none() {
             return Err(invalid("nil payload.returned_count"));
         }
         let now = now_secs();
@@ -314,17 +314,14 @@ impl Flatten for Batch {
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
         self.requested_date_time.push(p.requested_at.as_ref());
-        self.duration_ms
-            .push(p.duration_ms.as_ref().map(|v| v.value).unwrap_or_default());
+        self.duration_ms.push(u64v(p.duration_ms.as_ref()));
         self.source.push(
             xatu_proto::xatu::EngineSource::try_from(p.source)
                 .map_or_else(|_| (p.source).to_string(), |e| e.as_str_name().to_string()),
         );
-        self.requested_count
-            .push(p.requested_count.as_ref().map(|v| v.value).unwrap_or_default());
+        self.requested_count.push(u32v(p.requested_count.as_ref()));
         self.versioned_hashes.push(p.versioned_hashes.as_slice());
-        self.returned_count
-            .push(p.returned_count.as_ref().map(|v| v.value).unwrap_or_default());
+        self.returned_count.push(u32v(p.returned_count.as_ref()));
         self.returned_blob_indexes.push(
             p.returned_blob_indexes
                 .as_slice()

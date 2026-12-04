@@ -313,22 +313,22 @@ impl Flatten for Batch {
         let Some(p) = payload!(event, ExecutionEngineNewPayload) else {
             return Err(invalid("nil execution_engine_new_payload payload"));
         };
-        if p.blob_count.as_ref().map(|v| v.value).is_none() {
+        if p.blob_count.as_ref().is_none() {
             return Err(invalid("nil payload.blob_count"));
         }
-        if p.block_number.as_ref().map(|v| v.value).is_none() {
+        if p.block_number.as_ref().is_none() {
             return Err(invalid("nil payload.block_number"));
         }
-        if p.duration_ms.as_ref().map(|v| v.value).is_none() {
+        if p.duration_ms.as_ref().is_none() {
             return Err(invalid("nil payload.duration_ms"));
         }
-        if p.gas_limit.as_ref().map(|v| v.value).is_none() {
+        if p.gas_limit.as_ref().is_none() {
             return Err(invalid("nil payload.gas_limit"));
         }
-        if p.gas_used.as_ref().map(|v| v.value).is_none() {
+        if p.gas_used.as_ref().is_none() {
             return Err(invalid("nil payload.gas_used"));
         }
-        if p.tx_count.as_ref().map(|v| v.value).is_none() {
+        if p.tx_count.as_ref().is_none() {
             return Err(invalid("nil payload.tx_count"));
         }
         let now = now_secs();
@@ -336,24 +336,18 @@ impl Flatten for Batch {
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
         self.requested_date_time.push(p.requested_at.as_ref());
-        self.duration_ms
-            .push(p.duration_ms.as_ref().map(|v| v.value).unwrap_or_default());
+        self.duration_ms.push(u64v(p.duration_ms.as_ref()));
         self.source.push(
             xatu_proto::xatu::EngineSource::try_from(p.source)
                 .map_or_else(|_| (p.source).to_string(), |e| e.as_str_name().to_string()),
         );
-        self.block_number
-            .push(p.block_number.as_ref().map(|v| v.value).unwrap_or_default());
+        self.block_number.push(u64v(p.block_number.as_ref()));
         self.block_hash.push(p.block_hash.as_str());
         self.parent_hash.push(p.parent_hash.as_str());
-        self.gas_used
-            .push(p.gas_used.as_ref().map(|v| v.value).unwrap_or_default());
-        self.gas_limit
-            .push(p.gas_limit.as_ref().map(|v| v.value).unwrap_or_default());
-        self.tx_count
-            .push(p.tx_count.as_ref().map(|v| v.value).unwrap_or_default());
-        self.blob_count
-            .push(p.blob_count.as_ref().map(|v| v.value).unwrap_or_default());
+        self.gas_used.push(u64v(p.gas_used.as_ref()));
+        self.gas_limit.push(u64v(p.gas_limit.as_ref()));
+        self.tx_count.push(u32v(p.tx_count.as_ref()));
+        self.blob_count.push(u32v(p.blob_count.as_ref()));
         self.status.push(p.status.as_str());
         self.latest_valid_hash
             .push(nonempty(p.latest_valid_hash.as_str()));

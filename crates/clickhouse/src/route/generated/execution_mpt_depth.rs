@@ -386,7 +386,7 @@ impl Flatten for Batch {
         let Some(p) = payload!(event, ExecutionMptDepth) else {
             return Err(invalid("nil execution_mpt_depth payload"));
         };
-        if p.block_number.as_ref().map(|v| v.value).is_none() {
+        if p.block_number.as_ref().is_none() {
             return Err(invalid("nil payload.block_number"));
         }
         if p.parent_state_root.is_empty() {
@@ -397,58 +397,25 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.block_number
-            .push(p.block_number.as_ref().map(|v| v.value).unwrap_or_default());
+        self.block_number.push(u64v(p.block_number.as_ref()));
         self.state_root.push(p.state_root.as_str());
         self.parent_state_root.push(p.parent_state_root.as_str());
-        self.total_account_written_nodes.push(
-            p.total_account_written_nodes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.total_account_written_bytes.push(
-            p.total_account_written_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.total_account_deleted_nodes.push(
-            p.total_account_deleted_nodes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.total_account_deleted_bytes.push(
-            p.total_account_deleted_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.total_storage_written_nodes.push(
-            p.total_storage_written_nodes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.total_storage_written_bytes.push(
-            p.total_storage_written_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.total_storage_deleted_nodes.push(
-            p.total_storage_deleted_nodes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
-        self.total_storage_deleted_bytes.push(
-            p.total_storage_deleted_bytes
-                .as_ref()
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.total_account_written_nodes
+            .push(u64v(p.total_account_written_nodes.as_ref()));
+        self.total_account_written_bytes
+            .push(u64v(p.total_account_written_bytes.as_ref()));
+        self.total_account_deleted_nodes
+            .push(u64v(p.total_account_deleted_nodes.as_ref()));
+        self.total_account_deleted_bytes
+            .push(u64v(p.total_account_deleted_bytes.as_ref()));
+        self.total_storage_written_nodes
+            .push(u64v(p.total_storage_written_nodes.as_ref()));
+        self.total_storage_written_bytes
+            .push(u64v(p.total_storage_written_bytes.as_ref()));
+        self.total_storage_deleted_nodes
+            .push(u64v(p.total_storage_deleted_nodes.as_ref()));
+        self.total_storage_deleted_bytes
+            .push(u64v(p.total_storage_deleted_bytes.as_ref()));
         self.account_written_nodes
             .push(depth_map(&p.account_written_nodes));
         self.account_written_bytes

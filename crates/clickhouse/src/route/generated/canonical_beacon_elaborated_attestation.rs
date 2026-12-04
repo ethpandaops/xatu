@@ -239,35 +239,28 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.block_slot.push(
+        self.block_slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.block_slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.block_epoch.push(
+        self.block_epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.block_epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.position_in_block.push(
-            a.and_then(|x| x.position_in_block.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.position_in_block
+            .push(u64v(a.and_then(|x| x.position_in_block.as_ref())) as u32);
         self.block_root
             .push(a.and_then(|x| x.block.as_ref()).map_or("", |x| x.root.as_str()));
         self.validators.push(wrapped_u32s(p.validator_indexes.as_slice()));
@@ -281,35 +274,24 @@ impl Flatten for Batch {
         );
         self.beacon_block_root
             .push(p.data.as_ref().map_or("", |x| x.beacon_block_root.as_str()));
-        self.slot.push(
-            p.data
-                .as_ref()
-                .and_then(|x| x.slot.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.slot
+            .push(u64v(p.data.as_ref().and_then(|x| x.slot.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.source_epoch.push(
+        self.source_epoch.push(u64v(
             p.data
                 .as_ref()
                 .and_then(|x| x.source.as_ref())
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.epoch.as_ref()),
+        ) as u32);
         self.source_epoch_start_date_time.push(
             a.and_then(|x| x.source.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -321,14 +303,12 @@ impl Flatten for Batch {
                 .and_then(|x| x.source.as_ref())
                 .map_or("", |x| x.root.as_str()),
         );
-        self.target_epoch.push(
+        self.target_epoch.push(u64v(
             p.data
                 .as_ref()
                 .and_then(|x| x.target.as_ref())
-                .and_then(|x| x.epoch.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.epoch.as_ref()),
+        ) as u32);
         self.target_epoch_start_date_time.push(
             a.and_then(|x| x.target.as_ref())
                 .and_then(|x| x.epoch.as_ref())

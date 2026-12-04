@@ -116,16 +116,16 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_beacon_state_builder payload"));
         };
         let a = additional_data!(event, EthV1BeaconStateBuilder);
-        if p.balance.as_ref().map(|v| v.value).is_none() {
+        if p.balance.as_ref().is_none() {
             return Err(invalid("nil payload.balance"));
         }
-        if p.deposit_epoch.as_ref().map(|v| v.value).is_none() {
+        if p.deposit_epoch.as_ref().is_none() {
             return Err(invalid("nil payload.deposit_epoch"));
         }
         if p.execution_address.is_empty() {
             return Err(invalid("nil payload.execution_address"));
         }
-        if p.index.as_ref().map(|v| v.value).is_none() {
+        if p.index.as_ref().is_none() {
             return Err(invalid("nil payload.index"));
         }
         if p.pubkey.is_empty() {
@@ -134,44 +134,34 @@ impl Flatten for Batch {
         if p.status.is_empty() {
             return Err(invalid("nil payload.status"));
         }
-        if p.version.as_ref().map(|v| v.value).is_none() {
+        if p.version.as_ref().is_none() {
             return Err(invalid("nil payload.version"));
         }
-        if p.withdrawable_epoch.as_ref().map(|v| v.value).is_none() {
+        if p.withdrawable_epoch.as_ref().is_none() {
             return Err(invalid("nil payload.withdrawable_epoch"));
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.state_id.push(a.map_or("", |x| x.state_id.as_str()));
-        self.builder_index
-            .push(p.index.as_ref().map(|v| v.value).unwrap_or_default());
+        self.builder_index.push(u64v(p.index.as_ref()));
         self.pubkey.push(p.pubkey.as_str());
-        self.version
-            .push(p.version.as_ref().map(|v| v.value).unwrap_or_default() as u8);
+        self.version.push(u32v(p.version.as_ref()) as u8);
         self.execution_address.push(p.execution_address.as_str());
-        self.balance
-            .push(p.balance.as_ref().map(|v| v.value).unwrap_or_default());
-        self.deposit_epoch
-            .push(p.deposit_epoch.as_ref().map(|v| v.value).unwrap_or_default());
-        self.withdrawable_epoch
-            .push(p.withdrawable_epoch.as_ref().map(|v| v.value).unwrap_or_default());
+        self.balance.push(u64v(p.balance.as_ref()));
+        self.deposit_epoch.push(u64v(p.deposit_epoch.as_ref()));
+        self.withdrawable_epoch.push(u64v(p.withdrawable_epoch.as_ref()));
         self.status.push(p.status.as_str());
         self.append_metadata(event);
         self.rows += 1;

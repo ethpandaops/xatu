@@ -277,7 +277,7 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_events_finalized_checkpoint_v2 payload"));
         };
         let a = additional_data!(event, EthV1EventsFinalizedCheckpointV2);
-        if p.epoch.as_ref().map(|v| v.value).is_none() {
+        if p.epoch.as_ref().is_none() {
             return Err(invalid("nil payload.epoch"));
         }
         let now = now_secs();
@@ -286,8 +286,7 @@ impl Flatten for Batch {
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
         self.block.push(p.block.as_str());
         self.state.push(p.state.as_str());
-        self.epoch
-            .push(p.epoch.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.epoch.push(u64v(p.epoch.as_ref()) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),

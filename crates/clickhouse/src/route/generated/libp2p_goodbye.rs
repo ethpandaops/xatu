@@ -262,10 +262,10 @@ impl Flatten for Batch {
         };
         let remote_agent =
             parse_agent_version(p.agent_version.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
-        if p.code.as_ref().map(|v| v.value).is_none() {
+        if p.code.as_ref().is_none() {
             return Err(invalid("nil payload.code"));
         }
-        if p.remote_peer.as_ref().map(|v| v.value.as_str()).is_none() {
+        if p.remote_peer.as_ref().is_none() {
             return Err(invalid("nil payload.remote_peer"));
         }
         let now = now_secs();
@@ -276,10 +276,8 @@ impl Flatten for Batch {
             p.remote_peer.as_ref().map(|v| v.value.as_str()).unwrap_or(""),
             network_name(event),
         ));
-        self.code
-            .push(p.code.as_ref().map(|v| v.value).unwrap_or_default());
-        self.reason
-            .push(p.reason.as_ref().map(|v| v.value.as_str()).unwrap_or_default());
+        self.code.push(u64v(p.code.as_ref()));
+        self.reason.push(strv(p.reason.as_ref()));
         self.remote_agent_implementation.push(remote_agent.implementation);
         self.remote_agent_version.push(remote_agent.version);
         self.remote_agent_version_major.push(remote_agent.version_major);

@@ -111,7 +111,7 @@ impl Flatten for Batch {
             return Err(invalid("nil eth_v1_beacon_state_pending_deposit payload"));
         };
         let a = additional_data!(event, EthV1BeaconStatePendingDeposit);
-        if p.amount.as_ref().map(|v| v.value).is_none() {
+        if p.amount.as_ref().is_none() {
             return Err(invalid("nil payload.amount"));
         }
         if p.pubkey.is_empty() {
@@ -120,7 +120,7 @@ impl Flatten for Batch {
         if p.signature.is_empty() {
             return Err(invalid("nil payload.signature"));
         }
-        if p.slot.as_ref().map(|v| v.value).is_none() {
+        if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }
         if p.withdrawal_credentials.is_empty() {
@@ -128,43 +128,30 @@ impl Flatten for Batch {
         }
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.epoch.number"));
         }
-        if a.and_then(|x| x.position_in_queue.as_ref())
-            .map(|v| v.value)
-            .is_none()
-        {
+        if a.and_then(|x| x.position_in_queue.as_ref()).is_none() {
             return Err(invalid("nil additional.position_in_queue"));
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
         self.state_id.push(a.map_or("", |x| x.state_id.as_str()));
-        self.position_in_queue.push(
-            a.and_then(|x| x.position_in_queue.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.position_in_queue
+            .push(u64v(a.and_then(|x| x.position_in_queue.as_ref())) as u32);
         self.pubkey.push(p.pubkey.as_str());
         self.withdrawal_credentials
             .push(p.withdrawal_credentials.as_str());
-        self.amount
-            .push(p.amount.as_ref().map(|v| v.value).unwrap_or_default() as u128);
+        self.amount.push(u64v(p.amount.as_ref()) as u128);
         self.signature.push(p.signature.as_str());
-        self.slot
-            .push(p.slot.as_ref().map(|v| v.value).unwrap_or_default() as u32);
+        self.slot.push(u64v(p.slot.as_ref()) as u32);
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

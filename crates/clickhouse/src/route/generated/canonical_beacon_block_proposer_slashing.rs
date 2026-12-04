@@ -282,25 +282,21 @@ impl Flatten for Batch {
         }
         let now = now_secs();
         self.updated_date_time.push(now);
-        self.slot.push(
+        self.slot.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
+        self.epoch.push(u64v(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.block.as_ref())
                 .and_then(|x| x.epoch.as_ref())
@@ -312,22 +308,18 @@ impl Flatten for Batch {
             a.and_then(|x| x.block.as_ref())
                 .map_or("", |x| x.version.as_str()),
         );
-        self.signed_header_1_message_slot.push(
+        self.signed_header_1_message_slot.push(u64v(
             p.signed_header_1
                 .as_ref()
                 .and_then(|x| x.message.as_ref())
-                .and_then(|x| x.slot.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.signed_header_1_message_proposer_index.push(
+                .and_then(|x| x.slot.as_ref()),
+        ) as u32);
+        self.signed_header_1_message_proposer_index.push(u64v(
             p.signed_header_1
                 .as_ref()
                 .and_then(|x| x.message.as_ref())
-                .and_then(|x| x.proposer_index.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.proposer_index.as_ref()),
+        ) as u32);
         self.signed_header_1_message_body_root.push(
             p.signed_header_1
                 .as_ref()
@@ -348,22 +340,18 @@ impl Flatten for Batch {
         );
         self.signed_header_1_signature
             .push(p.signed_header_1.as_ref().map_or("", |x| x.signature.as_str()));
-        self.signed_header_2_message_slot.push(
+        self.signed_header_2_message_slot.push(u64v(
             p.signed_header_2
                 .as_ref()
                 .and_then(|x| x.message.as_ref())
-                .and_then(|x| x.slot.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.signed_header_2_message_proposer_index.push(
+                .and_then(|x| x.slot.as_ref()),
+        ) as u32);
+        self.signed_header_2_message_proposer_index.push(u64v(
             p.signed_header_2
                 .as_ref()
                 .and_then(|x| x.message.as_ref())
-                .and_then(|x| x.proposer_index.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.proposer_index.as_ref()),
+        ) as u32);
         self.signed_header_2_message_body_root.push(
             p.signed_header_2
                 .as_ref()

@@ -314,12 +314,8 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
@@ -332,12 +328,9 @@ impl Flatten for Batch {
                 .unwrap_or_default(),
         );
         self.fee_recipient.push(p.fee_recipient.as_str());
-        self.amount
-            .push(p.amount.as_ref().map(|v| v.value).unwrap_or_default());
-        self.weight
-            .push(p.weight.as_ref().map(|v| v.value).unwrap_or_default());
-        self.quorum
-            .push(p.quorum.as_ref().map(|v| v.value).unwrap_or_default());
+        self.amount.push(u64v(p.amount.as_ref()));
+        self.weight.push(u64v(p.weight.as_ref()));
+        self.quorum.push(u64v(p.quorum.as_ref()));
         self.outcome.push(
             xatu_proto::xatu::eth::v1::BuilderPendingPaymentOutcome::try_from(p.outcome).map_or(
                 "UNKNOWN",

@@ -311,10 +311,10 @@ impl Flatten for Batch {
                 .map(|v| v.value.as_str())
                 .unwrap_or(""),
         );
-        if p.index.as_ref().map(|v| v.value).is_none() {
+        if p.index.as_ref().is_none() {
             return Err(invalid("nil payload.index"));
         }
-        if p.proposer_index.as_ref().map(|v| v.value).is_none() {
+        if p.proposer_index.as_ref().is_none() {
             return Err(invalid("nil payload.proposer_index"));
         }
         if a.and_then(|x| x.epoch.as_ref()).is_none() {
@@ -322,14 +322,12 @@ impl Flatten for Batch {
         }
         if a.and_then(|x| x.metadata.as_ref())
             .and_then(|x| x.peer_id.as_ref())
-            .map(|v| v.value.as_str())
             .is_none()
         {
             return Err(invalid("nil additional.metadata.peer_id"));
         }
         if a.and_then(|x| x.propagation.as_ref())
             .and_then(|x| x.slot_start_diff.as_ref())
-            .map(|v| v.value)
             .is_none()
         {
             return Err(invalid("nil additional.propagation.slot_start_diff"));
@@ -347,74 +345,43 @@ impl Flatten for Batch {
         self.updated_date_time.push(now);
         self.event_date_time
             .push(event.event.as_ref().and_then(|x| x.date_time.as_ref()));
-        self.slot.push(
-            a.and_then(|x| x.slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.slot
+            .push(u64v(a.and_then(|x| x.slot.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.slot_start_date_time.push(
             a.and_then(|x| x.slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.epoch.push(
-            a.and_then(|x| x.epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+        self.epoch
+            .push(u64v(a.and_then(|x| x.epoch.as_ref()).and_then(|x| x.number.as_ref())) as u32);
         self.epoch_start_date_time.push(
             a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_slot.push(
+        self.wallclock_slot.push(u64v(
             a.and_then(|x| x.wallclock_slot.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_slot_start_date_time.push(
             a.and_then(|x| x.wallclock_slot.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.wallclock_epoch.push(
+        self.wallclock_epoch.push(u64v(
             a.and_then(|x| x.wallclock_epoch.as_ref())
-                .and_then(|x| x.number.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
+                .and_then(|x| x.number.as_ref()),
+        ) as u32);
         self.wallclock_epoch_start_date_time.push(
             a.and_then(|x| x.wallclock_epoch.as_ref())
                 .and_then(|x| x.start_date_time.as_ref()),
         );
-        self.propagation_slot_start_diff.push(
+        self.propagation_slot_start_diff.push(u64v(
             a.and_then(|x| x.propagation.as_ref())
-                .and_then(|x| x.slot_start_diff.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default() as u32,
-        );
-        self.proposer_index
-            .push(p.proposer_index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.blob_index
-            .push(p.index.as_ref().map(|v| v.value).unwrap_or_default() as u32);
-        self.beacon_block_root.push(
-            p.block_root
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.parent_root.push(
-            p.parent_root
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.state_root.push(
-            p.state_root
-                .as_ref()
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
+                .and_then(|x| x.slot_start_diff.as_ref()),
+        ) as u32);
+        self.proposer_index.push(u64v(p.proposer_index.as_ref()) as u32);
+        self.blob_index.push(u64v(p.index.as_ref()) as u32);
+        self.beacon_block_root.push(strv(p.block_root.as_ref()));
+        self.parent_root.push(strv(p.parent_root.as_ref()));
+        self.state_root.push(strv(p.state_root.as_ref()));
         self.peer_id_unique_key.push(peer_key(
             a.and_then(|x| x.metadata.as_ref())
                 .and_then(|x| x.peer_id.as_ref())
@@ -422,16 +389,9 @@ impl Flatten for Batch {
                 .unwrap_or(""),
             network_name(event),
         ));
-        self.message_id.push(
-            a.and_then(|x| x.message_id.as_ref())
-                .map(|v| v.value.as_str())
-                .unwrap_or_default(),
-        );
-        self.message_size.push(
-            a.and_then(|x| x.message_size.as_ref())
-                .map(|v| v.value)
-                .unwrap_or_default(),
-        );
+        self.message_id.push(strv(a.and_then(|x| x.message_id.as_ref())));
+        self.message_size
+            .push(u32v(a.and_then(|x| x.message_size.as_ref())));
         self.topic_layer.push(topic.layer);
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);

@@ -11,6 +11,7 @@ use crate::grpc::{ObservedStream, observe};
     clippy::allow_attributes_without_reason,
     unreachable_pub,
     unused_qualifications,
+    rustdoc::bare_urls,
     reason = "tonic and prost generated code"
 )]
 mod pb {

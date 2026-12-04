@@ -10,9 +10,12 @@
     reason = "prost, tonic and pbjson generated code"
 )]
 
+#[doc(hidden)]
+pub use number::NumberDeserialize;
 pub use pbjson_types;
 pub use timestamp::Timestamp;
 
+mod number;
 mod timestamp;
 
 pub const FILE_DESCRIPTOR_SET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/xatu_descriptor.bin"));

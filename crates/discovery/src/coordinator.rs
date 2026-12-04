@@ -11,80 +11,48 @@ use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use discv5::Enr;
 use reth_discv4::NodeRecord;
-use tonic::{
-    Request,
-    codec::CompressionEncoding,
-    metadata::{AsciiMetadataKey, AsciiMetadataValue},
-    transport::Channel,
-};
 use xatu_clickhouse::quote;
 use xatu_common::{
-    output::xatu::{KeepAliveConfig, endpoint},
+    output::xatu::CoordinatorRpc,
     processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod},
 };
 use xatu_proto::xatu::{
     ConsensusNodeStatus, CreateConsensusNodeRecordStatusRequest, CreateExecutionNodeRecordStatusRequest,
     CreateNodeRecordsRequest, ExecutionNodeStatus, GetDiscoveryConsensusNodeRecordRequest,
     GetDiscoveryExecutionNodeRecordRequest, ListStalledConsensusNodeRecordsRequest,
-    ListStalledExecutionNodeRecordsRequest, coordinator_client::CoordinatorClient,
+    ListStalledExecutionNodeRecordsRequest,
 };
 
 use crate::config::{COORDINATOR_TYPE_CLICKHOUSE, CoordinatorConfig};
 
 #[derive(Clone)]
-pub(crate) struct Rpc {
-    client: CoordinatorClient<Channel>,
-    headers: Arc<Vec<(AsciiMetadataKey, AsciiMetadataValue)>>,
-}
+pub(crate) struct Rpc(CoordinatorRpc);
 
 impl Rpc {
     pub(crate) fn new(address: &str, tls: bool, headers: &HashMap<String, String>) -> Result<Self> {
         if tls && address.rsplit_once(':').is_none() {
             bail!("fail to get host from address: address {address}: missing port in address");
         }
-        let ep = endpoint(
-            address,
-            tls,
-            &KeepAliveConfig {
-                enabled: Some(false),
-                ..Default::default()
-            },
-        )?;
-        let client = CoordinatorClient::new(ep.connect_lazy())
-            .send_compressed(CompressionEncoding::Gzip)
-            .accept_compressed(CompressionEncoding::Gzip);
-        let headers = headers
-            .iter()
-            .map(|(k, v)| Ok((k.to_lowercase().parse()?, v.parse()?)))
-            .collect::<Result<_>>()?;
-        Ok(Self {
-            client,
-            headers: Arc::new(headers),
-        })
-    }
-
-    fn request<T>(&self, msg: T) -> Request<T> {
-        let mut req = Request::new(msg);
-        for (k, v) in self.headers.iter() {
-            req.metadata_mut().insert(k.clone(), v.clone());
-        }
-        req
+        Ok(Self(CoordinatorRpc::new(address, tls, headers)?))
     }
 
     pub(crate) async fn create_node_records(&self, node_records: Vec<String>) -> Result<()> {
-        self.client
+        self.0
+            .client
             .clone()
-            .create_node_records(self.request(CreateNodeRecordsRequest { node_records }))
+            .create_node_records(self.0.request(CreateNodeRecordsRequest { node_records }))
             .await?;
         Ok(())
     }
 
     pub(crate) async fn list_stalled_execution(&self, page_size: i32) -> Result<Vec<String>> {
         let rsp = self
+            .0
             .client
             .clone()
             .list_stalled_execution_node_records(
-                self.request(ListStalledExecutionNodeRecordsRequest { page_size }),
+                self.0
+                    .request(ListStalledExecutionNodeRecordsRequest { page_size }),
             )
             .await?;
         Ok(rsp.into_inner().node_records)
@@ -92,30 +60,36 @@ impl Rpc {
 
     pub(crate) async fn list_stalled_consensus(&self, page_size: i32) -> Result<Vec<String>> {
         let rsp = self
+            .0
             .client
             .clone()
             .list_stalled_consensus_node_records(
-                self.request(ListStalledConsensusNodeRecordsRequest { page_size }),
+                self.0
+                    .request(ListStalledConsensusNodeRecordsRequest { page_size }),
             )
             .await?;
         Ok(rsp.into_inner().node_records)
     }
 
     pub(crate) async fn create_execution_status(&self, status: ExecutionNodeStatus) -> Result<()> {
-        self.client
+        self.0
+            .client
             .clone()
             .create_execution_node_record_status(
-                self.request(CreateExecutionNodeRecordStatusRequest { status: Some(status) }),
+                self.0
+                    .request(CreateExecutionNodeRecordStatusRequest { status: Some(status) }),
             )
             .await?;
         Ok(())
     }
 
     pub(crate) async fn create_consensus_status(&self, status: ConsensusNodeStatus) -> Result<()> {
-        self.client
+        self.0
+            .client
             .clone()
             .create_consensus_node_record_status(
-                self.request(CreateConsensusNodeRecordStatusRequest { status: Some(status) }),
+                self.0
+                    .request(CreateConsensusNodeRecordStatusRequest { status: Some(status) }),
             )
             .await?;
         Ok(())
@@ -127,9 +101,10 @@ impl Rpc {
         fork_id_hashes: Vec<Vec<u8>>,
     ) -> Result<String> {
         let rsp = self
+            .0
             .client
             .clone()
-            .get_discovery_execution_node_record(self.request(GetDiscoveryExecutionNodeRecordRequest {
+            .get_discovery_execution_node_record(self.0.request(GetDiscoveryExecutionNodeRecordRequest {
                 network_ids,
                 fork_id_hashes,
             }))
@@ -143,9 +118,10 @@ impl Rpc {
         fork_digests: Vec<Vec<u8>>,
     ) -> Result<String> {
         let rsp = self
+            .0
             .client
             .clone()
-            .get_discovery_consensus_node_record(self.request(GetDiscoveryConsensusNodeRecordRequest {
+            .get_discovery_consensus_node_record(self.0.request(GetDiscoveryConsensusNodeRecordRequest {
                 network_ids,
                 fork_digests,
             }))

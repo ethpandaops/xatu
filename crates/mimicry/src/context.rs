@@ -9,21 +9,15 @@ use std::{
 
 use anyhow::Result;
 use secp256k1::SecretKey;
-use tonic::{
-    Request,
-    codec::CompressionEncoding,
-    metadata::{AsciiMetadataKey, AsciiMetadataValue},
-    transport::Channel,
-};
 use xatu_common::{
-    output::{Event, Sink},
+    output::{Event, Sink, xatu::CoordinatorRpc as Rpc},
     processor::BatchItemProcessor,
 };
 use xatu_proto::pbjson_types::Int64Value;
 use xatu_proto::xatu::{
     ClientMeta, CoordinateExecutionNodeRecordsRequest, CoordinateExecutionNodeRecordsResponse,
     CoordinatedNodeRecord, CreateExecutionNodeRecordStatusRequest, DecoratedEvent, ExecutionNodeStatus,
-    coordinator_client::CoordinatorClient, event::Name,
+    event::Name,
 };
 
 use crate::{bootstrap::Bootstrap, config::EthereumConfig, metrics::METRICS, peer::TxHashItem};
@@ -186,45 +180,20 @@ impl Suppressor {
     }
 }
 
-pub(crate) struct CoordinatorRpc {
-    client: CoordinatorClient<Channel>,
-    headers: Vec<(AsciiMetadataKey, AsciiMetadataValue)>,
-}
+pub(crate) struct CoordinatorRpc(Rpc);
 
 impl CoordinatorRpc {
     pub(crate) fn new(address: &str, tls: bool, headers: &HashMap<String, String>) -> Result<Self> {
-        let endpoint = xatu_common::output::xatu::endpoint(
-            address,
-            tls,
-            &xatu_common::output::xatu::KeepAliveConfig {
-                enabled: Some(false),
-                ..Default::default()
-            },
-        )?;
-        let client = CoordinatorClient::new(endpoint.connect_lazy())
-            .send_compressed(CompressionEncoding::Gzip)
-            .accept_compressed(CompressionEncoding::Gzip);
-        let headers = headers
-            .iter()
-            .map(|(k, v)| Ok((k.to_lowercase().parse()?, v.parse()?)))
-            .collect::<Result<_>>()?;
-        Ok(Self { client, headers })
-    }
-
-    fn request<T>(&self, msg: T) -> Request<T> {
-        let mut req = Request::new(msg);
-        for (k, v) in &self.headers {
-            req.metadata_mut().insert(k.clone(), v.clone());
-        }
-        req
+        Ok(Self(Rpc::new(address, tls, headers)?))
     }
 
     pub(crate) async fn report(&self, status: &ExecutionNodeStatus) -> Result<()> {
         tracing::debug!(record = %status.node_record, "found execution node status, sending to coordinator");
-        let req = self.request(CreateExecutionNodeRecordStatusRequest {
+        let req = self.0.request(CreateExecutionNodeRecordStatusRequest {
             status: Some(status.clone()),
         });
-        self.client
+        self.0
+            .client
             .clone()
             .create_execution_node_record_status(req)
             .await?;
@@ -243,8 +212,9 @@ impl CoordinatorRpc {
         &self,
         request: CoordinateExecutionNodeRecordsRequest,
     ) -> Result<CoordinateExecutionNodeRecordsResponse> {
-        let req = self.request(request);
+        let req = self.0.request(request);
         Ok(self
+            .0
             .client
             .clone()
             .coordinate_execution_node_records(req)

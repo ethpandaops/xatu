@@ -11,10 +11,13 @@ use serde::{Deserialize, Serialize};
 use tonic::{
     Code, Request, Status,
     codec::CompressionEncoding,
-    metadata::{MetadataKey, MetadataValue},
+    metadata::{AsciiMetadataKey, AsciiMetadataValue, MetadataKey},
     transport::{Channel, ClientTlsConfig, Endpoint},
 };
-use xatu_proto::xatu::{CreateEventsRequest, DecoratedEvent, event_ingester_client::EventIngesterClient};
+use xatu_proto::xatu::{
+    CreateEventsRequest, DecoratedEvent, coordinator_client::CoordinatorClient,
+    event_ingester_client::EventIngesterClient,
+};
 
 use super::{BatchSink, Headers, opts};
 use crate::{
@@ -114,12 +117,54 @@ pub fn endpoint(address: &str, tls: bool, keep_alive: &KeepAliveConfig) -> Resul
     Ok(ep)
 }
 
+/// gRPC request metadata.
+pub type Metadata = Vec<(AsciiMetadataKey, AsciiMetadataValue)>;
+
+/// `headers` as gRPC request metadata, with the names lowercased.
+pub fn metadata(headers: &Headers) -> Result<Metadata> {
+    let mut metadata = Vec::new();
+    for (k, v) in headers {
+        metadata.push((MetadataKey::from_bytes(k.to_lowercase().as_bytes())?, v.parse()?));
+    }
+    Ok(metadata)
+}
+
+/// A client of the xatu coordinator at `address`: gzip in both directions, no
+/// keepalive, connecting on first use, and sending `headers` with every
+/// request built by [`CoordinatorRpc::request`].
+#[derive(Clone)]
+pub struct CoordinatorRpc {
+    pub client: CoordinatorClient<Channel>,
+    headers: Arc<Metadata>,
+}
+
+impl CoordinatorRpc {
+    pub fn new(address: &str, tls: bool, headers: &Headers) -> Result<Self> {
+        let keep_alive = KeepAliveConfig {
+            enabled: Some(false),
+            ..KeepAliveConfig::default()
+        };
+        let client = CoordinatorClient::new(endpoint(address, tls, &keep_alive)?.connect_lazy())
+            .send_compressed(CompressionEncoding::Gzip)
+            .accept_compressed(CompressionEncoding::Gzip);
+        Ok(Self {
+            client,
+            headers: Arc::new(metadata(headers)?),
+        })
+    }
+
+    pub fn request<T>(&self, msg: T) -> Request<T> {
+        let mut req = Request::new(msg);
+        for (k, v) in self.headers.iter() {
+            req.metadata_mut().insert(k.clone(), v.clone());
+        }
+        req
+    }
+}
+
 struct Exporter {
     config: Config,
-    headers: Vec<(
-        MetadataKey<tonic::metadata::Ascii>,
-        MetadataValue<tonic::metadata::Ascii>,
-    )>,
+    headers: Metadata,
     client: EventIngesterClient<Channel>,
     peer: tokio::sync::OnceCell<Option<(String, u16)>>,
 }
@@ -343,10 +388,7 @@ pub fn new(
         .accept_compressed(CompressionEncoding::Gzip)
         .max_decoding_message_size(usize::MAX)
         .max_encoding_message_size(usize::MAX);
-    let mut headers = Vec::new();
-    for (k, v) in &config.headers {
-        headers.push((MetadataKey::from_bytes(k.to_lowercase().as_bytes())?, v.parse()?));
-    }
+    let headers = metadata(&config.headers)?;
     let o = opts(
         config.max_queue_size,
         config.batch_timeout,

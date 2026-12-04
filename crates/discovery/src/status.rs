@@ -14,7 +14,7 @@ use xatu_proto::xatu::{ConsensusNodeStatus, ExecutionNodeStatus};
 
 use crate::{
     config::{ConsensusConfig, ExecutionConfig},
-    consensus::{CrawlOutcome, Crawler},
+    consensus::Crawler,
     execution::{self, Failure},
     metrics::METRICS,
 };
@@ -137,8 +137,8 @@ impl Status {
                     };
                     if let Some(r) = result {
                         let connected = match r {
-                            Ok(Ok(CrawlOutcome::Success(status))) => {
-                                handler(*status).await;
+                            Ok(Ok(status)) => {
+                                handler(status).await;
                                 true
                             }
                             _ => false,

@@ -48,10 +48,6 @@ const REQ_READ_RESPONSE: &str = "failed to read response";
 const REQ_INVALID_RESPONSE: &str = "received invalid response";
 const REQ_DECODE_RESPONSE: &str = "failed to decode response";
 
-pub(crate) enum CrawlOutcome {
-    Success(Box<ConsensusNodeStatus>),
-}
-
 #[derive(NetworkBehaviour)]
 struct Behaviour {
     identify: identify::Behaviour,
@@ -123,7 +119,7 @@ pub(crate) struct Crawler {
     dial_slots: Arc<Semaphore>,
     queued: AtomicI64,
     cooloff: Mutex<HashMap<PeerId, Instant>>,
-    pending: Mutex<HashMap<String, oneshot::Sender<CrawlOutcome>>>,
+    pending: Mutex<HashMap<String, oneshot::Sender<ConsensusNodeStatus>>>,
 }
 
 fn rpc_behaviour(protocols: &[&'static str]) -> request_response::Behaviour<SszSnappy> {
@@ -194,7 +190,7 @@ impl Crawler {
         }))
     }
 
-    pub(crate) fn crawl(self: &Arc<Self>, record: &str) -> Result<oneshot::Receiver<CrawlOutcome>> {
+    pub(crate) fn crawl(self: &Arc<Self>, record: &str) -> Result<oneshot::Receiver<ConsensusNodeStatus>> {
         let enr = Enr::from_str(record).map_err(|e| anyhow!("failed to parse node record: {e}"))?;
         let target = Target::from_enr(&enr)?;
         let (tx, rx) = oneshot::channel();
@@ -286,7 +282,7 @@ impl Crawler {
                         .unwrap_or_else(PoisonError::into_inner)
                         .remove(&record);
                     if let Some(tx) = tx {
-                        let _ = tx.send(CrawlOutcome::Success(Box::new(status)));
+                        let _ = tx.send(status);
                     }
                     self.goodbye(target.peer).await;
                     return;

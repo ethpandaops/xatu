@@ -69,6 +69,7 @@ func (b *otelPqContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.AggregateTransportsGossipsubPublishCodeLocation.Append(nullString(gossipsub.GetPublish().GetCodeLocation()))
 	b.AggregateTransportsGossipsubPublishAcceptance.Append(nullString(gossipsub.GetPublish().GetAcceptance()))
 	b.AggregateTransportsGossipsubPublishOriginDispatch.Append(nullString(gossipsub.GetPublish().GetOriginDispatch()))
+
 	waggle := p.GetAggregateTransports().GetWaggle()
 	b.AggregateTransportsWaggleIdentityRule.Append(nullString(waggle.GetIdentityRule()))
 	b.AggregateTransportsWaggleReceiptCodeLocation.Append(nullString(waggle.GetReceipt().GetCodeLocation()))

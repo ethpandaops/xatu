@@ -133,10 +133,20 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     ctx.flush_fetch_queues(FETCH_FLUSH_TIMEOUT).await;
     tasks.stop().await;
     tracing::info!("Flushing sinks");
+    let mut errs = Vec::new();
     for sink in ctx.sinks() {
-        sink.stop().await?;
+        if let Err(e) = sink.stop().await {
+            errs.push(format!("sink {}: {e:#}", sink.name()));
+        }
     }
-    Ok(())
+    for e in &errs {
+        tracing::error!(error = %e, "Shutdown step failed");
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow!(errs.join("\n")))
+    }
 }
 
 #[derive(Clone, Default)]

@@ -79,6 +79,7 @@ pub(crate) struct Sentry {
     metrics: Metrics,
     base_meta: RwLock<Arc<ClientMeta>>,
     exported: AtomicU64,
+    failed_reported: AtomicU64,
     stream_counts: Mutex<HashMap<String, Arc<AtomicU64>>>,
     producers: Mutex<Vec<tokio::task::AbortHandle>>,
     subscriptions: Mutex<Vec<tokio::task::JoinHandle<()>>>,
@@ -124,6 +125,7 @@ impl Sentry {
             },
             base_meta: RwLock::new(Arc::new(ClientMeta::default())),
             exported: AtomicU64::new(0),
+            failed_reported: AtomicU64::new(0),
             stream_counts: Mutex::new(HashMap::new()),
             producers: Mutex::new(Vec::new()),
             subscriptions: Mutex::new(Vec::new()),
@@ -1062,13 +1064,18 @@ impl Sentry {
         tracing::info!(
             module = "sentry",
             events_exported = self.exported.swap(0, Ordering::Relaxed),
-            events_failed = 0,
+            events_failed = self.failed_since_last_summary(),
             node_is_healthy = self.beacon.healthy(),
             node_is_syncing = %syncing,
             event_stream_events = %stream,
             "Summary of the last {}",
             duration::format(interval)
         );
+    }
+
+    fn failed_since_last_summary(&self) -> u64 {
+        let failed: u64 = self.sinks.iter().map(|sink| sink.failed_items()).sum();
+        failed.saturating_sub(self.failed_reported.swap(failed, Ordering::Relaxed))
     }
 
     pub(crate) fn spawn_producer<F>(&self, fut: F)
@@ -1230,6 +1237,12 @@ pub(crate) fn client_from_string(version: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use xatu_common::{
+        filter::EventFilterConfig,
+        output::BatchSink,
+        processor::{ItemExporter, Options, ShippingMethod},
+    };
+
     use crate::config::{EnabledConfig, EthereumConfig};
 
     use super::*;
@@ -1312,6 +1325,72 @@ mod tests {
             emitted.values().all(|n| *n == 1),
             "{:?}",
             emitted.iter().filter(|(_, n)| **n > 1).collect::<Vec<_>>()
+        );
+    }
+
+    struct Unavailable;
+
+    #[async_trait::async_trait]
+    impl ItemExporter<DecoratedEvent> for Unavailable {
+        async fn export_items(&self, _: &[Arc<DecoratedEvent>]) -> Result<()> {
+            Err(anyhow!("ingester unavailable"))
+        }
+    }
+
+    #[tokio::test]
+    async fn summary_reports_each_failed_export_once() {
+        let opts = Options {
+            max_queue_size: 100,
+            batch_timeout: Duration::from_secs(5),
+            export_timeout: Duration::ZERO,
+            max_export_batch_size: 10,
+            shipping_method: ShippingMethod::Sync,
+            workers: 1,
+        };
+        let failing = Arc::new(
+            BatchSink::new(
+                "summary",
+                "unavailable",
+                &EventFilterConfig::default(),
+                Arc::new(Unavailable),
+                opts,
+            )
+            .unwrap(),
+        );
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: "http://127.0.0.1:1".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        let sentry = Sentry::new(
+            config,
+            String::new(),
+            beacon,
+            vec![failing.clone(), Arc::new(Recorder::default())],
+        );
+        failing.start().await.unwrap();
+        let write = |n: usize| {
+            failing.handle_new_decorated_events((0..n).map(|_| Arc::new(DecoratedEvent::default())).collect())
+        };
+
+        assert!(write(4).await.is_err());
+        assert_eq!(sentry.failed_since_last_summary(), 4);
+        assert!(write(3).await.is_err());
+        assert_eq!(sentry.failed_since_last_summary(), 3);
+        assert_eq!(sentry.failed_since_last_summary(), 0);
+        let failed: Vec<String> = xatu_common::metrics::gather_text()
+            .lines()
+            .filter(|l| {
+                l.starts_with("xatu_processor_items_failed_total") && l.contains("_unavailable_summary")
+            })
+            .map(str::to_string)
+            .collect();
+        assert_eq!(
+            failed,
+            ["xatu_processor_items_failed_total{processor=\"xatu_output_unavailable_summary\"} 7"]
         );
     }
 

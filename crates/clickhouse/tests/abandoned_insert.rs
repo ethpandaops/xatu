@@ -70,6 +70,161 @@ async fn serve(mut conn: TcpStream, seen: Arc<Mutex<Seen>>) {
         .await;
 }
 
+struct Script {
+    held_inserts: usize,
+    kill_answer_delay: Duration,
+    inserts: usize,
+    log: Vec<String>,
+}
+
+type SharedScript = Arc<Mutex<Script>>;
+
+fn scripted_server(listener: TcpListener, held_inserts: usize, kill_answer_delay: Duration) -> SharedScript {
+    let script = Arc::new(Mutex::new(Script {
+        held_inserts,
+        kill_answer_delay,
+        inserts: 0,
+        log: Vec::new(),
+    }));
+    let shared = script.clone();
+    tokio::spawn(async move {
+        while let Ok((conn, _)) = listener.accept().await {
+            tokio::spawn(answer_scripted(conn, shared.clone()));
+        }
+    });
+    script
+}
+
+fn record(script: &SharedScript, entry: String) -> Duration {
+    let mut s = script.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    s.log.push(entry);
+    s.kill_answer_delay
+}
+
+async fn read_body(conn: &mut TcpStream, head: &str, mut body: Vec<u8>) -> Option<Vec<u8>> {
+    let length = head
+        .to_ascii_lowercase()
+        .lines()
+        .find_map(|l| l.strip_prefix("content-length:").map(|v| v.trim().to_string()))
+        .and_then(|v| v.parse::<usize>().ok());
+    let complete = |body: &[u8]| match length {
+        Some(length) => body.len() >= length,
+        None => body.ends_with(b"0\r\n\r\n"),
+    };
+    let mut chunk = [0u8; 8192];
+    while !complete(&body) {
+        match conn.read(&mut chunk).await {
+            Ok(n) if n > 0 => body.extend_from_slice(&chunk[..n]),
+            _ => return None,
+        }
+    }
+    Some(body)
+}
+
+async fn answer_scripted(mut conn: TcpStream, script: SharedScript) {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 8192];
+    let head_end = loop {
+        match conn.read(&mut chunk).await {
+            Ok(n) if n > 0 => buf.extend_from_slice(&chunk[..n]),
+            _ => return,
+        }
+        if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            break i + 4;
+        }
+    };
+    let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
+    let request_line = head.lines().next().unwrap_or_default().to_string();
+    let rest = buf[head_end..].to_vec();
+    if request_line.contains("INSERT") {
+        let id = query_param(&request_line, "query_id").unwrap_or_default();
+        let held = {
+            let mut s = script.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            s.inserts += 1;
+            s.log.push(format!("INSERT {id}"));
+            s.inserts <= s.held_inserts
+        };
+        if held {
+            while matches!(conn.read(&mut chunk).await, Ok(n) if n > 0) {}
+            return;
+        }
+        if read_body(&mut conn, &head, rest).await.is_none() {
+            return;
+        }
+    } else {
+        let Some(body) = read_body(&mut conn, &head, rest).await else {
+            return;
+        };
+        let body = String::from_utf8_lossy(&body).to_string();
+        if body.contains("KILL QUERY") {
+            let id = body.split('\'').nth(1).unwrap_or_default().to_string();
+            let delay = record(&script, format!("KILL {id}"));
+            tokio::time::sleep(delay).await;
+            record(&script, format!("KILLED {id}"));
+        } else {
+            record(&script, body.trim().to_string());
+        }
+    }
+    let _ = conn
+        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        .await;
+}
+
+fn head_writer(port: u16, writer_config: &str, subsystem: &'static str) -> anyhow::Result<Arc<Writer>> {
+    let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
+        "dsn: http://127.0.0.1:{port}/default\nwriter: {{poolMetricsInterval: 0s, adaptiveLimiter: {{enabled: false}}, {writer_config}}}"
+    ))?;
+    let mut writer = Writer::new(&cfg, Metrics::new("xatu", subsystem))?;
+    let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
+    writer.register_routes(&routes);
+    Ok(Arc::new(writer))
+}
+
+fn log_of(script: &SharedScript) -> Vec<String> {
+    script
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .log
+        .clone()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_timed_out_insert_is_retried_only_after_its_kill_was_answered() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let script = scripted_server(listener, 1, Duration::from_secs(2));
+    let writer = head_writer(
+        port,
+        "queryTimeout: 300ms, maxRetries: 1, retryBaseDelay: 100ms, retryMaxDelay: 100ms",
+        "retry_after_kill_test",
+    )
+    .unwrap();
+
+    assert!(flush_head(&writer).await.unwrap(), "the retry is written");
+    writer.stop().await;
+
+    let log = log_of(&script);
+    let first = log
+        .first()
+        .and_then(|e| e.strip_prefix("INSERT "))
+        .unwrap()
+        .to_string();
+    let order: Vec<&str> = log
+        .iter()
+        .filter(|e| e.starts_with("INSERT") || e.starts_with("KILLED"))
+        .map(|e| e.split(' ').next().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        order,
+        ["INSERT", "KILLED", "INSERT"],
+        "the retry is sent only after the first attempt's KILL was answered: {log:?}"
+    );
+    assert!(
+        log.contains(&format!("KILLED {first}")),
+        "the KILL targets the first attempt: {log:?}"
+    );
+}
+
 #[tokio::test]
 async fn an_insert_abandoned_on_timeout_is_killed_on_the_server() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

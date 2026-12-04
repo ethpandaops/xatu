@@ -551,3 +551,112 @@ async fn an_insert_answered_with_another_querys_result_fails_over_the_native_pro
         "an insert whose answer is a SELECT 1 result followed by the end of the query must not count as written"
     );
 }
+
+const UNKNOWN_TABLE_EXCEPTION: &str = concat!(
+    "02",
+    "3c000000",
+    "0d44423a3a457863657074696f6e",
+    "0d556e6b6e6f776e207461626c65",
+    "00",
+    "00",
+);
+
+#[derive(Default)]
+struct NativeSeen {
+    connections: usize,
+    inserts: usize,
+    kills: usize,
+}
+
+async fn refuse_native_inserts(
+    mut conn: TcpStream,
+    hello: Vec<u8>,
+    refusal: Vec<u8>,
+    seen: Arc<Mutex<NativeSeen>>,
+) {
+    let count = |received: &[u8], what: &[u8]| received.windows(what.len()).filter(|w| *w == what).count();
+    let answer = from_hex(SELECT_ONE_ANSWER).unwrap_or_default();
+    seen.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .connections += 1;
+    let mut chunk = [0u8; 8192];
+    if !matches!(conn.read(&mut chunk).await, Ok(n) if n > 0) {
+        return;
+    }
+    let _ = conn.write_all(&hello).await;
+    let mut received = Vec::new();
+    let (mut inserts, mut kills, mut selects) = (0, 0, 0);
+    while let Ok(n) = conn.read(&mut chunk).await {
+        if n == 0 {
+            return;
+        }
+        received.extend_from_slice(&chunk[..n]);
+        let (new_inserts, new_kills, new_selects) = (
+            count(&received, b"INSERT"),
+            count(&received, b"KILL"),
+            count(&received, b"SELECT"),
+        );
+        {
+            let mut seen = seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            seen.inserts += new_inserts - inserts;
+            seen.kills += new_kills - kills;
+        }
+        for _ in inserts..new_inserts {
+            let _ = conn.write_all(&refusal).await;
+        }
+        for _ in (kills + selects)..(new_kills + new_selects) {
+            let _ = conn.write_all(&answer).await;
+        }
+        (inserts, kills, selects) = (new_inserts, new_kills, new_selects);
+    }
+}
+
+#[tokio::test]
+async fn an_insert_the_server_refuses_is_not_killed_and_keeps_its_connection() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let hello = from_hex(SERVER_HELLO).unwrap();
+    let refusal = from_hex(UNKNOWN_TABLE_EXCEPTION).unwrap();
+    let seen = Arc::new(Mutex::new(NativeSeen::default()));
+    let accept_seen = seen.clone();
+    tokio::spawn(async move {
+        while let Ok((conn, _)) = listener.accept().await {
+            tokio::spawn(refuse_native_inserts(
+                conn,
+                hello.clone(),
+                refusal.clone(),
+                accept_seen.clone(),
+            ));
+        }
+    });
+    let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
+        "dsn: clickhouse://default@127.0.0.1:{port}/default\nwriter: {{queryTimeout: 5s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+    ))
+    .unwrap();
+    let mut writer = Writer::new(&cfg, Metrics::new("xatu", "refused_insert_test")).unwrap();
+    let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
+    writer.register_routes(&routes);
+    let writer = Arc::new(writer);
+
+    for attempt in ["first", "second"] {
+        let result = writer
+            .flush_table_events(HashMap::from([(
+                "beacon_api_eth_v1_events_head",
+                vec![Arc::new(head_event().unwrap())],
+            )]))
+            .await;
+        assert_eq!(
+            result.error_message().unwrap_or_default(),
+            "table beacon_api_eth_v1_events_head write failed: sending batch for beacon_api_eth_v1_events_head: Code: 60. Unknown table",
+            "the {attempt} insert fails with the server's exception"
+        );
+    }
+    writer.stop().await;
+
+    let seen = seen.lock().unwrap();
+    assert_eq!(
+        (seen.connections, seen.inserts, seen.kills),
+        (1, 2, 0),
+        "both refused inserts ran on one connection and neither was killed"
+    );
+}

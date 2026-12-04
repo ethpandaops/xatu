@@ -16,7 +16,7 @@ jobs:
     outputs:
       image: ${{ steps.attest.outputs.image }}
       digests: ${{ steps.attest.outputs.digests }}
-      cryo-digests: ${{ steps.attest-cryo.outputs.digests }}
+      release-suffix: ${{ steps.suffix.outputs.release-suffix }}
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -24,6 +24,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.ref }}
       - name: Derive release suffix from tag (if it exists)
+        id: suffix
         run: |
           # Strip the 'refs/tags/' prefix
           TAG_NAME=${GITHUB_REF#refs/tags/}
@@ -39,6 +40,7 @@ jobs:
           fi
 
           echo "RELEASE_SUFFIX=$RELEASE_SUFFIX" >> $GITHUB_ENV
+          echo "release-suffix=$RELEASE_SUFFIX" >> $GITHUB_OUTPUT
 
           echo "Release suffix: $RELEASE_SUFFIX"
 
@@ -99,26 +101,50 @@ jobs:
             -e RELEASE_SUFFIX=${{ env.RELEASE_SUFFIX }} \
             goreleaser/goreleaser-cross:v1.27.3 release --clean --config .goreleaser.yaml.new
 
-      # The xatu+cryo image is the EL-cannon variant: it bundles the cryo binary
-      # alongside xatu. cryo is built from Rust source (./Dockerfile), so it does
-      # not fit goreleaser's copy-the-prebuilt-binary docker flow — and building
-      # it inside goreleaser would force every PR's test-build to compile cryo.
-      # We build it here, release-only. The cryo ref is pinned in ./Dockerfile
-      # (ARG CRYO_GIT_REF); that layer is cache-stable, so it only recompiles
-      # when the pinned ref changes.
-      #
-      # Cache is a registry image (ghcr.io/ethpandaops/xatu-buildcache:cryo), NOT GHA
-      # cache: GHA cache is scoped per git ref, and releases are tag-triggered,
-      # so a v1.18.2 run could not read the v1.18.1 run's cache (only its own
-      # ref + the default branch). Registry cache is ref-agnostic, so every
-      # release reuses the prior cryo-builder layer and skips the ~10 min Rust
-      # compile until CRYO_GIT_REF changes. build-cache.yaml also re-warms it
-      # on master.
-      #
-      # amd64-only: EL cannon runs on amd64 servers, and compiling cryo for
-      # arm64 under QEMU emulation takes 30-60+ min (it hung a release for
-      # 35+ min). Native amd64 compiles in ~2-3 min. Add linux/arm64 back here
-      # only if cannon ever needs to run on arm64.
+      - name: Attest images
+        id: attest
+        uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
+        with:
+          goreleaser-artifacts: dist/artifacts.json
+          mirror: "false"
+
+  # The xatu+cryo image is the EL-cannon variant: it bundles the cryo binary
+  # alongside xatu. cryo is built from Rust source (./Dockerfile), so it does
+  # not fit goreleaser's copy-the-prebuilt-binary docker flow, and building
+  # it inside goreleaser would force every PR's test-build to compile cryo.
+  #
+  # Each architecture compiles natively on its own runner: cryo under QEMU
+  # emulation takes 30-60+ min (it once hung a release for 35+ min), natively
+  # ~10 min. Each pushes a per-architecture tag, and the cryo job joins them
+  # into one multi-arch manifest.
+  #
+  # Cache is a registry image per architecture
+  # (ghcr.io/ethpandaops/xatu-buildcache:cryo for amd64, :cryo-arm64), NOT GHA
+  # cache: GHA cache is scoped per git ref, and releases are tag-triggered, so
+  # a release could not read the previous release's cache. Registry cache is
+  # ref-agnostic, so every release reuses the prior cryo-builder layer and
+  # skips the Rust compile until CRYO_GIT_REF changes. build-cache.yaml also
+  # re-warms both on master.
+  cryo-build:
+    name: Build xatu+cryo image (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            cache: cryo
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            cache: cryo-arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.ref }}
       - name: Derive cryo image version
         run: |
           echo "CRYO_GIT_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
@@ -133,44 +159,88 @@ jobs:
       # uses the source mode.
       - name: Normalize cryo patch permissions for the cache key
         run: chmod 0644 deploy/cryo/*.patch
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - name: Login to GHCR
+        uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
       - name: Build and push xatu+cryo image
-        id: build-cryo
         uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
         with:
           context: .
           file: Dockerfile
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           push: true
           provenance: false
           sbom: false
           build-args: |
             VERSION=${{ env.CRYO_IMAGE_VERSION }}
             GIT_COMMIT=${{ env.CRYO_GIT_COMMIT }}
-          tags: |
-            ghcr.io/ethpandaops/xatu:${{ env.CRYO_IMAGE_VERSION }}-cryo
-            ghcr.io/ethpandaops/xatu:${{ env.RELEASE_SUFFIX && format('{0}-cryo', env.RELEASE_SUFFIX) || 'cryo-latest' }}
-          cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo
-          cache-to: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo,mode=max,ignore-error=true
-      - name: Attest images
+          tags: ghcr.io/ethpandaops/xatu:${{ env.CRYO_IMAGE_VERSION }}-cryo-${{ matrix.arch }}
+          cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:${{ matrix.cache }}
+          cache-to: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:${{ matrix.cache }},mode=max,ignore-error=true
+
+  cryo:
+    name: Publish xatu+cryo image
+    needs: [goreleaser, cryo-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_SUFFIX: ${{ needs.goreleaser.outputs.release-suffix }}
+    outputs:
+      digests: ${{ steps.attest.outputs.digests }}
+    steps:
+      - name: Derive cryo image tags
+        run: |
+          TAG_NAME=${GITHUB_REF#refs/tags/}
+          echo "CRYO_IMAGE_VERSION=${TAG_NAME#v}" >> "$GITHUB_ENV"
+          if [[ -n $RELEASE_SUFFIX ]]; then
+            echo "CRYO_CHANNEL_TAG=${RELEASE_SUFFIX}-cryo" >> "$GITHUB_ENV"
+          else
+            echo "CRYO_CHANNEL_TAG=cryo-latest" >> "$GITHUB_ENV"
+          fi
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - name: Login to GHCR
+        uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Join the per-architecture images
+        id: index
+        run: |
+          set -euo pipefail
+          image=ghcr.io/ethpandaops/xatu
+          docker buildx imagetools create \
+            --tag "${image}:${CRYO_IMAGE_VERSION}-cryo" \
+            --tag "${image}:${CRYO_CHANNEL_TAG}" \
+            "${image}:${CRYO_IMAGE_VERSION}-cryo-amd64" \
+            "${image}:${CRYO_IMAGE_VERSION}-cryo-arm64"
+          digest=$(docker buildx imagetools inspect "${image}:${CRYO_IMAGE_VERSION}-cryo" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+      - name: Attest xatu+cryo image
         id: attest
         uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
         with:
-          goreleaser-artifacts: dist/artifacts.json
-          mirror: "false"
-      - name: Attest xatu+cryo image
-        id: attest-cryo
-        uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
-        with:
+          image: xatu
           tags: |
             ${{ env.CRYO_IMAGE_VERSION }}-cryo
-            ${{ env.RELEASE_SUFFIX && format('{0}-cryo', env.RELEASE_SUFFIX) || 'cryo-latest' }}
-          digest: ${{ steps.build-cryo.outputs.digest }}
+            ${{ env.CRYO_CHANNEL_TAG }}
+          digest: ${{ steps.index.outputs.digest }}
           mirror: "false"
 
   # Separate job, so "Re-run failed jobs" retries only the mirror and never
   # rebuilds the images.
   mirror:
-    needs: goreleaser
+    needs: [goreleaser, cryo]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -181,6 +251,6 @@ jobs:
         uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
         with:
           image: ${{ needs.goreleaser.outputs.image }}
-          tags: ${{ needs.goreleaser.outputs.digests }} ${{ needs.goreleaser.outputs.cryo-digests }}
+          tags: ${{ needs.goreleaser.outputs.digests }} ${{ needs.cryo.outputs.digests }}
           attest: "false"
           mirror-url: ${{ secrets.IMAGE_MIRROR_URL }}

@@ -30,3 +30,4 @@ tracing.workspace = true
 
 [dev-dependencies]
 clickhouse.workspace = true
+tower.workspace = true

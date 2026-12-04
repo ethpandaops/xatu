@@ -10431,6 +10431,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "tokio",
+ "tower",
  "tracing",
  "xatu-clickhouse",
  "xatu-common",

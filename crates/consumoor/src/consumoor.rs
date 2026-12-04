@@ -3,10 +3,10 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Result, anyhow, bail};
-use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::get;
+use axum::{Json, Router};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
@@ -118,15 +118,6 @@ async fn wait_for_signal() {
     }
 }
 
-fn not_ready_body(error: &str) -> String {
-    let error = serde_json::Value::String(error.to_string())
-        .to_string()
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('&', "\\u0026");
-    format!("{{\"status\":\"not ready\",\"error\":{error}}}\n")
-}
-
 fn health_router(writer: Arc<Writer>) -> Router {
     Router::new()
         .route("/metrics", get(|| async { xatu_common::metrics::gather_text() }))
@@ -154,8 +145,7 @@ fn health_router(writer: Arc<Writer>) -> Router {
                             .into_response(),
                         Err(e) => (
                             StatusCode::SERVICE_UNAVAILABLE,
-                            [("content-type", "application/json")],
-                            not_ready_body(&e.to_string()),
+                            Json(serde_json::json!({"status": "not ready", "error": e.to_string()})),
                         )
                             .into_response(),
                     }
@@ -403,13 +393,39 @@ pub(crate) async fn run(config: Config) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::ServiceExt as _;
+    use xatu_clickhouse::config::ClickHouseConfig;
+
     use super::*;
 
-    #[test]
-    fn not_ready_body_escapes_html_characters() {
+    #[tokio::test]
+    async fn readyz_reports_an_unreachable_clickhouse_as_json() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
+            "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{maxRetries: 0, dialTimeout: 1s}}"
+        ))
+        .unwrap();
+        let writer = Arc::new(Writer::new(&cfg, Metrics::new("xatu", "readyz_test")).unwrap());
+        let ping_error = writer.ping().await.unwrap_err().to_string();
+
+        let response = health_router(writer)
+            .oneshot(Request::get("/readyz").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(response.headers()["content-type"], "application/json");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(
-            not_ready_body("writev tcp a->b: \"x\" & <y>"),
-            "{\"status\":\"not ready\",\"error\":\"writev tcp a-\\u003eb: \\\"x\\\" \\u0026 \\u003cy\\u003e\"}\n"
+            body,
+            serde_json::json!({"status": "not ready", "error": ping_error})
         );
     }
 }

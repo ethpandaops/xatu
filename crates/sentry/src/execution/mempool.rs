@@ -551,6 +551,9 @@ impl MempoolWatcher {
             match item.tx_data {
                 Some(data) => {
                     let hash = item.record.hash.clone();
+                    if !self.mark_processed(&hash) {
+                        continue;
+                    }
                     match super::process_mempool_transaction(&self.sentry, &self.client, &item.record, &data)
                         .await
                     {
@@ -560,7 +563,6 @@ impl MempoolWatcher {
                         }
                         Ok(()) => self.metrics.add_outcome("success", 1),
                     }
-                    self.mark_processed(&hash);
                     self.pending.lock().remove(&hash);
                 }
                 None => {
@@ -672,6 +674,9 @@ impl MempoolWatcher {
                 self.metrics.add_outcome("skipped", 1);
                 continue;
             };
+            if !self.mark_processed(hash) {
+                continue;
+            }
             let data = Arc::new(serde_json::from_str::<Value>(raw.get()).unwrap_or(Value::Null));
             let mut record = record.clone();
             record.tx_data = Some(data.clone());
@@ -682,7 +687,6 @@ impl MempoolWatcher {
                 }
                 Ok(()) => self.metrics.add_outcome("success", 1),
             }
-            self.mark_processed(hash);
             self.pending.lock().remove(hash);
         }
     }
@@ -695,14 +699,15 @@ impl MempoolWatcher {
         self.processed.lock().contains_key(hash)
     }
 
-    fn mark_processed(&self, hash: &str) {
-        let size = {
+    fn mark_processed(&self, hash: &str) -> bool {
+        let (first, size) = {
             let mut processed = self.processed.lock();
-            processed.insert(hash.to_string(), Instant::now());
-            processed.len()
+            let first = processed.insert(hash.to_string(), Instant::now()).is_none();
+            (first, processed.len())
         };
         self.metrics.set_processed_cache_size(size);
         self.metrics.set_queue_size(self.queue_len());
+        first
     }
 
     fn prune_processed(&self) -> usize {
@@ -919,17 +924,6 @@ mod tests {
     }
 
     async fn watcher_with(network: &str, config: ExecutionConfig) -> Arc<MempoolWatcher> {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move {
-            axum::serve(listener, axum::Router::new().route("/", axum::routing::post(rpc))).await
-        });
-        let config = Arc::new(ExecutionConfig {
-            rpc_address: format!("http://{addr}"),
-            ..config
-        });
-        let cancel = CancellationToken::new();
-        let client = Client::new(config.clone(), cancel.clone()).await.unwrap();
         let ethereum = crate::config::EthereumConfig {
             beacon_node_address: "http://127.0.0.1:1".to_string(),
             ..Default::default()
@@ -941,7 +935,233 @@ mod tests {
             beacon,
             Vec::new(),
         );
+        let rpc = axum::Router::new().route("/", axum::routing::post(rpc));
+        watcher_on(network, config, rpc, sentry).await
+    }
+
+    async fn watcher_on(
+        network: &str,
+        config: ExecutionConfig,
+        rpc: axum::Router,
+        sentry: Arc<Sentry>,
+    ) -> Arc<MempoolWatcher> {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, rpc).await });
+        let config = Arc::new(ExecutionConfig {
+            rpc_address: format!("http://{addr}"),
+            ..config
+        });
+        let cancel = CancellationToken::new();
+        let client = Client::new(config.clone(), cancel.clone()).await.unwrap();
         MempoolWatcher::new(sentry, client, config, Metrics::new(network), false, cancel)
+    }
+
+    struct Emitted(mpsc::UnboundedSender<String>);
+
+    #[async_trait::async_trait]
+    impl xatu_common::output::Sink for Emitted {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "emitted"
+        }
+        fn name(&self) -> &'static str {
+            "emitted"
+        }
+        async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
+            for event in events {
+                if let Some(xatu_proto::xatu::decorated_event::Data::MempoolTransactionV2(raw)) = &event.data
+                {
+                    let _ = self.0.send(raw.clone());
+                }
+            }
+            Ok(())
+        }
+    }
+
+    async fn emitting_watcher(
+        network: &str,
+        config: ExecutionConfig,
+        rpc: axum::Router,
+    ) -> (Arc<MempoolWatcher>, mpsc::UnboundedReceiver<String>) {
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let ethereum = crate::config::EthereumConfig {
+            beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+            ..Default::default()
+        };
+        let (beacon, _) = crate::beacon::BeaconNode::new(&ethereum, false, false).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let (emitted, rx) = mpsc::unbounded_channel();
+        let sentry = Sentry::new(
+            crate::config::Config {
+                ethereum,
+                ..Default::default()
+            },
+            String::new(),
+            beacon,
+            vec![Arc::new(Emitted(emitted))],
+        );
+        (watcher_on(network, config, rpc, sentry).await, rx)
+    }
+
+    struct Tx {
+        hash: String,
+        data: Value,
+        raw: String,
+    }
+
+    fn transactions() -> Vec<Tx> {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("testdata/mempool_transactions.json")).unwrap();
+        cases
+            .into_iter()
+            .map(|c| Tx {
+                hash: c["input"]["hash"].as_str().unwrap().to_string(),
+                raw: c["raw"].as_str().unwrap().to_string(),
+                data: c["input"].clone(),
+            })
+            .collect()
+    }
+
+    async fn within<F: Future>(fut: F) -> F::Output {
+        tokio::time::timeout(Duration::from_secs(10), fut)
+            .await
+            .expect("timed out")
+    }
+
+    fn drain(emitted: &mut mpsc::UnboundedReceiver<String>) -> Vec<String> {
+        std::iter::from_fn(|| emitted.try_recv().ok()).collect()
+    }
+
+    struct HeldRpc {
+        txs: HashMap<String, Value>,
+        requested: mpsc::UnboundedSender<()>,
+        release: tokio::sync::Semaphore,
+    }
+
+    impl HeldRpc {
+        fn router(txs: &[&Tx]) -> (Arc<Self>, axum::Router, mpsc::UnboundedReceiver<()>) {
+            let (requested, rx) = mpsc::unbounded_channel();
+            let rpc = Arc::new(Self {
+                txs: txs.iter().map(|t| (t.hash.clone(), t.data.clone())).collect(),
+                requested,
+                release: tokio::sync::Semaphore::new(0),
+            });
+            let router = axum::Router::new()
+                .route("/", axum::routing::post(Self::handle))
+                .with_state(rpc.clone());
+            (rpc, router, rx)
+        }
+
+        async fn handle(
+            axum::extract::State(rpc): axum::extract::State<Arc<Self>>,
+            axum::Json(req): axum::Json<Value>,
+        ) -> axum::Json<Value> {
+            let Value::Array(calls) = req else {
+                panic!("expected a batch request, got {req}");
+            };
+            rpc.requested.send(()).unwrap();
+            rpc.release.acquire().await.unwrap().forget();
+            let results = calls
+                .iter()
+                .map(|call| {
+                    assert_eq!(call["method"], GET_TRANSACTION_BY_HASH);
+                    let tx = call["params"][0]
+                        .as_str()
+                        .and_then(|h| rpc.txs.get(h))
+                        .cloned()
+                        .unwrap_or(Value::Null);
+                    json!({"jsonrpc": "2.0", "id": call["id"], "result": tx})
+                })
+                .collect();
+            axum::Json(Value::Array(results))
+        }
+    }
+
+    fn manually_batched() -> ExecutionConfig {
+        ExecutionConfig {
+            tx_pool_content_enabled: false,
+            processor_worker_count: 1,
+            processing_interval: 3_600_000,
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn data_arriving_while_its_hash_is_fetched_is_emitted_once() {
+        let txs = transactions();
+        let tx = &txs[0];
+        let (rpc, router, mut requested) = HeldRpc::router(&[tx]);
+        let (watcher, mut emitted) =
+            emitting_watcher("mempool-data-during-fetch", manually_batched(), router).await;
+        watcher.start().unwrap();
+
+        watcher.add_pending(tx.hash.clone(), None, "ws_newPendingTransactions");
+        let batch = tokio::spawn({
+            let watcher = watcher.clone();
+            async move { watcher.process_batch().await }
+        });
+        within(requested.recv()).await;
+        watcher.add_pending(
+            tx.hash.clone(),
+            Some(Arc::new(tx.data.clone())),
+            "rpc_txpool_content",
+        );
+        let first = within(emitted.recv()).await;
+        rpc.release.add_permits(1);
+        within(batch).await.unwrap();
+
+        let mut all: Vec<String> = first.into_iter().collect();
+        all.extend(drain(&mut emitted));
+        assert_eq!(all, [tx.raw.as_str()]);
+        watcher.stop().await;
+    }
+
+    #[tokio::test]
+    async fn data_queued_while_its_hash_is_fetched_is_emitted_once() {
+        let txs = transactions();
+        let (tx, later) = (&txs[0], &txs[1]);
+        let (rpc, router, mut requested) = HeldRpc::router(&[tx]);
+        let (watcher, mut emitted) =
+            emitting_watcher("mempool-data-queued-during-fetch", manually_batched(), router).await;
+
+        watcher.add_pending(tx.hash.clone(), None, "ws_newPendingTransactions");
+        let batch = tokio::spawn({
+            let watcher = watcher.clone();
+            async move { watcher.process_batch().await }
+        });
+        within(requested.recv()).await;
+        watcher.add_pending(
+            tx.hash.clone(),
+            Some(Arc::new(tx.data.clone())),
+            "rpc_txpool_content",
+        );
+        rpc.release.add_permits(1);
+        within(batch).await.unwrap();
+        watcher.start().unwrap();
+        watcher.add_pending(
+            later.hash.clone(),
+            Some(Arc::new(later.data.clone())),
+            "rpc_txpool_content",
+        );
+
+        let mut all = vec![within(emitted.recv()).await.unwrap()];
+        while all.last() != Some(&later.raw) {
+            all.push(within(emitted.recv()).await.unwrap());
+        }
+        assert_eq!(all, [tx.raw.as_str(), later.raw.as_str()]);
+        watcher.stop().await;
     }
 
     async fn processing_watcher(network: &str, workers: i64) -> Arc<MempoolWatcher> {

@@ -82,7 +82,7 @@ impl AdaptiveLimiterConfig {
         if !self.enabled {
             return Ok(());
         }
-        let p = "clickhouse.chgo.adaptiveLimiter";
+        let p = "clickhouse.writer.adaptiveLimiter";
         if self.min_limit == 0 {
             bail!("{p}: minLimit must be > 0");
         }
@@ -107,7 +107,7 @@ impl AdaptiveLimiterConfig {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
-pub struct ChGoConfig {
+pub struct WriterConfig {
     pub dial_timeout: Signed,
     pub read_timeout: Signed,
     pub query_timeout: Signed,
@@ -126,7 +126,7 @@ pub struct ChGoConfig {
     pub adaptive_limiter: AdaptiveLimiterConfig,
 }
 
-impl Default for ChGoConfig {
+impl Default for WriterConfig {
     fn default() -> Self {
         Self {
             dial_timeout: sd("5s"),
@@ -149,9 +149,9 @@ impl Default for ChGoConfig {
     }
 }
 
-impl ChGoConfig {
+impl WriterConfig {
     pub fn validate(&self) -> Result<()> {
-        let p = "clickhouse.chgo";
+        let p = "clickhouse.writer";
         if self.dial_timeout.get().is_zero() {
             bail!("{p}: dialTimeout must be > 0");
         }
@@ -207,7 +207,8 @@ pub struct ClickHouseConfig {
     pub fail_on_missing_tables: bool,
     pub defaults: TableConfig,
     pub tables: BTreeMap<String, TableConfig>,
-    pub chgo: ChGoConfig,
+    #[serde(alias = "chgo")]
+    pub writer: WriterConfig,
 }
 
 impl Default for ClickHouseConfig {
@@ -219,7 +220,7 @@ impl Default for ClickHouseConfig {
             fail_on_missing_tables: true,
             defaults: TableConfig::default(),
             tables: BTreeMap::new(),
-            chgo: ChGoConfig::default(),
+            writer: WriterConfig::default(),
         }
     }
 }
@@ -262,7 +263,7 @@ impl ClickHouseConfig {
         self.tls
             .validate()
             .map_err(|e| anyhow::anyhow!("clickhouse.{e}"))?;
-        self.chgo.validate()?;
+        self.writer.validate()?;
         validate_insert_settings(
             &self.defaults.insert_settings,
             "clickhouse.defaults.insertSettings",
@@ -299,6 +300,40 @@ impl ClickHouseConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_writer_block_reads_from_writer_or_its_former_key_chgo_but_not_both() {
+        let block = "{queryTimeout: 7s, maxConns: 3, adaptiveLimiter: {enabled: false}}";
+        let load = |yaml: String| -> Result<serde_json::Value, String> {
+            let direct = serde_yaml::from_str::<ClickHouseConfig>(&yaml)
+                .map(|c| serde_json::to_value(c.writer).unwrap());
+            let sink = serde_yaml::from_str::<crate::sink::SinkConfig>(&yaml)
+                .map(|c| serde_json::to_value(c.clickhouse.writer).unwrap());
+            match (direct, sink) {
+                (Ok(direct), Ok(sink)) => {
+                    assert_eq!(direct, sink, "{yaml}");
+                    Ok(direct)
+                }
+                (Err(direct), Err(sink)) => Err(format!("{direct} | {sink}")),
+                other => {
+                    panic!("the clickhouse config and the clickhouse output disagree on {yaml}: {other:?}")
+                }
+            }
+        };
+
+        let writer = load(format!("dsn: h\nwriter: {block}")).unwrap();
+        let chgo = load(format!("dsn: h\nchgo: {block}")).unwrap();
+        let both = load(format!("dsn: h\nwriter: {block}\nchgo: {block}"));
+
+        assert_eq!(writer, chgo);
+        assert_eq!(writer["queryTimeout"], serde_json::to_value(sd("7s")).unwrap());
+        assert_eq!(writer["maxConns"], 3);
+        assert!(
+            both.as_ref()
+                .is_err_and(|e| e.matches("duplicate field `writer`").count() == 2),
+            "{both:?}"
+        );
+    }
 
     #[test]
     fn canonical_tables_get_quorum_defaults() {

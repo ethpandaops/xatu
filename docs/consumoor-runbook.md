@@ -56,7 +56,7 @@ All metrics use the prefix `xatu_consumoor_`.
 | `messages_dropped_total` | Counter | `event_name`, `reason` | Messages not routed: `no_flattener` (intentionally unsupported event, acknowledged), `no_route_nack` (no route, including events listed in `disabledEvents` that are not intentionally unsupported; NAK'd and replayed), `filtered` | Any `no_route_nack` = the topic is stuck on that event |
 | `messages_rejected_total` | Counter | `reason` | Permanently rejected messages (`decode_error`, `route_rejected`, `write_permanent`, `invalid_event`) | Any increase needs investigation |
 | `decode_errors_total` | Counter | `topic` | Failed to decode message payload | Rising = bad data on topic or encoding mismatch |
-| `kafka_consumer_lag` | Gauge | `topic`, `partition`, `consumer_group` | Committed-offset lag, polled every `lagPollInterval` | Growing = consumption falling behind (topics discovered after startup are not included until a restart) |
+| `kafka_consumer_lag` | Gauge | `topic`, `partition`, `consumer_group` | Committed-offset lag, polled every `lagPollInterval` | Growing = consumption falling behind |
 | `flatten_errors_total` | Counter | `event_name`, `table` | Registered but not incremented by the writer | Use `write_errors_total` and the flatten log lines instead |
 
 ### Write Path Metrics
@@ -84,7 +84,7 @@ The `adaptive_limiter_limit` and `adaptive_limiter_queued` gauges are refreshed 
 
 ### Connection Pool Metrics
 
-Refreshed every `clickhouse.chgo.poolMetricsInterval` (default 15s; 0 disables them). For `http://` and `https://` DSNs the pool counts request slots rather than TCP connections.
+Refreshed every `clickhouse.writer.poolMetricsInterval` (default 15s; 0 disables them). For `http://` and `https://` DSNs the pool counts request slots rather than TCP connections.
 
 | Metric | Type | Description | What to watch |
 |--------|------|-------------|---------------|
@@ -112,7 +112,7 @@ Refreshed every `clickhouse.chgo.poolMetricsInterval` (default 15s; 0 disables t
 
 **What happens internally:**
 1. An INSERT fails with a transient error (connection refused, timeout, etc.). Each attempt is bounded by `queryTimeout`, which the INSERT also carries as `max_execution_time` so ClickHouse ends it at the timeout instead of committing it after its retry started; `KILL QUERY` follows when the user is allowed to run it
-2. The INSERT is retried with exponential backoff (default 3 retries, 100ms base delay, 2s max delay; `write_retries_total`). Only network errors, timeouts and retryable ClickHouse codes are retried here; the final failure logs `Failed to send ch-go batch`
+2. The INSERT is retried with exponential backoff (default 3 retries, 100ms base delay, 2s max delay; `write_retries_total`). Only network errors, timeouts and retryable ClickHouse codes are retried here; the final failure logs `Failed to send ClickHouse batch`
 3. The batch then retries only the failed table in place with exponential backoff (`groupRetryBaseDelay` doubling up to `groupRetryMaxDelay`), logging `Retrying failed tables with backoff`, until it succeeds. While a table is failing, batches take turns: one retries it while the others wait for its outcome, so an outage costs about one failed write per backoff interval per table however many batches are in flight. Messages are NAK'd only on shutdown or after `groupRetryMaxAttempts` when that is set above 0
 4. Failing INSERTs shrink the table's adaptive limit; INSERTs over the limit wait for a slot
 5. Retrying batches hold their in-flight slots; once all `maxInFlight` slots of a topic are held, the stream pauses its partitions and Kafka consumption for that topic stops. Offsets do not advance past the oldest unfinished batch
@@ -227,7 +227,7 @@ A slow ClickHouse alone should not cause rebalances: the stream keeps polling Ka
 
 **Symptoms:**
 - Startup fails with `validating clickhouse tables` or `validating clickhouse columns` (default `failOnMissingTables: true`)
-- With `failOnMissingTables: false`: startup logs `Registered route table does not exist in ClickHouse — INSERTs to this table will be permanently dropped`, then at runtime `write_errors_total` rises for the table and logs show `Failed to send ch-go batch` with ClickHouse's unknown table error and `Retrying failed tables with backoff`
+- With `failOnMissingTables: false`: startup logs `Registered route table does not exist in ClickHouse — INSERTs to this table will be permanently dropped`, then at runtime `write_errors_total` rises for the table and logs show `Failed to send ClickHouse batch` with ClickHouse's unknown table error and `Retrying failed tables with backoff`
 - Despite the startup warning, the unknown table error is not classified as permanent: the batch is retried in place indefinitely (with `groupRetryMaxAttempts: 0`), stalling that topic's stream; nothing goes to the DLQ
 
 **Cause:**
@@ -250,7 +250,7 @@ Common causes of startup failure:
 | **Invalid config** | Process exits immediately with validation error | Check logs for `invalid config:` prefix; fix YAML. Unknown keys are rejected too (`parsing config` error naming the field) |
 | **Kafka unreachable** | `discovering kafka topics` error | Verify broker addresses; Kafka must be reachable at startup (no retry) |
 | **No topics match** | `no kafka topics matched patterns` error | Only fatal with `topicRefreshInterval: 0`; otherwise the topic watcher waits for matching topics |
-| **ClickHouse unreachable** | `opening ch-go connection pool` error after 3 retries | Verify DSN; ClickHouse must be reachable (retries `maxRetries` times with backoff, then exits) |
+| **ClickHouse unreachable** | `opening clickhouse connection pool` error after 3 retries | Verify DSN; ClickHouse must be reachable (retries `maxRetries` times with backoff, then exits) |
 | **Missing tables or columns** | `validating clickhouse tables` / `validating clickhouse columns` error | Apply migrations, or set `failOnMissingTables: false` to downgrade to warnings |
 | **Unknown disabled events** | `unknown disabledEvents:` error | Check event names in `disabledEvents` match proto enum names exactly |
 | **DSN parse error** | `parsing clickhouse DSN` error | Verify DSN format: `clickhouse://host:port/database` (native) or `http(s)://host:port/database` (HTTP) |
@@ -263,14 +263,14 @@ Common causes of startup failure:
    - The stream writes the partial batch it was collecting and stops reading new messages
    - In-flight batches finish their current INSERT (including its own retries); a table that still fails is not retried in place, so its messages stay uncommitted
    - If the window expires, the stream logs `Timed out waiting for in-flight batches during shutdown` and aborts the remaining batches (their INSERTs are cancelled with `KILL QUERY`)
-3. **Offsets are committed.** Each stream commits its stored offsets synchronously and leaves its consumer group
-4. **Writer stops.** Logs `Stopping consumoor` and `Stopping ch-go writer`, waiting for outstanding `KILL QUERY` cancellations
+3. **Offsets are committed.** Each stream commits its stored offsets synchronously and leaves its consumer group. Consumoor waits up to `kafka.shutdownTimeout` for every stream and the topic watcher to stop; past it, it logs `Timed out waiting for streams to stop; abandoning them` and moves on
+4. **Writer stops.** Logs `Stopping consumoor` and `Stopping ClickHouse writer`, waiting for outstanding `KILL QUERY` cancellations
 5. **Process exits**
 
 **Monitor for:**
 - Clean exit (exit code 0)
 - Log line: `Consumoor stopped`
-- If the process does not exit within ~20 seconds (half of `shutdownTimeout`, plus up to 5s per `KILL QUERY` cancellation), it may be stuck committing offsets or cancelling inserts -- check Kafka and ClickHouse connectivity
+- If the process does not exit within ~35 seconds (`shutdownTimeout`, plus up to 5s for outstanding `KILL QUERY` cancellations), it may be stuck committing offsets or cancelling inserts -- check Kafka and ClickHouse connectivity
 
 **Data loss considerations:**
 - Messages consumed but not yet offset-committed will be replayed on restart (at-least-once)
@@ -296,21 +296,23 @@ Common causes of startup failure:
 
 ### Key Knobs
 
+The `clickhouse.writer` block was called `clickhouse.chgo`; that key is still accepted, but a config may set only one of them.
+
 | Parameter | Path | Default | When to adjust |
 |-----------|------|---------|----------------|
 | `outputBatchCount` | `kafka.outputBatchCount` | 10000 | Increase for higher throughput (more rows per INSERT); decrease to reduce memory per batch. 0 = batch by `outputBatchPeriod` only |
 | `outputBatchPeriod` | `kafka.outputBatchPeriod` | 5s | Decrease for lower latency; increase if batches are too small |
 | `maxInFlight` | `kafka.maxInFlight` | 64 | Concurrent batches per topic stream; increase for more throughput, decrease if ClickHouse is overloaded or memory is tight |
 | `commitInterval` | `kafka.commitInterval` | 5s | Decrease to reduce duplicate replay window on crash; increase to reduce Kafka commit overhead |
-| `maxConns` | `clickhouse.chgo.maxConns` | 64 | Increase when `chgo_pool_acquired_resources` sits at `chgo_pool_max_resources` |
-| `queryTimeout` | `clickhouse.chgo.queryTimeout` | 30s | Per INSERT attempt (0 disables); increase if large batches legitimately take longer to insert. Each INSERT also sends the attempt's remaining time as `max_execution_time`, so ClickHouse ends a timed-out insert itself without needing the KILL QUERY grant, and the client waits a tenth of `queryTimeout` longer (1 to 5 s) for that answer before it abandons the attempt; an explicit `insertSettings.max_execution_time` replaces it |
-| `maxRetries` | `clickhouse.chgo.maxRetries` | 3 | Increase if transient ClickHouse errors are frequent but recover quickly |
-| `groupRetryMaxAttempts` | `clickhouse.chgo.groupRetryMaxAttempts` | 0 | 0 retries transient write failures in place until they succeed, so backpressure pauses the Kafka input. N > 0 NAKs the messages after N retries; the stream then replays them with backoff (100ms up to 5s) until they succeed, rewriting them to every table they route to, so keep it at 0 unless you need that |
-| `groupRetryMaxDelay` | `clickhouse.chgo.groupRetryMaxDelay` | 30s | Cap on the in-place retry backoff (starts at `groupRetryBaseDelay`, default 1s); lower it to resume sooner after ClickHouse recovers |
+| `maxConns` | `clickhouse.writer.maxConns` | 64 | Increase when `chgo_pool_acquired_resources` sits at `chgo_pool_max_resources` |
+| `queryTimeout` | `clickhouse.writer.queryTimeout` | 30s | Per INSERT attempt (0 disables); increase if large batches legitimately take longer to insert. Each INSERT also sends the attempt's remaining time as `max_execution_time`, so ClickHouse ends a timed-out insert itself without needing the KILL QUERY grant, and the client waits a tenth of `queryTimeout` longer (1 to 5 s) for that answer before it abandons the attempt; an explicit `insertSettings.max_execution_time` replaces it |
+| `maxRetries` | `clickhouse.writer.maxRetries` | 3 | Increase if transient ClickHouse errors are frequent but recover quickly |
+| `groupRetryMaxAttempts` | `clickhouse.writer.groupRetryMaxAttempts` | 0 | 0 retries transient write failures in place until they succeed, so backpressure pauses the Kafka input. N > 0 NAKs the messages after N retries; the stream then replays them with backoff (100ms up to 5s) until they succeed, rewriting them to every table they route to, so keep it at 0 unless you need that |
+| `groupRetryMaxDelay` | `clickhouse.writer.groupRetryMaxDelay` | 30s | Cap on the in-place retry backoff (starts at `groupRetryBaseDelay`, default 1s); lower it to resume sooner after ClickHouse recovers |
 | `sessionTimeoutMs` | `kafka.sessionTimeoutMs` | 30000 | Increase if rebalances are frequent due to missed heartbeats |
-| `adaptiveLimiter.enabled` | `clickhouse.chgo.adaptiveLimiter.enabled` | true | Per-table adaptive (Gradient2) concurrency limiting; INSERTs over the limit wait for a slot. Disable if all tables have uniform latency. `queueInitialRejectionFactor` and `queueMaxRejectionFactor` are validated but have no effect |
-| `adaptiveLimiter.initialLimit` | `clickhouse.chgo.adaptiveLimiter.initialLimit` | 8 | Starting concurrent INSERTs per table before adaptation |
-| `adaptiveLimiter.maxLimit` | `clickhouse.chgo.adaptiveLimiter.maxLimit` | 50 | Upper bound on concurrent INSERTs per table |
+| `adaptiveLimiter.enabled` | `clickhouse.writer.adaptiveLimiter.enabled` | true | Per-table adaptive (Gradient2) concurrency limiting; INSERTs over the limit wait for a slot. Disable if all tables have uniform latency. `queueInitialRejectionFactor` and `queueMaxRejectionFactor` are validated but have no effect |
+| `adaptiveLimiter.initialLimit` | `clickhouse.writer.adaptiveLimiter.initialLimit` | 8 | Starting concurrent INSERTs per table before adaptation |
+| `adaptiveLimiter.maxLimit` | `clickhouse.writer.adaptiveLimiter.maxLimit` | 50 | Upper bound on concurrent INSERTs per table |
 | `topicOverrides` | `kafka.topicOverrides.<topic>` | (none) | Per-topic overrides for `outputBatchCount`, `outputBatchPeriod`, and `maxInFlight`; matched by exact topic name |
 | `tableSuffix` | `clickhouse.tableSuffix` | (empty) | Set to `_local` to bypass Distributed tables in clustered setups |
 

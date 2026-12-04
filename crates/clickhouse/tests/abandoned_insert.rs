@@ -83,7 +83,7 @@ async fn an_insert_abandoned_on_timeout_is_killed_on_the_server() {
     });
 
     let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-        "dsn: http://127.0.0.1:{port}/default\nchgo: {{queryTimeout: 300ms, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+        "dsn: http://127.0.0.1:{port}/default\nwriter: {{queryTimeout: 300ms, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
     ))
     .unwrap();
     let mut writer = Writer::new(&cfg, Metrics::new("xatu", "abandoned_insert_test")).unwrap();
@@ -120,6 +120,82 @@ async fn an_insert_abandoned_on_timeout_is_killed_on_the_server() {
         }
     }
     assert!(killed, "the abandoned insert's query_id is killed");
+}
+
+async fn reset_inserts(mut conn: TcpStream, seen: Arc<Mutex<Seen>>) {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 8192];
+    let head_end = loop {
+        let Ok(n) = conn.read(&mut chunk).await else {
+            return;
+        };
+        if n == 0 {
+            return;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            break i + 4;
+        }
+    };
+    let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
+    let request_line = head.lines().next().unwrap_or_default().to_string();
+    if request_line.contains("INSERT") {
+        let id = query_param(&request_line, "query_id").unwrap_or_default();
+        seen.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert_query_ids
+            .push(id);
+        return;
+    }
+    let mut body = buf[head_end..].to_vec();
+    while !body.windows(4).any(|w| w == b"SYNC") {
+        match conn.read(&mut chunk).await {
+            Ok(n) if n > 0 => body.extend_from_slice(&chunk[..n]),
+            _ => break,
+        }
+    }
+    seen.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .other_bodies
+        .push(String::from_utf8_lossy(&body).to_string());
+    let _ = conn
+        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        .await;
+}
+
+#[tokio::test]
+async fn an_insert_whose_connection_resets_is_killed_before_the_write_fails() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let seen = Arc::new(Mutex::new(Seen::default()));
+    let accept_seen = seen.clone();
+    tokio::spawn(async move {
+        while let Ok((conn, _)) = listener.accept().await {
+            tokio::spawn(reset_inserts(conn, accept_seen.clone()));
+        }
+    });
+    let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
+        "dsn: http://127.0.0.1:{port}/default\nwriter: {{queryTimeout: 30s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+    ))
+    .unwrap();
+    let mut writer = Writer::new(&cfg, Metrics::new("xatu", "reset_insert_test")).unwrap();
+    let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
+    writer.register_routes(&routes);
+    let writer = Arc::new(writer);
+
+    assert!(!flush_head(&writer).await.unwrap(), "the reset insert fails");
+
+    let seen = seen.lock().unwrap();
+    let [id] = seen.insert_query_ids.as_slice() else {
+        panic!("one insert reached the server: {:?}", seen.insert_query_ids);
+    };
+    assert!(
+        seen.other_bodies
+            .iter()
+            .any(|b| b.contains("KILL QUERY") && b.contains(id.as_str())),
+        "the insert whose outcome is unknown is killed before the write reports its failure: {:?}",
+        seen.other_bodies
+    );
 }
 
 fn head_event() -> serde_json::Result<DecoratedEvent> {
@@ -199,7 +275,7 @@ async fn abandoned_insert_on_server(admin_dsn: &str) -> anyhow::Result<Vec<(Stri
         admin_dsn,
         &admin,
         true,
-        "chgo: {queryTimeout: 500ms, maxRetries: 0, adaptiveLimiter: {enabled: false}}",
+        "writer: {queryTimeout: 500ms, maxRetries: 0, adaptiveLimiter: {enabled: false}}",
     )
     .await?;
     if flush_head(&writer).await? {
@@ -281,7 +357,7 @@ async fn a_connection_abandoned_mid_insert_is_not_reused_over_the_native_protoco
             &dsn,
             &admin,
             false,
-            "chgo: {queryTimeout: 500ms, maxRetries: 0, maxConns: 1}\ndefaults: {insertSettings: {max_execution_time: 0}}",
+            "writer: {queryTimeout: 500ms, maxRetries: 0, maxConns: 1}\ndefaults: {insertSettings: {max_execution_time: 0}}",
         )
             .await
             .unwrap();
@@ -333,7 +409,7 @@ async fn answer_insert_with(mut conn: TcpStream, hello: Vec<u8>, answer: Vec<u8>
             return;
         }
         received.extend_from_slice(&chunk[..n]);
-        if received.windows(6).any(|w| w == b"INSERT") {
+        if received.windows(6).any(|w| w == b"INSERT") || received.windows(4).any(|w| w == b"KILL") {
             break;
         }
     }
@@ -353,7 +429,7 @@ async fn an_insert_answered_with_another_querys_result_fails_over_the_native_pro
         }
     });
     let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-        "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{queryTimeout: 5s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+        "dsn: clickhouse://default@127.0.0.1:{port}/default\nwriter: {{queryTimeout: 5s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
     ))
     .unwrap();
     let mut writer = Writer::new(&cfg, Metrics::new("xatu", "out_of_sync_insert_test")).unwrap();

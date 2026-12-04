@@ -129,3 +129,32 @@ fn the_contract_fixture_covers_the_required_routes_and_shapes() {
         "the fixture has an event that is rejected as invalid"
     );
 }
+
+#[test]
+fn an_item_that_fails_to_convert_leaves_no_rows_of_its_event() {
+    let event: DecoratedEvent = serde_json::from_value(serde_json::json!({
+        "event": {"name": "EXECUTION_CANONICAL_BALANCE_DIFFS"},
+        "EXECUTION_CANONICAL_BALANCE_DIFFS": {"balance_diffs": [
+            {"from_value": "1", "to_value": "2"},
+            {"from_value": "not a number", "to_value": "2"},
+        ]},
+    }))
+    .unwrap();
+    let route = all()
+        .into_iter()
+        .find(|r| r.table_name() == "canonical_execution_balance_diffs")
+        .unwrap();
+    let mut batch = route.new_batch();
+
+    let outcome = batch.flatten_to(&event);
+
+    assert!(
+        outcome.as_ref().is_err_and(FlattenError::is_invalid),
+        "{outcome:?}"
+    );
+    assert_eq!(
+        batch.rows(),
+        0,
+        "the valid first item is not written without the second"
+    );
+}

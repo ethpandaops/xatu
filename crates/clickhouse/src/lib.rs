@@ -56,7 +56,7 @@ pub enum WriteError {
     Transport(String),
     #[error("timeout expired")]
     Timeout,
-    #[error("context canceled")]
+    #[error("cancelled")]
     Cancelled,
     #[error("{0}")]
     Other(String),

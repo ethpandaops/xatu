@@ -21,6 +21,7 @@ pub struct Outcome {
 
 pub struct Engine {
     routes_by_event: HashMap<Name, Vec<Arc<dyn Route>>>,
+    disabled: HashSet<Name>,
     metrics: Option<Arc<Metrics>>,
     sampler: LogSampler,
 }
@@ -56,11 +57,12 @@ impl Engine {
         }
         tracing::info!(
             registered_events = routes_by_event.len(),
-            disabled_events = disabled.iter().collect::<HashSet<_>>().len(),
+            disabled_events = disabled.len(),
             "Routing engine initialized"
         );
         Self {
             routes_by_event,
+            disabled,
             metrics,
             sampler: LogSampler::new(Duration::from_secs(30)),
         }
@@ -75,6 +77,17 @@ impl Engine {
         };
         let name = Name::try_from(ev.name).unwrap_or(Name::BeaconApiEthV1EventsUnknown);
         let name_str = name.as_str_name();
+        if self.disabled.contains(&name) {
+            if let Some(m) = &self.metrics {
+                m.messages_dropped
+                    .with_label_values(&[name_str, "disabled"])
+                    .inc();
+            }
+            return Outcome {
+                tables: Vec::new(),
+                status: Status::Delivered,
+            };
+        }
         let Some(routes) = self.routes_by_event.get(&name) else {
             if let Some(reason) = unsupported_reason(name) {
                 if let Some(m) = &self.metrics {
@@ -147,5 +160,30 @@ impl Engine {
             tables,
             status: Status::Delivered,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use xatu_proto::xatu::Event;
+
+    use super::*;
+
+    #[test]
+    fn disabled_events_are_delivered_without_tables() {
+        let routes: Vec<Arc<dyn Route>> = crate::route::all().into_iter().map(Arc::from).collect();
+        let engine = Engine::new(&routes, &[Name::BeaconApiEthV1EventsHeadV2], None);
+        let event = DecoratedEvent {
+            event: Some(Event {
+                name: Name::BeaconApiEthV1EventsHeadV2.into(),
+                ..Event::default()
+            }),
+            ..DecoratedEvent::default()
+        };
+
+        let outcome = engine.route(&event);
+
+        assert_eq!(outcome.status, Status::Delivered);
+        assert_eq!(outcome.tables, Vec::<&str>::new());
     }
 }

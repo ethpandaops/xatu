@@ -53,7 +53,7 @@ clickhouse:
   #   certFile: /path/to/client-cert.pem
   #   keyFile: /path/to/client-key.pem
   #   insecureSkipVerify: false
-  # chgo:
+  # writer:  # also read from the former key chgo
   #   dialTimeout: 5s
   #   readTimeout: 30s
   #   queryTimeout: 30s

@@ -96,7 +96,7 @@ async fn write_and_read_back_into(
 
     let base = dsn.rsplit_once('/').map_or(dsn, |(b, _)| b);
     let cfg: ClickHouseConfig =
-        serde_yaml::from_str(&format!("dsn: {base}/{database}\nchgo: {{maxRetries: 0}}"))?;
+        serde_yaml::from_str(&format!("dsn: {base}/{database}\nwriter: {{maxRetries: 0}}"))?;
     let mut writer = Writer::new(&cfg, Metrics::new("xatu", "row_readback_test"))?;
     writer.register_routes(&routes);
     let writer = Arc::new(writer);

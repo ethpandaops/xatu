@@ -62,7 +62,6 @@ pub(crate) fn depth_map(src: &std::collections::HashMap<u32, u64>) -> std::colle
         .collect()
 }
 
-// Overflow saturates; anything but decimal digits is zero.
 pub(crate) fn u64_digits(s: &str) -> u64 {
     if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) {
         s.parse::<u64>().unwrap_or(u64::MAX)

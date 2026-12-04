@@ -1,11 +1,13 @@
 use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use rdkafka::consumer::{Consumer, StreamConsumer};
 use rdkafka::topic_partition_list::Offset;
 use tokio::sync::watch;
 
-use xatu_clickhouse::telemetry::Metrics;
+use crate::metrics::Metrics;
 
 use super::KafkaContext;
 
@@ -13,6 +15,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 const COMPONENT: &str = "lag_monitor";
 const GROUP_ID_NOT_FOUND: &str = "GROUP_ID_NOT_FOUND: The group id does not exist.";
 
+#[derive(Clone)]
 pub struct LagTarget {
     pub topic: String,
     pub group: String,
@@ -82,20 +85,22 @@ fn poll(targets: &[LagTarget], metrics: &Metrics) {
     }
 }
 
+/// The streams the lag monitor polls; streams started later are added to it.
+pub type LagTargets = Arc<Mutex<Vec<LagTarget>>>;
+
 pub async fn run(
-    targets: Vec<LagTarget>,
+    targets: LagTargets,
     interval: Duration,
     metrics: Arc<Metrics>,
     mut shutdown: watch::Receiver<bool>,
 ) {
-    let targets = Arc::new(targets);
     let mut ticker = tokio::time::interval(interval);
     loop {
         tokio::select! {
             _ = ticker.tick() => {}
-            _ = shutdown.changed() => return,
+            _ = shutdown.wait_for(|stop| *stop) => return,
         }
-        let t = targets.clone();
+        let t = targets.lock().clone();
         let m = metrics.clone();
         let _ = tokio::task::spawn_blocking(move || poll(&t, &m)).await;
     }

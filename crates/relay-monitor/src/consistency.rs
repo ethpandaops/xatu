@@ -84,6 +84,11 @@ pub(crate) struct BatchRequest {
     pub(crate) batch_size: i64,
 }
 
+enum Next {
+    Slot(u64),
+    Batch(BatchRequest),
+}
+
 pub(crate) struct FillIterator {
     process: Process,
     typ: RelayMonitorType,
@@ -398,21 +403,22 @@ impl Worker {
                 () = self.monitor.inflight.stopped() => return,
             }
             for (iter, cursor) in &order {
-                let processed = if *cursor {
-                    self.try_process_batch(iter).await
-                } else {
-                    self.try_process_slot(iter).await
-                };
-                if processed {
+                if self.try_process(iter, *cursor).await {
                     break;
                 }
             }
         }
     }
 
-    async fn try_process_batch(&self, iter: &FillIterator) -> bool {
-        let batch = match iter.next_batch().await {
-            Ok(Some(b)) => b,
+    async fn try_process(&self, iter: &FillIterator, cursor: bool) -> bool {
+        let (next, what) = if cursor {
+            (iter.next_batch().await.map(|b| b.map(Next::Batch)), "batch")
+        } else {
+            (iter.next().await.map(|s| s.map(Next::Slot)), "slot")
+        };
+        match next {
+            Ok(Some(Next::Batch(batch))) => self.process_batch(iter, batch).await,
+            Ok(Some(Next::Slot(slot))) => self.process_slot(iter, slot).await,
             Ok(None) => {
                 set_lag(iter.process, self.relay.name(), iter.typ, &self.network, 0);
                 return false;
@@ -424,35 +430,11 @@ impl Worker {
                     process = iter.process.as_str(),
                     relay = self.relay.name(),
                     component = COMPONENT,
-                    "Failed to get next batch"
+                    "Failed to get next {what}"
                 );
                 return false;
             }
-        };
-        self.process_batch(iter, batch).await;
-        true
-    }
-
-    async fn try_process_slot(&self, iter: &FillIterator) -> bool {
-        let slot = match iter.next().await {
-            Ok(Some(s)) => s,
-            Ok(None) => {
-                set_lag(iter.process, self.relay.name(), iter.typ, &self.network, 0);
-                return false;
-            }
-            Err(e) => {
-                tracing::error!(
-                    error = format!("{e:#}"),
-                    event_type = iter.typ.as_str_name(),
-                    process = iter.process.as_str(),
-                    relay = self.relay.name(),
-                    component = COMPONENT,
-                    "Failed to get next slot"
-                );
-                return false;
-            }
-        };
-        self.process_slot(iter, slot).await;
+        }
         true
     }
 
@@ -488,6 +470,13 @@ impl Worker {
         iter: &FillIterator,
         params: &Params,
     ) -> Result<Option<crate::monitor::FetchSummary>> {
+        tokio::select! {
+            () = self.limiter.until_ready() => {}
+            () = self.monitor.inflight.stopped() => return Ok(None),
+        }
+        let Some(_fetching) = self.monitor.inflight.begin() else {
+            return Ok(None);
+        };
         match iter.typ {
             RelayMonitorType::RelayMonitorBidTrace => self
                 .monitor
@@ -518,17 +507,8 @@ impl Worker {
             };
         }
         log!(debug, "Processing slot");
-        tokio::select! {
-            () = self.limiter.until_ready() => {}
-            () = self.monitor.inflight.stopped() => return,
-        }
-        let Some(fetching) = self.monitor.inflight.begin() else {
-            return;
-        };
         let params = Params::from([("slot", slot.to_string())]);
-        let fetched = self.fetch(iter, &params).await;
-        drop(fetching);
-        match fetched {
+        match self.fetch(iter, &params).await {
             Ok(Some(_)) => {}
             Ok(None) => return,
             Err(e) => {
@@ -557,16 +537,7 @@ impl Worker {
             };
         }
         log!(debug, "Processing batch");
-        tokio::select! {
-            () = self.limiter.until_ready() => {}
-            () = self.monitor.inflight.stopped() => return,
-        }
-        let Some(fetching) = self.monitor.inflight.begin() else {
-            return;
-        };
-        let fetched = self.fetch(iter, &batch.params).await;
-        drop(fetching);
-        let summary = match fetched {
+        let summary = match self.fetch(iter, &batch.params).await {
             Ok(Some(s)) => s,
             Ok(None) => return,
             Err(e) => {

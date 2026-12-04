@@ -1,22 +1,33 @@
 name: Devnet release branches
 
-# Gives every devnet a release/<network> branch and dispatches
-# build-branch.yaml on it, which publishes ethpandaops/xatu:<network>,
-# ethpandaops/xatu:<network>-debian and ethpandaops/xatu:<network>-cryo for the
-# platform deployment to run.
+# Gives every devnet a release/<network> branch. Creating the branch starts
+# build-branch.yaml through its push trigger, which publishes
+# ethpandaops/xatu:<network>, ethpandaops/xatu:<network>-debian and
+# ethpandaops/xatu:<network>-cryo for the platform deployment to run.
 #
 # A devnet's network is <class>-<dir>, or just <dir> when it already starts
 # with <class>-, for each kubernetes/<dir> in a non-archived
 # ethpandaops/<class>-devnets repo (template-devnets excluded).
-# Missing branches are created from master. Existing branches are never
-# touched: they are created through the refs API, which refuses a ref that
-# already exists, so this can't move, force-push, or delete one.
 #
-# Runs with GITHUB_TOKEN only. A branch it creates starts no push workflows,
-# so it dispatches build-branch.yaml explicitly, which a GITHUB_TOKEN dispatch
-# does start. GITHUB_TOKEN lists the org's public repos only; the private
-# *-devnets repos (lean-devnets, forkchoice-devnets) have no kubernetes/
-# directory, so no networks are missed.
+# A missing branch is cut from the class's latest devnet branch, so devnet
+# work carries over from one devnet to the next: the branch of the class's
+# highest-numbered running devnet, else its highest-numbered release/
+# <class>-devnet-<N>, counting only devnets numbered below the new one (all of
+# them for shadowforks and testnets). A class with neither starts from master.
+# master is then merged into the new branch.
+#
+# Existing branches are never touched: they are created through the refs API,
+# which refuses a ref that already exists, so this can't move, force-push, or
+# delete one.
+#
+# Branches are created with a token from the ethpandaops-ci GitHub App
+# (secrets CI_APP_ID and CI_APP_PRIVATE_KEY), scoped to this repository with
+# contents write only: release/* is protected, and the App is allowed to
+# create branches there. Unlike a GITHUB_TOKEN push, an App push starts
+# workflows. Everything else runs with GITHUB_TOKEN, which lists the org's
+# public repos only; the private *-devnets repos (lean-devnets,
+# forkchoice-devnets) have no kubernetes/ directory, so no networks are
+# missed. The App token is only requested when a branch is missing.
 on:
   schedule:
     - cron: '23 * * * *'
@@ -37,13 +48,12 @@ jobs:
   create:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # create release branches
-      actions: write # dispatch build-branch.yaml on them
+      contents: read
     steps:
-      - name: Create missing release branches
+      - name: Find missing release branches
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          DRY_RUN: ${{ inputs.dry-run && 'true' || 'false' }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -54,7 +64,11 @@ jobs:
             | select(.name | endswith("-devnets")) | select(.archived | not)
             | select(.name != "template-devnets") | .name' | sort)
 
-          networks=()
+          existing=$(gh api --paginate "repos/${REPO}/git/matching-refs/heads/release/" --jq '.[].ref')
+          master=$(gh api "repos/${REPO}/git/ref/heads/master" --jq '.object.sha')
+
+          # Every network, as <class> <network>.
+          : > "$RUNNER_TEMP/networks.txt"
           for repo in $repos; do
             if ! dirs=$(gh api "repos/${org}/${repo}/contents/kubernetes" --jq '.[] | select(.type == "dir") | .name' 2>&1); then
               if [[ $dirs == *"(HTTP 404)"* ]]; then
@@ -74,40 +88,104 @@ jobs:
                 echo "::warning::${repo}: skipping kubernetes/${dir}, ${network} is not a valid network name"
                 continue
               fi
-              echo "${repo}: ${network}"
-              networks+=("$network")
+              echo "${class} ${network}" >> "$RUNNER_TEMP/networks.txt"
             done
           done
 
-          existing=$(gh api --paginate "repos/${REPO}/git/matching-refs/heads/release/" --jq '.[].ref')
-          master=$(gh api "repos/${REPO}/git/ref/heads/master" --jq '.object.sha')
+          # Prints the highest-numbered release/<class>-devnet-<N> branch among
+          # the refs on stdin, below max when max is set.
+          highest() {
+            local class=$1 max=$2 ref n best="" best_n=-1
+            while read -r ref; do
+              [[ $ref =~ ^refs/heads/release/${class}-devnet-([0-9]+)$ ]] || continue
+              n=$((10#${BASH_REMATCH[1]}))
+              [[ -n $max ]] && (( n >= max )) && continue
+              (( n > best_n )) && best_n=$n && best=${ref#refs/heads/}
+            done
+            echo "$best"
+          }
 
-          echo "| Network | Branch |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
-          for network in "${networks[@]}"; do
-            ref="refs/heads/release/${network}"
-            if grep -qxF "$ref" <<<"$existing"; then
-              result="exists"
-            elif [[ $DRY_RUN == true ]]; then
-              result="would create from master ${master:0:7}"
-            elif gh api -X POST "repos/${REPO}/git/refs" -f ref="$ref" -f sha="$master" --silent; then
-              result="created from master ${master:0:7}"
-              # Later runs skip the existing branch, so a failed dispatch
-              # needs a manual one.
-              if gh workflow run build-branch.yaml -R "$REPO" --ref "release/${network}"; then
-                result="${result}, build dispatched"
-              else
-                echo "::error::Failed to dispatch build-branch.yaml on release/${network}. Run: gh workflow run build-branch.yaml -R ${REPO} --ref release/${network}"
-                result="${result}, build dispatch failed"
-                failed=1
+          all_networks=$(cat "$RUNNER_TEMP/networks.txt")
+          : > "$RUNNER_TEMP/plan.tsv"
+          while read -r class network; do
+            [[ -n $network ]] || continue
+            if grep -qxF "refs/heads/release/${network}" <<<"$existing"; then
+              echo "${network}: exists"
+              continue
+            fi
+            own=""
+            [[ $network =~ ^${class}-devnet-([0-9]+)$ ]] && own=$((10#${BASH_REMATCH[1]}))
+            # Base: the branch of the class's highest-numbered running devnet
+            # (one with a kubernetes/ directory), else the class's
+            # highest-numbered branch, else master. Only devnets numbered below
+            # this one count, so a lower number never inherits from a later one.
+            active=$(awk -v c="$class" '$1 == c { print "refs/heads/release/" $2 }' <<<"$all_networks" |
+              while read -r ref; do grep -xF "$ref" <<<"$existing" || true; done)
+            base=$(highest "$class" "$own" <<<"$active")
+            [[ -n $base ]] || base=$(highest "$class" "$own" <<<"$existing")
+            if [[ -n $base ]]; then
+              sha=$(gh api "repos/${REPO}/git/ref/heads/${base}" --jq '.object.sha')
+            else
+              base=master
+              sha=$master
+            fi
+            echo "${network}: missing, base ${base} ${sha:0:7}"
+            printf '%s\t%s\t%s\n' "$network" "$base" "$sha" >> "$RUNNER_TEMP/plan.tsv"
+          done <<<"$all_networks"
+
+          if [[ -s "$RUNNER_TEMP/plan.tsv" ]]; then
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "missing=false" >> "$GITHUB_OUTPUT"
+            echo "No release branches missing." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$failed"
+
+      - name: Get ethpandaops-ci token
+        id: app-token
+        if: steps.plan.outputs.missing == 'true' && !inputs.dry-run
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          owner: ethpandaops
+          repositories: xatu
+          permission-contents: write
+
+      - name: Create release branches
+        if: steps.plan.outputs.missing == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          DRY_RUN: ${{ inputs.dry-run && 'true' || 'false' }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          failed=0
+          echo "| Network | Base | Branch |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r network base sha; do
+            if [[ $DRY_RUN == true ]]; then
+              result="would create"
+            elif gh api -X POST "repos/${REPO}/git/refs" -f ref="refs/heads/release/${network}" -f sha="$sha" --silent; then
+              result="created"
+              # A devnet base can lag master; bring master in so the first
+              # image has it. Each push starts build-branch.yaml, and the later
+              # one cancels the earlier.
+              if [[ $base != master ]]; then
+                if out=$(gh api -X POST "repos/${REPO}/merges" -f base="release/${network}" -f head=master \
+                    -f commit_message="Merge master into release/${network}" 2>&1); then
+                  result="${result}, master merged"
+                else
+                  echo "::warning::release/${network}: merging master failed, merge it by hand: ${out}"
+                  result="${result}, master merge failed"
+                fi
               fi
             else
-              echo "::error::Failed to create release/${network}"
+              echo "::error::Failed to create release/${network} from ${base}"
               result="failed"
               failed=1
             fi
-            echo "release/${network}: ${result}"
-            echo "| ${network} | ${result} |" >> "$GITHUB_STEP_SUMMARY"
-          done
-
+            echo "release/${network} from ${base} ${sha:0:7}: ${result}"
+            echo "| ${network} | ${base} ${sha:0:7} | ${result} |" >> "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/plan.tsv"
           exit "$failed"

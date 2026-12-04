@@ -8,7 +8,7 @@ use ssz::Encode;
 use types::{
     BeaconState, Builder, BuilderDepositRequest, BuilderExitRequest, BuilderPendingPayment,
     BuilderPendingWithdrawal, ExecutionPayloadBidGloas, PayloadAttestation, SignedBeaconBlock,
-    SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelopeGloas,
+    SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidPq, SignedExecutionPayloadEnvelopeGloas,
 };
 use xatu_proto::xatu::{
     self as x, BlockIdentifier, DecoratedEvent,
@@ -341,38 +341,51 @@ pub(crate) fn payload_attestations(ctx: &Ctx, block: &Block) -> Vec<DecoratedEve
 pub(crate) fn bid(block: &SignedBeaconBlock<E>) -> Option<&ExecutionPayloadBidGloas<E>> {
     match block {
         SignedBeaconBlock::Gloas(b) => Some(&b.message.body.signed_execution_payload_bid.message),
+        SignedBeaconBlock::Pq(b) => Some(&b.message.body.signed_execution_payload_bid.message),
         _ => None,
     }
 }
 
 pub(crate) fn signed_bid(signed: &SignedExecutionPayloadBidGloas<E>) -> v1::SignedExecutionPayloadBid {
-    let m = &signed.message;
     v1::SignedExecutionPayloadBid {
-        message: Some(v1::ExecutionPayloadBid {
-            parent_block_hash: root(&m.parent_block_hash.into_root()),
-            parent_block_root: root(&m.parent_block_root),
-            block_hash: root(&m.block_hash.into_root()),
-            prev_randao: root(&m.prev_randao),
-            fee_recipient: address(&m.fee_recipient),
-            gas_limit: u64v(m.gas_limit),
-            builder_index: u64v(m.builder_index),
-            slot: u64v(m.slot.as_u64()),
-            value: u64v(m.value),
-            execution_payment: u64v(m.execution_payment),
-            blob_kzg_commitments: m.blob_kzg_commitments.iter().map(ssz_hex).collect(),
-            execution_requests_root: root(&m.execution_requests_root),
-        }),
+        message: Some(bid_message(&signed.message)),
         signature: ssz_hex(&signed.signature),
     }
 }
 
+pub(crate) fn signed_bid_pq(signed: &SignedExecutionPayloadBidPq<E>) -> v1::SignedExecutionPayloadBid {
+    v1::SignedExecutionPayloadBid {
+        message: Some(bid_message(&signed.message)),
+        signature: hex0x(signed.signature.as_bytes()),
+    }
+}
+
+fn bid_message(m: &ExecutionPayloadBidGloas<E>) -> v1::ExecutionPayloadBid {
+    v1::ExecutionPayloadBid {
+        parent_block_hash: root(&m.parent_block_hash.into_root()),
+        parent_block_root: root(&m.parent_block_root),
+        block_hash: root(&m.block_hash.into_root()),
+        prev_randao: root(&m.prev_randao),
+        fee_recipient: address(&m.fee_recipient),
+        gas_limit: u64v(m.gas_limit),
+        builder_index: u64v(m.builder_index),
+        slot: u64v(m.slot.as_u64()),
+        value: u64v(m.value),
+        execution_payment: u64v(m.execution_payment),
+        blob_kzg_commitments: m.blob_kzg_commitments.iter().map(ssz_hex).collect(),
+        execution_requests_root: root(&m.execution_requests_root),
+    }
+}
+
 pub(crate) fn execution_payload_bid(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
-    let SignedBeaconBlock::Gloas(b) = &block.block else {
-        return Vec::new();
+    let bid = match &block.block {
+        SignedBeaconBlock::Gloas(b) => signed_bid(&b.message.body.signed_execution_payload_bid),
+        SignedBeaconBlock::Pq(b) => signed_bid_pq(&b.message.body.signed_execution_payload_bid),
+        _ => return Vec::new(),
     };
     vec![ctx.event(
         Name::BeaconApiEthV2BeaconBlockExecutionPayloadBid,
-        D::EthV2BeaconBlockExecutionPayloadBid(signed_bid(&b.message.body.signed_execution_payload_bid)),
+        D::EthV2BeaconBlockExecutionPayloadBid(bid),
         AD::EthV2BeaconBlockExecutionPayloadBid(cm::AdditionalEthV2BeaconBlockExecutionPayloadBidData {
             block: Some(ctx.block_identifier(block)),
         }),

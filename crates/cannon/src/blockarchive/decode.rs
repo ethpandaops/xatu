@@ -1,11 +1,12 @@
 use std::{collections::HashMap, sync::Arc, thread};
 
 use anyhow::{Result, anyhow, bail};
-use ssz::Decode;
-use types::{ChainSpec, ExecutionBlockHash, SignedBeaconBlock, SignedExecutionPayloadEnvelopeGloas};
+use types::{
+    ChainSpec, ExecutionBlockHash, ForkName, SignedBeaconBlock, SignedExecutionPayloadEnvelopeGloas,
+};
 
 use super::e2store::decompress;
-use crate::beacon::{Block, E, block_root};
+use crate::beacon::{Block, E, block_root, decode_envelope};
 
 fn decode_parallel<T: Send>(
     raw: &HashMap<u64, Vec<u8>>,
@@ -112,8 +113,8 @@ pub(super) fn decode_envelopes(
     let decoded = decode_parallel(raw, |slot, compressed| {
         let block = &blocks[&slot];
         let ssz = decompress(compressed)?;
-        let envelope = SignedExecutionPayloadEnvelopeGloas::<E>::from_ssz_bytes(&ssz)
-            .map_err(|e| anyhow!("failed to decode envelope: {e:?}"))?;
+        let pq = block.block.fork_name_unchecked() == ForkName::Pq;
+        let envelope = decode_envelope(&ssz, pq).map_err(|e| anyhow!("failed to decode envelope: {e:?}"))?;
         if envelope.message.beacon_block_root != block.root {
             bail!(
                 "envelope commits to block {:?}, not {:?}",

@@ -1,9 +1,11 @@
 use anyhow::{Result, bail};
 use ssz::Encode;
 use types::{
-    AttestationData, AttestationRef, AttesterSlashingRef, ConsolidationRequest, Deposit, DepositRequest,
-    Eth1Data, ExecutionRequestsElectra, ExecutionRequestsGloas, ProposerSlashingBase, SignedBeaconBlock,
-    SignedBlsToExecutionChange, SignedVoluntaryExit, SyncAggregate, Withdrawal, WithdrawalRequest,
+    AttestationData, AttestationRef, AttesterSlashingPq, AttesterSlashingRef, ConsolidationRequest, Deposit,
+    DepositRequest, Eth1Data, ExecutionRequestsElectra, ExecutionRequestsGloas, ExecutionRequestsPq,
+    IndexedAttestationPq, ProposerSlashingBase, ProposerSlashingPq, SignedBeaconBlock,
+    SignedBeaconBlockHeaderPq, SignedBlsToExecutionChange, SignedVoluntaryExit, SyncAggregate, Withdrawal,
+    WithdrawalRequest,
 };
 use xatu_proto::xatu::eth::{
     v1,
@@ -286,6 +288,85 @@ pub(crate) fn gloas_execution_requests(r: &ExecutionRequestsGloas<E>) -> v1::Ele
     }
 }
 
+pub(crate) fn hex_or_empty(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        String::new()
+    } else {
+        hex0x(bytes)
+    }
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "optional proto message fields take an Option"
+)]
+fn pq_header(h: &SignedBeaconBlockHeaderPq) -> Option<v1::SignedBeaconBlockHeader> {
+    Some(v1::SignedBeaconBlockHeader {
+        message: Some(v1::BeaconBlockHeader {
+            slot: h.message.slot.as_u64(),
+            proposer_index: h.message.proposer_index,
+            parent_root: root(&h.message.parent_root),
+            state_root: root(&h.message.state_root),
+            body_root: root(&h.message.body_root),
+        }),
+        signature: hex0x(h.signature.as_bytes()),
+    })
+}
+
+fn pq_proposer_slashing(s: &ProposerSlashingPq) -> v1::ProposerSlashing {
+    v1::ProposerSlashing {
+        signed_header_1: pq_header(&s.signed_header_1),
+        signed_header_2: pq_header(&s.signed_header_2),
+    }
+}
+
+fn pq_attester_slashing(s: &AttesterSlashingPq<E>) -> v2::AttesterSlashingPq {
+    let indexed = |a: &IndexedAttestationPq<E>| v2::IndexedAttestationPq {
+        attesting_indices: a.attesting_indices.to_vec(),
+        data: attestation_data(&a.data),
+        proof: hex_or_empty(&a.proof),
+    };
+    v2::AttesterSlashingPq {
+        attestation_1: Some(indexed(&s.attestation_1)),
+        attestation_2: Some(indexed(&s.attestation_2)),
+    }
+}
+
+pub(crate) fn pq_execution_requests(r: &ExecutionRequestsPq<E>) -> v2::ExecutionRequestsPq {
+    let shared = gloas_execution_requests(&r.common_requests());
+    v2::ExecutionRequestsPq {
+        deposits: shared.deposits,
+        withdrawals: shared.withdrawals,
+        consolidations: shared.consolidations,
+        builder_deposits: shared.builder_deposits,
+        builder_exits: shared.builder_exits,
+        validator_preregistrations: r
+            .validator_preregistrations
+            .iter()
+            .map(|p| v2::ValidatorPreregistrationRequestPq {
+                pubkey: strv(hex0x(p.pubkey.as_bytes())),
+                withdrawal_credentials: strv(root(&p.withdrawal_credentials)),
+                vrf_root: strv(root(&p.vrf_root)),
+            })
+            .collect(),
+        builder_preregistrations: r
+            .builder_preregistrations
+            .iter()
+            .map(|p| v2::BuilderPreregistrationRequestPq {
+                pubkey: strv(hex0x(p.pubkey.as_bytes())),
+                withdrawal_credentials: strv(root(&p.withdrawal_credentials)),
+            })
+            .collect(),
+        voluntary_exits: r
+            .voluntary_exits
+            .iter()
+            .map(|e| v2::VoluntaryExitRequestPq {
+                pubkey: strv(hex0x(e.pubkey.as_bytes())),
+            })
+            .collect(),
+    }
+}
+
 macro_rules! payload {
     ($ty:ident, $p:ident = $e:expr, { $($extra:tt)* }) => {{
         let $p = $e;
@@ -548,7 +629,32 @@ pub(crate) fn event_block_v2(block: &SignedBeaconBlock<E>) -> Result<v2::EventBl
                 )),
             )
         }
-        other @ (SignedBeaconBlock::Pq(_) | SignedBeaconBlock::Heze(_)) => {
+        SignedBeaconBlock::Pq(b) => {
+            let m = &b.message;
+            let x = &m.body;
+            (
+                v2::BlockVersion::Pq,
+                Message::PqBlock(header!(
+                    BeaconBlockPq,
+                    m,
+                    v2::BeaconBlockBodyPq {
+                        randao_reveal: ssz_hex(&x.randao_reveal),
+                        eth1_data: eth1(&x.eth1_data),
+                        graffiti: hex0x(&x.graffiti.0),
+                        proposer_slashings: x.proposer_slashings.iter().map(pq_proposer_slashing).collect(),
+                        attester_slashings: x.attester_slashings.iter().map(pq_attester_slashing).collect(),
+                        attestations: atts(),
+                        deposits: deposits(&x.deposits),
+                        signed_execution_payload_bid: Some(gloas::signed_bid_pq(
+                            &x.signed_execution_payload_bid
+                        )),
+                        parent_execution_requests: Some(pq_execution_requests(&x.parent_execution_requests)),
+                        proof: hex_or_empty(&x.proof),
+                    }
+                )),
+            )
+        }
+        other @ SignedBeaconBlock::Heze(_) => {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }
     };
@@ -571,7 +677,87 @@ fn proposer_slashings(_slashings: &[ProposerSlashingBase]) -> Vec<v1::ProposerSl
 
 #[cfg(test)]
 mod tests {
+    use types::SignedBeaconBlockPq;
+
     use super::*;
+
+    #[test]
+    fn pq_block_converts_like_the_beacon_api_reports_it() {
+        let raw = include_str!("../../../pkg/proto/eth/testdata/pq_signed_beacon_block.json");
+        let json: serde_json::Value = serde_json::from_str(raw).unwrap();
+        let block = SignedBeaconBlock::Pq(serde_json::from_str::<SignedBeaconBlockPq<E>>(raw).unwrap());
+        let event = event_block_v2(&block).unwrap();
+        assert_eq!(event.version, v2::BlockVersion::Pq as i32);
+        assert_eq!(event.signature, json["signature"].as_str().unwrap());
+        assert_eq!(event.signature.len(), 2 + 2 * 2404);
+        let Some(Message::PqBlock(m)) = event.message else {
+            panic!("not a pq block");
+        };
+        assert_eq!(m.slot.unwrap().value, 10617);
+        assert_eq!(m.proposer_index.unwrap().value, 6961);
+        assert_eq!(
+            m.state_root,
+            "0x38808cfb07e862c9f08120bf52ac8e0eaccfb654ae46bf638d9d006dd072e8b8"
+        );
+        let body = m.body.unwrap();
+        let want = &json["message"]["body"];
+        assert_eq!(
+            body.graffiti,
+            "0x6e696d6275732d676574682d3200000000000000000000000000000000000000"
+        );
+        let reveal: String = want["randao_reveal"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_str().unwrap().trim_start_matches("0x"))
+            .collect();
+        assert_eq!(body.randao_reveal, format!("0x{reveal}"));
+        assert_eq!(body.proof, want["proof"].as_str().unwrap());
+        assert_eq!(body.attestations.len(), 1);
+        assert_eq!(
+            body.attestations[0].aggregation_bits,
+            want["attestations"][0]["aggregation_bits"].as_str().unwrap()
+        );
+        assert_eq!(body.attestations[0].signature, "");
+        assert_eq!(body.attestations[0].data.as_ref().unwrap().slot, 10615);
+        let header = body.proposer_slashings[0].signed_header_2.as_ref().unwrap();
+        let want_header = &want["proposer_slashings"][0]["signed_header_2"];
+        assert_eq!(
+            header.message.as_ref().unwrap().body_root,
+            want_header["message"]["body_root"].as_str().unwrap()
+        );
+        assert_eq!(header.signature, want_header["signature"].as_str().unwrap());
+        let slashing = &body.attester_slashings[0];
+        assert_eq!(slashing.attestation_1.as_ref().unwrap().attesting_indices, [3, 9]);
+        assert_eq!(slashing.attestation_1.as_ref().unwrap().proof, "0x0102");
+        assert_eq!(slashing.attestation_2.as_ref().unwrap().proof, "0x0304");
+        let bid = body.signed_execution_payload_bid.unwrap();
+        let want_bid = &want["signed_execution_payload_bid"];
+        assert_eq!(
+            bid.message.as_ref().unwrap().block_hash,
+            want_bid["message"]["block_hash"].as_str().unwrap()
+        );
+        assert_eq!(bid.message.unwrap().builder_index.unwrap().value, u64::MAX);
+        assert_eq!(bid.signature, want_bid["signature"].as_str().unwrap());
+        let requests = body.parent_execution_requests.unwrap();
+        let value = |v: &Option<xatu_proto::pbjson_types::StringValue>| v.as_ref().unwrap().value.clone();
+        assert_eq!(
+            value(&requests.validator_preregistrations[0].pubkey),
+            format!("0x{}", "11".repeat(32))
+        );
+        assert_eq!(
+            value(&requests.validator_preregistrations[0].vrf_root),
+            format!("0x{}", "33".repeat(32))
+        );
+        assert_eq!(
+            value(&requests.builder_preregistrations[0].withdrawal_credentials),
+            format!("0x{}", "55".repeat(32))
+        );
+        assert_eq!(
+            value(&requests.voluntary_exits[0].pubkey),
+            format!("0x{}", "66".repeat(32))
+        );
+    }
 
     #[test]
     fn gloas_withdrawals_flag_builder_indexes() {

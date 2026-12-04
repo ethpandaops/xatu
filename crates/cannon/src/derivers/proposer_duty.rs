@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use bls::PublicKeyBytes;
 use types::Epoch;
 use xatu_proto::xatu::{
     DecoratedEvent,
@@ -8,7 +9,21 @@ use xatu_proto::xatu::{
     event::Name,
 };
 
-use crate::{beacon::err, convert::ssz_hex, events::Ctx, util::u64v};
+use crate::{
+    beacon::err,
+    events::Ctx,
+    util::{hex0x, u64v},
+};
+
+// Lighthouse widens a 32-byte XMSS duty key to the BLS width with 16 leading zero bytes, which a compressed BLS
+// key never has (its first byte sets the compression flag); the event reports the key as the beacon node does.
+fn duty_pubkey(key: &PublicKeyBytes) -> String {
+    let bytes = key.as_serialized();
+    match bytes.strip_prefix(&[0u8; 16][..]) {
+        Some(xmss) => hex0x(xmss),
+        None => hex0x(bytes),
+    }
+}
 
 pub(super) async fn proposer_duty_events(ctx: &Ctx, epoch: u64) -> Result<Vec<DecoratedEvent>> {
     let beacon = &ctx.beacon;
@@ -28,7 +43,7 @@ pub(super) async fn proposer_duty_events(ctx: &Ctx, epoch: u64) -> Result<Vec<De
                 Name::BeaconApiEthV1ProposerDuty,
                 D::EthV1ProposerDuty(v1::ProposerDuty {
                     slot: u64v(slot),
-                    pubkey: ssz_hex(&d.pubkey),
+                    pubkey: duty_pubkey(&d.pubkey),
                     validator_index: u64v(d.validator_index),
                 }),
                 AD::EthV1ProposerDuty(cm::AdditionalEthV1ProposerDutyData {
@@ -39,4 +54,26 @@ pub(super) async fn proposer_duty_events(ctx: &Ctx, epoch: u64) -> Result<Vec<De
             )
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use eth2::types::ProposerData;
+
+    use super::*;
+
+    #[test]
+    fn duty_keys_are_reported_as_the_beacon_node_serves_them() {
+        let xmss = "0x6f5e0b2396b55bb3c308645d71cbea93ed1ad008fa667a6a473364342ae5ed03";
+        let bls = "0xa99a76ed7796f7be22d5b7e85deeb7c5677e88e511e0b337618f8c4eb61349b4bf2d153f649f7b53359fe8b94a38e44c";
+        for key in [xmss, bls] {
+            let duty: ProposerData = serde_json::from_value(serde_json::json!({
+                "pubkey": key,
+                "validator_index": "1857",
+                "slot": "46848",
+            }))
+            .unwrap();
+            assert_eq!(duty_pubkey(&duty.pubkey), key);
+        }
+    }
 }

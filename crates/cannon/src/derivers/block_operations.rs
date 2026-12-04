@@ -12,7 +12,7 @@ use crate::{
     beacon::{Block, E},
     convert::{address, root, ssz_hex},
     events::Ctx,
-    util::u64v,
+    util::{hex0x, u64v},
 };
 
 pub(super) fn attester_slashing_events(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
@@ -194,29 +194,46 @@ macro_rules! basic_list {
     };
 }
 
+const ZERO_BLS_SIGNATURE: [u8; 96] = [0; 96];
+
 fn proposer_slashings(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::ProposerSlashingV2>> {
-    let header = |h: &types::SignedBeaconBlockHeaderBase| {
+    let header = |h: &types::BeaconBlockHeader, signature: String| {
         Some(v1::SignedBeaconBlockHeaderV2 {
             message: Some(v1::BeaconBlockHeaderV2 {
-                slot: u64v(h.message.slot.as_u64()),
-                proposer_index: u64v(h.message.proposer_index),
-                parent_root: root(&h.message.parent_root),
-                state_root: root(&h.message.state_root),
-                body_root: root(&h.message.body_root),
+                slot: u64v(h.slot.as_u64()),
+                proposer_index: u64v(h.proposer_index),
+                parent_root: root(&h.parent_root),
+                state_root: root(&h.state_root),
+                body_root: root(&h.body_root),
             }),
-            signature: ssz_hex(&h.signature),
+            signature,
         })
     };
+    if let SignedBeaconBlock::Pq(b) = b {
+        return Ok(b
+            .message
+            .body
+            .proposer_slashings
+            .iter()
+            .map(|s| v1::ProposerSlashingV2 {
+                signed_header_1: header(&s.signed_header_1.message, hex0x(&ZERO_BLS_SIGNATURE)),
+                signed_header_2: header(&s.signed_header_2.message, hex0x(&ZERO_BLS_SIGNATURE)),
+            })
+            .collect());
+    }
     Ok(basic_list!(b, proposer_slashings)
         .iter()
         .map(|s| v1::ProposerSlashingV2 {
-            signed_header_1: header(&s.signed_header_1),
-            signed_header_2: header(&s.signed_header_2),
+            signed_header_1: header(&s.signed_header_1.message, ssz_hex(&s.signed_header_1.signature)),
+            signed_header_2: header(&s.signed_header_2.message, ssz_hex(&s.signed_header_2.signature)),
         })
         .collect())
 }
 
 fn voluntary_exits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::SignedVoluntaryExitV2>> {
+    if let SignedBeaconBlock::Pq(_) = b {
+        return Ok(Vec::new());
+    }
     Ok(basic_list!(b, voluntary_exits)
         .iter()
         .map(|e| v1::SignedVoluntaryExitV2 {
@@ -230,7 +247,11 @@ fn voluntary_exits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::SignedVoluntaryEx
 }
 
 fn deposits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::DepositV2>> {
-    Ok(basic_list!(b, deposits)
+    let deposits = match b {
+        SignedBeaconBlock::Pq(b) => &b.message.body.deposits[..],
+        _ => basic_list!(b, deposits),
+    };
+    Ok(deposits
         .iter()
         .map(|d| v1::DepositV2 {
             proof: d.proof.iter().map(root).collect(),
@@ -251,6 +272,7 @@ fn bls_changes(b: &SignedBeaconBlock<E>) -> Result<Vec<v2::SignedBlsToExecutionC
         SignedBeaconBlock::Electra(b) => &b.message.body.bls_to_execution_changes[..],
         SignedBeaconBlock::Fulu(b) => &b.message.body.bls_to_execution_changes[..],
         SignedBeaconBlock::Gloas(b) => &b.message.body.bls_to_execution_changes[..],
+        SignedBeaconBlock::Pq(_) => &[],
         other => bail!(
             "failed to obtain BLS to execution changes: unsupported block version {}",
             other.fork_name_unchecked()

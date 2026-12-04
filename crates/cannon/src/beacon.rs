@@ -25,7 +25,8 @@ use tokio::sync::{Mutex, Semaphore, mpsc};
 use tokio_util::io::{StreamReader, SyncIoBridge};
 use types::{
     BeaconState, ChainSpec, Epoch, EthSpec, Hash256, MainnetEthSpec, SignedBeaconBlock,
-    SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelopeGloas, Slot, Transactions,
+    SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq, Slot,
+    Transactions,
 };
 use xatu_common::metrics;
 
@@ -376,6 +377,7 @@ impl BeaconNode {
         spec.electra_fork_epoch = fork("ELECTRA");
         spec.fulu_fork_epoch = fork("FULU");
         spec.gloas_fork_epoch = fork("GLOAS");
+        spec.pq_fork_epoch = fork("PQ");
         spec.heze_fork_epoch = fork("HEZE");
         if let Some(id) = spec_u64(&raw, "DEPOSIT_CHAIN_ID") {
             spec.deposit_chain_id = id;
@@ -433,6 +435,7 @@ impl BeaconNode {
         spec.electra_fork_epoch = fork("ELECTRA");
         spec.fulu_fork_epoch = fork("FULU");
         spec.gloas_fork_epoch = fork("GLOAS");
+        spec.pq_fork_epoch = fork("PQ");
         spec.heze_fork_epoch = fork("HEZE");
         let meta = Metadata {
             spec: Arc::new(spec),
@@ -908,17 +911,25 @@ impl BeaconNode {
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default()
             .to_string();
-        if version != "gloas" && version != "heze" {
-            bail!("execution payload envelope not available for block version {version}");
-        }
+        let pq = match version.as_str() {
+            "gloas" | "heze" => false,
+            "pq" => true,
+            _ => bail!("execution payload envelope not available for block version {version}"),
+        };
         let ssz = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
             .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"));
         let bytes = response.bytes().await?;
         let envelope = if ssz {
-            SignedExecutionPayloadEnvelopeGloas::<E>::from_ssz_bytes(&bytes)
+            decode_envelope(&bytes, pq)
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e:?}"))?
+        } else if pq {
+            serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopePq<E>>>(&bytes)
+                .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
+                .data
+                .into_projection()
+                .0
         } else {
             serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopeGloas<E>>>(&bytes)
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
@@ -1071,6 +1082,19 @@ fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::CanonicalBlock
             }))
         })
     })
+}
+
+/// Decodes a signed execution payload envelope as its Gloas variant. A PQ envelope keeps its payload and the
+/// execution requests Gloas also has; its XMSS signature and PQ-only requests are dropped.
+pub(crate) fn decode_envelope(
+    bytes: &[u8],
+    pq: bool,
+) -> std::result::Result<SignedExecutionPayloadEnvelopeGloas<E>, ssz::DecodeError> {
+    if pq {
+        SignedExecutionPayloadEnvelopePq::<E>::from_ssz_bytes(bytes).map(|e| e.into_projection().0)
+    } else {
+        SignedExecutionPayloadEnvelopeGloas::<E>::from_ssz_bytes(bytes)
+    }
 }
 
 pub(crate) fn signature_bytes(block: &SignedBeaconBlock<E>) -> Vec<u8> {

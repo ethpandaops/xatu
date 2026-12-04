@@ -78,7 +78,8 @@ fn message_ssz(b: &SignedBeaconBlock<E>) -> Result<Vec<u8>> {
         SignedBeaconBlock::Electra(b) => b.message.as_ssz_bytes(),
         SignedBeaconBlock::Fulu(b) => b.message.as_ssz_bytes(),
         SignedBeaconBlock::Gloas(b) => b.message.as_ssz_bytes(),
-        other @ (SignedBeaconBlock::Pq(_) | SignedBeaconBlock::Heze(_)) => {
+        SignedBeaconBlock::Pq(b) => b.message.as_ssz_bytes(),
+        other @ SignedBeaconBlock::Heze(_) => {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }
     })

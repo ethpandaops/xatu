@@ -445,6 +445,7 @@ fn clickhouse_output(
     serde_yaml::Value::Mapping(output)
 }
 
+#[cfg(any(feature = "cannon", feature = "discovery"))]
 /// Keeps a cannon's or discovery's coordinator state in the shared database
 /// unless the block sets another coordinator type or `ClickHouse` DSN.
 fn clickhouse_coordinator(config: &mut serde_yaml::Value, clickhouse: &ClickHouseConfig) {
@@ -621,6 +622,7 @@ mod tests {
         );
     }
 
+    #[cfg(any(feature = "cannon", feature = "discovery"))]
     #[test]
     fn coordinators_use_the_shared_database_and_its_tls() {
         let clickhouse =

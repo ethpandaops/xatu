@@ -5,6 +5,9 @@ use std::{
 
 const BOM: &[u8] = b"\xEF\xBB\xBF";
 
+/// The most bytes of one event the decoder holds before the stream counts as broken.
+pub(crate) const MAX_MESSAGE: usize = 16 << 20;
+
 /// The event stream reconnect policy: a failed or dropped stream is retried with exponential backoff
 /// (0.5 s growing by 1.5x to 60 s, each delay randomised by ±50%) until 15 minutes after the first
 /// attempt; then the error is logged and the stream starts over a second later. A stream that ends
@@ -31,13 +34,9 @@ impl Backoff {
         if now.saturating_duration_since(self.started) > Self::MAX_ELAPSED {
             return None;
         }
-        Some(self.delay())
-    }
-
-    pub(crate) fn delay(&mut self) -> Duration {
         let current = self.interval;
         self.interval = current.mul_f64(Self::MULTIPLIER).min(Self::MAX);
-        current.mul_f64(0.5 + rand::random::<f64>())
+        Some(current.mul_f64(0.5 + rand::random::<f64>()))
     }
 }
 
@@ -66,6 +65,11 @@ impl Decoder {
                 self.pos = BOM.len();
             }
         }
+    }
+
+    /// Whether the event being decoded has outgrown [`MAX_MESSAGE`].
+    pub(crate) fn overflowed(&self) -> bool {
+        self.buf.len() - self.pos + self.data.len() > MAX_MESSAGE
     }
 
     pub(crate) fn next_message(&mut self) -> Option<Message> {
@@ -152,6 +156,26 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn an_event_without_an_end_overflows() {
+        let mut d = Decoder::default();
+        d.push(b"event: head\ndata: ");
+        d.push(&vec![b'x'; MAX_MESSAGE - b"data: ".len()]);
+        assert!(d.next_message().is_none());
+        assert!(!d.overflowed());
+        d.push(b"x");
+        assert!(d.overflowed());
+
+        let mut d = Decoder::default();
+        let line = vec![b'x'; 1 << 20];
+        for _ in 0..32 {
+            d.push(&line);
+            d.push(b"\ndata: ");
+            assert!(d.next_message().is_none());
+        }
+        assert!(d.overflowed());
     }
 
     #[test]

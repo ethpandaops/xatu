@@ -18,6 +18,7 @@ use sensitive_url::SensitiveUrl;
 use serde::de::DeserializeOwned;
 use sha2::Digest;
 use tokio::sync::{Mutex, Notify, mpsc};
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use types::Epoch;
 
 use crate::{config::EthereumConfig, wallclock::Wallclock};
@@ -27,8 +28,6 @@ pub(crate) type Spec = types::MainnetEthSpec;
 
 const DUTIES_TTL: Duration = Duration::from_hours(1);
 
-// Forks in order. `GENESIS` is not one of them, so phase0 only counts when a spec names
-// `PHASE0_FORK_EPOCH`.
 const FORK_ORDER: &[&str] = &[
     "phase0",
     "altair",
@@ -154,6 +153,8 @@ pub(crate) struct BeaconNode {
     failures: AtomicU32,
     syncing: RwLock<Option<bool>>,
     first_healthy: Notify,
+    tasks: TaskTracker,
+    stopping: CancellationToken,
     committees_enabled: bool,
     proposers_enabled: bool,
     committees: Duties<EpochCommittees>,
@@ -212,6 +213,8 @@ impl BeaconNode {
                 failures: AtomicU32::new(0),
                 syncing: RwLock::new(None),
                 first_healthy: Notify::new(),
+                tasks: TaskTracker::new(),
+                stopping: CancellationToken::new(),
                 committees_enabled,
                 proposers_enabled,
                 committees: duties(),
@@ -486,9 +489,29 @@ impl BeaconNode {
         }
     }
 
+    fn spawn<F>(&self, fut: F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let stopping = self.stopping.clone();
+        self.tasks.spawn(async move {
+            tokio::select! {
+                () = stopping.cancelled() => {}
+                () = fut => {}
+            }
+        });
+    }
+
+    /// Stops the pollers, watchers and fetches the node runs in the background, and waits for them.
+    pub(crate) async fn stop(&self) {
+        self.stopping.cancel();
+        self.tasks.close();
+        self.tasks.wait().await;
+    }
+
     pub(crate) fn spawn_pollers(self: &Arc<Self>) {
         let me = self.clone();
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut t = tokio::time::interval(Duration::from_secs(3));
             loop {
                 t.tick().await;
@@ -496,7 +519,7 @@ impl BeaconNode {
             }
         });
         let me = self.clone();
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut t = tokio::time::interval(Duration::from_secs(15));
             loop {
                 t.tick().await;
@@ -504,7 +527,7 @@ impl BeaconNode {
             }
         });
         let me = self.clone();
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut t = tokio::time::interval(Duration::from_mins(15));
             loop {
                 t.tick().await;
@@ -514,7 +537,7 @@ impl BeaconNode {
             }
         });
         if let Some(w) = self.wallclock().cloned() {
-            tokio::spawn(async move { w.run().await });
+            self.spawn(async move { w.run().await });
         }
     }
 
@@ -561,7 +584,7 @@ impl BeaconNode {
             "Service is ready"
         );
         let me = self.clone();
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut t = tokio::time::interval(Duration::from_secs(300));
             t.tick().await;
             loop {
@@ -636,7 +659,7 @@ impl BeaconNode {
             self.prefetch_next_epoch_committees(&w, w.current_epoch(), false);
         }
         let me = self.clone();
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut rx = w.subscribe();
             loop {
                 let slot = match rx.recv().await {
@@ -651,7 +674,7 @@ impl BeaconNode {
                 if me.committees_enabled {
                     let m = me.clone();
                     let wc = w.clone();
-                    tokio::spawn(async move {
+                    me.spawn(async move {
                         tokio::time::sleep(Duration::from_millis(500)).await;
                         let mut backoff = Backoff::up_to(DUTY_RETRY_MAX);
                         while let Err(e) = m.fetch_required_epoch_duties(true).await {
@@ -669,7 +692,7 @@ impl BeaconNode {
                 if me.proposers_enabled {
                     let m = me.clone();
                     let wc = w.clone();
-                    tokio::spawn(async move {
+                    me.spawn(async move {
                         tokio::time::sleep(Duration::from_millis(100)).await;
                         let mut backoff = Backoff::up_to(DUTY_RETRY_MAX);
                         loop {
@@ -695,7 +718,7 @@ impl BeaconNode {
     fn prefetch_next_epoch_committees(self: &Arc<Self>, w: &Arc<Wallclock>, epoch: u64, announce: bool) {
         let m = self.clone();
         let w = w.clone();
-        tokio::spawn(async move {
+        self.spawn(async move {
             let ends_in = w
                 .epoch_start(epoch + 1)
                 .duration_since(std::time::SystemTime::now())
@@ -750,10 +773,9 @@ impl BeaconNode {
         if !self.committees_enabled {
             return;
         }
-        let Some(w) = self.wallclock() else {
+        let Some(epoch) = self.wallclock().and_then(|w| w.current_epoch().checked_sub(1)) else {
             return;
         };
-        let epoch = w.current_epoch().wrapping_sub(1);
         if self.committees.get(&epoch).is_none()
             && let Err(e) = self.fetch_beacon_committee(epoch, false).await
         {
@@ -967,7 +989,17 @@ pub(crate) mod tests {
                 "/eth/v1/node/identity",
                 get(move || async move { Json(json!({"data": {"enr": enr}})) }),
             )
-            .route("/eth/v1/beacon/states/head/committees", get(committees));
+            .route("/eth/v1/beacon/states/head/committees", get(committees))
+            .route(
+                "/eth/v2/beacon/blocks/{block_id}",
+                get(|| async {
+                    let block = types::SignedBeaconBlock::<Spec>::from_block(
+                        types::BeaconBlock::empty(&types::ChainSpec::mainnet()),
+                        bls::Signature::empty(),
+                    );
+                    Json(json!({"version": "phase0", "execution_optimistic": false, "finalized": false, "data": block}))
+                }),
+            );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await });

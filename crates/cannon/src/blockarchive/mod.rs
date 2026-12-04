@@ -267,18 +267,17 @@ impl<T: Clone + Send + Sync + 'static> Group<T> {
         }
         let group = Arc::clone(self);
         let owned = key.to_string();
-        let task = tokio::spawn(make());
-        let shared = async move {
-            let out = task.await.unwrap_or(failed);
+        let flight = make();
+        let task = tokio::spawn(async move {
+            let out = flight.await;
             group
                 .inflight
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(&owned);
             out
-        }
-        .boxed()
-        .shared();
+        });
+        let shared = async move { task.await.unwrap_or(failed) }.boxed().shared();
         inflight.insert(key.to_string(), shared.clone());
         shared
     }
@@ -1142,6 +1141,22 @@ mod tests {
         root: Hash256,
         ssz: Vec<u8>,
         envelope: Option<Vec<u8>>,
+    }
+
+    #[tokio::test]
+    async fn a_flight_nobody_awaited_is_not_reused() {
+        let group = Arc::new(Group::new());
+        let (done, finished) = tokio::sync::oneshot::channel();
+        drop(group.run("era", 0, || async move {
+            let _ = done.send(());
+            1
+        }));
+        finished.await.unwrap();
+
+        let next = group.run("era", 0, || async { 2 });
+
+        assert_eq!(next.await, 2);
+        assert!(group.inflight.lock().unwrap().is_empty());
     }
 
     fn signature(slot: u64) -> Signature {

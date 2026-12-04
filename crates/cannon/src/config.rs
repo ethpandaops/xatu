@@ -163,6 +163,11 @@ pub struct CryoConfig {
     pub requests_per_second: u64,
     pub max_concurrent_chunks: u64,
     pub max_concurrent_requests: u64,
+    /// How many cryo processes all execution derivers run at once; 0 means no limit.
+    pub max_concurrent_runs: u64,
+    /// How long one cryo run may take before it is killed and its range retried.
+    #[serde(with = "xatu_common::duration")]
+    pub timeout: Duration,
 }
 
 impl Default for CryoConfig {
@@ -175,6 +180,8 @@ impl Default for CryoConfig {
             requests_per_second: 0,
             max_concurrent_chunks: 0,
             max_concurrent_requests: 0,
+            max_concurrent_runs: 0,
+            timeout: Duration::from_mins(30),
         }
     }
 }
@@ -186,6 +193,9 @@ impl CryoConfig {
         }
         if self.max_range_size == 0 {
             bail!("cryo maxRangeSize must be greater than 0");
+        }
+        if self.timeout.is_zero() {
+            bail!("cryo timeout must be positive");
         }
         Ok(())
     }
@@ -514,6 +524,10 @@ macro_rules! execution_config {
             pub fn any_enabled(&self) -> bool {
                 false $(|| self.$field.enabled)*
             }
+
+            fn all(&self) -> Vec<(&'static str, &ExecutionDeriverConfig)> {
+                vec![$(($yaml, &self.$field)),*]
+            }
         }
     };
 }
@@ -631,6 +645,14 @@ impl DeriversConfig {
                 bail!("consensus.{name}: iterator.backfill.epochsPerBatch is not supported, got {per_batch}");
             }
         }
+        for (name, d) in self.execution.all() {
+            if d.enabled && d.chunk_size < 1 {
+                bail!(
+                    "execution.{name}: chunkSize must be at least 1, got {}",
+                    d.chunk_size
+                );
+            }
+        }
         Ok(())
     }
 
@@ -721,6 +743,11 @@ impl Config {
                 .beacon
                 .headers
                 .insert("Authorization".into(), v.clone());
+        }
+        if o.xatu_output_authorization.is_some() {
+            tracing::warn!(
+                "Ignoring the xatu output authorization override: cannon only writes to clickhouse outputs"
+            );
         }
         if let Some(v) = &o.xatu_coordinator_authorization {
             tracing::info!("Overriding xatu coordinator authorization");

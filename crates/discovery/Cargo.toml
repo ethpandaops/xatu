@@ -18,6 +18,7 @@ alloy-primitives.workspace = true
 alloy-rlp.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
+bls.workspace = true
 clap.workspace = true
 crc32fast.workspace = true
 discv5.workspace = true

@@ -80,6 +80,8 @@ cryo:
   requestsPerSecond: 0
   maxConcurrentChunks: 0
   maxConcurrentRequests: 0       # in-flight RPC requests per cryo process (0 = cryo's 100)
+  maxConcurrentRuns: 0           # cryo processes all execution derivers run at once (0 = no limit)
+  timeout: 30m                   # a cryo run still going after this is killed and its range retried
 
 # Derivers are grouped by layer.
 derivers:

@@ -14,6 +14,7 @@ xatu-common = { workspace = true, features = ["wallclock"] }
 xatu-proto.workspace = true
 anyhow.workspace = true
 axum.workspace = true
+bls.workspace = true
 chrono.workspace = true
 clap.workspace = true
 eth2.workspace = true

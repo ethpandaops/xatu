@@ -11,8 +11,8 @@ use alloy_primitives::B256;
 use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
 use serde_json::{Map, Value, value::RawValue};
-use tokio::{sync::mpsc, task::JoinHandle};
-use tokio_util::sync::CancellationToken;
+use tokio::{sync::mpsc, task::JoinSet};
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use super::{
     breaker::{Breaker, State},
@@ -59,7 +59,7 @@ pub(crate) struct MempoolWatcher {
     txpool_breaker: Breaker,
     pending_breaker: Breaker,
     cancel: CancellationToken,
-    tasks: Mutex<Vec<JoinHandle<()>>>,
+    tasks: TaskTracker,
 }
 
 impl MempoolWatcher {
@@ -96,7 +96,7 @@ impl MempoolWatcher {
             subscribed: AtomicBool::new(false),
             batch_running: AtomicBool::new(false),
             cancel,
-            tasks: Mutex::new(Vec::new()),
+            tasks: TaskTracker::new(),
         })
     }
 
@@ -108,7 +108,7 @@ impl MempoolWatcher {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        self.tasks.lock().push(tokio::spawn(fut));
+        self.tasks.spawn(fut);
     }
 
     pub(crate) fn start(self: &Arc<Self>) -> Result<()> {
@@ -157,10 +157,8 @@ impl MempoolWatcher {
             "Stopping mempool watcher"
         );
         self.cancel.cancel();
-        let tasks: Vec<_> = self.tasks.lock().drain(..).collect();
-        for t in tasks {
-            let _ = t.await;
-        }
+        self.tasks.close();
+        self.tasks.wait().await;
     }
 
     fn set_subscribed(&self, subscribed: bool) {
@@ -176,8 +174,6 @@ impl MempoolWatcher {
     }
 
     async fn run_subscription(self: Arc<Self>) {
-        const MAX_ELAPSED: Duration = Duration::from_mins(15);
-        let started = Instant::now();
         let mut backoff = Backoff::new(Instant::now());
         loop {
             if self.cancel.is_cancelled() {
@@ -197,11 +193,10 @@ impl MempoolWatcher {
                 tracing::error!(module = "sentry", component = COMPONENT, error = %err, "websocket subscription permanently failed");
                 return;
             }
-            let next = backoff.delay();
-            if started.elapsed() + next > MAX_ELAPSED {
+            let Some(next) = backoff.next(Instant::now()) else {
                 tracing::error!(module = "sentry", component = COMPONENT, error = %err, "websocket subscription permanently failed");
                 return;
-            }
+            };
             tracing::error!(
                 module = "sentry",
                 component = COMPONENT,
@@ -489,7 +484,7 @@ impl MempoolWatcher {
     }
 
     fn start_processor(self: &Arc<Self>) {
-        for worker in 0..self.config.processor_worker_count / 2 {
+        for worker in 0..(self.config.processor_worker_count / 2).max(1) {
             let me = self.clone();
             self.spawn(async move { me.run_worker(worker).await });
         }
@@ -506,8 +501,11 @@ impl MempoolWatcher {
                     continue;
                 }
                 let batch = me.clone();
-                tokio::spawn(async move {
-                    batch.process_batch().await;
+                me.spawn(async move {
+                    tokio::select! {
+                        () = batch.cancel.cancelled() => {}
+                        () = batch.process_batch() => {}
+                    }
                     batch.batch_running.store(false, Ordering::Release);
                 });
             }
@@ -614,21 +612,19 @@ impl MempoolWatcher {
         };
         let without_data = Arc::new(without_data);
         let semaphore = Arc::new(tokio::sync::Semaphore::new(concurrency));
-        let mut running = Vec::with_capacity(batches.len());
+        let mut running = JoinSet::new();
         for (index, batch) in batches.into_iter().enumerate() {
             let Ok(permit) = semaphore.clone().acquire_owned().await else {
                 break;
             };
             let me = self.clone();
             let records = without_data.clone();
-            running.push(tokio::spawn(async move {
+            running.spawn(async move {
                 me.fetch_batch(index, batch, &records).await;
                 drop(permit);
-            }));
+            });
         }
-        for r in running {
-            let _ = r.await;
-        }
+        while running.join_next().await.is_some() {}
         self.metrics.observe_batch_duration(start.elapsed().as_secs_f64());
     }
 
@@ -733,27 +729,29 @@ impl MempoolWatcher {
         let record = {
             let mut pending = self.pending.lock();
             if let Some(record) = pending.get_mut(&hash) {
-                if record.tx_data.is_none() && tx_data.is_some() {
-                    record.tx_data.clone_from(&tx_data);
-                }
                 if record.marked_for_pruning {
                     record.marked_for_pruning = false;
                     tracing::debug!(module = "sentry", component = COMPONENT, tx_hash = %hash, source, "Cleared pruning mark for transaction still active in the network");
                 }
-                return;
+                if record.tx_data.is_some() || tx_data.is_none() {
+                    return;
+                }
+                record.tx_data.clone_from(&tx_data);
+                record.clone()
+            } else {
+                let record = PendingTxRecord {
+                    hash: hash.clone(),
+                    first_seen: SystemTime::now(),
+                    first_seen_at: Instant::now(),
+                    tx_data: tx_data.clone(),
+                    marked_for_pruning: false,
+                };
+                pending.insert(hash.clone(), record.clone());
+                self.metrics.add_received(1);
+                self.metrics.add_by_source(source, 1);
+                self.metrics.set_pending(pending.len());
+                record
             }
-            let record = PendingTxRecord {
-                hash: hash.clone(),
-                first_seen: SystemTime::now(),
-                first_seen_at: Instant::now(),
-                tx_data: tx_data.clone(),
-                marked_for_pruning: false,
-            };
-            pending.insert(hash.clone(), record.clone());
-            self.metrics.add_received(1);
-            self.metrics.add_by_source(source, 1);
-            self.metrics.set_pending(pending.len());
-            record
         };
         if self.is_processed(&record.hash) {
             return;
@@ -917,6 +915,10 @@ mod tests {
     }
 
     async fn watcher(network: &str) -> Arc<MempoolWatcher> {
+        watcher_with(network, ExecutionConfig::default()).await
+    }
+
+    async fn watcher_with(network: &str, config: ExecutionConfig) -> Arc<MempoolWatcher> {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move {
@@ -924,7 +926,7 @@ mod tests {
         });
         let config = Arc::new(ExecutionConfig {
             rpc_address: format!("http://{addr}"),
-            ..Default::default()
+            ..config
         });
         let cancel = CancellationToken::new();
         let client = Client::new(config.clone(), cancel.clone()).await.unwrap();
@@ -940,6 +942,27 @@ mod tests {
             Vec::new(),
         );
         MempoolWatcher::new(sentry, client, config, Metrics::new(network), false, cancel)
+    }
+
+    async fn processing_watcher(network: &str, workers: i64) -> Arc<MempoolWatcher> {
+        let config = ExecutionConfig {
+            tx_pool_content_enabled: false,
+            processor_worker_count: workers,
+            ..Default::default()
+        };
+        let watcher = watcher_with(network, config).await;
+        watcher.start().unwrap();
+        watcher
+    }
+
+    async fn processed(watcher: &MempoolWatcher, hashes: &[String]) -> bool {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while !hashes.iter().all(|h| watcher.is_processed(h)) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .is_ok()
     }
 
     fn pending(watcher: &Arc<MempoolWatcher>) -> Vec<(String, Value)> {
@@ -984,6 +1007,27 @@ mod tests {
                 format!("execution_tx_watcher_received_total{{network_id=\"{network}\"}} 2"),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn a_single_configured_worker_processes_transactions() {
+        let watcher = processing_watcher("mempool-one-worker", 1).await;
+
+        watcher.add_pending(hash(1), Some(Arc::new(valid(1))), "rpc_txpool_content");
+
+        assert!(processed(&watcher, &[hash(1)]).await);
+        watcher.stop().await;
+    }
+
+    #[tokio::test]
+    async fn data_found_after_the_hash_is_processed() {
+        let watcher = processing_watcher("mempool-data-after-hash", 40).await;
+
+        watcher.add_pending(hash(3), None, "ws_newPendingTransactions");
+        watcher.fetch_txpool().await.unwrap();
+
+        assert!(processed(&watcher, &[hash(3), hash(4)]).await);
+        watcher.stop().await;
     }
 
     #[tokio::test]

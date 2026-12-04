@@ -488,7 +488,6 @@ pub(crate) fn access_list_summary(
     )])
 }
 
-// An undecodable list yields no rows.
 pub(crate) fn access_list(
     ctx: &Ctx,
     id: &BlockIdentifier,

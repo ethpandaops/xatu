@@ -116,13 +116,17 @@ impl Deriver {
             Ok(b) => b,
             Err(e) => return Ok(Err(e)),
         };
-        blobs_by_commitment(commitments, blobs).map(Ok)
+        let commitments = commitments.to_vec();
+        tokio::task::spawn_blocking(move || blobs_by_commitment(&commitments, blobs))
+            .await
+            .context("blob commitment task failed")?
+            .map(Ok)
     }
 
     async fn gloas_blob_sidecars(&self, block: &Block, slot: u64) -> Result<Vec<DecoratedEvent>> {
         let blobs = match self.gloas_blobs(block, slot).await {
             Ok(Ok(b)) => b,
-            Ok(Err(e)) if is_status(&e, &[404]) => return Ok(Vec::new()),
+            Ok(Err(e)) if is_status(&e, &[404]) => return self.no_blob_sidecars(block, slot, err(e)),
             Ok(Err(e)) if is_status(&e, &[503]) => bail!("beacon node is syncing"),
             Ok(Err(e)) => {
                 return Err(err(e))
@@ -226,10 +230,7 @@ impl Deriver {
         slot: u64,
         cause: anyhow::Error,
     ) -> Result<Vec<DecoratedEvent>> {
-        let commitments = match block.block.message().body().blob_kzg_commitments() {
-            Ok(c) => c.len(),
-            Err(_) => 0,
-        };
+        let commitments = blob_commitments(block);
         if commitments == 0 || !self.blobs_retained(block, slot)? {
             return Ok(Vec::new());
         }
@@ -238,6 +239,16 @@ impl Deriver {
                 "failed to get beacon blob sidecars for slot {slot}: block has {commitments} blob commitments"
             )
         })
+    }
+}
+
+pub(super) fn blob_commitments(block: &Block) -> usize {
+    if block.block.fork_name_unchecked().gloas_enabled() {
+        return gloas_bid(&block.block).map_or(0, |bid| bid.blob_kzg_commitments.len());
+    }
+    match block.block.message().body().blob_kzg_commitments() {
+        Ok(c) => c.len(),
+        Err(_) => 0,
     }
 }
 

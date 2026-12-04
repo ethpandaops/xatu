@@ -26,7 +26,11 @@ xatu-run = { path = "crates/run", default-features = false }
 eth2 = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
 types = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
 slot_clock = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
-bls = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
+# Xatu re-encodes BLS keys and signatures but never verifies them. fake_crypto keeps them as their
+# compressed bytes, where the blst backend decompresses and curve-checks every point on decode. Every
+# crate that links Lighthouse's types depends on bls directly, so that a standalone build of one
+# crate gets the same backend as the xatu binary instead of whatever feature unification picks.
+bls = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3", features = ["fake_crypto"] }
 state_processing = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
 kzg = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
 discv5 = "0.12"

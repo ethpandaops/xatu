@@ -28,7 +28,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use tokio::{sync::oneshot, task::JoinSet};
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 use uuid::Uuid;
 use xatu_common::{output as sinks, version};
 use xatu_proto::{
@@ -58,7 +58,7 @@ pub struct Args {
     pub config: PathBuf,
     #[arg(
         long = "cannon-xatu-output-authorization",
-        help = "sets the authorization secret for all xatu outputs (env: CANNON_XATU_OUTPUT_AUTHORIZATION)"
+        help = "ignored: cannon has no xatu outputs (env: CANNON_XATU_OUTPUT_AUTHORIZATION)"
     )]
     pub xatu_output_authorization: Option<String>,
     #[arg(
@@ -106,14 +106,19 @@ impl Args {
             metrics_addr: env_or_flag(self.metrics_addr.as_deref(), "METRICS_ADDR"),
         }
     }
+
+    fn resolve(&self, mut config: Config) -> Result<Config> {
+        config.apply_overrides(&self.overrides());
+        config.validate()?;
+        Ok(config)
+    }
 }
 
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
-    let mut config: Config = xatu_common::config::load(&args.config)?;
+    let config: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &config.logging_level, "");
     tracing::info!(location = %args.config.display(), "Loaded config");
-    config.validate()?;
-    config.apply_overrides(&args.overrides());
+    let config = args.resolve(config)?;
     let shutdown = CancellationToken::new();
     tokio::spawn({
         let shutdown = shutdown.clone();
@@ -167,6 +172,18 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         &config.ethereum.block_archive,
         &config.ethereum.override_network_name,
     )?;
+    let result = Box::pin(run_derivers(config, sinks, Arc::clone(&beacon), shutdown, ready)).await;
+    beacon.stop().await;
+    result
+}
+
+async fn run_derivers(
+    config: Config,
+    sinks: Vec<Arc<dyn sinks::Sink>>,
+    beacon: Arc<BeaconNode>,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
+) -> Result<()> {
     let coordinator = Coordinator::new(&config.coordinator)
         .await
         .context("invalid coordinator config")?;
@@ -176,7 +193,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in cannon mode 💣");
 
     let drift = Arc::new(AtomicI64::new(0));
-    spawn_ntp(config.ntp_server.clone(), Arc::clone(&drift));
+    let _ntp = spawn_ntp(config.ntp_server.clone(), Arc::clone(&drift));
 
     for sink in &sinks {
         sink.start().await?;
@@ -195,11 +212,11 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
             beacon.start().await?;
             tracing::info!("Internal beacon node is ready, firing up event derivers");
             let output = Arc::new(Output::new(sinks, beacon.network_name().to_string()));
-            let client_meta = client_meta(&config, &beacon, id, drift.load(Ordering::Relaxed));
-            let ctx = Arc::new(Ctx {
-                beacon: Arc::clone(&beacon),
-                client_meta,
-            });
+            let ctx = Arc::new(Ctx::new(
+                Arc::clone(&beacon),
+                client_meta(&config, &beacon, id),
+                drift,
+            ));
             let execution = if config.derivers.execution.any_enabled() {
                 tracing::info!("Execution-layer derivers enabled, firing them up");
                 execution::build(&config, &ctx, &coordinator, &beacon)
@@ -290,8 +307,10 @@ async fn serve_metrics(addr: &str) -> Result<()> {
     Ok(())
 }
 
-fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {
-    tokio::spawn(async move {
+fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
+    let stop = CancellationToken::new();
+    let running = stop.clone();
+    tokio::spawn(running.run_until_cancelled_owned(async move {
         let client = rsntp::AsyncSntpClient::new();
         loop {
             match client.synchronize(server.as_str()).await {
@@ -305,14 +324,13 @@ fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {
             }
             tokio::time::sleep(Duration::from_secs(300)).await;
         }
-    });
+    }));
+    stop.drop_guard()
 }
 
-fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) -> ClientMeta {
+fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid) -> ClientMeta {
     let network = beacon.network();
-    let version = beacon.node_version();
     ClientMeta {
-        clock_drift: drift_ms as u64,
         clock_drift_ms: Some(Int64Value { value: 0 }),
         ethereum: Some(client_meta::Ethereum {
             network: Some(client_meta::ethereum::Network {
@@ -320,10 +338,7 @@ fn client_meta(config: &Config, beacon: &BeaconNode, id: Uuid, drift_ms: i64) ->
                 id: network.id,
             }),
             execution: Some(client_meta::ethereum::Execution::default()),
-            consensus: Some(client_meta::ethereum::Consensus {
-                implementation: version::client_from_version(&version),
-                version,
-            }),
+            consensus: Some(client_meta::ethereum::Consensus::default()),
         }),
         labels: config.labels.clone(),
         ..version::client_meta(&config.name, id.to_string(), ModuleName::Cannon)
@@ -636,4 +651,43 @@ fn build_derivers(
             )))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overrides_apply_before_validation() {
+        let args = Args {
+            config: PathBuf::new(),
+            xatu_output_authorization: None,
+            xatu_coordinator_authorization: None,
+            beacon_node_url: Some("http://beacon:5052".into()),
+            beacon_node_authorization_header: None,
+            network_name: None,
+            metrics_addr: None,
+        };
+        let config: Config =
+            serde_yaml::from_str("name: test\ncoordinator:\n  address: localhost:8080\n").unwrap();
+
+        let config = args.resolve(config).unwrap();
+
+        assert_eq!(config.ethereum.beacon.address, "http://beacon:5052");
+    }
+
+    #[test]
+    fn an_enabled_execution_deriver_needs_a_positive_chunk_size() {
+        let config: Config = serde_yaml::from_str(
+            "name: test\nethereum:\n  beacon:\n    address: http://beacon:5052\n  execution:\n    address: http://el:8545\ncoordinator:\n  address: localhost:8080\nderivers:\n  execution:\n    logs:\n      enabled: true\n      chunkSize: 0\n",
+        )
+        .unwrap();
+
+        let err = config.validate().err().map(|e| e.to_string());
+
+        assert_eq!(
+            err.as_deref(),
+            Some("invalid derivers config: execution.logs: chunkSize must be at least 1, got 0")
+        );
+    }
 }

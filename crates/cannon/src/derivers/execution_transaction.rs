@@ -11,7 +11,7 @@ use xatu_proto::xatu::{
     event::Name,
 };
 
-use super::{Deriver, payload_parts};
+use super::{Deriver, blob_sidecar::blob_commitments, payload_parts};
 use crate::{
     beacon::{Block, err, is_status},
     util::{count_consecutive_empty_bytes, hex0x, u32v, u64v},
@@ -24,9 +24,20 @@ impl Deriver {
         if !fork.deneb_enabled() {
             return Ok(Some(HashMap::new()));
         }
+        let unavailable_if_pruned = |cause: anyhow::Error| -> Result<Option<BlobSizes>> {
+            match self.blobs_retained(block, slot) {
+                Err(e) => Err(anyhow!("{cause}: {e}")),
+                Ok(true) => Err(cause),
+                Ok(false) => Ok(None),
+            }
+        };
         if fork.gloas_enabled() {
-            return Ok(match self.gloas_blobs(block, slot).await {
-                Ok(Ok(blobs)) => Some(
+            return match self
+                .gloas_blobs(block, slot)
+                .await
+                .with_context(|| format!("failed to get beacon blobs for slot {slot}"))?
+            {
+                Ok(blobs) => Ok(Some(
                     blobs
                         .iter()
                         .map(|b| {
@@ -36,21 +47,12 @@ impl Deriver {
                             )
                         })
                         .collect(),
-                ),
-                _ => None,
-            });
+                )),
+                Err(e) if is_status(&e, &[400, 404]) => unavailable_if_pruned(err(e)),
+                Err(e) => Err(err(e)).with_context(|| format!("failed to get beacon blobs for slot {slot}")),
+            };
         }
-        let commitments = match block.block.message().body().blob_kzg_commitments() {
-            Ok(c) => c.len(),
-            Err(_) => 0,
-        };
-        let unavailable_if_pruned = |cause: anyhow::Error| -> Result<Option<BlobSizes>> {
-            match self.blobs_retained(block, slot) {
-                Err(e) => Err(anyhow!("{cause}: {e}")),
-                Ok(true) => Err(cause),
-                Ok(false) => Ok(None),
-            }
-        };
+        let commitments = blob_commitments(block);
         let sidecars = match self.fetch_blob_sidecars(slot).await {
             Ok(Some(s)) => s,
             Ok(None) => return unavailable_if_pruned(anyhow!("blob sidecars not found")),

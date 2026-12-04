@@ -469,11 +469,7 @@ impl Deriver {
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default();
             let fork_start = beacon.epoch_start(fork_epoch);
-            let sleep = if fork_epoch - current > 100_000 {
-                beacon.duration_to_next_epoch()
-            } else {
-                beacon.epoch_start(fork_epoch + 1).saturating_sub(now)
-            };
+            let sleep = beacon.duration_to_next_epoch();
             let until_fork = i128::from(u64::try_from(fork_start.as_nanos()).unwrap_or(u64::MAX))
                 - i128::from(u64::try_from(now.as_nanos()).unwrap_or(u64::MAX));
             tracing::warn!(

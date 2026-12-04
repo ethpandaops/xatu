@@ -1,10 +1,11 @@
 use std::{
     collections::{HashMap, hash_map::Entry},
     hash::{BuildHasherDefault, Hash, Hasher},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use parking_lot::Mutex;
+use tokio::time::Instant;
 
 const CONSENSUS_TTL: Duration = Duration::from_mins(7);
 const SHARDS: usize = 64;
@@ -161,11 +162,12 @@ mod tests {
         assert!(!c.block.seen_bytes(b"a"));
     }
 
-    #[test]
-    fn entries_expire_after_the_ttl() {
+    #[tokio::test(start_paused = true)]
+    async fn entries_expire_after_the_ttl() {
         let d = Duplicates::new(Duration::ZERO);
         assert!(!d.seen(1));
-        std::thread::sleep(Duration::from_millis(1100));
+        assert!(d.seen(1));
+        tokio::time::advance(Duration::from_millis(1100)).await;
         assert!(!d.seen(1));
     }
 }

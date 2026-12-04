@@ -78,14 +78,25 @@ impl Deriver {
             };
             match (attestation, committee_bits) {
                 (AttestationRef::Base(a), _) => {
+                    let committees = beacon
+                        .fetch_beacon_committee(epoch)
+                        .await
+                        .with_context(|| format!("error fetching beacon committee for epoch {epoch}"))
+                        .context("failed to get attestating validator indexes")?;
+                    let committee = committees
+                        .iter()
+                        .find(|c| c.slot.as_u64() == slot && c.index == data.index)
+                        .ok_or_else(|| anyhow!("validator index not found"))
+                        .context("failed to get attestating validator indexes")?;
                     let mut validators = Vec::new();
                     for pos in 0..a.aggregation_bits.len() {
                         if a.aggregation_bits.get(pos).unwrap_or(false) {
-                            let v = beacon
-                                .validator_index(epoch, slot, data.index, pos)
-                                .await
-                                .with_context(|| format!("failed to get validator index for position {pos}"))
-                                .context("failed to get attestating validator indexes")?;
+                            let v = committee.validators.get(pos).copied().ok_or_else(|| {
+                                anyhow!(
+                                    "failed to get validator index for position {pos}: position {pos} is out of range for slot {slot} in epoch {epoch} in committee {}",
+                                    data.index
+                                )
+                            }).context("failed to get attestating validator indexes")?;
                             validators.push(v);
                         }
                     }

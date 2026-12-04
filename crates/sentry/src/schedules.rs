@@ -12,6 +12,7 @@ use types::Slot;
 use xatu_proto::{
     Timestamp,
     pbjson_types::UInt64Value,
+    wrappers::u64v,
     xatu::{
         client_meta::{
             AdditionalData, AdditionalEthV1AttestationSourceV2Data, AdditionalEthV1AttestationTargetV2Data,
@@ -25,6 +26,7 @@ use xatu_proto::{
 
 use crate::{
     beacon::lh,
+    block,
     events::{ChainReorg, Converted, Stamp, attestation_data, decorate},
     forkchoice::{Snapshot, reorg_converted},
     hexfmt::prefixed,
@@ -190,7 +192,7 @@ impl Sentry {
             let p = produce_block_v4::produce(&self.beacon, slot, &prefixed(&INFINITY_RANDAO_REVEAL))
                 .await
                 .inspect_err(|e| tracing::error!(module = "sentry", error = %e, "Failed to get proposal"))?;
-            let mut data = crate::block::convert_gloas_proposal(&p.block)?;
+            let mut data = block::convert_gloas_proposal(&p.block)?;
             data.transactions = p.envelope.map_or_else(Vec::new, |e| {
                 e.payload.transactions.iter().map(|t| t.to_vec()).collect()
             });
@@ -220,22 +222,13 @@ impl Sentry {
                 ProduceBlockV3Response::Blinded(_) => return Err(anyhow!("unexpected blinded proposal")),
             };
             (
-                crate::block::convert_proposal(&block)?,
+                block::convert_proposal(&block)?,
                 meta.execution_payload_value.as_limbs()[0],
                 meta.consensus_block_value.as_limbs()[0],
             )
         };
         let duration = started.elapsed();
-        let mut tx_bytes = Vec::new();
-        for t in &data.transactions {
-            tx_bytes.extend_from_slice(t);
-        }
-        let compressed = |b: &[u8]| {
-            snap::raw::Encoder::new()
-                .compress_vec(b)
-                .map_or(0, |c| c.len() as u64)
-        };
-        let u64v = |value: u64| Some(UInt64Value { value });
+        let tx_bytes = data.transactions.concat();
         let extra = AdditionalEthV3ValidatorBlockData {
             version: data.version.to_string(),
             requested_at: Some(Timestamp::from(request_at)),
@@ -243,10 +236,10 @@ impl Sentry {
             slot: Some(w.slot_v2(data.slot, true)),
             epoch: Some(w.epoch_v2(w.epoch_of_slot(data.slot))),
             total_bytes: u64v(data.body_ssz.len() as u64),
-            total_bytes_compressed: u64v(compressed(&data.body_ssz)),
+            total_bytes_compressed: u64v(block::snappy_len(&data.body_ssz)),
             transactions_count: u64v(data.transactions.len() as u64),
             transactions_total_bytes: u64v(tx_bytes.len() as u64),
-            transactions_total_bytes_compressed: u64v(compressed(&tx_bytes)),
+            transactions_total_bytes_compressed: u64v(block::snappy_len(&tx_bytes)),
             execution_value: execution_value.to_string(),
             consensus_value: consensus_value.to_string(),
         };

@@ -389,6 +389,12 @@ fn gloas_body(b: &BeaconBlockBodyGloas<Spec>) -> ev2::BeaconBlockBodyGloas {
     })
 }
 
+pub(crate) fn snappy_len(b: &[u8]) -> u64 {
+    snap::raw::Encoder::new()
+        .compress_vec(b)
+        .map_or(0, |c| c.len() as u64)
+}
+
 pub(crate) struct BlockData {
     pub(crate) event: ev2::EventBlockV2,
     pub(crate) version: &'static str,

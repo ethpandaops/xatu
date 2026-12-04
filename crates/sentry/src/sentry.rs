@@ -737,17 +737,7 @@ impl Sentry {
                 "Failed to get execution transactions"
             );
         }
-        let mut tx_bytes = Vec::new();
-        let mut tx_size = 0u64;
-        for t in &data.transactions {
-            tx_size += t.len() as u64;
-            tx_bytes.extend_from_slice(t);
-        }
-        let compressed = |b: &[u8]| {
-            snap::raw::Encoder::new()
-                .compress_vec(b)
-                .map_or(0, |c| c.len() as u64)
-        };
+        let tx_bytes = data.transactions.concat();
         let extra = AdditionalEthV2BeaconBlockV2Data {
             slot: Some(w.slot_v2(data.slot, true)),
             epoch: Some(w.epoch_v2(w.epoch_of_slot(data.slot))),
@@ -758,14 +748,16 @@ impl Sentry {
                 value: data.message_ssz.len() as u64,
             }),
             total_bytes_compressed: Some(UInt64Value {
-                value: compressed(&data.message_ssz),
+                value: block::snappy_len(&data.message_ssz),
             }),
             transactions_count: Some(UInt64Value {
                 value: data.transactions.len() as u64,
             }),
-            transactions_total_bytes: Some(UInt64Value { value: tx_size }),
+            transactions_total_bytes: Some(UInt64Value {
+                value: tx_bytes.len() as u64,
+            }),
             transactions_total_bytes_compressed: Some(UInt64Value {
-                value: compressed(&tx_bytes),
+                value: block::snappy_len(&tx_bytes),
             }),
             payload_present: None,
         };

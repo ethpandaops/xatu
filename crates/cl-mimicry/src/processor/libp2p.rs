@@ -26,7 +26,7 @@ use xatu_proto::{
     },
 };
 
-use super::{Emitted, Processor, RpcMetaFilter, convert, decorated_at, invalid, new_id, single};
+use super::{Emitted, Processor, RpcMetaFilter, convert, invalid, single};
 use crate::{
     event::{Payload, TraceEvent},
     util::{boolv, i64v, sv, timestamp, u32v},
@@ -171,7 +171,7 @@ impl Processor {
         tm: Option<&TraceEventMetadata>,
         kind: RpcKind,
     ) -> Result<Vec<Emitted>> {
-        let root_id = new_id();
+        let root_id = uuid::Uuid::new_v4().to_string();
         let payload = convert::rpc_meta(event).context("failed to convert event to deliver message event")?;
         let full = convert::proto_rpc_meta(payload);
         let peer = sv(payload.peer_id.clone());
@@ -214,9 +214,9 @@ impl Processor {
                 }),
             ),
         };
-        let root = decorated_at(
+        let root = DecoratedEvent::with_id(
             name,
-            self.adjusted(event.timestamp_ns),
+            timestamp(self.adjusted(event.timestamp_ns)),
             root_id.clone(),
             self.meta_with(additional),
             data,
@@ -264,10 +264,9 @@ impl Processor {
                         .map(|id| (Some(id), ihave.topic_id.as_ref()))
                         .collect();
                     for m in self.should_trace_rpc_meta(name, &RpcMetaFilter::Messages(infos)) {
-                        out.push(decorated_at(
+                        out.push(DecoratedEvent::new(
                             name,
-                            at,
-                            new_id(),
+                            timestamp(at),
                             meta.clone(),
                             D::Libp2pTraceRpcMetaControlIhave(ControlIHaveMetaItem {
                                 root_event_id: root.clone(),
@@ -290,10 +289,9 @@ impl Processor {
                 let name = Name::Libp2pTraceRpcMetaControlIwant;
                 for (ci, iwant) in control.iwant.iter().enumerate() {
                     for m in self.should_trace_rpc_meta(name, &RpcMetaFilter::Ids(&iwant.message_ids)) {
-                        out.push(decorated_at(
+                        out.push(DecoratedEvent::new(
                             name,
-                            at,
-                            new_id(),
+                            timestamp(at),
                             meta.clone(),
                             D::Libp2pTraceRpcMetaControlIwant(ControlIWantMetaItem {
                                 root_event_id: root.clone(),
@@ -315,10 +313,9 @@ impl Processor {
                 let name = Name::Libp2pTraceRpcMetaControlIdontwant;
                 for (ci, idw) in control.idontwant.iter().enumerate() {
                     for m in self.should_trace_rpc_meta(name, &RpcMetaFilter::Ids(&idw.message_ids)) {
-                        out.push(decorated_at(
+                        out.push(DecoratedEvent::new(
                             name,
-                            at,
-                            new_id(),
+                            timestamp(at),
                             meta.clone(),
                             D::Libp2pTraceRpcMetaControlIdontwant(ControlIDontWantMetaItem {
                                 root_event_id: root.clone(),
@@ -343,10 +340,9 @@ impl Processor {
                     if self.should_trace_rpc_meta(name, &filter).is_empty() {
                         continue;
                     }
-                    out.push(decorated_at(
+                    out.push(DecoratedEvent::new(
                         name,
-                        at,
-                        new_id(),
+                        timestamp(at),
                         meta.clone(),
                         D::Libp2pTraceRpcMetaControlGraft(ControlGraftMetaItem {
                             root_event_id: root.clone(),
@@ -378,10 +374,9 @@ impl Processor {
                         control_index: u32v(ci as u32),
                     };
                     if prune.peer_ids.is_empty() {
-                        out.push(decorated_at(
+                        out.push(DecoratedEvent::new(
                             name,
-                            at,
-                            new_id(),
+                            timestamp(at),
                             meta.clone(),
                             D::Libp2pTraceRpcMetaControlPrune(item(None, 0)),
                         ));
@@ -390,10 +385,9 @@ impl Processor {
                             if pid.value.is_empty() {
                                 continue;
                             }
-                            out.push(decorated_at(
+                            out.push(DecoratedEvent::new(
                                 name,
-                                at,
-                                new_id(),
+                                timestamp(at),
                                 meta.clone(),
                                 D::Libp2pTraceRpcMetaControlPrune(item(Some(pid.clone()), pi as u32)),
                             ));
@@ -414,10 +408,9 @@ impl Processor {
                 if self.should_trace_rpc_meta(name, &filter).is_empty() {
                     continue;
                 }
-                out.push(decorated_at(
+                out.push(DecoratedEvent::new(
                     name,
-                    at,
-                    new_id(),
+                    timestamp(at),
                     meta.clone(),
                     D::Libp2pTraceRpcMetaSubscription(SubMetaItem {
                         root_event_id: root.clone(),
@@ -441,10 +434,9 @@ impl Processor {
             for (ci, msg) in data.messages.iter().enumerate() {
                 let filter = RpcMetaFilter::Messages(vec![(msg.message_id.as_ref(), msg.topic_id.as_ref())]);
                 for _ in self.should_trace_rpc_meta(name, &filter) {
-                    out.push(decorated_at(
+                    out.push(DecoratedEvent::new(
                         name,
-                        at,
-                        new_id(),
+                        timestamp(at),
                         meta.clone(),
                         D::Libp2pTraceRpcMetaMessage(MessageMetaItem {
                             root_event_id: root.clone(),

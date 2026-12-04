@@ -13,6 +13,7 @@
 pub use pbjson_types;
 pub use timestamp::Timestamp;
 
+mod decorated;
 mod timestamp;
 pub mod wrappers;
 

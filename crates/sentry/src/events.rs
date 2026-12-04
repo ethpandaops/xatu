@@ -11,11 +11,10 @@ use types::{
     SignedExecutionPayloadBidGloas, SignedProposerPreferences, SignedVoluntaryExit,
 };
 use xatu_proto::{
-    Timestamp,
     pbjson_types::UInt32Value,
     wrappers::u64v,
     xatu::{
-        AttestingValidatorV2, ClientMeta, DecoratedEvent, Event, Meta,
+        AttestingValidatorV2, ClientMeta, DecoratedEvent,
         client_meta::{
             AdditionalData, AdditionalEthV1AttestationSourceV2Data, AdditionalEthV1AttestationTargetV2Data,
             AdditionalEthV1EventsAttestationV2Data, AdditionalEthV1EventsBlobSidecarData,
@@ -77,18 +76,7 @@ pub(crate) struct Converted {
 
 pub(crate) fn decorate(c: Converted, now: SystemTime, mut meta: ClientMeta) -> DecoratedEvent {
     meta.additional_data = c.extra;
-    DecoratedEvent {
-        event: Some(Event {
-            name: c.name as i32,
-            date_time: Some(Timestamp::from(now)),
-            id: uuid::Uuid::new_v4().to_string(),
-        }),
-        meta: Some(Meta {
-            client: Some(meta),
-            server: None,
-        }),
-        data: Some(c.data),
-    }
+    DecoratedEvent::new(c.name, now, meta, c.data)
 }
 
 pub(crate) fn root(h: &Hash256) -> String {

@@ -18,7 +18,7 @@ use xatu_proto::{
     Timestamp,
     pbjson_types::{Int64Value, StringValue, UInt32Value, UInt64Value},
     xatu::{
-        ClientMeta, DecoratedEvent, Event, ExecutionNodeStatus, MempoolBlobTransactionAnnouncement, Meta,
+        ClientMeta, DecoratedEvent, ExecutionNodeStatus, MempoolBlobTransactionAnnouncement,
         client_meta::{AdditionalData, AdditionalMempoolTransactionV2Data},
         decorated_event::Data,
         event::Name,
@@ -66,21 +66,6 @@ pub(crate) fn shift(time: SystemTime, drift_ms: i64) -> SystemTime {
     if drift_ms >= 0 { time + delta } else { time - delta }
 }
 
-pub(crate) fn decorated(name: Name, time: SystemTime, meta: ClientMeta, data: Data) -> DecoratedEvent {
-    DecoratedEvent {
-        event: Some(Event {
-            name: name as i32,
-            date_time: Some(Timestamp::from(time)),
-            id: uuid::Uuid::new_v4().to_string(),
-        }),
-        meta: Some(Meta {
-            client: Some(meta),
-            ..Meta::default()
-        }),
-        data: Some(data),
-    }
-}
-
 fn drift_ms(meta: &ClientMeta) -> i64 {
     meta.clock_drift_ms.as_ref().map_or(0, |d| d.value)
 }
@@ -100,7 +85,7 @@ pub(crate) fn transaction_event<T: MempoolTransaction>(
         Err(e) => Some(e),
     };
     (
-        decorated(
+        DecoratedEvent::new(
             Name::MempoolTransactionV2,
             now,
             meta,
@@ -189,7 +174,7 @@ pub(crate) fn node_record_event(status: &ExecutionNodeStatus, mut meta: ClientMe
         fork_id_next: s(fork_id.next.to_string()),
         ..Default::default()
     };
-    decorated(
+    DecoratedEvent::new(
         Name::NodeRecordExecution,
         now,
         meta,
@@ -225,7 +210,7 @@ pub(crate) fn blob_announcement_event(
         peer_implementation: a.implementation.to_string(),
         peer_version: peer_semver(a.version),
     };
-    decorated(
+    DecoratedEvent::new(
         Name::MempoolBlobTransactionAnnouncement,
         time,
         meta,

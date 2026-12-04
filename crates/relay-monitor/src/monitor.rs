@@ -21,10 +21,9 @@ use xatu_common::{
     wallclock::Wallclock,
 };
 use xatu_proto::{
-    Timestamp,
     pbjson_types::Int64Value,
     xatu::{
-        ClientMeta, DecoratedEvent, Event, Meta, ModuleName,
+        ClientMeta, DecoratedEvent, ModuleName,
         client_meta::{
             AdditionalData, AdditionalMevRelayBidTraceBuilderBlockSubmissionData,
             AdditionalMevRelayPayloadDeliveredData, AdditionalMevRelayValidatorRegistrationData, Ethereum,
@@ -230,18 +229,12 @@ impl Monitor {
         data: Data,
     ) -> DecoratedEvent {
         let drift = self.drift_nanos();
-        DecoratedEvent {
-            event: Some(Event {
-                name: name as i32,
-                date_time: Some(Timestamp::from(Self::with_drift(at, drift))),
-                id: uuid::Uuid::new_v4().to_string(),
-            }),
-            meta: Some(Meta {
-                client: Some(self.client_meta(drift, additional)),
-                server: None,
-            }),
-            data: Some(data),
-        }
+        DecoratedEvent::new(
+            name,
+            Self::with_drift(at, drift),
+            self.client_meta(drift, additional),
+            data,
+        )
     }
 
     pub(crate) async fn publish(&self, name: Name, events: Vec<Arc<DecoratedEvent>>) {

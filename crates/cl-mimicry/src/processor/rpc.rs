@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use xatu_proto::xatu::{
-    ConsensusEngineApiGetBlobs, ConsensusEngineApiNewPayload, PropagationV2,
+    ConsensusEngineApiGetBlobs, ConsensusEngineApiNewPayload, DecoratedEvent, PropagationV2,
     client_meta::{
         AdditionalBeaconSyntheticBuilderPendingPaymentSettlementData,
         AdditionalBeaconSyntheticPayloadAttestationProcessedData,
@@ -15,7 +15,7 @@ use xatu_proto::xatu::{
     libp2p::TraceEventMetadata,
 };
 
-use super::{Emitted, Processor, convert, decorated_at, new_id, single};
+use super::{Emitted, Processor, convert, single};
 use crate::{
     event::{Payload, TraceEvent},
     util::{diff_ms, timestamp, u32v, u64v},
@@ -151,10 +151,9 @@ impl Processor {
                 meta.ethereum.get_or_insert_with(Ethereum::default).execution =
                     Some(execution_meta(&p.execution_client_version));
                 let at = self.adjusted(now_ns());
-                single(decorated_at(
+                single(DecoratedEvent::new(
                     name,
-                    at,
-                    new_id(),
+                    timestamp(at),
                     meta,
                     D::ConsensusEngineApiNewPayload(data),
                 ))
@@ -194,10 +193,9 @@ impl Processor {
                 meta.ethereum.get_or_insert_with(Ethereum::default).execution =
                     Some(execution_meta(&p.execution_client_version));
                 let at = self.adjusted(now_ns());
-                single(decorated_at(
+                single(DecoratedEvent::new(
                     name,
-                    at,
-                    new_id(),
+                    timestamp(at),
                     meta,
                     D::ConsensusEngineApiGetBlobs(data),
                 ))

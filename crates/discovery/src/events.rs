@@ -5,7 +5,7 @@ use xatu_proto::{
     wrappers::sv,
     xatu::noderecord::{Consensus, Execution},
     xatu::{
-        ClientMeta, ConsensusNodeStatus, DecoratedEvent, Event, ExecutionNodeStatus, Meta, ModuleName,
+        ClientMeta, ConsensusNodeStatus, DecoratedEvent, ExecutionNodeStatus, ModuleName,
         client_meta::{Ethereum, ethereum::Network},
         decorated_event::Data,
         event::Name,
@@ -63,18 +63,12 @@ impl EventBuilder {
             fork_id_next: sv(fork.next.to_string()),
             ..Default::default()
         };
-        DecoratedEvent {
-            event: Some(Event {
-                name: Name::NodeRecordExecution as i32,
-                date_time: Some(now),
-                id: uuid::Uuid::new_v4().to_string(),
-            }),
-            meta: Some(Meta {
-                client: Some(self.meta(status.network_id)),
-                server: None,
-            }),
-            data: Some(Data::NodeRecordExecution(data)),
-        }
+        DecoratedEvent::new(
+            Name::NodeRecordExecution,
+            now,
+            self.meta(status.network_id),
+            Data::NodeRecordExecution(data),
+        )
     }
 
     pub(crate) fn consensus(&self, status: &ConsensusNodeStatus) -> DecoratedEvent {
@@ -102,17 +96,11 @@ impl EventBuilder {
             cgc: (!status.cgc.is_empty()).then(|| hex0x(&status.cgc)).and_then(sv),
             ..Default::default()
         };
-        DecoratedEvent {
-            event: Some(Event {
-                name: Name::NodeRecordConsensus as i32,
-                date_time: Some(now),
-                id: uuid::Uuid::new_v4().to_string(),
-            }),
-            meta: Some(Meta {
-                client: Some(self.meta(status.network_id)),
-                server: None,
-            }),
-            data: Some(Data::NodeRecordConsensus(data)),
-        }
+        DecoratedEvent::new(
+            Name::NodeRecordConsensus,
+            now,
+            self.meta(status.network_id),
+            Data::NodeRecordConsensus(data),
+        )
     }
 }

@@ -11,10 +11,7 @@ use std::sync::{
 use anyhow::Result;
 use xatu_proto::{
     pbjson_types::StringValue,
-    xatu::{
-        ClientMeta, DecoratedEvent, Event, Meta, client_meta::AdditionalData, decorated_event::Data,
-        event::Name,
-    },
+    xatu::{ClientMeta, DecoratedEvent, client_meta::AdditionalData, decorated_event::Data, event::Name},
 };
 
 use crate::{
@@ -141,7 +138,7 @@ impl Processor {
     }
 
     fn decorated(&self, name: Name, event: &TraceEvent, client: ClientMeta, data: Data) -> DecoratedEvent {
-        decorated_at(name, self.adjusted(event.timestamp_ns), new_id(), client, data)
+        DecoratedEvent::new(name, timestamp(self.adjusted(event.timestamp_ns)), client, data)
     }
 
     fn adjusted(&self, ns: i128) -> i128 {
@@ -265,31 +262,6 @@ impl Processor {
         }
         out
     }
-}
-
-pub(crate) fn decorated_at(
-    name: Name,
-    at_ns: i128,
-    id: String,
-    client: ClientMeta,
-    data: Data,
-) -> DecoratedEvent {
-    DecoratedEvent {
-        event: Some(Event {
-            name: name as i32,
-            date_time: Some(timestamp(at_ns)),
-            id,
-        }),
-        meta: Some(Meta {
-            client: Some(client),
-            server: None,
-        }),
-        data: Some(data),
-    }
-}
-
-pub fn new_id() -> String {
-    uuid::Uuid::new_v4().to_string()
 }
 
 #[expect(

@@ -8,23 +8,18 @@ use std::{
 
 use alloy_primitives::B256;
 use anyhow::Result;
-use futures::future::BoxFuture;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
-use xatu_proto::xatu::ExecutionStateSize;
 
 use super::client::Client;
-use crate::config::StateSizeConfig;
+use crate::{config::StateSizeConfig, sentry::Sentry};
 
 const COMPONENT: &str = "execution/state_size_watcher";
 
-pub(crate) type StateSizeCallback =
-    Arc<dyn Fn(ExecutionStateSize) -> BoxFuture<'static, Result<()>> + Send + Sync>;
-
 pub(crate) struct StateSizeWatcher {
+    sentry: Arc<Sentry>,
     client: Arc<Client>,
     config: StateSizeConfig,
-    callback: StateSizeCallback,
     cancel: CancellationToken,
     subscribed: Arc<AtomicBool>,
     task: parking_lot::Mutex<Option<JoinHandle<()>>>,
@@ -32,15 +27,15 @@ pub(crate) struct StateSizeWatcher {
 
 impl StateSizeWatcher {
     pub(crate) fn new(
+        sentry: Arc<Sentry>,
         client: Arc<Client>,
         config: StateSizeConfig,
-        callback: StateSizeCallback,
         cancel: CancellationToken,
     ) -> Arc<Self> {
         Arc::new(Self {
+            sentry,
             client,
             config,
-            callback,
             cancel,
             subscribed: Arc::new(AtomicBool::new(false)),
             task: parking_lot::Mutex::new(None),
@@ -257,7 +252,7 @@ impl StateSizeWatcher {
             state_root = %result.state_root,
             "Fetched state size data"
         );
-        if let Err(e) = (self.callback)(result).await {
+        if let Err(e) = super::process_state_size(&self.sentry, &self.client, result).await {
             tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to process state size data");
             return Err(e);
         }

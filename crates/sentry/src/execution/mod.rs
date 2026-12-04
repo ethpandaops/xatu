@@ -238,38 +238,19 @@ async fn watch_health(s: &Arc<Sentry>, running: &[(&'static str, Watcher)]) -> b
 
 fn start_mempool(s: &Arc<Sentry>, client: Arc<Client>, metrics: &Metrics) -> Result<Watcher> {
     let config = s.config.execution.clone();
-    let process = {
-        let s = s.clone();
-        let client = client.clone();
-        Arc::new(move |record: PendingTxRecord, data: Arc<Value>| {
-            let s = s.clone();
-            let client = client.clone();
-            Box::pin(async move { process_mempool_transaction(&s, &client, &record, &data).await })
-                as futures::future::BoxFuture<'static, Result<()>>
-        }) as mempool::ProcessCallback
-    };
-    let removed = if config.removed_txs_enabled && config.tx_pool_content_enabled {
-        let s = s.clone();
-        Some(Arc::new(move |removed: Vec<RemovedTx>| {
-            let s = s.clone();
-            Box::pin(async move { process_removed(&s, removed).await })
-                as futures::future::BoxFuture<'static, ()>
-        }) as mempool::RemovedCallback)
-    } else {
-        if config.removed_txs_enabled {
-            tracing::warn!(
-                module = "sentry",
-                "removedTxsEnabled needs txPoolContentEnabled, not reporting removed transactions"
-            );
-        }
-        None
-    };
+    let track_removed = config.removed_txs_enabled && config.tx_pool_content_enabled;
+    if config.removed_txs_enabled && !track_removed {
+        tracing::warn!(
+            module = "sentry",
+            "removedTxsEnabled needs txPoolContentEnabled, not reporting removed transactions"
+        );
+    }
     let watcher = MempoolWatcher::new(
+        s.clone(),
         client,
         Arc::new(config),
         metrics.clone(),
-        process,
-        removed,
+        track_removed,
         s.execution.cancel.child_token(),
     );
     watcher
@@ -280,18 +261,8 @@ fn start_mempool(s: &Arc<Sentry>, client: Arc<Client>, metrics: &Metrics) -> Res
 
 fn start_state_size(s: &Arc<Sentry>, client: Arc<Client>) -> Watcher {
     let config = s.config.execution.state_size.clone();
-    let callback = {
-        let s = s.clone();
-        let client = client.clone();
-        Arc::new(move |data: ExecutionStateSize| {
-            let s = s.clone();
-            let client = client.clone();
-            Box::pin(async move { process_state_size(&s, &client, data).await })
-                as futures::future::BoxFuture<'static, Result<()>>
-        }) as state_size::StateSizeCallback
-    };
     let trigger_mode = config.trigger_mode.clone();
-    let watcher = StateSizeWatcher::new(client, config, callback, s.execution.cancel.child_token());
+    let watcher = StateSizeWatcher::new(s.clone(), client, config, s.execution.cancel.child_token());
     watcher.start();
     tracing::info!(
         module = "sentry",

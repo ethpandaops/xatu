@@ -8,7 +8,6 @@ use std::{
 };
 
 use anyhow::{Result, anyhow, bail};
-use futures::future::BoxFuture;
 use parking_lot::Mutex;
 use serde_json::{Map, Value, value::RawValue};
 use tokio::{sync::mpsc, task::JoinHandle};
@@ -18,9 +17,9 @@ use super::{
     breaker::{Breaker, State},
     client::Client,
     metrics::Metrics,
-    removals::{PoolTracker, RemovedTx},
+    removals::PoolTracker,
 };
-use crate::config::ExecutionConfig;
+use crate::{config::ExecutionConfig, sentry::Sentry};
 use xatu_common::duration;
 
 const COMPONENT: &str = "execution/mempool_watcher";
@@ -38,21 +37,17 @@ pub(crate) struct PendingTxRecord {
     marked_for_pruning: bool,
 }
 
-pub(crate) type ProcessCallback =
-    Arc<dyn Fn(PendingTxRecord, Arc<Value>) -> BoxFuture<'static, Result<()>> + Send + Sync>;
-pub(crate) type RemovedCallback = Arc<dyn Fn(Vec<RemovedTx>) -> BoxFuture<'static, ()> + Send + Sync>;
-
 struct QueueItem {
     record: PendingTxRecord,
     tx_data: Option<Arc<Value>>,
 }
 
 pub(crate) struct MempoolWatcher {
+    sentry: Arc<Sentry>,
     client: Arc<Client>,
     config: Arc<ExecutionConfig>,
     metrics: Metrics,
-    process: ProcessCallback,
-    removed: Option<(tokio::sync::Mutex<PoolTracker>, RemovedCallback)>,
+    removed: Option<tokio::sync::Mutex<PoolTracker>>,
     pending: Mutex<HashMap<String, PendingTxRecord>>,
     processed: Mutex<HashMap<String, Instant>>,
     queue_tx: mpsc::Sender<QueueItem>,
@@ -93,11 +88,11 @@ impl ExponentialBackoff {
 
 impl MempoolWatcher {
     pub(crate) fn new(
+        sentry: Arc<Sentry>,
         client: Arc<Client>,
         config: Arc<ExecutionConfig>,
         metrics: Metrics,
-        process: ProcessCallback,
-        removed: Option<RemovedCallback>,
+        track_removed: bool,
         cancel: CancellationToken,
     ) -> Arc<Self> {
         let (queue_tx, queue_rx) = mpsc::channel(config.queue_size.max(1) as usize);
@@ -110,14 +105,14 @@ impl MempoolWatcher {
             )
         };
         Arc::new(Self {
-            removed: removed.map(|cb| (tokio::sync::Mutex::new(PoolTracker::new(client.clone())), cb)),
+            sentry,
+            removed: track_removed.then(|| tokio::sync::Mutex::new(PoolTracker::new(client.clone()))),
             client,
             by_hash_breaker: breaker("el-rpc-breaker"),
             txpool_breaker: breaker("el-single-rpc-breaker"),
             pending_breaker: breaker("el-pending-tx-breaker"),
             config,
             metrics,
-            process,
             pending: Mutex::new(HashMap::new()),
             processed: Mutex::new(HashMap::new()),
             queue_tx,
@@ -344,13 +339,13 @@ impl MempoolWatcher {
         let process_start = Instant::now();
         self.metrics
             .observe_rpc_duration(TXPOOL_CONTENT, fetch_time.as_secs_f64());
-        if let Some((tracker, callback)) = &self.removed {
+        if let Some(tracker) = &self.removed {
             let (removed, err) = tracker.lock().await.update(&response, SystemTime::now()).await;
             if let Some(e) = err {
                 tracing::warn!(module = "sentry", component = COMPONENT, error = %e, "Failed to find transactions removed from the txpool");
             }
             if !removed.is_empty() {
-                callback(removed).await;
+                super::process_removed(&self.sentry, removed).await;
             }
         }
         let mut total = 0usize;
@@ -597,7 +592,9 @@ impl MempoolWatcher {
             match item.tx_data {
                 Some(data) => {
                     let hash = item.record.hash.clone();
-                    match (self.process)(item.record, data).await {
+                    match super::process_mempool_transaction(&self.sentry, &self.client, &item.record, &data)
+                        .await
+                    {
                         Err(e) => {
                             tracing::error!(module = "sentry", component = COMPONENT, error = %e, tx_hash = %hash, worker, "Failed to process transaction with data");
                             self.metrics.add_outcome("error", 1);
@@ -721,7 +718,7 @@ impl MempoolWatcher {
             let data = Arc::new(serde_json::from_str::<Value>(raw.get()).unwrap_or(Value::Null));
             let mut record = record.clone();
             record.tx_data = Some(data.clone());
-            match (self.process)(record, data).await {
+            match super::process_mempool_transaction(&self.sentry, &self.client, &record, &data).await {
                 Err(e) => {
                     tracing::error!(module = "sentry", component = COMPONENT, error = %e, tx_hash = %hash, "Failed to process transaction");
                     self.metrics.add_outcome("error", 1);

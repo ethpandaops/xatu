@@ -289,21 +289,29 @@ func (b *BackfillingBlock) Next(ctx context.Context) (*BackFillingBlockNextRespo
 			return nil, errors.Wrap(err, "failed to get cannon location")
 		}
 
-		// Fresh start: seed at the ceiling and process that single block. The
-		// head walks up from here, backfill walks down.
-		if location == nil {
-			return &BackFillingBlockNextResponse{From: ceiling, To: ceiling, Direction: BackfillingBlockDirectionHead}, nil
-		}
+		var marker *xatu.BackfillingBlockMarker
 
-		marker, err := b.GetMarker(location)
-		if err != nil {
-			return nil, err
+		if location != nil {
+			marker, err = b.GetMarker(location)
+			if err != nil {
+				return nil, err
+			}
 		}
 
 		finalized := marker.GetFinalizedBlock()
 		backfill := marker.GetBackfillBlock()
 
-		if finalized == 0 && backfill < 0 {
+		// Fresh start: seed at the ceiling and process that single block. The
+		// head walks up from here, backfill walks down.
+		if marker == nil || (finalized == 0 && backfill < 0) {
+			if floor := minBackfillBlock(b.cannonType); ceiling < floor {
+				if err := b.UpdateLocation(ctx, floor-1, floor-1, BackfillingBlockDirectionHead); err != nil {
+					return nil, err
+				}
+
+				continue
+			}
+
 			return &BackFillingBlockNextResponse{From: ceiling, To: ceiling, Direction: BackfillingBlockDirectionHead}, nil
 		}
 

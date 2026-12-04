@@ -21,6 +21,7 @@ use futures::FutureExt;
 use tokio::{sync::mpsc, time::sleep};
 use tokio_util::sync::CancellationToken;
 use xatu_common::{
+    bytes::hex0x,
     output::{self, Sink, SinkErrorLimiter},
     processor::ShippingMethod,
 };
@@ -466,7 +467,7 @@ fn execution_handler(
             let fork = status
                 .fork_id
                 .as_ref()
-                .map_or_else(|| "0x".to_string(), |f| format!("0x{}", hex::encode(&f.hash)));
+                .map_or_else(|| "0x".to_string(), |f| hex0x(&f.hash));
             if !network_ids.is_empty() && !network_ids.contains(&status.network_id) {
                 tracing::warn!(
                     network_id = status.network_id,
@@ -517,7 +518,7 @@ fn consensus_handler(
                 .with_label_values(&[
                     &status.network_id.to_string(),
                     "consensus",
-                    &format!("0x{}", hex::encode(&status.fork_digest)),
+                    &hex0x(&status.fork_digest),
                 ])
                 .inc();
             send_to_sinks(&sinks, &suppressors, builder.consensus(&status)).await;

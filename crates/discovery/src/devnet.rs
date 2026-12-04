@@ -2,6 +2,7 @@ use alloy_primitives::{B256, keccak256};
 use anyhow::{Context as _, Result, anyhow};
 use reth_chainspec::ChainSpec;
 use serde_yaml::{Mapping, Value};
+use xatu_common::bytes::hex0x;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Devnet {
@@ -88,7 +89,7 @@ fn fork_versions(config: &Mapping) -> Vec<(u64, [u8; 4])> {
 fn fork_digest(version: [u8; 4], gvr: &B256) -> String {
     let mut data = version.to_vec();
     data.extend_from_slice(gvr.as_slice());
-    format!("0x{}", hex::encode(&keccak256(&data)[..4]))
+    hex0x(&keccak256(&data)[..4])
 }
 
 pub(crate) fn parse(

@@ -11,9 +11,10 @@ use alloy_eips::{
     eip4844::DATA_GAS_PER_BLOB,
     eip7594::BlobTransactionSidecarVariant,
 };
-use alloy_primitives::{B256, hex};
+use alloy_primitives::B256;
 use anyhow::{Result, anyhow, bail};
 use regex::Regex;
+use xatu_common::bytes::hex0x;
 use xatu_proto::{
     Timestamp,
     pbjson_types::{Int64Value, StringValue, UInt32Value, UInt64Value},
@@ -76,7 +77,7 @@ pub(crate) fn transaction_event<T: MempoolTransaction>(
     chain_id: u64,
 ) -> (DecoratedEvent, Option<anyhow::Error>) {
     let now = shift(SystemTime::now(), drift_ms(&meta));
-    let raw = format!("0x{}", hex::encode(tx.encoded_2718()));
+    let raw = hex0x(&tx.encoded_2718());
     let err = match transaction_data(tx, chain_id) {
         Ok(extra) => {
             meta.additional_data = Some(AdditionalData::MempoolTransactionV2(extra));
@@ -168,9 +169,9 @@ pub(crate) fn node_record_event(status: &ExecutionNodeStatus, mut meta: ClientMe
         name: s(status.name.clone()),
         capabilities: s(capabilities),
         protocol_version: s(status.protocol_version.to_string()),
-        head: s(format!("0x{}", hex::encode(&status.head))),
-        genesis: s(format!("0x{}", hex::encode(&status.genesis))),
-        fork_id_hash: s(format!("0x{}", hex::encode(&fork_id.hash))),
+        head: s(hex0x(&status.head)),
+        genesis: s(hex0x(&status.genesis)),
+        fork_id_hash: s(hex0x(&fork_id.hash)),
         fork_id_next: s(fork_id.next.to_string()),
         ..Default::default()
     };

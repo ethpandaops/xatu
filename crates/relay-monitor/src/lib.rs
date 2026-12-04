@@ -5,6 +5,8 @@ mod ethereum;
 mod monitor;
 mod registrations;
 mod relay;
+#[cfg(test)]
+mod testutil;
 mod wallclock;
 
 use std::{

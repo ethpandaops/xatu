@@ -751,7 +751,7 @@ impl Sentry {
         let Some(w) = self.beacon.wallclock() else {
             return;
         };
-        if data.slot < w.current_slot().wrapping_sub(16) {
+        if data.slot < w.current_slot().saturating_sub(16) {
             return;
         }
         if matches!(data.version, "phase0" | "altair") {
@@ -1323,6 +1323,43 @@ mod tests {
                 assert_no_secrets(&format!("{err:#}"));
             }
         }
+    }
+
+    #[tokio::test]
+    async fn blocks_are_emitted_in_the_first_slots_after_genesis() {
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1;
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon, vec![recorder.clone()]);
+
+        sentry.fetch_and_emit_block(Hash256::ZERO, sentry.stamp()).await;
+
+        let blocks: Vec<_> = recorder
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match &e.data {
+                Some(Data::EthV2BeaconBlockV2(b)) => Some(b.message.is_some()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(blocks, [true]);
     }
 
     #[tokio::test]

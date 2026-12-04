@@ -762,10 +762,9 @@ impl BeaconNode {
         if !self.committees_enabled {
             return;
         }
-        let Some(w) = self.wallclock() else {
+        let Some(epoch) = self.wallclock().and_then(|w| w.current_epoch().checked_sub(1)) else {
             return;
         };
-        let epoch = w.current_epoch().wrapping_sub(1);
         if self.committees.get(epoch).is_none()
             && let Err(e) = self.fetch_beacon_committee(epoch, false).await
         {
@@ -977,7 +976,17 @@ pub(crate) mod tests {
                 "/eth/v1/node/identity",
                 get(move || async move { Json(json!({"data": {"enr": enr}})) }),
             )
-            .route("/eth/v1/beacon/states/head/committees", get(committees));
+            .route("/eth/v1/beacon/states/head/committees", get(committees))
+            .route(
+                "/eth/v2/beacon/blocks/{block_id}",
+                get(|| async {
+                    let block = types::SignedBeaconBlock::<Spec>::from_block(
+                        types::BeaconBlock::empty(&types::ChainSpec::mainnet()),
+                        bls::Signature::empty(),
+                    );
+                    Json(json!({"version": "phase0", "execution_optimistic": false, "finalized": false, "data": block}))
+                }),
+            );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await });

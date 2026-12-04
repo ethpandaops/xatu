@@ -26,7 +26,7 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use tokio::{sync::oneshot, task::JoinSet};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -177,7 +177,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     let coordinator = Coordinator::new(&config.coordinator)
         .await
         .context("invalid coordinator config")?;
-    serve_metrics(&config.metrics_addr);
+    serve_metrics(&config.metrics_addr).await?;
 
     let id = Uuid::new_v4();
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in cannon mode 💣");
@@ -310,22 +310,20 @@ async fn signal() {
     }
 }
 
-fn serve_metrics(addr: &str) {
+async fn serve_metrics(addr: &str) -> Result<()> {
     if addr.is_empty() {
-        return;
+        return Ok(());
     }
     tracing::info!("Serving metrics at {addr}");
-    let listen = xatu_common::metrics::normalize_addr(addr);
-    let addr = addr.to_string();
+    let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr))
+        .await
+        .map_err(|e| anyhow!("listen tcp {addr}: bind: {}", os_error_text(&e)))?;
     tokio::spawn(async move {
-        let listener = match tokio::net::TcpListener::bind(&listen).await {
-            Ok(l) => l,
-            Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", os_error_text(&e))),
-        };
         if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
-            xatu_common::logging::fatal(&e.to_string());
+            tracing::error!(error = %e, "Failed to serve metrics");
         }
     });
+    Ok(())
 }
 
 fn os_error_text(e: &std::io::Error) -> String {

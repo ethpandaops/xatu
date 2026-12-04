@@ -121,13 +121,17 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         bootstrap,
     ));
 
-    spawn_metrics(config.metrics_addr.clone());
+    if !config.metrics_addr.is_empty() {
+        tracing::info!("Serving metrics at {}", config.metrics_addr);
+        serve(&config.metrics_addr, xatu_common::metrics::router()).await?;
+    }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
         xatu_common::pprof::serve(addr).await?;
     }
-    if let Some(addr) = config.probe_addr.clone() {
-        spawn_probe(addr, config.capture_delay);
+    if let Some(addr) = &config.probe_addr {
+        tracing::info!("Serving probe at {addr}");
+        serve(addr, probe(config.capture_delay)).await?;
     }
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in mimicry mode");
     spawn_clock_drift(ctx.clone(), config.ntp_server.clone());
@@ -198,39 +202,28 @@ async fn wait_for_signal() -> &'static str {
     }
 }
 
-fn spawn_metrics(addr: String) {
-    if addr.is_empty() {
-        return;
-    }
-    tokio::spawn(async move {
-        tracing::info!("Serving metrics at {addr}");
-        serve(&addr, xatu_common::metrics::router()).await;
-    });
-}
-
-fn spawn_probe(addr: String, capture_delay: Duration) {
+fn probe(capture_delay: Duration) -> Router {
     let started = Instant::now();
-    let app = Router::new().fallback(move || async move {
+    Router::new().fallback(move || async move {
         if started.elapsed() > capture_delay {
             (StatusCode::OK, "OK")
         } else {
             (StatusCode::SERVICE_UNAVAILABLE, "Service is not ready yet")
         }
-    });
-    tokio::spawn(async move {
-        tracing::info!("Serving probe at {addr}");
-        serve(&addr, app).await;
-    });
+    })
 }
 
-async fn serve(addr: &str, app: Router) {
-    let listener = match tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr)).await {
-        Ok(listener) => listener,
-        Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", os_error_text(&e))),
-    };
-    if let Err(e) = axum::serve(listener, app).await {
-        xatu_common::logging::fatal(&os_error_text(&e));
-    }
+async fn serve(addr: &str, app: Router) -> Result<()> {
+    let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr))
+        .await
+        .map_err(|e| anyhow!("listen tcp {addr}: bind: {}", os_error_text(&e)))?;
+    let addr = addr.to_string();
+    tokio::spawn(async move {
+        if let Err(e) = axum::serve(listener, app).await {
+            tracing::error!(address = %addr, error = %os_error_text(&e), "HTTP server failed");
+        }
+    });
+    Ok(())
 }
 
 fn os_error_text(e: &std::io::Error) -> String {

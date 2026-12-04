@@ -107,22 +107,14 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     let id = uuid::Uuid::new_v4().to_string();
 
     if !config.metrics_addr.is_empty() {
-        serve(
-            config.metrics_addr.clone(),
-            "metrics",
-            xatu_common::metrics::router(),
-        );
+        serve(&config.metrics_addr, "metrics", xatu_common::metrics::router()).await?;
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
         xatu_common::pprof::serve(addr).await?;
     }
     if let Some(addr) = &config.probe_addr {
-        serve(
-            addr.clone(),
-            "probe",
-            axum::Router::new().fallback(|| async { "OK" }),
-        );
+        serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?;
     }
 
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in relay monitor mode");
@@ -197,18 +189,17 @@ fn listen_error(addr: &str, e: &std::io::Error) -> String {
     format!("listen tcp {addr}: bind: {text}")
 }
 
-fn serve(addr: String, what: &'static str, app: axum::Router) {
+async fn serve(addr: &str, what: &'static str, app: axum::Router) -> Result<()> {
+    tracing::info!("Serving {what} at {addr}");
+    let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr))
+        .await
+        .map_err(|e| anyhow!(listen_error(addr, &e)))?;
     tokio::spawn(async move {
-        tracing::info!("Serving {what} at {addr}");
-        let listener = match tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(&addr)).await
-        {
-            Ok(l) => l,
-            Err(e) => xatu_common::logging::fatal(&listen_error(&addr, &e)),
-        };
         if let Err(e) = axum::serve(listener, app).await {
-            xatu_common::logging::fatal(&e.to_string());
+            tracing::error!(error = %e, "Failed to serve {what}");
         }
     });
+    Ok(())
 }
 
 async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {

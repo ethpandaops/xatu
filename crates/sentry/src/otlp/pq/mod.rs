@@ -22,93 +22,93 @@ pub(crate) const SCHEMA_VERSION_05: &str = "eth.telemetry/0.5";
 
 const ATTRIBUTE_PREFIX: &str = "pq.";
 
-macro_rules! converter {
-    ($name:literal, $variant:ident, $decode:path) => {
-        Converter {
-            event_name: $name,
-            schema_version: SCHEMA_VERSION_04,
-            convert: |r, e| convert($name, Name::$variant, r, e, |o, r| Data::$variant($decode(o, r))),
-        }
+macro_rules! converters {
+    ($name:literal, $variant:ident, $($decode:path => [$($version:ident),+]),+ $(,)?) => {
+        [$(
+            $(Converter {
+                event_name: $name,
+                schema_version: $version,
+                convert: |r, e| convert($name, Name::$variant, r, e, |o, r| Data::$variant($decode(o, r))),
+            },)+
+        )+]
     };
 }
 
 /// The supported PQ event and version pairs.
 pub(super) fn converters() -> Vec<Converter> {
-    let wire04 = [
-        converter!("pq.context", OtelPqContext, events::context),
-        converter!(
+    let by_event: &[&[Converter]] = &[
+        &converters!(
+            "pq.context",
+            OtelPqContext,
+            events::context => [SCHEMA_VERSION_04, SCHEMA_VERSION_05],
+            wire06::context => [SCHEMA_VERSION_06],
+        ),
+        &converters!(
             "pq.aggregate_received",
             OtelPqAggregateReceived,
-            events::aggregate_received
+            events::aggregate_received => [SCHEMA_VERSION_04, SCHEMA_VERSION_05],
+            wire06::aggregate_received => [SCHEMA_VERSION_06],
         ),
-        converter!(
+        &converters!(
             "pq.aggregate_processed",
             OtelPqAggregateProcessed,
-            events::aggregate_processed
+            events::aggregate_processed => [SCHEMA_VERSION_04],
+            wire05::aggregate_processed => [SCHEMA_VERSION_05],
+            wire06::aggregate_processed => [SCHEMA_VERSION_06],
         ),
-        converter!(
+        &converters!(
             "pq.aggregate_published",
             OtelPqAggregatePublished,
-            events::aggregate_published
+            events::aggregate_published => [SCHEMA_VERSION_04],
         ),
-        converter!(
-            "pq.validation_batch",
-            OtelPqValidationBatch,
-            events::validation_batch
-        ),
-        converter!(
-            "pq.operation_admitted",
-            OtelPqOperationAdmitted,
-            events::operation_admitted
-        ),
-        converter!(
-            "pq.operation_completed",
-            OtelPqOperationCompleted,
-            events::operation_completed
-        ),
-        converter!("pq.duty_scheduled", OtelPqDutyScheduled, events::duty_scheduled),
-        converter!("pq.duty_completed", OtelPqDutyCompleted, events::duty_completed),
-        converter!(
-            "pq.aggregate_traffic",
-            OtelPqAggregateTraffic,
-            events::aggregate_traffic
-        ),
-    ];
-    let wire05 = wire04
-        .iter()
-        .filter(|c| c.event_name != "pq.aggregate_published")
-        .map(|c| Converter {
-            schema_version: SCHEMA_VERSION_05,
-            ..*c
-        });
-    let publication = Converter {
-        schema_version: SCHEMA_VERSION_05,
-        ..converter!(
+        &converters!(
             "pq.aggregate_publication",
             OtelPqAggregatePublication,
-            wire05::aggregate_publication
-        )
-    };
-    let wire06 = wire05
-        .clone()
-        .chain([
-            publication,
-            converter!(
-                "pq.aggregate_receive_incomplete",
-                OtelPqAggregateReceiveIncomplete,
-                wire06::aggregate_receive_incomplete
-            ),
-        ])
-        .map(|c| Converter {
-            schema_version: SCHEMA_VERSION_06,
-            ..c
-        });
-    wire04
+            wire05::aggregate_publication => [SCHEMA_VERSION_05],
+            wire06::aggregate_publication => [SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "pq.aggregate_receive_incomplete",
+            OtelPqAggregateReceiveIncomplete,
+            wire06::aggregate_receive_incomplete => [SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "pq.validation_batch",
+            OtelPqValidationBatch,
+            events::validation_batch => [SCHEMA_VERSION_04, SCHEMA_VERSION_05, SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "pq.operation_admitted",
+            OtelPqOperationAdmitted,
+            events::operation_admitted => [SCHEMA_VERSION_04],
+            wire05::operation_admitted => [SCHEMA_VERSION_05, SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "pq.operation_completed",
+            OtelPqOperationCompleted,
+            events::operation_completed => [SCHEMA_VERSION_04],
+            wire05::operation_completed => [SCHEMA_VERSION_05, SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "pq.duty_scheduled",
+            OtelPqDutyScheduled,
+            events::duty_scheduled => [SCHEMA_VERSION_04, SCHEMA_VERSION_05, SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "pq.duty_completed",
+            OtelPqDutyCompleted,
+            events::duty_completed => [SCHEMA_VERSION_04, SCHEMA_VERSION_05],
+            wire06::duty_completed => [SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "pq.aggregate_traffic",
+            OtelPqAggregateTraffic,
+            events::aggregate_traffic => [SCHEMA_VERSION_04, SCHEMA_VERSION_05, SCHEMA_VERSION_06],
+        ),
+    ];
+    by_event
         .iter()
-        .copied()
-        .chain(wire05)
-        .chain([publication])
-        .chain(wire06)
+        .flat_map(|entries| entries.iter().copied())
         .collect()
 }
 

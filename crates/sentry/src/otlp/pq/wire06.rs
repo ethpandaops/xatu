@@ -4,20 +4,22 @@ use xatu_proto::{
     xatu::{
         decorated_event::Data,
         telemetry::pq::{
-            AggregateReceiveIncomplete, AggregateReceived, AggregateTransport, AggregateTransports,
-            DisseminationPolicy, IncompleteReceiveHook, Message, PieceProgressHook, Point, PublishHook,
+            AggregateProcessed, AggregatePublication, AggregateReceiveIncomplete, AggregateReceived,
+            AggregateTransport, AggregateTransports, Context, DisseminationPolicy, DutyCompleted,
+            IncompleteReceiveHook, Message, PieceProgressHook, Point, PublicationResult, PublishHook,
             ReconstructionHook, Ref, Sizes, Time, Vote, WaggleProgress,
         },
     },
 };
 
 use super::{
-    events::receipt_hook,
-    types::{MISSING_KEY, NOT_EXPOSED, message, point, point_missing, point_time, reference, time_of, val},
+    events,
+    types::{MISSING_KEY, NOT_EXPOSED, point, point_missing, point_time, reference, time_of, val},
+    wire05,
 };
 use crate::otlp::{
-    decode::{Decoder, Object, variant},
-    record::Record,
+    decode::{Decoder, HEX, Object, ROOT, variant},
+    record::{ERROR_TYPE_ATTRIBUTE, Record},
 };
 
 const WAGGLE: &str = "waggle";
@@ -26,7 +28,169 @@ const PIECE_FORMAT: &str = "woof_all_64_v1";
 const PIECE_COUNT: usize = 64;
 const NOT_REACHED: &str = "not_reached";
 
-pub(super) fn aggregate_transports(o: &Object<'_>) -> Option<AggregateTransports> {
+pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> Context {
+    let mut context = events::context_fields(o, r);
+    context.instrumentation_revision = o.string("instrumentation_revision", true);
+    context.hooks = o.object("hooks", true).map(|h| {
+        let hooks = events::hook_fields(&h, String::new);
+        h.done();
+        hooks
+    });
+    context.aggregate_transports = aggregate_transports(o);
+    context.unavailable = events::context_unavailable(o);
+    for (field, present) in [
+        (
+            "effective_prover_threads",
+            context.effective_prover_threads.is_some(),
+        ),
+        ("prover_revision", !context.prover_revision.is_empty()),
+        ("proof_parameters", context.proof_parameters.is_some()),
+    ] {
+        if !present && !context.unavailable.iter().any(|unavailable| unavailable == field) {
+            o.fail("unavailable", format_args!("missing {field} must be declared"));
+        }
+    }
+    context
+}
+
+fn message_fields(o: &Object<'_>, allow_not_created: bool) -> Message {
+    let mut m = Message {
+        topic: o.string("topic", true),
+        transport: o.enumeration("transport", true, &["gossipsub", WAGGLE]),
+        ..Default::default()
+    };
+    if allow_not_created && o.has(MISSING_KEY) {
+        m.missing = o.enumeration(MISSING_KEY, true, &["not_created"]);
+    } else {
+        match m.transport.as_str() {
+            "gossipsub" => m.gossip_message_id = o.matching("gossip_message_id", true, &HEX),
+            WAGGLE => {
+                m.slot = o.uint("slot", true, 0);
+                m.aggregator_index = o.uint("aggregator_index", true, 0);
+                m.woof_header_root = o.matching("woof_header_root", true, &ROOT);
+            }
+            _ => {}
+        }
+    }
+    o.done();
+    m
+}
+
+fn message(o: &Object<'_>, allow_not_created: bool) -> Option<Message> {
+    let m = o.object("message", true)?;
+    Some(message_fields(&m, allow_not_created))
+}
+
+pub(super) fn aggregate_processed(o: &Object<'_>, r: &Record<'_>) -> AggregateProcessed {
+    let e = wire05::aggregate_processed_fields(o, r, message(o, false));
+    check_metadata(o, e.message.as_ref(), e.vote.as_ref(), e.sizes.as_ref());
+    e
+}
+
+pub(super) fn duty_completed(o: &Object<'_>, r: &Record<'_>) -> DutyCompleted {
+    events::duty_completed_fields(o, r, |message| message_fields(message, false))
+}
+
+pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> AggregatePublication {
+    let mut e = wire05::aggregate_publication_fields(o, r, message(o, true), publication_result);
+    e.origin_dispatch = point(o, "origin_dispatch", true);
+    e.handoff_admission = wire05::admission(o, "handoff_admission", false);
+
+    let default_result = PublicationResult::default();
+    let result = e.result.as_ref().unwrap_or(&default_result);
+    wire05::check_publication_invocation(o, &e, result);
+    let accepted_without_dispatch = result.outcome == "accepted"
+        && wire05::missing_is(e.origin_dispatch.as_ref(), &[NOT_REACHED, NOT_EXPOSED]);
+    if !accepted_without_dispatch {
+        wire05::check_publication_closure(o, &e, result);
+    }
+    wire05::check_publication_identity(o, &e, result, "message identity");
+    wire05::check_publication_summary(o, &e, result);
+    check_publication_dispatch(o, &e, result);
+    check_metadata(o, e.message.as_ref(), e.vote.as_ref(), e.sizes.as_ref());
+    wire05::check_metadata(
+        o,
+        &e.metadata_status,
+        e.vote.as_ref(),
+        e.sizes.as_ref(),
+        result.outcome == "accepted",
+    );
+    e
+}
+
+fn publication_result(o: &Object<'_>) -> Option<PublicationResult> {
+    let p = o.object("result", true)?;
+    let mut result = wire05::publication_result_fields(
+        &p,
+        &[
+            "accepted",
+            "duplicate_suppressed",
+            "cancelled",
+            "failed",
+            "pending",
+            "unknown",
+            "suppressed",
+        ],
+    );
+    match result.outcome.as_str() {
+        "suppressed" => {
+            result.stage = p.enumeration("stage", true, &["network"]);
+            result.reason = p.enumeration("reason", true, &["stale"]);
+        }
+        "failed" => {
+            result.stage = p.enumeration("stage", true, &["local", "network"]);
+            let mut reasons = wire05::PUBLICATION_FAILURE_REASONS.to_vec();
+            if result.stage == "local" {
+                reasons.push("no_topic");
+            }
+            result.reason = p.enumeration("reason", true, &reasons);
+        }
+        _ => wire05::publication_disposition(&p, &mut result),
+    }
+    p.done();
+    Some(result)
+}
+
+fn check_publication_dispatch(o: &Object<'_>, e: &AggregatePublication, result: &PublicationResult) {
+    let dispatch = e.origin_dispatch.as_ref();
+    if (result.stage == "local" || wire05::missing_is(e.invoked.as_ref(), &[NOT_REACHED]))
+        && !wire05::missing_is(dispatch, &[NOT_REACHED])
+    {
+        o.fail(
+            "origin_dispatch",
+            format_args!("dispatch was not reached before invocation"),
+        );
+    }
+    if ["suppressed", "duplicate_suppressed"].contains(&result.outcome.as_str())
+        && point_time(dispatch).is_some()
+    {
+        o.fail(
+            "origin_dispatch",
+            format_args!("a suppressed publication did not dispatch"),
+        );
+    }
+    if let Some(admission) = &e.handoff_admission {
+        if e.handoff.is_none() {
+            o.fail("handoff", format_args!("required with handoff_admission"));
+        }
+        if admission.outcome == "rejected"
+            && (result.stage != "local" || !["failed", "cancelled"].contains(&result.outcome.as_str()))
+        {
+            o.fail(
+                "handoff_admission",
+                format_args!("rejected handoff requires a local failure or cancellation"),
+            );
+        }
+        wire05::check_summary(o, e.closed.as_ref(), &[e.handoff.as_ref(), admission.at.as_ref()]);
+    }
+    wire05::check_summary(
+        o,
+        e.closed.as_ref(),
+        &[e.handoff.as_ref(), e.invoked.as_ref(), dispatch],
+    );
+}
+
+fn aggregate_transports(o: &Object<'_>) -> Option<AggregateTransports> {
     let t = o.object("aggregate_transports", true)?;
     let result = AggregateTransports {
         gossipsub: aggregate_transport(&t, "gossipsub"),
@@ -53,7 +217,7 @@ fn aggregate_transport(o: &Object<'_>, key: &str) -> Option<AggregateTransport> 
         } else {
             t.string("identity_rule", true)
         },
-        receipt: receipt_hook(&t),
+        receipt: events::receipt_hook(&t),
         incomplete_receive: incomplete_receive_hook(&t),
         publish: publish_hook(&t),
         reconstruction,
@@ -191,7 +355,8 @@ fn waggle_progress(o: &Object<'_>) -> Option<WaggleProgress> {
     Some(result)
 }
 
-pub(super) fn complete_receive(o: &Object<'_>, r: &Record<'_>, e: &mut AggregateReceived) {
+pub(super) fn aggregate_received(o: &Object<'_>, r: &Record<'_>) -> AggregateReceived {
+    let mut e = events::aggregate_received_fields(o, r, message(o, false));
     check_occurrence(o, r, "received", e.received.as_ref());
     if is_waggle(e.message.as_ref()) {
         e.tracking = reference(o, "tracking", true);
@@ -214,6 +379,7 @@ pub(super) fn complete_receive(o: &Object<'_>, r: &Record<'_>, e: &mut Aggregate
             },
         );
     }
+    e
 }
 
 pub(super) fn aggregate_receive_incomplete(o: &Object<'_>, r: &Record<'_>) -> AggregateReceiveIncomplete {
@@ -225,7 +391,7 @@ pub(super) fn aggregate_receive_incomplete(o: &Object<'_>, r: &Record<'_>) -> Ag
     };
     let mut e = AggregateReceiveIncomplete {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", false, r),
+        message: message(o, false),
         tracking: reference(o, "tracking", true),
         terminal: time_of(o, "terminal", true),
         reason: o.enumeration("reason", true, reasons),
@@ -365,12 +531,7 @@ fn check_progress(o: &Object<'_>, receive: &Receive<'_>, progress: &WaggleProgre
     }
 }
 
-pub(super) fn check_metadata(
-    o: &Object<'_>,
-    m: Option<&Message>,
-    vote: Option<&Vote>,
-    sizes: Option<&Sizes>,
-) {
+fn check_metadata(o: &Object<'_>, m: Option<&Message>, vote: Option<&Vote>, sizes: Option<&Sizes>) {
     let (Some(m), Some(vote), Some(sizes)) = (m.filter(|m| m.transport == WAGGLE), vote, sizes) else {
         return;
     };
@@ -392,14 +553,17 @@ pub(super) fn check_metadata(
 pub(super) fn check_attributes(d: &Decoder, r: &Record<'_>, data: &Data) {
     let mut error = None;
     for attribute in &r.attributes {
-        if attribute.key == "error.type" {
-            error = Some(d.string_value("error.type", attribute.value.as_ref()));
+        if attribute.key == ERROR_TYPE_ATTRIBUTE {
+            error = Some(d.string_value(ERROR_TYPE_ATTRIBUTE, attribute.value.as_ref()));
         } else if attribute.key.starts_with("eth.cl.") {
             d.fail(&attribute.key, format_args!("CL attribute on a PQ record"));
         }
     }
     if error.as_deref() != error_type(data) {
-        d.fail("error.type", format_args!("does not match the outcome or reason"));
+        d.fail(
+            ERROR_TYPE_ATTRIBUTE,
+            format_args!("does not match the outcome or reason"),
+        );
     }
 }
 

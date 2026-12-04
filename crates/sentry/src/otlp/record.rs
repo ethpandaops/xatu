@@ -19,6 +19,7 @@ const ATTRIBUTE_EVENT_SEQ: &str = "eth.telemetry.event_seq";
 const ATTRIBUTE_CONTEXT_ID: &str = "eth.telemetry.context_id";
 const ATTRIBUTE_MODE: &str = "eth.telemetry.mode";
 const ENVELOPE_ATTRIBUTE_PREFIX: &str = "eth.telemetry.";
+pub(super) const ERROR_TYPE_ATTRIBUTE: &str = "error.type";
 
 /// One OTLP log record carrying a client telemetry event.
 pub(crate) struct Record<'a> {
@@ -111,7 +112,11 @@ fn record_digest(record: &LogRecord) -> String {
     let mut attributes: Vec<_> = record
         .attributes
         .iter()
-        .filter(|attr| attr.key.starts_with(prefix) || attr.key.starts_with(ENVELOPE_ATTRIBUTE_PREFIX))
+        .filter(|attr| {
+            attr.key.starts_with(prefix)
+                || attr.key.starts_with(ENVELOPE_ATTRIBUTE_PREFIX)
+                || attr.key == ERROR_TYPE_ATTRIBUTE
+        })
         .cloned()
         .collect();
     sort_map(&mut attributes);
@@ -142,5 +147,31 @@ fn sort_nested_maps(value: &mut Value) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use opentelemetry_proto::tonic::common::v1::AnyValue;
+
+    use super::*;
+
+    #[test]
+    fn source_digest_distinguishes_error_types() {
+        let record_with_error = |error: &str| LogRecord {
+            event_name: "pq.operation_completed".into(),
+            time_unix_nano: 1,
+            attributes: vec![KeyValue {
+                key: ERROR_TYPE_ATTRIBUTE.into(),
+                value: Some(AnyValue {
+                    value: Some(Value::StringValue(error.into())),
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let original = record_with_error("backend_error");
+        let conflict = record_with_error("dependency_timeout");
+        assert_ne!(record_digest(&original), record_digest(&conflict));
     }
 }

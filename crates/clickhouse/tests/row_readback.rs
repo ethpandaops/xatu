@@ -44,10 +44,7 @@ fn one_copy() -> usize {
 fn fixture() -> anyhow::Result<Fixture> {
     let mut yaml: serde_yaml::Value = serde_yaml::from_str(include_str!("fixtures/row_contract.yaml"))?;
     yaml.apply_merge()?;
-    let mut fixture: Fixture = serde_yaml::from_value(yaml)?;
-    let wire06: Fixture = serde_json::from_str(include_str!("fixtures/wire06_readback.json"))?;
-    fixture.cases.extend(wire06.cases);
-    Ok(fixture)
+    Ok(serde_yaml::from_value(yaml)?)
 }
 
 async fn write_and_read_back(

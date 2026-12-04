@@ -8,10 +8,7 @@ use xatu_proto::{
     },
 };
 
-use crate::otlp::{
-    decode::{HEX, Object, ROOT, is_uuid, quote, variant},
-    record::{Record, SCHEMA_VERSION_06},
-};
+use crate::otlp::decode::{HEX, Object, ROOT, is_uuid, quote, variant};
 
 pub(super) const MISSING_KEY: &str = "missing";
 pub(super) const NOT_EXPOSED: &str = "not_exposed";
@@ -114,36 +111,23 @@ pub(super) fn ref_list(o: &Object<'_>, key: &str, required: bool) -> (Vec<Ref>, 
     (refs, present)
 }
 
-pub(super) fn message_fields(o: &Object<'_>, allow_not_created: bool, typed: bool) -> Message {
+pub(super) fn message_fields(o: &Object<'_>, allow_not_created: bool) -> Message {
     let mut m = Message {
         topic: o.string("topic", true),
         ..Default::default()
     };
-    if typed {
-        m.transport = o.enumeration("transport", true, &["gossipsub", "waggle"]);
-    }
     if allow_not_created && o.has(MISSING_KEY) {
         m.missing = o.enumeration(MISSING_KEY, true, &["not_created"]);
-    } else if !typed {
+    } else {
         m.gossip_id = o.matching("gossip_id", true, &HEX);
-    } else if m.transport == "gossipsub" {
-        m.gossip_message_id = o.matching("gossip_message_id", true, &HEX);
-    } else if m.transport == "waggle" {
-        m.slot = o.uint("slot", true, 0);
-        m.aggregator_index = o.uint("aggregator_index", true, 0);
-        m.woof_header_root = o.matching("woof_header_root", true, &ROOT);
     }
     o.done();
     m
 }
 
-pub(super) fn message(o: &Object<'_>, key: &str, allow_not_created: bool, r: &Record<'_>) -> Option<Message> {
+pub(super) fn message(o: &Object<'_>, key: &str, allow_not_created: bool) -> Option<Message> {
     let m = o.object(key, true)?;
-    Some(message_fields(
-        &m,
-        allow_not_created,
-        r.envelope.schema_version == SCHEMA_VERSION_06,
-    ))
+    Some(message_fields(&m, allow_not_created))
 }
 
 fn missing_or<'a>(

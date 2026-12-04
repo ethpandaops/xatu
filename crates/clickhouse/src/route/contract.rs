@@ -29,6 +29,8 @@ struct Case {
     tables: BTreeMap<String, Vec<Row>>,
     #[serde(default)]
     invalid: BTreeSet<String>,
+    #[serde(default)]
+    readback: BTreeMap<String, serde::de::IgnoredAny>,
 }
 
 fn fixture() -> Fixture {
@@ -54,6 +56,7 @@ fn routes_write_the_rows_the_contract_fixture_expects() {
             .tables
             .keys()
             .chain(&case.invalid)
+            .chain(case.readback.keys())
             .map(String::as_str)
             .collect();
         assert_eq!(
@@ -77,13 +80,15 @@ fn routes_write_the_rows_the_contract_fixture_expects() {
                 mismatches.push(format!("{}: {table}: {e}", case.name));
                 continue;
             }
+            let Some(want) = case.tables.get(table) else {
+                continue;
+            };
             let columns: BTreeSet<&str> = route
                 .columns()
                 .iter()
                 .copied()
                 .filter(|c| *c != "updated_date_time")
                 .collect();
-            let want = &case.tables[table];
             for (i, row) in want.iter().enumerate() {
                 let listed: BTreeSet<&str> = row.keys().map(String::as_str).collect();
                 assert_eq!(

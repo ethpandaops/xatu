@@ -163,7 +163,10 @@ fn any_value(v: &Json) -> AnyValue {
 /// The `error.type` a record's outcome requires, as the spec fixtures expect.
 fn error_type(record: &Json) -> Option<String> {
     let name = record["event_name"].as_str().unwrap();
-    let modern = record["schema_version"] != "eth.telemetry/0.4";
+    let modern = matches!(
+        record["schema_version"].as_str(),
+        Some("eth.telemetry/0.5" | "eth.telemetry/0.6")
+    );
     let v06 = record["schema_version"] == "eth.telemetry/0.6";
     let data = &record["data"];
     let of = |d: &Json, failures: &[&str]| -> Option<String> {
@@ -386,7 +389,7 @@ async fn spec_fixtures_are_accepted_or_rejected_as_the_spec_says() {
             accepted += 1;
         }
     }
-    assert_eq!((accepted, rejected), (571, 129));
+    assert_eq!((accepted, rejected), (839, 204));
 }
 
 #[tokio::test]

@@ -1,16 +1,18 @@
 use std::collections::HashSet;
 
 use xatu_proto::xatu::telemetry::cl::{
-    Admission, Closed, ObjectProcessed, ObjectPublication, Point, PublicationResult, TrafficDescriptor,
+    Admission, Closed, ObjectProcessed, ObjectPublication, Point, PublicationResult, TrafficContext,
+    TrafficDescriptor,
 };
 
-use super::error_type;
+use super::bandwidth::{rpc_io, stream_io};
 use super::events::{
     ACCEPTED, BEACON_BLOCK, CANCELLED, ERROR_OUTCOME, MISSING_KEY, NOT_APPLICABLE, NOT_DECODED, NOT_EXPOSED,
     OBJECT_KINDS, POINT_MISSING, REASON_NONE, ROLES, TRAFFIC_CATEGORIES, UNKNOWN, local_id, local_process,
     message, object, object_missing, occurred_at, ordered, point, point_missing, point_time,
     publication_origin, require_reason, time_of,
 };
+use super::{error_type, events};
 use crate::otlp::{decode::Object, record::Record};
 
 const NOT_REACHED: &str = "not_reached";
@@ -409,7 +411,15 @@ fn check_admission(o: &Object<'_>, p: &ObjectProcessed) {
     }
 }
 
-pub(super) fn check_descriptors(o: &Object<'_>, descriptors: &[TrafficDescriptor]) {
+pub(super) fn traffic_context(o: &Object<'_>, r: &Record<'_>) -> (TrafficContext, String) {
+    let (mut c, error_type) = events::traffic_context(o, r);
+    check_descriptors(o, &c.descriptors);
+    c.stream_io = stream_io(o);
+    c.rpc_io = rpc_io(o);
+    (c, error_type)
+}
+
+fn check_descriptors(o: &Object<'_>, descriptors: &[TrafficDescriptor]) {
     let mut complete = HashSet::new();
     let mut partials = HashSet::new();
     for d in descriptors {

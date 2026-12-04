@@ -1,27 +1,31 @@
 use xatu_proto::xatu::telemetry::pq::{
     AggregateProcessed, AggregatePublished, AggregateReceived, AggregateTraffic, Claims, Concurrency,
-    Context, Credited, DutyCompleted, DutyScheduled, Hooks, MessageList, OperationAdmitted,
+    Context, Credited, DutyCompleted, DutyScheduled, Hooks, Message, MessageList, OperationAdmitted,
     OperationCompleted, ReceiptHook, RefList, SlotClaims, SlotClaimsList, TrafficBucket, ValidationBatch,
 };
 
-use super::{
-    SCHEMA_VERSION_04,
-    types::{
-        REASONS, VERIFY_SCOPES, json_object, message, message_fields, metadata, point, point_time, ref_list,
-        reference, submission_concurrency, time_of, traffic_counts, traffic_scope, val, workload,
-    },
-    wire05, wire06,
+use super::types::{
+    REASONS, VERIFY_SCOPES, json_object, message, message_fields, metadata, point, point_time, ref_list,
+    reference, submission_concurrency, time_of, traffic_counts, traffic_scope, val, workload,
 };
 use crate::otlp::{
     decode::{Object, ROOT, quote},
-    record::{Record, SCHEMA_VERSION_06},
+    record::Record,
 };
 
 const TRAFFIC_BUCKETS: usize = 10;
 
 pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> Context {
-    let legacy = r.envelope.schema_version != SCHEMA_VERSION_06;
-    let mut c = Context {
+    let mut context = context_fields(o, r);
+    context.gossip_id_algorithm = o.string("gossip_id_algorithm", true);
+    context.instrumentation_revision = o.string("instrumentation_revision", true);
+    context.hooks = hooks(o);
+    context.unavailable = context_unavailable(o);
+    context
+}
+
+pub(super) fn context_fields(o: &Object<'_>, r: &Record<'_>) -> Context {
+    Context {
         envelope: Some(r.envelope.clone()),
         network: o.string("network", true),
         genesis_root: o.matching("genesis_root", true, &ROOT),
@@ -34,58 +38,41 @@ pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> Context {
         metrics_node_ref: o.string("metrics_node_ref", true),
         effective_prover_threads: o.uint("effective_prover_threads", false, 1),
         schedule_ref: o.string("schedule_ref", true),
-        gossip_id_algorithm: if legacy {
-            o.string("gossip_id_algorithm", true)
-        } else {
-            String::new()
-        },
-        instrumentation_revision: o.string("instrumentation_revision", true),
-        hooks: hooks(o, legacy),
-        aggregate_transports: if legacy {
-            None
-        } else {
-            wire06::aggregate_transports(o)
-        },
-        unavailable: Vec::new(),
-    };
+        ..Default::default()
+    }
+}
+
+pub(super) fn context_unavailable(o: &Object<'_>) -> Vec<String> {
     let (values, _) = o.list("unavailable", true);
+    let mut unavailable = Vec::with_capacity(values.len());
     for (i, v) in values.iter().enumerate() {
         let path = format!("{}.{i}", o.path("unavailable"));
         let s = o.decoder().string_value(&path, Some(v));
         match s.as_str() {
-            "effective_prover_threads" | "prover_revision" | "proof_parameters" => c.unavailable.push(s),
+            "effective_prover_threads" | "prover_revision" | "proof_parameters" => unavailable.push(s),
             _ => o.decoder().fail(
                 &path,
                 format_args!("{} is not a context field that can be unavailable", quote(&s)),
             ),
         }
     }
-    if !legacy {
-        for (field, present) in [
-            ("effective_prover_threads", c.effective_prover_threads.is_some()),
-            ("prover_revision", !c.prover_revision.is_empty()),
-            ("proof_parameters", c.proof_parameters.is_some()),
-        ] {
-            if !present && !c.unavailable.iter().any(|unavailable| unavailable == field) {
-                o.fail("unavailable", format_args!("missing {field} must be declared"));
-            }
-        }
-    }
-    c
+    unavailable
 }
 
-fn hooks(o: &Object<'_>, legacy: bool) -> Option<Hooks> {
+fn hooks(o: &Object<'_>) -> Option<Hooks> {
     let h = o.object("hooks", true)?;
-    let mut result = Hooks {
-        receipt: None,
+    let mut hooks = hook_fields(&h, || h.string("publish", true));
+    hooks.receipt = receipt_hook(&h);
+    h.done();
+    Some(hooks)
+}
+
+pub(super) fn hook_fields(h: &Object<'_>, publish: impl FnOnce() -> String) -> Hooks {
+    Hooks {
         validation_start: h.string("validation_start", true),
         validation_finish: h.string("validation_finish", true),
         usable: h.string("usable", true),
-        publish: if legacy {
-            h.string("publish", true)
-        } else {
-            String::new()
-        },
+        publish: publish(),
         backend_start: h.string("backend_start", true),
         backend_finish: h.string("backend_finish", true),
         backend_scope: h.string("backend_scope", true),
@@ -97,12 +84,8 @@ fn hooks(o: &Object<'_>, legacy: bool) -> Option<Hooks> {
             &["individual", "shared_batch", "mixed", "not_applicable", "unknown"],
         ),
         validation_batch: h.string("validation_batch", true),
-    };
-    if legacy {
-        result.receipt = receipt_hook(&h);
+        ..Default::default()
     }
-    h.done();
-    Some(result)
 }
 
 pub(super) fn receipt_hook(o: &Object<'_>) -> Option<ReceiptHook> {
@@ -118,26 +101,27 @@ pub(super) fn receipt_hook(o: &Object<'_>) -> Option<ReceiptHook> {
 }
 
 pub(super) fn aggregate_received(o: &Object<'_>, r: &Record<'_>) -> AggregateReceived {
-    let mut e = AggregateReceived {
+    aggregate_received_fields(o, r, message(o, "message", false))
+}
+
+pub(super) fn aggregate_received_fields(
+    o: &Object<'_>,
+    r: &Record<'_>,
+    message: Option<Message>,
+) -> AggregateReceived {
+    AggregateReceived {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", false, r),
+        message,
         attempt: reference(o, "attempt", true),
         received: time_of(o, "received", true),
         ..Default::default()
-    };
-    if r.envelope.schema_version == SCHEMA_VERSION_06 {
-        wire06::complete_receive(o, r, &mut e);
     }
-    e
 }
 
 pub(super) fn aggregate_processed(o: &Object<'_>, r: &Record<'_>) -> AggregateProcessed {
-    if r.envelope.schema_version != SCHEMA_VERSION_04 {
-        return wire05::aggregate_processed(o, r);
-    }
     let mut e = AggregateProcessed {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", false, r),
+        message: message(o, "message", false),
         attempt: reference(o, "attempt", true),
         receipt_attempt: reference(o, "receipt_attempt", true),
         queued: point(o, "queued", true),
@@ -187,7 +171,7 @@ pub(super) fn aggregate_processed(o: &Object<'_>, r: &Record<'_>) -> AggregatePr
 pub(super) fn aggregate_published(o: &Object<'_>, r: &Record<'_>) -> AggregatePublished {
     let mut e = AggregatePublished {
         envelope: Some(r.envelope.clone()),
-        message: message(o, "message", true, r),
+        message: message(o, "message", true),
         publication: reference(o, "publication", true),
         requested: time_of(o, "requested", true),
         returned: point(o, "returned", true),
@@ -222,7 +206,7 @@ pub(super) fn validation_batch(o: &Object<'_>, r: &Record<'_>) -> ValidationBatc
 }
 
 pub(super) fn operation_admitted(o: &Object<'_>, r: &Record<'_>) -> OperationAdmitted {
-    let a = OperationAdmitted {
+    OperationAdmitted {
         envelope: Some(r.envelope.clone()),
         operation: reference(o, "operation", true),
         duty: reference(o, "duty", false),
@@ -230,11 +214,7 @@ pub(super) fn operation_admitted(o: &Object<'_>, r: &Record<'_>) -> OperationAdm
         workload: workload(o, "workload"),
         queued: time_of(o, "queued", true),
         submission_concurrency: submission_concurrency(o, "submission_concurrency"),
-    };
-    if r.envelope.schema_version != SCHEMA_VERSION_04 {
-        wire05::check_operation(o, a.workload.as_ref(), a.duty.as_ref(), a.duty_revision.as_ref());
     }
-    a
 }
 
 pub(super) fn operation_completed(o: &Object<'_>, r: &Record<'_>) -> OperationCompleted {
@@ -300,10 +280,6 @@ pub(super) fn operation_completed(o: &Object<'_>, r: &Record<'_>) -> OperationCo
         });
         c.done();
     }
-    if r.envelope.schema_version != SCHEMA_VERSION_04 {
-        wire05::check_operation(o, e.workload.as_ref(), e.duty.as_ref(), e.duty_revision.as_ref());
-        wire05::check_completed(o, &e);
-    }
     e
 }
 
@@ -328,6 +304,14 @@ pub(super) fn duty_scheduled(o: &Object<'_>, r: &Record<'_>) -> DutyScheduled {
 }
 
 pub(super) fn duty_completed(o: &Object<'_>, r: &Record<'_>) -> DutyCompleted {
+    duty_completed_fields(o, r, |message| message_fields(message, false))
+}
+
+pub(super) fn duty_completed_fields(
+    o: &Object<'_>,
+    r: &Record<'_>,
+    decode_message: impl Fn(&Object<'_>) -> Message,
+) -> DutyCompleted {
     let mut e = DutyCompleted {
         envelope: Some(r.envelope.clone()),
         duty: reference(o, "duty", true),
@@ -404,7 +388,7 @@ pub(super) fn duty_completed(o: &Object<'_>, r: &Record<'_>) -> DutyCompleted {
                 let m = o
                     .decoder()
                     .object_value(format!("{}.{i}", o.path("reused_messages")), Some(v));
-                message_fields(&m, false, r.envelope.schema_version == SCHEMA_VERSION_06)
+                decode_message(&m)
             })
             .collect();
         e.reused_messages = Some(MessageList { messages });

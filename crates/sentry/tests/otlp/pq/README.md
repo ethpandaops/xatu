@@ -10,4 +10,4 @@ OTLP log requests in Lighthouse commit
 -1, 0 and +1 nanosecond and an abandonment cutoff distinct from the nominal target.
 The sibling CL fixture contains 32 records captured by the same test.
 
-Wire 0.6 examples and shape fixtures are copied from the published [measurement spec](https://github.com/ethDreamer/pq-measurement-spec/tree/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/tests/fixtures/pq). The receiver tests also mutate examples to check native reference types, terminal outcomes, effective policy and microsecond offset bounds.
+Wire 0.6 examples and the shape, metadata and duty conformance fixtures are copied from the published [measurement spec](https://github.com/ethDreamer/pq-measurement-spec/tree/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/tests/fixtures/pq). The receiver tests also mutate examples to check native reference types, terminal outcomes, effective policy and microsecond offset bounds.

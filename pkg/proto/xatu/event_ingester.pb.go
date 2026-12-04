@@ -277,8 +277,9 @@ const (
 	Event_OTEL_METRICS_GAUGE     Event_Name = 181
 	Event_OTEL_METRICS_HISTOGRAM Event_Name = 182
 	// Events renamed by telemetry wire 0.5.
-	Event_OTEL_PQ_AGGREGATE_PUBLICATION        Event_Name = 185
-	Event_OTEL_CL_OBJECT_PUBLICATION           Event_Name = 186
+	Event_OTEL_PQ_AGGREGATE_PUBLICATION Event_Name = 185
+	Event_OTEL_CL_OBJECT_PUBLICATION    Event_Name = 186
+	// Native incomplete receive added in telemetry wire 0.6.
 	Event_OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE Event_Name = 187
 )
 

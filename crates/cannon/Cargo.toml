@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 xatu-clickhouse.workspace = true
 xatu-common = { workspace = true, features = ["daisugi"] }
+xatu-frametx.workspace = true
 xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-eips = { workspace = true, features = ["k256"] }

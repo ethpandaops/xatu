@@ -24,7 +24,7 @@ use crate::{
     cache::SharedCache,
     client::{self, ClientHandle, Connection, SessionHandler},
     context::Context,
-    events::{self, BlobAnnouncement, MempoolTransaction, PooledTransaction},
+    events::{self, BlobAnnouncement, MempoolTransaction, PooledTransaction, Received},
     metrics::{METRICS, hash_label, normalize_label},
 };
 
@@ -219,7 +219,7 @@ impl PeerInner {
         }
     }
 
-    async fn handle_transaction<T: MempoolTransaction>(&self, tx: &T) {
+    async fn handle_transaction<T: MempoolTransaction>(&self, tx: &Received<T>) {
         let chain_id = self.lock().network_id;
         let (event, err) = events::transaction_event(tx, self.client_meta(), chain_id);
         if let Some(e) = err {
@@ -364,12 +364,12 @@ impl SessionHandler for PeerInner {
         }
     }
 
-    async fn on_transactions(&self, txs: Vec<events::BroadcastTransaction>) {
+    async fn on_transactions(&self, txs: Vec<Received<events::BroadcastTransaction>>) {
         if !self.should_get_transactions() {
             return;
         }
         for tx in &txs {
-            if !self.cache.get_or_set(tx.mempool_hash()) {
+            if !self.cache.get_or_set(tx.hash()) {
                 self.handle_transaction(tx).await;
             }
         }
@@ -439,9 +439,9 @@ impl Exporter {
         self.handle(&received, &seen).await;
     }
 
-    async fn handle(&self, txs: &[PooledTransaction], seen: &HashMap<B256, SystemTime>) {
+    async fn handle(&self, txs: &[Received<PooledTransaction>], seen: &HashMap<B256, SystemTime>) {
         for tx in txs {
-            let hash = tx.mempool_hash();
+            let hash = tx.hash();
             if self.inner.cache.get_or_set(hash) {
                 continue;
             }

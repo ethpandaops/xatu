@@ -309,7 +309,7 @@ impl TopicStream {
                     _ = shutdown.wait_for(|stop| *stop) => break,
                 }
             };
-            let tracked = self.checkpoint().track(batch);
+            let mut tracked = self.checkpoint().track(batch);
             if tracked.messages.is_empty() {
                 continue;
             }
@@ -318,7 +318,7 @@ impl TopicStream {
             while in_flight.try_join_next().is_some() {}
             in_flight.spawn(async move {
                 let _permit = permit;
-                if this.process_with_replay(&tracked.messages, shutdown_rx).await {
+                if this.process_with_replay(&mut tracked.messages, shutdown_rx).await {
                     this.store(&tracked);
                 }
             });
@@ -404,30 +404,15 @@ impl TopicStream {
         }
     }
 
-    async fn process_with_replay(&self, batch: &[Message], shutdown: watch::Receiver<bool>) -> bool {
-        let mut pending: Vec<&Message> = batch.iter().collect();
+    async fn process_with_replay(&self, batch: &mut [Message], shutdown: watch::Receiver<bool>) -> bool {
+        let mut failures = self.output.write_batch(batch).await;
+        let mut pending: Vec<Message> = failures.keys().map(|i| batch[*i].clone()).collect();
         let mut delay = Duration::from_millis(100);
         loop {
-            let owned: Vec<Message> = pending
-                .iter()
-                .map(|m| Message {
-                    payload: m.payload.clone(),
-                    kafka: m.kafka.clone(),
-                })
-                .collect();
-            let msgs: &[Message] = if pending.len() == batch.len() {
-                batch
-            } else {
-                &owned
-            };
-            let failures = self.output.write_batch(msgs).await;
-            if failures.is_empty() {
+            let Some(err) = failures.values().next() else {
                 return true;
-            }
-            if let Some(err) = failures.values().next() {
-                tracing::error!(topic = %self.topic, failed = failures.len(), error = %err, "Batch write failed; replaying nacked messages");
-            }
-            pending = failures.keys().map(|i| pending[*i]).collect();
+            };
+            tracing::error!(topic = %self.topic, failed = failures.len(), error = %err, "Batch write failed; replaying nacked messages");
             if *shutdown.borrow() {
                 return false;
             }
@@ -437,19 +422,25 @@ impl TopicStream {
                 _ = sd.wait_for(|stop| *stop) => return false,
             }
             delay = (delay * 2).min(Duration::from_secs(5));
+            failures = self.output.write_batch(&mut pending).await;
+            pending = pending
+                .into_iter()
+                .enumerate()
+                .filter_map(|(i, m)| failures.contains_key(&i).then_some(m))
+                .collect();
         }
     }
 }
 
 fn to_message(m: &rdkafka::message::BorrowedMessage<'_>) -> Message {
-    Message {
-        payload: m.payload().map_or_default(<[u8]>::to_vec),
-        kafka: KafkaMeta {
+    Message::new(
+        m.payload().map_or_default(<[u8]>::to_vec),
+        KafkaMeta {
             topic: m.topic().to_string(),
             partition: m.partition(),
             offset: m.offset(),
         },
-    }
+    )
 }
 
 #[cfg(test)]
@@ -457,14 +448,14 @@ mod tests {
     use super::*;
 
     fn fetch(c: &Checkpointer, p: i32, o: i64) -> Fetched {
-        c.fetched(Message {
-            payload: Vec::new(),
-            kafka: KafkaMeta {
+        c.fetched(Message::new(
+            Vec::new(),
+            KafkaMeta {
                 topic: "t".into(),
                 partition: p,
                 offset: o,
             },
-        })
+        ))
     }
 
     fn offsets(tracked: &Tracked) -> Vec<(i32, i64)> {

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
@@ -78,9 +78,22 @@ pub struct GroupRetryConfig {
     pub max_delay: Duration,
 }
 
+/// A Kafka message and the tables it has been written to so far.
+#[derive(Clone)]
 pub struct Message {
     pub payload: Vec<u8>,
     pub kafka: KafkaMeta,
+    written: BTreeSet<&'static str>,
+}
+
+impl Message {
+    pub fn new(payload: Vec<u8>, kafka: KafkaMeta) -> Self {
+        Self {
+            payload,
+            kafka,
+            written: BTreeSet::new(),
+        }
+    }
 }
 
 struct GroupMessage {
@@ -111,7 +124,12 @@ pub struct Output {
 pub type Failures = BTreeMap<usize, String>;
 
 impl Output {
-    pub async fn write_batch(&self, msgs: &[Message]) -> Failures {
+    /// Writes each message to every table its event routes to and has not been
+    /// written to by an earlier call, and records the tables that succeed in the
+    /// message, so passing a failed message again retries only its failed tables.
+    /// Tables are written concurrently. Returns the messages that must be
+    /// replayed, by index.
+    pub async fn write_batch(&self, msgs: &mut [Message]) -> Failures {
         let mut failures = Failures::new();
         let Some(first) = msgs.first() else {
             return failures;
@@ -187,6 +205,9 @@ impl Output {
                 Status::Delivered => {}
             }
             for table in outcome.tables {
+                if msg.written.contains(table) {
+                    continue;
+                }
                 let group = groups.entry(table).or_insert_with(|| {
                     order.push(table);
                     Vec::with_capacity(8)
@@ -198,21 +219,34 @@ impl Output {
             }
         }
 
-        for table in order {
-            if let Some(group) = groups.remove(table) {
-                self.process_group(msgs, &mut failures, table, &group).await;
+        let groups: Vec<(&'static str, Vec<GroupMessage>)> = order
+            .into_iter()
+            .filter_map(|table| groups.remove(table).map(|group| (table, group)))
+            .collect();
+        let shared: &[Message] = msgs;
+        let results = futures::future::join_all(
+            groups
+                .iter()
+                .map(|(table, group)| self.process_group(shared, table, group)),
+        )
+        .await;
+        for ((table, group), group_failures) in groups.iter().zip(results) {
+            for g in group {
+                match group_failures.get(&g.index) {
+                    Some(err) => {
+                        failures.entry(g.index).or_insert_with(|| err.clone());
+                    }
+                    None => {
+                        msgs[g.index].written.insert(table);
+                    }
+                }
             }
         }
         failures
     }
 
-    async fn process_group(
-        &self,
-        msgs: &[Message],
-        failures: &mut Failures,
-        table: &'static str,
-        group: &[GroupMessage],
-    ) {
+    async fn process_group(&self, msgs: &[Message], table: &'static str, group: &[GroupMessage]) -> Failures {
+        let mut failures = Failures::new();
         let mut invalid = vec![false; group.len()];
         let gate = self.retry_gates.get(table);
         let mut delay = self.group_retry.base_delay.min(self.group_retry.max_delay);
@@ -232,7 +266,7 @@ impl Output {
                         for g in group {
                             failures.insert(g.index, "context canceled".into());
                         }
-                        return;
+                        return failures;
                     }
                 }
             }
@@ -255,7 +289,7 @@ impl Output {
                         for g in group {
                             failures.insert(g.index, "context canceled".into());
                         }
-                        return;
+                        return failures;
                     }
                 }
                 delay = (delay * 2).min(self.group_retry.max_delay);
@@ -290,7 +324,7 @@ impl Output {
                 for g in group {
                     failures.insert(g.index, "context canceled".into());
                 }
-                return;
+                return failures;
             }
         };
 
@@ -314,7 +348,7 @@ impl Output {
         }
 
         let Some(err) = last.error_message() else {
-            return;
+            return failures;
         };
         if last.is_permanent() {
             for g in valid {
@@ -336,6 +370,7 @@ impl Output {
                 failures.insert(g.index, err.clone());
             }
         }
+        failures
     }
 
     async fn reject_message(&self, record: &RejectedRecord<'_>) -> Result<(), String> {
@@ -406,11 +441,11 @@ mod tests {
             .map(|offset| {
                 let output = output.clone();
                 tokio::spawn(async move {
-                    let msg = Message {
-                        payload: br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"},"eth_v1_events_head_v2":{"slot":"7","block":"0x01"}}"#.to_vec(),
-                        kafka: KafkaMeta { topic: "t".into(), partition: 0, offset },
-                    };
-                    output.write_batch(&[msg]).await
+                    let msg = Message::new(
+                        br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"},"eth_v1_events_head_v2":{"slot":"7","block":"0x01"}}"#.to_vec(),
+                        KafkaMeta { topic: "t".into(), partition: 0, offset },
+                    );
+                    output.write_batch(&mut [msg]).await
                 })
             })
             .collect();
@@ -473,13 +508,15 @@ mod tests {
         payloads
             .iter()
             .zip(0..)
-            .map(|(payload, offset)| Message {
-                payload: payload.to_vec(),
-                kafka: KafkaMeta {
-                    topic: "t".into(),
-                    partition: 0,
-                    offset,
-                },
+            .map(|(payload, offset)| {
+                Message::new(
+                    payload.to_vec(),
+                    KafkaMeta {
+                        topic: "t".into(),
+                        partition: 0,
+                        offset,
+                    },
+                )
             })
             .collect()
     }
@@ -491,12 +528,12 @@ mod tests {
         let metrics = Metrics::new("xatu", "invalid_beside_retry_test");
         let routes: Vec<Arc<dyn Route>> = xatu_clickhouse::route::all().into_iter().map(Arc::from).collect();
         let (output, _stop) = unreachable_output(&routes, metrics.clone(), 2);
-        let msgs = messages(&[
+        let mut msgs = messages(&[
             HEAD,
             br#"{"event":{"name":"BEACON_API_ETH_V1_EVENTS_HEAD_V2","date_time":"2026-01-01T00:00:00Z"}}"#,
         ]);
 
-        let failures = output.write_batch(&msgs).await;
+        let failures = output.write_batch(&mut msgs).await;
 
         assert_eq!(
             failures.keys().copied().collect::<Vec<_>>(),
@@ -575,7 +612,7 @@ mod tests {
             2,
         );
 
-        let failures = output.write_batch(&messages(&[HEAD])).await;
+        let failures = output.write_batch(&mut messages(&[HEAD])).await;
 
         assert_eq!(failures.keys().copied().collect::<Vec<_>>(), [0]);
         assert!(
@@ -583,5 +620,126 @@ mod tests {
             "the batch fails with the task failure: {}",
             failures[&0]
         );
+    }
+
+    #[derive(Clone, Default)]
+    struct TableProbe {
+        table: &'static str,
+        flattened: Arc<std::sync::atomic::AtomicUsize>,
+        refuse: bool,
+    }
+
+    struct ProbeBatch {
+        probe: TableProbe,
+        rows: usize,
+    }
+
+    impl xatu_clickhouse::route::ColumnarBatch for ProbeBatch {
+        fn flatten_to(
+            &mut self,
+            _event: &DecoratedEvent,
+        ) -> Result<(), xatu_clickhouse::route::FlattenError> {
+            self.probe.flattened.fetch_add(1, Ordering::Relaxed);
+            if self.probe.refuse {
+                self.rows += 1;
+            }
+            Ok(())
+        }
+
+        fn rows(&self) -> usize {
+            self.rows
+        }
+
+        fn input(&self) -> Result<clickhouse::native::Block> {
+            Err(anyhow!("refused"))
+        }
+
+        fn native_input(&self) -> Result<xatu_clickhouse::route::column::NativeBlock> {
+            Err(anyhow!("refused"))
+        }
+    }
+
+    impl Route for TableProbe {
+        fn event_names(&self) -> &[xatu_proto::xatu::event::Name] {
+            &[xatu_proto::xatu::event::Name::BeaconApiEthV1EventsHeadV2]
+        }
+
+        fn table_name(&self) -> &'static str {
+            self.table
+        }
+
+        fn columns(&self) -> &'static [&'static str] {
+            &["slot"]
+        }
+
+        fn should_process(&self, _event: &DecoratedEvent) -> bool {
+            true
+        }
+
+        fn new_batch(&self) -> Box<dyn xatu_clickhouse::route::ColumnarBatch> {
+            Box::new(ProbeBatch {
+                probe: self.clone(),
+                rows: 0,
+            })
+        }
+    }
+
+    fn written_and_refused() -> (TableProbe, TableProbe) {
+        let written = TableProbe {
+            table: "written_table",
+            ..TableProbe::default()
+        };
+        let refused = TableProbe {
+            table: "refused_table",
+            refuse: true,
+            ..TableProbe::default()
+        };
+        (written, refused)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_replayed_message_is_not_written_again_to_a_table_that_took_it() {
+        let (written, refused) = written_and_refused();
+        let routes: Vec<Arc<dyn Route>> = vec![Arc::new(written.clone()), Arc::new(refused.clone())];
+        let (output, _stop) = unreachable_output(&routes, Metrics::new("xatu", "replay_written_test"), 1);
+        let mut msgs = messages(&[HEAD]);
+
+        let first = output.write_batch(&mut msgs).await;
+        let replay = output.write_batch(&mut msgs).await;
+
+        assert_eq!(first.keys().copied().collect::<Vec<_>>(), [0]);
+        assert_eq!(replay.keys().copied().collect::<Vec<_>>(), [0]);
+        assert_eq!(
+            written.flattened.load(Ordering::Relaxed),
+            1,
+            "the replay only retries the table that refused the message"
+        );
+        assert_eq!(refused.flattened.load(Ordering::Relaxed), 4);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_table_that_keeps_failing_does_not_hold_back_the_others() {
+        let (written, refused) = written_and_refused();
+        let routes: Vec<Arc<dyn Route>> = vec![Arc::new(refused), Arc::new(written.clone())];
+        let (output, stop) = unreachable_output(&routes, Metrics::new("xatu", "failing_table_test"), 0);
+        let output = Arc::new(output);
+        let batch = tokio::spawn({
+            let output = output.clone();
+            async move { output.write_batch(&mut messages(&[HEAD])).await }
+        });
+
+        let reached = tokio::time::timeout(Duration::from_secs(60), async {
+            while written.flattened.load(Ordering::Relaxed) == 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        stop.send(true).unwrap();
+
+        assert!(
+            reached.is_ok(),
+            "the other table is written while the failing one retries"
+        );
+        assert_eq!(batch.await.unwrap().keys().copied().collect::<Vec<_>>(), [0]);
     }
 }

@@ -180,7 +180,7 @@ impl Client {
     pub fn new(config: &Config) -> Result<Self> {
         if config.driver_name != "postgres" {
             bail!(
-                "sql: unknown driver \"{}\" (forgotten import?)",
+                "unsupported persistence driverName \"{}\", only \"postgres\" is supported",
                 config.driver_name
             );
         }

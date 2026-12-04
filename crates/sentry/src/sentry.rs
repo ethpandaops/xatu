@@ -1372,6 +1372,52 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn current_epoch_proposer_duties_are_emitted_once_at_startup() {
+        let genesis_time = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            beacon_committees: EnabledConfig { enabled: false },
+            proposer_duty: EnabledConfig { enabled: true },
+            ..Default::default()
+        };
+        let (beacon, duties) = BeaconNode::new(&config.ethereum, false, true).unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon.clone(), vec![recorder.clone()]);
+        let is_ready = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        sentry.spawn_duty_watcher(duties, is_ready.clone());
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        is_ready.store(true, Ordering::Relaxed);
+        let epoch = beacon.wallclock().unwrap().current_epoch();
+        sentry.on_ready().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+
+        let w = beacon.wallclock().unwrap().clone();
+        let mut emitted: HashMap<u64, usize> = HashMap::new();
+        for event in recorder.0.lock().iter() {
+            if let Some(Data::EthV1ProposerDuty(d)) = &event.data {
+                *emitted.entry(d.slot.unwrap().value).or_default() += 1;
+            }
+        }
+        let current: Vec<_> = emitted
+            .iter()
+            .filter(|(slot, _)| w.epoch_of_slot(**slot) == epoch)
+            .map(|(_, n)| *n)
+            .collect();
+        assert_eq!(current, vec![1; 16], "{emitted:?}");
+        sentry.shutdown().await.unwrap();
+    }
+
     #[tokio::test(start_paused = true)]
     async fn shutdown_finishes_in_flight_tasks_abandons_stuck_ones_and_stops_pollers() {
         struct Dropped(Arc<std::sync::atomic::AtomicBool>);

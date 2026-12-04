@@ -697,7 +697,7 @@ impl BeaconNode {
                         let mut backoff = Backoff::up_to(DUTY_RETRY_MAX);
                         loop {
                             if m.duties_ready().is_ok() {
-                                match m.fetch_proposer_duties(epoch).await {
+                                match m.fetch_proposer_duties(epoch, true).await {
                                     Ok(()) => break,
                                     Err(e) => {
                                         tracing::warn!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch proposer duties");
@@ -829,12 +829,12 @@ impl BeaconNode {
         let Some(w) = self.wallclock() else {
             return;
         };
-        if let Err(e) = self.fetch_proposer_duties(w.current_epoch()).await {
+        if let Err(e) = self.fetch_proposer_duties(w.current_epoch(), false).await {
             tracing::warn!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch proposer duties at startup, continuing without them");
         }
     }
 
-    async fn fetch_proposer_duties(&self, epoch: u64) -> Result<()> {
+    async fn fetch_proposer_duties(&self, epoch: u64, announce: bool) -> Result<()> {
         if self.proposers.get(&epoch).is_some() {
             return Ok(());
         }
@@ -854,7 +854,9 @@ impl BeaconNode {
             })?;
         let duties = Arc::new(rsp.data);
         self.proposers.insert(epoch, duties.clone());
-        let _ = self.duty_tx.send(DutyUpdate::Proposers(duties));
+        if announce {
+            let _ = self.duty_tx.send(DutyUpdate::Proposers(duties));
+        }
         Ok(())
     }
 
@@ -931,7 +933,11 @@ impl Backoff {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use axum::{Json, Router, extract::Query, routing::get};
+    use axum::{
+        Json, Router,
+        extract::{Path, Query},
+        routing::get,
+    };
     use serde_json::json;
 
     use super::*;
@@ -990,6 +996,15 @@ pub(crate) mod tests {
                 get(move || async move { Json(json!({"data": {"enr": enr}})) }),
             )
             .route("/eth/v1/beacon/states/head/committees", get(committees))
+            .route(
+                "/eth/v1/validator/duties/proposer/{epoch}",
+                get(|Path(epoch): Path<u64>| async move {
+                    let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
+                        .map(|slot| json!({"pubkey": format!("0x{}", "aa".repeat(48)), "validator_index": slot.to_string(), "slot": slot.to_string()}))
+                        .collect();
+                    Json(json!({"dependent_root": format!("0x{}", "22".repeat(32)), "execution_optimistic": false, "data": data}))
+                }),
+            )
             .route(
                 "/eth/v2/beacon/blocks/{block_id}",
                 get(|| async {

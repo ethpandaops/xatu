@@ -388,6 +388,15 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     health.shutdown();
     let _ = stop_tx.send(true);
     grpc_task.await?;
+    if let Some(t) = http_task {
+        tracing::info!("server/module" = "http-ingester", "Stopping HTTP ingester");
+        t.await??;
+        if let Some(p) = &http {
+            p.stop()
+                .await
+                .map_err(|e| anyhow!("failed to stop pipeline: {e}"))?;
+        }
+    }
     if let Some(p) = &ingester {
         tracing::info!("server/module" = "event-ingester", "Stopping module");
         p.stop()
@@ -397,15 +406,6 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     if let Some(c) = &coordinator {
         c.stop().await;
         tracing::info!("server/module" = "coordinator", "Module stopped");
-    }
-    if let Some(t) = http_task {
-        tracing::info!("server/module" = "http-ingester", "Stopping HTTP ingester");
-        if let Some(p) = &http {
-            p.stop()
-                .await
-                .map_err(|e| anyhow!("failed to stop pipeline: {e}"))?;
-        }
-        t.await??;
     }
     tracing::info!(component = "server", "Server stopped");
     Ok(())

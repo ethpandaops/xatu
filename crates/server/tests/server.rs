@@ -9,7 +9,10 @@ use std::{
 
 use anyhow::{Result, bail};
 use async_trait::async_trait;
-use tokio::sync::oneshot;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    sync::{Notify, oneshot},
+};
 use tokio_util::sync::CancellationToken;
 use tonic_health::pb::{
     HealthCheckRequest, health_check_response::ServingStatus, health_client::HealthClient,
@@ -29,6 +32,9 @@ struct SinkState {
     failures: AtomicUsize,
     received: AtomicUsize,
     stopped: AtomicBool,
+    hold: AtomicBool,
+    held: Notify,
+    release: Notify,
 }
 
 static SINKS: LazyLock<Mutex<HashMap<String, Arc<SinkState>>>> = LazyLock::new(Mutex::default);
@@ -67,6 +73,10 @@ impl Sink for TestSink {
     }
 
     async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {
+        if self.state.hold.load(Ordering::SeqCst) {
+            self.state.held.notify_one();
+            self.state.release.notified().await;
+        }
         if self.state.stopped.load(Ordering::SeqCst) {
             bail!("sink is stopped");
         }
@@ -175,19 +185,68 @@ struct Server {
     shutdown: CancellationToken,
     task: tokio::task::JoinHandle<Result<()>>,
     grpc: u16,
+    http: u16,
 }
 
 async fn server(sink: &str) -> Result<Server> {
     register_test_sink();
-    let grpc = free_port()?;
+    let (grpc, http) = (free_port()?, free_port()?);
     let config = serde_yaml::from_str(&format!(
-        "addr: 127.0.0.1:{grpc}\nntpServer: 127.0.0.1:1\nservices:\n  eventIngester:\n    outputs:\n      - name: {sink}\n        type: test\n"
+        "addr: 127.0.0.1:{grpc}\nntpServer: 127.0.0.1:1\nhttpIngester:\n  enabled: true\n  addr: 127.0.0.1:{http}\n\
+         services:\n  eventIngester:\n    outputs:\n      - name: {sink}\n        type: test\n"
     ))?;
     let shutdown = CancellationToken::new();
     let (ready_tx, ready) = oneshot::channel();
     let task = tokio::spawn(xatu_server::service("test", config, shutdown.clone(), ready_tx)?);
     ready.await?;
-    Ok(Server { shutdown, task, grpc })
+    Ok(Server {
+        shutdown,
+        task,
+        grpc,
+        http,
+    })
+}
+
+async fn post_events(port: u16) -> std::io::Result<String> {
+    let body = r#"{"events":[]}"#;
+    let mut conn = tokio::net::TcpStream::connect(("127.0.0.1", port)).await?;
+    conn.write_all(
+        format!(
+            "POST /v1/events HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .as_bytes(),
+    )
+    .await?;
+    let mut response = String::new();
+    conn.read_to_string(&mut response).await?;
+    Ok(response)
+}
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_lets_http_requests_in_flight_reach_the_sinks() {
+    let server = server("http-in-flight").await.unwrap();
+    let sink = sink_state("http-in-flight");
+    sink.hold.store(true, Ordering::SeqCst);
+    let request = tokio::spawn(post_events(server.http));
+    sink.held.notified().await;
+
+    server.shutdown.cancel();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    sink.release.notify_one();
+    let response = tokio::time::timeout(Duration::from_secs(60), request)
+        .await
+        .expect("the request did not finish")
+        .unwrap()
+        .unwrap();
+
+    assert!(response.starts_with("HTTP/1.1 202"), "{response}");
+    tokio::time::timeout(Duration::from_secs(60), server.task)
+        .await
+        .expect("the server did not stop")
+        .unwrap()
+        .unwrap();
+    assert!(sink.stopped.load(Ordering::SeqCst));
 }
 
 #[tokio::test(start_paused = true)]

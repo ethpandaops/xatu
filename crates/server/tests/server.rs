@@ -21,6 +21,7 @@ use xatu_common::{
     output::{self, Event, Sink},
     processor::ShippingMethod,
 };
+use xatu_proto::xatu::{CreateEventsRequest, event_ingester_client::EventIngesterClient};
 use xatu_server::{
     http_ingester::parse_json_body,
     ingest::{self, Origin, Pipeline},
@@ -429,4 +430,40 @@ async fn shutdown_ends_health_watch_streams() {
         .expect("the server did not stop")
         .unwrap()
         .unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn grpc_calls_that_end_after_the_drain_deadline_get_their_response() {
+    for i in 0..20 {
+        let name = format!("grpc-drain-{i}");
+        let server = server(&name).await.unwrap();
+        let sink = sink_state(&name);
+        sink.hold.store(true, Ordering::SeqCst);
+        let mut client = EventIngesterClient::connect(format!("http://127.0.0.1:{}", server.grpc))
+            .await
+            .unwrap();
+        let request = tokio::spawn(async move {
+            client
+                .create_events(CreateEventsRequest {
+                    events: parse_json_body(BLOCK).unwrap(),
+                })
+                .await
+        });
+        sink.held.notified().await;
+
+        server.shutdown.cancel();
+        tokio::time::sleep(Duration::from_secs(6)).await;
+        sink.release.notify_one();
+        let response = tokio::time::timeout(Duration::from_secs(60), request)
+            .await
+            .expect("the call did not finish")
+            .unwrap();
+
+        assert!(response.is_ok(), "iteration {i}: {response:?}");
+        tokio::time::timeout(Duration::from_secs(60), server.task)
+            .await
+            .expect("the server did not stop")
+            .unwrap()
+            .unwrap();
+    }
 }

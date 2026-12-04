@@ -30,6 +30,11 @@ const DEFAULT_KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(20);
 // stopped reading would otherwise hold the connection, and the server's shutdown, open forever.
 const GOAWAY_PING_TIMEOUT: Duration = Duration::from_secs(5);
 
+// hyper drops a response body, which ends its RPC, after queueing its last frames and before the
+// connection writes them, so a connection closed as soon as its last RPC ends is first driven for up to
+// this long to write them.
+const FINAL_FRAMES_TIMEOUT: Duration = Duration::from_secs(1);
+
 #[derive(Default)]
 struct Activity {
     active: AtomicUsize,
@@ -147,7 +152,10 @@ fn serve_connection(
                     grace.set(sleep_or_pending(limits.max_connection_age_grace));
                 }
                 () = &mut grace => break,
-                () = &mut drained => break,
+                () = &mut drained => {
+                    let _ = tokio::time::timeout(FINAL_FRAMES_TIMEOUT, &mut conn).await;
+                    break;
+                }
                 () = &mut idle, if !idle_done => {
                     idle_done = true;
                 }

@@ -178,16 +178,7 @@ impl Sink for BatchSink {
 }
 
 pub fn decode<T: DeserializeOwned>(raw: &Option<serde_yaml::Value>) -> Result<T> {
-    let v = raw
-        .clone()
-        .unwrap_or(serde_yaml::Value::Mapping(serde_yaml::Mapping::default()));
-    let mut v = if v.is_null() {
-        serde_yaml::Value::Mapping(serde_yaml::Mapping::default())
-    } else {
-        v
-    };
-    crate::config::strip_nulls(&mut v);
-    Ok(serde_yaml::from_value(v)?)
+    crate::config::from_value(raw.clone().unwrap_or_default())
 }
 
 pub type Headers = HashMap<String, String>;

@@ -38,14 +38,14 @@ pub enum Payload {
     PayloadStatusResolved(PayloadStatusResolved),
     BuilderPendingPaymentSettlement(BuilderPendingPaymentSettlement),
     PayloadAttestationProcessed(PayloadAttestationProcessed),
-    Other(String, Option<GossipMeta>),
+    Other(Option<GossipMeta>),
 }
 
 #[derive(Debug)]
 pub enum Gossip {
     Block(Box<dyn wire::SignedBlock>),
     Attestation(Box<wire::AttestationBase>),
-    AttestationElectra(Box<wire::AttestationElectra>),
+    AttestationElectra,
     SingleAttestation(Box<wire::SingleAttestation>),
     AggregateBase(Box<wire::SignedAggregateAndProofBase>),
     AggregateElectra(Box<wire::SignedAggregateAndProofElectra>),
@@ -83,7 +83,7 @@ pub enum TypedValue {
     Int(i64),
     Int64(i64),
     Uint64(u64),
-    Uint32(u32),
+    Uint32,
     Float64(f64),
     Bool(bool),
     Nil,
@@ -91,7 +91,7 @@ pub enum TypedValue {
     Epoch(u64),
     Time(i128),
     Map(TypedMap),
-    Other(String),
+    Other,
 }
 
 pub type TypedMap = HashMap<String, TypedValue>;
@@ -120,7 +120,7 @@ fn typed_value(kind: &str, value: serde_json::Value) -> Result<TypedValue> {
         "int" => TypedValue::Int(as_i64(&value)?),
         "int64" => TypedValue::Int64(as_i64(&value)?),
         "uint64" => TypedValue::Uint64(as_u64(&value)?),
-        "uint32" => TypedValue::Uint32(u32::try_from(as_u64(&value)?)?),
+        "uint32" => u32::try_from(as_u64(&value)?).map(|_| TypedValue::Uint32)?,
         "float64" => TypedValue::Float64(
             value
                 .as_f64()
@@ -132,7 +132,7 @@ fn typed_value(kind: &str, value: serde_json::Value) -> Result<TypedValue> {
         "primitives.Epoch" => TypedValue::Epoch(as_u64(&value)?),
         "time.Time" => TypedValue::Time(parse_time(&as_str(value)?)?),
         "map" => TypedValue::Map(serde_json::from_value(value)?),
-        other => TypedValue::Other(other.to_string()),
+        _ => TypedValue::Other,
     })
 }
 
@@ -567,7 +567,9 @@ fn decode_payload(payload_type: &str, data: Option<&RawValue>) -> Result<Payload
         "FuluBlock" => gossip(block::<wire::SignedBeaconBlockFulu>)?,
         "GloasBlock" => gossip(block::<wire::SignedBeaconBlockGloas>)?,
         "Attestation" => gossip(|b| ssz_decode(b).map(Gossip::Attestation))?,
-        "AttestationElectra" => gossip(|b| ssz_decode(b).map(Gossip::AttestationElectra))?,
+        "AttestationElectra" => {
+            gossip(|b| ssz_decode::<wire::AttestationElectra>(b).map(|_| Gossip::AttestationElectra))?
+        }
         "SingleAttestation" => gossip(|b| ssz_decode(b).map(Gossip::SingleAttestation))?,
         "SignedAggregateAttestationAndProof" => gossip(|b| ssz_decode(b).map(Gossip::AggregateBase))?,
         "SignedAggregateAttestationAndProofElectra" => {
@@ -593,7 +595,7 @@ fn decode_payload(payload_type: &str, data: Option<&RawValue>) -> Result<Payload
             Payload::BuilderPendingPaymentSettlement(json(data)?)
         }
         "BeaconSyntheticPayloadAttestationProcessed" => Payload::PayloadAttestationProcessed(json(data)?),
-        other => Payload::Other(other.to_string(), json::<GossipMeta>(data).ok()),
+        _ => Payload::Other(json::<GossipMeta>(data).ok()),
     })
 }
 
@@ -605,7 +607,7 @@ impl TraceEvent {
                 Some(TypedValue::String(s)) => s,
                 _ => "",
             },
-            Payload::Gossip(meta, _) | Payload::Other(_, Some(meta)) => &meta.msg_id,
+            Payload::Gossip(meta, _) | Payload::Other(Some(meta)) => &meta.msg_id,
             Payload::MessagePayload(p) => &p.meta.msg_id,
             Payload::PartialDataColumn(p) => &p.meta.msg_id,
             Payload::PartialDataColumnOutcome(p) => &p.meta.msg_id,

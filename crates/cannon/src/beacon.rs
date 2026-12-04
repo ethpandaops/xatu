@@ -946,7 +946,7 @@ impl BeaconNode {
         let spec = Arc::clone(&self.meta()?.spec);
         let id = StateId::from_str(state_id).map_err(|e| anyhow!(e))?;
         let path = self.client.get_debug_beacon_states_path(id).map_err(err)?;
-        let response = self
+        let mut response = self
             .client
             .get_response(path, |b| b.accept(Accept::Ssz))
             .await
@@ -961,12 +961,22 @@ impl BeaconNode {
         if version != fork {
             bail!("beacon state {state_id} has consensus version {version:?}, expected {fork}");
         }
-        let bytes = response
-            .bytes()
+        let too_large =
+            || anyhow!("beacon state {state_id} is larger than {MAX_BEACON_STATE_SSZ_SIZE} bytes");
+        let size = response.content_length().unwrap_or(0);
+        if size > MAX_BEACON_STATE_SSZ_SIZE as u64 {
+            return Err(too_large());
+        }
+        let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or(0));
+        while let Some(chunk) = response
+            .chunk()
             .await
-            .with_context(|| format!("failed to read beacon state {state_id}"))?;
-        if bytes.len() > MAX_BEACON_STATE_SSZ_SIZE {
-            bail!("beacon state {state_id} is larger than {MAX_BEACON_STATE_SSZ_SIZE} bytes");
+            .with_context(|| format!("failed to read beacon state {state_id}"))?
+        {
+            if bytes.len() + chunk.len() > MAX_BEACON_STATE_SSZ_SIZE {
+                return Err(too_large());
+            }
+            bytes.extend_from_slice(&chunk);
         }
         BeaconState::from_ssz_bytes(&bytes, &spec)
             .map_err(|e| anyhow!("failed to decode beacon state {state_id}: {e:?}"))
@@ -1275,6 +1285,18 @@ mod tests {
             .route(
                 "/eth/v1/node/version",
                 get(|| async { Json(json!({"data": {"version": "Lighthouse/v8.3.3"}})) }),
+            )
+            .route(
+                "/eth/v2/debug/beacon/states/{state}",
+                get(|| async {
+                    axum::response::Response::builder()
+                        .header("Eth-Consensus-Version", "phase0")
+                        .header("Content-Length", (MAX_BEACON_STATE_SSZ_SIZE + 1).to_string())
+                        .body(axum::body::Body::from_stream(futures::stream::pending::<
+                            std::result::Result<Vec<u8>, std::io::Error>,
+                        >()))
+                        .unwrap()
+                }),
             );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -1310,6 +1332,43 @@ mod tests {
         assert_eq!(
             beacon.meta().unwrap().spec.get_slot_duration(),
             Duration::from_secs(6)
+        );
+    }
+
+    #[tokio::test]
+    async fn oversized_beacon_states_are_refused_before_reading_them() {
+        let address = mock_node(serde_json::json!({
+            "SECONDS_PER_SLOT": "12",
+            "SLOTS_PER_EPOCH": "32",
+            "DEPOSIT_CHAIN_ID": "7",
+        }))
+        .await;
+        let beacon = BeaconNode::new(
+            "test",
+            &BeaconConfig {
+                address,
+                ..Default::default()
+            },
+            &BlockArchiveConfig::default(),
+            "devnet",
+        )
+        .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), beacon.start())
+            .await
+            .unwrap()
+            .unwrap();
+
+        let err = tokio::time::timeout(Duration::from_secs(5), beacon.phase0_state("0"))
+            .await
+            .unwrap()
+            .err()
+            .map(|e| e.to_string());
+
+        assert_eq!(
+            err,
+            Some(format!(
+                "beacon state 0 is larger than {MAX_BEACON_STATE_SSZ_SIZE} bytes"
+            ))
         );
     }
 

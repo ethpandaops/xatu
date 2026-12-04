@@ -25,6 +25,7 @@ use crate::{
 
 const SEED_PEER_RETRY: Duration = Duration::from_secs(60);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(300);
+const HELD_SESSION: Duration = Duration::from_mins(1);
 const COORDINATE_INTERVAL: Duration = Duration::from_secs(300);
 const METRICS_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -178,12 +179,14 @@ impl XatuPeer {
                 tracing::debug!(node_record = %self.record, "peer stopped");
                 return;
             }
+            let started = tokio::time::Instant::now();
             let status_received = session(self.clone()).await;
             if self.stopped.load(Ordering::Acquire) {
                 continue;
             }
             self.attempts.fetch_add(1, Ordering::Relaxed);
-            failures = if status_received { 0 } else { failures + 1 };
+            let held = status_received && started.elapsed() >= HELD_SESSION;
+            failures = if held { 0 } else { failures + 1 };
             tokio::time::sleep(self.backoff(failures)).await;
         }
     }
@@ -355,14 +358,21 @@ mod tests {
 
     type Dials = Arc<Mutex<Vec<(String, Instant)>>>;
 
-    fn scripted(status_on_dial: Option<usize>) -> (Session, Dials) {
+    fn scripted(
+        held_after_status: impl Fn(usize) -> Option<Duration> + Send + Sync + 'static,
+    ) -> (Session, Dials) {
         let dials: Dials = Arc::default();
         let log = dials.clone();
         let session: Session = Arc::new(move |peer: Arc<XatuPeer>| {
             let mut dials = log.lock().unwrap();
             dials.push((peer.record.clone(), Instant::now()));
-            let status_received = Some(dials.len()) == status_on_dial;
-            Box::pin(async move { status_received })
+            let held = held_after_status(dials.len());
+            Box::pin(async move {
+                if let Some(held) = held {
+                    tokio::time::sleep(held).await;
+                }
+                held.is_some()
+            })
         });
         (session, dials)
     }
@@ -393,7 +403,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn seed_peer_keeps_retrying_with_growing_delays_after_the_coordinator_drops_it() {
-        let (session, dials) = scripted(None);
+        let (session, dials) = scripted(|_| None);
         let tasks = Tasks::default();
         let mut peers = HashMap::from([(
             SEED.to_string(),
@@ -411,7 +421,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn coordinator_drops_peers_it_assigned() {
-        let (session, dials) = scripted(None);
+        let (session, dials) = scripted(|_| None);
         let tasks = Tasks::default();
         let mut peers = HashMap::new();
         apply_coordination(&mut peers, &response(&[OTHER]), &session, &tasks);
@@ -425,14 +435,25 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn status_resets_the_backoff() {
-        let (session, dials) = scripted(Some(4));
+    async fn a_seed_session_that_holds_resets_the_backoff() {
+        let (session, dials) = scripted(|dial| (dial == 4).then_some(Duration::from_hours(1)));
         let tasks = Tasks::default();
-        let _peer = XatuPeer::start(OTHER, false, Duration::from_secs(5), &session, &tasks);
+        let _peer = XatuPeer::start(SEED, true, SEED_PEER_RETRY, &session, &tasks);
 
-        tokio::time::sleep(Duration::from_secs(60)).await;
+        tokio::time::sleep(Duration::from_secs(4_300)).await;
 
-        assert_eq!(gaps(&dials, OTHER), [5, 10, 20, 5, 5, 10]);
+        assert_eq!(gaps(&dials, SEED), [60, 120, 240, 3_660, 60, 120]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_seed_dropping_right_after_status_backs_off() {
+        let (session, dials) = scripted(|_| Some(Duration::from_secs(6)));
+        let tasks = Tasks::default();
+        let _peer = XatuPeer::start(SEED, true, SEED_PEER_RETRY, &session, &tasks);
+
+        tokio::time::sleep(Duration::from_mins(20)).await;
+
+        assert_eq!(gaps(&dials, SEED), [66, 126, 246, 306, 306]);
     }
 
     #[tokio::test(start_paused = true)]

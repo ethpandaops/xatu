@@ -22,7 +22,11 @@ use serde_json::Value;
 use slot_clock::{SlotClock, SystemTimeSlotClock};
 use ssz::Decode;
 use tokio::sync::{Mutex, Semaphore, mpsc};
-use tokio_util::io::{StreamReader, SyncIoBridge};
+use tokio_util::{
+    io::{StreamReader, SyncIoBridge},
+    sync::CancellationToken,
+    task::TaskTracker,
+};
 use types::{
     BeaconState, ChainSpec, Epoch, EthSpec, Hash256, MainnetEthSpec, SignedBeaconBlock,
     SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Transactions,
@@ -182,6 +186,8 @@ pub(crate) struct BeaconNode {
     metrics: Metrics,
     archive: Option<Arc<Archive>>,
     archive_network: String,
+    tasks: TaskTracker,
+    stopping: CancellationToken,
 }
 
 impl BeaconNode {
@@ -270,6 +276,8 @@ impl BeaconNode {
             metrics: Metrics::new(),
             archive,
             archive_network,
+            tasks: TaskTracker::new(),
+            stopping: CancellationToken::new(),
         }))
     }
 
@@ -447,6 +455,27 @@ impl BeaconNode {
         Ok(())
     }
 
+    fn spawn<F>(&self, fut: F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let stopping = self.stopping.clone();
+        self.tasks.spawn(async move {
+            tokio::select! {
+                () = stopping.cancelled() => {}
+                () = fut => {}
+            }
+        });
+    }
+
+    /// Stops the refresh loops and preload workers [`Self::start`] runs in the background, and waits
+    /// for them.
+    pub(crate) async fn stop(&self) {
+        self.stopping.cancel();
+        self.tasks.close();
+        self.tasks.wait().await;
+    }
+
     pub(crate) async fn start(self: &Arc<Self>) -> Result<()> {
         tracing::info!(module = "consensus/beacon", "Starting beacon...");
         tracing::info!(module = BEACON_MODULE, service = "metadata", "Starting service");
@@ -484,7 +513,7 @@ impl BeaconNode {
         }
 
         let node = Arc::clone(self);
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(3));
             loop {
                 tick.tick().await;
@@ -495,7 +524,7 @@ impl BeaconNode {
         });
 
         let node = Arc::clone(self);
-        tokio::spawn(async move {
+        self.spawn(async move {
             loop {
                 tokio::time::sleep(node.duration_to_next_epoch() + Duration::from_secs(3)).await;
                 if let Err(e) = node.refresh_finality().await {
@@ -508,7 +537,7 @@ impl BeaconNode {
         });
 
         let node = Arc::clone(self);
-        tokio::spawn(async move {
+        self.spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_mins(15));
             tick.tick().await;
             loop {
@@ -526,7 +555,7 @@ impl BeaconNode {
             for _ in 0..self.cfg.block_preload_workers.max(1) {
                 let node = Arc::clone(self);
                 let rx = Arc::clone(&rx);
-                tokio::spawn(async move {
+                self.spawn(async move {
                     loop {
                         let next = rx.lock().await.recv().await;
                         let Some(slot) = next else { return };
@@ -541,7 +570,7 @@ impl BeaconNode {
         }
         if let Some(mut rx) = self.validators_rx.lock().await.take() {
             let node = Arc::clone(self);
-            tokio::spawn(async move {
+            self.spawn(async move {
                 while let Some(state) = rx.recv().await {
                     let _ = node.get_validators(&state).await;
                 }
@@ -1370,6 +1399,35 @@ mod tests {
                 "beacon state 0 is larger than {MAX_BEACON_STATE_SSZ_SIZE} bytes"
             ))
         );
+    }
+
+    #[tokio::test]
+    async fn stop_ends_the_background_loops() {
+        let address = mock_node(serde_json::json!({
+            "SECONDS_PER_SLOT": "12",
+            "SLOTS_PER_EPOCH": "32",
+            "DEPOSIT_CHAIN_ID": "7",
+        }))
+        .await;
+        let beacon = BeaconNode::new(
+            "test",
+            &BeaconConfig {
+                address,
+                ..Default::default()
+            },
+            &BlockArchiveConfig::default(),
+            "devnet",
+        )
+        .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), beacon.start())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(Arc::strong_count(&beacon) > 1);
+
+        beacon.stop().await;
+
+        assert_eq!(Arc::strong_count(&beacon), 1);
     }
 
     #[test]

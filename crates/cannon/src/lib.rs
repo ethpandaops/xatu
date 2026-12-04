@@ -171,6 +171,18 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         &config.ethereum.block_archive,
         &config.ethereum.override_network_name,
     )?;
+    let result = Box::pin(run_derivers(config, sinks, Arc::clone(&beacon), shutdown, ready)).await;
+    beacon.stop().await;
+    result
+}
+
+async fn run_derivers(
+    config: Config,
+    sinks: Vec<Arc<dyn sinks::Sink>>,
+    beacon: Arc<BeaconNode>,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
+) -> Result<()> {
     let coordinator = Coordinator::new(&config.coordinator)
         .await
         .context("invalid coordinator config")?;

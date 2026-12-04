@@ -149,7 +149,6 @@ impl Status {
                             }
                             _ => false,
                         };
-                        crawler.forget(&record);
                         let label = if connected { "success" } else { "failed" };
                         METRICS
                             .dialed_node_records
@@ -238,3 +237,103 @@ async fn bootstrap(url: &str) -> Result<Option<Arc<Bootstrap>>, String> {
 }
 
 pub(crate) const STALE_INTERVAL: Duration = Duration::from_secs(5);
+
+#[cfg(test)]
+mod tests {
+    use std::net::Ipv4Addr;
+
+    use axum::{Json, Router, routing::get};
+    use discv5::Enr;
+    use enr::CombinedKey;
+    use serde_json::json;
+    use tokio::time::Instant;
+
+    use super::*;
+    use crate::config::EthereumConfig;
+
+    async fn beacon() -> String {
+        let root = format!("0x{}", "00".repeat(32));
+        let checkpoint = json!({ "epoch": "0", "root": root });
+        let finality = json!({ "data": {
+            "previous_justified": checkpoint,
+            "current_justified": checkpoint,
+            "finalized": checkpoint,
+        }});
+        let header = json!({ "data": {
+            "root": root,
+            "canonical": true,
+            "header": {
+                "message": {
+                    "slot": "0",
+                    "proposer_index": "0",
+                    "parent_root": root,
+                    "state_root": root,
+                    "body_root": root,
+                },
+                "signature": format!("0x{}", "00".repeat(96)),
+            },
+        }});
+        let genesis = json!({ "data": {
+            "genesis_time": "0",
+            "genesis_validators_root": root,
+            "genesis_fork_version": "0x00000000",
+        }});
+        let spec = json!({ "data": {
+            "SECONDS_PER_SLOT": "12",
+            "SLOTS_PER_EPOCH": "32",
+            "GENESIS_FORK_VERSION": "0x00000000",
+        }});
+        let app = Router::new()
+            .route(
+                "/eth/v1/beacon/genesis",
+                get(move || async move { Json(genesis) }),
+            )
+            .route("/eth/v1/config/spec", get(move || async move { Json(spec) }))
+            .route(
+                "/eth/v1/beacon/states/head/finality_checkpoints",
+                get(move || async move { Json(finality) }),
+            )
+            .route(
+                "/eth/v1/beacon/headers/head",
+                get(move || async move { Json(header) }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        address
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_peer_the_crawler_skips_releases_its_worker_at_once() {
+        let consensus = ConsensusConfig::default();
+        let eth = EthereumConfig {
+            beacon_node_address: beacon().await,
+            ..EthereumConfig::default()
+        };
+        let cancel = CancellationToken::new();
+        let crawler = Arc::new(SetOnce::new());
+        let _ = crawler.set(Crawler::new(&eth, &consensus, cancel.clone()).await.unwrap());
+        let status = Status::new(
+            ExecutionConfig::default(),
+            consensus.clone(),
+            crawler,
+            Arc::new(|_| Box::pin(async {})),
+            Arc::new(|_| Box::pin(async {})),
+            cancel,
+        );
+        let off_network = Enr::builder()
+            .ip4(Ipv4Addr::new(1, 2, 3, 4))
+            .tcp4(9000)
+            .build(&CombinedKey::generate_secp256k1())
+            .unwrap();
+
+        let started = Instant::now();
+        status.add_consensus_node_records(vec![off_network.to_base64()]);
+        assert!(status.wait_idle(consensus.connection_timeout * 2).await);
+        assert!(
+            started.elapsed() < consensus.connection_timeout,
+            "worker held for {:?}",
+            started.elapsed()
+        );
+    }
+}

@@ -123,7 +123,6 @@ pub(crate) struct Crawler {
     dial_slots: Arc<Semaphore>,
     queued: AtomicI64,
     cooloff: Mutex<HashMap<PeerId, Instant>>,
-    pending: Mutex<HashMap<String, oneshot::Sender<CrawlOutcome>>>,
 }
 
 fn rpc_behaviour(protocols: &[&'static str]) -> request_response::Behaviour<SszSnappy> {
@@ -190,7 +189,6 @@ impl Crawler {
             )),
             queued: AtomicI64::new(0),
             cooloff: Mutex::new(HashMap::new()),
-            pending: Mutex::new(HashMap::new()),
         }))
     }
 
@@ -198,21 +196,10 @@ impl Crawler {
         let enr = Enr::from_str(record).map_err(|e| anyhow!("failed to parse node record: {e}"))?;
         let target = Target::from_enr(&enr)?;
         let (tx, rx) = oneshot::channel();
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(record.to_string(), tx);
         let this = self.clone();
         let record = record.to_string();
-        tokio::spawn(async move { this.run(record, enr, target).await });
+        tokio::spawn(async move { this.run(record, enr, target, tx).await });
         Ok(rx)
-    }
-
-    pub(crate) fn forget(&self, record: &str) {
-        self.pending
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(record);
     }
 
     fn on_our_network(&self, enr: &Enr) -> Result<(), String> {
@@ -245,7 +232,13 @@ impl Crawler {
             .is_some_and(|at| at.elapsed() < self.config.cooloff_duration)
     }
 
-    async fn run(self: Arc<Self>, record: String, enr: Enr, target: Target) {
+    async fn run(
+        self: Arc<Self>,
+        record: String,
+        enr: Enr,
+        target: Target,
+        reply: oneshot::Sender<CrawlOutcome>,
+    ) {
         if let Err(e) = self.on_our_network(&enr) {
             tracing::debug!(enr = %record, error = %e, "Crawler: Node is not on our network, skipping");
             return;
@@ -280,14 +273,7 @@ impl Crawler {
                         .successful
                         .with_label_values(&[&client_from_string(&status.name)])
                         .inc();
-                    let tx = self
-                        .pending
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .remove(&record);
-                    if let Some(tx) = tx {
-                        let _ = tx.send(CrawlOutcome::Success(Box::new(status)));
-                    }
+                    let _ = reply.send(CrawlOutcome::Success(Box::new(status)));
                     self.goodbye(target.peer).await;
                     return;
                 }

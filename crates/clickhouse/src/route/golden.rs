@@ -62,7 +62,7 @@ fn same(want: &Value, got: &Value) -> bool {
     }
 }
 
-fn compare_rows(
+pub(super) fn compare_rows(
     want: &[serde_json::Map<String, Value>],
     got: &[serde_json::Map<String, Value>],
 ) -> Option<String> {
@@ -88,11 +88,9 @@ fn compare_rows(
 }
 
 #[test]
+#[ignore = "audit against a historical Go corpus: set CONSUMOOR_GOLDEN to its JSON lines file, and optionally CONSUMOOR_GOLDEN_TABLES to a table regex"]
 fn golden() {
-    let Ok(path) = std::env::var("CONSUMOOR_GOLDEN") else {
-        eprintln!("CONSUMOOR_GOLDEN not set; skipping golden check");
-        return;
-    };
+    let path = std::env::var("CONSUMOOR_GOLDEN").expect("CONSUMOOR_GOLDEN names the corpus");
     let filter = std::env::var("CONSUMOOR_GOLDEN_TABLES")
         .ok()
         .map(|f| regex::Regex::new(&f).expect("valid table regex"));
@@ -134,9 +132,8 @@ fn golden() {
             let outcome = batch.flatten_to(&event);
             let diff = match (res.error.as_str(), outcome) {
                 ("", Ok(())) => compare_rows(&res.rows, &batch.snapshot()),
-                ("invalid", Err(e)) if e.is_invalid() => None,
+                ("invalid" | "panic", Err(e)) if e.is_invalid() => None,
                 ("other", Err(e)) if !e.is_invalid() => None,
-                ("panic", _) => None,
                 (want, Ok(())) => Some(format!("want error {want} ({}) but got ok", res.message)),
                 (want, Err(e)) => Some(format!("want error `{want}` ({}) got error {e}", res.message)),
             };
@@ -158,9 +155,15 @@ fn golden() {
             }
         }
     }
-    eprintln!("golden: {} tables, {} with mismatches", stats.len(), bad);
+    let cases: usize = stats.values().map(|st| st.total).sum();
+    eprintln!(
+        "golden: {} tables, {cases} cases, {} with mismatches",
+        stats.len(),
+        bad
+    );
     if let Ok(out) = std::env::var("CONSUMOOR_GOLDEN_REPORT") {
         std::fs::write(out, report).expect("write report");
     }
+    assert!(cases > 0, "the corpus and table filter select no cases");
     assert_eq!(bad, 0, "golden mismatches");
 }

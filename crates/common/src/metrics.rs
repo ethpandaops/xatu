@@ -1,4 +1,9 @@
-use std::{net::SocketAddr, sync::LazyLock};
+use std::{
+    any::Any,
+    collections::HashMap,
+    net::SocketAddr,
+    sync::{LazyLock, Mutex, PoisonError},
+};
 
 use axum::{Router, routing::get};
 use prometheus::{Encoder, TextEncoder};
@@ -80,15 +85,28 @@ pub fn parse_addr(addr: &str) -> anyhow::Result<SocketAddr> {
     Ok(normalize_addr(addr).parse()?)
 }
 
-/// Registers a collector with the default registry, tolerating a collector
-/// that was already registered under the same descriptor.
+/// Registers a collector with the default registry. When a collector with the
+/// same descriptors was registered here before, returns that one instead, so
+/// the values recorded through it are the ones served.
 pub fn register<C: prometheus::core::Collector + Clone + 'static>(collector: C) -> C {
+    let descriptors: Vec<u64> = collector.desc().iter().map(|d| d.id).collect();
+    let mut registered = REGISTERED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(existing) = registered.get(&descriptors).and_then(|c| c.downcast_ref::<C>()) {
+        return existing.clone();
+    }
     match prometheus::register(Box::new(collector.clone())) {
-        Ok(()) | Err(prometheus::Error::AlreadyReg) => {}
+        Ok(()) => {
+            registered.insert(descriptors, Box::new(collector.clone()));
+        }
+        Err(prometheus::Error::AlreadyReg) => {}
         Err(e) => tracing::warn!(error = %e, "failed to register metric"),
     }
     collector
 }
+
+type Collectors = HashMap<Vec<u64>, Box<dyn Any + Send + Sync>>;
+
+static REGISTERED: LazyLock<Mutex<Collectors>> = LazyLock::new(Mutex::default);
 
 /// Unwraps a metric constructor result. Metric names, help strings and labels
 /// are compile-time constants, so construction only fails on a programming error.
@@ -144,6 +162,16 @@ mod tests {
         for (v, want) in cases {
             assert_eq!(format_float(v), want);
         }
+    }
+
+    #[test]
+    fn a_metric_registered_again_records_into_the_served_collector() {
+        let first = counter_vec("xatu_test_reregistered_total", "test", &["service"]);
+        first.with_label_values(&["a"]).inc();
+        let again = counter_vec("xatu_test_reregistered_total", "test", &["service"]);
+        again.with_label_values(&["a"]).inc();
+
+        assert!(gather_text().contains("xatu_test_reregistered_total{service=\"a\"} 2\n"));
     }
 
     #[test]

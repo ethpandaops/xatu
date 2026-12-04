@@ -1,10 +1,21 @@
 //! `xatu run`: several services in one process from one config file, all
 //! writing to one `ClickHouse` database.
 
-use std::{path::PathBuf, pin::Pin};
+use std::{
+    any::Any,
+    panic::AssertUnwindSafe,
+    path::PathBuf,
+    pin::Pin,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use futures::FutureExt;
+use prometheus::CounterVec;
 use serde::{Deserialize, Serialize};
+use tokio::{sync::oneshot, task::JoinSet, time::Instant};
+use tokio_util::sync::CancellationToken;
 
 const SERVICE_TYPES: &[&str] = &[
     "server",
@@ -115,7 +126,45 @@ impl Config {
     }
 }
 
-type Service = Pin<Box<dyn Future<Output = Result<()>>>>;
+type LocalService = Pin<Box<dyn Future<Output = Result<()>>>>;
+
+/// An instance of a service, which ends when the service stops.
+pub type Running = Pin<Box<dyn Future<Output = Result<()>> + Send>>;
+
+const STOP_DEADLINE: Duration = Duration::from_secs(300);
+
+const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
+
+const FIRST_RESTART_DELAY: Duration = Duration::from_secs(1);
+
+const MAX_RESTART_DELAY: Duration = Duration::from_secs(60);
+
+const HEALTHY_RUN: Duration = Duration::from_secs(600);
+
+static RESTARTS: LazyLock<CounterVec> = LazyLock::new(|| {
+    xatu_common::metrics::counter_vec(
+        "xatu_run_service_restarts_total",
+        "Number of times a service was started again after it failed",
+        &["service"],
+    )
+});
+
+/// A service that [`supervise`] keeps running.
+pub struct Service {
+    pub name: String,
+    /// Starts a new instance. Called once at startup and again for every
+    /// restart, so an instance must not depend on state left by an earlier one.
+    pub start: Box<dyn Fn(Instance) -> Running + Send + Sync>,
+}
+
+/// What [`supervise`] hands each instance of a service.
+pub struct Instance {
+    /// Cancelled when the instance should flush its outputs and stop.
+    pub shutdown: CancellationToken,
+    /// Sent once the instance is up: its config is valid, and it is listening
+    /// and connected.
+    pub ready: oneshot::Sender<()>,
+}
 
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let config: Config = xatu_common::config::load(&args.config)?;
@@ -126,95 +175,234 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     Ok(())
 }
 
-/// Applies the `ClickHouse` schema when configured, then starts every service.
-/// Returns the first error a service returns, or `Ok` once every service has
-/// stopped.
+/// Applies the `ClickHouse` schema when configured, then runs every service
+/// under [`supervise`] until SIGTERM or SIGINT.
 ///
-/// Each service runs on its own runtime, whose threads add `service=<name>` to
-/// every log line, including those of the tasks the service spawns.
+/// Each instance of a service runs on its own runtime, whose threads add
+/// `service=<name>` to every log line, including those of the tasks the
+/// service spawns.
 pub async fn run_config(config: Config) -> Result<()> {
     config.validate()?;
     if config.clickhouse.migrate {
         xatu_clickhouse::migration::up(&config.clickhouse.dsn).await?;
     }
-    let (ready_tx, mut ready_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut starts = Vec::new();
-    for service in &config.services {
-        let (start_tx, start_rx) = tokio::sync::oneshot::channel::<bool>();
-        starts.push(start_tx);
-        spawn_service(
-            config.clickhouse.clone(),
-            service.clone(),
-            ready_tx.clone(),
-            start_rx,
-            done_tx.clone(),
-        )?;
-    }
-    drop((ready_tx, done_tx));
-    let mut failed = None;
-    for _ in &config.services {
-        match ready_rx.recv().await {
-            Some(Ok(())) => {}
-            Some(Err(e)) => {
-                failed.get_or_insert(e);
-            }
-            None => {
-                failed.get_or_insert(anyhow::anyhow!("service runtime exited before starting"));
-            }
-        }
-    }
-    let ok = failed.is_none();
-    for start in starts {
-        let _ = start.send(ok);
-    }
-    if let Some(e) = failed {
-        return Err(e);
-    }
     serve_metrics(config.metrics_addr.clone());
-    while let Some(result) = done_rx.recv().await {
-        result?;
-    }
-    Ok(())
+    let services = config
+        .services
+        .iter()
+        .map(|service| on_own_runtime(&config.clickhouse, service))
+        .collect();
+    supervise(services, signal()).await
 }
 
-fn spawn_service(
-    clickhouse: ClickHouseConfig,
-    service: ServiceConfig,
-    ready: tokio::sync::mpsc::UnboundedSender<Result<()>>,
-    start: tokio::sync::oneshot::Receiver<bool>,
-    done: tokio::sync::mpsc::UnboundedSender<Result<()>>,
-) -> Result<()> {
+/// Starts every service and waits for each to be ready. A service that fails
+/// before its first instance is ready fails the run: the other services are
+/// stopped and its error is returned.
+///
+/// Once a service has been ready, an instance that returns an error or panics
+/// is replaced by a new one, and the other services keep running. The delay
+/// before a restart starts at a second, doubles up to a minute, is shortened
+/// by up to a quarter at random, and starts again from a second after an
+/// instance has run for ten minutes. An instance that returns `Ok` has stopped
+/// on purpose and is not replaced.
+///
+/// When `shutdown` completes, or every service has stopped, restarts end and
+/// every instance is cancelled. The services get five minutes to stop before
+/// this returns.
+pub async fn supervise(services: Vec<Service>, shutdown: impl Future<Output = ()>) -> Result<()> {
+    let stop = CancellationToken::new();
+    let mut running = JoinSet::new();
+    let mut startups = Vec::new();
+    for service in services {
+        let (started, startup) = oneshot::channel();
+        startups.push(startup);
+        running.spawn(keep_running(service, stop.clone(), started));
+    }
+    let started = futures::future::try_join_all(startups.into_iter().map(|startup| async {
+        startup
+            .await
+            .unwrap_or_else(|_| Err(anyhow!("a service stopped without starting")))
+    }));
+    let mut shutdown = std::pin::pin!(shutdown);
+    let mut shutting_down = false;
+    let failure = tokio::select! {
+        started = started => started.err(),
+        () = &mut shutdown => {
+            shutting_down = true;
+            None
+        }
+    };
+    if failure.is_none() && !shutting_down {
+        tokio::select! {
+            () = &mut shutdown => {}
+            () = all_stopped(&mut running) => {}
+        }
+    }
+    stop.cancel();
+    drain(running).await;
+    failure.map_or(Ok(()), Err)
+}
+
+async fn keep_running(service: Service, stop: CancellationToken, started: oneshot::Sender<Result<()>>) {
+    let name = service.name.as_str();
+    let (ready_tx, mut ready) = oneshot::channel();
+    let mut instance = start_instance(&service, &stop, ready_tx);
+    let ended_first = tokio::select! {
+        biased;
+        Ok(()) = &mut ready => None,
+        ended = &mut instance => Some(ended),
+    };
+    if ended_first.is_some() && ready.try_recv().is_err() {
+        let _ = started.send(ended_first.unwrap_or(Ok(())));
+        return;
+    }
+    let _ = started.send(Ok(()));
+    let mut delay = FIRST_RESTART_DELAY;
+    let mut attempt = 0_u64;
+    let mut began = Instant::now();
+    let mut ended = match ended_first {
+        Some(ended) => ended,
+        None => instance.await,
+    };
+    loop {
+        if stop.is_cancelled() {
+            if let Err(e) = ended {
+                tracing::error!(
+                    service = name,
+                    error = format!("{e:#}"),
+                    "Service failed while stopping"
+                );
+            }
+            return;
+        }
+        let Err(e) = ended else {
+            return;
+        };
+        if began.elapsed() >= HEALTHY_RUN {
+            delay = FIRST_RESTART_DELAY;
+            attempt = 0;
+        }
+        attempt += 1;
+        let wait = delay.mul_f64(rand::random_range(0.75..=1.0));
+        tracing::error!(
+            service = name,
+            error = format!("{e:#}"),
+            attempt,
+            next_attempt = u64::try_from(wait.as_nanos()).unwrap_or(u64::MAX),
+            "Service failed, restarting"
+        );
+        delay = (delay * 2).min(MAX_RESTART_DELAY);
+        if stop.run_until_cancelled(tokio::time::sleep(wait)).await.is_none() {
+            return;
+        }
+        RESTARTS.with_label_values(&[name]).inc();
+        began = Instant::now();
+        ended = start_instance(&service, &stop, oneshot::channel().0).await;
+    }
+}
+
+fn start_instance(service: &Service, stop: &CancellationToken, ready: oneshot::Sender<()>) -> Running {
+    let running = (service.start)(Instance {
+        shutdown: stop.child_token(),
+        ready,
+    });
     let name = service.name.clone();
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .thread_name(format!("xatu-{name}"))
-        .on_thread_start(move || xatu_common::logging::set_thread_field("service", &name))
-        .build()?;
-    std::thread::Builder::new()
-        .name(format!("xatu-{}", service.name))
-        .spawn(move || {
-            xatu_common::logging::set_thread_field("service", &service.name);
-            runtime.block_on(async move {
-                let future = match new_service(&clickhouse, &service)
-                    .with_context(|| format!("creating service {:?}", service.name))
-                {
-                    Ok(future) => {
-                        let _ = ready.send(Ok(()));
-                        future
-                    }
-                    Err(e) => {
-                        let _ = ready.send(Err(e));
-                        return;
-                    }
-                };
-                if start.await != Ok(true) {
-                    return;
-                }
-                let _ = done.send(future.await);
-            });
-        })?;
-    Ok(())
+    Box::pin(async move {
+        AssertUnwindSafe(running)
+            .catch_unwind()
+            .await
+            .unwrap_or_else(|panic| Err(panicked(&name, panic.as_ref())))
+    })
+}
+
+async fn all_stopped(running: &mut JoinSet<()>) {
+    while running.join_next().await.is_some() {}
+}
+
+async fn drain(mut running: JoinSet<()>) {
+    if tokio::time::timeout(STOP_DEADLINE, all_stopped(&mut running))
+        .await
+        .is_err()
+    {
+        tracing::error!(
+            services = running.len(),
+            "Services did not stop before the deadline"
+        );
+    }
+}
+
+async fn signal() {
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut term) => {
+                term.recv().await;
+            }
+            Err(_) => std::future::pending().await,
+        }
+    };
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        () = terminate => {}
+    }
+}
+
+fn on_own_runtime(clickhouse: &ClickHouseConfig, service: &ServiceConfig) -> Service {
+    let config = Arc::new((clickhouse.clone(), service.clone()));
+    Service {
+        name: service.name.clone(),
+        start: Box::new(move |instance| Box::pin(run_on_own_runtime(Arc::clone(&config), instance))),
+    }
+}
+
+async fn run_on_own_runtime(
+    config: Arc<(ClickHouseConfig, ServiceConfig)>,
+    instance: Instance,
+) -> Result<()> {
+    let name = config.1.name.clone();
+    let runtime = {
+        let name = name.clone();
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .thread_name(format!("xatu-{name}"))
+            .on_thread_start(move || xatu_common::logging::set_thread_field("service", &name))
+            .build()?
+    };
+    let (done_tx, done) = oneshot::channel();
+    let thread = {
+        let name = name.clone();
+        std::thread::Builder::new()
+            .name(format!("xatu-{name}"))
+            .spawn(move || {
+                xatu_common::logging::set_thread_field("service", &name);
+                let (clickhouse, service) = &*config;
+                let result = runtime.block_on(
+                    AssertUnwindSafe(async {
+                        new_service(clickhouse, service, instance.shutdown, instance.ready)
+                            .with_context(|| format!("creating service {:?}", service.name))?
+                            .await
+                    })
+                    .catch_unwind(),
+                );
+                runtime.shutdown_timeout(RUNTIME_SHUTDOWN_TIMEOUT);
+                let _ = done_tx.send(result.unwrap_or_else(|panic| Err(panicked(&name, panic.as_ref()))));
+            })?
+    };
+    let finished = done.await;
+    let joined = tokio::task::spawn_blocking(move || thread.join()).await;
+    match (finished, joined) {
+        (Ok(result), _) => result,
+        (Err(_), Ok(Err(panic))) => Err(panicked(&name, panic.as_ref())),
+        (Err(_), _) => Err(anyhow!("service {name:?} stopped without a result")),
+    }
+}
+
+fn panicked(name: &str, panic: &(dyn Any + Send)) -> anyhow::Error {
+    let message = panic
+        .downcast_ref::<&str>()
+        .map(ToString::to_string)
+        .or_else(|| panic.downcast_ref::<String>().cloned())
+        .unwrap_or_default();
+    anyhow!("service {name:?} panicked: {message}")
 }
 
 fn serve_metrics(addr: String) {
@@ -251,8 +439,6 @@ fn clickhouse_output(
     serde_yaml::Value::Mapping(output)
 }
 
-/// Puts `output` first in the outputs list at `path` of a service's config
-/// block, creating the list when the block has none.
 fn prepend_output(config: &mut serde_yaml::Value, path: &[&str], output: serde_yaml::Value) {
     xatu_common::config::set_default(config, path, serde_yaml::Value::Sequence(Vec::new()));
     let mut node = config;
@@ -267,7 +453,12 @@ fn prepend_output(config: &mut serde_yaml::Value, path: &[&str], output: serde_y
     }
 }
 
-fn new_service(clickhouse: &ClickHouseConfig, service: &ServiceConfig) -> Result<Service> {
+fn new_service(
+    clickhouse: &ClickHouseConfig,
+    service: &ServiceConfig,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
+) -> Result<LocalService> {
     let mut config = service.config.clone().unwrap_or(serde_yaml::Value::Null);
     let name = service.name.as_str();
     let outputs = |config: &mut serde_yaml::Value, path: &[&str], subsystem: &str, shipping: &str| {
@@ -282,35 +473,48 @@ fn new_service(clickhouse: &ClickHouseConfig, service: &ServiceConfig) -> Result
                 "server",
                 "sync",
             );
-            Ok(Box::pin(xatu_server::service(name, config)?))
+            Ok(Box::pin(xatu_server::service(name, config, shutdown, ready)?))
         }
         #[cfg(feature = "cannon")]
         "cannon" => {
             outputs(&mut config, &["outputs"], "", "sync");
-            Ok(Box::pin(xatu_cannon::service(name, &clickhouse.dsn, config)?))
+            Ok(Box::pin(xatu_cannon::service(
+                name,
+                &clickhouse.dsn,
+                config,
+                shutdown,
+                ready,
+            )?))
         }
         #[cfg(feature = "sentry")]
         "sentry" => {
             outputs(&mut config, &["outputs"], "sentry", "async");
-            Ok(Box::pin(xatu_sentry::service(name, config)?))
+            Ok(Box::pin(xatu_sentry::service(name, config, shutdown, ready)?))
         }
         #[cfg(feature = "mimicry")]
         "mimicry" => {
             outputs(&mut config, &["outputs"], "mimicry", "async");
-            Ok(Box::pin(xatu_mimicry::service(name, config)?))
+            Ok(Box::pin(xatu_mimicry::service(name, config, shutdown, ready)?))
         }
         #[cfg(feature = "relay-monitor")]
         "relay-monitor" => {
             outputs(&mut config, &["outputs"], "relay_monitor", "async");
-            Ok(Box::pin(xatu_relay_monitor::service(name, config)?))
+            Ok(Box::pin(xatu_relay_monitor::service(
+                name, config, shutdown, ready,
+            )?))
         }
         #[cfg(feature = "discovery")]
         "discovery" => {
             outputs(&mut config, &["outputs"], "discovery", "async");
-            Ok(Box::pin(xatu_discovery::service(&clickhouse.dsn, config)?))
+            Ok(Box::pin(xatu_discovery::service(
+                &clickhouse.dsn,
+                config,
+                shutdown,
+                ready,
+            )?))
         }
         other => {
-            let _ = (&mut config, name, outputs);
+            let _ = (&mut config, name, outputs, shutdown, ready);
             bail!("service type {other:?} is not built into this binary")
         }
     }
@@ -327,6 +531,13 @@ pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<S
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    use tokio::sync::mpsc;
+
     use super::*;
 
     fn config(yaml: &str) -> Config {
@@ -401,5 +612,143 @@ mod tests {
             empty["services"]["eventIngester"]["outputs"][0]["shippingMethod"],
             serde_yaml::Value::from("sync")
         );
+    }
+
+    fn service(name: &str, start: impl Fn(Instance) -> Running + Send + Sync + 'static) -> Service {
+        Service {
+            name: name.into(),
+            start: Box::new(start),
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Sibling {
+        starts: Arc<AtomicUsize>,
+        flushed: Arc<Mutex<Option<Instant>>>,
+    }
+
+    impl Sibling {
+        fn service(&self) -> Service {
+            let sibling = self.clone();
+            service("sibling", move |instance| {
+                let sibling = sibling.clone();
+                Box::pin(async move {
+                    sibling.starts.fetch_add(1, Ordering::SeqCst);
+                    let _ = instance.ready.send(());
+                    instance.shutdown.cancelled().await;
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    *sibling.flushed.lock().unwrap() = Some(Instant::now());
+                    Ok(())
+                })
+            })
+        }
+
+        fn starts(&self) -> usize {
+            self.starts.load(Ordering::SeqCst)
+        }
+
+        fn flushed(&self) -> Option<Instant> {
+            *self.flushed.lock().unwrap()
+        }
+    }
+
+    fn panicking_after_ready(name: &str, starts: mpsc::UnboundedSender<Instant>) -> Service {
+        service(name, move |instance| {
+            let starts = starts.clone();
+            Box::pin(async move {
+                let _ = instance.ready.send(());
+                let _ = starts.send(Instant::now());
+                panic!("index out of bounds")
+            })
+        })
+    }
+
+    async fn within_an_hour<T>(future: impl Future<Output = T>) -> T {
+        tokio::time::timeout(Duration::from_secs(3600), future)
+            .await
+            .expect("finishes within an hour of paused time")
+    }
+
+    fn restarts(service: &str) -> f64 {
+        prometheus::gather()
+            .iter()
+            .filter(|family| family.name() == "xatu_run_service_restarts_total")
+            .flat_map(prometheus::proto::MetricFamily::get_metric)
+            .filter(|metric| metric.get_label().iter().any(|l| l.value() == service))
+            .map(|metric| metric.get_counter().value())
+            .sum()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_service_that_fails_before_it_is_ready_fails_the_run_after_its_siblings_flush() {
+        let sibling = Sibling::default();
+        let starts = Arc::new(AtomicUsize::new(0));
+        let failing = {
+            let starts = Arc::clone(&starts);
+            service("failing", move |_| {
+                starts.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async { bail!("listen tcp :8080: address already in use") })
+            })
+        };
+
+        let result = within_an_hour(supervise(
+            vec![sibling.service(), failing],
+            std::future::pending(),
+        ))
+        .await;
+
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "listen tcp :8080: address already in use"
+        );
+        assert!(sibling.flushed().is_some());
+        assert_eq!(starts.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_service_that_panics_after_it_is_ready_restarts_with_growing_delays_alone() {
+        let sibling = Sibling::default();
+        let (starts_tx, mut starts) = mpsc::unbounded_channel();
+        let shutdown = CancellationToken::new();
+        let supervisor = tokio::spawn(supervise(
+            vec![sibling.service(), panicking_after_ready("panicking", starts_tx)],
+            shutdown.clone().cancelled_owned(),
+        ));
+
+        let mut at = Vec::new();
+        for _ in 0..5 {
+            at.push(within_an_hour(starts.recv()).await.unwrap());
+        }
+        let delays: Vec<Duration> = at.windows(2).map(|w| w[1] - w[0]).collect();
+        for (delay, base) in delays.iter().zip([1, 2, 4, 8]) {
+            let base = Duration::from_secs(base);
+            assert!((base * 3 / 4..=base).contains(delay), "delays {delays:?}");
+        }
+        assert_eq!(restarts("panicking"), 4.0);
+        assert_eq!(sibling.starts(), 1);
+        assert_eq!(sibling.flushed(), None);
+
+        shutdown.cancel();
+        within_an_hour(supervisor).await.unwrap().unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shutdown_ends_the_restarts_and_waits_for_the_services_to_flush() {
+        let sibling = Sibling::default();
+        let (starts_tx, mut starts) = mpsc::unbounded_channel();
+        let shutdown = CancellationToken::new();
+        let supervisor = tokio::spawn(supervise(
+            vec![sibling.service(), panicking_after_ready("stopping", starts_tx)],
+            shutdown.clone().cancelled_owned(),
+        ));
+        within_an_hour(starts.recv()).await.unwrap();
+
+        shutdown.cancel();
+        let signalled = Instant::now();
+        within_an_hour(supervisor).await.unwrap().unwrap();
+
+        assert_eq!(sibling.flushed(), Some(signalled + Duration::from_secs(5)));
+        assert_eq!(starts.recv().await, None);
+        assert_eq!(restarts("stopping"), 0.0);
     }
 }

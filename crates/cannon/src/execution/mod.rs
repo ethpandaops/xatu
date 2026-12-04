@@ -5,11 +5,12 @@ mod iterator;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use tokio_util::sync::CancellationToken;
 use xatu_proto::xatu::{CannonType, DecoratedEvent};
 
 use crate::{
     beacon::BeaconNode, config::Config, config::ExecutionDeriverConfig, coordinator::Coordinator,
-    derivers::retry_steps, events::Ctx, output::Output,
+    events::Ctx, output::Output, steps,
 };
 
 use datasets::Dataset;
@@ -60,7 +61,7 @@ impl ExecutionDeriver {
         self.dataset.cannon_type()
     }
 
-    pub(crate) async fn run(self: Arc<Self>, output: Arc<Output>) -> Result<()> {
+    pub(crate) async fn run(self: Arc<Self>, output: Arc<Output>, stop: CancellationToken) -> Result<()> {
         let name = self.cannon_type().as_str_name();
         let module = self.dataset.module();
         let label = self.dataset.label();
@@ -71,12 +72,23 @@ impl ExecutionDeriver {
         }
         tracing::info!(module, r#type = name, "Execution {label} deriver enabled");
         self.iterator.start();
-        retry_steps(module, name, || self.step(&output)).await
+        steps::run(
+            &stop,
+            module,
+            name,
+            || Box::pin(self.next_position()),
+            |position| self.step(&output, position),
+        )
+        .await;
+        Ok(())
     }
 
-    async fn step(&self, output: &Output) -> Result<()> {
+    async fn next_position(&self) -> Result<Position> {
         self.ctx.beacon.synced()?;
-        let position = self.iterator.next().await?;
+        self.iterator.next().await
+    }
+
+    async fn step(&self, output: &Output, position: Position) -> Result<()> {
         let events = self.process_range(position).await.inspect_err(|e| {
             tracing::error!(
                 module = self.dataset.module(),
@@ -85,7 +97,11 @@ impl ExecutionDeriver {
                 "Failed to process block range"
             );
         })?;
-        output.send(events).await.context("failed to send events")?;
+        let rows_per_event = usize::try_from(self.cfg.chunk_size).unwrap_or(1);
+        output
+            .send_rows(events, rows_per_event)
+            .await
+            .context("failed to send events")?;
         self.iterator.update_location(position).await
     }
 

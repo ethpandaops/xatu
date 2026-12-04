@@ -19,5 +19,12 @@ Every Xatu component, in Rust. Components read YAML configs, speak gRPC and HTTP
 - Log lines use the logrus format, in JSON (the default) or text. Attach context fields to every line in a scope with `xatu_common::log_context!(key = value, ..)` and `.in_scope(..)`/`.instrument(..)` (spawn tasks with `.in_current_span()` to keep it); pass list fields as `xatu_common::logging::list(&items)`.
 - Add dependencies to `[workspace.dependencies]` in `Cargo.toml` with a pinned minor version and reference them with `.workspace = true`.
 - The lint gate is `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings`. No `unwrap`, `expect`, `panic!` or `println!` outside tests; every `#[allow]`/`#[expect]` needs a `reason`.
-- No code comments except doc comments on public API contracts and notes on behaviour forced by an external protocol or dependency.
+- No code comments except:
+  - legal or license headers;
+  - non-obvious behaviour forced by an external dependency, protocol, platform or vendor we cannot change. A surprise in our own code is fixed in the code (rename, extract, add a type, restructure) instead of explained;
+  - pragmas, and `#[allow]`/`#[expect]` reasons where the lint is faulty, pedantic or style-only. When the lint catches real bugs, fix the code instead;
+  - doc comments that define a public API contract;
+  - issue or spec links that explain a constraint the code cannot express.
+
+  Never narrate what code does, record history, dates, people, PR numbers or TODOs, or leave commented-out code. A long justification for a workaround means the code needs fixing. When unsure, delete the comment, and review every diff for comments before committing.
 - Tests go through the public interface and assert observable results.

@@ -1,12 +1,13 @@
 use std::{
     sync::{
-        Arc, OnceLock,
+        Arc,
         atomic::{AtomicI64, Ordering},
     },
     time::Duration,
 };
 
 use secp256k1::SecretKey;
+use tokio::sync::SetOnce;
 use tokio::time::{sleep, timeout};
 use tokio_util::sync::CancellationToken;
 use xatu_common::rpcbootstrap::Bootstrap;
@@ -30,7 +31,7 @@ pub(crate) struct Status {
     key: SecretKey,
     active_execution: Arc<AtomicI64>,
     active_consensus: Arc<AtomicI64>,
-    crawler: Arc<OnceLock<Arc<Crawler>>>,
+    crawler: Arc<SetOnce<Arc<Crawler>>>,
     on_execution: ExecutionHandler,
     on_consensus: ConsensusHandler,
     cancel: CancellationToken,
@@ -40,7 +41,7 @@ impl Status {
     pub(crate) fn new(
         execution: ExecutionConfig,
         consensus: ConsensusConfig,
-        crawler: Arc<OnceLock<Arc<Crawler>>>,
+        crawler: Arc<SetOnce<Arc<Crawler>>>,
         on_execution: ExecutionHandler,
         on_consensus: ConsensusHandler,
         cancel: CancellationToken,
@@ -100,12 +101,17 @@ impl Status {
     pub(crate) fn add_consensus_node_records(&self, records: Vec<String>) {
         add_active(&self.active_consensus, "consensus", records.len() as i64);
         for record in records {
-            let crawler = self.crawler.get().cloned();
+            let crawler = self.crawler.clone();
             let handler = self.on_consensus.clone();
             let cancel = self.cancel.clone();
             let active = self.active_consensus.clone();
             let wait = self.consensus.connection_timeout;
             tokio::spawn(async move {
+                let crawler = tokio::select! {
+                    () = cancel.cancelled() => None,
+                    () = sleep(wait) => None,
+                    c = crawler.wait() => Some(c.clone()),
+                };
                 if let Some(crawler) = crawler.filter(|_| !cancel.is_cancelled()) {
                     let result = match crawler.crawl(&record) {
                         Ok(rx) => tokio::select! {

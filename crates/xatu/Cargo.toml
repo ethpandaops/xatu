@@ -29,7 +29,6 @@ anyhow.workspace = true
 clap.workspace = true
 tikv-jemallocator.workspace = true
 tokio.workspace = true
-tracing.workspace = true
 xatu-server = { workspace = true, optional = true }
 xatu-sentry = { workspace = true, optional = true }
 xatu-cannon = { workspace = true, optional = true }

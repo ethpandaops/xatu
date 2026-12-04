@@ -54,6 +54,13 @@ pub trait Sink: Send + Sync {
     /// `xatu_processor_items_dropped_total`. Sinks without a batch processor
     /// have no such counter and ignore it.
     fn record_dropped(&self, _items: u64) {}
+
+    /// Events this sink has failed to export since it was created, as counted
+    /// in its `xatu_processor_items_failed_total`. Sinks without a batch
+    /// processor report 0.
+    fn failed_items(&self) -> u64 {
+        0
+    }
 }
 
 const SINK_ERROR_LOG_WINDOW: Duration = Duration::from_secs(10);
@@ -160,6 +167,10 @@ impl Sink for BatchSink {
 
     fn record_dropped(&self, items: u64) {
         self.proc.record_dropped(items);
+    }
+
+    fn failed_items(&self) -> u64 {
+        self.proc.failed_items()
     }
 
     async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {

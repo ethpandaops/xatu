@@ -1,6 +1,9 @@
+use std::str::FromStr;
+
 use alloy_primitives::B256;
 use anyhow::{Context as _, Result, anyhow};
 use reth_chainspec::ChainSpec;
+use reth_network_peers::NodeRecord;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Devnet {
@@ -55,7 +58,7 @@ pub(crate) fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], enodes: Option<&[
             .lines()
             .map(str::trim)
             .filter(|l| l.starts_with("enode://"))
-            .map(String::from)
+            .map(|l| NodeRecord::from_str(l).map_or_else(|_| l.to_string(), |r| r.to_string()))
             .collect()
     });
     Ok(Devnet {
@@ -69,6 +72,38 @@ pub(crate) fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], enodes: Option<&[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn serve(reply: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(reply).await;
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn fetch_errors_leave_out_the_url() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{").await;
+        for port in [refused, truncated] {
+            let url = format!("http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET/?token=QUERYSECRET");
+            let err = format!("{:#}", fetch(&url).await.unwrap_err());
+            assert!(
+                err.starts_with("failed to fetch metadata/genesis.json: "),
+                "{err}"
+            );
+            for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+                assert!(!err.contains(secret), "{secret} in {err}");
+            }
+        }
+    }
 
     #[test]
     fn parses_metadata_and_derives_fork_id_from_genesis() {
@@ -96,6 +131,30 @@ mod tests {
             "0xe6cc1db0de9c429cfbf3ec5e7591e5fa079f717d01977668ef42327c167ac107"
         );
         assert_eq!(devnet.chain_id, 7_032_118_028);
+    }
+
+    #[test]
+    fn enodes_take_the_form_discovery_records() {
+        let id = "ab".repeat(64);
+        let enodes = format!(
+            "enode://{id}@206.189.9.55:30303?discport=30303\nenode://{id}@1.2.3.4:30303?discport=30304\nenode://not-a-node\n"
+        );
+        let genesis = br#"{"config":{"chainId":1},"gasLimit":"0x1","difficulty":"0x1","alloc":{}}"#;
+        let devnet = parse(
+            genesis,
+            b"{}",
+            "00".repeat(32).as_bytes(),
+            Some(enodes.as_bytes()),
+        )
+        .unwrap_or_else(|e| unreachable!("{e}"));
+        assert_eq!(
+            devnet.enodes,
+            [
+                format!("enode://{id}@206.189.9.55:30303"),
+                format!("enode://{id}@1.2.3.4:30303?discport=30304"),
+                "enode://not-a-node".to_string(),
+            ]
+        );
     }
 
     #[test]

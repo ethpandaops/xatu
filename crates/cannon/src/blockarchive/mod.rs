@@ -630,19 +630,20 @@ impl Archive {
 
     async fn listing_page(&self, target: &str) -> std::result::Result<Vec<u8>, String> {
         let rsp = self.get(target, None).await.map_err(|e| e.to_string())?;
+        let origin = xatu_common::redact::origin(target);
         if rsp.status() != reqwest::StatusCode::OK {
             return Err(format!(
-                "unexpected status {} from {target}",
+                "unexpected status {} from {origin}",
                 rsp.status().as_u16()
             ));
         }
         let mut body = Vec::new();
         let mut stream = rsp.bytes_stream();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| format!("failed to read {target}: {e}"))?;
+            let chunk = chunk.map_err(|e| format!("failed to read {origin}: {e}"))?;
             body.extend_from_slice(&chunk);
             if body.len() > MAX_LISTING_SIZE {
-                return Err(format!("{target} is larger than {MAX_LISTING_SIZE} bytes"));
+                return Err(format!("{origin} is larger than {MAX_LISTING_SIZE} bytes"));
             }
         }
         Ok(body)
@@ -979,7 +980,7 @@ impl Archive {
         }
         req.send()
             .await
-            .map_err(|e| FetchError::Unreachable(e.to_string()))
+            .map_err(|e| FetchError::Unreachable(e.without_url().to_string()))
     }
 
     async fn get_tail(
@@ -1081,10 +1082,12 @@ fn parse_content_range(header: &str) -> Option<(u64, u64, u64)> {
 }
 
 fn status_error(status: reqwest::StatusCode, target: &str) -> FetchError {
+    let name = target.rsplit_once('/').map_or("", |(_, name)| name);
+    let file = format!("{}/{name}", xatu_common::redact::origin(target));
     if matches!(status, reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::GONE) {
-        return FetchError::Missing(target.to_string());
+        return FetchError::Missing(file);
     }
-    FetchError::Unreachable(format!("unexpected status {} for {target}", status.as_u16()))
+    FetchError::Unreachable(format!("unexpected status {} for {file}", status.as_u16()))
 }
 
 async fn read_body(rsp: reqwest::Response, mut skip: u64, len: u64) -> std::result::Result<Vec<u8>, String> {
@@ -1347,6 +1350,54 @@ mod tests {
             .map(|b| (b.slot, TYPE_COMPRESSED_SIGNED_BEACON_BLOCK, b.ssz.clone()))
             .collect();
         HashMap::from([(format!("{network}-00001-0123abcd.era"), e2s(&entries, true))])
+    }
+
+    async fn reply(raw: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(raw).await;
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn fetch_errors_leave_out_the_archive_credentials() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        let ports = [
+            refused,
+            reply(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n").await,
+            reply(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n").await,
+            reply(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n<a").await,
+        ];
+        for port in ports {
+            let base = format!("http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET");
+            let cfg = BlockArchiveConfig {
+                enabled: true,
+                url: base.clone(),
+                listing_url: format!("{base}/?token=QUERYSECRET"),
+                ..BlockArchiveConfig::default()
+            };
+            let archive = Archive::new(&cfg, Box::new(|_| Box::pin(async { Ok(None) }))).unwrap();
+            let listing = archive.refresh("net").await.unwrap_err();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let tail = archive
+                .get_tail(&archive.file_url("net-00001-0123abcd.era"), 8, deadline)
+                .await
+                .unwrap_err()
+                .to_string();
+            for err in [listing, tail] {
+                for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+                    assert!(!err.contains(secret), "{secret} in {err}");
+                }
+            }
+        }
     }
 
     #[tokio::test]

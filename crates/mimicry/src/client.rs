@@ -30,7 +30,7 @@ use crate::{
 };
 
 const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
-const READ_TIMEOUT: Duration = Duration::from_secs(30);
+const STATUS_TIMEOUT: Duration = Duration::from_secs(30);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 type Stream = P2PStream<ECIESStream<TcpStream>>;
@@ -200,6 +200,7 @@ impl Connection {
         let mut session = Session {
             version,
             status_sent: false,
+            status_received: false,
             pending,
             bootstrap,
         };
@@ -211,7 +212,7 @@ impl Connection {
             stream.send(encode_status(&status)).await?;
             session.status_sent = true;
         }
-        let mut deadline = Instant::now() + READ_TIMEOUT;
+        let status_deadline = Instant::now() + STATUS_TIMEOUT;
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         loop {
             tokio::select! {
@@ -220,7 +221,6 @@ impl Connection {
                         return Err(anyhow!("connection closed").into());
                     };
                     let msg = msg?;
-                    deadline = Instant::now() + READ_TIMEOUT;
                     session.handle(&mut stream, &msg, handler).await?;
                     drive(&mut stream).await?;
                 }
@@ -230,7 +230,7 @@ impl Connection {
                 _ = tick.tick() => {
                     drive(&mut stream).await?;
                 }
-                () = sleep_until(deadline) => {
+                () = sleep_until(status_deadline), if !session.status_received => {
                     return Err(anyhow!("error reading rlpx connection: i/o timeout").into());
                 }
             }
@@ -246,6 +246,7 @@ async fn drive(stream: &mut Stream) -> std::result::Result<(), P2PStreamError> {
 struct Session {
     version: EthVersion,
     status_sent: bool,
+    status_received: bool,
     pending: Pending,
     bootstrap: Option<Arc<Bootstrap>>,
 }
@@ -280,6 +281,7 @@ impl Session {
                         .map_err(|e| anyhow!("failed to build provided Status: {e:#}"))?,
                     None => status,
                 };
+                self.status_received = true;
                 handler.on_status(&status).await;
                 if !self.status_sent {
                     stream.send(encode_status(&response)).await?;

@@ -121,27 +121,30 @@ impl Server {
 
     /// Replaces connection `generation` with one whose server reports the primary role, unless
     /// another caller already replaced it. Behind a load-balanced address that also routes to
-    /// replicas, a fresh connection is dialled until one lands on the primary.
-    async fn reconnect(&self, generation: u64) -> RedisResult<()> {
+    /// replicas, a fresh connection is dialled until one lands on the primary. A failed dial or
+    /// `ROLE` (a user without `@admin` may not run it) counts as one more attempt, and when no
+    /// attempt reaches the primary the newest connection replaces the current one anyway.
+    async fn reconnect(&self, generation: u64) {
         let mut fresh = None;
         for _ in 0..PRIMARY_DIALS {
-            let mut conn =
-                ConnectionManager::new_with_config(self.client.clone(), ConnectionManagerConfig::new())
-                    .await?;
-            let primary = is_primary(&mut conn).await?;
+            let Ok(mut conn) =
+                ConnectionManager::new_with_config(self.client.clone(), ConnectionManagerConfig::new()).await
+            else {
+                continue;
+            };
+            let primary = is_primary(&mut conn).await.unwrap_or(false);
             fresh = Some(conn);
             if primary {
                 break;
             }
         }
         let Some(fresh) = fresh else {
-            return Ok(());
+            return;
         };
         let mut conn = self.conn.lock();
         if conn.0 == generation {
             *conn = (generation + 1, fresh);
         }
-        Ok(())
     }
 
     async fn run<T, F, Fut>(&self, op: F) -> RedisResult<T>
@@ -158,7 +161,7 @@ impl Server {
                         && attempt < READ_ONLY_RETRIES =>
                 {
                     attempt += 1;
-                    self.reconnect(generation).await?;
+                    self.reconnect(generation).await;
                 }
                 res => return res,
             }
@@ -218,7 +221,10 @@ pub struct Cache {
 fn cluster_nodes(address: &str) -> Result<Vec<String>> {
     let (base, query) = address.split_once('?').unwrap_or((address, ""));
     let Some((scheme, rest)) = base.split_once("://") else {
-        bail!("invalid redis cluster address: {address}");
+        bail!(
+            "invalid redis cluster address: {}",
+            xatu_common::redact::origin(address)
+        );
     };
     let (auth, hostpath) = match rest.rsplit_once('@') {
         Some((a, h)) => (format!("{a}@"), h),
@@ -350,6 +356,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn invalid_cluster_addresses_leave_out_the_credentials() {
+        let config = Config {
+            store_type: "redis-cluster".into(),
+            config: Some(
+                serde_yaml::from_str(
+                    "address: 'USERSECRET:PASSSECRET@h:6379/0?addr=h2:6379&password=QUERYSECRET'",
+                )
+                .unwrap(),
+            ),
+        };
+        let Err(err) = Cache::new(&config) else {
+            unreachable!("cluster address without a scheme");
+        };
+        assert_eq!(format!("{err:#}"), "invalid redis cluster address: h:6379");
+    }
+
     #[tokio::test]
     async fn memory_get_or_set_reports_existing_keys() {
         let cache = Cache::new(&Config::default()).unwrap();
@@ -376,7 +399,11 @@ mod tests {
         assert!(cache.get_or_set("k", "a", ttl).await.is_err());
     }
 
-    async fn serve_replicas_then_primary(listener: tokio::net::TcpListener, replicas: usize) {
+    async fn serve_replicas_then_primary(
+        listener: tokio::net::TcpListener,
+        replicas: usize,
+        role_denied: bool,
+    ) {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         for connection in 0.. {
             let Ok((stream, _)) = listener.accept().await else {
@@ -385,24 +412,24 @@ mod tests {
             tokio::spawn(async move {
                 let (read, mut write) = stream.into_split();
                 let mut lines = BufReader::new(read).lines();
-                let mut args = Vec::new();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    if line.starts_with('*') || line.starts_with('$') {
-                        continue;
-                    }
-                    args.push(line.to_ascii_uppercase());
-                    let command = args.first().cloned().unwrap_or_default();
-                    let arity = match command.as_str() {
-                        "GET" => 2,
-                        "PSETEX" => 4,
-                        _ => 1,
+                while let Ok(Some(header)) = lines.next_line().await {
+                    let Some(argc) = header.strip_prefix('*').and_then(|n| n.parse::<usize>().ok()) else {
+                        return;
                     };
-                    if args.len() < arity {
-                        continue;
+                    let mut args = Vec::with_capacity(argc);
+                    for _ in 0..argc {
+                        let (Ok(Some(_)), Ok(Some(arg))) = (lines.next_line().await, lines.next_line().await)
+                        else {
+                            return;
+                        };
+                        args.push(arg.to_ascii_uppercase());
                     }
-                    args.clear();
+                    let command = args.first().cloned().unwrap_or_default();
                     let replica = connection < replicas;
                     let reply: &[u8] = match command.as_str() {
+                        "ROLE" if role_denied => {
+                            b"-NOPERM User default has no permissions to run the 'role' command\r\n"
+                        }
                         "ROLE" if replica => b"*1\r\n$5\r\nslave\r\n",
                         "ROLE" => b"*1\r\n$6\r\nmaster\r\n",
                         "GET" | "PSETEX" if replica => {
@@ -419,10 +446,10 @@ mod tests {
         }
     }
 
-    async fn cache_behind_replicas(replicas: usize) -> Cache {
+    async fn cache_behind_replicas(replicas: usize, role_denied: bool) -> Cache {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        tokio::spawn(serve_replicas_then_primary(listener, replicas));
+        tokio::spawn(serve_replicas_then_primary(listener, replicas, role_denied));
         let config = Config {
             store_type: "redis-server".into(),
             config: Some(serde_yaml::from_str(&format!("address: redis://{addr}")).unwrap()),
@@ -432,14 +459,21 @@ mod tests {
 
     #[tokio::test]
     async fn redis_server_reconnects_after_a_read_only_reply() {
-        let cache = cache_behind_replicas(1).await;
+        let cache = cache_behind_replicas(1, false).await;
         let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
         assert_eq!((value.as_str(), existed), ("a", false));
     }
 
     #[tokio::test]
     async fn redis_server_keeps_dialling_until_it_reaches_the_primary() {
-        let cache = cache_behind_replicas(6).await;
+        let cache = cache_behind_replicas(6, false).await;
+        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
+        assert_eq!((value.as_str(), existed), ("a", false));
+    }
+
+    #[tokio::test]
+    async fn redis_server_keeps_the_newest_connection_when_role_is_denied() {
+        let cache = cache_behind_replicas(1, true).await;
         let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
         assert_eq!((value.as_str(), existed), ("a", false));
     }

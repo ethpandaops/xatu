@@ -1,3 +1,5 @@
+use std::io::Write;
+
 use clap::{Parser, Subcommand};
 use xatu_common::{logging, version};
 
@@ -109,8 +111,7 @@ async fn main() {
             xatu_clickhouse::migration::up(&dsn).await
         }
         Command::Version => {
-            tracing::info!("{}", version::full_with_platform());
-            Ok(())
+            writeln!(std::io::stdout(), "{}", version::full_with_platform()).map_err(anyhow::Error::from)
         }
     };
     if let Err(err) = result {

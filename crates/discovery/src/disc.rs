@@ -179,6 +179,13 @@ fn v5_scope(boot: &[Enr]) -> Scope {
         .unwrap_or(Scope::Wan)
 }
 
+fn v4_scope(boot: &[NodeRecord]) -> Scope {
+    boot.iter()
+        .map(|b| Scope::of(b.address))
+        .max()
+        .unwrap_or(Scope::Wan)
+}
+
 fn keep_record(record: &NodeRecord, local: &NodeRecord) -> bool {
     record.id != local.id && record.tcp_port != 0 && id2pk(record.id).is_ok()
 }
@@ -388,6 +395,7 @@ async fn run_v4(
     let secret = secp256k1::SecretKey::new(&mut rand::rng());
     let socket = Arc::new(UdpSocket::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0))).await?);
     let local = NodeRecord::from_secret_key(socket.local_addr()?, &secret);
+    let scope = v4_scope(&boot);
     let config = Discv4Config::builder()
         .add_boot_nodes(boot)
         .external_ip_resolver(None)
@@ -427,8 +435,8 @@ async fn run_v4(
             () = &mut deadline => break,
             update = futures::StreamExt::next(&mut updates) => match update {
                 Some(update) => {
-                    for record in flatten(update) {
-                        if keep_record(&record, &local) && tx.send((record.to_string(), SOURCE_V4)).await.is_err() {
+                    for record in found_v4(update, scope, &local) {
+                        if tx.send((record.to_string(), SOURCE_V4)).await.is_err() {
                             break;
                         }
                     }
@@ -480,6 +488,15 @@ async fn receive_v4(
         }
         ingress.handle_packet(data, src).await;
     }
+}
+
+// reth's `DiscoveryUpdate` does not say which peer relayed a record, so its records are checked as if
+// relayed from the network the boot nodes are on, as discv5's `Discovered` events are.
+fn found_v4(update: DiscoveryUpdate, scope: Scope, local: &NodeRecord) -> Vec<NodeRecord> {
+    flatten(update)
+        .into_iter()
+        .filter(|r| relayable(scope, r.address, r.udp_port) && keep_record(r, local))
+        .collect()
 }
 
 fn flatten(update: DiscoveryUpdate) -> Vec<NodeRecord> {
@@ -603,6 +620,41 @@ mod tests {
         let public = "8.8.8.8".parse().unwrap();
         assert!(!relayable(Scope::Wan, public, 1024));
         assert!(relayable(Scope::Wan, public, 1025));
+    }
+
+    #[test]
+    fn v4_table_updates_from_public_boot_nodes_drop_local_and_special_addresses() {
+        let key = "f7ffb507330f49100835d0bf09fa1a1361fc4b372c3ccc36000eaf6e91040475a7219f216fb2bb821468d8553e09a955a68a3aab84c41238d422c8e8855863";
+        let record = |addr: &str| NodeRecord::from_str(&format!("enode://{key}6b@{addr}")).unwrap();
+        let mut local = record("1.2.3.4:30303");
+        local.id = PeerId::random();
+        let (wan, loopback) = (
+            v4_scope(&[record("8.8.4.4:30303")]),
+            v4_scope(&[record("127.77.0.1:30303")]),
+        );
+        assert_eq!((wan, loopback), (Scope::Wan, Scope::Loopback));
+        let update = || {
+            DiscoveryUpdate::Batch(vec![
+                DiscoveryUpdate::Added(record("8.8.8.8:30303")),
+                DiscoveryUpdate::Added(record("10.1.2.3:30303")),
+                DiscoveryUpdate::DiscoveredAtCapacity(record("127.0.0.2:30303")),
+                DiscoveryUpdate::Added(record("169.254.1.2:30303")),
+                DiscoveryUpdate::Added(record("198.51.100.7:30303")),
+                DiscoveryUpdate::DiscoveredAtCapacity(record("9.9.9.9:1000")),
+                DiscoveryUpdate::Added(record("[::ffff:192.168.1.1]:30303")),
+            ])
+        };
+        assert_eq!(found_v4(update(), wan, &local), vec![record("8.8.8.8:30303")]);
+        assert_eq!(
+            found_v4(update(), loopback, &local),
+            vec![
+                record("8.8.8.8:30303"),
+                record("10.1.2.3:30303"),
+                record("127.0.0.2:30303"),
+                record("169.254.1.2:30303"),
+                record("[::ffff:192.168.1.1]:30303"),
+            ]
+        );
     }
 
     #[test]

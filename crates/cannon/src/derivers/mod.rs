@@ -24,6 +24,7 @@ use anyhow::{Context, Result, anyhow};
 use eth2::types::SyncCommitteeByValidatorIndices;
 use futures::{StreamExt, TryStreamExt};
 use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
 use types::{ForkName, ListRef, SignedBeaconBlock};
 use xatu_proto::xatu::{CannonType, DecoratedEvent};
 
@@ -32,9 +33,10 @@ use crate::{
     config::DeriverConfig,
     events::Ctx,
     gloas,
-    iterator::BackfillingCheckpoint,
+    iterator::{BackfillingCheckpoint, Position},
     output::Output,
     phase0::EpochRewards,
+    steps,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -302,31 +304,6 @@ fn fork_version(fork: &str) -> u64 {
     fork.parse::<ForkName>().map_or(0, |f| f as u64 + 1)
 }
 
-pub(crate) async fn retry_steps<F, Fut>(module: &'static str, name: &'static str, mut step: F) -> Result<()>
-where
-    F: FnMut() -> Fut,
-    Fut: Future<Output = Result<()>>,
-{
-    let mut backoff = Duration::from_millis(500);
-    loop {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        match step().await {
-            Ok(()) => backoff = Duration::from_millis(500),
-            Err(e) => {
-                tracing::warn!(
-                    module,
-                    r#type = name,
-                    error = format!("{e:#}"),
-                    next_attempt = u64::try_from(backoff.as_nanos()).unwrap_or(u64::MAX),
-                    "Failed to process"
-                );
-                tokio::time::sleep(backoff).await;
-                backoff = backoff.mul_f64(1.5).min(Duration::from_secs(180));
-            }
-        }
-    }
-}
-
 pub(crate) struct Deriver {
     pub(crate) kind: Kind,
     pub(crate) cannon_type: CannonType,
@@ -364,8 +341,10 @@ impl Deriver {
         self.cannon_type.as_str_name()
     }
 
-    pub(crate) async fn run(self: Arc<Self>, output: Arc<Output>) -> Result<()> {
-        self.wait_for_fork().await;
+    pub(crate) async fn run(self: Arc<Self>, output: Arc<Output>, stop: CancellationToken) -> Result<()> {
+        if stop.run_until_cancelled(self.wait_for_fork()).await.is_none() {
+            return Ok(());
+        }
         tracing::info!(deriver = self.type_name(), "Starting cannon event deriver");
         let (module, label) = identity(self.cannon_type);
         let name = self.type_name();
@@ -435,7 +414,15 @@ impl Deriver {
             _ => self.iterator.start(self.fork),
         }
         .context("failed to start iterator")?;
-        retry_steps(module, name, || self.step(&output)).await
+        steps::run(
+            &stop,
+            module,
+            name,
+            || self.next_position(),
+            |position| self.step(&output, position),
+        )
+        .await;
+        Ok(())
     }
 
     fn failed_epoch(&self, epoch: u64, e: anyhow::Error) -> anyhow::Error {
@@ -501,9 +488,12 @@ impl Deriver {
         }
     }
 
-    async fn step(&self, output: &Output) -> Result<()> {
+    async fn next_position(&self) -> Result<Position> {
         self.ctx.beacon.synced()?;
-        let position = self.iterator.next().await?;
+        self.iterator.next().await
+    }
+
+    async fn step(&self, output: &Output, position: Position) -> Result<()> {
         match self.kind {
             Kind::BeaconSyncCommittee => return self.step_sync_committee(output, &position).await,
             Kind::BeaconValidators => return self.step_validators(output, &position).await,

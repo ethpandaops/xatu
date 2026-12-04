@@ -232,6 +232,7 @@ pub fn resolve_topic(pattern: &str, event: &DecoratedEvent) -> String {
 struct Exporter {
     config: Config,
     producer: FutureProducer,
+    queue_wait: Duration,
 }
 
 fn topic_not_ready(e: &KafkaError) -> bool {
@@ -254,6 +255,7 @@ impl Exporter {
     }
 
     async fn send(&self, items: &[Arc<DecoratedEvent>], contexts: &[Context]) -> Result<()> {
+        let deadline = tokio::time::Instant::now() + self.queue_wait;
         let mut msgs = Vec::with_capacity(items.len());
         for (i, e) in items.iter().enumerate() {
             let payload = self.config.producer.marshal_event(e)?;
@@ -279,7 +281,6 @@ impl Exporter {
             });
             msgs.push((topic, key, payload, headers));
         }
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
         let mut backoff = Duration::from_millis(250);
         loop {
             let queue_timeout = deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -338,8 +339,10 @@ impl ItemExporter<DecoratedEvent> for Exporter {
 
 // librdkafka keeps an undelivered message queued until `message.timeout.ms` (5 minutes by default) and
 // delivers it once a broker is back, so a batch the processor had already failed at its export timeout
-// would still land in Kafka next to the caller's retry. Timing out deliveries before the export does
-// keeps every reported failure definitive.
+// would still land in Kafka next to the caller's retry. librdkafka only has that one timeout, counted
+// from enqueueing, so a batch stops enqueueing (waiting for queue room or retrying a topic that is not
+// ready) once less than the delivery timeout is left before the export timeout, keeping every reported
+// failure definitive. The time left after the linger is split evenly between the two.
 const DELIVERY_TIMEOUT_MARGIN: Duration = Duration::from_secs(5);
 
 pub fn new(
@@ -357,8 +360,10 @@ pub fn new(
     }
     let export_timeout = Options::default().export_timeout;
     let linger = config.producer.flush_frequency.min(Duration::from_mins(15));
-    let delivery_timeout = export_timeout
-        .saturating_sub(DELIVERY_TIMEOUT_MARGIN)
+    let budget = export_timeout.saturating_sub(DELIVERY_TIMEOUT_MARGIN);
+    let queue_wait = budget.saturating_sub(linger) / 2;
+    let delivery_timeout = budget
+        .saturating_sub(queue_wait)
         .max(linger + Duration::from_millis(1));
     let producer: FutureProducer = config
         .producer
@@ -377,7 +382,11 @@ pub fn new(
         name,
         SINK_TYPE,
         filter,
-        Arc::new(Exporter { config, producer }),
+        Arc::new(Exporter {
+            config,
+            producer,
+            queue_wait,
+        }),
         o,
     )
 }

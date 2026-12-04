@@ -1,11 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
-use parking_lot::Mutex;
 use rdkafka::Message as _;
 use rdkafka::consumer::{CommitMode, Consumer, StreamConsumer};
 use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
@@ -20,53 +19,108 @@ use crate::config::KafkaConfig;
 
 const FETCH_QUEUE_BACKOFF_MS: &str = "10";
 
-#[derive(Default)]
 struct PartitionState {
+    owner: u64,
     pending: BTreeSet<i64>,
     max_seen: i64,
-    stored: i64,
+    stored: Option<i64>,
 }
 
 #[derive(Default)]
-struct Checkpointer {
+pub(super) struct Checkpointer {
+    ownership: u64,
     partitions: BTreeMap<i32, PartitionState>,
 }
 
+struct Fetched {
+    ownership: u64,
+    message: Message,
+}
+
+struct Tracked {
+    messages: Vec<Message>,
+    owners: BTreeMap<i32, u64>,
+}
+
 impl Checkpointer {
-    fn track(&mut self, msgs: &[Message]) {
-        for m in msgs {
-            let p = self
-                .partitions
-                .entry(m.kafka.partition)
-                .or_insert_with(|| PartitionState {
+    pub(super) fn assign(&mut self, partitions: impl IntoIterator<Item = i32>) {
+        self.ownership += 1;
+        for partition in partitions {
+            self.partitions.insert(
+                partition,
+                PartitionState {
+                    owner: self.ownership,
                     pending: BTreeSet::new(),
                     max_seen: -1,
-                    stored: m.kafka.offset,
-                });
-            p.pending.insert(m.kafka.offset);
-            p.max_seen = p.max_seen.max(m.kafka.offset);
+                    stored: None,
+                },
+            );
         }
     }
 
-    fn ack(&mut self, msgs: &[Message]) -> Vec<(i32, i64)> {
-        let mut touched = BTreeSet::new();
-        for m in msgs {
-            if let Some(p) = self.partitions.get_mut(&m.kafka.partition) {
+    pub(super) fn revoke(&mut self, partitions: impl IntoIterator<Item = i32>) {
+        for partition in partitions {
+            self.partitions.remove(&partition);
+        }
+    }
+
+    fn fetched(&self, message: Message) -> Fetched {
+        Fetched {
+            ownership: self.ownership,
+            message,
+        }
+    }
+
+    // librdkafka restarts a partition from its committed offset whenever it is assigned again, so messages of a
+    // partition revoked since they were fetched are consumed again by whichever member owns it now.
+    fn track(&mut self, batch: Vec<Fetched>) -> Tracked {
+        let mut tracked = Tracked {
+            messages: Vec::with_capacity(batch.len()),
+            owners: BTreeMap::new(),
+        };
+        for Fetched { ownership, message } in batch {
+            let Some(p) = self.partitions.get_mut(&message.kafka.partition) else {
+                continue;
+            };
+            if p.owner > ownership {
+                continue;
+            }
+            p.pending.insert(message.kafka.offset);
+            p.max_seen = p.max_seen.max(message.kafka.offset);
+            p.stored.get_or_insert(message.kafka.offset);
+            tracked.owners.insert(message.kafka.partition, p.owner);
+            tracked.messages.push(message);
+        }
+        tracked
+    }
+
+    fn owned(&mut self, tracked: &Tracked, partition: i32) -> Option<&mut PartitionState> {
+        let owner = tracked.owners.get(&partition)?;
+        self.partitions.get_mut(&partition).filter(|p| p.owner == *owner)
+    }
+
+    fn ack(&mut self, tracked: &Tracked) -> Vec<(i32, i64)> {
+        for m in &tracked.messages {
+            if let Some(p) = self.owned(tracked, m.kafka.partition) {
                 p.pending.remove(&m.kafka.offset);
-                touched.insert(m.kafka.partition);
             }
         }
         let mut out = Vec::new();
-        for pid in touched {
-            if let Some(p) = self.partitions.get_mut(&pid) {
+        for &partition in tracked.owners.keys() {
+            if let Some(p) = self.owned(tracked, partition) {
                 let next = p.pending.first().copied().unwrap_or(p.max_seen + 1);
-                if next > p.stored {
-                    p.stored = next;
-                    out.push((pid, next));
+                if p.stored.is_none_or(|stored| next > stored) {
+                    out.push((partition, next));
                 }
             }
         }
         out
+    }
+
+    fn stored(&mut self, tracked: &Tracked, partition: i32, offset: i64) {
+        if let Some(p) = self.owned(tracked, partition) {
+            p.stored = Some(offset);
+        }
     }
 }
 
@@ -148,8 +202,8 @@ impl TopicStream {
     async fn next_batch(
         &self,
         shutdown: &mut watch::Receiver<bool>,
-        stash: &mut Vec<Message>,
-    ) -> Result<Option<Vec<Message>>> {
+        stash: &mut Vec<Fetched>,
+    ) -> Result<Option<Vec<Fetched>>> {
         let count = usize::try_from(self.cfg.output_batch_count).unwrap_or(0);
         let period = self.cfg.output_batch_period.get();
         let max = match (count, period.is_zero()) {
@@ -157,7 +211,7 @@ impl TopicStream {
             (0, false) => usize::MAX,
             (n, _) => n,
         };
-        let mut batch: Vec<Message> = stash.drain(..stash.len().min(max)).collect();
+        let mut batch: Vec<Fetched> = stash.drain(..stash.len().min(max)).collect();
         while batch.is_empty() {
             let first = tokio::select! {
                 r = self.consumer.recv() => r,
@@ -165,7 +219,7 @@ impl TopicStream {
             };
             match first {
                 Ok(m) => {
-                    batch.push(to_message(&m));
+                    batch.push(self.fetched(&m));
                     break;
                 }
                 Err(e) => {
@@ -185,7 +239,7 @@ impl TopicStream {
                 _ = shutdown.changed() => break,
             };
             match msg {
-                Ok(m) => batch.push(to_message(&m)),
+                Ok(m) => batch.push(self.fetched(&m)),
                 Err(e) => {
                     tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                     break;
@@ -195,40 +249,37 @@ impl TopicStream {
         Ok(Some(batch))
     }
 
-    // librdkafka restarts a partition from its committed offset whenever it is assigned again, so messages of a
-    // partition revoked since they were fetched are consumed again by whichever member owns it now.
-    fn retain_assigned(&self, mut batch: Vec<Message>) -> Vec<Message> {
-        let Ok(assignment) = self.consumer.assignment() else {
-            return batch;
-        };
-        let assigned: BTreeSet<i32> = assignment
-            .elements_for_topic(&self.topic)
-            .iter()
-            .map(rdkafka::topic_partition_list::TopicPartitionListElem::partition)
-            .collect();
-        batch.retain(|m| assigned.contains(&m.kafka.partition));
-        batch
+    fn checkpoint(&self) -> MutexGuard<'_, Checkpointer> {
+        self.consumer
+            .context()
+            .checkpoint
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn store(&self, offsets: &[(i32, i64)]) {
-        if offsets.is_empty() {
-            return;
-        }
-        let mut tpl = TopicPartitionList::new();
-        for (pid, off) in offsets {
-            if let Err(e) = tpl.add_partition_offset(&self.topic, *pid, Offset::Offset(*off)) {
-                tracing::warn!(error = %e, "building offset list");
+    fn fetched(&self, m: &rdkafka::message::BorrowedMessage<'_>) -> Fetched {
+        self.checkpoint().fetched(to_message(m))
+    }
+
+    fn store(&self, tracked: &Tracked) {
+        let mut checkpoint = self.checkpoint();
+        for (partition, offset) in checkpoint.ack(tracked) {
+            let mut tpl = TopicPartitionList::new();
+            let stored = tpl
+                .add_partition_offset(&self.topic, partition, Offset::Offset(offset))
+                .and_then(|()| self.consumer.store_offsets(&tpl));
+            match stored {
+                Ok(()) => checkpoint.stored(tracked, partition, offset),
+                Err(e) => {
+                    tracing::debug!(topic = %self.topic, error = %e, "Failed to store offsets (partition revoked?)");
+                }
             }
-        }
-        if let Err(e) = self.consumer.store_offsets(&tpl) {
-            tracing::debug!(topic = %self.topic, error = %e, "Failed to store offsets (partition revoked?)");
         }
     }
 
     pub async fn run(self: Arc<Self>, mut shutdown: watch::Receiver<bool>) -> Result<()> {
         let max_in_flight = usize::try_from(self.cfg.max_in_flight).unwrap_or(1).max(1);
         let sem = Arc::new(Semaphore::new(max_in_flight));
-        let checkpoint = Arc::new(Mutex::new(Checkpointer::default()));
         let mut stash = Vec::new();
         let mut in_flight = JoinSet::new();
         loop {
@@ -246,20 +297,17 @@ impl TopicStream {
                     _ = shutdown.changed() => break,
                 }
             };
-            let batch = self.retain_assigned(batch);
-            if batch.is_empty() {
+            let tracked = self.checkpoint().track(batch);
+            if tracked.messages.is_empty() {
                 continue;
             }
-            checkpoint.lock().track(&batch);
             let this = self.clone();
-            let checkpoint = checkpoint.clone();
             let shutdown_rx = shutdown.clone();
             while in_flight.try_join_next().is_some() {}
             in_flight.spawn(async move {
                 let _permit = permit;
-                if this.process_with_replay(&batch, shutdown_rx).await {
-                    let offsets = checkpoint.lock().ack(&batch);
-                    this.store(&offsets);
+                if this.process_with_replay(&tracked.messages, shutdown_rx).await {
+                    this.store(&tracked);
                 }
             });
         }
@@ -289,7 +337,7 @@ impl TopicStream {
 
     // Keeps polling while waiting, so a stalled output does not exceed `max.poll.interval.ms` and drop the
     // consumer from its group.
-    async fn polled_while<T>(&self, fut: impl Future<Output = T>, stash: &mut Vec<Message>) -> T {
+    async fn polled_while<T>(&self, fut: impl Future<Output = T>, stash: &mut Vec<Fetched>) -> T {
         let mut fut = pin!(fut);
         self.set_paused(true, None);
         let out = loop {
@@ -297,10 +345,10 @@ impl TopicStream {
                 out = &mut fut => break out,
                 r = self.consumer.recv() => match r {
                     Ok(m) => {
-                        let msg = to_message(&m);
+                        let fetched = self.fetched(&m);
                         drop(m);
-                        self.set_paused(true, Some(msg.kafka.partition));
-                        stash.push(msg);
+                        self.set_paused(true, Some(fetched.message.kafka.partition));
+                        stash.push(fetched);
                     }
                     Err(e) => {
                         tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
@@ -385,25 +433,74 @@ fn to_message(m: &rdkafka::message::BorrowedMessage<'_>) -> Message {
 mod tests {
     use super::*;
 
-    fn msg(p: i32, o: i64) -> Message {
-        Message {
+    fn fetch(c: &Checkpointer, p: i32, o: i64) -> Fetched {
+        c.fetched(Message {
             payload: Vec::new(),
             kafka: KafkaMeta {
                 topic: "t".into(),
                 partition: p,
                 offset: o,
             },
-        }
+        })
+    }
+
+    fn offsets(tracked: &Tracked) -> Vec<(i32, i64)> {
+        tracked
+            .messages
+            .iter()
+            .map(|m| (m.kafka.partition, m.kafka.offset))
+            .collect()
     }
 
     #[test]
     fn checkpoint_only_advances_contiguously() {
         let mut c = Checkpointer::default();
-        let a = vec![msg(0, 0), msg(0, 1)];
-        let b = vec![msg(0, 2), msg(0, 3)];
-        c.track(&a);
-        c.track(&b);
-        assert_eq!(c.ack(&b), [] as [(i32, i64); 0]);
-        assert_eq!(c.ack(&a), vec![(0, 4)]);
+        c.assign([0]);
+        let a = c.track(vec![fetch(&c, 0, 0), fetch(&c, 0, 1)]);
+        let b = c.track(vec![fetch(&c, 0, 2), fetch(&c, 0, 3)]);
+        assert_eq!(c.ack(&b), []);
+        assert_eq!(c.ack(&a), [(0, 4)]);
+    }
+
+    #[test]
+    fn work_from_an_earlier_assignment_never_moves_offsets() {
+        let mut c = Checkpointer::default();
+        c.assign([0, 1]);
+        let held = c.track(vec![fetch(&c, 0, 10), fetch(&c, 0, 11), fetch(&c, 1, 5)]);
+        let fetched_before_revoke = fetch(&c, 0, 12);
+        c.revoke([0]);
+        c.assign([0]);
+
+        assert_eq!(
+            c.ack(&held),
+            [(1, 6)],
+            "the held batch moves only the partition it still owns"
+        );
+        let replay = c.track(vec![fetched_before_revoke, fetch(&c, 0, 500), fetch(&c, 0, 501)]);
+        assert_eq!(offsets(&replay), [(0, 500), (0, 501)]);
+        assert_eq!(c.ack(&replay), [(0, 502)]);
+    }
+
+    #[test]
+    fn an_offset_kafka_refused_is_proposed_again() {
+        let mut c = Checkpointer::default();
+        c.assign([0]);
+        let first = c.track(vec![fetch(&c, 0, 0), fetch(&c, 0, 1)]);
+        assert_eq!(c.ack(&first), [(0, 2)]);
+
+        c.revoke([0]);
+        c.assign([0]);
+        let replay = c.track(vec![fetch(&c, 0, 0), fetch(&c, 0, 1)]);
+        assert_eq!(
+            c.ack(&replay),
+            [(0, 2)],
+            "a replay up to the offset whose store failed stores it again"
+        );
+
+        c.stored(&replay, 0, 2);
+        let slow = c.track(vec![fetch(&c, 0, 2), fetch(&c, 0, 3)]);
+        let fast = c.track(vec![fetch(&c, 0, 4)]);
+        assert_eq!(c.ack(&fast), [], "offset 2 is stored already");
+        assert_eq!(c.ack(&slow), [(0, 5)]);
     }
 }

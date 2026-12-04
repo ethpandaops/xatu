@@ -5,6 +5,8 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow};
+use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 mod beacon;
@@ -74,27 +76,42 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!("Config loaded");
 
     let (config, preset) = file.resolve(&overrides)?;
-    start(config, preset, overrides.xatu_output_auth.is_some()).await?;
+    start(
+        config,
+        preset,
+        overrides.xatu_output_auth.is_some(),
+        CancellationToken::new(),
+        oneshot::channel().0,
+    )
+    .await?;
     tracing::info!("Xatu sentry exited - cya!");
     Ok(())
 }
 
 /// Builds the sentry of a `xatu run` service from its `config` block, with the
-/// service `name` as the default name. The returned future runs it until a
-/// shutdown signal; `xatu run` serves its metrics.
-pub fn service(name: &str, config: serde_yaml::Value) -> Result<impl Future<Output = Result<()>> + use<>> {
+/// service `name` as the default name. The returned future sends `ready` once
+/// it is up, and runs it until a shutdown signal or until `shutdown` is
+/// cancelled; `xatu run` serves its metrics.
+pub fn service(
+    name: &str,
+    config: serde_yaml::Value,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
+) -> Result<impl Future<Output = Result<()>> + use<>> {
     let (mut config, preset) = config::File::from_value(config)?.resolve(&config::Overrides::default())?;
     if config.name.is_empty() {
         config.name = name.to_string();
     }
     config.metrics_addr.clear();
-    Ok(start(config, preset, false))
+    Ok(start(config, preset, false, shutdown, ready))
 }
 
 async fn start(
     config: config::Config,
     preset: Option<&'static config::Preset>,
     output_auth_overridden: bool,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
 ) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&config.tracing, "xatu-sentry", &xatu_common::version::short())?;
@@ -223,11 +240,13 @@ async fn start(
         }
     };
 
+    let _ = ready.send(());
     tokio::select! {
         r = main => r?,
         signal = xatu_common::signal::wait() => {
             tracing::info!(module = "sentry", "Caught signal: {signal}");
         }
+        () = shutdown.cancelled() => {}
     }
     tokio::time::timeout(SHUTDOWN_TIMEOUT, s.shutdown())
         .await

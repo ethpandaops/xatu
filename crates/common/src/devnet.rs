@@ -32,7 +32,11 @@ pub async fn fetch(url: &str) -> Result<Files> {
         let client = client.clone();
         let url = format!("{base}/{file}");
         async move {
-            let res = client.get(&url).send().await?;
+            let res = client
+                .get(&url)
+                .send()
+                .await
+                .map_err(reqwest::Error::without_url)?;
             if !res.status().is_success() {
                 bail!("unexpected status code: {}", res.status().as_u16());
             }

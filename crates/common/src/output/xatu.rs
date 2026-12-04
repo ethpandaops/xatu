@@ -208,19 +208,20 @@ static CLIENT_METRICS: LazyLock<ClientMetrics> = LazyLock::new(|| {
 
 const UNARY: [&str; 3] = ["unary", GRPC_SERVICE, GRPC_METHOD];
 
-// Dropping an unfinished call (the batch processor's export timeout) reports `DeadlineExceeded`.
-struct MonitoredCall(bool);
+struct CallCountedAsDeadlineExceededUnlessHandled {
+    handled: bool,
+}
 
-impl MonitoredCall {
+impl CallCountedAsDeadlineExceededUnlessHandled {
     fn start() -> Self {
         let m = &*CLIENT_METRICS;
         m.started.with_label_values(&UNARY).inc();
         m.sent.with_label_values(&UNARY).inc();
-        Self(false)
+        Self { handled: false }
     }
 
     fn handled(&mut self, code: Code) {
-        self.0 = true;
+        self.handled = true;
         let m = &*CLIENT_METRICS;
         if code != Code::Ok {
             m.received.with_label_values(&UNARY).inc();
@@ -231,9 +232,9 @@ impl MonitoredCall {
     }
 }
 
-impl Drop for MonitoredCall {
+impl Drop for CallCountedAsDeadlineExceededUnlessHandled {
     fn drop(&mut self) {
-        if !self.0 {
+        if !self.handled {
             self.handled(Code::DeadlineExceeded);
         }
     }
@@ -273,7 +274,7 @@ const RETRY_CODES: [Code; 5] = [
 impl Exporter {
     async fn export_group(&self, items: &[Arc<DecoratedEvent>], propagation: Option<&Context>) -> Result<()> {
         let span = ExportSpan::start("XatuItemExporter.ExportItems", items.len());
-        let mut call = MonitoredCall::start();
+        let mut call = CallCountedAsDeadlineExceededUnlessHandled::start();
         let res = self.send(items, propagation).await;
         call.handled(res.as_ref().err().map_or(Code::Ok, Status::code));
         let res = res.map_err(anyhow::Error::from);

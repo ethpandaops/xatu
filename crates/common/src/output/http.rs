@@ -132,6 +132,7 @@ impl Exporter {
         let rsp = match req.body(body).send().await {
             Ok(rsp) => rsp,
             Err(e) => {
+                let e = e.without_url();
                 observability::http_client_response(client_span.as_ref(), Err(&e));
                 return Err(e.into());
             }
@@ -210,4 +211,54 @@ pub fn new(
         config,
     };
     BatchSink::new(name, SINK_TYPE, filter, Arc::new(exporter), o)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::output::Sink;
+
+    async fn serve(reply: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(reply).await;
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn export_errors_leave_out_the_address() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{").await;
+        for port in [refused, truncated] {
+            let config = Config {
+                address: format!("http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET?key=QUERYSECRET"),
+                ..Config::default()
+            };
+            let sink = new(
+                "http",
+                config,
+                &EventFilterConfig::default(),
+                ShippingMethod::Sync,
+            )
+            .unwrap();
+            sink.start().await.unwrap();
+            let err = sink
+                .handle_new_decorated_event(Arc::new(DecoratedEvent::default()))
+                .await
+                .unwrap_err();
+            let err = format!("{err:#}");
+            for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+                assert!(!err.contains(secret), "{secret} in {err}");
+            }
+            sink.stop().await.unwrap();
+        }
+    }
 }

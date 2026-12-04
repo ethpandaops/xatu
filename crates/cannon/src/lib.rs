@@ -14,6 +14,7 @@ mod iterator;
 mod location;
 mod output;
 mod phase0;
+mod steps;
 mod util;
 
 use std::{
@@ -26,7 +27,8 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use tokio::task::JoinSet;
+use tokio::{sync::oneshot, task::JoinSet};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 use xatu_common::{output as sinks, version};
 use xatu_proto::{
@@ -112,7 +114,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&args.overrides());
-    start(config).await?;
+    start(config, CancellationToken::new(), oneshot::channel().0).await?;
     tracing::info!("Xatu cannon exited - cya!");
     Ok(())
 }
@@ -120,12 +122,15 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 /// Builds the cannon of a `xatu run` service from its `config` block, with the
 /// service `name` as the default name and deriver positions kept in
 /// `ClickHouse` at `dsn` unless the block sets another coordinator. The
-/// returned future runs it until a shutdown signal; `xatu run` serves its
-/// metrics.
+/// returned future sends `ready` once the derivers are running, and runs them
+/// until a shutdown signal or until `shutdown` is cancelled; `xatu run` serves
+/// its metrics.
 pub fn service(
     name: &str,
     dsn: &str,
     mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
     xatu_common::config::set_default(
@@ -137,10 +142,10 @@ pub fn service(
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config))
+    Ok(start(config, shutdown, ready))
 }
 
-async fn start(config: Config) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-cannon", &version::short())?;
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
@@ -206,16 +211,18 @@ async fn start(config: Config) -> Result<()> {
 
     let (derivers, execution_derivers, execution_output) = tokio::select! {
         res = startup => res?,
-        () = shutdown_signal() => {
+        () = shutdown_signal(&shutdown) => {
             tracing::info!("Shutting down");
             stop_sinks(&sinks).await?;
             return Ok(());
         }
     };
+    let stop = CancellationToken::new();
     for (deriver, output) in derivers {
+        let stop = stop.clone();
         tasks.spawn(async move {
             let name = deriver.cannon_type.as_str_name();
-            if let Err(e) = deriver.run(output).await {
+            if let Err(e) = deriver.run(output, stop).await {
                 tracing::error!(
                     deriver = name,
                     error = format!("{e:#}"),
@@ -228,15 +235,17 @@ async fn start(config: Config) -> Result<()> {
     }
     for deriver in execution_derivers {
         let output = Arc::clone(&execution_output);
-        tasks.spawn(async move { deriver.run(output).await });
+        let stop = stop.clone();
+        tasks.spawn(async move { deriver.run(output, stop).await });
     }
 
+    let _ = ready.send(());
     let result = tokio::select! {
-        () = shutdown_signal() => Ok(()),
+        () = shutdown_signal(&shutdown) => Ok(()),
         Some(res) = join_failure(&mut tasks) => res,
     };
     tracing::info!("Shutting down");
-    tasks.abort_all();
+    steps::drain(&mut tasks, &stop, steps::DRAIN_TIMEOUT).await;
     let stopped = stop_sinks(&sinks).await;
     result?;
     stopped?;
@@ -263,8 +272,11 @@ async fn stop_sinks(sinks: &[Arc<dyn sinks::Sink>]) -> Result<()> {
         .await
 }
 
-async fn shutdown_signal() {
-    tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+async fn shutdown_signal(shutdown: &CancellationToken) {
+    tokio::select! {
+        signal = xatu_common::signal::wait() => tracing::info!("Caught signal: {signal}"),
+        () = shutdown.cancelled() => {}
+    }
 }
 
 fn serve_metrics(addr: &str) {

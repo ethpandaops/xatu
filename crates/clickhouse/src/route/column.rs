@@ -167,12 +167,6 @@ impl<T> Default for Col<T> {
     }
 }
 
-impl<T> Col<T> {
-    pub fn values(&self) -> &[T] {
-        &self.0
-    }
-}
-
 macro_rules! scalar_column {
     ($($ty:ty),*) => {
         $(
@@ -520,13 +514,6 @@ pub fn ts_unix(ts: &Timestamp) -> i64 {
     ts.seconds
 }
 
-pub fn ts_millis(ts: &Timestamp) -> i64 {
-    ts.seconds
-        .wrapping_mul(1_000_000_000)
-        .wrapping_add(i64::from(ts.nanos))
-        / 1_000_000
-}
-
 impl Push<i64> for DateTime {
     fn push(&mut self, secs: i64) {
         self.0.push(secs as u32);
@@ -586,11 +573,6 @@ impl<const P: u8> Default for DateTime64<P> {
 impl<const P: u8> DateTime64<P> {
     fn scale_from_nanos(nanos: i64) -> i64 {
         nanos / 10_i64.pow(9 - u32::from(P.min(9)))
-    }
-
-    pub fn push_millis(&mut self, millis: i64) {
-        self.0
-            .push(Self::scale_from_nanos(millis.wrapping_mul(1_000_000)));
     }
 }
 

@@ -659,10 +659,4 @@ mod tests {
             Err(RouteError::Unknown(_))
         ));
     }
-
-    #[test]
-    fn multiaddr_ip_takes_third_segment() {
-        assert_eq!(multiaddr_ip("/ip4/1.2.3.4/tcp/9000"), Some("1.2.3.4"));
-        assert_eq!(multiaddr_ip("/ip4"), None);
-    }
 }

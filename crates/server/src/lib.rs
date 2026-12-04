@@ -21,7 +21,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow};
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 use tokio_util::sync::CancellationToken;
 use tonic::{codec::CompressionEncoding, server::NamedService};
 use tonic_health::pb::health_check_response::ServingStatus;
@@ -157,19 +157,21 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     cfg.validate()?;
     cfg.apply_overrides(&args.overrides())
         .map_err(|e| anyhow!("failed to apply overrides: {e}"))?;
-    start(cfg, CancellationToken::new()).await?;
+    start(cfg, CancellationToken::new(), oneshot::channel().0).await?;
     tracing::info!("Xatu server exited - cya!");
     Ok(())
 }
 
 /// Builds the server of a `xatu run` service from its `config` block, with
 /// the event ingester enabled and the service `name` as its client name salt
-/// unless the block sets them. The returned future runs it until a shutdown
-/// signal; `xatu run` serves its metrics.
+/// unless the block sets them. The returned future sends `ready` once it is
+/// listening, and runs it until a shutdown signal or until `shutdown` is
+/// cancelled; `xatu run` serves its metrics.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
     shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(
         &mut config,
@@ -184,10 +186,10 @@ pub fn service(
     let mut cfg: Config = xatu_common::config::from_value(config)?;
     cfg.metrics_addr.clear();
     cfg.validate()?;
-    Ok(start(cfg, shutdown))
+    Ok(start(cfg, shutdown, ready))
 }
 
-async fn start(cfg: Config, shutdown: CancellationToken) -> Result<()> {
+async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&cfg.tracing, "xatu-server", &xatu_common::version::short())?;
 
@@ -369,6 +371,7 @@ async fn start(cfg: Config, shutdown: CancellationToken) -> Result<()> {
         let _ = grpc_rx.wait_for(|v| *v).await;
     }));
 
+    let _ = ready.send(());
     tokio::select! {
         () = shutdown_signal() => {}
         () = shutdown.cancelled() => {}

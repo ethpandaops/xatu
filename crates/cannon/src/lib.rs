@@ -27,7 +27,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use tokio::task::JoinSet;
+use tokio::{sync::oneshot, task::JoinSet};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 use xatu_common::{output as sinks, version};
@@ -121,7 +121,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&args.overrides());
-    start(config, CancellationToken::new()).await?;
+    start(config, CancellationToken::new(), oneshot::channel().0).await?;
     tracing::info!("Xatu cannon exited - cya!");
     Ok(())
 }
@@ -129,13 +129,15 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 /// Builds the cannon of a `xatu run` service from its `config` block, with the
 /// service `name` as the default name and deriver positions kept in
 /// `ClickHouse` at `dsn` unless the block sets another coordinator. The
-/// returned future runs it until a shutdown signal; `xatu run` serves its
-/// metrics.
+/// returned future sends `ready` once the derivers are running, and runs them
+/// until a shutdown signal or until `shutdown` is cancelled; `xatu run` serves
+/// its metrics.
 pub fn service(
     name: &str,
     dsn: &str,
     mut config: serde_yaml::Value,
     shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(&mut config, &["name"], name.into());
     xatu_common::config::set_default(
@@ -147,10 +149,10 @@ pub fn service(
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config, shutdown))
+    Ok(start(config, shutdown, ready))
 }
 
-async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-cannon", &version::short())?;
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
@@ -244,6 +246,7 @@ async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
         tasks.spawn(async move { deriver.run(output, stop).await });
     }
 
+    let _ = ready.send(());
     let result = tokio::select! {
         () = shutdown_signal(&shutdown) => Ok(()),
         Some(res) = join_failure(&mut tasks) => res,

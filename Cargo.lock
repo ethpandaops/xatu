@@ -10574,10 +10574,11 @@ name = "xatu-run"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "async-trait",
  "axum",
  "clap",
  "futures",
+ "prometheus 0.14.0",
+ "rand 0.9.5",
  "serde",
  "serde_json",
  "serde_yaml",

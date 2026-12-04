@@ -5,6 +5,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow};
+use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
@@ -85,6 +86,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         preset,
         overrides.xatu_output_auth.is_some(),
         CancellationToken::new(),
+        oneshot::channel().0,
     )
     .await?;
     tracing::info!("Xatu sentry exited - cya!");
@@ -92,19 +94,21 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 }
 
 /// Builds the sentry of a `xatu run` service from its `config` block, with the
-/// service `name` as the default name. The returned future runs it until a
-/// shutdown signal; `xatu run` serves its metrics.
+/// service `name` as the default name. The returned future sends `ready` once
+/// it is up, and runs it until a shutdown signal or until `shutdown` is
+/// cancelled; `xatu run` serves its metrics.
 pub fn service(
     name: &str,
     config: serde_yaml::Value,
     shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
 ) -> Result<impl Future<Output = Result<()>> + use<>> {
     let (mut config, preset) = config::File::from_value(config)?.resolve(&config::Overrides::default())?;
     if config.name.is_empty() {
         config.name = name.to_string();
     }
     config.metrics_addr.clear();
-    Ok(start(config, preset, false, shutdown))
+    Ok(start(config, preset, false, shutdown, ready))
 }
 
 async fn start(
@@ -112,6 +116,7 @@ async fn start(
     preset: Option<&'static config::Preset>,
     output_auth_overridden: bool,
     shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
 ) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&config.tracing, "xatu-sentry", &xatu_common::version::short())?;
@@ -247,6 +252,7 @@ async fn start(
         }
     };
 
+    let _ = ready.send(());
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {
         r = main => r?,

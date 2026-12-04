@@ -8,7 +8,7 @@ use std::{
 
 use alloy_primitives::B256;
 use anyhow::Result;
-use tokio::task::JoinHandle;
+use tokio::{sync::broadcast::error::RecvError, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
 use super::client::Client;
@@ -127,10 +127,7 @@ impl StateSizeWatcher {
         const INITIAL: Duration = Duration::from_millis(500);
         const MAX: Duration = Duration::from_secs(15);
         let mut backoff = INITIAL;
-        loop {
-            if self.cancel.is_cancelled() {
-                return;
-            }
+        while !self.cancel.is_cancelled() {
             tracing::info!(
                 module = "sentry",
                 component = COMPONENT,
@@ -140,8 +137,57 @@ impl StateSizeWatcher {
                 () = self.cancel.cancelled() => return,
                 r = self.client.subscribe("newHeads") => r,
             };
-            let (ws, id, mut sub) = match subscribed {
-                Ok(s) => s,
+            match subscribed {
+                Ok((ws, id, mut sub)) => {
+                    backoff = INITIAL;
+                    self.subscribed.store(true, Ordering::Relaxed);
+                    tracing::info!(
+                        module = "sentry",
+                        component = COMPONENT,
+                        "Successfully subscribed to execution layer blocks"
+                    );
+                    let error = loop {
+                        let item = tokio::select! {
+                            () = self.cancel.cancelled() => {
+                                if let Some(f) = ws.pubsub_frontend() {
+                                    let _ = f.unsubscribe(id);
+                                }
+                                return;
+                            }
+                            item = sub.recv() => item,
+                        };
+                        let header = match item {
+                            Ok(raw) => match serde_json::from_str::<alloy_consensus::Header>(raw.get()) {
+                                Ok(h) => h,
+                                Err(e) => break e.to_string(),
+                            },
+                            Err(RecvError::Lagged(_)) => break "subscription queue overflow".to_string(),
+                            Err(RecvError::Closed) => break "websocket connection closed".to_string(),
+                        };
+                        let hash: B256 = header.hash_slow();
+                        tracing::debug!(
+                            module = "sentry",
+                            component = COMPONENT,
+                            block_number = %format!("{:#x}", header.number),
+                            block_hash = %hash,
+                            "Received new block, fetching state size"
+                        );
+                        if let Err(e) = self.fetch_and_report(&hash.to_string()).await {
+                            tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to fetch and report state size");
+                        }
+                    };
+                    self.subscribed.store(false, Ordering::Relaxed);
+                    if let Some(f) = ws.pubsub_frontend() {
+                        let _ = f.unsubscribe(id);
+                    }
+                    tracing::warn!(
+                        module = "sentry",
+                        component = COMPONENT,
+                        error,
+                        retry_in = backoff.as_nanos() as u64,
+                        "Block subscription error, reconnecting"
+                    );
+                }
                 Err(e) => {
                     tracing::error!(
                         module = "sentry",
@@ -150,90 +196,12 @@ impl StateSizeWatcher {
                         retry_in = backoff.as_nanos() as u64,
                         "Failed to subscribe to new heads, will retry"
                     );
-                    if !self.sleep(backoff).await {
-                        return;
-                    }
-                    backoff = (backoff * 2).min(MAX);
-                    continue;
-                }
-            };
-            backoff = INITIAL;
-            self.subscribed.store(true, Ordering::Relaxed);
-            tracing::info!(
-                module = "sentry",
-                component = COMPONENT,
-                "Successfully subscribed to execution layer blocks"
-            );
-            loop {
-                let item = tokio::select! {
-                    () = self.cancel.cancelled() => {
-                        if let Some(f) = ws.pubsub_frontend() {
-                            let _ = f.unsubscribe(id);
-                        }
-                        return;
-                    }
-                    item = sub.recv() => item,
-                };
-                let raw = match item {
-                    Ok(raw) => raw,
-                    Err(e) => {
-                        self.subscribed.store(false, Ordering::Relaxed);
-                        let error = match e {
-                            tokio::sync::broadcast::error::RecvError::Lagged(_) => {
-                                "subscription queue overflow"
-                            }
-                            tokio::sync::broadcast::error::RecvError::Closed => "websocket connection closed",
-                        };
-                        if let Some(f) = ws.pubsub_frontend() {
-                            let _ = f.unsubscribe(id);
-                        }
-                        tracing::warn!(
-                            module = "sentry",
-                            component = COMPONENT,
-                            error,
-                            retry_in = backoff.as_nanos() as u64,
-                            "Block subscription error, reconnecting"
-                        );
-                        if !self.sleep(backoff).await {
-                            return;
-                        }
-                        backoff = (backoff * 2).min(MAX);
-                        break;
-                    }
-                };
-                let header = match serde_json::from_str::<alloy_consensus::Header>(raw.get()) {
-                    Ok(h) => h,
-                    Err(e) => {
-                        self.subscribed.store(false, Ordering::Relaxed);
-                        tracing::warn!(
-                            module = "sentry",
-                            component = COMPONENT,
-                            error = %e,
-                            retry_in = backoff.as_nanos() as u64,
-                            "Block subscription error, reconnecting"
-                        );
-                        if let Some(f) = ws.pubsub_frontend() {
-                            let _ = f.unsubscribe(id);
-                        }
-                        if !self.sleep(backoff).await {
-                            return;
-                        }
-                        backoff = (backoff * 2).min(MAX);
-                        break;
-                    }
-                };
-                let hash: B256 = header.hash_slow();
-                tracing::debug!(
-                    module = "sentry",
-                    component = COMPONENT,
-                    block_number = %format!("{:#x}", header.number),
-                    block_hash = %hash,
-                    "Received new block, fetching state size"
-                );
-                if let Err(e) = self.fetch_and_report(&hash.to_string()).await {
-                    tracing::error!(module = "sentry", component = COMPONENT, error = %e, "Failed to fetch and report state size");
                 }
             }
+            if !self.sleep(backoff).await {
+                return;
+            }
+            backoff = (backoff * 2).min(MAX);
         }
     }
 

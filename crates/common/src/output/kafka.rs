@@ -344,7 +344,12 @@ impl ItemExporter<DecoratedEvent> for Exporter {
 // from enqueueing, so a batch stops enqueueing (waiting for queue room or retrying a topic that is not
 // ready) once less than the delivery timeout is left before the export timeout, keeping every reported
 // failure definitive. The time left after the linger is split evenly between the two.
+// The same bound empties a batch out of librdkafka's queue before its worker exports another one, so
+// the queue holds at most `workers` batches and is sized for that, never below librdkafka's defaults.
 const DELIVERY_TIMEOUT_MARGIN: Duration = Duration::from_secs(5);
+const LIBRDKAFKA_DEFAULT_QUEUE_MESSAGES: usize = 100_000;
+const LIBRDKAFKA_DEFAULT_QUEUE_KBYTES: usize = 1 << 20;
+const LIBRDKAFKA_MAX_QUEUE_LIMIT: usize = i32::MAX as usize;
 const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub fn new(
@@ -367,10 +372,24 @@ pub fn new(
     let budget = export_timeout.saturating_sub(DELIVERY_TIMEOUT_MARGIN);
     let queue_wait = budget.saturating_sub(linger) / 2;
     let delivery_timeout = budget.saturating_sub(queue_wait);
+    let in_flight = config.workers.saturating_mul(config.max_export_batch_size);
+    let in_flight_kbytes = in_flight.saturating_mul(config.producer.max_message_bytes) / 1024;
     let producer: FutureProducer = config
         .producer
         .client_config(config.max_export_batch_size)?
         .set("message.timeout.ms", delivery_timeout.as_millis().to_string())
+        .set(
+            "queue.buffering.max.messages",
+            in_flight
+                .clamp(LIBRDKAFKA_DEFAULT_QUEUE_MESSAGES, LIBRDKAFKA_MAX_QUEUE_LIMIT)
+                .to_string(),
+        )
+        .set(
+            "queue.buffering.max.kbytes",
+            in_flight_kbytes
+                .clamp(LIBRDKAFKA_DEFAULT_QUEUE_KBYTES, LIBRDKAFKA_MAX_QUEUE_LIMIT)
+                .to_string(),
+        )
         .create()?;
     let o = opts(
         config.max_queue_size,

@@ -5,7 +5,7 @@ use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 use openssl::ssl::{SslConnector, SslMethod, SslVerifyMode};
 use postgres_openssl::MakeTlsConnector;
 use serde::{Deserialize, Serialize};
-use tokio_postgres::types::ToSql;
+use tokio_postgres::{config::SslMode, types::ToSql};
 use xatu_proto::xatu::ConsensusNodeStatus;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -155,6 +155,11 @@ fn placeholders(start: usize, n: usize) -> String {
 /// connection string's `sslmode` (`disable`, `prefer`, the default, or
 /// `require`) decides whether connections use TLS. Like `sslmode=require` in
 /// libpq, TLS does not verify the server certificate.
+///
+/// As in libpq, a setting the connection string leaves out is read from its
+/// environment variable: `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`,
+/// `PGPASSWORD` (also when the password is empty), and `PGSSLMODE` while
+/// `sslmode` is unset or `prefer`.
 pub struct Client {
     pool: Pool,
 }
@@ -177,6 +182,55 @@ fn db_error(e: tokio_postgres::Error) -> anyhow::Error {
     }
 }
 
+fn apply_libpq_env(pg: &mut tokio_postgres::Config) -> Result<()> {
+    let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+    if pg.get_hosts().is_empty()
+        && pg.get_hostaddrs().is_empty()
+        && let Some(hosts) = var("PGHOST")
+    {
+        for host in hosts.split(',') {
+            pg.host(host);
+        }
+    }
+    if pg.get_ports().is_empty()
+        && let Some(ports) = var("PGPORT")
+    {
+        for port in ports.split(',') {
+            pg.port(if port.is_empty() {
+                5432
+            } else {
+                port.parse().map_err(|_| anyhow!("invalid PGPORT \"{ports}\""))?
+            });
+        }
+    }
+    if pg.get_dbname().is_none()
+        && let Some(dbname) = var("PGDATABASE")
+    {
+        pg.dbname(dbname);
+    }
+    if pg.get_user().is_none()
+        && let Some(user) = var("PGUSER")
+    {
+        pg.user(user);
+    }
+    if pg.get_password().is_none_or(<[u8]>::is_empty)
+        && let Some(password) = var("PGPASSWORD")
+    {
+        pg.password(password);
+    }
+    if pg.get_ssl_mode() == SslMode::Prefer
+        && let Some(mode) = var("PGSSLMODE")
+    {
+        pg.ssl_mode(match mode.as_str() {
+            "disable" => SslMode::Disable,
+            "prefer" => SslMode::Prefer,
+            "require" => SslMode::Require,
+            _ => bail!("invalid PGSSLMODE \"{mode}\""),
+        });
+    }
+    Ok(())
+}
+
 impl Client {
     pub fn new(config: &Config) -> Result<Self> {
         if config.driver_name != "postgres" {
@@ -185,8 +239,9 @@ impl Client {
                 config.driver_name
             );
         }
-        let pg = tokio_postgres::Config::from_str(&config.connection_string)
+        let mut pg = tokio_postgres::Config::from_str(&config.connection_string)
             .map_err(|e| anyhow!("invalid connectionString: {e}"))?;
+        apply_libpq_env(&mut pg)?;
         let mut tls = SslConnector::builder(SslMethod::tls())?;
         tls.set_verify(SslVerifyMode::NONE);
         let mgr = Manager::from_config(

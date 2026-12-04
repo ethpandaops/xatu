@@ -10,6 +10,7 @@ use std::{
 
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
+use http_body_util::BodyExt as _;
 use opentelemetry::{
     Context, InstrumentationScope, KeyValue,
     baggage::{BaggageExt, KeyValueMetadata},
@@ -27,6 +28,11 @@ use opentelemetry_sdk::{
         BatchSpanProcessor, Sampler, SamplingDecision, SamplingResult, SdkTracer, SdkTracerProvider,
         ShouldSample, Span, SpanData, SpanProcessor,
     },
+};
+use rustls::{
+    DigitallySignedStruct, SignatureScheme,
+    client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+    pki_types::{CertificateDer, ServerName, UnixTime},
 };
 use serde::{Deserialize, Serialize};
 use tracing::{Metadata, level_filters::LevelFilter, subscriber::Interest};
@@ -62,7 +68,8 @@ pub struct RetryConfig {
 }
 
 /// `tracing.tls`: TLS client settings (lowercased field names). `minversion` and `maxversion` are TLS
-/// protocol numbers: 771 (`0x0303`) for TLS 1.2 and 772 (`0x0304`) for TLS 1.3.
+/// protocol numbers: 771 (`0x0303`) for TLS 1.2 and 772 (`0x0304`) for TLS 1.3. `servername` is the
+/// name the collector's certificate is verified against instead of the endpoint's host.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TlsConfig {
@@ -403,14 +410,20 @@ fn exporter(config: &TracingConfig) -> Result<SpanExporter> {
         config.timeout
     };
     let mut client = reqwest::blocking::Client::builder().timeout(attempt_timeout);
-    if let Some(tls) = &config.tls {
-        client = client.danger_accept_invalid_certs(tls.insecure_skip_verify);
-        if let Some(v) = tls_version(tls.min_version) {
-            client = client.min_tls_version(v);
+    match &config.tls {
+        Some(tls) if !tls.server_name.is_empty() && !tls.insecure_skip_verify => {
+            client = client.use_preconfigured_tls(verifying_server_name(tls)?);
         }
-        if let Some(v) = tls_version(tls.max_version) {
-            client = client.max_tls_version(v);
+        Some(tls) => {
+            client = client.danger_accept_invalid_certs(tls.insecure_skip_verify);
+            if let Some(v) = tls_version(tls.min_version) {
+                client = client.min_tls_version(v);
+            }
+            if let Some(v) = tls_version(tls.max_version) {
+                client = client.max_tls_version(v);
+            }
         }
+        None => {}
     }
     let client = std::thread::spawn(move || client.build())
         .join()
@@ -446,6 +459,73 @@ fn exporter(config: &TracingConfig) -> Result<SpanExporter> {
         builder = builder.with_compression(Compression::Gzip);
     }
     Ok(builder.build()?)
+}
+
+fn verifying_server_name(tls: &TlsConfig) -> Result<rustls::ClientConfig> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let roots = Arc::new(rustls::RootCertStore {
+        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    });
+    let verifier =
+        rustls::client::WebPkiServerVerifier::builder_with_provider(roots, provider.clone()).build()?;
+    let name = ServerName::try_from(tls.server_name.clone())
+        .map_err(|e| anyhow!("tls.servername {:?}: {e}", tls.server_name))?;
+    let versions: Vec<&'static rustls::SupportedProtocolVersion> = [
+        (0x0303, &rustls::version::TLS12),
+        (0x0304, &rustls::version::TLS13),
+    ]
+    .into_iter()
+    .filter(|(v, _)| tls_version(tls.min_version).is_none() || *v >= tls.min_version)
+    .filter(|(v, _)| tls_version(tls.max_version).is_none() || *v <= tls.max_version)
+    .map(|(_, version)| version)
+    .collect();
+    Ok(rustls::ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(&versions)?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(VerifyAs { name, verifier }))
+        .with_no_client_auth())
+}
+
+#[derive(Debug)]
+struct VerifyAs {
+    name: ServerName<'static>,
+    verifier: Arc<rustls::client::WebPkiServerVerifier>,
+}
+
+impl ServerCertVerifier for VerifyAs {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        self.verifier
+            .verify_server_cert(end_entity, intermediates, &self.name, ocsp_response, now)
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.verifier.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.verifier.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.verifier.supported_verify_schemes()
+    }
 }
 
 fn tls_version(version: u16) -> Option<reqwest::tls::Version> {
@@ -637,7 +717,8 @@ pub fn set_parent(span: &tracing::Span, parent: Context) {
 /// (`.layer(axum::middleware::from_fn(observability::grpc_server))`): a server span
 /// named after the full method, parented on the caller's trace context from the
 /// request metadata and current while the handler runs, so events written from it
-/// carry the trace to the sinks.
+/// carry the trace to the sinks. The span ends with the call's gRPC status, from
+/// the response headers or, once the body has been sent, its trailers.
 pub async fn grpc_server(
     req: axum::extract::Request,
     next: axum::middleware::Next,
@@ -670,27 +751,47 @@ pub async fn grpc_server(
         .start_with_context(&*GRPC_TRACER, &parent);
     let cx = parent.with_span(span);
     let res = next.run(req).with_context(cx.clone()).await;
-    let span = cx.span();
-    let code = match tonic::Status::from_header_map(res.headers()) {
-        Some(status) => {
-            if matches!(
-                status.code(),
-                tonic::Code::Unknown
-                    | tonic::Code::DeadlineExceeded
-                    | tonic::Code::Unimplemented
-                    | tonic::Code::Internal
-                    | tonic::Code::Unavailable
-                    | tonic::Code::DataLoss
-            ) {
-                span.set_status(Status::error(status.message().to_string()));
-            }
-            status.code()
+    if let Some(status) = tonic::Status::from_header_map(res.headers()) {
+        end_grpc_server_span(&cx, Some(&status));
+        return res;
+    }
+    let (parts, body) = res.into_parts();
+    let mut cx = Some(cx);
+    let body = body.map_frame(move |frame| {
+        if frame.is_trailers()
+            && let Some(cx) = cx.take()
+        {
+            end_grpc_server_span(
+                &cx,
+                frame
+                    .trailers_ref()
+                    .and_then(tonic::Status::from_header_map)
+                    .as_ref(),
+            );
         }
-        None => tonic::Code::Ok,
-    };
+        frame
+    });
+    axum::response::Response::from_parts(parts, axum::body::Body::new(body))
+}
+
+fn end_grpc_server_span(cx: &Context, status: Option<&tonic::Status>) {
+    let span = cx.span();
+    let code = status.map_or(tonic::Code::Ok, tonic::Status::code);
+    if matches!(
+        code,
+        tonic::Code::Unknown
+            | tonic::Code::DeadlineExceeded
+            | tonic::Code::Unimplemented
+            | tonic::Code::Internal
+            | tonic::Code::Unavailable
+            | tonic::Code::DataLoss
+    ) {
+        span.set_status(Status::error(
+            status.map_or_else(String::new, |s| s.message().to_string()),
+        ));
+    }
     span.set_attribute(KeyValue::new("rpc.response.status_code", grpc_canonical(code)));
     span.end();
-    res
 }
 
 /// otelhttp's server handler as axum middleware (`Router::layer(axum::middleware::from_fn(..))`):
@@ -913,16 +1014,11 @@ pub(crate) fn join_errors(errors: &[anyhow::Error]) -> Result<()> {
     ))
 }
 
-// otelhttp creates a client span only without a valid parent; with one, its span is a no-op and the parent
-// itself is propagated.
 pub(crate) fn http_client_context(parent: Option<&Context>, url: &reqwest::Url) -> Option<Context> {
     if !enabled() {
         return None;
     }
     let parent = parent.cloned().unwrap_or_default();
-    if parent.span().span_context().is_valid() {
-        return Some(parent);
-    }
     let attributes = vec![
         KeyValue::new("http.request.method", "POST"),
         KeyValue::new("url.full", crate::redact::origin(url.as_str())),
@@ -937,7 +1033,7 @@ pub(crate) fn http_client_context(parent: Option<&Context>, url: &reqwest::Url) 
         .span_builder("HTTP POST")
         .with_kind(SpanKind::Client)
         .with_attributes(attributes)
-        .start_with_context(&*HTTP_TRACER, &Context::new());
+        .start_with_context(&*HTTP_TRACER, &parent);
     Some(parent.with_span(span))
 }
 

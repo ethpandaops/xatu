@@ -7,12 +7,20 @@ use std::{
 };
 
 use anyhow::Result;
-use axum::Router;
-use opentelemetry::trace::{Span as _, Tracer as _};
+use axum::{Router, body::Body, http::HeaderMap};
+use http_body_util::BodyExt as _;
+use opentelemetry::{
+    Context,
+    context::FutureExt as _,
+    trace::{Span as _, TraceContextExt as _, Tracer as _},
+};
 use opentelemetry_proto::tonic::{
-    collector::trace::v1::ExportTraceServiceRequest, common::v1::any_value::Value, trace::v1::Span,
+    collector::trace::v1::ExportTraceServiceRequest,
+    common::v1::any_value::Value,
+    trace::v1::{Span, status::StatusCode},
 };
 use prost::Message as _;
+use tower::ServiceExt as _;
 use xatu_common::{
     filter::EventFilterConfig,
     observability::{self, SamplingConfig, TracingConfig},
@@ -162,5 +170,67 @@ async fn http_client_spans_name_only_the_endpoint_origin() {
     assert_eq!(
         attribute(span(&spans, "HTTP POST"), "url.full"),
         Some(origin.as_str())
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn http_client_spans_are_children_that_leave_the_caller_span_alone() {
+    let _serial = SERIAL.lock().await;
+    let (tracing, requests) = collector().unwrap();
+    let (config, _) = http_sink_to_local_server().await.unwrap();
+    let guard = observability::setup(&tracing, "xatu-sentry", "test").unwrap();
+    let parent = Context::current_with_span(observability::tracer().start("caller"));
+    send_one_event(config, "client-span-parent")
+        .with_context(parent.clone())
+        .await
+        .unwrap();
+    parent.span().end();
+    drop(guard);
+
+    let spans = exported_spans(&requests).unwrap();
+    let caller = span(&spans, "caller");
+    let client = span(&spans, "HTTP POST");
+    assert_eq!(client.parent_span_id, caller.span_id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn grpc_server_spans_end_with_the_status_from_the_trailers() {
+    let _serial = SERIAL.lock().await;
+    let (tracing, requests) = collector().unwrap();
+    let guard = observability::setup(&tracing, "xatu-server", "test").unwrap();
+    let app = Router::new()
+        .route(
+            "/xatu.EventIngester/CreateEvents",
+            axum::routing::post(|| async {
+                let mut trailers = HeaderMap::new();
+                trailers.insert("grpc-status", "14".parse().unwrap());
+                trailers.insert("grpc-message", "overloaded".parse().unwrap());
+                axum::response::Response::builder()
+                    .header("content-type", "application/grpc")
+                    .body(Body::new(
+                        Body::from(vec![0u8; 5]).with_trailers(async move { Some(Ok(trailers)) }),
+                    ))
+                    .unwrap()
+            }),
+        )
+        .layer(axum::middleware::from_fn(observability::grpc_server));
+    let res = app
+        .oneshot(
+            axum::http::Request::post("/xatu.EventIngester/CreateEvents")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let trailers = res.into_body().collect().await.unwrap().trailers().cloned();
+    assert_eq!(trailers.unwrap()["grpc-status"], "14");
+    drop(guard);
+
+    let spans = exported_spans(&requests).unwrap();
+    let server = span(&spans, "xatu.EventIngester/CreateEvents");
+    assert_eq!(attribute(server, "rpc.response.status_code"), Some("UNAVAILABLE"));
+    assert_eq!(
+        server.status.as_ref().map(|s| (s.code, s.message.as_str())),
+        Some((StatusCode::Error as i32, "overloaded"))
     );
 }

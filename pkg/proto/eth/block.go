@@ -1,6 +1,7 @@
 package eth
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 
@@ -31,7 +32,15 @@ func baseFeePerGasFromLE(le [32]byte) string {
 	return new(big.Int).SetBytes(be[:]).String()
 }
 
+// ErrBlindedProposal is returned for a blinded pre-Gloas proposal, which
+// carries an execution payload header instead of the payload.
+var ErrBlindedProposal = errors.New("blinded proposals are not supported")
+
 func NewEventBlockV2FromVersionedProposal(proposal *api.VersionedProposal) (*v2.EventBlockV2, error) {
+	if IsBlindedProposal(proposal) {
+		return nil, ErrBlindedProposal
+	}
+
 	var data *v2.EventBlockV2
 
 	switch proposal.Version {
@@ -56,6 +65,12 @@ func NewEventBlockV2FromVersionedProposal(proposal *api.VersionedProposal) (*v2.
 	}
 
 	return data, nil
+}
+
+// IsBlindedProposal reports whether proposal is a blinded pre-Gloas proposal.
+// From Gloas the payload is separate from the block, so the flag is ignored.
+func IsBlindedProposal(proposal *api.VersionedProposal) bool {
+	return proposal.Blinded && proposal.Version < spec.DataVersionGloas
 }
 
 func NewEventBlockV2FromVersionSignedBeaconBlock(block *spec.VersionedSignedBeaconBlock) (*v2.EventBlockV2, error) {

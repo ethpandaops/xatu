@@ -14,7 +14,7 @@ use xatu_cl_mimicry::{
 };
 use xatu_proto::xatu::{
     ClientMeta,
-    client_meta::{Ethereum, ethereum::Network},
+    client_meta::{AdditionalData, Ethereum, ethereum::Network},
     decorated_event::Data,
     event::Name,
 };
@@ -151,5 +151,36 @@ fn clock_drift_shifts_event_time_and_is_reported_in_whole_milliseconds() {
     assert_eq!(
         time_and_drift(),
         (seconds - 1, 998_000_000, (-2_i64) as u64, Some(-2))
+    );
+}
+
+#[test]
+fn dropped_rpcs_carry_drop_rpc_additional_data() {
+    let events = EventConfig {
+        drop_rpc_enabled: true,
+        rpc_meta_control_graft_enabled: true,
+        ..EventConfig::default()
+    };
+    let p = processor(
+        events,
+        "topics:\n  \".*\":\n    totalShards: 1\n    activeShards: [0]\n",
+    )
+    .unwrap();
+    let line = format!(
+        r#"{{"Timestamp":"2026-12-02T00:00:00Z","Type":"DROP_RPC","PeerID":"{PEER}","PayloadType":"RpcMeta","Data":{{"PeerID":"{PEER}","Control":{{"Graft":[{{"TopicID":"/eth2/x/beacon_block/ssz_snappy"}}]}}}}}}"#
+    );
+    let out = p
+        .handle_hermes_event(&TraceEvent::from_json_line(&line).unwrap())
+        .unwrap();
+    let root = &out[0][0];
+    assert_eq!(root.event.as_ref().unwrap().name, Name::Libp2pTraceDropRpc as i32);
+    let additional = root
+        .meta
+        .as_ref()
+        .and_then(|m| m.client.as_ref())
+        .and_then(|c| c.additional_data.as_ref());
+    assert!(
+        matches!(additional, Some(AdditionalData::Libp2pTraceDropRpc(_))),
+        "{additional:?}"
     );
 }

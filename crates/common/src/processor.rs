@@ -172,6 +172,7 @@ pub struct BatchItemProcessor<T: Send + Sync + 'static> {
     pending: AtomicUsize,
     failed: AtomicU64,
     task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    this: std::sync::Weak<Self>,
 }
 
 struct Abandoned<'a, T: Send + Sync + 'static> {
@@ -226,7 +227,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             shipping_method = opts.shipping_method.as_str(),
             "Batch item processor initialized"
         );
-        Ok(Arc::new(Self {
+        Ok(Arc::new_cyclic(|this| Self {
             name,
             opts,
             exporter,
@@ -236,6 +237,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             pending: AtomicUsize::new(0),
             failed: AtomicU64::new(0),
             task: Mutex::new(None),
+            this: this.clone(),
         }))
     }
 
@@ -482,7 +484,8 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             .inc_by(items as f64);
     }
 
-    /// Rejects new writes, waits until every queued item has been exported, then
+    /// Rejects new writes, waits until every queued item has been exported (starting
+    /// the processor first if it was never started), then
     /// shuts the exporter down. There is no deadline of
     /// its own: a caller bounds it by dropping the future (for example with
     /// `tokio::time::timeout`), which stops the workers and counts every item not
@@ -492,6 +495,9 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             return Ok(());
         }
         tracing::info!("Stopping processor");
+        if let Some(this) = self.this.upgrade() {
+            this.start().await;
+        }
         self.tx
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

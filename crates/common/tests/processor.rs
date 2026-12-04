@@ -251,3 +251,20 @@ async fn a_batch_timeout_beyond_the_clock_never_fires() {
     let total: usize = exporter.exported.lock().unwrap().iter().map(|(_, n)| n).sum();
     assert_eq!(total, 3);
 }
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_exports_items_written_before_start() {
+    let exporter = Arc::new(SlowExporter {
+        delay: Duration::from_millis(10),
+        exported: Mutex::default(),
+    });
+    let opts = Options {
+        export_timeout: Duration::ZERO,
+        ..Options::default()
+    };
+    let proc = BatchItemProcessor::new(exporter.clone(), "test-never-started", opts).unwrap();
+    proc.write((0..10).map(Arc::new).collect()).await.unwrap();
+    proc.shutdown().await.unwrap();
+    let total: usize = exporter.exported.lock().unwrap().iter().map(|(_, n)| n).sum();
+    assert_eq!(total, 10);
+}

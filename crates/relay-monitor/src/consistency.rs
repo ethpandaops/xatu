@@ -543,7 +543,7 @@ impl Worker {
                     } else {
                         summary.lowest_slot - 1
                     };
-                    if next <= batch.current_slot {
+                    if next <= batch.current_slot || next >= page {
                         break;
                     }
                     page = next;
@@ -795,6 +795,32 @@ mod tests {
             "{published} bids published for slots {START}..={}",
             fill.target
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn forward_fill_moves_on_when_the_relay_ignores_the_cursor() {
+        let newest: Vec<serde_json::Value> = (991..=1_000)
+            .rev()
+            .map(|slot| bid(slot, &format!("0x{slot:064x}")))
+            .collect();
+        let url = serve(Router::new().route(
+            "/relay/v1/data/bidtraces/builder_blocks_received",
+            get(move || async move {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                Json(newest)
+            }),
+        ))
+        .await;
+        let fill = forward_fill(&url).await;
+
+        for _ in 0..60 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if fill.locations.slot() == Some(fill.target) {
+                break;
+            }
+        }
+
+        assert_eq!(fill.locations.slot(), Some(fill.target));
     }
 
     #[tokio::test(start_paused = true)]

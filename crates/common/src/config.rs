@@ -98,6 +98,9 @@ fn expand_str(text: &str, missing: &mut Vec<String>) -> String {
 }
 
 fn plain_scalar(text: String) -> serde_yaml::Value {
+    if text.is_empty() {
+        return serde_yaml::Value::Null;
+    }
     if !text.contains(|c: char| c.is_whitespace() || c == '#')
         && let Ok(v @ (serde_yaml::Value::Bool(_) | serde_yaml::Value::Number(_))) =
             serde_yaml::from_str(&text)
@@ -197,7 +200,8 @@ pub fn strip_nulls(v: &mut serde_yaml::Value) {
 /// unset (see [`strip_nulls`]) and expanding `${VAR}` and `${VAR:-default}` in its
 /// values as the README describes: only scalar values, never mapping keys or
 /// comments, so a variable's value is used exactly as set; an unquoted
-/// placeholder takes the type of its value; `${EVENT_NAME}` and `${event-name}`
+/// placeholder takes the type of its value, and one that expands to nothing is
+/// unset; `${EVENT_NAME}` and `${event-name}`
 /// stay for the kafka output. A `${VAR}` whose variable is unset or empty is an
 /// error naming every such variable.
 pub fn parse_yaml(text: &str, path: &Path) -> Result<serde_yaml::Value> {

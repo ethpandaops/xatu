@@ -22,7 +22,7 @@ kafka:
   # lagPollInterval: 30s  # consumer lag poll interval (0 to disable)
   # rejectedTopic: xatu-consumoor-rejected
   # topicRefreshInterval: 60s  # How often to re-discover topics matching regex patterns (0 to disable)
-  # outputBatchCount: 1000  # messages per Benthos output batch (0 to disable)
+  # outputBatchCount: 1000  # messages per output batch (0 to disable)
   # outputBatchPeriod: 1s   # max wait before flushing partial batch
   # maxInFlight: 64         # concurrent WriteBatch calls per stream (higher = more throughput)
   # topicOverrides:         # per-topic batch settings (exact topic name match)

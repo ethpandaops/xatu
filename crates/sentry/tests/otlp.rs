@@ -886,7 +886,7 @@ async fn p2p_byte_points_keep_exact_integers_as_generic_sums() {
     );
 
     let events = h.take_events();
-    assert_eq!(events.len(), 4);
+    assert_eq!(events.len(), 8);
     for (index, event) in events.into_iter().enumerate() {
         let event = DecoratedEvent::decode(event.encode_to_vec().as_slice()).unwrap();
         let Some(EventData::OtelMetricsSum(point)) = event.data else {

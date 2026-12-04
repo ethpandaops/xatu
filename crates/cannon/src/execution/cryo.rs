@@ -11,7 +11,7 @@ use crate::config::CryoConfig;
 pub(crate) struct Runner {
     cfg: CryoConfig,
     rpc: String,
-    runs: Semaphore,
+    runs: Option<Semaphore>,
 }
 
 pub(crate) struct Collection {
@@ -55,7 +55,9 @@ impl Drop for OutputDir {
 
 impl Runner {
     pub(crate) fn new(cfg: CryoConfig, rpc: String) -> Self {
-        let runs = Semaphore::new(usize::try_from(cfg.max_concurrent_runs).unwrap_or(usize::MAX));
+        let runs = (cfg.max_concurrent_runs > 0).then(|| {
+            Semaphore::new(usize::try_from(cfg.max_concurrent_runs).unwrap_or(Semaphore::MAX_PERMITS))
+        });
         Self { cfg, rpc, runs }
     }
 
@@ -69,7 +71,10 @@ impl Runner {
         if to < from {
             bail!("invalid range: to ({to}) < from ({from})");
         }
-        let _run = self.runs.acquire().await?;
+        let _run = match &self.runs {
+            Some(runs) => Some(runs.acquire().await?),
+            None => None,
+        };
         create_output_dir(Path::new(&self.cfg.output_dir)).context("failed to create cryo output dir")?;
         let dir = OutputDir(
             temp_dir(

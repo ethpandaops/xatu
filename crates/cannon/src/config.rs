@@ -163,7 +163,7 @@ pub struct CryoConfig {
     pub requests_per_second: u64,
     pub max_concurrent_chunks: u64,
     pub max_concurrent_requests: u64,
-    /// How many cryo processes all execution derivers run at once.
+    /// How many cryo processes all execution derivers run at once; 0 means no limit.
     pub max_concurrent_runs: u64,
     /// How long one cryo run may take before it is killed and its range retried.
     #[serde(with = "xatu_common::duration")]
@@ -180,7 +180,7 @@ impl Default for CryoConfig {
             requests_per_second: 0,
             max_concurrent_chunks: 0,
             max_concurrent_requests: 0,
-            max_concurrent_runs: 4,
+            max_concurrent_runs: 0,
             timeout: Duration::from_mins(30),
         }
     }
@@ -193,9 +193,6 @@ impl CryoConfig {
         }
         if self.max_range_size == 0 {
             bail!("cryo maxRangeSize must be greater than 0");
-        }
-        if self.max_concurrent_runs == 0 {
-            bail!("cryo maxConcurrentRuns must be greater than 0");
         }
         if self.timeout.is_zero() {
             bail!("cryo timeout must be positive");

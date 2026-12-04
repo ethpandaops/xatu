@@ -5,9 +5,10 @@ use ssz::Encode;
 use types::{
     Address, BeaconBlockBodyAltair, BeaconBlockBodyBase, BeaconBlockBodyBellatrix, BeaconBlockBodyCapella,
     BeaconBlockBodyDeneb, BeaconBlockBodyElectra, BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockRef,
-    Deposit, Eth1Data, EthSpec, ExecutionRequestsElectra, ExecutionRequestsGloas, Hash256, KzgCommitment,
-    PayloadAttestationData, SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas,
-    SignedVoluntaryExit, SyncAggregate, Withdrawal,
+    BuilderDepositRequest, BuilderExitRequest, Deposit, Eth1Data, EthSpec, ExecutionRequestsElectra,
+    ExecutionRequestsGloas, Hash256, KzgCommitment, PayloadAttestationData, SignedBeaconBlock,
+    SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas, SignedVoluntaryExit, SyncAggregate,
+    Withdrawal,
 };
 use xatu_proto::{
     wrappers::{sv, u64v},
@@ -200,25 +201,27 @@ pub fn execution_requests<E: EthSpec>(r: &ExecutionRequestsElectra<E>) -> ev1::E
 /// Gloas execution requests, including the builder deposits and exits.
 pub fn gloas_execution_requests<E: EthSpec>(r: &ExecutionRequestsGloas<E>) -> ev1::ElectraExecutionRequests {
     execution_requests!(r, {
-        builder_deposits: r
-            .builder_deposits
-            .iter()
-            .map(|d| ev1::GloasBuilderDepositRequest {
-                pubkey: sv(hex0x(&d.pubkey.serialize())),
-                withdrawal_credentials: sv(root(&d.withdrawal_credentials)),
-                amount: u64v(d.amount),
-                signature: sv(hex0x(&d.signature.serialize())),
-            })
-            .collect(),
-        builder_exits: r
-            .builder_exits
-            .iter()
-            .map(|e| ev1::GloasBuilderExitRequest {
-                source_address: sv(checksum(&e.source_address)),
-                pubkey: sv(hex0x(&e.pubkey.serialize())),
-            })
-            .collect(),
+        builder_deposits: r.builder_deposits.iter().map(builder_deposit).collect(),
+        builder_exits: r.builder_exits.iter().map(builder_exit).collect(),
     })
+}
+
+/// A Gloas builder deposit request.
+pub fn builder_deposit(d: &BuilderDepositRequest) -> ev1::GloasBuilderDepositRequest {
+    ev1::GloasBuilderDepositRequest {
+        pubkey: sv(hex0x(&d.pubkey.serialize())),
+        withdrawal_credentials: sv(root(&d.withdrawal_credentials)),
+        amount: u64v(d.amount),
+        signature: sv(hex0x(&d.signature.serialize())),
+    }
+}
+
+/// A Gloas builder exit request.
+pub fn builder_exit(e: &BuilderExitRequest) -> ev1::GloasBuilderExitRequest {
+    ev1::GloasBuilderExitRequest {
+        source_address: sv(checksum(&e.source_address)),
+        pubkey: sv(hex0x(&e.pubkey.serialize())),
+    }
 }
 
 /// A Gloas signed execution payload bid.

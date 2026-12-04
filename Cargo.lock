@@ -10286,6 +10286,7 @@ dependencies = [
  "uuid",
  "xatu-clickhouse",
  "xatu-common",
+ "xatu-frametx",
  "xatu-proto",
 ]
 
@@ -10530,6 +10531,7 @@ dependencies = [
  "tracing",
  "uuid",
  "xatu-common",
+ "xatu-frametx",
  "xatu-proto",
 ]
 

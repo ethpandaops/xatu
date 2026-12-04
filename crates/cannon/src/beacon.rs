@@ -53,6 +53,9 @@ pub(crate) type SharedEnvelope = Option<Arc<SignedExecutionPayloadEnvelope<E>>>;
 
 const MAX_BEACON_STATE_SSZ_SIZE: usize = 1 << 30;
 
+const COMMITTEE_CACHE_BYTES: u64 = 512 << 20;
+const COMMITTEE_CACHE_EPOCHS: u64 = 256;
+
 pub(crate) struct Metadata {
     pub(crate) spec: Arc<ChainSpec>,
     pub(crate) raw: HashMap<String, Value>,
@@ -251,7 +254,8 @@ impl BeaconNode {
             preload_tx,
             preload_rx: Mutex::new(Some(preload_rx)),
             committees: Cache::builder()
-                .max_capacity(256)
+                .weigher(|_, committees: &Arc<Vec<CommitteeData>>| committee_weight(committees))
+                .max_capacity(COMMITTEE_CACHE_BYTES)
                 .time_to_live(Duration::from_mins(90))
                 .eviction_policy(EvictionPolicy::lru())
                 .build(),
@@ -1079,6 +1083,16 @@ fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::CanonicalBlock
             }))
         })
     })
+}
+
+fn committee_weight(committees: &[CommitteeData]) -> u32 {
+    let bytes = size_of_val(committees)
+        + committees
+            .iter()
+            .map(|c| c.validators.capacity() * size_of::<u64>())
+            .sum::<usize>();
+    let floor = COMMITTEE_CACHE_BYTES / COMMITTEE_CACHE_EPOCHS;
+    u32::try_from((bytes as u64).max(floor)).unwrap_or(u32::MAX)
 }
 
 // `ssz_types` hashes byte lists one byte at a time, so the transactions root is computed from whole

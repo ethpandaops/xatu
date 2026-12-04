@@ -58,7 +58,7 @@ pub struct Args {
     pub config: PathBuf,
     #[arg(
         long = "cannon-xatu-output-authorization",
-        help = "sets the authorization secret for all xatu outputs (env: CANNON_XATU_OUTPUT_AUTHORIZATION)"
+        help = "ignored: cannon has no xatu outputs (env: CANNON_XATU_OUTPUT_AUTHORIZATION)"
     )]
     pub xatu_output_authorization: Option<String>,
     #[arg(
@@ -113,14 +113,19 @@ impl Args {
             metrics_addr: flag_or_env(self.metrics_addr.as_ref(), "METRICS_ADDR"),
         }
     }
+
+    fn resolve(&self, mut config: Config) -> Result<Config> {
+        config.apply_overrides(&self.overrides());
+        config.validate()?;
+        Ok(config)
+    }
 }
 
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
-    let mut config: Config = xatu_common::config::load(&args.config)?;
+    let config: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &config.logging_level, "");
     tracing::info!(location = %args.config.display(), "Loaded config");
-    config.validate()?;
-    config.apply_overrides(&args.overrides());
+    let config = args.resolve(config)?;
     start(config, CancellationToken::new(), oneshot::channel().0).await?;
     tracing::info!("Xatu cannon exited - cya!");
     Ok(())
@@ -693,4 +698,28 @@ pub fn parity_config(path: &std::path::Path) -> Result<(serde_json::Value, Vec<S
     let mut effective = serde_json::to_value(&config)?;
     effective["outputs"] = xatu_common::parity::outputs(&config.outputs)?;
     Ok((effective, ignored))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overrides_apply_before_validation() {
+        let args = Args {
+            config: PathBuf::new(),
+            xatu_output_authorization: None,
+            xatu_coordinator_authorization: None,
+            beacon_node_url: Some("http://beacon:5052".into()),
+            beacon_node_authorization_header: None,
+            network_name: None,
+            metrics_addr: None,
+        };
+        let config: Config =
+            serde_yaml::from_str("name: test\ncoordinator:\n  address: localhost:8080\n").unwrap();
+
+        let config = args.resolve(config).unwrap();
+
+        assert_eq!(config.ethereum.beacon.address, "http://beacon:5052");
+    }
 }

@@ -722,6 +722,11 @@ impl Config {
                 .headers
                 .insert("Authorization".into(), v.clone());
         }
+        if o.xatu_output_authorization.is_some() {
+            tracing::warn!(
+                "Ignoring the xatu output authorization override: cannon only writes to clickhouse outputs"
+            );
+        }
         if let Some(v) = &o.xatu_coordinator_authorization {
             tracing::info!("Overriding xatu coordinator authorization");
             self.coordinator.headers.insert("Authorization".into(), v.clone());

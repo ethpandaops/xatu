@@ -10,13 +10,13 @@ use futures::{SinkExt, StreamExt};
 use parking_lot::Mutex;
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
-    BlockBodies, BlockHeaders, DisconnectReason, EthMessageID, EthVersion, GetBlockBodies, GetBlockHeaders,
+    BlockBodies, BlockHeaders, EthMessageID, EthVersion, GetBlockBodies, GetBlockHeaders,
     GetPooledTransactions, GetReceipts, GetReceipts70, HelloMessage, HelloMessageWithProtocols,
     NewPooledTransactionHashes68, P2PStream, PooledTransactions, Receipts69, Receipts70, Status, StatusEth69,
     StatusMessage, Transactions, UnauthedP2PStream, errors::P2PHandshakeError, errors::P2PStreamError,
-    message::RequestPair, protocol::Protocol,
+    message::RequestPair,
 };
-use reth_network_peers::{NodeRecord, pk2id};
+use reth_network_peers::NodeRecord;
 use secp256k1::SecretKey;
 use tokio::{
     net::TcpStream,
@@ -25,7 +25,7 @@ use tokio::{
 };
 
 use crate::{
-    bootstrap::{Bootstrap, WireReceipt},
+    bootstrap::{Bootstrap, WireReceipt, disconnect_reason},
     events::{BroadcastTransaction, PooledTransaction},
 };
 
@@ -126,37 +126,6 @@ pub(crate) async fn dial(node: &NodeRecord, key: &SecretKey) -> Result<(Connecti
     ))
 }
 
-pub(crate) fn hello(key: &SecretKey, client_name: &str) -> HelloMessageWithProtocols {
-    HelloMessageWithProtocols::builder(pk2id(&key.public_key()))
-        .client_version(client_name)
-        .protocols([
-            Protocol::eth(EthVersion::Eth70),
-            Protocol::eth(EthVersion::Eth69),
-            Protocol::eth(EthVersion::Eth68),
-        ])
-        .port(0)
-        .build()
-}
-
-pub(crate) fn reason_string(reason: DisconnectReason) -> String {
-    match reason {
-        DisconnectReason::DisconnectRequested => "disconnect requested",
-        DisconnectReason::TcpSubsystemError => "network error",
-        DisconnectReason::ProtocolBreach => "breach of protocol",
-        DisconnectReason::UselessPeer => "useless peer",
-        DisconnectReason::TooManyPeers => "too many peers",
-        DisconnectReason::AlreadyConnected => "already connected",
-        DisconnectReason::IncompatibleP2PProtocolVersion => "incompatible p2p protocol version",
-        DisconnectReason::NullNodeIdentity => "invalid node identity",
-        DisconnectReason::ClientQuitting => "client quitting",
-        DisconnectReason::UnexpectedHandshakeIdentity => "unexpected identity",
-        DisconnectReason::ConnectedToSelf => "connected to self",
-        DisconnectReason::PingTimeout => "read timeout",
-        DisconnectReason::SubprotocolSpecific => "subprotocol error",
-    }
-    .to_string()
-}
-
 fn encode<T: Encodable>(id: EthMessageID, msg: &T) -> Bytes {
     let mut buf = BytesMut::with_capacity(1 + msg.length());
     buf.put_u8(id.to_u8());
@@ -187,7 +156,7 @@ impl From<P2PStreamError> for Ended {
         match e {
             P2PStreamError::Disconnected(reason)
             | P2PStreamError::HandshakeError(P2PHandshakeError::Disconnected(reason)) => {
-                Self::Disconnected(reason_string(reason))
+                Self::Disconnected(disconnect_reason(reason).to_string())
             }
             other => Self::Error(other.into()),
         }
@@ -451,25 +420,4 @@ fn request_id(mut body: &[u8]) -> Result<u64> {
         bail!("expected list");
     }
     Ok(u64::decode(&mut body)?)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hello_advertises_eth_68_to_70_without_listen_port() {
-        let key = SecretKey::from_secret_bytes([7; 32]).unwrap_or_else(|_| unreachable!());
-        let hello = hello(&key, "xatu/test");
-        let msg = hello.message();
-        assert_eq!(msg.port, 0);
-        let versions: Vec<u8> = msg.capabilities.iter().map(|c| c.version as u8).collect();
-        assert_eq!(versions, vec![70, 69, 68]);
-    }
-
-    #[test]
-    fn reasons_use_geth_wording() {
-        assert_eq!(reason_string(DisconnectReason::TooManyPeers), "too many peers");
-        assert_eq!(reason_string(DisconnectReason::ClientQuitting), "client quitting");
-    }
 }

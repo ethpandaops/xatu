@@ -9,12 +9,15 @@ use alloy_eips::{
     BlockHashOrNumber,
     eip4895::{Withdrawal, Withdrawals},
 };
-use alloy_primitives::{Address, B256, Bytes, Log, LogData, U64, U256, b256, hex};
+use alloy_primitives::{Address, B256, B512, Bytes, Log, LogData, U64, U256, b256, hex};
 use alloy_rlp::{BufMut, Encodable};
 use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
 use reth_chainspec::{Chain, ForkFilter, ForkFilterKey, ForkHash, ForkId, Head, ValidationError};
-use reth_eth_wire::{EthVersion, GetBlockHeaders, Status, StatusEth69, StatusMessage};
+use reth_eth_wire::{
+    DisconnectReason, EthVersion, GetBlockHeaders, HelloMessageWithProtocols, Status, StatusEth69,
+    StatusMessage, protocol::Protocol,
+};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
@@ -577,9 +580,64 @@ impl Encodable for WireReceipt {
     }
 }
 
+/// The devp2p Hello for the node `id`: `client_version`, eth/70, eth/69 and
+/// eth/68, and no listening port.
+pub fn hello(id: B512, client_version: &str) -> HelloMessageWithProtocols {
+    HelloMessageWithProtocols::builder(id)
+        .client_version(client_version)
+        .protocols([
+            Protocol::eth(EthVersion::Eth70),
+            Protocol::eth(EthVersion::Eth69),
+            Protocol::eth(EthVersion::Eth68),
+        ])
+        .port(0)
+        .build()
+}
+
+/// go-ethereum's wording of a devp2p disconnect reason, which reth's `Display`
+/// words differently.
+pub fn disconnect_reason(reason: DisconnectReason) -> &'static str {
+    match reason {
+        DisconnectReason::DisconnectRequested => "disconnect requested",
+        DisconnectReason::TcpSubsystemError => "network error",
+        DisconnectReason::ProtocolBreach => "breach of protocol",
+        DisconnectReason::UselessPeer => "useless peer",
+        DisconnectReason::TooManyPeers => "too many peers",
+        DisconnectReason::AlreadyConnected => "already connected",
+        DisconnectReason::IncompatibleP2PProtocolVersion => "incompatible p2p protocol version",
+        DisconnectReason::NullNodeIdentity => "invalid node identity",
+        DisconnectReason::ClientQuitting => "client quitting",
+        DisconnectReason::UnexpectedHandshakeIdentity => "unexpected identity",
+        DisconnectReason::ConnectedToSelf => "connected to self",
+        DisconnectReason::PingTimeout => "read timeout",
+        DisconnectReason::SubprotocolSpecific => "subprotocol error",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hello_advertises_eth_68_to_70_without_listen_port() {
+        let hello = hello(B512::ZERO, "xatu/test");
+        let msg = hello.message();
+        assert_eq!(msg.port, 0);
+        let versions: Vec<u8> = msg.capabilities.iter().map(|c| c.version as u8).collect();
+        assert_eq!(versions, vec![70, 69, 68]);
+    }
+
+    #[test]
+    fn disconnect_reasons_use_geth_wording() {
+        assert_eq!(
+            disconnect_reason(DisconnectReason::TooManyPeers),
+            "too many peers"
+        );
+        assert_eq!(
+            disconnect_reason(DisconnectReason::ClientQuitting),
+            "client quitting"
+        );
+    }
 
     #[test]
     fn fork_ids_match_go_ethereum() {

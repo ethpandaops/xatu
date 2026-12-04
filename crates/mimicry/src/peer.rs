@@ -9,7 +9,7 @@ use anyhow::{Result, anyhow};
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use reth_eth_wire::{HelloMessage, NewPooledTransactionHashes68, StatusMessage};
-use reth_network_peers::{AnyNode, NodeRecord};
+use reth_network_peers::{AnyNode, NodeRecord, pk2id};
 use tracing::Instrument;
 use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod};
 use xatu_proto::xatu::{
@@ -22,6 +22,7 @@ use xatu_proto::xatu::{
 };
 
 use crate::{
+    bootstrap,
     cache::SharedCache,
     client::{self, ClientHandle, Connection, SessionHandler},
     context::Context,
@@ -123,7 +124,10 @@ pub(crate) async fn connect(ctx: Arc<Context>, cache: SharedCache, record: &str)
 
 impl ConnectedPeer {
     pub(crate) async fn run(self) -> anyhow::Error {
-        let hello = client::hello(&self.inner.ctx.key, &self.inner.ctx.client_name);
+        let hello = bootstrap::hello(
+            pk2id(&self.inner.ctx.key.public_key()),
+            &self.inner.ctx.client_name,
+        );
         let bootstrap = self.inner.ctx.bootstrap.clone();
         let reason = Box::pin(self.connection.run(hello, self.inner.as_ref(), bootstrap)).await;
         let reason = reason.unwrap_or_else(|| "unknown".into());

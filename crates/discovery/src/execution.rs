@@ -5,15 +5,13 @@ use alloy_rlp::{Decodable, Encodable};
 use futures::{SinkExt, StreamExt};
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
-    DisconnectReason, EthVersion, HelloMessage, HelloMessageWithProtocols, P2PStream, Status, StatusEth69,
-    StatusMessage, UnauthedP2PStream,
+    EthVersion, HelloMessage, P2PStream, Status, StatusEth69, StatusMessage, UnauthedP2PStream,
     errors::{P2PHandshakeError, P2PStreamError},
-    protocol::Protocol,
 };
 use reth_network_peers::{AnyNode, NodeRecord, pk2id};
 use secp256k1::SecretKey;
 use tokio::{net::TcpStream, time::timeout};
-use xatu_common::rpcbootstrap::Bootstrap;
+use xatu_common::rpcbootstrap::{Bootstrap, disconnect_reason, hello};
 use xatu_proto::xatu::{ExecutionNodeStatus, execution_node_status};
 
 const STATUS: u8 = 0x00;
@@ -58,42 +56,11 @@ fn parse_record(record: &str) -> Result<NodeRecord, Failure> {
     }
 }
 
-fn hello(key: &SecretKey) -> HelloMessageWithProtocols {
-    HelloMessageWithProtocols::builder(pk2id(&key.public_key()))
-        .client_version(CLIENT_NAME)
-        .protocols([
-            Protocol::eth(EthVersion::Eth70),
-            Protocol::eth(EthVersion::Eth69),
-            Protocol::eth(EthVersion::Eth68),
-        ])
-        .port(0)
-        .build()
-}
-
-fn reason_string(reason: DisconnectReason) -> String {
-    match reason {
-        DisconnectReason::DisconnectRequested => "disconnect requested",
-        DisconnectReason::TcpSubsystemError => "network error",
-        DisconnectReason::ProtocolBreach => "breach of protocol",
-        DisconnectReason::UselessPeer => "useless peer",
-        DisconnectReason::TooManyPeers => "too many peers",
-        DisconnectReason::AlreadyConnected => "already connected",
-        DisconnectReason::IncompatibleP2PProtocolVersion => "incompatible p2p protocol version",
-        DisconnectReason::NullNodeIdentity => "invalid node identity",
-        DisconnectReason::ClientQuitting => "client quitting",
-        DisconnectReason::UnexpectedHandshakeIdentity => "unexpected identity",
-        DisconnectReason::ConnectedToSelf => "connected to self",
-        DisconnectReason::PingTimeout => "read timeout",
-        DisconnectReason::SubprotocolSpecific => "subprotocol error",
-    }
-    .to_string()
-}
-
 fn session_failure(e: &P2PStreamError) -> Failure {
     match e {
         P2PStreamError::Disconnected(reason)
         | P2PStreamError::HandshakeError(P2PHandshakeError::Disconnected(reason)) => {
-            Failure::Disconnected(reason_string(*reason))
+            Failure::Disconnected(disconnect_reason(*reason).to_string())
         }
         other => {
             tracing::debug!(error = %other, "error handling session");
@@ -139,7 +106,7 @@ async fn session(
     bootstrap: Option<&Bootstrap>,
 ) -> Result<ExecutionNodeStatus, Failure> {
     let (mut stream, their_hello) = UnauthedP2PStream::new(ecies)
-        .handshake(hello(key))
+        .handshake(hello(pk2id(&key.public_key()), CLIENT_NAME))
         .await
         .map_err(|e| session_failure(&e))?;
     let version = stream

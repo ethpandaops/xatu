@@ -11,7 +11,7 @@
 )]
 
 pub use pbjson_types;
-pub use timestamp::Timestamp;
+pub use timestamp::{Timestamp, TimestampOutOfRange};
 
 mod timestamp;
 

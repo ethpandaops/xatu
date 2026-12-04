@@ -230,3 +230,24 @@ async fn a_full_queue_counts_every_item_it_rejects() {
         .map(str::to_string);
     assert_eq!(dropped.as_deref(), Some("15"));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_batch_timeout_beyond_the_clock_never_fires() {
+    let exporter = Arc::new(SlowExporter {
+        delay: Duration::ZERO,
+        exported: Mutex::default(),
+    });
+    let opts = Options {
+        batch_timeout: Duration::MAX,
+        export_timeout: Duration::ZERO,
+        shipping_method: ShippingMethod::Sync,
+        workers: 1,
+        ..Options::default()
+    };
+    let proc = BatchItemProcessor::new(exporter.clone(), "test-endless-batch-timeout", opts).unwrap();
+    proc.start().await;
+    proc.write((0..3).map(Arc::new).collect()).await.unwrap();
+    proc.shutdown().await.unwrap();
+    let total: usize = exporter.exported.lock().unwrap().iter().map(|(_, n)| n).sum();
+    assert_eq!(total, 3);
+}

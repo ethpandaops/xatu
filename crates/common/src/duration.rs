@@ -36,7 +36,7 @@ pub fn parse(s: &str) -> Result<Duration, String> {
         };
         total += value * mult;
     }
-    Ok(Duration::from_secs_f64(total))
+    Duration::try_from_secs_f64(total).map_err(|_| format!("duration {s:?} is out of range"))
 }
 
 /// Formats `d` the way [`parse`] reads it, as in config files and log fields:
@@ -220,5 +220,9 @@ mod tests {
         assert_eq!(parse("150ms").unwrap(), Duration::from_millis(150));
         assert_eq!(parse("2h").unwrap(), Duration::from_secs(7200));
         assert!(parse("5x").is_err());
+        assert_eq!(
+            parse("99999999999999999999h"),
+            Err("duration \"99999999999999999999h\" is out of range".to_string())
+        );
     }
 }

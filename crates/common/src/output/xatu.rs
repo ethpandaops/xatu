@@ -296,7 +296,8 @@ impl Exporter {
                 Ok(_) => return Ok(()),
                 Err(status) if attempt < max && RETRY_CODES.contains(&status.code()) => {
                     tracing::warn!(attempt, error = %status, "Failed to export events. Retrying...");
-                    let backoff = self.config.retry.scalar.mul_f64(2f64.powi(attempt as i32 - 1));
+                    let factor = 1u32.checked_shl(attempt - 1).unwrap_or(u32::MAX);
+                    let backoff = self.config.retry.scalar.saturating_mul(factor);
                     tokio::time::sleep(backoff).await;
                 }
                 Err(status) => return Err(status),

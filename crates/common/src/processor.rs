@@ -280,7 +280,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             async move {
                 let mut batch = Vec::with_capacity(max);
                 let mut flush = false;
-                let mut deadline = Some(tokio::time::Instant::now() + timeout);
+                let mut deadline = tokio::time::Instant::now().checked_add(timeout);
                 loop {
                     let full = batch.len() >= max;
                     let idle_now = batches.is_empty() && idle.load(Ordering::Acquire) == workers;
@@ -306,7 +306,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                         }
                         () = sleep_until_some(deadline) => {
                             if batch.is_empty() {
-                                deadline = Some(tokio::time::Instant::now() + timeout);
+                                deadline = tokio::time::Instant::now().checked_add(timeout);
                             } else {
                                 deadline = None;
                                 flush = false;
@@ -316,7 +316,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                                 }
                             }
                         }
-                        () = picked_up.notified() => deadline = Some(tokio::time::Instant::now() + timeout),
+                        () = picked_up.notified() => deadline = tokio::time::Instant::now().checked_add(timeout),
                         () = freed.notified(), if flush => {}
                     }
                 }

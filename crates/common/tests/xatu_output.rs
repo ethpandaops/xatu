@@ -131,3 +131,48 @@ async fn a_successful_call_counts_its_response_as_received() {
         ]
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn retry_backoff_beyond_the_largest_duration_keeps_retrying() {
+    let incoming = TcpIncoming::bind(([127, 0, 0, 1], 0).into()).unwrap();
+    let addr = incoming.local_addr().unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    tokio::spawn(
+        Server::builder()
+            .add_service(
+                EventIngesterServer::new(Unavailable(calls.clone()))
+                    .accept_compressed(CompressionEncoding::Gzip),
+            )
+            .serve_with_incoming(incoming),
+    );
+    let config = xatu::Config {
+        address: addr.to_string(),
+        export_timeout: Duration::ZERO,
+        batch_timeout: Duration::from_secs(10_000_000_000),
+        retry: xatu::RetryConfig {
+            enabled: true,
+            scalar: Duration::from_secs(5_000_000_000_000_000_000),
+            max_attempts: 4,
+        },
+        keep_alive: xatu::KeepAliveConfig {
+            enabled: Some(false),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let sink = xatu::new(
+        "huge-backoff",
+        config,
+        &EventFilterConfig::default(),
+        ShippingMethod::Sync,
+    )
+    .unwrap();
+    sink.start().await.unwrap();
+
+    let err = sink
+        .handle_new_decorated_events(vec![Arc::new(DecoratedEvent::default())])
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("ingester overloaded"), "{err}");
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+}

@@ -9,7 +9,7 @@ use alloy_eips::{
     BlockHashOrNumber,
     eip4895::{Withdrawal, Withdrawals},
 };
-use alloy_primitives::{Address, B256, Bytes, Log, LogData, U64, U256, hex};
+use alloy_primitives::{Address, B256, Bytes, Log, LogData, U8, U64, U256, hex};
 use alloy_rlp::{BufMut, Encodable};
 use anyhow::{Result, anyhow, bail};
 use reth_chainspec::{
@@ -423,7 +423,7 @@ fn validate_peer_status(peer: &StatusMessage, snapshot: &Snapshot) -> Result<()>
 #[serde(rename_all = "camelCase")]
 struct RpcReceipt {
     #[serde(rename = "type", default)]
-    ty: U64,
+    ty: U8,
     #[serde(default)]
     root: Option<Bytes>,
     #[serde(default)]
@@ -690,6 +690,16 @@ mod tests {
             err.starts_with("fetch network id: error decoding response body"),
             "{err}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_receipt_type_wider_than_a_byte_is_an_error() {
+        let port = serve(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 103\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[{\"type\":\"0x100\",\"status\":\"0x1\",\"cumulativeGasUsed\":\"0x1\",\"logs\":[]}]}",
+        )
+        .await;
+        let bootstrap = Bootstrap::shared(&format!("http://127.0.0.1:{port}")).unwrap();
+        assert!(bootstrap.receipts(&[B256::ZERO], 0).await.is_err());
     }
 
     #[test]

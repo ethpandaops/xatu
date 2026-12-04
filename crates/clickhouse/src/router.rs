@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime};
+
+use prometheus::{Counter, Histogram};
 
 use xatu_proto::xatu::{DecoratedEvent, event::Name};
 
@@ -19,8 +21,19 @@ pub struct Outcome {
     pub status: Status,
 }
 
+struct EventRoute {
+    route: Arc<dyn Route>,
+    routed: OnceLock<Counter>,
+}
+
+#[derive(Default)]
+struct EventRoutes {
+    routes: Vec<EventRoute>,
+    lag: OnceLock<Histogram>,
+}
+
 pub struct Engine {
-    routes_by_event: HashMap<Name, Vec<Arc<dyn Route>>>,
+    routes_by_event: HashMap<Name, EventRoutes>,
     disabled: HashSet<Name>,
     metrics: Option<Arc<Metrics>>,
     sampler: LogSampler,
@@ -46,13 +59,16 @@ pub fn event_name_str(event: &DecoratedEvent) -> String {
 impl Engine {
     pub fn new(routes: &[Arc<dyn Route>], disabled: &[Name], metrics: Option<Arc<Metrics>>) -> Self {
         let disabled: HashSet<Name> = disabled.iter().copied().collect();
-        let mut routes_by_event: HashMap<Name, Vec<Arc<dyn Route>>> = HashMap::new();
+        let mut routes_by_event: HashMap<Name, EventRoutes> = HashMap::new();
         for route in routes {
             for name in route.event_names() {
                 if disabled.contains(name) {
                     continue;
                 }
-                routes_by_event.entry(*name).or_default().push(route.clone());
+                routes_by_event.entry(*name).or_default().routes.push(EventRoute {
+                    route: route.clone(),
+                    routed: OnceLock::new(),
+                });
             }
         }
         tracing::info!(
@@ -129,9 +145,9 @@ impl Engine {
                 status: Status::Errored,
             };
         };
-        let mut tables = Vec::with_capacity(routes.len());
-        for route in routes {
-            if !route.should_process(event) {
+        let mut tables = Vec::with_capacity(routes.routes.len());
+        for r in &routes.routes {
+            if !r.route.should_process(event) {
                 if let Some(m) = &self.metrics {
                     m.messages_dropped
                         .with_label_values(&[name_str, "filtered"])
@@ -139,21 +155,29 @@ impl Engine {
                 }
                 continue;
             }
-            tables.push(route.table_name());
-        }
-        if let Some(m) = &self.metrics {
-            for t in &tables {
-                m.messages_routed.with_label_values(&[name_str, t]).inc();
+            tables.push(r.route.table_name());
+            if let Some(m) = &self.metrics {
+                r.routed
+                    .get_or_init(|| {
+                        m.messages_routed
+                            .with_label_values(&[name_str, r.route.table_name()])
+                    })
+                    .inc();
             }
-            if let Some(ts) = ev.date_time.as_ref() {
-                let now = SystemTime::now()
-                    .duration_since(SystemTime::UNIX_EPOCH)
-                    .unwrap_or_default();
-                let event_secs = ts.seconds as f64 + f64::from(ts.nanos) / 1e9;
-                let lag = now.as_secs_f64() - event_secs;
-                if lag >= 0.0 {
-                    m.event_lag.with_label_values(&[name_str]).observe(lag);
-                }
+        }
+        if let Some(m) = &self.metrics
+            && let Some(ts) = ev.date_time.as_ref()
+        {
+            let now = SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap_or_default();
+            let event_secs = ts.seconds as f64 + f64::from(ts.nanos) / 1e9;
+            let lag = now.as_secs_f64() - event_secs;
+            if lag >= 0.0 {
+                routes
+                    .lag
+                    .get_or_init(|| m.event_lag.with_label_values(&[name_str]))
+                    .observe(lag);
             }
         }
         Outcome {

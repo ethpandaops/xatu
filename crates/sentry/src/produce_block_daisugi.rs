@@ -6,7 +6,7 @@ use eth2::{
 };
 use reqwest::header::HeaderMap;
 use ssz::Decode;
-use types::Slot;
+use types::{Graffiti, Slot};
 use xatu_common::daisugi::{self, BlockContentsDaisugi};
 
 use crate::{
@@ -43,7 +43,7 @@ pub(crate) async fn produce(
         .get_validator_blocks_v3_path(
             Slot::new(slot),
             randao_reveal,
-            None,
+            Some(&Graffiti::default()),
             SkipRandaoVerification::Yes,
             Some(0),
             None,

@@ -6,10 +6,11 @@ use std::{
     time::Duration,
 };
 
+use alloy_json_rpc::RpcError;
 use alloy_primitives::B256;
 use alloy_pubsub::RawSubscription;
 use alloy_rpc_client::{ClientBuilder, RpcClient, WsConnect};
-use alloy_transport::TransportResult;
+use alloy_transport::{TransportError, TransportErrorKind, TransportResult};
 use anyhow::{Result, anyhow, bail};
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
@@ -30,6 +31,20 @@ pub(crate) struct ClientMetadata {
     pub(crate) version_minor: String,
     pub(crate) version_patch: String,
     pub(crate) initialized: bool,
+}
+
+fn without_url(e: TransportError) -> TransportError {
+    match e {
+        RpcError::Transport(TransportErrorKind::Custom(err)) => {
+            RpcError::Transport(TransportErrorKind::Custom(match err
+                .downcast::<alloy_transport_http::reqwest::Error>()
+            {
+                Ok(e) => Box::new(e.without_url()),
+                Err(err) => err,
+            }))
+        }
+        other => other,
+    }
 }
 
 pub(crate) fn parse_client_version(client_version: &str) -> ClientMetadata {
@@ -171,7 +186,7 @@ impl Client {
             tracing::debug!(
                 module = "sentry",
                 component = COMPONENT,
-                address = %config.ws_address,
+                address = %xatu_common::redact::origin(&config.ws_address),
                 "Connected to execution node WS endpoint"
             );
             Some(ws)
@@ -190,7 +205,7 @@ impl Client {
         tracing::debug!(
             module = "sentry",
             component = COMPONENT,
-            address = %config.rpc_address,
+            address = %xatu_common::redact::origin(&config.rpc_address),
             "Connected to execution node RPC endpoint"
         );
         Ok(Arc::new(Self {
@@ -218,8 +233,8 @@ impl Client {
             component = COMPONENT,
             client_version = %version,
             client_implementation = %meta.implementation,
-            ws_address = %self.config.ws_address,
-            rpc_address = %self.config.rpc_address,
+            ws_address = %xatu_common::redact::origin(&self.config.ws_address),
+            rpc_address = %xatu_common::redact::origin(&self.config.rpc_address),
             "Connected to execution client"
         );
         let me = self.clone();
@@ -293,7 +308,7 @@ impl Client {
         P: alloy_json_rpc::RpcSend,
         R: alloy_json_rpc::RpcRecv,
     {
-        Ok(self.http.request(method, params).await?)
+        Ok(self.http.request(method, params).await.map_err(without_url)?)
     }
 
     pub(crate) async fn batch<P: alloy_json_rpc::RpcSend>(
@@ -312,10 +327,10 @@ impl Client {
         batch
             .send()
             .await
-            .map_err(|e| anyhow!("batch call failed: {e}"))?;
+            .map_err(|e| anyhow!("batch call failed: {}", without_url(e)))?;
         let mut out = Vec::with_capacity(waiters.len());
         for w in waiters {
-            out.push(w.await.map_err(anyhow::Error::from));
+            out.push(w.await.map_err(|e| without_url(e).into()));
         }
         Ok(out)
     }
@@ -408,6 +423,61 @@ mod tests {
             ("Nethermind", "")
         );
         assert_eq!(parse_client_version("").implementation, "");
+    }
+
+    async fn serve(reply: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(reply).await;
+            }
+        });
+        port
+    }
+
+    fn assert_no_secrets(err: &str) {
+        for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+            assert!(!err.contains(secret), "{secret} in {err}");
+        }
+    }
+
+    #[tokio::test]
+    async fn rpc_errors_leave_out_the_address() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{").await;
+        for port in [refused, truncated] {
+            let config = ExecutionConfig {
+                rpc_address: format!(
+                    "http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET?key=QUERYSECRET"
+                ),
+                ..ExecutionConfig::default()
+            };
+            let client = Client::new(Arc::new(config), CancellationToken::new())
+                .await
+                .unwrap();
+            let call = client
+                .call::<_, String>("web3_clientVersion", ())
+                .await
+                .unwrap_err();
+            assert_no_secrets(&format!("{call:#}"));
+            let batch = client.batch("eth_chainId", &[()]).await.unwrap_err();
+            assert_no_secrets(&format!("{batch:#}"));
+        }
+        let config = ExecutionConfig {
+            websocket_enabled: true,
+            ws_address: format!("ws://USERSECRET:PASSSECRET@127.0.0.1:{refused}/PATHSECRET?key=QUERYSECRET"),
+            rpc_address: format!("http://127.0.0.1:{refused}"),
+            ..ExecutionConfig::default()
+        };
+        let Err(ws) = Client::new(Arc::new(config), CancellationToken::new()).await else {
+            unreachable!("dialed a closed port");
+        };
+        assert_no_secrets(&format!("{ws:#}"));
     }
 
     #[test]

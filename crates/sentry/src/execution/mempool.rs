@@ -7,6 +7,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+use alloy_primitives::B256;
 use anyhow::{Result, anyhow, bail};
 use futures::future::BoxFuture;
 use serde_json::{Map, Value, value::RawValue};
@@ -339,7 +340,7 @@ impl MempoolWatcher {
             Value::Null => Map::new(),
             Value::Object(m) => m,
             other => bail!(
-                "failed to unmarshal txpool_content response: json: cannot unmarshal {} into Go value of type map[string]interface {{}}",
+                "failed to unmarshal txpool_content response: expected an object, got {}",
                 json_kind(&other)
             ),
         };
@@ -369,7 +370,7 @@ impl MempoolWatcher {
                 };
                 for tx in txs.values() {
                     total += 1;
-                    let Some(hash) = tx.get("hash").and_then(Value::as_str) else {
+                    let Ok(hash) = tx_hash(tx) else {
                         continue;
                     };
                     all.insert(hash.to_string());
@@ -449,7 +450,7 @@ impl MempoolWatcher {
                     Value::Null => Ok(Vec::new()),
                     Value::Array(a) => Ok(a),
                     other => Err(anyhow!(
-                        "json: cannot unmarshal {} into Go value of type []json.RawMessage",
+                        "expected an array of transactions, got {}",
                         json_kind(&other)
                     )),
                 }
@@ -465,26 +466,13 @@ impl MempoolWatcher {
         let (mut processed, mut duplicates) = (0usize, 0usize);
         let mut all = std::collections::HashSet::new();
         for tx in &transactions {
-            let hash = match tx {
-                Value::Null => String::new(),
-                Value::Object(m) => match m.get("hash") {
-                    None | Some(Value::Null) => String::new(),
-                    Some(Value::String(h)) => h.clone(),
-                    Some(other) => {
-                        tracing::debug!(
-                            module = "sentry",
-                            component = COMPONENT,
-                            error = %format!("json: cannot unmarshal {} into Go struct field .hash of type string", json_kind(other)),
-                            "Failed to parse transaction data from eth_pendingTransactions"
-                        );
-                        continue;
-                    }
-                },
-                other => {
+            let hash = match tx_hash(tx) {
+                Ok(hash) => hash.to_string(),
+                Err(e) => {
                     tracing::debug!(
                         module = "sentry",
                         component = COMPONENT,
-                        error = %format!("json: cannot unmarshal {} into Go value of type struct {{ Hash string \"json:\\\"hash\\\"\" }}", json_kind(other)),
+                        error = %e,
                         "Failed to parse transaction data from eth_pendingTransactions"
                     );
                     continue;
@@ -873,6 +861,18 @@ impl MempoolWatcher {
     }
 }
 
+fn tx_hash(tx: &Value) -> Result<&str> {
+    let Value::Object(fields) = tx else {
+        bail!("expected a transaction object, got {}", json_kind(tx));
+    };
+    match fields.get("hash") {
+        None | Some(Value::Null) => bail!("transaction has no hash"),
+        Some(Value::String(hash)) if hash.parse::<B256>().is_ok() => Ok(hash),
+        Some(Value::String(hash)) => bail!("invalid transaction hash {hash:?}"),
+        Some(other) => bail!("expected a string transaction hash, got {}", json_kind(other)),
+    }
+}
+
 fn json_kind(v: &Value) -> &'static str {
     match v {
         Value::Null => "null",
@@ -881,5 +881,144 @@ fn json_kind(v: &Value) -> &'static str {
         Value::String(_) => "string",
         Value::Array(_) => "array",
         Value::Object(_) => "object",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn hash(n: u8) -> String {
+        format!("0x{}", hex::encode(B256::with_last_byte(n)))
+    }
+
+    fn malformed() -> Vec<Value> {
+        vec![
+            json!(null),
+            json!(7),
+            json!({}),
+            json!({"hash": null}),
+            json!({"hash": ""}),
+            json!({"hash": "0x01"}),
+            json!({"hash": 5}),
+        ]
+    }
+
+    fn valid(n: u8) -> Value {
+        json!({"hash": hash(n), "nonce": format!("0x{n}")})
+    }
+
+    fn pending_transactions() -> Value {
+        let mut txs = malformed();
+        txs.extend([valid(1), valid(2)]);
+        Value::Array(txs)
+    }
+
+    fn txpool_content() -> Value {
+        let account = |txs: Vec<Value>| -> Value {
+            Value::Object(
+                txs.into_iter()
+                    .enumerate()
+                    .map(|(nonce, tx)| (nonce.to_string(), tx))
+                    .collect(),
+            )
+        };
+        let mut pending = malformed();
+        let mut queued = pending.split_off(4);
+        pending.push(valid(3));
+        queued.push(valid(4));
+        json!({
+            "pending": {"0xaa": account(pending)},
+            "queued": {"0xbb": account(queued)},
+        })
+    }
+
+    async fn rpc(axum::Json(req): axum::Json<Value>) -> axum::Json<Value> {
+        let result = match req["method"].as_str() {
+            Some(PENDING_TRANSACTIONS) => pending_transactions(),
+            Some(TXPOOL_CONTENT) => txpool_content(),
+            other => panic!("unexpected method {other:?}"),
+        };
+        axum::Json(json!({"jsonrpc": "2.0", "id": req["id"], "result": result}))
+    }
+
+    async fn watcher(network: &str) -> Arc<MempoolWatcher> {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, axum::Router::new().route("/", axum::routing::post(rpc))).await
+        });
+        let config = Arc::new(ExecutionConfig {
+            rpc_address: format!("http://{addr}"),
+            ..Default::default()
+        });
+        let cancel = CancellationToken::new();
+        let client = Client::new(config.clone(), cancel.clone()).await.unwrap();
+        let process: ProcessCallback = Arc::new(|_, _| Box::pin(async { Ok(()) }));
+        MempoolWatcher::new(client, config, Metrics::new(network), process, None, cancel)
+    }
+
+    fn pending(watcher: &Arc<MempoolWatcher>) -> Vec<(String, Value)> {
+        let mut pending: Vec<(String, Value)> = lock(&watcher.pending)
+            .iter()
+            .map(|(h, r)| (h.clone(), r.tx_data.as_deref().cloned().unwrap()))
+            .collect();
+        pending.sort_by(|a, b| a.0.cmp(&b.0));
+        pending
+    }
+
+    fn counters(network: &str) -> Vec<String> {
+        let label = format!("network_id=\"{network}\"");
+        xatu_common::metrics::gather_text()
+            .lines()
+            .filter(|l| {
+                (l.starts_with("execution_tx_watcher_received_total")
+                    || l.starts_with("execution_tx_by_source_total"))
+                    && l.contains(&label)
+            })
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn malformed_pending_transactions_are_skipped() {
+        let network = "mempool-malformed-pending";
+        let watcher = watcher(network).await;
+
+        watcher.fetch_pending().await.unwrap();
+
+        assert_eq!(pending(&watcher), [(hash(1), valid(1)), (hash(2), valid(2))]);
+        assert_eq!(watcher.queue_len(), 2);
+        assert_eq!(
+            counters(network),
+            [
+                format!(
+                    "execution_tx_by_source_total{{network_id=\"{network}\",source=\"rpc_eth_pendingTransactions\"}} 2"
+                ),
+                format!("execution_tx_watcher_received_total{{network_id=\"{network}\"}} 2"),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn malformed_txpool_transactions_are_skipped() {
+        let network = "mempool-malformed-txpool";
+        let watcher = watcher(network).await;
+
+        watcher.fetch_txpool().await.unwrap();
+
+        assert_eq!(pending(&watcher), [(hash(3), valid(3)), (hash(4), valid(4))]);
+        assert_eq!(watcher.queue_len(), 2);
+        assert_eq!(
+            counters(network),
+            [
+                format!(
+                    "execution_tx_by_source_total{{network_id=\"{network}\",source=\"rpc_txpool_content\"}} 2"
+                ),
+                format!("execution_tx_watcher_received_total{{network_id=\"{network}\"}} 2"),
+            ]
+        );
     }
 }

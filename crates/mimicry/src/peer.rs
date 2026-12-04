@@ -120,13 +120,19 @@ pub(crate) async fn connect(ctx: Arc<Context>, cache: SharedCache, record: &str)
     })
 }
 
+pub(crate) struct Disconnect {
+    pub(crate) error: anyhow::Error,
+    pub(crate) status_received: bool,
+}
+
 impl ConnectedPeer {
-    pub(crate) async fn run(self) -> anyhow::Error {
+    pub(crate) async fn run(self) -> Disconnect {
         let hello = client::hello(&self.inner.ctx.key, &self.inner.ctx.client_name);
         let bootstrap = self.inner.ctx.bootstrap.clone();
         let reason = Box::pin(self.connection.run(hello, self.inner.as_ref(), bootstrap)).await;
         let reason = reason.unwrap_or_else(|| "unknown".into());
         tracing::debug!(node_record = %self.inner.node_record, reason = %reason, "disconnected from client");
+        let status_received = self.inner.lock().connected_labels.is_some();
         self.inner.mark_disconnected(&reason);
         self.inner
             .proc
@@ -141,7 +147,10 @@ impl ConnectedPeer {
         {
             tracing::warn!(error = %e, "failed to stop peer");
         }
-        anyhow!("disconnected from peer (reason {reason})")
+        Disconnect {
+            error: anyhow!("disconnected from peer (reason {reason})"),
+            status_received,
+        }
     }
 }
 

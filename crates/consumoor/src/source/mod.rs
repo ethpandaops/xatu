@@ -5,13 +5,14 @@ pub mod stream;
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Result, anyhow};
 use rdkafka::ClientConfig;
 use rdkafka::client::{ClientContext, OAuthToken};
-use rdkafka::consumer::{BaseConsumer, Consumer, ConsumerContext};
-use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
+use rdkafka::consumer::{BaseConsumer, Consumer, ConsumerContext, Rebalance};
+use rdkafka::topic_partition_list::{Offset, TopicPartitionList, TopicPartitionListElem};
 use regex::Regex;
 
 use crate::config::KafkaConfig;
@@ -25,6 +26,7 @@ const OAUTH_TOKEN_LIFETIME: Duration = Duration::from_hours(365 * 24);
 pub struct KafkaContext {
     oauth_token: Option<String>,
     oauth_token_served: AtomicBool,
+    checkpoint: Mutex<stream::Checkpointer>,
 }
 
 impl ClientContext for KafkaContext {
@@ -50,7 +52,20 @@ impl ClientContext for KafkaContext {
     }
 }
 
-impl ConsumerContext for KafkaContext {}
+impl ConsumerContext for KafkaContext {
+    fn pre_rebalance(&self, _consumer: &BaseConsumer<Self>, rebalance: &Rebalance<'_>) {
+        let mut checkpoint = self.checkpoint.lock().unwrap_or_else(PoisonError::into_inner);
+        match rebalance {
+            Rebalance::Assign(tpl) => {
+                checkpoint.assign(tpl.elements().iter().map(TopicPartitionListElem::partition));
+            }
+            Rebalance::Revoke(tpl) => {
+                checkpoint.revoke(tpl.elements().iter().map(TopicPartitionListElem::partition));
+            }
+            Rebalance::Error(_) => {}
+        }
+    }
+}
 
 pub fn base_client_config(cfg: &KafkaConfig) -> Result<(ClientConfig, KafkaContext)> {
     let mut context = KafkaContext::default();

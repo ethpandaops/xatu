@@ -19,7 +19,7 @@ use std::{
 use anyhow::{Context, Result};
 use futures::FutureExt;
 use tokio::{
-    sync::{SetOnce, mpsc},
+    sync::{SetOnce, mpsc, oneshot},
     time::sleep,
 };
 use tokio_util::sync::CancellationToken;
@@ -75,16 +75,22 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
-    start(config).await?;
+    start(config, CancellationToken::new(), oneshot::channel().0).await?;
     tracing::info!("Xatu discovery exited - cya!");
     Ok(())
 }
 
 /// Builds the discovery of a `xatu run` service from its `config` block,
 /// keeping node records in `ClickHouse` at `dsn` unless the block sets another
-/// coordinator. The returned future runs it until a shutdown signal; `xatu run`
-/// serves its metrics.
-pub fn service(dsn: &str, mut config: serde_yaml::Value) -> Result<impl Future<Output = Result<()>> + use<>> {
+/// coordinator. The returned future sends `ready` once it is up, and runs it
+/// until a shutdown signal or until `shutdown` is cancelled; `xatu run` serves
+/// its metrics.
+pub fn service(
+    dsn: &str,
+    mut config: serde_yaml::Value,
+    shutdown: CancellationToken,
+    ready: oneshot::Sender<()>,
+) -> Result<impl Future<Output = Result<()>> + use<>> {
     xatu_common::config::set_default(
         &mut config,
         &["coordinator", "type"],
@@ -94,10 +100,10 @@ pub fn service(dsn: &str, mut config: serde_yaml::Value) -> Result<impl Future<O
     let mut config: Config = xatu_common::config::from_value(config)?;
     config.metrics_addr.clear();
     config.validate()?;
-    Ok(start(config))
+    Ok(start(config, shutdown, ready))
 }
 
-async fn start(config: Config) -> Result<()> {
+async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&config.tracing, "xatu-discovery", &xatu_common::version::short())?;
     if let Some(addr) = &config.pprof_addr {
@@ -175,7 +181,11 @@ async fn start(config: Config) -> Result<()> {
         sink.start().await?;
     }
 
-    wait_for_signal().await;
+    let _ = ready.send(());
+    tokio::select! {
+        () = wait_for_signal() => {}
+        () = shutdown.cancelled() => {}
+    }
     cancel.cancel();
     tracing::info!("Flushing sinks");
     for sink in &sinks {
@@ -240,7 +250,7 @@ async fn apply_network_config(x: &mut XatuConfig) -> Result<()> {
     else {
         return Ok(());
     };
-    tracing::info!(url = %url, "Fetching network configuration from URL");
+    tracing::info!(url = %xatu_common::redact::origin(&url), "Fetching network configuration from URL");
     let fetched = devnet::fetch(&url)
         .await
         .context("failed to fetch network config")?;

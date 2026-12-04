@@ -82,6 +82,7 @@ pub(crate) struct Sentry {
     metrics: Metrics,
     base_meta: RwLock<Arc<ClientMeta>>,
     exported: AtomicU64,
+    failed_reported: AtomicU64,
     stream_counts: Mutex<HashMap<String, Arc<AtomicU64>>>,
     producers: Mutex<Vec<tokio::task::AbortHandle>>,
     subscriptions: Mutex<Vec<tokio::task::JoinHandle<()>>>,
@@ -127,6 +128,7 @@ impl Sentry {
             },
             base_meta: RwLock::new(Arc::new(ClientMeta::default())),
             exported: AtomicU64::new(0),
+            failed_reported: AtomicU64::new(0),
             stream_counts: Mutex::new(HashMap::new()),
             producers: Mutex::new(Vec::new()),
             subscriptions: Mutex::new(Vec::new()),
@@ -401,7 +403,7 @@ impl Sentry {
         };
         let rsp = match rsp {
             Ok(rsp) => rsp,
-            Err(e) => return Attempt::Failed(e.to_string()),
+            Err(e) => return Attempt::Failed(e.without_url().to_string()),
         };
         let mut stream = rsp.bytes_stream().fuse();
         let mut decoder = sse::Decoder::default();
@@ -1059,13 +1061,18 @@ impl Sentry {
         tracing::info!(
             module = "sentry",
             events_exported = self.exported.swap(0, Ordering::Relaxed),
-            events_failed = 0,
+            events_failed = self.failed_since_last_summary(),
             node_is_healthy = self.beacon.healthy(),
             node_is_syncing = %syncing,
             event_stream_events = %stream,
             "Summary of the last {}",
             duration::format(interval)
         );
+    }
+
+    fn failed_since_last_summary(&self) -> u64 {
+        let failed: u64 = self.sinks.iter().map(|sink| sink.failed_items()).sum();
+        failed.saturating_sub(self.failed_reported.swap(failed, Ordering::Relaxed))
     }
 
     pub(crate) fn spawn_producer<F>(&self, fut: F)
@@ -1227,6 +1234,12 @@ pub(crate) fn client_from_string(version: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use xatu_common::{
+        filter::EventFilterConfig,
+        output::BatchSink,
+        processor::{ItemExporter, Options, ShippingMethod},
+    };
+
     use crate::config::{EnabledConfig, EthereumConfig};
 
     use super::*;
@@ -1251,6 +1264,61 @@ mod tests {
         async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
             self.0.lock().unwrap().extend(events);
             Ok(())
+        }
+    }
+
+    async fn serve(reply: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(reply).await;
+            }
+        });
+        port
+    }
+
+    fn assert_no_secrets(err: &str) {
+        for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+            assert!(!err.contains(secret), "{secret} in {err}");
+        }
+    }
+
+    #[tokio::test]
+    async fn beacon_request_errors_leave_out_the_address() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        let unauthorized = serve(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n").await;
+        for port in [refused, unauthorized] {
+            let config = Config {
+                ethereum: EthereumConfig {
+                    beacon_node_address: format!(
+                        "http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET?key=QUERYSECRET"
+                    ),
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+            let sentry = Sentry::new(config, String::new(), beacon.clone(), Vec::new());
+            let (queue, _received) = mpsc::channel(1);
+            let url = beacon.url("/eth/v1/events?topics=head");
+            let Attempt::Failed(err) = sentry
+                .stream_events(&url, "head", &queue, &mut Overflow::new())
+                .await
+            else {
+                unreachable!("event stream from port {port} did not fail");
+            };
+            assert_no_secrets(&err);
+            if port == refused {
+                let Err(err) = crate::produce_block_v4::produce(&beacon, 1, "0x00").await else {
+                    unreachable!("block proposal from port {port} did not fail");
+                };
+                assert_no_secrets(&format!("{err:#}"));
+            }
         }
     }
 
@@ -1309,6 +1377,72 @@ mod tests {
             emitted.values().all(|n| *n == 1),
             "{:?}",
             emitted.iter().filter(|(_, n)| **n > 1).collect::<Vec<_>>()
+        );
+    }
+
+    struct Unavailable;
+
+    #[async_trait::async_trait]
+    impl ItemExporter<DecoratedEvent> for Unavailable {
+        async fn export_items(&self, _: &[Arc<DecoratedEvent>]) -> Result<()> {
+            Err(anyhow!("ingester unavailable"))
+        }
+    }
+
+    #[tokio::test]
+    async fn summary_reports_each_failed_export_once() {
+        let opts = Options {
+            max_queue_size: 100,
+            batch_timeout: Duration::from_secs(5),
+            export_timeout: Duration::ZERO,
+            max_export_batch_size: 10,
+            shipping_method: ShippingMethod::Sync,
+            workers: 1,
+        };
+        let failing = Arc::new(
+            BatchSink::new(
+                "summary",
+                "unavailable",
+                &EventFilterConfig::default(),
+                Arc::new(Unavailable),
+                opts,
+            )
+            .unwrap(),
+        );
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: "http://127.0.0.1:1".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        let sentry = Sentry::new(
+            config,
+            String::new(),
+            beacon,
+            vec![failing.clone(), Arc::new(Recorder::default())],
+        );
+        failing.start().await.unwrap();
+        let write = |n: usize| {
+            failing.handle_new_decorated_events((0..n).map(|_| Arc::new(DecoratedEvent::default())).collect())
+        };
+
+        assert!(write(4).await.is_err());
+        assert_eq!(sentry.failed_since_last_summary(), 4);
+        assert!(write(3).await.is_err());
+        assert_eq!(sentry.failed_since_last_summary(), 3);
+        assert_eq!(sentry.failed_since_last_summary(), 0);
+        let failed: Vec<String> = xatu_common::metrics::gather_text()
+            .lines()
+            .filter(|l| {
+                l.starts_with("xatu_processor_items_failed_total") && l.contains("_unavailable_summary")
+            })
+            .map(str::to_string)
+            .collect();
+        assert_eq!(
+            failed,
+            ["xatu_processor_items_failed_total{processor=\"xatu_output_unavailable_summary\"} 7"]
         );
     }
 

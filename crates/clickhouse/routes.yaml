@@ -1239,8 +1239,44 @@ tables:
       - 'payload.message?.gas_limit'
       - 'payload.message?.timestamp'
   node_record_consensus:
-    custom: true
     events: [NODE_RECORD_CONSENSUS]
+    let:
+      - client: 'consensus_client(str(payload.name))'
+      - geo: server.geo
+    require:
+      - payload.timestamp => nil Timestamp
+      - payload.finalized_epoch => nil FinalizedEpoch
+      - payload.head_slot => nil HeadSlot
+    columns:
+      peer_id_unique_key: 'when(is_set(str(payload.peer_id)), peer_key(str(payload.peer_id), network_name()))'
+      implementation: $client.implementation
+      version: $client.version
+      version_major: $client.version_major
+      version_minor: $client.version_minor
+      version_patch: $client.version_patch
+      next_fork_digest: 'nonempty_opt(payload.next_fork_digest)'
+      cgc: 'nonempty_opt(payload.cgc)'
+      finalized_epoch_start_date_time: 'or(additional.finalized_epoch.start_date_time, payload.finalized_epoch_start_date_time)'
+      head_slot_start_date_time: 'or(additional.head_slot.start_date_time, payload.head_slot_start_date_time)'
+      ip: 'when(is_set(str(payload.ip)), str(payload.ip))'
+      geo_longitude: 'some($geo.longitude)'
+      geo_latitude: 'some($geo.latitude)'
+      geo_autonomous_system_number: 'some($geo.autonomous_system_number)'
+      geo_autonomous_system_organization: 'some($geo.autonomous_system_organization)'
   node_record_execution:
-    custom: true
     events: [NODE_RECORD_EXECUTION]
+    let:
+      - client: 'execution_client(str(payload.name))'
+      - geo: server.geo
+    columns:
+      implementation: $client.implementation
+      version: $client.version
+      version_major: $client.version_major
+      version_minor: $client.version_minor
+      version_patch: $client.version_patch
+      capabilities: 'csv(str(payload.capabilities))'
+      ip: 'when(is_set(str(payload.ip)), str(payload.ip))'
+      geo_longitude: 'some($geo.longitude)'
+      geo_latitude: 'some($geo.latitude)'
+      geo_autonomous_system_number: 'some($geo.autonomous_system_number)'
+      geo_autonomous_system_organization: 'some($geo.autonomous_system_organization)'

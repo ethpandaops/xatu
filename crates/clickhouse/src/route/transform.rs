@@ -185,3 +185,46 @@ pub(crate) fn conn_direction(direction: Option<u32>) -> &'static str {
         Some(_) => "unknown",
     }
 }
+
+#[derive(Default)]
+pub(crate) struct Client<'a> {
+    pub(crate) implementation: String,
+    pub(crate) version: &'a str,
+    pub(crate) version_major: &'a str,
+    pub(crate) version_minor: &'a str,
+    pub(crate) version_patch: &'a str,
+}
+
+pub(crate) fn parse_consensus_client(name: &str) -> Client<'_> {
+    client(name, |parts, _| parts.len() > 2 && parts[0] == parts[1])
+}
+
+pub(crate) fn parse_execution_client(name: &str) -> Client<'_> {
+    client(name, |parts, implementation| {
+        implementation == "coregeth" && parts.len() > 2
+    })
+}
+
+fn client(name: &str, skip_one: fn(&[&str], &str) -> bool) -> Client<'_> {
+    let parts: Vec<&str> = name.splitn(4, '/').collect();
+    if parts.len() <= 1 {
+        return Client::default();
+    }
+    let implementation = parts[0].to_lowercase();
+    let version = if skip_one(&parts, &implementation) {
+        parts[2]
+    } else {
+        parts[1]
+    };
+    let mut numbers = version.splitn(3, '.');
+    let major = numbers.next().unwrap_or("");
+    let minor = numbers.next().unwrap_or("");
+    let patch = numbers.next().unwrap_or("");
+    Client {
+        implementation,
+        version,
+        version_major: major.strip_prefix('v').unwrap_or(major),
+        version_minor: minor,
+        version_patch: patch.find(['-', '+', ' ']).map_or(patch, |i| &patch[..i]),
+    }
+}

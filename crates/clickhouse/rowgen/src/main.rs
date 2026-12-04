@@ -653,6 +653,7 @@ async fn main() -> Result<()> {
              clippy::cast_lossless,\n    \
              clippy::manual_is_variant_and,\n    \
              clippy::obfuscated_if_else,\n    \
+             clippy::redundant_closure,\n    \
              clippy::unnecessary_lazy_evaluations,\n    \
              clippy::wildcard_imports,\n    \
              deprecated,\n    \

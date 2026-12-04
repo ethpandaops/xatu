@@ -15,7 +15,6 @@ mod beacon;
 mod canonical;
 mod execution;
 mod libp2p;
-mod node;
 
 pub(crate) mod prelude;
 

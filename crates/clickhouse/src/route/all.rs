@@ -1,4 +1,4 @@
-use crate::route::{Route, beacon, canonical, execution, generated, libp2p, node};
+use crate::route::{Route, beacon, canonical, execution, generated, libp2p};
 
 /// All registered routes in table-name order.
 pub fn all() -> Vec<Box<dyn Route>> {
@@ -10,8 +10,6 @@ pub fn all() -> Vec<Box<dyn Route>> {
         canonical::canonical_beacon_sync_committee::route(),
         execution::mempool_transaction::route(),
         libp2p::libp2p_peer::route(),
-        node::node_record_consensus::route(),
-        node::node_record_execution::route(),
     ]);
     routes.sort_by_key(|r| r.table_name());
     routes

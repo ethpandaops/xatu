@@ -7,6 +7,7 @@
     clippy::cast_lossless,
     clippy::manual_is_variant_and,
     clippy::obfuscated_if_else,
+    clippy::redundant_closure,
     clippy::unnecessary_lazy_evaluations,
     clippy::wildcard_imports,
     deprecated,
@@ -294,5 +295,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         mev_relay_bid_trace::route(),
         mev_relay_proposer_payload_delivered::route(),
         mev_relay_validator_registration::route(),
+        node_record_consensus::route(),
+        node_record_execution::route(),
     ]
 }

@@ -86,6 +86,14 @@ fn multiaddr() -> VK {
     ])
 }
 
+fn client() -> VK {
+    let mut members = vec![("implementation".to_string(), VK::Owned)];
+    for n in ["version", "version_major", "version_minor", "version_patch"] {
+        members.push((n.to_string(), VK::Str));
+    }
+    VK::Struct(members)
+}
+
 pub(crate) fn lookup(name: &str) -> Option<Func> {
     let f = |params, ret, fallible: bool, call| Func {
         params,
@@ -137,6 +145,14 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
         "depth_map" => f(&[P::Any], raw, false, "depth_map({0})"),
         "agent" => f(&[P::Str], agent, false, "parse_agent_version({0})"),
         "multiaddr" => f(&[P::Str], multiaddr, false, "parse_multiaddr({0})"),
+        "consensus_client" => f(&[P::Str], client, false, "parse_consensus_client({0})"),
+        "execution_client" => f(&[P::Str], client, false, "parse_execution_client({0})"),
+        "csv" => f(
+            &[P::Str],
+            raw,
+            false,
+            "nonempty({0}).map_or_else(Vec::new, |s| s.split(',').map(str::to_string).collect::<Vec<_>>())",
+        ),
         "conn_direction" => f(&[P::Any], str_, false, "conn_direction({0})"),
         "ns_to_ms" => f(&[P::Any], raw, false, "{0}.map(|v| v / 1_000_000)"),
         "peer_key_or_zero" => f(&[P::Str, P::Str], i64_, false, "peer_key_or_zero({0}, {1})"),

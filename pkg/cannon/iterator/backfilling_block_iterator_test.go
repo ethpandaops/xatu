@@ -2,7 +2,10 @@ package iterator
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"testing"
+	"time"
 
 	apiv1 "github.com/ethpandaops/go-eth2-client/api/v1"
 	"github.com/ethpandaops/go-eth2-client/spec"
@@ -12,6 +15,7 @@ import (
 	"github.com/ethpandaops/go-eth2-client/spec/gloas"
 	"github.com/ethpandaops/go-eth2-client/spec/phase0"
 	"github.com/pkg/errors"
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -347,4 +351,48 @@ func TestMinBackfillBlock(t *testing.T) {
 			assert.Equal(t, tt.want, minBackfillBlock(tt.cannonType))
 		})
 	}
+}
+
+func TestBackfillingBlock_GenesisStartCollectsBlocksBeforeFirstFinality(t *testing.T) {
+	finalizedRoot := phase0.Root{0x0a}
+
+	mock := &mockCeilingBeaconNode{
+		finality: finalityWithRoot(phase0.Root{}),
+		blocks: map[string]*spec.VersionedSignedBeaconBlock{
+			"0":                                   bellatrixBlock(0),
+			xatuethv1.RootAsString(finalizedRoot): bellatrixBlock(61),
+		},
+	}
+
+	config := &BackfillingBlockConfig{MaxRangeSize: 50}
+	config.Backfill.Enabled = true
+
+	metrics := NewBackfillingBlockMetrics(fmt.Sprintf("test_genesis_%d", time.Now().UnixNano()))
+	log := logrus.New()
+	log.SetOutput(io.Discard)
+
+	b := NewBackfillingBlock(log, "test", testNetworkID, xatu.CannonType_EXECUTION_CANONICAL_BLOCK,
+		newMemoryStore(), nil, &metrics, mock, config)
+
+	ctx := context.Background()
+
+	next, err := b.Next(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, BackFillingBlockNextResponse{From: 0, To: 0, Direction: BackfillingBlockDirectionHead}, *next)
+	require.NoError(t, b.UpdateLocation(ctx, next.From, next.To, next.Direction))
+
+	mock.finality = finalityWithRoot(finalizedRoot)
+
+	next, err = b.Next(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, BackFillingBlockNextResponse{From: 1, To: 50, Direction: BackfillingBlockDirectionHead}, *next)
+	require.NoError(t, b.UpdateLocation(ctx, next.From, next.To, next.Direction))
+
+	location, err := b.coordinator.GetCannonLocation(ctx, b.cannonType, testNetworkID)
+	require.NoError(t, err)
+
+	marker, err := b.GetMarker(location)
+	require.NoError(t, err)
+	assert.Equal(t, uint64(50), marker.GetFinalizedBlock())
+	assert.Equal(t, int64(0), marker.GetBackfillBlock(), "a backfill cursor at genesis must not be reseeded by a head step")
 }

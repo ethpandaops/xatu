@@ -209,6 +209,29 @@ async fn an_insert_abandoned_on_timeout_is_killed_on_the_server() {
     );
 }
 
+#[tokio::test(start_paused = true)]
+async fn the_insert_after_an_abandoned_one_waits_for_the_server_to_answer_a_probe() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let script = scripted_server(listener, 1, Duration::ZERO);
+    let writer = head_writer(port, "queryTimeout: 300ms, maxRetries: 0", "probe_test").unwrap();
+
+    assert!(!flush_head(&writer).await.unwrap(), "the first insert times out");
+    assert!(flush_head(&writer).await.unwrap(), "the second insert is written");
+    assert!(flush_head(&writer).await.unwrap(), "the third insert is written");
+
+    let log = log_of(&script);
+    let requests: Vec<&str> = log
+        .iter()
+        .map(|e| e.split(' ').next().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        requests,
+        ["INSERT", "KILL", "KILLED", "SELECT", "INSERT", "INSERT"],
+        "only the insert after the abandoned one is preceded by SELECT 1: {log:?}"
+    );
+}
+
 async fn reset_inserts(mut conn: TcpStream, seen: Arc<Mutex<Seen>>) {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 8192];

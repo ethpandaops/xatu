@@ -349,10 +349,6 @@ struct Idle {
     last_used: Instant,
 }
 
-// For the `chgo_pool_*` metrics: an acquire
-// that finds no idle connection dials one (an empty acquire), connections older
-// than `connMaxLifetime` close, and connections idle for `connMaxIdleTime`
-// close down to `minConns`.
 struct Pool {
     permits: Semaphore,
     max: usize,

@@ -74,14 +74,8 @@ const ACCESS_DENIED: i32 = 497;
 
 const MAX_EXECUTION_TIME: &str = "max_execution_time";
 
-// ClickHouse finishes an INSERT whose data it has received even after the client closes the connection or sends
-// Cancel, so an attempt abandoned on timeout or shutdown would still commit and its retry would write the rows a
-// second time. Every insert therefore carries the attempt's remaining time as `max_execution_time`, so the server
-// ends it at the timeout without any privilege, and the client waits a little longer for that answer before it
-// abandons the attempt. An abandoned insert's connection is closed and then, when the user may, its query is
-// cancelled with `KILL QUERY`. A server that stops reading its sockets runs every
-// request it has buffered once it resumes, so after an abandoned insert the next one waits for a `SELECT 1` answer
-// before sending its rows.
+// ClickHouse completes an INSERT whose data it has received even after the client disconnects or sends Cancel, and
+// once it resumes reading a socket it runs every request buffered there.
 #[derive(Default)]
 struct Abandoned {
     kills: Mutex<tokio::task::JoinSet<()>>,

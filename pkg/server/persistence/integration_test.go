@@ -589,6 +589,30 @@ func TestPersistenceIntegration(t *testing.T) {
 			assert.GreaterOrEqual(t, len(available), 1)
 		})
 
+		t.Run("ListAvailableExecutionNodeRecordsFreshestFirst", func(t *testing.T) {
+			stale := "enr:-IS4QExecFreshness-stale-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+			fresh := "enr:-IS4QExecFreshness-fresh-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+
+			for _, enr := range []string{stale, fresh} {
+				nodeRecord := createTestNodeRecord(enr)
+				nodeRecord.ETH2 = nil
+				require.NoError(t, tc.Client.InsertNodeRecords(ctx, []*node.Record{nodeRecord}))
+
+				execRecord := createTestExecutionRecord(enr)
+				execRecord.NetworkID = "560048"
+				require.NoError(t, tc.Client.InsertNodeRecordExecution(ctx, execRecord))
+			}
+
+			_, err := tc.DB.ExecContext(ctx,
+				"UPDATE node_record_execution SET create_time = now() - interval '3 days' WHERE enr = $1", stale)
+			require.NoError(t, err)
+
+			available, err := tc.Client.ListAvailableExecutionNodeRecords(ctx, "requesting-client", []string{}, []uint64{560048}, nil, nil, 1)
+			require.NoError(t, err)
+			require.Len(t, available, 1)
+			assert.Equal(t, fresh, *available[0])
+		})
+
 		t.Run("ListAvailableConsensusNodeRecords", func(t *testing.T) {
 			// Create consensus node records with different characteristics
 			testData := []struct {

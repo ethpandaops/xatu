@@ -1,0 +1,431 @@
+diff --git a/crates/freeze/src/datasets/transactions.rs b/crates/freeze/src/datasets/transactions.rs
+index a2c7ac0..f2f6a60 100644
+--- a/crates/freeze/src/datasets/transactions.rs
++++ b/crates/freeze/src/datasets/transactions.rs
+@@ -1,9 +1,10 @@
+ use crate::*;
+ use alloy::{
+     consensus::Transaction as ConsensusTransaction,
+-    primitives::{Address, TxKind, U256},
++    network::{AnyRpcTransaction, AnyTxEnvelope, ReceiptResponse},
++    primitives::{Address, TxKind, U128, U256, U64},
+     rpc::types::{
+-        Block, BlockTransactions, BlockTransactionsKind, Transaction, TransactionReceipt,
++        AnyTransactionReceipt, Block, BlockTransactionsKind, Transaction, TransactionReceipt,
+     },
+ };
+ use polars::prelude::*;
+@@ -21,7 +22,7 @@ pub struct Transactions {
+     to_address: Vec<Option<Vec<u8>>>,
+     value: Vec<U256>,
+     input: Vec<Vec<u8>>,
+-    gas_limit: Vec<u64>,
++    gas_limit: Vec<Option<u64>>,
+     gas_used: Vec<Option<u64>>,
+     gas_price: Vec<Option<u64>>,
+     transaction_type: Vec<u32>,
+@@ -31,13 +32,13 @@ pub struct Transactions {
+     n_input_bytes: Vec<u32>,
+     n_input_zero_bytes: Vec<u32>,
+     n_input_nonzero_bytes: Vec<u32>,
+-    n_rlp_bytes: Vec<u32>,
++    n_rlp_bytes: Vec<Option<u32>>,
+     block_hash: Vec<Vec<u8>>,
+     chain_id: Vec<u64>,
+     timestamp: Vec<u32>,
+-    r: Vec<Vec<u8>>,
+-    s: Vec<Vec<u8>>,
+-    v: Vec<bool>,
++    r: Vec<Option<Vec<u8>>>,
++    s: Vec<Option<Vec<u8>>>,
++    v: Vec<Option<bool>>,
+ }
+ 
+ #[async_trait::async_trait]
+@@ -78,80 +79,164 @@ impl Dataset for Transactions {
+ /// tuple representing transaction and optional receipt
+ pub type TransactionAndReceipt = (Transaction, Option<TransactionReceipt>);
+ 
++/// a block's transaction with its optional receipt
++#[derive(Clone, Debug)]
++pub enum BlockTransaction {
++    /// transaction of a type the Ethereum envelope decodes
++    Known(Transaction, Option<TransactionReceipt>),
++    /// transaction of a type the Ethereum envelope does not know
++    Unknown(AnyRpcTransaction, Option<AnyTransactionReceipt>),
++}
++
++enum DecodedTransaction {
++    Known(Transaction),
++    Unknown(AnyRpcTransaction),
++}
++
++impl DecodedTransaction {
++    fn from_address(&self) -> Address {
++        match self {
++            Self::Known(tx) => tx.from,
++            Self::Unknown(tx) => tx.from,
++        }
++    }
++
++    fn hash(&self) -> alloy::primitives::TxHash {
++        match self {
++            Self::Known(tx) => *tx.inner.tx_hash(),
++            Self::Unknown(tx) => match &tx.inner.inner {
++                AnyTxEnvelope::Ethereum(envelope) => *envelope.tx_hash(),
++                AnyTxEnvelope::Unknown(envelope) => envelope.hash,
++            },
++        }
++    }
++}
++
++fn decode_transaction(value: serde_json::Value) -> R<DecodedTransaction> {
++    match serde_json::from_value::<Transaction>(value.clone()) {
++        Ok(tx) => Ok(DecodedTransaction::Known(tx)),
++        Err(e) => match serde_json::from_value::<AnyRpcTransaction>(value) {
++            Ok(tx) if matches!(tx.inner.inner, AnyTxEnvelope::Unknown(_)) => {
++                Ok(DecodedTransaction::Unknown(tx))
++            }
++            _ => Err(err(&format!("could not decode transaction: {}", e))),
++        },
++    }
++}
++
++fn decode_receipt<T: serde::de::DeserializeOwned>(
++    value: Option<serde_json::Value>,
++) -> R<Option<T>> {
++    value
++        .map(serde_json::from_value)
++        .transpose()
++        .map_err(|e| err(&format!("could not decode transaction receipt: {}", e)))
++}
++
+ #[async_trait::async_trait]
+ impl CollectByBlock for Transactions {
+-    type Response = (Block, Vec<TransactionAndReceipt>, bool);
++    type Response = (Block<serde_json::Value>, Vec<BlockTransaction>, bool);
+ 
+     async fn extract(request: Params, source: Arc<Source>, query: Arc<Query>) -> R<Self::Response> {
+         let block = source
+-            .get_block(request.block_number()?, BlockTransactionsKind::Full)
++            .get_block_with_json_transactions(request.block_number()?)
+             .await?
+             .ok_or(CollectError::CollectError("block not found".to_string()))?;
+         let schema = query.schemas.get_schema(&Datatype::Transactions)?;
+ 
+         // 1. collect transactions and filter them if optional parameters are supplied
+         // filter by from_address
+-        let from_filter: Box<dyn Fn(&Transaction) -> bool + Send> =
++        let from_filter: Box<dyn Fn(&DecodedTransaction) -> bool + Send> =
+             if let Some(from_address) = &request.from_address {
+-                Box::new(move |tx| tx.from == Address::from_slice(from_address))
++                Box::new(move |tx| tx.from_address() == Address::from_slice(from_address))
+             } else {
+                 Box::new(|_| true)
+             };
+         // filter by to_address
+-        let to_filter: Box<dyn Fn(&Transaction) -> bool + Send> =
++        let to_filter: Box<dyn Fn(&DecodedTransaction) -> bool + Send> =
+             if let Some(to_address) = &request.to_address {
+-                Box::new(move |tx| match tx.inner.kind() {
+-                    TxKind::Create => false,
+-                    TxKind::Call(address) => address == Address::from_slice(to_address),
++                Box::new(move |tx| match tx {
++                    DecodedTransaction::Known(tx) => match tx.inner.kind() {
++                        TxKind::Create => false,
++                        TxKind::Call(address) => address == Address::from_slice(to_address),
++                    },
++                    DecodedTransaction::Unknown(_) => false,
+                 })
+             } else {
+                 Box::new(|_| true)
+             };
+-        let transactions: Vec<Transaction> = block
++        let mut transactions = Vec::new();
++        for value in block
+             .transactions
+-            .clone()
+             .as_transactions()
+-            .unwrap()
+-            .iter()
+-            .filter(|&x| from_filter(x))
+-            .filter(|&x| to_filter(x))
+-            .cloned()
+-            .collect();
++            .ok_or(CollectError::CollectError("block has no full transactions".to_string()))?
++        {
++            let tx = decode_transaction(value.clone())?;
++            if from_filter(&tx) && to_filter(&tx) {
++                transactions.push(tx);
++            }
++        }
+ 
+         // 2. collect receipts if necessary
+         // if transactions are filtered fetch by set of transaction hashes, else fetch all receipts
+         // in block
+-        let receipts: Vec<Option<_>> =
++        let receipts: Vec<Option<serde_json::Value>> =
+             if schema.has_column("gas_used") | schema.has_column("success") {
+                 // receipts required
++                let hashes = transactions.iter().map(DecodedTransaction::hash).collect();
+                 let receipts = if request.from_address.is_some() || request.to_address.is_some() {
+-                    source.get_tx_receipts(BlockTransactions::Full(transactions.clone())).await?
++                    source.get_json_tx_receipts(hashes).await?
+                 } else {
+-                    source.get_tx_receipts_in_block(&block).await?
++                    source.get_json_receipts_in_block(block.header.number, hashes).await?
+                 };
+                 receipts.into_iter().map(Some).collect()
+             } else {
+                 vec![None; block.transactions.len()]
+             };
+ 
+-        let transactions_with_receips = transactions.into_iter().zip(receipts).collect();
+-        Ok((block, transactions_with_receips, query.exclude_failed))
++        let transactions_with_receipts = transactions
++            .into_iter()
++            .zip(receipts)
++            .map(|(tx, receipt)| {
++                Ok(match tx {
++                    DecodedTransaction::Known(tx) => {
++                        BlockTransaction::Known(tx, decode_receipt(receipt)?)
++                    }
++                    DecodedTransaction::Unknown(tx) => {
++                        BlockTransaction::Unknown(tx, decode_receipt(receipt)?)
++                    }
++                })
++            })
++            .collect::<R<Vec<_>>>()?;
++        Ok((block, transactions_with_receipts, query.exclude_failed))
+     }
+ 
+     fn transform(response: Self::Response, columns: &mut Self, query: &Arc<Query>) -> R<()> {
+         let schema = query.schemas.get_schema(&Datatype::Transactions)?;
+         let (block, transactions_with_receipts, exclude_failed) = response;
+-        for (tx, receipt) in transactions_with_receipts.into_iter() {
+-            let gas_price = get_gas_price(&block, &tx);
+-            process_transaction(
+-                tx,
+-                receipt,
+-                columns,
+-                schema,
+-                exclude_failed,
+-                block.header.timestamp as u32,
+-                gas_price,
+-            )?;
++        for transaction in transactions_with_receipts.into_iter() {
++            match transaction {
++                BlockTransaction::Known(tx, receipt) => {
++                    let gas_price = get_gas_price(&block, &tx);
++                    process_transaction(
++                        tx,
++                        receipt,
++                        columns,
++                        schema,
++                        exclude_failed,
++                        block.header.timestamp as u32,
++                        gas_price,
++                    )?;
++                }
++                BlockTransaction::Unknown(tx, receipt) => process_unknown_transaction(
++                    tx,
++                    receipt,
++                    columns,
++                    schema,
++                    exclude_failed,
++                    block.header.timestamp as u32,
++                )?,
++            }
+         }
+         Ok(())
+     }
+@@ -241,7 +326,7 @@ pub(crate) fn process_transaction(
+     store!(schema, columns, nonce, tx.inner.nonce());
+     store!(schema, columns, value, tx.inner.value());
+     store!(schema, columns, input, tx.inner.input().to_vec());
+-    store!(schema, columns, gas_limit, tx.inner.gas_limit());
++    store!(schema, columns, gas_limit, Some(tx.inner.gas_limit()));
+     store!(schema, columns, success, success);
+     if schema.has_column("n_input_bytes") |
+         schema.has_column("n_input_zero_bytes") |
+@@ -254,7 +339,7 @@ pub(crate) fn process_transaction(
+         store!(schema, columns, n_input_nonzero_bytes, n_input_bytes - n_input_zero_bytes);
+     }
+     // in alloy eip2718_encoded_length is rlp_encoded_length
+-    store!(schema, columns, n_rlp_bytes, tx.inner.eip2718_encoded_length() as u32);
++    store!(schema, columns, n_rlp_bytes, Some(tx.inner.eip2718_encoded_length() as u32));
+     store!(schema, columns, gas_used, receipt.as_ref().map(|r| r.gas_used as u64));
+     // store!(schema, columns, gas_price, Some(receipt.unwrap().effective_gas_price as u64));
+     store!(schema, columns, gas_price, gas_price);
+@@ -269,9 +354,73 @@ pub(crate) fn process_transaction(
+     store!(schema, columns, timestamp, timestamp);
+     store!(schema, columns, block_hash, tx.block_hash.unwrap_or_default().to_vec());
+ 
+-    store!(schema, columns, v, tx.inner.signature().v());
+-    store!(schema, columns, r, tx.inner.signature().r().to_vec_u8());
+-    store!(schema, columns, s, tx.inner.signature().s().to_vec_u8());
++    store!(schema, columns, v, Some(tx.inner.signature().v()));
++    store!(schema, columns, r, Some(tx.inner.signature().r().to_vec_u8()));
++    store!(schema, columns, s, Some(tx.inner.signature().s().to_vec_u8()));
++
++    Ok(())
++}
++
++/// An EIP-8141 frame transaction has no single recipient, value, input or ECDSA signature, and its
++/// fee field is a total budget, so those columns stay empty and the gas price is the receipt's.
++fn process_unknown_transaction(
++    tx: AnyRpcTransaction,
++    receipt: Option<AnyTransactionReceipt>,
++    columns: &mut Transactions,
++    schema: &Table,
++    exclude_failed: bool,
++    timestamp: u32,
++) -> R<()> {
++    let success = if exclude_failed | schema.has_column("success") {
++        let success = receipt
++            .as_ref()
++            .map(|r| r.inner.status())
++            .ok_or_else(|| err("could not determine status of transaction"))?;
++        if exclude_failed & !success {
++            return Ok(())
++        }
++        success
++    } else {
++        false
++    };
++    let AnyTxEnvelope::Unknown(envelope) = &tx.inner.inner else {
++        return Err(err("expected a transaction of an unknown type"))
++    };
++    let fields = &envelope.inner.fields;
++    let quantity = |name: &str| {
++        fields.get_deserialized::<U128>(name).and_then(|v| v.ok()).map(|v| v.to::<u128>() as u64)
++    };
++
++    columns.n_rows += 1;
++    store!(schema, columns, block_number, tx.block_number.map(|x| x as u32));
++    store!(schema, columns, transaction_index, tx.transaction_index);
++    store!(schema, columns, transaction_hash, envelope.hash.to_vec());
++    store!(schema, columns, from_address, tx.from.to_vec());
++    store!(schema, columns, to_address, None);
++    store!(
++        schema,
++        columns,
++        nonce,
++        fields.get_deserialized::<U64>("nonce").and_then(|v| v.ok()).unwrap_or_default().to()
++    );
++    store!(schema, columns, value, U256::ZERO);
++    store!(schema, columns, input, Vec::new());
++    store!(schema, columns, gas_limit, quantity("gas"));
++    store!(schema, columns, success, success);
++    store!(schema, columns, n_input_bytes, 0);
++    store!(schema, columns, n_input_zero_bytes, 0);
++    store!(schema, columns, n_input_nonzero_bytes, 0);
++    store!(schema, columns, n_rlp_bytes, None);
++    store!(schema, columns, gas_used, receipt.as_ref().map(|r| r.gas_used as u64));
++    store!(schema, columns, gas_price, receipt.as_ref().map(|r| r.effective_gas_price as u64));
++    store!(schema, columns, transaction_type, envelope.ty() as u32);
++    store!(schema, columns, max_fee_per_gas, quantity("maxFeePerGas"));
++    store!(schema, columns, max_priority_fee_per_gas, quantity("maxPriorityFeePerGas"));
++    store!(schema, columns, timestamp, timestamp);
++    store!(schema, columns, block_hash, tx.block_hash.unwrap_or_default().to_vec());
++    store!(schema, columns, v, None);
++    store!(schema, columns, r, None);
++    store!(schema, columns, s, None);
+ 
+     Ok(())
+ }
+@@ -284,7 +433,7 @@ fn get_max_fee_per_gas(tx: &Transaction) -> Option<u64> {
+     }
+ }
+ 
+-pub(crate) fn get_gas_price(block: &Block, tx: &Transaction) -> Option<u64> {
++pub(crate) fn get_gas_price<T>(block: &Block<T>, tx: &Transaction) -> Option<u64> {
+     match &tx.inner {
+         alloy::consensus::TxEnvelope::Legacy(_) => tx.gas_price().map(|gas_price| gas_price as u64),
+         alloy::consensus::TxEnvelope::Eip2930(_) => {
+diff --git a/crates/freeze/src/types/sources.rs b/crates/freeze/src/types/sources.rs
+index 04b5c69..5036621 100644
+--- a/crates/freeze/src/types/sources.rs
++++ b/crates/freeze/src/types/sources.rs
+@@ -373,6 +373,81 @@ impl Source {
+         Self::map_err(self.provider.get_block_receipts(block_num.into()).await)
+     }
+ 
++    /// Gets the block at `block_num` with full transactions, each left as JSON, so that a
++    /// transaction of a type the Ethereum envelope does not know still decodes
++    pub async fn get_block_with_json_transactions(
++        &self,
++        block_num: u64,
++    ) -> Result<Option<Block<serde_json::Value>>> {
++        let _permit = self.permit_request().await;
++        Self::map_err(
++            self.provider
++                .client()
++                .request("eth_getBlockByNumber", (BlockNumberOrTag::Number(block_num), true))
++                .await,
++        )
++    }
++
++    /// Returns the receipts of a block's transactions as JSON, in transaction order.
++    /// Tries `eth_getBlockReceipts` first, and falls back to `eth_getTransactionReceipt`
++    pub async fn get_json_receipts_in_block(
++        &self,
++        block_num: u64,
++        tx_hashes: Vec<TxHash>,
++    ) -> Result<Vec<serde_json::Value>> {
++        let block_receipts: Result<Option<Vec<serde_json::Value>>> = {
++            let _permit = self.permit_request().await;
++            Self::map_err(
++                self.provider
++                    .client()
++                    .request("eth_getBlockReceipts", (BlockNumberOrTag::Number(block_num),))
++                    .await,
++            )
++        };
++        if let Ok(Some(receipts)) = block_receipts {
++            return Ok(receipts);
++        }
++
++        self.get_json_tx_receipts(tx_hashes).await
++    }
++
++    /// Returns the receipts of transactions as JSON using `eth_getTransactionReceipt`
++    pub async fn get_json_tx_receipts(
++        &self,
++        tx_hashes: Vec<TxHash>,
++    ) -> Result<Vec<serde_json::Value>> {
++        let mut tasks = Vec::new();
++        for tx_hash in tx_hashes {
++            let source = self.clone();
++            let task: task::JoinHandle<std::result::Result<serde_json::Value, CollectError>> =
++                task::spawn(async move {
++                    let receipt: Option<serde_json::Value> = {
++                        let _permit = source.permit_request().await;
++                        Self::map_err(
++                            source
++                                .provider
++                                .client()
++                                .request("eth_getTransactionReceipt", (tx_hash,))
++                                .await,
++                        )?
++                    };
++                    receipt.ok_or_else(|| {
++                        CollectError::CollectError("could not find tx receipt".to_string())
++                    })
++                });
++            tasks.push(task);
++        }
++        let mut receipts = Vec::new();
++        for task in tasks {
++            match task.await {
++                Ok(receipt) => receipts.push(receipt?),
++                Err(e) => return Err(CollectError::TaskFailed(e)),
++            }
++        }
++
++        Ok(receipts)
++    }
++
+     /// Returns traces created at given block
+     pub async fn trace_block(
+         &self,

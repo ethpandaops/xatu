@@ -100,27 +100,6 @@ fn hex_bytes<const N: usize>(s: &str) -> Option<[u8; N]> {
     hex::decode(s.trim_start_matches("0x")).ok()?.try_into().ok()
 }
 
-const KNOWN_NETWORKS: &[(&str, u64, u64)] = &[
-    ("0x00000000219ab540356cBB839Cbe05303d7705Fa", 1, 1),
-    ("0xff50ed3d0ec03aC01D4C79aAd74928BFF48a7b2b", 5, 5),
-    (
-        "0x7f02c3e3c98b133055b8b348b2ac625669ed295d",
-        11_155_111,
-        11_155_111,
-    ),
-    ("0x4242424242424242424242424242424242424242", 17000, 17000),
-    ("0x00000000219ab540356cBB839Cbe05303d7705Fa", 560_048, 560_048),
-];
-
-fn derive_network_id(spec: &HashMap<String, Value>) -> u64 {
-    let chain_id = spec_u64(spec, "DEPOSIT_CHAIN_ID").unwrap_or(0);
-    let address = spec_str(spec, "DEPOSIT_CONTRACT_ADDRESS").unwrap_or_default();
-    KNOWN_NETWORKS
-        .iter()
-        .find(|(a, c, _)| a.eq_ignore_ascii_case(address) && *c == chain_id)
-        .map_or(chain_id, |(_, _, id)| *id)
-}
-
 impl Chain {
     fn from_spec(spec: &HashMap<String, Value>, genesis_time: u64, gvr: [u8; 32]) -> Result<Self> {
         let mut forks = Vec::new();
@@ -158,7 +137,7 @@ impl Chain {
             genesis_time,
             seconds_per_slot: spec_u64(spec, "SECONDS_PER_SLOT").context("spec missing SECONDS_PER_SLOT")?,
             slots_per_epoch: spec_u64(spec, "SLOTS_PER_EPOCH").context("spec missing SLOTS_PER_EPOCH")?,
-            network_id: derive_network_id(spec),
+            network_id: spec_u64(spec, "DEPOSIT_CHAIN_ID").unwrap_or(0),
             gvr,
             forks,
             blob_schedule,

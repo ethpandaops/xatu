@@ -5,7 +5,7 @@ name: Build branch image
 #
 #   <name>, <name>-<sha7>                distroless, amd64 + arm64
 #   <name>-debian, <name>-<sha7>-debian  debian, amd64 + arm64
-#   <name>-cryo, <name>-<sha7>-cryo      xatu+cryo (EL cannon), amd64 only
+#   <name>-cryo, <name>-<sha7>-cryo      xatu+cryo (EL cannon), amd64 + arm64
 #
 # <name> is <network> for release/<network> (the devnet images, e.g.
 # xatu:glamsterdam-devnet-11), else the branch name or the docker_tag input.
@@ -156,9 +156,9 @@ jobs:
           fi
 
           # A Docker tag is at most 128 characters; the longest has the
-          # 15-character -<sha7>-debian suffix.
-          if [[ $build == true && ! $name =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,112}$ ]]; then
-            echo "::error::${name} can't be a Docker tag: it must start with [A-Za-z0-9_] and be at most 113 characters."
+          # 19-character -<sha7>-cryo-arm64 suffix.
+          if [[ $build == true && ! $name =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,108}$ ]]; then
+            echo "::error::${name} can't be a Docker tag: it must start with [A-Za-z0-9_] and be at most 109 characters."
             exit 1
           fi
 
@@ -206,25 +206,30 @@ jobs:
           mirror: "false"
 
   # As in release.yaml: cryo is compiled from Rust source in ./Dockerfile,
-  # amd64 only, reusing the ref-agnostic registry cache of the cryo-builder
-  # stage. Only release branches write that cache, as alpha releases did; PR
-  # and dispatched builds read it, like the PR smoke tests.
-  cryo:
-    name: Build xatu+cryo image
+  # natively per architecture, reusing the ref-agnostic registry cache of the
+  # cryo-builder stage. Only release branches write that cache, as alpha
+  # releases did; PR and dispatched builds read it, like the PR smoke tests.
+  cryo-build:
+    name: Build xatu+cryo image (${{ matrix.arch }})
     needs: prinfo
     if: needs.prinfo.outputs.build == 'true'
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            cache: cryo
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            cache: cryo-arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
     env:
       NAME: ${{ needs.prinfo.outputs.name }}
       SHA7: ${{ needs.prinfo.outputs.sha7 }}
-    outputs:
-      digests: ${{ steps.attest.outputs.digests }}
     steps:
       - name: Checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -250,23 +255,57 @@ jobs:
             chmod 0644 "${patches[@]}"
           fi
       - name: Build and push xatu+cryo image
-        id: build
         uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
         with:
           context: .
           file: Dockerfile
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           push: true
           provenance: false
           sbom: false
           build-args: |
             VERSION=${{ env.NAME }}
             GIT_COMMIT=${{ env.SHA7 }}
-          tags: |
-            ghcr.io/ethpandaops/xatu:${{ env.NAME }}-cryo
-            ghcr.io/ethpandaops/xatu:${{ env.NAME }}-${{ env.SHA7 }}-cryo
-          cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo
-          cache-to: ${{ needs.prinfo.outputs.release == 'true' && 'type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo,mode=max,ignore-error=true' || '' }}
+          tags: ghcr.io/ethpandaops/xatu:${{ env.NAME }}-${{ env.SHA7 }}-cryo-${{ matrix.arch }}
+          cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:${{ matrix.cache }}
+          cache-to: ${{ needs.prinfo.outputs.release == 'true' && format('type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:{0},mode=max,ignore-error=true', matrix.cache) || '' }}
+
+  cryo:
+    name: Publish xatu+cryo image
+    needs: [prinfo, cryo-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/ethpandaops/xatu
+      NAME: ${{ needs.prinfo.outputs.name }}
+      SHA7: ${{ needs.prinfo.outputs.sha7 }}
+    outputs:
+      digests: ${{ steps.attest.outputs.digests }}
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - name: Login to GHCR
+        uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Join the per-architecture images
+        id: index
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            --tag "${IMAGE}:${NAME}-cryo" \
+            --tag "${IMAGE}:${NAME}-${SHA7}-cryo" \
+            "${IMAGE}:${NAME}-${SHA7}-cryo-amd64" \
+            "${IMAGE}:${NAME}-${SHA7}-cryo-arm64"
+          digest=$(docker buildx imagetools inspect "${IMAGE}:${NAME}-${SHA7}-cryo" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
       - name: Attest xatu+cryo image
         id: attest
         uses: ethpandaops/actions/mirror-image@738aeadbcdc54f1c9af659d35f8ef29dd5c0fae6
@@ -275,7 +314,7 @@ jobs:
           tags: |
             ${{ env.NAME }}-cryo
             ${{ env.NAME }}-${{ env.SHA7 }}-cryo
-          digest: ${{ steps.build.outputs.digest }}
+          digest: ${{ steps.index.outputs.digest }}
           mirror: "false"
 
   # Separate job, so "Re-run failed jobs" retries only the mirror and never

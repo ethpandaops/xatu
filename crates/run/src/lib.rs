@@ -258,8 +258,6 @@ fn clickhouse_output(
     serde_yaml::Value::Mapping(output)
 }
 
-/// Puts `output` first in the outputs list at `path` of a service's config
-/// block, creating the list when the block has none.
 fn prepend_output(config: &mut serde_yaml::Value, path: &[&str], output: serde_yaml::Value) {
     xatu_common::config::set_default(config, path, serde_yaml::Value::Sequence(Vec::new()));
     let mut node = config;

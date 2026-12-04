@@ -382,13 +382,17 @@ fn start_coordinator_seeds(
                     .await
                     .map_err(|e| (e, "Failed to get a consensus discovery node record")),
             ];
+            let mut seeds = Vec::new();
             for record in records {
                 match record {
-                    Ok(record) => match disc.update_boot_nodes(&[record]) {
-                        Ok(()) => disc.start(restart, found.clone(), cancel.clone()),
-                        Err(e) => tracing::error!(error = %e, "Failed to update discV5 boot nodes"),
-                    },
+                    Ok(record) => seeds.push(record),
                     Err((e, msg)) => tracing::error!(error = %e, "{msg}"),
+                }
+            }
+            if !seeds.is_empty() {
+                match disc.update_coordinator_records(&seeds) {
+                    Ok(()) => disc.start(restart, found.clone(), cancel.clone()),
+                    Err(e) => tracing::error!(error = %e, "Failed to update discV5 boot nodes"),
                 }
             }
             tokio::select! {
@@ -652,4 +656,118 @@ fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &Cancell
             });
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::Ipv4Addr;
+
+    use discv5::Enr;
+    use enr::CombinedKey;
+    use tonic::{
+        Request, Response, Status,
+        codec::CompressionEncoding,
+        transport::{Server, server::TcpIncoming},
+    };
+    use xatu_proto::xatu::{
+        self as x,
+        coordinator_server::{self, CoordinatorServer},
+    };
+
+    use super::*;
+
+    #[derive(Clone)]
+    struct Seeds(String);
+
+    macro_rules! coordinator {
+        ($($rpc:ident($req:ident) -> $res:ident),* $(,)?) => {
+            #[tonic::async_trait]
+            impl coordinator_server::Coordinator for Seeds {
+                $(async fn $rpc(&self, _: Request<x::$req>) -> std::result::Result<Response<x::$res>, Status> {
+                    Err(Status::unimplemented(stringify!($rpc)))
+                })*
+
+                async fn get_discovery_consensus_node_record(
+                    &self,
+                    _: Request<x::GetDiscoveryConsensusNodeRecordRequest>,
+                ) -> std::result::Result<Response<x::GetDiscoveryConsensusNodeRecordResponse>, Status> {
+                    Ok(Response::new(x::GetDiscoveryConsensusNodeRecordResponse {
+                        node_record: self.0.clone(),
+                    }))
+                }
+            }
+        };
+    }
+
+    coordinator! {
+        create_node_records(CreateNodeRecordsRequest) -> CreateNodeRecordsResponse,
+        list_stalled_execution_node_records(ListStalledExecutionNodeRecordsRequest) -> ListStalledExecutionNodeRecordsResponse,
+        create_execution_node_record_status(CreateExecutionNodeRecordStatusRequest) -> CreateExecutionNodeRecordStatusResponse,
+        coordinate_execution_node_records(CoordinateExecutionNodeRecordsRequest) -> CoordinateExecutionNodeRecordsResponse,
+        list_stalled_consensus_node_records(ListStalledConsensusNodeRecordsRequest) -> ListStalledConsensusNodeRecordsResponse,
+        create_consensus_node_record_status(CreateConsensusNodeRecordStatusRequest) -> CreateConsensusNodeRecordStatusResponse,
+        create_consensus_node_record_statuses(CreateConsensusNodeRecordStatusesRequest) -> CreateConsensusNodeRecordStatusesResponse,
+        coordinate_consensus_node_records(CoordinateConsensusNodeRecordsRequest) -> CoordinateConsensusNodeRecordsResponse,
+        get_discovery_node_record(GetDiscoveryNodeRecordRequest) -> GetDiscoveryNodeRecordResponse,
+        get_discovery_execution_node_record(GetDiscoveryExecutionNodeRecordRequest) -> GetDiscoveryExecutionNodeRecordResponse,
+        get_cannon_location(GetCannonLocationRequest) -> GetCannonLocationResponse,
+        upsert_cannon_location(UpsertCannonLocationRequest) -> UpsertCannonLocationResponse,
+        get_relay_monitor_location(GetRelayMonitorLocationRequest) -> GetRelayMonitorLocationResponse,
+        upsert_relay_monitor_location(UpsertRelayMonitorLocationRequest) -> UpsertRelayMonitorLocationResponse,
+    }
+
+    async fn serve(seeds: Seeds) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        tokio::spawn(
+            Server::builder()
+                .add_service(
+                    CoordinatorServer::new(seeds)
+                        .accept_compressed(CompressionEncoding::Gzip)
+                        .send_compressed(CompressionEncoding::Gzip),
+                )
+                .serve_with_incoming(TcpIncoming::from(listener)),
+        );
+        address
+    }
+
+    fn enr(last_octet: u8) -> String {
+        Enr::builder()
+            .ip4(Ipv4Addr::new(198, 51, 100, last_octet))
+            .udp4(30303)
+            .tcp4(30303)
+            .build(&CombinedKey::generate_secp256k1())
+            .unwrap()
+            .to_base64()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn coordinator_records_join_the_configured_boot_nodes() {
+        let (boot, seed) = (enr(1), enr(2));
+        let config = XatuConfig {
+            address: serve(Seeds(seed.clone())).await,
+            disc_v4: false,
+            restart: Duration::from_secs(10),
+            boot_nodes: vec![boot.clone()],
+            ..XatuConfig::default()
+        };
+        let (found_tx, mut found_rx) = mpsc::channel(64);
+        let cancel = CancellationToken::new();
+        let v5 = Arc::new(DiscV5::new());
+        start_p2p(&P2pKind::Xatu(config), &DiscV4::new(), &v5, &found_tx, &cancel).unwrap();
+
+        let mut found = Vec::new();
+        let _ = tokio::time::timeout(Duration::from_secs(35), async {
+            while let Some((record, _)) = found_rx.recv().await {
+                found.push(record);
+            }
+        })
+        .await;
+        cancel.cancel();
+        v5.stop().await;
+
+        let seen = |r: &str| found.iter().filter(|f| *f == r).count();
+        assert!(seen(&seed) >= 2, "{found:?}");
+        assert!(seen(&boot) >= 3, "{found:?}");
+    }
 }

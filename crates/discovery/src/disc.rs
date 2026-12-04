@@ -213,22 +213,46 @@ pub(crate) fn parse_v4_boot(records: &[String]) -> Result<Vec<NodeRecord>> {
         .collect()
 }
 
+#[derive(Default)]
+struct V5Boot {
+    configured: Vec<Enr>,
+    coordinator: Vec<Enr>,
+}
+
+impl V5Boot {
+    fn all(&self) -> Vec<Enr> {
+        self.configured.iter().chain(&self.coordinator).cloned().collect()
+    }
+}
+
 pub(crate) struct DiscV5 {
-    boot: Arc<Mutex<Vec<Enr>>>,
+    boot: Arc<Mutex<V5Boot>>,
     task: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl DiscV5 {
     pub(crate) fn new() -> Self {
         Self {
-            boot: Arc::new(Mutex::new(Vec::new())),
+            boot: Arc::default(),
             task: Mutex::new(None),
         }
     }
 
     pub(crate) fn update_boot_nodes(&self, records: &[String]) -> Result<()> {
         let parsed = parse_v5_boot(records)?;
-        *self.boot.lock().unwrap_or_else(PoisonError::into_inner) = parsed;
+        self.boot
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .configured = parsed;
+        Ok(())
+    }
+
+    pub(crate) fn update_coordinator_records(&self, records: &[String]) -> Result<()> {
+        let parsed = parse_v5_boot(records)?;
+        self.boot
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .coordinator = parsed;
         Ok(())
     }
 
@@ -249,7 +273,7 @@ impl DiscV5 {
         let boot = self.boot.clone();
         *task = Some(tokio::spawn(async move {
             loop {
-                let boot = boot.lock().unwrap_or_else(PoisonError::into_inner).clone();
+                let boot = boot.lock().unwrap_or_else(PoisonError::into_inner).all();
                 let round = cancel.child_token();
                 let res = run_v5(boot, tx.clone(), round.clone(), restart).await;
                 round.cancel();

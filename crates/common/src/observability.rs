@@ -3,7 +3,7 @@ use std::{
     future::Future,
     sync::{
         Arc, LazyLock, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -185,6 +185,7 @@ const OTELGRPC_SCOPE: &str = "go.opentelemetry.io/contrib/instrumentation/google
 const OTEL_CONTRIB_VERSION: &str = "0.70.0";
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
+static ACTIVE_GUARDS: AtomicUsize = AtomicUsize::new(0);
 
 struct Pipeline {
     processor: BatchSpanProcessor,
@@ -285,15 +286,16 @@ pub fn tracer() -> &'static SdkTracer {
     &TRACER
 }
 
-/// Flushes and shuts the trace pipeline down (5 s budget) when dropped.
-#[must_use = "dropping the guard shuts tracing down"]
+/// Flushes and shuts the trace pipeline down (5 s budget) when the last
+/// active guard is dropped.
+#[must_use = "dropping the last guard shuts tracing down"]
 pub struct Guard {
     active: bool,
 }
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        if !self.active {
+        if !self.active || ACTIVE_GUARDS.fetch_sub(1, Ordering::AcqRel) != 1 {
             return;
         }
         if let Err(e) = PROVIDER.shutdown_with_timeout(SHUTDOWN_TIMEOUT) {
@@ -307,6 +309,11 @@ impl Drop for Guard {
 /// with a parent-based ratio sampler at `sampling.rate`, installs the W3C trace
 /// context and baggage propagators, and enables spans from `xatu*` crates'
 /// `tracing` spans. Keep the guard alive for the life of the component.
+///
+/// Every later call in the same process, such as another service under
+/// `xatu run`, validates its own config and then shares the pipeline the first
+/// call created, so all services' spans keep being exported until the last
+/// guard is dropped.
 pub fn setup(config: &TracingConfig, service_name: &str, service_version: &str) -> Result<Guard> {
     if !config.enabled {
         return Ok(Guard { active: false });
@@ -317,18 +324,19 @@ pub fn setup(config: &TracingConfig, service_name: &str, service_version: &str) 
             "create trace provider: creating OTLP trace exporter: insecure HTTP endpoint cannot use TLS client configuration"
         );
     }
-    let resource = Resource::builder()
-        .with_service_name(service_name.to_string())
-        .with_attribute(KeyValue::new("service.version", service_version.to_string()))
-        .build();
     let exporter =
         exporter(config).map_err(|e| anyhow!("create trace provider: creating OTLP trace exporter: {e}"))?;
-    let mut processor = BatchSpanProcessor::builder(exporter).build();
-    processor.set_resource(&resource);
-    let sampler = Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(config.sampling.rate)));
-    PIPELINE
-        .set(Pipeline { processor, sampler })
-        .map_err(|_| anyhow!("create trace provider: tracing is already set up"))?;
+    if PIPELINE.get().is_none() {
+        let resource = Resource::builder()
+            .with_service_name(service_name.to_string())
+            .with_attribute(KeyValue::new("service.version", service_version.to_string()))
+            .build();
+        let mut processor = BatchSpanProcessor::builder(exporter).build();
+        processor.set_resource(&resource);
+        let sampler = Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(config.sampling.rate)));
+        let _ = PIPELINE.set(Pipeline { processor, sampler });
+    }
+    ACTIVE_GUARDS.fetch_add(1, Ordering::AcqRel);
     opentelemetry::global::set_text_map_propagator(propagator());
     opentelemetry::global::set_tracer_provider(PROVIDER.clone());
     ENABLED.store(true, Ordering::Relaxed);

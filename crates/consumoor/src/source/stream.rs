@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::pin::pin;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
+use parking_lot::Mutex;
 use rdkafka::Message as _;
 use rdkafka::consumer::{CommitMode, Consumer, StreamConsumer};
 use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
@@ -249,10 +250,7 @@ impl TopicStream {
             if batch.is_empty() {
                 continue;
             }
-            checkpoint
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .track(&batch);
+            checkpoint.lock().track(&batch);
             let this = self.clone();
             let checkpoint = checkpoint.clone();
             let shutdown_rx = shutdown.clone();
@@ -260,10 +258,7 @@ impl TopicStream {
             in_flight.spawn(async move {
                 let _permit = permit;
                 if this.process_with_replay(&batch, shutdown_rx).await {
-                    let offsets = checkpoint
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .ack(&batch);
+                    let offsets = checkpoint.lock().ack(&batch);
                     this.store(&offsets);
                 }
             });

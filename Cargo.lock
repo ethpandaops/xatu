@@ -10429,6 +10429,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "clap",
+ "parking_lot",
  "prost",
  "prost-reflect",
  "rdkafka",

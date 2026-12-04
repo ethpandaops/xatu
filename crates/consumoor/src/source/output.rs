@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
+use parking_lot::Mutex;
 use prost::Message as _;
 use prost_reflect::{DescriptorPool, DeserializeOptions, DynamicMessage, MessageDescriptor};
 use tokio::sync::watch;
@@ -63,12 +64,7 @@ struct RetryGate {
 
 impl RetryGates {
     fn get(&self, table: &'static str) -> Arc<RetryGate> {
-        self.tables
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .entry(table)
-            .or_default()
-            .clone()
+        self.tables.lock().entry(table).or_default().clone()
     }
 }
 

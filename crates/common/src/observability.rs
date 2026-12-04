@@ -923,14 +923,9 @@ pub(crate) fn http_client_context(parent: Option<&Context>, url: &reqwest::Url) 
     if parent.span().span_context().is_valid() {
         return Some(parent);
     }
-    let mut full = url.clone();
-    if !full.username().is_empty() || full.password().is_some() {
-        let _ = full.set_username("REDACTED");
-        let _ = full.set_password(Some("REDACTED"));
-    }
     let attributes = vec![
         KeyValue::new("http.request.method", "POST"),
-        KeyValue::new("url.full", full.to_string()),
+        KeyValue::new("url.full", crate::redact::origin(url.as_str())),
         KeyValue::new("server.address", url.host_str().unwrap_or_default().to_string()),
         KeyValue::new(
             "server.port",

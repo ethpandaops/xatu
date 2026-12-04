@@ -64,3 +64,4 @@ rpcbootstrap = [
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+opentelemetry-proto.workspace = true

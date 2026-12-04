@@ -946,6 +946,40 @@ func BuildListOtelMetricsSumQuery(req *ListOtelMetricsSumRequest, options ...Que
 		}
 	}
 
+	// Add filter for column: value_int
+	if req.ValueInt != nil {
+		switch filter := req.ValueInt.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("value_int", "=", filter.Eq)
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("value_int", "!=", filter.Ne)
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("value_int", "<", filter.Lt)
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("value_int", "<=", filter.Lte)
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("value_int", ">", filter.Gt)
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("value_int", ">=", filter.Gte)
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("value_int", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("value_int", Int64SliceToInterface(filter.In.Values))
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("value_int", Int64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("value_int")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("value_int")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -1043,7 +1077,7 @@ func BuildListOtelMetricsSumQuery(req *ListOtelMetricsSumRequest, options ...Que
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "start_date_time", "node_id", "service_name", "process_id", "scope_name", "metric_name", "metric_unit", "attributes", "value", "aggregation_temporality", "is_monotonic", "flags", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+		validFields := []string{"updated_date_time", "event_date_time", "start_date_time", "node_id", "service_name", "process_id", "scope_name", "metric_name", "metric_unit", "attributes", "value", "aggregation_temporality", "is_monotonic", "flags", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "value_int"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1057,7 +1091,7 @@ func BuildListOtelMetricsSumQuery(req *ListOtelMetricsSumRequest, options ...Que
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "toUnixTimestamp64Micro(`start_date_time`) AS `start_date_time`", "toUnixTimestamp64Nano(`_t`.`start_date_time`) AS `start_date_time_unix_nano`", "node_id", "service_name", "process_id", "scope_name", "metric_name", "metric_unit", "attributes", "value", "aggregation_temporality", "is_monotonic", "flags", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "toUnixTimestamp64Micro(`start_date_time`) AS `start_date_time`", "toUnixTimestamp64Nano(`_t`.`start_date_time`) AS `start_date_time_unix_nano`", "node_id", "service_name", "process_id", "scope_name", "metric_name", "metric_unit", "attributes", "value", "aggregation_temporality", "is_monotonic", "flags", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "value_int"}
 
 	return BuildParameterizedQuery("otel_metrics_sum", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1077,7 +1111,7 @@ func BuildGetOtelMetricsSumQuery(req *GetOtelMetricsSumRequest, options ...Query
 	orderByClause := " ORDER BY meta_network_name, metric_name, _t.event_date_time, node_id, service_name, process_id, scope_name, attributes, _t.start_date_time"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "toUnixTimestamp64Micro(`start_date_time`) AS `start_date_time`", "toUnixTimestamp64Nano(`_t`.`start_date_time`) AS `start_date_time_unix_nano`", "node_id", "service_name", "process_id", "scope_name", "metric_name", "metric_unit", "attributes", "value", "aggregation_temporality", "is_monotonic", "flags", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "toUnixTimestamp64Micro(`start_date_time`) AS `start_date_time`", "toUnixTimestamp64Nano(`_t`.`start_date_time`) AS `start_date_time_unix_nano`", "node_id", "service_name", "process_id", "scope_name", "metric_name", "metric_unit", "attributes", "value", "aggregation_temporality", "is_monotonic", "flags", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "value_int"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_metrics_sum", columns, qb, orderByClause, 1, 0, options...)

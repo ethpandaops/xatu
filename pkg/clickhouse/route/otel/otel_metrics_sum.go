@@ -1,6 +1,8 @@
 package otel
 
 import (
+	chproto "github.com/ClickHouse/ch-go/proto"
+
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
 	"github.com/ethpandaops/xatu/pkg/proto/telemetry/metrics"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
@@ -20,8 +22,10 @@ func (b *otelMetricsSumBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 
 	if v, ok := p.GetValue().(*metrics.Sum_AsInt); ok {
 		b.Value.Append(float64(v.AsInt))
+		b.ValueInt.Append(chproto.NewNullable(v.AsInt))
 	} else {
 		b.Value.Append(p.GetAsDouble())
+		b.ValueInt.Append(chproto.Nullable[int64]{})
 	}
 
 	b.AggregationTemporality.Append(p.GetAggregationTemporality())

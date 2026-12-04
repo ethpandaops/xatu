@@ -58,8 +58,45 @@ func (b *otelClTrafficContextBatch) FlattenTo(event *xatu.DecoratedEvent) error 
 		col.Append(append([]string{}, columns[c]...))
 	}
 
+	stream := p.GetStreamIo()
+	b.StreamIoRxStatus.Append(trafficText(stream.GetRx().GetStatus()))
+	b.StreamIoRxHook.Append(trafficText(stream.GetRx().GetHook()))
+	b.StreamIoRxDispatchBeforeHook.Append(trafficText(stream.GetRx().GetDispatchBeforeHook()))
+	b.StreamIoTxStatus.Append(trafficText(stream.GetTx().GetStatus()))
+	b.StreamIoTxHook.Append(trafficText(stream.GetTx().GetHook()))
+	b.StreamIoTxDispatchBeforeHook.Append(trafficText(stream.GetTx().GetDispatchBeforeHook()))
+
+	rpc := p.GetRpcIo()
+	b.RPCIoRxHook.Append(trafficText(rpc.GetRx().GetHook()))
+	b.RPCIoRxDispatchBeforeHook.Append(trafficText(rpc.GetRx().GetDispatchBeforeHook()))
+	b.RPCIoTxHook.Append(trafficText(rpc.GetTx().GetHook()))
+	b.RPCIoTxDispatchBeforeHook.Append(trafficText(rpc.GetTx().GetDispatchBeforeHook()))
+
+	methods := rpc.GetMethods()
+	names := make([]string, 0, len(methods))
+	rxStatuses := make([]string, 0, len(methods))
+	txStatuses := make([]string, 0, len(methods))
+
+	for _, method := range methods {
+		names = append(names, method.GetMethod())
+		rxStatuses = append(rxStatuses, method.GetRx())
+		txStatuses = append(txStatuses, method.GetTx())
+	}
+
+	b.RPCIoMethod.Append(names)
+	b.RPCIoRxStatus.Append(rxStatuses)
+	b.RPCIoTxStatus.Append(txStatuses)
+
 	b.appendMetadata(event)
 	b.rows++
 
 	return nil
+}
+
+func trafficText(value string) chproto.Nullable[string] {
+	if value == "" {
+		return chproto.Nullable[string]{}
+	}
+
+	return chproto.NewNullable(value)
 }

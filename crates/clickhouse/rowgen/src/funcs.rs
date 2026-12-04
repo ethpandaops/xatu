@@ -47,6 +47,9 @@ fn raw() -> VK {
 fn opt_u32() -> VK {
     VK::Opt(Box::new(VK::Num("u32")))
 }
+fn opt_i64() -> VK {
+    VK::Opt(Box::new(VK::Num("i64")))
+}
 fn opt_u64() -> VK {
     VK::Opt(Box::new(VK::Num("u64")))
 }
@@ -126,6 +129,7 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
         "builder_index" => f(&[P::Any], opt_u64, false, "{0}.and_then(nullable_builder_index)"),
         "seahash" => f(&[P::Str], i64_, false, "seahash_i64({0})"),
         "sum_value" => f(&[P::Any], f64_, false, "sum_value({0})"),
+        "sum_value_int" => f(&[P::Any], opt_i64, false, "sum_value_int({0})"),
         "gauge_value" => f(&[P::Any], f64_, false, "gauge_value({0})"),
         "peer_key" => f(&[P::Str, P::Str], i64_, false, "peer_key({0}, {1})"),
         "network_name" => f(&[], str_, false, "network_name(event)"),

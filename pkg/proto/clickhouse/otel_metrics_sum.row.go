@@ -52,6 +52,7 @@ type OtelMetricsSumRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	ValueInt *int64 `ch:"value_int" json:"value_int"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -110,6 +111,9 @@ func (r *OtelMetricsSumRow) ToProto() *OtelMetricsSum {
 	p.MetaConsensusImplementation = r.MetaConsensusImplementation
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
+	}
+	if r.ValueInt != nil {
+		p.ValueInt = wrapperspb.Int64(*r.ValueInt)
 	}
 	return p
 }

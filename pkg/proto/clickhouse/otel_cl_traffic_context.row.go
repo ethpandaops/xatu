@@ -67,6 +67,19 @@ type OtelClTrafficContextRow struct {
 	MetaConsensusVersionPatch string `ch:"meta_consensus_version_patch" json:"meta_consensus_version_patch"`
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
+	StreamIoRxStatus *string `ch:"stream_io_rx_status" json:"stream_io_rx_status"`
+	StreamIoRxHook *string `ch:"stream_io_rx_hook" json:"stream_io_rx_hook"`
+	StreamIoRxDispatchBeforeHook *string `ch:"stream_io_rx_dispatch_before_hook" json:"stream_io_rx_dispatch_before_hook"`
+	StreamIoTxStatus *string `ch:"stream_io_tx_status" json:"stream_io_tx_status"`
+	StreamIoTxHook *string `ch:"stream_io_tx_hook" json:"stream_io_tx_hook"`
+	StreamIoTxDispatchBeforeHook *string `ch:"stream_io_tx_dispatch_before_hook" json:"stream_io_tx_dispatch_before_hook"`
+	RpcIoRxHook *string `ch:"rpc_io_rx_hook" json:"rpc_io_rx_hook"`
+	RpcIoRxDispatchBeforeHook *string `ch:"rpc_io_rx_dispatch_before_hook" json:"rpc_io_rx_dispatch_before_hook"`
+	RpcIoTxHook *string `ch:"rpc_io_tx_hook" json:"rpc_io_tx_hook"`
+	RpcIoTxDispatchBeforeHook *string `ch:"rpc_io_tx_dispatch_before_hook" json:"rpc_io_tx_dispatch_before_hook"`
+	RpcIoMethod []string `ch:"rpc_io_method" json:"rpc_io_method"`
+	RpcIoRxStatus []string `ch:"rpc_io_rx_status" json:"rpc_io_rx_status"`
+	RpcIoTxStatus []string `ch:"rpc_io_tx_status" json:"rpc_io_tx_status"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -143,5 +156,38 @@ func (r *OtelClTrafficContextRow) ToProto() *OtelClTrafficContext {
 	if r.MetaClientClockDrift != nil {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
+	if r.StreamIoRxStatus != nil {
+		p.StreamIoRxStatus = wrapperspb.String(*r.StreamIoRxStatus)
+	}
+	if r.StreamIoRxHook != nil {
+		p.StreamIoRxHook = wrapperspb.String(*r.StreamIoRxHook)
+	}
+	if r.StreamIoRxDispatchBeforeHook != nil {
+		p.StreamIoRxDispatchBeforeHook = wrapperspb.String(*r.StreamIoRxDispatchBeforeHook)
+	}
+	if r.StreamIoTxStatus != nil {
+		p.StreamIoTxStatus = wrapperspb.String(*r.StreamIoTxStatus)
+	}
+	if r.StreamIoTxHook != nil {
+		p.StreamIoTxHook = wrapperspb.String(*r.StreamIoTxHook)
+	}
+	if r.StreamIoTxDispatchBeforeHook != nil {
+		p.StreamIoTxDispatchBeforeHook = wrapperspb.String(*r.StreamIoTxDispatchBeforeHook)
+	}
+	if r.RpcIoRxHook != nil {
+		p.RpcIoRxHook = wrapperspb.String(*r.RpcIoRxHook)
+	}
+	if r.RpcIoRxDispatchBeforeHook != nil {
+		p.RpcIoRxDispatchBeforeHook = wrapperspb.String(*r.RpcIoRxDispatchBeforeHook)
+	}
+	if r.RpcIoTxHook != nil {
+		p.RpcIoTxHook = wrapperspb.String(*r.RpcIoTxHook)
+	}
+	if r.RpcIoTxDispatchBeforeHook != nil {
+		p.RpcIoTxDispatchBeforeHook = wrapperspb.String(*r.RpcIoTxDispatchBeforeHook)
+	}
+	p.RpcIoMethod = r.RpcIoMethod
+	p.RpcIoRxStatus = r.RpcIoRxStatus
+	p.RpcIoTxStatus = r.RpcIoTxStatus
 	return p
 }

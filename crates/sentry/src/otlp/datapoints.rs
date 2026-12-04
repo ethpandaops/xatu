@@ -106,14 +106,11 @@ pub(crate) fn data_point_event(
                 p.flags,
             )?;
             let aggregation_temporality = temporality(d.aggregation_temporality)?;
-            let value = match number_value(p)? {
-                Number::Int(int) => sum::Value::AsInt(int),
-                Number::Double(double) => sum::Value::AsDouble(double),
-            };
+            let value = sum_value(p)?;
             let time = p.time_unix_nano;
             let sum = metrics::Sum {
                 metric: Some(metric),
-                value: Some(value),
+                value,
                 aggregation_temporality,
                 is_monotonic: d.is_monotonic,
             };
@@ -208,6 +205,15 @@ fn number_value(p: &NumberDataPoint) -> Result<Number, String> {
         }
         Some(number_data_point::Value::AsDouble(f)) => Ok(Number::Double(f)),
         None if p.flags & DataPointFlags::NoRecordedValueMask as u32 != 0 => Ok(Number::Double(0.0)),
+        None => Err("data point has no value".into()),
+    }
+}
+
+fn sum_value(p: &NumberDataPoint) -> Result<Option<sum::Value>, String> {
+    match p.value {
+        Some(number_data_point::Value::AsInt(n)) => Ok(Some(sum::Value::AsInt(n))),
+        Some(number_data_point::Value::AsDouble(f)) => Ok(Some(sum::Value::AsDouble(f))),
+        None if p.flags & DataPointFlags::NoRecordedValueMask as u32 != 0 => Ok(None),
         None => Err("data point has no value".into()),
     }
 }

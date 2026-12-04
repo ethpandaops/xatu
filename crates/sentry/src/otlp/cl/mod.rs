@@ -1,6 +1,7 @@
 //! Converts `eth.cl.*` client telemetry events (`eth.telemetry/0.4` and `0.5`)
 //! from OTLP log records into typed Xatu events.
 
+mod bandwidth;
 mod events;
 mod wire05;
 

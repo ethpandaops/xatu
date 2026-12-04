@@ -1271,6 +1271,9 @@ tables:
       descriptor_tx_status: pluck(payload.descriptors, tx.status)
       descriptor_tx_hook: pluck(payload.descriptors, tx.hook)
       descriptor_tx_dispatch_before_hook: pluck(payload.descriptors, tx.dispatch_before_hook)
+      rpc_io_method: pluck(payload.rpc_io.methods, method)
+      rpc_io_rx_status: pluck(payload.rpc_io.methods, rx)
+      rpc_io_tx_status: pluck(payload.rpc_io.methods, tx)
   otel_metrics_gauge:
     events: [OTEL_METRICS_GAUGE]
     telemetry: true
@@ -1300,6 +1303,7 @@ tables:
       event_date_time: nanos(payload.metric.time_unix_ns)
       start_date_time: nanos(payload.metric.start_time_unix_ns)
       value: sum_value(payload)
+      value_int: sum_value_int(payload)
   otel_pq_aggregate_processed:
     events: [OTEL_PQ_AGGREGATE_PROCESSED]
     telemetry: true

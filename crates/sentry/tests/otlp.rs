@@ -10,18 +10,24 @@ use std::{
 use opentelemetry_proto::tonic::{
     collector::{
         logs::v1::{ExportLogsServiceRequest, logs_service_client::LogsServiceClient},
-        metrics::v1::{ExportMetricsServiceRequest, metrics_service_client::MetricsServiceClient},
+        metrics::v1::{
+            ExportMetricsServiceRequest, ExportMetricsServiceResponse,
+            metrics_service_client::MetricsServiceClient,
+        },
     },
-    common::v1::{AnyValue, KeyValue, any_value::Value},
+    common::v1::{AnyValue, InstrumentationScope, KeyValue, any_value::Value},
     logs::v1::{LogRecord, ResourceLogs, ScopeLogs},
     metrics::v1::{
-        Metric, NumberDataPoint, ResourceMetrics, ScopeMetrics, Sum, metric::Data, number_data_point,
+        AggregationTemporality, DataPointFlags, Metric, NumberDataPoint, ResourceMetrics, ScopeMetrics, Sum,
+        metric::Data, number_data_point,
     },
     resource::v1::Resource,
 };
 use prost::Message;
-use serde_json::Value as Json;
-use xatu_proto::xatu::{ClientMeta, DecoratedEvent, event::Name};
+use serde_json::{Value as Json, json};
+use xatu_proto::xatu::{
+    ClientMeta, DecoratedEvent, decorated_event::Data as EventData, event::Name, telemetry::metrics::sum,
+};
 use xatu_sentry::otlp::{Admission, Config, Receiver};
 
 const PROCESS_ID: &str = "6f1c1f4e-3a4b-4c55-8d2e-7b9a0c1d2e3f";
@@ -42,6 +48,10 @@ struct Harness {
 
 impl Harness {
     async fn start() -> Self {
+        Self::with_metric_prefixes(&["eth.cl.gossip."]).await
+    }
+
+    async fn with_metric_prefixes(prefixes: &[&str]) -> Self {
         let outputs = Arc::new(Mutex::new(Outputs::default()));
         let (meta, emit) = (outputs.clone(), outputs.clone());
         let receiver = Receiver::new(
@@ -49,7 +59,7 @@ impl Harness {
                 enabled: true,
                 grpc_addr: "127.0.0.1:0".into(),
                 http_addr: "127.0.0.1:0".into(),
-                metric_name_prefixes: vec!["eth.cl.gossip.".into()],
+                metric_name_prefixes: prefixes.iter().map(|prefix| (*prefix).into()).collect(),
             },
             Arc::new(move || match &meta.lock().unwrap().meta_error {
                 Some(e) => Err(anyhow::anyhow!("{e}")),
@@ -353,7 +363,7 @@ async fn spec_fixtures_are_accepted_or_rejected_as_the_spec_says() {
             accepted += 1;
         }
     }
-    assert_eq!((accepted, rejected), (500, 118));
+    assert_eq!((accepted, rejected), (501, 118));
 }
 
 #[tokio::test]
@@ -659,16 +669,252 @@ async fn allowlisted_metric_data_points_become_events() {
         .unwrap()
         .into_inner();
     let p = rsp.partial_success.unwrap();
-    assert_eq!(p.rejected_data_points, 2);
-    assert_eq!(
-        p.error_message,
-        "eth.cl.gossip.io: integer 9007199254740993 is beyond the exact Float64 range"
+    assert_eq!(p.rejected_data_points, 1);
+    assert!(
+        p.error_message.contains("service.instance.id"),
+        "{}",
+        p.error_message
     );
     let events = h.take_events();
-    let [event] = events.as_slice() else {
-        panic!("{} events", events.len());
+    assert_eq!(events.len(), 2);
+    for event in &events {
+        let e = event.event.as_ref().unwrap();
+        assert_eq!(e.name, Name::OtelMetricsSum as i32);
+        assert_eq!(e.date_time.map(|t| (t.seconds, t.nanos)), Some((2, 3)));
+    }
+}
+
+#[tokio::test]
+async fn optional_traffic_coverage_keeps_presence_status_and_method_order() {
+    let h = Harness::start().await;
+    let fixtures: Vec<Json> =
+        serde_json::from_str(include_str!("otlp/cl/bandwidth-examples-05.json")).unwrap();
+    let [legacy, extended] = fixtures.as_slice() else {
+        panic!("expected two bandwidth examples");
     };
-    let e = event.event.as_ref().unwrap();
-    assert_eq!(e.name, Name::OtelMetricsSum as i32);
-    assert_eq!(e.date_time.map(|t| (t.seconds, t.nanos)), Some((2, 3)));
+    let mut client = h.logs().await;
+    client.export(logs_request(legacy)).await.unwrap();
+    let EventData::OtelClTrafficContext(legacy) = h.take_events().pop().unwrap().data.unwrap() else {
+        panic!("expected a typed traffic context");
+    };
+    assert!(legacy.stream_io.is_none() && legacy.rpc_io.is_none());
+
+    let mut stream_only = extended.clone();
+    stream_only["data"].as_object_mut().unwrap().remove("rpc_io");
+    let mut rpc_only = extended.clone();
+    rpc_only["data"].as_object_mut().unwrap().remove("stream_io");
+    for (record, stream, rpc) in [
+        (extended, true, true),
+        (&stream_only, true, false),
+        (&rpc_only, false, true),
+    ] {
+        let req = logs_request(record);
+        let (status, body) = h
+            .post("/v1/logs", "application/x-protobuf", None, req.encode_to_vec())
+            .await;
+        assert_eq!(status, 200, "{body:?}");
+        let event = h.take_events().pop().unwrap();
+        let replay = DecoratedEvent::decode(event.encode_to_vec().as_slice()).unwrap();
+        assert_eq!(event, replay);
+        let Some(EventData::OtelClTrafficContext(context)) = replay.data else {
+            panic!("expected a typed traffic context");
+        };
+        assert_eq!(context.stream_io.is_some(), stream);
+        assert_eq!(context.rpc_io.is_some(), rpc);
+        if let Some(stream) = context.stream_io {
+            assert_eq!(stream.rx.unwrap().status, "observed");
+            assert_eq!(stream.tx.unwrap().status, "not_exposed");
+        }
+        if let Some(rpc) = context.rpc_io {
+            assert_eq!(rpc.rx.unwrap().dispatch_before_hook, "mux receive buffer");
+            let [columns, light] = rpc.methods.as_slice() else {
+                panic!("expected the two declared methods");
+            };
+            assert_eq!(columns.method, "data_column_sidecars_by_root");
+            assert_eq!(light.method, "light_client_bootstrap");
+            assert_eq!(light.rx, "not_exposed");
+            assert_eq!(light.tx, "not_applicable");
+        }
+    }
+
+    let method = extended["data"]["rpc_io"]["methods"][0].clone();
+    for (pointer, replacement, rejected_path) in [
+        ("/schema_version", json!("eth.telemetry/0.4"), "unknown field"),
+        ("/data/stream_io/rx", json!({}), "stream_io.rx.status"),
+        (
+            "/data/stream_io/tx/status",
+            json!("unsupported"),
+            "stream_io.tx.status",
+        ),
+        (
+            "/data/rpc_io/rx",
+            json!({"hook": "read"}),
+            "rpc_io.rx.dispatch_before_hook",
+        ),
+        ("/data/rpc_io/tx/hook", json!("é".repeat(257)), "rpc_io.tx.hook"),
+        ("/data/rpc_io/methods", json!([]), "rpc_io.methods"),
+        (
+            "/data/rpc_io/methods",
+            json!(vec![method.clone(); 18]),
+            "rpc_io.methods",
+        ),
+        (
+            "/data/rpc_io/methods",
+            json!([method.clone(), method]),
+            "duplicate Req/Resp method",
+        ),
+        (
+            "/data/rpc_io/methods/0/method",
+            json!("status/2"),
+            "rpc_io.methods.0.method",
+        ),
+        (
+            "/data/rpc_io/methods/0/tx",
+            json!("unknown"),
+            "rpc_io.methods.0.tx",
+        ),
+    ] {
+        let mut invalid = extended.clone();
+        *invalid.pointer_mut(pointer).unwrap() = replacement;
+        let resp = client.export(logs_request(&invalid)).await.unwrap().into_inner();
+        let rejection = resp.partial_success.unwrap();
+        assert_eq!(rejection.rejected_log_records, 1, "{pointer}");
+        assert!(
+            rejection.error_message.contains(rejected_path),
+            "{pointer}: {}",
+            rejection.error_message
+        );
+        assert_eq!(h.take_events(), []);
+    }
+}
+
+#[tokio::test]
+async fn p2p_byte_points_keep_exact_integers_as_generic_sums() {
+    const STREAM: &str = "eth.cl.p2p.stream.io";
+    const RPC: &str = "eth.cl.p2p.rpc.io";
+    const DIRECTION: &str = "network.io.direction";
+    const METHOD: &str = "eth.cl.p2p.rpc.method";
+    const START: u64 = 1_800_000_000_000_000_001;
+    const END: u64 = START + 100_000_007;
+
+    let h = Harness::with_metric_prefixes(&[STREAM, RPC]).await;
+    let point = |attrs, value| NumberDataPoint {
+        attributes: attrs,
+        start_time_unix_nano: START,
+        time_unix_nano: END,
+        value: Some(number_data_point::Value::AsInt(value)),
+        ..Default::default()
+    };
+    let sum_metric = |name: &str, data_points| Metric {
+        name: name.into(),
+        unit: "By".into(),
+        data: Some(Data::Sum(Sum {
+            data_points,
+            aggregation_temporality: AggregationTemporality::Cumulative as i32,
+            is_monotonic: true,
+        })),
+        ..Default::default()
+    };
+
+    let rx = || vec![string(DIRECTION, "receive")];
+    let rpc = |method| vec![string(METHOD, method), string(DIRECTION, "transmit")];
+    let missing = NumberDataPoint {
+        flags: DataPointFlags::NoRecordedValueMask as u32,
+        value: None,
+        ..point(rx(), 0)
+    };
+    let stream = sum_metric(STREAM, vec![point(rx(), 0), missing]);
+    let mut req_resp = sum_metric(
+        RPC,
+        vec![
+            point(rpc("data_column_sidecars_by_root"), (1 << 53) + 1),
+            point(rpc("light_client_updates_by_range"), i64::MAX),
+        ],
+    );
+    let Some(Data::Sum(rpc_sum)) = &mut req_resp.data else {
+        unreachable!()
+    };
+    rpc_sum.data_points[1].attributes.reverse();
+    let req = ExportMetricsServiceRequest {
+        resource_metrics: vec![ResourceMetrics {
+            resource: Some(Resource {
+                attributes: vec![
+                    string("service.instance.id", PROCESS_ID),
+                    string("service.name", "lighthouse-bn"),
+                    string("eth.node.id", "emitter"),
+                ],
+                ..Default::default()
+            }),
+            scope_metrics: vec![ScopeMetrics {
+                scope: Some(InstrumentationScope {
+                    name: "lighthouse.eth.telemetry".into(),
+                    ..Default::default()
+                }),
+                metrics: vec![
+                    stream,
+                    req_resp,
+                    sum_metric("eth.cl.p2p.unregistered.io", vec![point(rx(), 1)]),
+                ],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }],
+    };
+
+    let response = MetricsServiceClient::connect(format!("http://{}", h.grpc))
+        .await
+        .unwrap()
+        .export(req.clone())
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(
+        response
+            .partial_success
+            .as_ref()
+            .map_or(0, |p| p.rejected_data_points),
+        0
+    );
+
+    let (code, body) = h
+        .post("/v1/metrics", "application/x-protobuf", None, req.encode_to_vec())
+        .await;
+    assert_eq!(code, 200);
+    assert_eq!(
+        ExportMetricsServiceResponse::decode(body.as_slice()).unwrap(),
+        response
+    );
+
+    let events = h.take_events();
+    assert_eq!(events.len(), 8);
+    for (index, event) in events.into_iter().enumerate() {
+        let event = DecoratedEvent::decode(event.encode_to_vec().as_slice()).unwrap();
+        let Some(EventData::OtelMetricsSum(point)) = event.data else {
+            panic!("expected a generic Sum event");
+        };
+        assert_eq!(point.aggregation_temporality, "cumulative");
+        assert!(point.is_monotonic);
+        let metric = point.metric.unwrap();
+        assert_eq!(metric.node_id, "emitter");
+        assert_eq!(metric.service_name, "lighthouse-bn");
+        assert_eq!(metric.process_id, PROCESS_ID);
+        assert_eq!(metric.scope_name, "lighthouse.eth.telemetry");
+        assert_eq!(metric.start_time_unix_ns.unwrap().value, START);
+        assert_eq!(metric.time_unix_ns.unwrap().value, END);
+        match index % 4 {
+            0 => assert_eq!(point.value, Some(sum::Value::AsInt(0))),
+            1 => {
+                assert_eq!(point.value, None);
+                assert_eq!(metric.flags, DataPointFlags::NoRecordedValueMask as u32);
+            }
+            2 => {
+                assert_eq!(point.value, Some(sum::Value::AsInt((1 << 53) + 1)));
+                assert_eq!(metric.attributes[METHOD], "data_column_sidecars_by_root");
+            }
+            _ => {
+                assert_eq!(point.value, Some(sum::Value::AsInt(i64::MAX)));
+                assert_eq!(metric.attributes[METHOD], "light_client_updates_by_range");
+            }
+        }
+    }
 }

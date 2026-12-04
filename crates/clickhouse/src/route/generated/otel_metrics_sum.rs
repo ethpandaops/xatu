@@ -46,6 +46,7 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_version_patch: StrCol,
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
+    pub(crate) value_int: Nullable<Col<i64>>,
     pub(crate) rows: usize,
 }
 
@@ -140,6 +141,7 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_version_patch",
         "meta_consensus_implementation",
         "meta_client_clock_drift",
+        "value_int",
     ];
 
     fn rows(&self) -> usize {
@@ -198,6 +200,7 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "meta_consensus_implementation")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
+        self.value_int.encode_into(&mut b, "value_int")?;
         Ok(b)
     }
 
@@ -286,6 +289,7 @@ impl crate::route::GeneratedBatch for Batch {
                     "meta_client_clock_drift".into(),
                     self.meta_client_clock_drift.snap(i),
                 );
+                r.insert("value_int".into(), self.value_int.snap(i));
                 r
             })
             .collect()
@@ -362,6 +366,7 @@ impl Flatten for Batch {
             .push(p.aggregation_temporality.as_str());
         self.is_monotonic.push(p.is_monotonic);
         self.flags.push(p.metric.as_ref().map_or(0, |x| x.flags));
+        self.value_int.push(sum_value_int(p));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

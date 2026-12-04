@@ -18,7 +18,7 @@ use xatu_proto::xatu::{
 use super::{Emitted, Processor, convert, single};
 use crate::{
     event::{Payload, TraceEvent},
-    util::{diff_ms, timestamp, u32v, u64v},
+    util::{diff_ms, positive_ms, timestamp, u32v, u64v},
 };
 
 fn now_ns() -> i128 {
@@ -38,10 +38,6 @@ fn execution_meta(version: &str) -> Execution {
         version_patch,
         ..Default::default()
     }
-}
-
-fn positive_ms(diff: i64) -> u64 {
-    if diff > 0 { diff as u64 } else { 0 }
 }
 
 impl Processor {

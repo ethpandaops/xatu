@@ -121,7 +121,6 @@ pub(crate) struct Crawler {
     dial_slots: Arc<Semaphore>,
     queued: AtomicI64,
     cooloff: Mutex<HashMap<PeerId, Instant>>,
-    pending: Mutex<HashMap<String, oneshot::Sender<ConsensusNodeStatus>>>,
 }
 
 fn rpc_behaviour(protocols: &[&'static str]) -> request_response::Behaviour<SszSnappy> {
@@ -188,7 +187,6 @@ impl Crawler {
             )),
             queued: AtomicI64::new(0),
             cooloff: Mutex::new(HashMap::new()),
-            pending: Mutex::new(HashMap::new()),
         }))
     }
 
@@ -196,15 +194,10 @@ impl Crawler {
         let enr = Enr::from_str(record).map_err(|e| anyhow!("failed to parse node record: {e}"))?;
         let target = Target::from_enr(&enr)?;
         let (tx, rx) = oneshot::channel();
-        self.pending.lock().insert(record.to_string(), tx);
         let this = self.clone();
         let record = record.to_string();
-        tokio::spawn(async move { this.run(record, enr, target).await });
+        tokio::spawn(async move { this.run(record, enr, target, tx).await });
         Ok(rx)
-    }
-
-    pub(crate) fn forget(&self, record: &str) {
-        self.pending.lock().remove(record);
     }
 
     fn on_our_network(&self, enr: &Enr) -> Result<(), String> {
@@ -236,7 +229,13 @@ impl Crawler {
             .is_some_and(|at| at.elapsed() < self.config.cooloff_duration)
     }
 
-    async fn run(self: Arc<Self>, record: String, enr: Enr, target: Target) {
+    async fn run(
+        self: Arc<Self>,
+        record: String,
+        enr: Enr,
+        target: Target,
+        reply: oneshot::Sender<ConsensusNodeStatus>,
+    ) {
         if let Err(e) = self.on_our_network(&enr) {
             tracing::debug!(enr = %record, error = %e, "Crawler: Node is not on our network, skipping");
             return;
@@ -271,10 +270,7 @@ impl Crawler {
                         .successful
                         .with_label_values(&[&xatu_common::version::client_from_version(&status.name)])
                         .inc();
-                    let tx = self.pending.lock().remove(&record);
-                    if let Some(tx) = tx {
-                        let _ = tx.send(status);
-                    }
+                    let _ = reply.send(status);
                     self.goodbye(target.peer).await;
                     return;
                 }
@@ -641,8 +637,6 @@ fn on_event(swarm: &mut Swarm<Behaviour>, st: &mut State, beacon: &Beacon, ev: S
     }
 }
 
-// ethcore's host only sets the `(direction, state)` series that have connections, so a series keeps its last
-// value once its connections close.
 fn update_peer_metrics(st: &State) {
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for direction in st.connections.values() {

@@ -453,6 +453,19 @@ pub struct SignedAggregateAndProofElectra {
 }
 
 #[derive(Debug, Clone, Encode, Decode, TreeHash)]
+pub struct AggregateAndProofGloas {
+    pub aggregator_index: u64,
+    pub aggregate: AttestationGloas,
+    pub selection_proof: Sig,
+}
+
+#[derive(Debug, Clone, Encode, Decode, TreeHash)]
+pub struct SignedAggregateAndProofGloas {
+    pub message: AggregateAndProofGloas,
+    pub signature: Sig,
+}
+
+#[derive(Debug, Clone, Encode, Decode, TreeHash)]
 pub struct BlobSidecar {
     pub index: u64,
     pub blob: FixedVector<u8, U131072>,

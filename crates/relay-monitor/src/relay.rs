@@ -329,8 +329,11 @@ impl RelayClient {
     }
 
     pub(crate) async fn get_bids(&self, params: &Params) -> Result<Vec<BidTrace>, RelayError> {
-        let mut url = Url::parse(&self.url).map_err(|e| anyhow!("failed to parse base URL: {e}"))?;
-        url.set_path("/relay/v1/data/bidtraces/builder_blocks_received");
+        let mut url = Url::parse(&format!(
+            "{}/relay/v1/data/bidtraces/builder_blocks_received",
+            self.url
+        ))
+        .map_err(|e| anyhow!("failed to parse base URL: {e}"))?;
         url.query_pairs_mut().clear().extend_pairs(params.iter());
         let body = self.request(url, GET_BIDS_ENDPOINT).await?;
         let raw: Option<Vec<RawBid<'_>>> = self.decode(body.as_ref(), GET_BIDS_ENDPOINT)?;
@@ -498,5 +501,22 @@ mod tests {
         let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n[").await;
         let err = client(truncated).get_bids(&params).await.err().unwrap();
         assert!(rendered(err).starts_with("failed to decode response: "));
+    }
+
+    #[tokio::test]
+    async fn bids_are_requested_under_the_relay_base_path() {
+        use axum::{Json, Router, routing::get};
+
+        use crate::testutil::{bid, relay, serve};
+
+        let hash = format!("0x{}", "ab".repeat(32));
+        let url = serve(Router::new().route(
+            "/base/relay/v1/data/bidtraces/builder_blocks_received",
+            get(move || async move { Json(serde_json::json!([bid(5, &hash)])) }),
+        ))
+        .await;
+        let params = Params::from([("slot", "5".to_string())]);
+        let bids = relay(&format!("{url}/base")).get_bids(&params).await.unwrap();
+        assert_eq!(bids.len(), 1);
     }
 }

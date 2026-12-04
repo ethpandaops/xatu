@@ -6,15 +6,15 @@ use xatu_proto::{
         client_meta::{
             AdditionalData as AD, AdditionalLibP2pTraceConnectedData,
             AdditionalLibP2pTraceDeliverMessageData, AdditionalLibP2pTraceDisconnectedData,
-            AdditionalLibP2pTraceDuplicateMessageData, AdditionalLibP2pTraceGraftData,
-            AdditionalLibP2pTraceIdentifyData, AdditionalLibP2pTraceJoinData, AdditionalLibP2pTraceLeaveData,
-            AdditionalLibP2pTracePruneData, AdditionalLibP2pTracePublishMessageData,
-            AdditionalLibP2pTraceRecvRpcData, AdditionalLibP2pTraceRejectMessageData,
-            AdditionalLibP2pTraceRpcMetaControlGraftData, AdditionalLibP2pTraceRpcMetaControlIDontWantData,
-            AdditionalLibP2pTraceRpcMetaControlIHaveData, AdditionalLibP2pTraceRpcMetaControlIWantData,
-            AdditionalLibP2pTraceRpcMetaControlPruneData, AdditionalLibP2pTraceRpcMetaMessageData,
-            AdditionalLibP2pTraceRpcMetaSubscriptionData, AdditionalLibP2pTraceSendRpcData,
-            AdditionalLibP2pTraceSyntheticHeartbeatData,
+            AdditionalLibP2pTraceDropRpcData, AdditionalLibP2pTraceDuplicateMessageData,
+            AdditionalLibP2pTraceGraftData, AdditionalLibP2pTraceIdentifyData, AdditionalLibP2pTraceJoinData,
+            AdditionalLibP2pTraceLeaveData, AdditionalLibP2pTracePruneData,
+            AdditionalLibP2pTracePublishMessageData, AdditionalLibP2pTraceRecvRpcData,
+            AdditionalLibP2pTraceRejectMessageData, AdditionalLibP2pTraceRpcMetaControlGraftData,
+            AdditionalLibP2pTraceRpcMetaControlIDontWantData, AdditionalLibP2pTraceRpcMetaControlIHaveData,
+            AdditionalLibP2pTraceRpcMetaControlIWantData, AdditionalLibP2pTraceRpcMetaControlPruneData,
+            AdditionalLibP2pTraceRpcMetaMessageData, AdditionalLibP2pTraceRpcMetaSubscriptionData,
+            AdditionalLibP2pTraceSendRpcData, AdditionalLibP2pTraceSyntheticHeartbeatData,
         },
         decorated_event::Data as D,
         event::Name,
@@ -205,7 +205,7 @@ impl Processor {
             RpcKind::Drop => (
                 Name::Libp2pTraceDropRpc,
                 self.events.drop_rpc_enabled,
-                AD::Libp2pTraceRecvRpc(AdditionalLibP2pTraceRecvRpcData {
+                AD::Libp2pTraceDropRpc(AdditionalLibP2pTraceDropRpcData {
                     metadata: tm.cloned(),
                 }),
                 D::Libp2pTraceDropRpc(DropRpc {

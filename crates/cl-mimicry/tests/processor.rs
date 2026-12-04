@@ -14,7 +14,7 @@ use xatu_cl_mimicry::{
 };
 use xatu_proto::xatu::{
     ClientMeta,
-    client_meta::{Ethereum, ethereum::Network},
+    client_meta::{AdditionalData, Ethereum, ethereum::Network},
     decorated_event::Data,
     event::Name,
 };
@@ -136,12 +136,85 @@ fn clock_drift_shifts_event_time_and_is_reported_in_whole_milliseconds() {
         let decorated = &out[0][0];
         let time = decorated.event.as_ref().unwrap().date_time.unwrap();
         let client = decorated.meta.as_ref().unwrap().client.as_ref().unwrap();
-        (time.seconds, time.nanos, client.clock_drift)
+        (
+            time.seconds,
+            time.nanos,
+            client.clock_drift,
+            client.clock_drift_ms.as_ref().map(|d| d.value),
+        )
     };
 
-    let (seconds, nanos, reported) = time_and_drift();
-    assert_eq!((nanos, reported), (1_500_000, 1));
+    let (seconds, nanos, reported, reported_ms) = time_and_drift();
+    assert_eq!((nanos, reported, reported_ms), (1_500_000, 1, Some(1)));
 
     drift.store(-2_000_000, Ordering::Relaxed);
-    assert_eq!(time_and_drift(), (seconds - 1, 998_000_000, 0));
+    assert_eq!(
+        time_and_drift(),
+        (seconds - 1, 998_000_000, (-2_i64) as u64, Some(-2))
+    );
+}
+
+#[test]
+fn dropped_rpcs_carry_drop_rpc_additional_data() {
+    let events = EventConfig {
+        drop_rpc_enabled: true,
+        rpc_meta_control_graft_enabled: true,
+        ..EventConfig::default()
+    };
+    let p = processor(
+        events,
+        "topics:\n  \".*\":\n    totalShards: 1\n    activeShards: [0]\n",
+    )
+    .unwrap();
+    let line = format!(
+        r#"{{"Timestamp":"2026-12-02T00:00:00Z","Type":"DROP_RPC","PeerID":"{PEER}","PayloadType":"RpcMeta","Data":{{"PeerID":"{PEER}","Control":{{"Graft":[{{"TopicID":"/eth2/x/beacon_block/ssz_snappy"}}]}}}}}}"#
+    );
+    let out = p
+        .handle_hermes_event(&TraceEvent::from_json_line(&line).unwrap())
+        .unwrap();
+    let root = &out[0][0];
+    assert_eq!(root.event.as_ref().unwrap().name, Name::Libp2pTraceDropRpc as i32);
+    let additional = root
+        .meta
+        .as_ref()
+        .and_then(|m| m.client.as_ref())
+        .and_then(|c| c.additional_data.as_ref());
+    assert!(
+        matches!(additional, Some(AdditionalData::Libp2pTraceDropRpc(_))),
+        "{additional:?}"
+    );
+}
+
+#[test]
+fn messages_seen_before_their_slot_starts_report_no_propagation_delay() {
+    let events = EventConfig {
+        gossip_sub_partial_data_column_enabled: true,
+        ..EventConfig::default()
+    };
+    let p = processor(
+        events,
+        "topics:\n  \".*\":\n    totalShards: 1\n    activeShards: [0]\n",
+    )
+    .unwrap();
+    let wallclock_slot = 15_778_798;
+    let line = format!(
+        r#"{{"Timestamp":"2026-12-02T00:00:00Z","Type":"GOSSIPSUB_PARTIAL_DATA_COLUMN","PeerID":"{PEER}","Topic":"/eth2/x/data_column_sidecar_1/ssz_snappy","PayloadType":"PartialDataColumn","Data":{{"PeerID":"{PEER}","Topic":"/eth2/x/data_column_sidecar_1/ssz_snappy","MsgID":"m","Slot":{}}}}}"#,
+        wallclock_slot + 2
+    );
+    let out = p
+        .handle_hermes_event(&TraceEvent::from_json_line(&line).unwrap())
+        .unwrap();
+    let Some(AdditionalData::Libp2pTraceGossipsubPartialDataColumn(extra)) = out[0][0]
+        .meta
+        .as_ref()
+        .and_then(|m| m.client.as_ref())
+        .and_then(|c| c.additional_data.clone())
+    else {
+        panic!("unexpected event {:?}", out[0][0]);
+    };
+    assert_eq!(
+        extra.wallclock_slot.unwrap().number.unwrap().value,
+        wallclock_slot
+    );
+    assert_eq!(extra.propagation.unwrap().slot_start_diff.unwrap().value, 0);
 }

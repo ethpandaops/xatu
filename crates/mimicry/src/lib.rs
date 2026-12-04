@@ -17,7 +17,7 @@ use std::{
 use anyhow::{Context as _, Result, anyhow};
 use axum::{Router, http::StatusCode};
 use tokio::sync::oneshot;
-use tokio_util::sync::CancellationToken;
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use xatu_common::{output, processor::ShippingMethod, rpcbootstrap as bootstrap, version};
 use xatu_proto::xatu::{ClientMeta, ModuleName};
 
@@ -119,21 +119,45 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         serve(addr, probe(config.capture_delay)).await?;
     }
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in mimicry mode");
-    spawn_clock_drift(ctx.clone(), config.ntp_server.clone());
+    let tasks = Tasks::default();
+    let _stop_tasks = tasks.cancel.clone().drop_guard();
+    spawn_clock_drift(ctx.clone(), config.ntp_server.clone(), &tasks);
 
     for sink in ctx.sinks() {
         sink.start().await?;
     }
-    coordinator.start(ctx.clone(), config.name.clone());
+    coordinator.start(ctx.clone(), config.name.clone(), &tasks);
 
     let _ = ready.send(());
     shutdown.cancelled().await;
     ctx.flush_fetch_queues(FETCH_FLUSH_TIMEOUT).await;
+    tasks.stop().await;
     tracing::info!("Flushing sinks");
     for sink in ctx.sinks() {
         sink.stop().await?;
     }
     Ok(())
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Tasks {
+    tracker: TaskTracker,
+    cancel: CancellationToken,
+}
+
+impl Tasks {
+    pub(crate) fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
+        let cancel = self.cancel.clone();
+        self.tracker.spawn(async move {
+            cancel.run_until_cancelled(task).await;
+        });
+    }
+
+    pub(crate) async fn stop(&self) {
+        self.cancel.cancel();
+        self.tracker.close();
+        self.tracker.wait().await;
+    }
 }
 
 async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
@@ -169,8 +193,8 @@ fn signed_duration(nanos: i64) -> String {
     }
 }
 
-fn spawn_clock_drift(ctx: Arc<Context>, server: String) {
-    tokio::spawn(async move {
+fn spawn_clock_drift(ctx: Arc<Context>, server: String, tasks: &Tasks) {
+    tasks.spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(300));
         loop {
             tick.tick().await;

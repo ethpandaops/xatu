@@ -254,13 +254,20 @@ impl UnifiedSharder {
                 if let Some(config) = config {
                     let shard = get_shard(msg_id, config.total_shards);
                     let ok = config.active_shards.contains(&shard);
-                    return (
-                        ok,
-                        Reason::Owned(format!("group_c_configured_{ok}_shard_{shard}")),
-                    );
+                    let reason = if ok {
+                        "group_c_configured_true"
+                    } else {
+                        "group_c_configured_false"
+                    };
+                    return (ok, Reason::Borrowed(reason));
                 }
-                let shard = get_shard(msg_id, DEFAULT_TOTAL_SHARDS);
-                (shard == 0, Reason::Owned(format!("group_c_shard_{shard}")))
+                let ok = get_shard(msg_id, DEFAULT_TOTAL_SHARDS) == 0;
+                let reason = if ok {
+                    "group_c_no_config_true"
+                } else {
+                    "group_c_no_config_false"
+                };
+                (ok, Reason::Borrowed(reason))
             }
             ShardingGroup::D => {
                 if self.no_sharding_key_enabled {
@@ -357,7 +364,24 @@ mod tests {
         let (ok, reason) = s.should_process(Name::Libp2pTraceRpcMetaMessage, "m", "/eth2/x/beacon_block/ssz");
         assert!(ok);
         assert_eq!(reason, "group_a_topic_match_true");
-        let (_, reason) = s.should_process(Name::Libp2pTraceRpcMetaControlIwant, "m", "");
-        assert!(reason.starts_with("group_c_shard_"));
+        let (ok, reason) = s.should_process(Name::Libp2pTraceRpcMetaControlIwant, "m", "");
+        assert_eq!(reason, format!("group_c_no_config_{ok}"));
+    }
+
+    #[test]
+    fn group_c_reasons_leave_out_the_shard() {
+        for yaml in [
+            "topics: {}\n",
+            "topics:\n  \".*\":\n    totalShards: 64\n    activeShards: [\"0-31\"]\n",
+        ] {
+            let s = sharder(yaml);
+            let reasons: std::collections::HashSet<Reason> = (0..1_000)
+                .map(|i| {
+                    s.should_process(Name::Libp2pTraceRpcMetaControlIwant, &format!("m{i}"), "")
+                        .1
+                })
+                .collect();
+            assert_eq!(reasons.len(), 2, "{reasons:?}");
+        }
     }
 }

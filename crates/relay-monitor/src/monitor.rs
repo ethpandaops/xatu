@@ -67,7 +67,8 @@ pub(crate) struct Monitor {
     clock_drift_nanos: Arc<AtomicI64>,
     sinks: Vec<Arc<dyn Sink>>,
     suppress: Vec<SinkErrorLimiter>,
-    bid_cache: HashMap<String, BidCache>,
+    seen_bids: HashMap<String, BidCache>,
+    seen_payloads: HashMap<String, BidCache>,
 }
 
 #[derive(Default)]
@@ -168,10 +169,13 @@ impl Monitor {
         sinks: Vec<Arc<dyn Sink>>,
         clock_drift_nanos: Arc<AtomicI64>,
     ) -> Self {
-        let bid_cache = relays
-            .iter()
-            .map(|r| (r.name().to_string(), BidCache::new()))
-            .collect();
+        let caches = |relays: &[Arc<RelayClient>]| {
+            relays
+                .iter()
+                .map(|r| (r.name().to_string(), BidCache::new()))
+                .collect()
+        };
+        let (seen_bids, seen_payloads) = (caches(&relays), caches(&relays));
         let suppress = sinks.iter().map(|_| SinkErrorLimiter::default()).collect();
         Self {
             config,
@@ -182,7 +186,8 @@ impl Monitor {
             clock_drift_nanos,
             sinks,
             suppress,
-            bid_cache,
+            seen_bids,
+            seen_payloads,
         }
     }
 
@@ -195,15 +200,14 @@ impl Monitor {
         if drift_nanos >= 0 { t + abs } else { t - abs }
     }
 
-    fn is_new(&self, relay: &str, slot: u64, block_hash: &str) -> bool {
-        self.bid_cache
-            .get(relay)
+    fn is_new(seen: &HashMap<String, BidCache>, relay: &str, slot: u64, block_hash: &str) -> bool {
+        seen.get(relay)
             .is_none_or(|cache| cache.insert((slot, BlockHash::new(block_hash))))
     }
 
     fn client_meta(&self, drift_nanos: i64, additional_data: AdditionalData) -> ClientMeta {
         ClientMeta {
-            clock_drift: (self.drift_nanos() / 1_000_000) as u64,
+            clock_drift: (drift_nanos / 1_000_000) as u64,
             clock_drift_ms: Some(Int64Value {
                 value: drift_nanos / 1_000_000,
             }),
@@ -303,7 +307,7 @@ impl Monitor {
             summary.lowest_slot = summary.lowest_slot.min(bid_slot);
             let slot = fixed_slot.unwrap_or(bid_slot);
             let block_hash = bid.block_hash.as_ref().map_or("", |h| h.value.as_str());
-            if !self.is_new(relay.name(), slot, block_hash) {
+            if !Self::is_new(&self.seen_bids, relay.name(), slot, block_hash) {
                 continue;
             }
             events.push(Arc::new(self.bid_trace_event(
@@ -376,7 +380,7 @@ impl Monitor {
                 slot
             } else {
                 let block_hash = payload.block_hash.as_ref().map_or("", |h| h.value.as_str());
-                if !self.is_new(relay.name(), payload_slot, block_hash) {
+                if !Self::is_new(&self.seen_payloads, relay.name(), payload_slot, block_hash) {
                     continue;
                 }
                 payload_slot
@@ -510,6 +514,55 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_delivered_payload_is_published_after_bids_for_the_same_block() {
+        use axum::{Json, Router, routing::get};
+
+        use crate::testutil::{Recorder, bid, relay, serve};
+
+        let hash = format!("0x{}", "ab".repeat(32));
+        let body = Json(serde_json::json!([bid(5, &hash)]));
+        let url = serve(
+            Router::new()
+                .route(
+                    "/relay/v1/data/bidtraces/builder_blocks_received",
+                    get({
+                        let body = body.clone();
+                        move || async move { body }
+                    }),
+                )
+                .route(
+                    "/relay/v1/data/bidtraces/proposer_payload_delivered",
+                    get(move || async move { body }),
+                ),
+        )
+        .await;
+        let relay = relay(&url);
+        let recorder = Arc::new(Recorder::default());
+        let m = Monitor::new(
+            Config::default(),
+            "test".into(),
+            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32)),
+            vec![relay.clone()],
+            vec![recorder.clone()],
+            Arc::new(AtomicI64::new(0)),
+        );
+        let params = Params::from([("slot", "5".to_string())]);
+
+        m.fetch_bid_traces(&relay, &params, None).await.unwrap();
+        m.fetch_proposer_payload_delivered(&relay, &params, None)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            recorder.names(),
+            [
+                Name::MevRelayBidTraceBuilderBlockSubmission,
+                Name::MevRelayProposerPayloadDelivered
+            ]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn drain_abandons_requests_still_waiting_for_a_relay() {
         let m = Arc::new(monitor(Vec::new()));
         let waiting = tokio::spawn({
@@ -526,7 +579,7 @@ mod tests {
         assert!(waiting.await.unwrap().is_none());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn drain_waits_for_running_fetches_and_refuses_new_ones() {
         let m = Arc::new(monitor(Vec::new()));
         let running = m.inflight.begin().unwrap();

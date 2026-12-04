@@ -8,7 +8,7 @@ use ssz::Decode;
 
 use crate::ssz as wire;
 
-/// A Hermes `host.TraceEvent` as handed to the cl-mimicry processor.
+/// A Hermes trace event as handed to the cl-mimicry processor.
 #[derive(Debug)]
 pub struct TraceEvent {
     pub kind: String,
@@ -49,7 +49,7 @@ pub enum Gossip {
     SingleAttestation(Box<wire::SingleAttestation>),
     AggregateBase(Box<wire::SignedAggregateAndProofBase>),
     AggregateElectra(Box<wire::SignedAggregateAndProofElectra>),
-    AggregateGloas(Box<wire::SignedAggregateAndProofElectra>),
+    AggregateGloas(Box<wire::SignedAggregateAndProofGloas>),
     BlobSidecar(Box<wire::BlobSidecar>),
     DataColumnSidecar(Box<wire::DataColumnSidecarFulu>),
     DataColumnSidecarGloas(Box<wire::DataColumnSidecarGloas>),
@@ -59,7 +59,7 @@ pub enum Gossip {
     ProposerPreferences(Box<wire::SignedProposerPreferences>),
 }
 
-/// `TraceEventPayloadMetaData`.
+/// The peer, topic and message of a gossip trace event.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct GossipMeta {
@@ -73,7 +73,7 @@ pub struct GossipMeta {
     pub msg_size: i64,
 }
 
-/// A value of a Hermes `map[string]any` payload, tagged with the Go type name Hermes reports for it
+/// A value of a Hermes map payload, tagged with the type name Hermes reports for it
 /// (`peer.ID`, `primitives.Slot`, `time.Time`, ...), so a field of an unexpected type is skipped.
 #[derive(Debug, Clone)]
 pub enum TypedValue {
@@ -600,7 +600,7 @@ fn decode_payload(payload_type: &str, data: Option<&RawValue>) -> Result<Payload
 }
 
 impl TraceEvent {
-    /// `GetMsgID`: the `MsgID` of a map payload or of a pointer-to-struct payload.
+    /// The `MsgID` of the event's payload, or "" when it has none.
     pub fn msg_id(&self) -> &str {
         match &self.payload {
             Payload::Map(m) => match m.get("MsgID") {

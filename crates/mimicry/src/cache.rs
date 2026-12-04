@@ -9,7 +9,9 @@ use std::{
 use alloy_primitives::B256;
 use moka::{notification::RemovalCause, sync::Cache};
 
-use crate::metrics::CACHE_METRICS;
+use crate::{Tasks, metrics::CACHE_METRICS};
+
+const TRANSACTION_CAPACITY: u64 = 1_000_000;
 
 #[derive(Default)]
 struct Counters {
@@ -30,9 +32,10 @@ impl SharedCache {
         let counters = Arc::new(Counters::default());
         let evictions = counters.clone();
         let transactions = Cache::builder()
+            .max_capacity(TRANSACTION_CAPACITY)
             .time_to_idle(Duration::from_secs(3600))
-            .eviction_listener(move |_, (), cause| {
-                if cause == RemovalCause::Expired {
+            .eviction_listener(move |_, (), cause: RemovalCause| {
+                if cause.was_evicted() {
                     evictions.evictions.fetch_add(1, Ordering::Relaxed);
                 }
             })
@@ -66,9 +69,9 @@ impl SharedCache {
         }
     }
 
-    pub(crate) fn spawn_metrics(&self) {
+    pub(crate) fn spawn_metrics(&self, tasks: &Tasks) {
         let this = self.clone();
-        tokio::spawn(async move {
+        tasks.spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(5));
             loop {
                 tick.tick().await;

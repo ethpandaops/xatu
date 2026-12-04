@@ -125,7 +125,7 @@ impl Config {
         if self.ntp_server.is_empty() {
             self.ntp_server = "time.google.com".into();
         }
-        if self.fetch_proposer_payload_delivered != Some(true) {
+        if self.fetch_proposer_payload_delivered.is_none() {
             self.fetch_proposer_payload_delivered = Some(true);
         }
         let r = &mut self.validator_registrations;
@@ -226,9 +226,10 @@ impl ConsistencyConfig {
         if self.check_every_duration.is_zero() {
             bail!("checkEveryDuration must be positive");
         }
-        if self.rate_limit_per_relay <= 0.0 {
+        if self.rate_limit_per_relay.is_nan() || self.rate_limit_per_relay <= 0.0 {
             bail!("rateLimitPerRelay must be positive (supports decimals, e.g., 0.5 for 1 req/2s)");
         }
+        self.request_interval()?;
         if self.batch_size <= 0 {
             bail!("batchSize must be positive");
         }
@@ -246,6 +247,11 @@ impl ConsistencyConfig {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn request_interval(&self) -> Result<Duration> {
+        Duration::try_from_secs_f64(1.0 / self.rate_limit_per_relay)
+            .map_err(|_| anyhow::anyhow!("rateLimitPerRelay {} is too small", self.rate_limit_per_relay))
     }
 
     pub(crate) fn backfill_enabled(&self) -> bool {
@@ -312,6 +318,10 @@ mod tests {
             parse(&bad_batch).validate().unwrap_err().to_string(),
             "invalid consistency config: batchSize exceeds maximum allowed value of 200 (relay API limit)"
         );
+        for rate in [".nan", "1.0e-300"] {
+            let bad_rate = format!("{with_schedule}consistency: {{rateLimitPerRelay: {rate}}}\n");
+            assert!(parse(&bad_rate).validate().is_err(), "{rate}");
+        }
         let bad_shard = format!("{with_schedule}validatorRegistrations: {{numShards: 2, shard: 2}}\n");
         assert_eq!(
             parse(&bad_shard).validate().unwrap_err().to_string(),
@@ -320,8 +330,8 @@ mod tests {
     }
 
     #[test]
-    fn payload_delivered_fetching_cannot_be_disabled() {
-        let c = parse("fetchProposerPayloadDelivered: false\n");
-        assert!(c.fetch_proposer_payload_delivered());
+    fn payload_delivered_fetching_defaults_on_and_can_be_disabled() {
+        assert!(parse("{}\n").fetch_proposer_payload_delivered());
+        assert!(!parse("fetchProposerPayloadDelivered: false\n").fetch_proposer_payload_delivered());
     }
 }

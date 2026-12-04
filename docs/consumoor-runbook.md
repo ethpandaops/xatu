@@ -56,7 +56,7 @@ All metrics use the prefix `xatu_consumoor_`.
 | `messages_dropped_total` | Counter | `event_name`, `reason` | Messages not routed: `no_flattener` (intentionally unsupported event, acknowledged), `no_route_nack` (no route, including events listed in `disabledEvents` that are not intentionally unsupported; NAK'd and replayed), `filtered` | Any `no_route_nack` = the topic is stuck on that event |
 | `messages_rejected_total` | Counter | `reason` | Permanently rejected messages (`decode_error`, `route_rejected`, `write_permanent`, `invalid_event`) | Any increase needs investigation |
 | `decode_errors_total` | Counter | `topic` | Failed to decode message payload | Rising = bad data on topic or encoding mismatch |
-| `kafka_consumer_lag` | Gauge | `topic`, `partition`, `consumer_group` | Committed-offset lag, polled every `lagPollInterval` | Growing = consumption falling behind (topics discovered after startup are not included until a restart) |
+| `kafka_consumer_lag` | Gauge | `topic`, `partition`, `consumer_group` | Committed-offset lag, polled every `lagPollInterval` | Growing = consumption falling behind |
 | `flatten_errors_total` | Counter | `event_name`, `table` | Registered but not incremented by the writer | Use `write_errors_total` and the flatten log lines instead |
 
 ### Write Path Metrics
@@ -263,14 +263,14 @@ Common causes of startup failure:
    - The stream writes the partial batch it was collecting and stops reading new messages
    - In-flight batches finish their current INSERT (including its own retries); a table that still fails is not retried in place, so its messages stay uncommitted
    - If the window expires, the stream logs `Timed out waiting for in-flight batches during shutdown` and aborts the remaining batches (their INSERTs are cancelled with `KILL QUERY`)
-3. **Offsets are committed.** Each stream commits its stored offsets synchronously and leaves its consumer group
+3. **Offsets are committed.** Each stream commits its stored offsets synchronously and leaves its consumer group. Consumoor waits up to `kafka.shutdownTimeout` for every stream and the topic watcher to stop; past it, it logs `Timed out waiting for streams to stop; abandoning them` and moves on
 4. **Writer stops.** Logs `Stopping consumoor` and `Stopping ch-go writer`, waiting for outstanding `KILL QUERY` cancellations
 5. **Process exits**
 
 **Monitor for:**
 - Clean exit (exit code 0)
 - Log line: `Consumoor stopped`
-- If the process does not exit within ~20 seconds (half of `shutdownTimeout`, plus up to 5s per `KILL QUERY` cancellation), it may be stuck committing offsets or cancelling inserts -- check Kafka and ClickHouse connectivity
+- If the process does not exit within ~35 seconds (`shutdownTimeout`, plus up to 5s for outstanding `KILL QUERY` cancellations), it may be stuck committing offsets or cancelling inserts -- check Kafka and ClickHouse connectivity
 
 **Data loss considerations:**
 - Messages consumed but not yet offset-committed will be replayed on restart (at-least-once)

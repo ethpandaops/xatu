@@ -12,7 +12,7 @@ use tokio::task::JoinSet;
 
 use crate::config::Config;
 use crate::source::dlq::RejectSink;
-use crate::source::lag::{self, LagTarget};
+use crate::source::lag::{self, LagTarget, LagTargets};
 use crate::source::output::{GroupRetryConfig, Output, RetryGates};
 use crate::source::stream::TopicStream;
 use crate::source::{discover_topics, start_offsets};
@@ -83,6 +83,17 @@ impl Shared {
 }
 
 const COMPONENT: &str = "consumoor";
+
+fn watch_lag(targets: &LagTargets, stream: &TopicStream) {
+    targets
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(LagTarget {
+            topic: stream.topic.clone(),
+            group: stream.group.clone(),
+            consumer: stream.consumer.clone(),
+        });
+}
 
 fn nanos(d: Duration) -> u64 {
     u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
@@ -257,13 +268,9 @@ pub(crate) async fn run(config: Config) -> Result<()> {
         Ok(())
     });
 
-    let mut lag_targets = Vec::new();
+    let lag_targets = LagTargets::default();
     for s in &streams {
-        lag_targets.push(LagTarget {
-            topic: s.topic.clone(),
-            group: s.group.clone(),
-            consumer: s.consumer.clone(),
-        });
+        watch_lag(&lag_targets, s);
         tracing::info!(component = COMPONENT, topic = %s.topic, "Starting stream");
         let s = s.clone();
         let rx = shutdown_rx.clone();
@@ -274,13 +281,13 @@ pub(crate) async fn run(config: Config) -> Result<()> {
                 .map_err(|e| anyhow!("running stream for topic {topic:?}: {e}"))
         });
     }
-    let lag_monitor = !config.kafka.lag_poll_interval.get().is_zero() && !lag_targets.is_empty();
-    if lag_monitor {
+    if !config.kafka.lag_poll_interval.get().is_zero() {
+        let targets = lag_targets.clone();
         let m = metrics.clone();
         let rx = shutdown_rx.clone();
         let interval = config.kafka.lag_poll_interval.get();
         tasks.spawn(async move {
-            lag::run(lag_targets, interval, m, rx).await;
+            lag::run(targets, interval, m, rx).await;
             Ok(())
         });
     }
@@ -305,7 +312,14 @@ pub(crate) async fn run(config: Config) -> Result<()> {
                         return Ok(());
                     }
                 }
-                let current = match discover_topics(&shared.config.kafka).await {
+                let discovered = tokio::select! {
+                    d = discover_topics(&shared.config.kafka) => d,
+                    _ = rx.wait_for(|stop| *stop) => {
+                        tracing::info!(component = COMPONENT, "Topic discovery watcher stopped");
+                        return Ok(());
+                    }
+                };
+                let current = match discovered {
                     Ok(t) => t,
                     Err(e) => {
                         tracing::warn!(component = COMPONENT, error = %e, "Topic discovery failed");
@@ -318,7 +332,14 @@ pub(crate) async fn run(config: Config) -> Result<()> {
                     .filter(|t| !previous.contains(*t))
                     .cloned()
                     .collect();
-                let offsets = match start_offsets(&shared.config.kafka, &new, SystemTime::now()).await {
+                let offsets = tokio::select! {
+                    o = start_offsets(&shared.config.kafka, &new, SystemTime::now()) => o,
+                    _ = rx.wait_for(|stop| *stop) => {
+                        tracing::info!(component = COMPONENT, "Topic discovery watcher stopped");
+                        return Ok(());
+                    }
+                };
+                let offsets = match offsets {
                     Ok(o) => o,
                     Err(e) => {
                         tracing::warn!(component = COMPONENT, error = %e, "Choosing start offsets for new topics failed");
@@ -334,9 +355,6 @@ pub(crate) async fn run(config: Config) -> Result<()> {
                     match shared.stream(t, &start, true) {
                         Ok(s) => {
                             tracing::info!(component = COMPONENT, topic = %t, "Starting stream for dynamically discovered topic");
-                            if lag_monitor {
-                                tracing::warn!(component = COMPONENT, topic = %t, "Dynamically discovered topic will not have consumer lag monitoring — restart to include it");
-                            }
                             let _ = tx.send(Arc::new(s));
                         }
                         Err(e) => {
@@ -362,6 +380,7 @@ pub(crate) async fn run(config: Config) -> Result<()> {
         tokio::select! {
             () = &mut signal => break,
             Some(s) = new_stream_rx.recv() => {
+                watch_lag(&lag_targets, &s);
                 let rx = shutdown_rx.clone();
                 let topic = s.topic.clone();
                 tasks.spawn(async move {
@@ -378,12 +397,22 @@ pub(crate) async fn run(config: Config) -> Result<()> {
         }
     }
     let _ = shutdown_tx.send(true);
-    while let Some(joined) = tasks.join_next().await {
-        if let Ok(Err(e)) = joined
-            && result.is_ok()
-        {
-            result = Err(e);
+    let drained = tokio::time::timeout(config.kafka.shutdown_timeout.get(), async {
+        while let Some(joined) = tasks.join_next().await {
+            if let Ok(Err(e)) = joined
+                && result.is_ok()
+            {
+                result = Err(e);
+            }
         }
+    })
+    .await;
+    if drained.is_err() {
+        tracing::warn!(
+            component = COMPONENT,
+            "Timed out waiting for streams to stop; abandoning them"
+        );
+        tasks.abort_all();
     }
     tracing::info!(component = COMPONENT, "Stopping consumoor");
     writer.stop().await;

@@ -94,7 +94,12 @@ impl ClickHouseSink {
             .clickhouse
             .validate()
             .map_err(|e| anyhow!("clickhouse sink: {e}"))?;
-        let metrics = Metrics::new("xatu", &config.metrics_subsystem);
+        let metrics = Metrics::try_new("xatu", &config.metrics_subsystem).map_err(|_| {
+            anyhow!(
+                "clickhouse sink: metricsSubsystem: {:?} does not form valid metric names",
+                config.metrics_subsystem
+            )
+        })?;
         let mut writer = Writer::new(&config.clickhouse, metrics.clone())
             .map_err(|e| anyhow!("creating clickhouse writer: {e}"))?;
         let mut routes: Vec<Arc<dyn Route>> = crate::route::all().into_iter().map(Arc::from).collect();
@@ -300,5 +305,20 @@ mod tests {
             .err()
             .unwrap();
         assert_eq!(err.to_string(), "clickhouse sink: clickhouse: dsn is required");
+    }
+
+    #[test]
+    fn invalid_metrics_subsystems_are_config_errors() {
+        let cfg: SinkConfig = output::decode(&Some(
+            serde_yaml::from_str("dsn: localhost:9000\nmetricsSubsystem: bad name").unwrap(),
+        ))
+        .unwrap();
+        let err = ClickHouseSink::new("ch", &cfg, &EventFilterConfig::default(), ShippingMethod::Sync)
+            .err()
+            .unwrap();
+        assert_eq!(
+            err.to_string(),
+            "clickhouse sink: metricsSubsystem: \"bad name\" does not form valid metric names"
+        );
     }
 }

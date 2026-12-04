@@ -41,7 +41,7 @@ pub struct Processor {
     events: EventConfig,
 }
 
-/// A batch handed to the output handler: `HandleDecoratedEvent` or `HandleDecoratedEvents`.
+/// A batch of decorated events handed to the outputs together.
 pub type Emitted = Vec<DecoratedEvent>;
 
 pub struct ProcessorParts {
@@ -98,7 +98,7 @@ impl Processor {
         &self.network
     }
 
-    /// `HandleHermesEvent`: routes a trace event and returns the batches to output.
+    /// Routes a trace event and returns the batches to output.
     pub fn handle_hermes_event(&self, event: &TraceEvent) -> Result<Vec<Emitted>> {
         tracing::trace!(module = crate::MODULE, component = "processor", r#type = %event.kind, "Received Hermes event");
         let trace_meta = xatu_proto::xatu::libp2p::TraceEventMetadata {

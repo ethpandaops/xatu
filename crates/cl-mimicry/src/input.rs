@@ -22,8 +22,7 @@ pub const MAX_STREAMS: usize = 16;
 
 const READ_CHUNK: usize = 1 << 20;
 
-/// Where Hermes trace events come from. This section is not part of the `pkg/clmimicry`
-/// config: that library is embedded in Hermes, which calls it with its trace events in process.
+/// Where Hermes trace events come from.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct InputConfig {

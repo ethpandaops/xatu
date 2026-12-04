@@ -215,7 +215,7 @@ impl TopicStream {
         while batch.is_empty() {
             let first = tokio::select! {
                 r = self.consumer.recv() => r,
-                _ = shutdown.changed() => return Ok(None),
+                _ = shutdown.wait_for(|stop| *stop) => return Ok(None),
             };
             match first {
                 Ok(m) => {
@@ -226,7 +226,7 @@ impl TopicStream {
                     tracing::warn!(topic = %self.topic, error = %e, "Kafka receive error");
                     tokio::select! {
                         () = tokio::time::sleep(Duration::from_millis(100)) => {}
-                        _ = shutdown.changed() => return Ok(None),
+                        _ = shutdown.wait_for(|stop| *stop) => return Ok(None),
                     }
                 }
             }
@@ -242,12 +242,12 @@ impl TopicStream {
                 tokio::select! {
                     r = recv => r,
                     () = tokio::time::sleep_until(d) => break,
-                    _ = shutdown.changed() => break,
+                    _ = shutdown.wait_for(|stop| *stop) => break,
                 }
             } else {
                 tokio::select! {
                     r = recv => r,
-                    _ = shutdown.changed() => break,
+                    _ = shutdown.wait_for(|stop| *stop) => break,
                 }
             };
             match msg {
@@ -306,7 +306,7 @@ impl TopicStream {
             } else {
                 tokio::select! {
                     p = self.polled_while(sem.clone().acquire_owned(), &mut stash) => p?,
-                    _ = shutdown.changed() => break,
+                    _ = shutdown.wait_for(|stop| *stop) => break,
                 }
             };
             let tracked = self.checkpoint().track(batch);
@@ -434,7 +434,7 @@ impl TopicStream {
             let mut sd = shutdown.clone();
             tokio::select! {
                 () = tokio::time::sleep(delay) => {}
-                _ = sd.changed() => return false,
+                _ = sd.wait_for(|stop| *stop) => return false,
             }
             delay = (delay * 2).min(Duration::from_secs(5));
         }

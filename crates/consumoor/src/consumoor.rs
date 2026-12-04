@@ -251,7 +251,7 @@ pub(crate) async fn run(config: Config) -> Result<()> {
     tasks.spawn(async move {
         axum::serve(listener, app)
             .with_graceful_shutdown(async move {
-                let _ = http_shutdown.changed().await;
+                let _ = http_shutdown.wait_for(|stop| *stop).await;
             })
             .await?;
         Ok(())
@@ -300,7 +300,7 @@ pub(crate) async fn run(config: Config) -> Result<()> {
             loop {
                 tokio::select! {
                     _ = ticker.tick() => {}
-                    _ = rx.changed() => {
+                    _ = rx.wait_for(|stop| *stop) => {
                         tracing::info!(component = COMPONENT, "Topic discovery watcher stopped");
                         return Ok(());
                     }

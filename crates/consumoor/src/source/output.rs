@@ -228,7 +228,7 @@ impl Output {
                             turn = Some(t);
                         }
                     }
-                    _ = shutdown.changed() => {
+                    _ = shutdown.wait_for(|stop| *stop) => {
                         for g in group {
                             failures.insert(g.index, "context canceled".into());
                         }
@@ -251,7 +251,7 @@ impl Output {
                 }
                 tokio::select! {
                     () = tokio::time::sleep(delay) => {}
-                    _ = shutdown.changed() => {
+                    _ = shutdown.wait_for(|stop| *stop) => {
                         for g in group {
                             failures.insert(g.index, "context canceled".into());
                         }

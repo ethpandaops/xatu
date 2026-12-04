@@ -244,14 +244,15 @@ async fn start(
     };
 
     let _ = ready.send(());
-    tokio::select! {
-        r = main => r?,
-        () = shutdown.cancelled() => {}
-    }
-    tokio::time::timeout(SHUTDOWN_TIMEOUT, s.shutdown())
-        .await
-        .map_err(|_| anyhow!("context deadline exceeded"))??;
-    Ok(())
+    let result = tokio::select! {
+        r = main => r,
+        () = shutdown.cancelled() => Ok(()),
+    };
+    let stopped = match tokio::time::timeout(SHUTDOWN_TIMEOUT, s.shutdown()).await {
+        Ok(stopped) => stopped,
+        Err(_) => Err(anyhow!("context deadline exceeded")),
+    };
+    result.and(stopped)
 }
 
 async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
@@ -268,3 +269,71 @@ const DEFAULT_SUBSCRIBES_ATTESTATION: bool = true;
 const SUMMARY_INTERVAL: Duration = Duration::from_secs(60);
 
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(240);
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::Ordering;
+
+    use super::*;
+
+    static STOPPED: AtomicBool = AtomicBool::new(false);
+
+    struct Stoppable;
+
+    #[async_trait::async_trait]
+    impl xatu_common::output::Sink for Stoppable {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            STOPPED.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "sentry-stoppable"
+        }
+        fn name(&self) -> &'static str {
+            "stoppable"
+        }
+        async fn handle_new_decorated_events(&self, _events: Vec<xatu_common::output::Event>) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_start_that_fails_after_the_sinks_started_stops_them() {
+        xatu_common::output::register_sink("sentry-stoppable", |_, _| Ok(Arc::new(Stoppable)));
+        let genesis_time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 1000;
+        let config = config::Config {
+            metrics_addr: String::new(),
+            ntp_server: String::new(),
+            ethereum: config::EthereumConfig {
+                beacon_node_address: beacon::tests::mock_beacon(genesis_time).await,
+                ..Default::default()
+            },
+            outputs: vec![xatu_common::output::Config {
+                name: "stoppable".to_string(),
+                sink_type: "sentry-stoppable".to_string(),
+                config: None,
+                filter: xatu_common::filter::EventFilterConfig::default(),
+                shipping_method: None,
+            }],
+            ..Default::default()
+        };
+        let (ready, _started) = oneshot::channel();
+
+        let err = start(config, None, false, CancellationToken::new(), ready)
+            .await
+            .unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "Unable to determine Ethereum network. Provide an override network name via ethereum.overrideNetworkName"
+        );
+        assert!(STOPPED.load(Ordering::SeqCst), "the sink was not stopped");
+    }
+}

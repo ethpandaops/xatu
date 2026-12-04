@@ -9,6 +9,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
+use bls::PublicKeyBytes;
 use eth2::{
     BeaconNodeHttpClient, Timeouts,
     types::{CommitteeData, GenesisData, ProposerData, StateId},
@@ -21,6 +22,7 @@ use types::Epoch;
 
 use crate::{
     config::EthereumConfig,
+    hexfmt::prefixed,
     networks::{self, NETWORK_NAME_NONE, Network},
     wallclock::Wallclock,
 };
@@ -918,6 +920,13 @@ impl Backoff {
     }
 }
 
+/// A proposer's public key as the beacon node reports it. Lighthouse widens a 32-byte XMSS key to the BLS width
+/// with 16 leading zero bytes, which a compressed BLS key never has (its first byte sets the compression flag).
+pub(crate) fn duty_pubkey(key: &PublicKeyBytes) -> String {
+    let bytes = key.serialize();
+    prefixed(bytes.strip_prefix(&[0u8; 16][..]).unwrap_or(&bytes))
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use axum::{Json, Router, extract::Query, routing::get};
@@ -929,18 +938,32 @@ pub(crate) mod tests {
     const SLOT_MS: u64 = 250;
 
     pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
+        serve(mock_routes(genesis_time).route(
+            "/eth/v1/beacon/states/head/committees",
+            get(|Query(q): Query<HashMap<String, String>>| async move {
+                let epoch: u64 = q["epoch"].parse().unwrap();
+                let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
+                    .map(|slot| json!({"index": "0", "slot": slot.to_string(), "validators": [slot.to_string()]}))
+                    .collect();
+                Json(json!({"execution_optimistic": false, "finalized": false, "data": data}))
+            }),
+        ))
+        .await
+    }
+
+    async fn serve(app: Router) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        format!("http://{addr}")
+    }
+
+    fn mock_routes(genesis_time: u64) -> Router {
         let enr = enr::Enr::builder()
             .build(&enr::k256::ecdsa::SigningKey::from_slice(&[7; 32]).unwrap())
             .unwrap()
             .to_base64();
-        let committees = |Query(q): Query<HashMap<String, String>>| async move {
-            let epoch: u64 = q["epoch"].parse().unwrap();
-            let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
-                .map(|slot| json!({"index": "0", "slot": slot.to_string(), "validators": [slot.to_string()]}))
-                .collect();
-            Json(json!({"execution_optimistic": false, "finalized": false, "data": data}))
-        };
-        let app = Router::new()
+        Router::new()
             .route(
                 "/eth/v1/config/spec",
                 get(|| async {
@@ -978,11 +1001,57 @@ pub(crate) mod tests {
                 "/eth/v1/node/identity",
                 get(move || async move { Json(json!({"data": {"enr": enr}})) }),
             )
-            .route("/eth/v1/beacon/states/head/committees", get(committees));
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(listener, app).await });
-        format!("http://{addr}")
+    }
+
+    fn genesis_an_hour_ago() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - 3600
+    }
+
+    async fn started(app: Router, committees: bool, proposers: bool) -> (Arc<BeaconNode>, bool) {
+        let config = EthereumConfig {
+            beacon_node_address: serve(app).await,
+            override_network_name: "mocknet".to_string(),
+            ..Default::default()
+        };
+        let (beacon, _duties) = BeaconNode::new(&config, committees, proposers).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        let ready = tokio::time::timeout(Duration::from_secs(3), beacon.start_services())
+            .await
+            .is_ok_and(|r| r.is_ok());
+        (beacon, ready)
+    }
+
+    #[tokio::test]
+    async fn proposer_duties_keep_the_keys_the_node_reports() {
+        let xmss = "0xFCF7A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C4C59";
+        let bls = "0x93247f2209abcacf57b75a51dafae777f9dd38bc7053d1af526f220a7489a6d3a2753e5f3e8b1cfe39b56f43611df74a";
+        let app = mock_routes(genesis_an_hour_ago()).route(
+            "/eth/v1/validator/duties/proposer/{epoch}",
+            get(move || async move {
+                Json(json!({"dependent_root": format!("0x{}", "00".repeat(32)), "execution_optimistic": false, "data": [
+                    {"pubkey": xmss, "validator_index": "7", "slot": "229"},
+                    {"pubkey": bls, "validator_index": "9001", "slot": "230"},
+                ]}))
+            }),
+        );
+        let (beacon, ready) = started(app, false, true).await;
+        assert!(ready);
+        beacon.fetch_proposer_duties(7).await.unwrap();
+        let duties: Vec<(u64, u64, String)> = beacon
+            .proposer_duties(7)
+            .unwrap()
+            .iter()
+            .map(|d| (d.slot.as_u64(), d.validator_index, duty_pubkey(&d.pubkey)))
+            .collect();
+        assert_eq!(
+            duties,
+            [(229, 7, xmss.to_lowercase()), (230, 9001, bls.to_string())]
+        );
     }
 
     #[tokio::test]

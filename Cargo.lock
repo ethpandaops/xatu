@@ -10365,6 +10365,7 @@ dependencies = [
  "xatu-clickhouse",
  "xatu-common",
  "xatu-ethereum",
+ "xatu-frametx",
  "xatu-proto",
  "xatu-testutil",
 ]
@@ -10657,6 +10658,7 @@ dependencies = [
  "uuid",
  "xatu-common",
  "xatu-ethereum",
+ "xatu-frametx",
  "xatu-proto",
  "xatu-testutil",
 ]

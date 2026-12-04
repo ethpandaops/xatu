@@ -397,6 +397,7 @@ impl CoordinatorService {
         client_id: &str,
         records: &[xatu_proto::xatu::CoordinatedNodeRecord],
         limit: u32,
+        keep: impl Fn(&xatu_proto::xatu::CoordinatedNodeRecord) -> bool,
         fetch: impl AsyncFnOnce(Vec<String>, i64) -> Result<Vec<String>>,
         context: &str,
     ) -> Result<Vec<String>, Status> {
@@ -412,7 +413,7 @@ impl CoordinatorService {
                 client_id: client_id.to_string(),
                 connected: r.connected,
             });
-            if r.connection_attempts < 100 {
+            if keep(r) {
                 targeted.push(r.node_record.clone());
             }
             ignored.push(r.node_record.clone());
@@ -442,6 +443,7 @@ impl CoordinatorService {
 }
 
 const SERVICE: &str = "xatu.Coordinator";
+const MAX_EXECUTION_CONNECTION_ATTEMPTS: u32 = 3;
 
 #[tonic::async_trait]
 impl Coordinator for CoordinatorService {
@@ -545,6 +547,7 @@ impl Coordinator for CoordinatorService {
                     &req.client_id,
                     &req.node_records,
                     req.limit,
+                    |r| r.connected || r.connection_attempts < MAX_EXECUTION_CONNECTION_ATTEMPTS,
                     async |ignored, limit| {
                         self.client
                             .list_available_execution_node_records(
@@ -655,6 +658,7 @@ impl Coordinator for CoordinatorService {
                     &req.client_id,
                     &req.node_records,
                     req.limit,
+                    |r| r.connection_attempts < 100,
                     async |ignored, limit| {
                         self.client
                             .list_available_consensus_node_records(&ignored, &req.network_ids, limit)

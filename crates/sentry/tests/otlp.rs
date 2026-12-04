@@ -18,8 +18,8 @@ use opentelemetry_proto::tonic::{
     common::v1::{AnyValue, InstrumentationScope, KeyValue, any_value::Value},
     logs::v1::{LogRecord, ResourceLogs, ScopeLogs},
     metrics::v1::{
-        AggregationTemporality, DataPointFlags, Metric, NumberDataPoint, ResourceMetrics,
-        ScopeMetrics, Sum, metric::Data, number_data_point,
+        AggregationTemporality, DataPointFlags, Metric, NumberDataPoint, ResourceMetrics, ScopeMetrics, Sum,
+        metric::Data, number_data_point,
     },
     resource::v1::Resource,
 };
@@ -670,7 +670,11 @@ async fn allowlisted_metric_data_points_become_events() {
         .into_inner();
     let p = rsp.partial_success.unwrap();
     assert_eq!(p.rejected_data_points, 1);
-    assert!(p.error_message.contains("service.instance.id"), "{}", p.error_message);
+    assert!(
+        p.error_message.contains("service.instance.id"),
+        "{}",
+        p.error_message
+    );
     let events = h.take_events();
     assert_eq!(events.len(), 2);
     for event in &events {
@@ -864,7 +868,13 @@ async fn p2p_byte_points_keep_exact_integers_as_generic_sums() {
         .await
         .unwrap()
         .into_inner();
-    assert_eq!(response.partial_success.as_ref().map_or(0, |p| p.rejected_data_points), 0);
+    assert_eq!(
+        response
+            .partial_success
+            .as_ref()
+            .map_or(0, |p| p.rejected_data_points),
+        0
+    );
 
     let (code, body) = h
         .post("/v1/metrics", "application/x-protobuf", None, req.encode_to_vec())

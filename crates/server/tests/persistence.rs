@@ -265,3 +265,34 @@ async fn node_record_batches_larger_than_one_statement_can_bind_are_stored() {
 
     assert_eq!(stored, 3000);
 }
+
+#[tokio::test]
+async fn connections_negotiate_tls_when_the_connection_string_requires_it() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut conn, _) = listener.accept().await?;
+        let mut ssl_request = [0_u8; 8];
+        conn.read_exact(&mut ssl_request).await?;
+        conn.write_all(b"S").await?;
+        let mut record_type = [0_u8; 1];
+        let read = conn.read(&mut record_type).await?;
+        std::io::Result::Ok((ssl_request, record_type[..read].to_vec()))
+    });
+    let client = persistence::Client::new(&persistence::Config {
+        enabled: true,
+        connection_string: format!("postgres://user:password@{addr}/xatu?sslmode=require&connect_timeout=5"),
+        driver_name: "postgres".into(),
+        ..persistence::Config::default()
+    })
+    .unwrap();
+
+    let query = client.get_cannon_location("1", "BEACON_API_ETH_V2_BEACON_BLOCK");
+    let (_, received) = tokio::join!(query, server);
+    let (ssl_request, first_record) = received.unwrap().unwrap();
+
+    assert_eq!(ssl_request, [0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f]);
+    assert_eq!(first_record, [0x16], "the client must start a TLS handshake");
+}

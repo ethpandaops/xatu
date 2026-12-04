@@ -2,8 +2,10 @@ use std::{collections::HashSet, net::IpAddr, str::FromStr, time::SystemTime};
 
 use anyhow::{Result, anyhow, bail};
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
+use openssl::ssl::{SslConnector, SslMethod, SslVerifyMode};
+use postgres_openssl::MakeTlsConnector;
 use serde::{Deserialize, Serialize};
-use tokio_postgres::{NoTls, types::ToSql};
+use tokio_postgres::types::ToSql;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -148,7 +150,10 @@ fn placeholders(start: usize, n: usize) -> String {
         .join(", ")
 }
 
-/// PostgreSQL persistence over the tables in `migrations/postgres`.
+/// PostgreSQL persistence over the tables in `migrations/postgres`. The
+/// connection string's `sslmode` (`disable`, `prefer`, the default, or
+/// `require`) decides whether connections use TLS. Like `sslmode=require` in
+/// libpq, TLS does not verify the server certificate.
 pub struct Client {
     pool: Pool,
 }
@@ -181,9 +186,11 @@ impl Client {
         }
         let pg = tokio_postgres::Config::from_str(&config.connection_string)
             .map_err(|e| anyhow!("invalid connectionString: {e}"))?;
+        let mut tls = SslConnector::builder(SslMethod::tls())?;
+        tls.set_verify(SslVerifyMode::NONE);
         let mgr = Manager::from_config(
             pg,
-            NoTls,
+            MakeTlsConnector::new(tls.build()),
             ManagerConfig {
                 recycling_method: RecyclingMethod::Fast,
             },

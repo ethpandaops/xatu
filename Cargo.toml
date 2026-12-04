@@ -106,6 +106,8 @@ ssz_types = "0.14"
 ethereum_ssz_derive = "0.10"
 tree_hash_derive = "0.12"
 tokio-postgres = "0.7.13"
+postgres-openssl = "0.5.3"
+openssl = "0.10.82"
 tonic-health = "0.14.2"
 tonic-reflection = "0.14.2"
 reth-eth-wire = { git = "https://github.com/paradigmxyz/reth", tag = "v2.11.0" }

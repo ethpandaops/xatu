@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use alloy_primitives::U256;
 use anyhow::{Result, anyhow, bail};
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -17,8 +18,8 @@ const MAX_BODY: usize = 64 << 20;
 pub(crate) struct Proposal {
     pub(crate) block: BeaconBlockGloas<Spec>,
     pub(crate) envelope: Option<ExecutionPayloadEnvelope<Spec>>,
-    pub(crate) consensus_value: u64,
-    pub(crate) execution_value: u64,
+    pub(crate) consensus_value: U256,
+    pub(crate) execution_value: U256,
 }
 
 #[derive(Deserialize)]
@@ -43,15 +44,11 @@ struct Contents {
     execution_payload_envelope: Option<ExecutionPayloadEnvelope<Spec>>,
 }
 
-// The low 64 bits of a decimal integer of any size.
-fn low_u64(s: &str) -> Option<u64> {
-    let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+fn wei(s: &str) -> Option<U256> {
+    if s.is_empty() {
         return None;
     }
-    Some(digits.bytes().fold(0u64, |acc, b| {
-        acc.wrapping_mul(10).wrapping_add(u64::from(b - b'0'))
-    }))
+    U256::from_str_radix(s, 10).ok()
 }
 
 pub(crate) fn decode(body: &[u8]) -> Result<Proposal> {
@@ -60,9 +57,9 @@ pub(crate) fn decode(body: &[u8]) -> Result<Proposal> {
     if rsp.version != "gloas" {
         bail!("unsupported beacon block proposal v4 version {:?}", rsp.version);
     }
-    let consensus_value = low_u64(&rsp.consensus_block_value)
+    let consensus_value = wei(&rsp.consensus_block_value)
         .ok_or_else(|| anyhow!("invalid consensus block value {:?}", rsp.consensus_block_value))?;
-    let execution_value = low_u64(&rsp.execution_payload_value).ok_or_else(|| {
+    let execution_value = wei(&rsp.execution_payload_value).ok_or_else(|| {
         anyhow!(
             "invalid execution payload value {:?}",
             rsp.execution_payload_value
@@ -127,11 +124,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn values_keep_the_low_64_bits() {
-        assert_eq!(low_u64("12345"), Some(12345));
-        assert_eq!(low_u64("18446744073709551617"), Some(1));
-        assert_eq!(low_u64(""), None);
-        assert_eq!(low_u64("0x10"), None);
+    fn values_above_u64_are_kept_whole() {
+        let block = <BeaconBlockGloas<Spec> as types::EmptyBlock>::empty(&types::ChainSpec::mainnet());
+        let body = serde_json::json!({
+            "version": "gloas",
+            "consensus_block_value": "18446744073709551617",
+            "execution_payload_value": "340282366920938463463374607431768211456",
+            "execution_payload_included": false,
+            "data": block,
+        });
+
+        let proposal = decode(body.to_string().as_bytes()).unwrap();
+
+        assert_eq!(proposal.consensus_value.to_string(), "18446744073709551617");
+        assert_eq!(
+            proposal.execution_value.to_string(),
+            "340282366920938463463374607431768211456"
+        );
     }
 
     #[test]

@@ -222,8 +222,8 @@ impl Sentry {
             };
             (
                 crate::block::convert_proposal(&block)?,
-                meta.execution_payload_value.as_limbs()[0],
-                meta.consensus_block_value.as_limbs()[0],
+                meta.execution_payload_value,
+                meta.consensus_block_value,
             )
         };
         let duration = started.elapsed();

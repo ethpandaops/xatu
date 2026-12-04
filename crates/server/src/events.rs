@@ -642,4 +642,20 @@ mod tests {
             Err(RouteError::Unknown(_))
         ));
     }
+
+    #[test]
+    fn execution_canonical_data_is_unknown() {
+        for name in [
+            "EXECUTION_CANONICAL_BLOCK",
+            "EXECUTION_CANONICAL_TRANSACTION",
+            "EXECUTION_CANONICAL_LOGS",
+            "EXECUTION_CANONICAL_ADDRESS_APPEARANCES",
+        ] {
+            assert!(event::Name::from_str_name(name).is_some(), "{name}");
+            assert!(matches!(
+                validate(name, &DecoratedEvent::default()),
+                Err(RouteError::Unknown(_))
+            ));
+        }
+    }
 }

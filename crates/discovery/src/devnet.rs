@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use types::{ChainSpec, Config, Epoch, EthSpecId, GnosisEthSpec, Hash256, MainnetEthSpec, MinimalEthSpec};
+use types::{ChainSpec, Epoch, Hash256};
+
+use crate::beacon::chain_spec;
 
 const GENESIS: &str = "metadata/genesis.json";
 const CONFIG: &str = "metadata/config.yaml";
@@ -60,24 +62,6 @@ fn lines_with_prefix(data: &[u8], prefix: &str) -> Vec<String> {
         .collect()
 }
 
-fn chain_spec(config: &[u8]) -> Result<ChainSpec> {
-    let mut config: Config = serde_yaml::from_slice(config)?;
-    if config.preset_base.is_empty() {
-        config.preset_base = EthSpecId::Mainnet.to_string();
-    }
-    let spec = match config.eth_spec_id() {
-        Some(EthSpecId::Minimal) => config.apply_to_chain_spec::<MinimalEthSpec>(&ChainSpec::minimal()),
-        Some(EthSpecId::Gnosis) => config.apply_to_chain_spec::<GnosisEthSpec>(&ChainSpec::gnosis()),
-        Some(EthSpecId::Mainnet) => config.apply_to_chain_spec::<MainnetEthSpec>(&ChainSpec::mainnet()),
-        None => None,
-    }
-    .ok_or_else(|| anyhow!("unsupported preset {:?}", config.preset_base))?;
-    if spec.fulu_fork_epoch.is_some() && spec.electra_fork_epoch.is_none() {
-        bail!("FULU_FORK_EPOCH is set without ELECTRA_FORK_EPOCH");
-    }
-    Ok(spec)
-}
-
 fn fork_digests(spec: &ChainSpec, gvr: Hash256) -> Vec<String> {
     let mut digests: Vec<String> = Vec::new();
     for epoch in std::iter::once(Epoch::new(0)).chain(spec.all_digest_epochs()) {
@@ -95,7 +79,10 @@ fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], boot: &[u8], enodes: Option<
         .context("failed to parse genesis.json")?;
     let genesis_chain_id = genesis.config.chain_id;
     let genesis_hash = reth_chainspec::ChainSpec::from_genesis(genesis).genesis_hash();
-    let spec = chain_spec(config).context("failed to parse config.yaml")?;
+    let spec = serde_yaml::from_slice(config)
+        .map_err(anyhow::Error::from)
+        .and_then(chain_spec)
+        .context("failed to parse config.yaml")?;
     let chain_id = match spec.deposit_chain_id {
         0 => genesis_chain_id,
         id => id,

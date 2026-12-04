@@ -278,11 +278,7 @@ mod tests {
             "genesis_validators_root": root,
             "genesis_fork_version": "0x00000000",
         }});
-        let spec = json!({ "data": {
-            "SECONDS_PER_SLOT": "12",
-            "SLOTS_PER_EPOCH": "32",
-            "GENESIS_FORK_VERSION": "0x00000000",
-        }});
+        let spec = json!({ "data": crate::beacon::tests::mainnet_spec() });
         let app = Router::new()
             .route(
                 "/eth/v1/beacon/genesis",

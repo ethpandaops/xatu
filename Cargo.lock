@@ -10472,7 +10472,6 @@ dependencies = [
  "serde_ignored",
  "serde_json",
  "serde_yaml",
- "sha2 0.10.9",
  "snap",
  "tokio",
  "tokio-util",

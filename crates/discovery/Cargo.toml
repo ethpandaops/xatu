@@ -41,7 +41,6 @@ serde.workspace = true
 serde_ignored.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
-sha2.workspace = true
 snap.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true

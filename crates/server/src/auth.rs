@@ -8,6 +8,7 @@ use base64::Engine;
 use prometheus::CounterVec;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
 use xatu_common::filter::{EventFilter, EventFilterConfig};
 use xatu_proto::xatu::DecoratedEvent;
 
@@ -122,6 +123,10 @@ fn apply_filter(filter: Option<&EventFilter>, events: Vec<DecoratedEvent>) -> Re
 impl User {
     pub fn apply_filter(&self, events: Vec<DecoratedEvent>) -> Result<Vec<DecoratedEvent>> {
         apply_filter(self.filter.as_ref(), events).map_err(|e| anyhow!("failed to apply user filter: {e}"))
+    }
+
+    fn password_matches(&self, password: &str) -> bool {
+        self.password.as_bytes().ct_eq(password.as_bytes()).into()
     }
 }
 
@@ -301,10 +306,11 @@ impl Authorization {
                     bail!("invalid basic auth format");
                 };
                 let ok = !self.enabled
-                    || self
-                        .groups
-                        .iter()
-                        .any(|g| g.users.get(username).is_some_and(|u| u.password == password));
+                    || self.groups.iter().any(|g| {
+                        g.users
+                            .get(username)
+                            .is_some_and(|u| u.password_matches(password))
+                    });
                 if ok {
                     Ok(username.to_string())
                 } else {

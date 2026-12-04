@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use prometheus::CounterVec;
 use rand::Rng;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use subtle::ConstantTimeEq;
 use tonic::{Request, Response, Status};
 use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod};
 use xatu_proto::xatu::{
@@ -381,7 +382,7 @@ impl CoordinatorService {
         if parts.len() != 2 {
             return Err(Status::unauthenticated("invalid authorization header"));
         }
-        if parts[1] != self.config.auth.secret {
+        if !bool::from(parts[1].as_bytes().ct_eq(self.config.auth.secret.as_bytes())) {
             return Err(Status::unauthenticated("invalid secret"));
         }
         Ok(())

@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     str::FromStr,
     sync::{Arc, OnceLock, RwLock},
     time::{Duration, Instant},
@@ -74,6 +74,14 @@ pub(crate) struct Validator {
 pub(crate) type SharedEnvelope = Option<Arc<SignedExecutionPayloadEnvelopeGloas<E>>>;
 
 const MAX_BEACON_STATE_SSZ_SIZE: usize = 1 << 30;
+
+const MAX_SLOT_GAPS: usize = 32;
+
+#[derive(Clone, Copy)]
+struct SlotGap {
+    after: u64,
+    next: u64,
+}
 
 pub(crate) struct Metadata {
     pub(crate) spec: Arc<ChainSpec>,
@@ -196,6 +204,7 @@ pub(crate) struct BeaconNode {
     metrics: Metrics,
     archive: Option<Arc<Archive>>,
     archive_network: String,
+    slot_gaps: std::sync::Mutex<VecDeque<SlotGap>>,
 }
 
 impl BeaconNode {
@@ -284,6 +293,7 @@ impl BeaconNode {
             metrics: Metrics::new(),
             archive,
             archive_network,
+            slot_gaps: std::sync::Mutex::new(VecDeque::new()),
         }))
     }
 
@@ -648,38 +658,119 @@ impl BeaconNode {
     }
 
     async fn confirm_missed_slot(&self, slot: u64) -> Result<()> {
+        let (_, next, parent_slot) = self.next_canonical_block(slot).await?;
+        if parent_slot >= slot {
+            bail!(
+                "beacon node has no block at slot {slot}, but the block at slot {next} builds on a block at slot {parent_slot}"
+            );
+        }
+        Ok(())
+    }
+
+    async fn next_canonical_block(&self, slot: u64) -> Result<(Arc<Block>, u64, u64)> {
+        if let Some(gap) = self.known_slot_gap(slot)
+            && let Some(block) = self.fetch_slot_block(gap.next).await?
+        {
+            return Ok((block, gap.next, gap.after));
+        }
         let lookahead = 2 * self.meta()?.slots_per_epoch;
         for next in slot + 1..=slot + lookahead {
-            let Some(block) = self.fetch_block(next).await.with_context(|| {
-                format!("failed to get block at slot {next} to confirm slot {slot} is empty")
-            })?
+            let Some(block) = self
+                .fetch_slot_block(next)
+                .await
+                .with_context(|| format!("failed to get block at slot {next} after slot {slot}"))?
             else {
                 continue;
             };
-            let parent_root = block.block.parent_root();
-            self.blocks.insert(next, Some(block)).await;
-            let parent = self
-                .client
-                .get_beacon_headers_block_id(BlockId::Root(parent_root))
-                .await
-                .map_err(err)
-                .with_context(|| format!("failed to fetch block header {parent_root:?}"))?;
-            let Some(parent) = parent else {
+            let Some(parent) = self
+                .block_header(BlockId::Root(block.block.parent_root()))
+                .await?
+            else {
                 bail!(
                     "beacon node has no block at slot {slot} nor the parent of the block at slot {next}: its block history does not reach slot {slot}"
                 );
             };
-            let parent_slot = parent.data.header.message.slot.as_u64();
-            if parent_slot >= slot {
-                bail!(
-                    "beacon node has no block at slot {slot}, but the block at slot {next} builds on a block at slot {parent_slot}"
-                );
-            }
-            return Ok(());
+            return Ok((block, next, parent.slot.as_u64()));
         }
-        bail!(
-            "beacon node has no block at slot {slot} nor in the {lookahead} slots after it to confirm the slot is empty"
-        )
+        let head = self
+            .block_header(BlockId::Head)
+            .await?
+            .ok_or_else(|| anyhow!("beacon node has no head block"))?
+            .slot
+            .as_u64();
+        let mut probe = slot + 2 * lookahead;
+        while probe <= head + lookahead {
+            let at = probe.min(head);
+            probe += lookahead;
+            let Some(block) = self
+                .fetch_slot_block(at)
+                .await
+                .with_context(|| format!("failed to get block at slot {at} after slot {slot}"))?
+            else {
+                continue;
+            };
+            let mut child = block.block.slot().as_u64();
+            let mut parent_root = block.block.parent_root();
+            loop {
+                let Some(parent) = self.block_header(BlockId::Root(parent_root)).await? else {
+                    bail!(
+                        "beacon node has no block at slot {slot} nor the parent of the block at slot {child}: its block history does not reach slot {slot}"
+                    );
+                };
+                let parent_slot = parent.slot.as_u64();
+                if parent_slot <= slot {
+                    self.record_slot_gap(SlotGap {
+                        after: parent_slot,
+                        next: child,
+                    });
+                    let first = self.fetch_slot_block(child).await?.ok_or_else(|| {
+                        anyhow!("beacon node has no block at slot {child}, the child of the block at slot {parent_slot}")
+                    })?;
+                    return Ok((first, child, parent_slot));
+                }
+                child = parent_slot;
+                parent_root = parent.parent_root;
+            }
+        }
+        bail!("beacon node has no block after slot {slot} up to its head at slot {head}")
+    }
+
+    fn known_slot_gap(&self, slot: u64) -> Option<SlotGap> {
+        let gaps = self.slot_gaps.lock().ok()?;
+        gaps.iter().find(|g| g.after <= slot && slot < g.next).copied()
+    }
+
+    fn record_slot_gap(&self, gap: SlotGap) {
+        if let Ok(mut gaps) = self.slot_gaps.lock() {
+            gaps.push_back(gap);
+            if gaps.len() > MAX_SLOT_GAPS {
+                gaps.pop_front();
+            }
+        }
+    }
+
+    async fn fetch_slot_block(&self, slot: u64) -> Result<SharedBlock> {
+        if let Some(block) = self.blocks.get(&slot).await {
+            return Ok(block);
+        }
+        if let Some(content) = self.archive_slot(slot).await {
+            return Ok(content.block);
+        }
+        let block = self.fetch_block(slot).await?;
+        if block.is_some() {
+            self.blocks.insert(slot, block.clone()).await;
+        }
+        Ok(block)
+    }
+
+    async fn block_header(&self, id: BlockId) -> Result<Option<types::BeaconBlockHeader>> {
+        Ok(self
+            .client
+            .get_beacon_headers_block_id(id)
+            .await
+            .map_err(err)
+            .with_context(|| format!("failed to fetch block header {id}"))?
+            .map(|h| h.data.header.message))
     }
 
     pub(crate) async fn fetch_beacon_committee(&self, epoch: u64) -> Result<Arc<Vec<CommitteeData>>> {
@@ -964,30 +1055,23 @@ impl BeaconNode {
             .with_context(|| format!("failed to get block {block_id}"))?
             .ok_or_else(|| anyhow!("no canonical block for id {block_id}"))?;
         let bid = gloas_bid(&block.block)?;
-        let lookahead = 2 * self.meta()?.slots_per_epoch;
-        for next in slot + 1..=slot + lookahead {
-            let Some(next_block) = self
-                .get_block(next, false)
-                .await
-                .with_context(|| format!("failed to get block at slot {next}"))?
-            else {
-                continue;
-            };
-            let next_bid = gloas_bid(&next_block.block)?;
-            if next_bid.parent_block_hash == bid.block_hash {
-                return Ok(false);
-            }
-            if next_bid.parent_block_hash == bid.parent_block_hash {
-                return Ok(true);
-            }
-            bail!(
-                "next bid parent block hash {:?} matches neither promised block hash {:?} nor parent {:?}",
-                next_bid.parent_block_hash.into_root(),
-                bid.block_hash.into_root(),
-                bid.parent_block_hash.into_root()
-            );
+        let (next_block, _, _) = self
+            .next_canonical_block(slot)
+            .await
+            .with_context(|| format!("failed to get the canonical block after slot {slot}"))?;
+        let next_bid = gloas_bid(&next_block.block)?;
+        if next_bid.parent_block_hash == bid.block_hash {
+            return Ok(false);
         }
-        bail!("no canonical block within {lookahead} slots after slot {slot}")
+        if next_bid.parent_block_hash == bid.parent_block_hash {
+            return Ok(true);
+        }
+        bail!(
+            "next bid parent block hash {:?} matches neither promised block hash {:?} nor parent {:?}",
+            next_bid.parent_block_hash.into_root(),
+            bid.block_hash.into_root(),
+            bid.parent_block_hash.into_root()
+        )
     }
 
     pub(crate) async fn blobs(&self, block_id: &str) -> std::result::Result<Vec<Vec<u8>>, eth2::Error> {
@@ -1280,6 +1364,7 @@ fn sync_gate(syncing: &SyncingData, current_slot: u64) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use ssz::Encode;
     use types::{BeaconBlock, ForkName};
 
     use super::*;
@@ -1346,6 +1431,145 @@ mod tests {
         assert_eq!(
             gate(false, 100, 133),
             Err("beacon node is too far behind head, head slot is 100, current slot is 133".to_string())
+        );
+    }
+
+    struct StallNode {
+        blocks: HashMap<u64, Vec<u8>>,
+        headers: HashMap<String, (u64, Hash256)>,
+    }
+
+    async fn stall_node(state: StallNode) -> Arc<BeaconNode> {
+        use axum::{
+            Router,
+            extract::{Path, State},
+            http::{StatusCode, header},
+            response::IntoResponse,
+            routing::get,
+        };
+        fn not_found() -> axum::response::Response {
+            (StatusCode::NOT_FOUND, r#"{"code":404,"message":"not found"}"#).into_response()
+        }
+        let app = Router::new()
+            .route(
+                "/eth/v2/beacon/blocks/{id}",
+                get(
+                    |State(s): State<Arc<StallNode>>, Path(id): Path<String>| async move {
+                        match id.parse().ok().and_then(|slot: u64| s.blocks.get(&slot)) {
+                            Some(ssz) => (
+                                [
+                                    (header::CONTENT_TYPE.as_str(), "application/octet-stream"),
+                                    ("Eth-Consensus-Version", "phase0"),
+                                ],
+                                ssz.clone(),
+                            )
+                                .into_response(),
+                            None => not_found(),
+                        }
+                    },
+                ),
+            )
+            .route(
+                "/eth/v1/beacon/headers/{id}",
+                get(
+                    |State(s): State<Arc<StallNode>>, Path(id): Path<String>| async move {
+                        let Some((slot, parent)) = s.headers.get(&id) else {
+                            return not_found();
+                        };
+                        let body = serde_json::json!({"data": {
+                            "root": format!("{:?}", Hash256::ZERO),
+                            "canonical": true,
+                            "header": {
+                                "message": {
+                                    "slot": slot.to_string(),
+                                    "proposer_index": "0",
+                                    "parent_root": format!("{parent:?}"),
+                                    "state_root": format!("{:?}", Hash256::ZERO),
+                                    "body_root": format!("{:?}", Hash256::ZERO),
+                                },
+                                "signature": util::hex0x(&[0; 96]),
+                            },
+                        }});
+                        axum::Json(body).into_response()
+                    },
+                ),
+            )
+            .with_state(Arc::new(state));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let cfg = BeaconConfig {
+            address: format!("http://{addr}"),
+            ..BeaconConfig::default()
+        };
+        let node = BeaconNode::new("test", &cfg, &BlockArchiveConfig::default(), "test").unwrap();
+        *node.meta.write().unwrap() = Some(Arc::new(Metadata {
+            spec: Arc::new(ChainSpec::mainnet()),
+            raw: HashMap::new(),
+            genesis_time: 0,
+            seconds_per_slot: 12,
+            slots_per_epoch: 32,
+            epochs_per_sync_committee_period: 256,
+            sync_committee_size: 512,
+            deposit_chain_id: 1,
+        }));
+        node
+    }
+
+    #[tokio::test]
+    async fn missed_slots_are_confirmed_across_a_chain_stall() {
+        let block = |slot: u64, parent: Hash256| {
+            let mut message = BeaconBlock::<E>::empty(&ChainSpec::mainnet());
+            *message.slot_mut() = Slot::new(slot);
+            *message.parent_root_mut() = parent;
+            SignedBeaconBlock::with_empty_signature(message)
+        };
+        let before_gap = Hash256::repeat_byte(1);
+        let first_after = block(500, before_gap);
+        let later = block(520, first_after.canonical_root());
+        let node = stall_node(StallNode {
+            blocks: HashMap::from([(500, first_after.as_ssz_bytes()), (520, later.as_ssz_bytes())]),
+            headers: HashMap::from([
+                (format!("{before_gap:?}"), (100, Hash256::ZERO)),
+                (format!("{:?}", first_after.canonical_root()), (500, before_gap)),
+                ("head".to_string(), (520, first_after.canonical_root())),
+            ]),
+        })
+        .await;
+        for slot in [101, 300, 499] {
+            assert!(
+                node.get_block(slot, false).await.unwrap().is_none(),
+                "slot {slot}"
+            );
+        }
+        let (next, next_slot, parent_slot) = node.next_canonical_block(100).await.unwrap();
+        assert_eq!((next_slot, parent_slot), (500, 100));
+        assert_eq!(next.block, first_after);
+        assert_eq!(
+            node.get_block(500, false).await.unwrap().map(|b| b.root),
+            Some(first_after.canonical_root())
+        );
+    }
+
+    #[tokio::test]
+    async fn a_slot_is_not_missed_when_the_next_block_builds_on_a_later_one() {
+        let node = stall_node(StallNode {
+            blocks: HashMap::from([(102, {
+                let mut message = BeaconBlock::<E>::empty(&ChainSpec::mainnet());
+                *message.slot_mut() = Slot::new(102);
+                *message.parent_root_mut() = Hash256::repeat_byte(7);
+                SignedBeaconBlock::with_empty_signature(message).as_ssz_bytes()
+            })]),
+            headers: HashMap::from([(format!("{:?}", Hash256::repeat_byte(7)), (101, Hash256::ZERO))]),
+        })
+        .await;
+        let Err(err) = node.get_block(101, false).await else {
+            panic!("slot 101 confirmed missed");
+        };
+        let err = err.to_string();
+        assert!(
+            err.contains("the block at slot 102 builds on a block at slot 101"),
+            "{err}"
         );
     }
 

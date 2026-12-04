@@ -1,9 +1,7 @@
 use std::time::Duration;
 
-use alloy_primitives::{B256, keccak256};
 use anyhow::{Context as _, Result, anyhow, bail};
-use reth_chainspec::ChainSpec;
-use serde_yaml::{Mapping, Value};
+use types::{ChainSpec, Config, Epoch, EthSpecId, GnosisEthSpec, Hash256, MainnetEthSpec, MinimalEthSpec};
 
 const GENESIS: &str = "metadata/genesis.json";
 const CONFIG: &str = "metadata/config.yaml";
@@ -62,83 +60,43 @@ fn lines_with_prefix(data: &[u8], prefix: &str) -> Vec<String> {
         .collect()
 }
 
-// An unquoted `0x...` scalar decodes to an integer, which is printed back as `0x%x` without leading zeros.
-fn yaml_string(config: &Mapping, key: &str) -> Option<String> {
-    match config.get(key)? {
-        Value::String(s) => Some(s.clone()),
-        Value::Number(n) => n.as_i64().map(|v| format!("0x{v:x}")),
-        _ => None,
+fn chain_spec(config: &[u8]) -> Result<ChainSpec> {
+    let mut config: Config = serde_yaml::from_slice(config)?;
+    if config.preset_base.is_empty() {
+        config.preset_base = EthSpecId::Mainnet.to_string();
     }
+    let spec = match config.eth_spec_id() {
+        Some(EthSpecId::Minimal) => config.apply_to_chain_spec::<MinimalEthSpec>(&ChainSpec::minimal()),
+        Some(EthSpecId::Gnosis) => config.apply_to_chain_spec::<GnosisEthSpec>(&ChainSpec::gnosis()),
+        Some(EthSpecId::Mainnet) => config.apply_to_chain_spec::<MainnetEthSpec>(&ChainSpec::mainnet()),
+        None => None,
+    }
+    .ok_or_else(|| anyhow!("unsupported preset {:?}", config.preset_base))?;
+    if spec.fulu_fork_epoch.is_some() && spec.electra_fork_epoch.is_none() {
+        bail!("FULU_FORK_EPOCH is set without ELECTRA_FORK_EPOCH");
+    }
+    Ok(spec)
 }
 
-fn yaml_u64(config: &Mapping, key: &str) -> u64 {
-    match config.get(key) {
-        Some(Value::Number(n)) => n
-            .as_u64()
-            .or_else(|| n.as_f64().filter(|f| *f >= 0.0).map(|f| f as u64))
-            .unwrap_or_default(),
-        Some(Value::String(s)) => s.parse().unwrap_or_default(),
-        _ => 0,
-    }
-}
-
-fn fork_versions(config: &Mapping) -> Vec<(u64, [u8; 4])> {
-    let mut versions = Vec::new();
-    for key in config.keys().filter_map(Value::as_str) {
-        let Some(fork) = key.strip_suffix("_FORK_VERSION") else {
-            continue;
-        };
-        let Some(text) = yaml_string(config, key) else {
-            continue;
-        };
-        let text = text.strip_prefix("0x").unwrap_or(&text);
-        let Some(version) = (text.len() == 8)
-            .then(|| hex::decode(text).ok())
-            .flatten()
-            .and_then(|b| <[u8; 4]>::try_from(b).ok())
-        else {
-            continue;
-        };
-        let epoch = if fork.eq_ignore_ascii_case("genesis") {
-            0
-        } else {
-            yaml_u64(config, &format!("{fork}_FORK_EPOCH"))
-        };
-        if epoch == u64::MAX {
-            continue;
+fn fork_digests(spec: &ChainSpec, gvr: Hash256) -> Vec<String> {
+    let mut digests: Vec<String> = Vec::new();
+    for epoch in std::iter::once(Epoch::new(0)).chain(spec.all_digest_epochs()) {
+        let digest = format!("0x{}", hex::encode(spec.compute_fork_digest(gvr, epoch)));
+        if !digests.contains(&digest) {
+            digests.push(digest);
         }
-        versions.push((epoch, version));
     }
-    versions.sort_by_key(|(epoch, _)| *epoch);
-    versions
+    digests
 }
 
-// This fork digest is the first 4 bytes of the Keccak-256 of `fork_version || genesis_validators_root`, not
-// the spec's fork data root.
-fn fork_digest(version: [u8; 4], gvr: &B256) -> String {
-    let mut data = version.to_vec();
-    data.extend_from_slice(gvr.as_slice());
-    format!("0x{}", hex::encode(&keccak256(&data)[..4]))
-}
-
-pub(crate) fn parse(
-    genesis: &[u8],
-    config: &[u8],
-    gvr: &[u8],
-    boot: &[u8],
-    enodes: Option<&[u8]>,
-) -> Result<Devnet> {
+fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], boot: &[u8], enodes: Option<&[u8]>) -> Result<Devnet> {
     let genesis: alloy_genesis::Genesis = serde_json::from_slice(genesis)
         .context("failed to unmarshal genesis")
         .context("failed to parse genesis.json")?;
     let genesis_chain_id = genesis.config.chain_id;
-    let genesis_hash = ChainSpec::from_genesis(genesis).genesis_hash();
-    let config: Mapping =
-        match xatu_common::config::parse_yaml_wide_ints(config).context("failed to parse config.yaml")? {
-            Value::Mapping(m) => m,
-            _ => Mapping::new(),
-        };
-    let chain_id = match yaml_u64(&config, "DEPOSIT_CHAIN_ID") {
+    let genesis_hash = reth_chainspec::ChainSpec::from_genesis(genesis).genesis_hash();
+    let spec = chain_spec(config).context("failed to parse config.yaml")?;
+    let chain_id = match spec.deposit_chain_id {
         0 => genesis_chain_id,
         id => id,
     };
@@ -149,7 +107,7 @@ pub(crate) fn parse(
         return Err(anyhow!("invalid genesis validators root length: {}", gvr.len()))
             .context("failed to parse genesis_validators_root.txt");
     }
-    let gvr = B256::from_slice(
+    let gvr = Hash256::from_slice(
         &hex::decode(gvr)
             .map_err(|e| anyhow!("invalid hex: {e}"))
             .context("failed to parse genesis_validators_root.txt")?,
@@ -157,10 +115,7 @@ pub(crate) fn parse(
     Ok(Devnet {
         chain_id,
         fork_id_hash: format!("0x{:08x}", crc32fast::hash(genesis_hash.as_slice())),
-        fork_digests: fork_versions(&config)
-            .into_iter()
-            .map(|(_, v)| fork_digest(v, &gvr))
-            .collect(),
+        fork_digests: fork_digests(&spec, gvr),
         boot_nodes: lines_with_prefix(boot, "enr:"),
         enodes: enodes.map_or_else(Vec::new, |data| lines_with_prefix(data, "enode://")),
     })
@@ -168,7 +123,72 @@ pub(crate) fn parse(
 
 #[cfg(test)]
 mod tests {
+    use axum::{Router, http::StatusCode, routing::get};
+
     use super::*;
+
+    const GENESIS: &str = r#"{"config":{"chainId":7032118028},"nonce":"0x0","timestamp":"0x0","extraData":"0x","gasLimit":"0x1c9c380","difficulty":"0x1","alloc":{}}"#;
+
+    const CONFIG: &str = "PRESET_BASE: mainnet
+MIN_GENESIS_ACTIVE_VALIDATOR_COUNT: 64
+MIN_GENESIS_TIME: 1700000000
+GENESIS_FORK_VERSION: 0x10000038
+GENESIS_DELAY: 60
+ALTAIR_FORK_VERSION: 0x20000038
+ALTAIR_FORK_EPOCH: 0
+BELLATRIX_FORK_VERSION: 0x30000038
+BELLATRIX_FORK_EPOCH: 0
+CAPELLA_FORK_VERSION: 0x40000038
+CAPELLA_FORK_EPOCH: 0
+DENEB_FORK_VERSION: 0x50000038
+DENEB_FORK_EPOCH: 0
+ELECTRA_FORK_VERSION: 0x60000038
+ELECTRA_FORK_EPOCH: 0
+FULU_FORK_VERSION: 0x70000038
+FULU_FORK_EPOCH: 10
+GLOAS_FORK_VERSION: 0x80000038
+GLOAS_FORK_EPOCH: 18446744073709551615
+SECONDS_PER_SLOT: 12
+MIN_VALIDATOR_WITHDRAWABILITY_DELAY: 256
+SHARD_COMMITTEE_PERIOD: 256
+INACTIVITY_SCORE_BIAS: 4
+INACTIVITY_SCORE_RECOVERY_RATE: 16
+EJECTION_BALANCE: 16000000000
+MIN_PER_EPOCH_CHURN_LIMIT: 4
+CHURN_LIMIT_QUOTIENT: 65536
+PROPOSER_SCORE_BOOST: 40
+DEPOSIT_CHAIN_ID: 7032118028
+DEPOSIT_NETWORK_ID: 7032118028
+DEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa
+MAX_BLOBS_PER_BLOCK_ELECTRA: 9
+ETH1_FOLLOW_DISTANCE: 2048
+SECONDS_PER_ETH1_BLOCK: 12
+BLOB_SCHEDULE:
+  - EPOCH: 20
+    MAX_BLOBS_PER_BLOCK: 15
+";
+
+    async fn serve_devnet(files: Vec<(&'static str, String)>) -> String {
+        let mut app = Router::new();
+        for (file, body) in files {
+            app = app.route(&format!("/{file}"), get(move || async move { body }));
+        }
+        let app = app.fallback(|| async { StatusCode::NOT_FOUND });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{address}/")
+    }
+
+    fn devnet_files(gvr: &str) -> Vec<(&'static str, String)> {
+        vec![
+            (super::GENESIS, GENESIS.to_string()),
+            (super::CONFIG, CONFIG.to_string()),
+            (GVR, gvr.to_string()),
+            (BOOT_NODES, "enr:-abc\n# comment\n\nenr:-def\n".to_string()),
+            (ENODES, "enode://abc@1.2.3.4:30303\nenr:-skip\n".to_string()),
+        ]
+    }
 
     async fn serve(reply: &'static [u8]) -> u16 {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -202,47 +222,24 @@ mod tests {
         }
     }
 
-    const GENESIS: &[u8] = br#"{"config":{"chainId":7032118028},"nonce":"0x0","timestamp":"0x0","extraData":"0x","gasLimit":"0x1c9c380","difficulty":"0x1","alloc":{}}"#;
-
-    #[test]
-    fn derives_network_parameters() {
-        let config = b"DEPOSIT_CHAIN_ID: 7032118028\nDEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa\nGENESIS_FORK_VERSION: 0x10000038\nALTAIR_FORK_VERSION: 0x20000038\nALTAIR_FORK_EPOCH: 0\nBELLATRIX_FORK_VERSION: '0x30000038'\nBELLATRIX_FORK_EPOCH: 5\nGLOAS_FORK_VERSION: 0x70000038\nGLOAS_FORK_EPOCH: 18446744073709551615\nPHASE0_FORK_VERSION: 0x00000001\n";
+    #[tokio::test]
+    async fn fork_digests_are_the_spec_digests_of_every_digest_epoch() {
         let gvr = format!("0x{}\n", "ab".repeat(32));
-        let devnet = parse(
-            GENESIS,
-            config,
-            gvr.as_bytes(),
-            b"enr:-abc\n# comment\n\nenr:-def\n",
-            Some(b"enode://abc@1.2.3.4:30303\nenr:-skip\n"),
-        )
-        .unwrap();
+        let devnet = fetch(&serve_devnet(devnet_files(&gvr)).await).await.unwrap();
         assert_eq!(devnet.chain_id, 7_032_118_028);
         assert_eq!(devnet.boot_nodes, vec!["enr:-abc", "enr:-def"]);
         assert_eq!(devnet.enodes, vec!["enode://abc@1.2.3.4:30303"]);
-        let gvr = B256::from_slice(&[0xab; 32]);
-        let mut digests = devnet.fork_digests.clone();
-        digests.sort();
-        let mut want = vec![
-            fork_digest([0x10, 0, 0, 0x38], &gvr),
-            fork_digest([0x20, 0, 0, 0x38], &gvr),
-            fork_digest([0x30, 0, 0, 0x38], &gvr),
-        ];
-        want.sort();
-        assert_eq!(digests, want);
-        assert_eq!(devnet.fork_digests[2], fork_digest([0x30, 0, 0, 0x38], &gvr));
+        assert_eq!(
+            devnet.fork_digests,
+            vec!["0x5ead4f1f", "0x3f7e1972", "0x7ca35944"]
+        );
     }
 
-    #[test]
-    fn missing_deposit_chain_id_falls_back_to_genesis() {
-        let devnet = parse(GENESIS, b"{}", "00".repeat(32).as_bytes(), b"", None).unwrap();
-        assert_eq!(devnet.chain_id, 7_032_118_028);
-        assert_eq!(devnet.fork_digests, Vec::<String>::new());
-        assert_eq!(devnet.fork_id_hash.len(), 10);
-    }
-
-    #[test]
-    fn rejects_bad_validators_root() {
-        let err = parse(GENESIS, b"{}", b"0x1234", b"", None).unwrap_err();
+    #[tokio::test]
+    async fn rejects_bad_validators_root() {
+        let err = fetch(&serve_devnet(devnet_files("0x1234")).await)
+            .await
+            .unwrap_err();
         assert_eq!(
             format!("{err:#}"),
             "failed to parse genesis_validators_root.txt: invalid genesis validators root length: 4"

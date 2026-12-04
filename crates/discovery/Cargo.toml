@@ -47,6 +47,7 @@ tokio.workspace = true
 tokio-util.workspace = true
 tonic.workspace = true
 tracing.workspace = true
+types.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

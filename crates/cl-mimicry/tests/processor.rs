@@ -136,12 +136,20 @@ fn clock_drift_shifts_event_time_and_is_reported_in_whole_milliseconds() {
         let decorated = &out[0][0];
         let time = decorated.event.as_ref().unwrap().date_time.unwrap();
         let client = decorated.meta.as_ref().unwrap().client.as_ref().unwrap();
-        (time.seconds, time.nanos, client.clock_drift)
+        (
+            time.seconds,
+            time.nanos,
+            client.clock_drift,
+            client.clock_drift_ms.as_ref().map(|d| d.value),
+        )
     };
 
-    let (seconds, nanos, reported) = time_and_drift();
-    assert_eq!((nanos, reported), (1_500_000, 1));
+    let (seconds, nanos, reported, reported_ms) = time_and_drift();
+    assert_eq!((nanos, reported, reported_ms), (1_500_000, 1, Some(1)));
 
     drift.store(-2_000_000, Ordering::Relaxed);
-    assert_eq!(time_and_drift(), (seconds - 1, 998_000_000, 0));
+    assert_eq!(
+        time_and_drift(),
+        (seconds - 1, 998_000_000, (-2_i64) as u64, Some(-2))
+    );
 }

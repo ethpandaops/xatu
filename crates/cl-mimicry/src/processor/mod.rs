@@ -23,7 +23,7 @@ use crate::{
     event::TraceEvent,
     metrics::Metrics,
     sharding::{Reason, TopicConfigMemo, UnifiedSharder},
-    util::{sv, timestamp},
+    util::{i64v, sv, timestamp},
     wallclock::Wallclock,
 };
 
@@ -135,7 +135,9 @@ impl Processor {
 
     fn meta_with(&self, additional: AdditionalData) -> ClientMeta {
         let mut meta = self.client_meta.clone();
-        meta.clock_drift = u64::try_from(self.clock_drift.load(Ordering::Relaxed) / 1_000_000).unwrap_or(0);
+        let drift_ms = self.clock_drift.load(Ordering::Relaxed) / 1_000_000;
+        meta.clock_drift = drift_ms as u64;
+        meta.clock_drift_ms = i64v(drift_ms);
         meta.additional_data = Some(additional);
         meta
     }

@@ -17,6 +17,7 @@ use crate::{
     config::BlockIteratorConfig,
     coordinator::Coordinator,
     gloas,
+    iterator::Direction,
 };
 use xatu_common::duration;
 
@@ -52,21 +53,6 @@ static METRICS: LazyLock<BlockMetrics> = LazyLock::new(|| BlockMetrics {
 
 const MODULE: &str = "cannon/iterator/backfilling_block_iterator";
 const MAX_PAYLOAD_PARENT_HOPS: usize = 64;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Direction {
-    Head,
-    Backfill,
-}
-
-impl Direction {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Head => "head",
-            Self::Backfill => "backfill",
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Position {

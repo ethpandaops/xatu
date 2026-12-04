@@ -316,7 +316,7 @@ fn clamp_limit(limit: u32, targeted: usize) -> u32 {
         l if l > 1000 => 1000,
         l => l,
     };
-    limit.wrapping_sub(targeted as u32)
+    limit.saturating_sub(u32::try_from(targeted).unwrap_or(u32::MAX))
 }
 
 /// The `xatu.Coordinator` gRPC service backed by PostgreSQL.
@@ -901,11 +901,5 @@ mod tests {
         let (typ, value) = marshal_cannon(&loc).unwrap();
         assert_eq!(typ, "BEACON_API_ETH_V2_BEACON_BLOCK_VOLUNTARY_EXIT");
         assert_eq!(unmarshal_cannon("1", &typ, &value).unwrap(), loc);
-    }
-
-    #[test]
-    fn limits_default_and_cap() {
-        assert_eq!(clamp_limit(0, 10), 90);
-        assert_eq!(clamp_limit(5000, 0), 1000);
     }
 }

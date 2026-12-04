@@ -10232,7 +10232,6 @@ dependencies = [
  "clap",
  "tikv-jemallocator",
  "tokio",
- "tracing",
  "xatu-cannon",
  "xatu-cl-mimicry",
  "xatu-clickhouse",

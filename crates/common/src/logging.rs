@@ -7,10 +7,10 @@ use tracing::{
     field::{Field, Visit},
     level_filters::LevelFilter,
     span::{Attributes, Id, Record},
-    subscriber::Interest,
 };
 use tracing_subscriber::{
     EnvFilter, Layer,
+    filter::{FilterExt, filter_fn},
     fmt::{FmtContext, FormatEvent, FormatFields, format::Writer},
     layer::{self, Filter, SubscriberExt},
     registry::LookupSpan,
@@ -126,7 +126,7 @@ pub fn init(flags: &Flags, config_level: &str, config_format: &str) {
         .with_writer(std::io::stderr)
         .event_format(Logrus { format })
         .and_then(SpanFields)
-        .with_filter(LogFilter(filter));
+        .with_filter(log_filter(filter));
     let installed = tracing_subscriber::registry()
         .with(crate::observability::layer())
         .with(fmt)
@@ -341,55 +341,20 @@ where
     }
 }
 
-struct LogFilter(EnvFilter);
-
 fn log_context(meta: &Metadata<'_>) -> bool {
     meta.is_span() && meta.target() == CONTEXT_TARGET
 }
 
-impl<S> Filter<S> for LogFilter
+fn log_filter<S>(env: EnvFilter) -> impl Filter<S>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
-    fn enabled(&self, meta: &Metadata<'_>, cx: &layer::Context<'_, S>) -> bool {
-        log_context(meta) || Filter::<S>::enabled(&self.0, meta, cx)
-    }
-
-    fn callsite_enabled(&self, meta: &'static Metadata<'static>) -> Interest {
-        if log_context(meta) {
-            Interest::always()
-        } else {
-            Filter::<S>::callsite_enabled(&self.0, meta)
-        }
-    }
-
-    fn max_level_hint(&self) -> Option<LevelFilter> {
-        Filter::<S>::max_level_hint(&self.0).map(|level| level.max(LevelFilter::INFO))
-    }
-
-    fn event_enabled(&self, event: &Event<'_>, cx: &layer::Context<'_, S>) -> bool {
-        Filter::<S>::event_enabled(&self.0, event, cx)
-    }
-
-    fn on_new_span(&self, attrs: &Attributes<'_>, id: &Id, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_new_span(&self.0, attrs, id, ctx);
-    }
-
-    fn on_record(&self, id: &Id, values: &Record<'_>, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_record(&self.0, id, values, ctx);
-    }
-
-    fn on_enter(&self, id: &Id, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_enter(&self.0, id, ctx);
-    }
-
-    fn on_exit(&self, id: &Id, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_exit(&self.0, id, ctx);
-    }
-
-    fn on_close(&self, id: Id, ctx: layer::Context<'_, S>) {
-        Filter::<S>::on_close(&self.0, id, ctx);
-    }
+    // `env` must not register `log_context!` callsites, or its span directives would apply inside them.
+    filter_fn(log_context)
+        .with_max_level_hint(LevelFilter::INFO)
+        .or(filter_fn(|meta| !log_context(meta))
+            .with_max_level_hint(LevelFilter::TRACE)
+            .and(env))
 }
 
 struct Logrus {
@@ -584,7 +549,7 @@ mod tests {
                 .with_writer(move || writer.clone())
                 .event_format(Logrus { format })
                 .and_then(SpanFields)
-                .with_filter(LogFilter(EnvFilter::new(level))),
+                .with_filter(log_filter(EnvFilter::new(level))),
         )
     }
 

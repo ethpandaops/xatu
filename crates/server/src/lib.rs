@@ -200,7 +200,6 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         None
     };
     let cache = Arc::new(store::Cache::new(&cfg.store)?);
-    cache.spawn_janitor();
     let geo = if cfg.geoip.enabled {
         Some(Arc::new(geoip::Provider::new(&cfg.geoip)?))
     } else {

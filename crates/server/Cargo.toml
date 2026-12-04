@@ -28,6 +28,7 @@ http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 maxminddb.workspace = true
+moka.workspace = true
 pbjson-types.workspace = true
 prometheus.workspace = true
 prost.workspace = true
@@ -52,4 +53,5 @@ tonic-reflection.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 tower.workspace = true

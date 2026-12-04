@@ -1,5 +1,4 @@
 use std::{
-    collections::HashMap,
     sync::{LazyLock, Mutex},
     time::{Duration, Instant},
 };
@@ -7,7 +6,7 @@ use std::{
 use anyhow::{Result, bail};
 use prometheus::CounterVec;
 use redis::{
-    AsyncCommands, ErrorKind, RedisResult, ServerErrorKind,
+    ErrorKind, RedisResult, ServerErrorKind,
     aio::{ConnectionManager, ConnectionManagerConfig},
     cluster::ClusterClient,
     cluster_async::ClusterConnection,
@@ -180,41 +179,34 @@ enum Redis {
 }
 
 impl Redis {
-    async fn get(&self, key: &str) -> RedisResult<Option<String>> {
+    async fn query<T: redis::FromRedisValue>(&self, cmd: &redis::Cmd) -> RedisResult<T> {
         match self {
-            Self::Server(s) => s.run(|mut c| async move { c.get(key).await }).await,
+            Self::Server(s) => s.run(|mut c| async move { cmd.query_async(&mut c).await }).await,
             Self::Cluster(c) => {
                 let mut c = c
                     .conn
                     .get_or_try_init(|| c.client.get_async_connection())
                     .await?
                     .clone();
-                c.get(key).await
-            }
-        }
-    }
-
-    async fn pset_ex(&self, key: &str, value: &str, ms: u64) -> RedisResult<()> {
-        match self {
-            Self::Server(s) => {
-                s.run(|mut c| async move { c.pset_ex(key, value, ms).await })
-                    .await
-            }
-            Self::Cluster(c) => {
-                let mut c = c
-                    .conn
-                    .get_or_try_init(|| c.client.get_async_connection())
-                    .await?
-                    .clone();
-                c.pset_ex(key, value, ms).await
+                cmd.query_async(&mut c).await
             }
         }
     }
 }
 
 enum Backend {
-    Memory(Mutex<HashMap<String, (String, Instant)>>),
+    Memory(moka::future::Cache<String, Duration>),
     Redis { prefix: String, conn: Redis },
+}
+
+const MEMORY_CAPACITY: u64 = 100_000;
+
+struct EntryTtl;
+
+impl moka::Expiry<String, Duration> for EntryTtl {
+    fn expire_after_create(&self, _key: &String, ttl: &Duration, _created_at: Instant) -> Option<Duration> {
+        Some(*ttl)
+    }
 }
 
 /// The server's key/value cache (`memory`, `redis-server` or `redis-cluster`).
@@ -250,7 +242,12 @@ impl Cache {
         match config.store_type.as_str() {
             "memory" => Ok(Self {
                 cache_type: "memory",
-                backend: Backend::Memory(Mutex::new(HashMap::new())),
+                backend: Backend::Memory(
+                    moka::future::Cache::builder()
+                        .max_capacity(MEMORY_CAPACITY)
+                        .expire_after(EntryTtl)
+                        .build(),
+                ),
             }),
             "redis-server" => {
                 let c: RedisConfig = xatu_common::output::decode(&config.config)?;
@@ -288,65 +285,43 @@ impl Cache {
         }
     }
 
-    pub fn spawn_janitor(self: &std::sync::Arc<Self>) {
-        if !matches!(self.backend, Backend::Memory(_)) {
-            return;
-        }
-        let this = std::sync::Arc::downgrade(self);
-        tokio::spawn(async move {
-            let mut tick = tokio::time::interval(Duration::from_secs(60));
-            loop {
-                tick.tick().await;
-                let Some(this) = this.upgrade() else {
-                    return;
-                };
-                if let Backend::Memory(m) = &this.backend {
-                    let now = Instant::now();
-                    m.lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .retain(|_, (_, exp)| *exp > now);
-                }
+    /// Sets `key` unless it is already set, in one atomic step. Returns
+    /// whether this call set it.
+    pub async fn set_if_absent(&self, key: &str, value: &str, ttl: Duration) -> Result<bool> {
+        let m = &*METRICS;
+        let set = match &self.backend {
+            Backend::Memory(cache) => cache.entry(key.to_string()).or_insert(ttl).await.is_fresh(),
+            Backend::Redis { prefix, conn } => {
+                let mut cmd = redis::cmd("SET");
+                cmd.arg(format!("{prefix}:{key}"))
+                    .arg(value)
+                    .arg("NX")
+                    .arg("PX")
+                    .arg(ttl.as_millis() as u64);
+                conn.query::<Option<String>>(&cmd)
+                    .await
+                    .inspect_err(|_| inc(&m.get, self.cache_type, "error"))?
+                    .is_some()
             }
-        });
+        };
+        if set {
+            inc(&m.get, self.cache_type, "miss");
+            inc(&m.set, self.cache_type, "ok");
+        } else {
+            inc(&m.get, self.cache_type, "hit");
+        }
+        Ok(set)
     }
 
-    /// Returns the stored value and whether it already existed. A missing key is set to `value`.
-    pub async fn get_or_set(&self, key: &str, value: &str, ttl: Duration) -> Result<(String, bool)> {
-        let m = &*METRICS;
+    pub async fn delete(&self, key: &str) -> Result<()> {
         match &self.backend {
-            Backend::Memory(map) => {
-                let now = Instant::now();
-                let mut map = map.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                if let Some((v, exp)) = map.get(key)
-                    && *exp > now
-                {
-                    inc(&m.get, self.cache_type, "hit");
-                    return Ok((v.clone(), true));
-                }
-                map.insert(key.to_string(), (value.to_string(), now + ttl));
-                inc(&m.get, self.cache_type, "miss");
-                inc(&m.set, self.cache_type, "ok");
-                Ok((value.to_string(), false))
-            }
+            Backend::Memory(cache) => cache.invalidate(key).await,
             Backend::Redis { prefix, conn } => {
-                let k = format!("{prefix}:{key}");
-                let got = conn
-                    .get(&k)
-                    .await
-                    .inspect_err(|_| inc(&m.get, self.cache_type, "error"))?;
-                if let Some(v) = got {
-                    inc(&m.get, self.cache_type, "hit");
-                    return Ok((v, true));
-                }
-                inc(&m.get, self.cache_type, "miss");
-                let ms = ttl.as_millis() as u64;
-                conn.pset_ex(&k, value, ms)
-                    .await
-                    .inspect_err(|_| inc(&m.set, self.cache_type, "error"))?;
-                inc(&m.set, self.cache_type, "ok");
-                Ok((value.to_string(), false))
+                conn.query::<()>(redis::cmd("DEL").arg(format!("{prefix}:{key}")))
+                    .await?;
             }
         }
+        Ok(())
     }
 }
 
@@ -381,14 +356,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn memory_get_or_set_reports_existing_keys() {
+    async fn memory_set_if_absent_sets_a_key_once_until_it_is_deleted() {
         let cache = Cache::new(&Config::default()).unwrap();
         let ttl = Duration::from_secs(60);
-        assert_eq!(
-            cache.get_or_set("k", "a", ttl).await.unwrap(),
-            ("a".into(), false)
-        );
-        assert_eq!(cache.get_or_set("k", "b", ttl).await.unwrap(), ("a".into(), true));
+        assert!(cache.set_if_absent("k", "a", ttl).await.unwrap());
+        assert!(!cache.set_if_absent("k", "b", ttl).await.unwrap());
+        cache.delete("k").await.unwrap();
+        assert!(cache.set_if_absent("k", "c", ttl).await.unwrap());
     }
 
     #[tokio::test]
@@ -402,8 +376,8 @@ mod tests {
         };
         let cache = Cache::new(&config).unwrap();
         let ttl = Duration::from_secs(60);
-        assert!(cache.get_or_set("k", "a", ttl).await.is_err());
-        assert!(cache.get_or_set("k", "a", ttl).await.is_err());
+        assert!(cache.set_if_absent("k", "a", ttl).await.is_err());
+        assert!(cache.set_if_absent("k", "a", ttl).await.is_err());
     }
 
     async fn serve_replicas_then_primary(
@@ -439,10 +413,7 @@ mod tests {
                         }
                         "ROLE" if replica => b"*1\r\n$5\r\nslave\r\n",
                         "ROLE" => b"*1\r\n$6\r\nmaster\r\n",
-                        "GET" | "PSETEX" if replica => {
-                            b"-READONLY You can't write against a read only replica.\r\n"
-                        }
-                        "GET" => b"$-1\r\n",
+                        "SET" if replica => b"-READONLY You can't write against a read only replica.\r\n",
                         _ => b"+OK\r\n",
                     };
                     if write.write_all(reply).await.is_err() {
@@ -467,21 +438,33 @@ mod tests {
     #[tokio::test]
     async fn redis_server_reconnects_after_a_read_only_reply() {
         let cache = cache_behind_replicas(1, false).await;
-        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
-        assert_eq!((value.as_str(), existed), ("a", false));
+        assert!(
+            cache
+                .set_if_absent("k", "a", Duration::from_secs(60))
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]
     async fn redis_server_keeps_dialling_until_it_reaches_the_primary() {
         let cache = cache_behind_replicas(6, false).await;
-        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
-        assert_eq!((value.as_str(), existed), ("a", false));
+        assert!(
+            cache
+                .set_if_absent("k", "a", Duration::from_secs(60))
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]
     async fn redis_server_keeps_the_newest_connection_when_role_is_denied() {
         let cache = cache_behind_replicas(1, true).await;
-        let (value, existed) = cache.get_or_set("k", "a", Duration::from_secs(60)).await.unwrap();
-        assert_eq!((value.as_str(), existed), ("a", false));
+        assert!(
+            cache
+                .set_if_absent("k", "a", Duration::from_secs(60))
+                .await
+                .unwrap()
+        );
     }
 }

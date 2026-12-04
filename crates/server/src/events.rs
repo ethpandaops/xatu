@@ -289,10 +289,10 @@ const BLOCK_TTL: Duration = Duration::from_mins(30);
 
 async fn seen_before(cache: &Cache, hash: &str, version: &str) -> bool {
     match cache
-        .get_or_set(&format!("beacon_block:{hash}"), version, BLOCK_TTL)
+        .set_if_absent(&format!("beacon_block:{hash}"), version, BLOCK_TTL)
         .await
     {
-        Ok((_, retrieved)) => retrieved,
+        Ok(set) => !set,
         Err(e) => {
             tracing::error!(error = %e, "failed to retrieve from cache");
             true

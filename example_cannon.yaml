@@ -76,7 +76,7 @@ ethereum:
 cryo:
   binaryPath: cryo
   outputDir: /tmp/xatu-cannon-cryo
-  compression: "zstd 1"          # avoid lz4 (parquet-go mis-decodes it)
+  compression: "zstd 1"
   requestsPerSecond: 0
   maxConcurrentChunks: 0
   maxConcurrentRequests: 0       # in-flight RPC requests per cryo process (0 = cryo's 100)

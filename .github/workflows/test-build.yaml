@@ -12,9 +12,7 @@ on:
       - 'rustfmt.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
-      - 'Dockerfile'
       - 'release.Dockerfile'
-      - 'sentry-logs/Dockerfile'
       - '.github/workflows/test-build.yaml'
       - '.github/workflows/rust-images.yaml'
   workflow_dispatch:

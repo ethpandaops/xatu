@@ -71,7 +71,18 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            if started.await.is_ok() {
+                tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+                shutdown.cancel();
+            }
+        }
+    });
+    start(config, shutdown, ready).await?;
     tracing::info!("Xatu discovery exited - cya!");
     Ok(())
 }
@@ -79,8 +90,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 /// Builds the discovery of a `xatu run` service from its `config` block,
 /// keeping node records in `ClickHouse` at `dsn` unless the block sets another
 /// coordinator. The returned future sends `ready` once it is up, and runs it
-/// until a shutdown signal or until `shutdown` is cancelled; `xatu run` serves
-/// its metrics.
+/// until `shutdown` is cancelled; `xatu run` serves its metrics and handles
+/// signals.
 pub fn service(
     dsn: &str,
     mut config: serde_yaml::Value,
@@ -179,10 +190,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     }
 
     let _ = ready.send(());
-    tokio::select! {
-        signal = xatu_common::signal::wait() => tracing::info!("Caught signal: {signal}"),
-        () = shutdown.cancelled() => {}
-    }
+    shutdown.cancelled().await;
     cancel.cancel();
     tracing::info!("Flushing sinks");
     for sink in &sinks {

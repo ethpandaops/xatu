@@ -14,18 +14,12 @@ pub fn os_error_text(e: &io::Error) -> String {
         .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
 
-/// `listen tcp <addr>: bind: <reason>`, the error for an address that cannot
-/// be bound.
-pub fn bind_error(addr: &str, e: &io::Error) -> String {
-    format!("listen tcp {addr}: bind: {}", os_error_text(e))
-}
-
 /// Binds `addr` (`host:port`, or `:port` for every interface), failing with
-/// [`bind_error`].
+/// `listen tcp <addr>: bind: <reason>`.
 pub async fn bind(addr: &str) -> anyhow::Result<TcpListener> {
     TcpListener::bind(crate::metrics::normalize_addr(addr))
         .await
-        .map_err(|e| anyhow::anyhow!(bind_error(addr, &e)))
+        .map_err(|e| anyhow::anyhow!("listen tcp {addr}: bind: {}", os_error_text(&e)))
 }
 
 /// Serves `app` on `listener` in a background task.
@@ -48,10 +42,4 @@ pub fn spawn_server(addr: String, app: Router, on_bind_error: impl FnOnce(&str, 
             Err(e) => on_bind_error(&addr, e),
         }
     });
-}
-
-/// [`spawn_server`] that exits the process through [`crate::logging::fatal`]
-/// with [`bind_error`] when `addr` cannot be bound.
-pub fn spawn_server_or_exit(addr: String, app: Router) {
-    spawn_server(addr, app, |addr, e| crate::logging::fatal(&bind_error(addr, &e)));
 }

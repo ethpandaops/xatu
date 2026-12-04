@@ -44,15 +44,18 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         tracing::info!(address = %addr, "Overriding metrics address");
         config.metrics_addr = addr;
     }
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn(cancel_on_signal(started, shutdown.clone()));
+    start(config, shutdown, ready).await?;
     tracing::info!("Xatu mimicry exited - cya!");
     Ok(())
 }
 
 /// Builds the mimicry of a `xatu run` service from its `config` block, with
 /// the service `name` as the default name. The returned future sends `ready`
-/// once it is up, and runs it until a shutdown signal or until `shutdown` is
-/// cancelled; `xatu run` serves its metrics.
+/// once it is up, and runs it until `shutdown` is cancelled; `xatu run` serves
+/// its metrics and handles signals.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
@@ -103,13 +106,17 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         bootstrap,
     ));
 
-    spawn_metrics(config.metrics_addr.clone());
+    if !config.metrics_addr.is_empty() {
+        tracing::info!("Serving metrics at {}", config.metrics_addr);
+        serve(&config.metrics_addr, xatu_common::metrics::router()).await?;
+    }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
         xatu_common::pprof::serve(addr).await?;
     }
-    if let Some(addr) = config.probe_addr.clone() {
-        spawn_probe(addr, config.capture_delay);
+    if let Some(addr) = &config.probe_addr {
+        tracing::info!("Serving probe at {addr}");
+        serve(addr, probe(config.capture_delay)).await?;
     }
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in mimicry mode");
     spawn_clock_drift(ctx.clone(), config.ntp_server.clone());
@@ -120,10 +127,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     coordinator.start(ctx.clone(), config.name.clone());
 
     let _ = ready.send(());
-    tokio::select! {
-        signal = xatu_common::signal::wait() => tracing::info!("Caught signal: {signal}"),
-        () = shutdown.cancelled() => {}
-    }
+    shutdown.cancelled().await;
     ctx.flush_fetch_queues(FETCH_FLUSH_TIMEOUT).await;
     tracing::info!("Flushing sinks");
     for sink in ctx.sinks() {
@@ -163,25 +167,28 @@ fn typed_with_ignored<T: serde::de::DeserializeOwned + serde::Serialize>(
     Ok((serde_json::to_value(&typed)?, ignored))
 }
 
-fn spawn_metrics(addr: String) {
-    if addr.is_empty() {
-        return;
+async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
+    if started.await.is_ok() {
+        tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+        shutdown.cancel();
     }
-    tracing::info!("Serving metrics at {addr}");
-    xatu_common::net::spawn_server_or_exit(addr, xatu_common::metrics::router());
 }
 
-fn spawn_probe(addr: String, capture_delay: Duration) {
+fn probe(capture_delay: Duration) -> Router {
     let started = Instant::now();
-    let app = Router::new().fallback(move || async move {
+    Router::new().fallback(move || async move {
         if started.elapsed() > capture_delay {
             (StatusCode::OK, "OK")
         } else {
             (StatusCode::SERVICE_UNAVAILABLE, "Service is not ready yet")
         }
-    });
-    tracing::info!("Serving probe at {addr}");
-    xatu_common::net::spawn_server_or_exit(addr, app);
+    })
+}
+
+async fn serve(addr: &str, app: Router) -> Result<()> {
+    let listener = xatu_common::net::bind(addr).await?;
+    xatu_common::net::serve(listener, app);
+    Ok(())
 }
 
 fn signed_duration(nanos: i64) -> String {

@@ -58,15 +58,18 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&overrides(&args, std::env::var("METRICS_ADDR").ok()));
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn(cancel_on_signal(started, shutdown.clone()));
+    start(config, shutdown, ready).await?;
     tracing::info!("Xatu relay monitor exited - cya!");
     Ok(())
 }
 
 /// Builds the relay monitor of a `xatu run` service from its `config` block,
 /// with the service `name` as the default name. The returned future sends
-/// `ready` once it is up, and runs it until a shutdown signal or until
-/// `shutdown` is cancelled; `xatu run` serves its metrics.
+/// `ready` once it is up, and runs it until `shutdown` is cancelled; `xatu run`
+/// serves its metrics and handles signals.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
@@ -102,22 +105,14 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     let id = uuid::Uuid::new_v4().to_string();
 
     if !config.metrics_addr.is_empty() {
-        serve(
-            config.metrics_addr.clone(),
-            "metrics",
-            xatu_common::metrics::router(),
-        );
+        serve(&config.metrics_addr, "metrics", xatu_common::metrics::router()).await?;
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
         xatu_common::pprof::serve(addr).await?;
     }
     if let Some(addr) = &config.probe_addr {
-        serve(
-            addr.clone(),
-            "probe",
-            axum::Router::new().fallback(|| async { "OK" }),
-        );
+        serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?;
     }
 
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in relay monitor mode");
@@ -170,10 +165,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     }
 
     let _ = ready.send(());
-    tokio::select! {
-        signal = xatu_common::signal::wait() => tracing::info!("Caught signal: {signal}"),
-        () = shutdown.cancelled() => {}
-    }
+    shutdown.cancelled().await;
     monitor.inflight.drain().await;
     if let Some(coordinator) = &coordinator {
         coordinator.stop();
@@ -185,9 +177,18 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     Ok(())
 }
 
-fn serve(addr: String, what: &'static str, app: axum::Router) {
+async fn serve(addr: &str, what: &'static str, app: axum::Router) -> Result<()> {
     tracing::info!("Serving {what} at {addr}");
-    xatu_common::net::spawn_server_or_exit(addr, app);
+    let listener = xatu_common::net::bind(addr).await?;
+    xatu_common::net::serve(listener, app);
+    Ok(())
+}
+
+async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
+    if started.await.is_ok() {
+        tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+        shutdown.cancel();
+    }
 }
 
 async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {

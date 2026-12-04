@@ -114,7 +114,15 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&args.overrides());
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
+            shutdown.cancel();
+        }
+    });
+    start(config, shutdown, oneshot::channel().0).await?;
     tracing::info!("Xatu cannon exited - cya!");
     Ok(())
 }
@@ -123,8 +131,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 /// service `name` as the default name and deriver positions kept in
 /// `ClickHouse` at `dsn` unless the block sets another coordinator. The
 /// returned future sends `ready` once the derivers are running, and runs them
-/// until a shutdown signal or until `shutdown` is cancelled; `xatu run` serves
-/// its metrics.
+/// until `shutdown` is cancelled; `xatu run` serves its metrics and handles
+/// signals.
 pub fn service(
     name: &str,
     dsn: &str,
@@ -162,7 +170,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     let coordinator = Coordinator::new(&config.coordinator)
         .await
         .context("invalid coordinator config")?;
-    serve_metrics(&config.metrics_addr);
+    serve_metrics(&config.metrics_addr).await?;
 
     let id = Uuid::new_v4();
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in cannon mode 💣");
@@ -211,7 +219,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
 
     let (derivers, execution_derivers, execution_output) = tokio::select! {
         res = startup => res?,
-        () = shutdown_signal(&shutdown) => {
+        () = shutdown.cancelled() => {
             tracing::info!("Shutting down");
             stop_sinks(&sinks).await?;
             return Ok(());
@@ -241,7 +249,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
 
     let _ = ready.send(());
     let result = tokio::select! {
-        () = shutdown_signal(&shutdown) => Ok(()),
+        () = shutdown.cancelled() => Ok(()),
         Some(res) = join_failure(&mut tasks) => res,
     };
     tracing::info!("Shutting down");
@@ -272,21 +280,14 @@ async fn stop_sinks(sinks: &[Arc<dyn sinks::Sink>]) -> Result<()> {
         .await
 }
 
-async fn shutdown_signal(shutdown: &CancellationToken) {
-    tokio::select! {
-        signal = xatu_common::signal::wait() => tracing::info!("Caught signal: {signal}"),
-        () = shutdown.cancelled() => {}
-    }
-}
-
-fn serve_metrics(addr: &str) {
+async fn serve_metrics(addr: &str) -> Result<()> {
     if addr.is_empty() {
-        return;
+        return Ok(());
     }
     tracing::info!("Serving metrics at {addr}");
-    xatu_common::net::spawn_server(addr.to_string(), xatu_common::metrics::router(), |addr, e| {
-        xatu_common::logging::fatal(&xatu_common::net::bind_error(addr, &e));
-    });
+    let listener = xatu_common::net::bind(addr).await?;
+    xatu_common::net::serve(listener, xatu_common::metrics::router());
+    Ok(())
 }
 
 fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {

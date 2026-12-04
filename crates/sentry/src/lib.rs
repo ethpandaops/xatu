@@ -76,12 +76,15 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!("Config loaded");
 
     let (config, preset) = file.resolve(&overrides)?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn(cancel_on_signal(started, shutdown.clone()));
     start(
         config,
         preset,
         overrides.xatu_output_auth.is_some(),
-        CancellationToken::new(),
-        oneshot::channel().0,
+        shutdown,
+        ready,
     )
     .await?;
     tracing::info!("Xatu sentry exited - cya!");
@@ -90,8 +93,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 
 /// Builds the sentry of a `xatu run` service from its `config` block, with the
 /// service `name` as the default name. The returned future sends `ready` once
-/// it is up, and runs it until a shutdown signal or until `shutdown` is
-/// cancelled; `xatu run` serves its metrics.
+/// it is up, and runs it until `shutdown` is cancelled; `xatu run` serves its
+/// metrics and handles signals.
 pub fn service(
     name: &str,
     config: serde_yaml::Value,
@@ -243,15 +246,21 @@ async fn start(
     let _ = ready.send(());
     tokio::select! {
         r = main => r?,
-        signal = xatu_common::signal::wait() => {
-            tracing::info!(module = "sentry", "Caught signal: {signal}");
-        }
         () = shutdown.cancelled() => {}
     }
     tokio::time::timeout(SHUTDOWN_TIMEOUT, s.shutdown())
         .await
         .map_err(|_| anyhow!("context deadline exceeded"))??;
     Ok(())
+}
+
+async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
+    if started.await.is_err() {
+        return;
+    }
+    let signal = xatu_common::signal::wait().await;
+    tracing::info!(module = "sentry", "Caught signal: {signal}");
+    shutdown.cancel();
 }
 
 const DEFAULT_SUBSCRIBES_ATTESTATION: bool = true;

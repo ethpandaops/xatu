@@ -12,27 +12,26 @@ Xatu can run in multiple modes. Each mode can be run independently. The followin
 
 ```
 
-             ┌───────────┐
-             │ CONSENSUS │
-             │P2P NETWORK│
-             └─────▲─────┘
-                   │
-      ┌────────────┘─────────────┐
-      │                          │
-┌─────▲─────┐              ┌─────▲─────┐       ┌───────────┐
-│ CONSENSUS │              │ ARMIARMA  │       │ EXECUTION │
-│   CLIENT  ◄─────┐        │           │       │P2P NETWORK│
-└─────▲─────┘     │        └─────▲─────┘       └─────▲─────┘
-      │           │              │             ┌─────┘───────┐
-      │           │              │             │             │
-  ┌───▼────┐ ┌────▼─────┐  ┌─────▼─────┐ ┌─────▼─────┐ ┌─────▼─────┐
-  │  XATU  │ │   XATU   │  │   XATU    │ │   XATU    │ │   XATU    │
-  │ SENTRY │ │  CANNON  │  │   SAGE    │ │  MIMICRY  │ │ DISCOVERY │
-  └───┬────┘ └─────┬────┘  └─────┬─────┘ └─────┬─────┘ └─────┬─────┘
-      │            │             │             │             │
-      │            │             │             │             │
-      │       ┌────▼─────┐       │             │             │
-      └───────►          ◄───────┘─────────────┘─────────────┘
+             ┌───────────┐                      ┌───────────┐
+             │ CONSENSUS │                      │ EXECUTION │
+             │P2P NETWORK│                      │P2P NETWORK│
+             └─────▲─────┘                      └─────▲─────┘
+                   │                            ┌─────┘───────┐
+      ┌────────────┘                            │             │
+      │                                         │             │
+┌─────▲─────┐                                   │             │
+│ CONSENSUS │                                   │             │
+│   CLIENT  ◄─────┐                             │             │
+└─────▲─────┘     │                             │             │
+      │           │                             │             │
+  ┌───▼────┐ ┌────▼─────┐                 ┌─────▼─────┐ ┌─────▼─────┐
+  │  XATU  │ │   XATU   │                 │   XATU    │ │   XATU    │
+  │ SENTRY │ │  CANNON  │                 │  MIMICRY  │ │ DISCOVERY │
+  └───┬────┘ └─────┬────┘                 └─────┬─────┘ └─────┬─────┘
+      │            │                            │             │
+      │            │                            │             │
+      │       ┌────▼─────┐                      │             │
+      └───────►          ◄──────────────────────┘─────────────┘
               │   XATU   │
               │  SERVER  │    ┌─────────────┐
               │          ◄────► PERSISTENCE │
@@ -60,10 +59,11 @@ Follow the links for more information on each mode.
 
 ### Download a release
 
-Download the latest release from the [Releases page](https://github.com/ethpandaops/xatu/releases). Extract and run with:
+Download the latest `xatu_<version>_linux_<arch>.tar.gz` from the [Releases page](https://github.com/ethpandaops/xatu/releases). The archive holds the binary as `xatu-<version>`. Extract and run with:
 
 ```
-./xatu <server|sentry|discovery|mimicry> --config your-config.yaml
+tar -xzf xatu_<version>_linux_amd64.tar.gz
+./xatu-<version> <server|sentry|discovery|mimicry> --config your-config.yaml
 ```
 
 ### Build from source
@@ -122,7 +122,7 @@ Available as a docker image at [ethpandaops/xatu](https://hub.docker.com/r/ethpa
 #### Images
 
 - `latest` - distroless, multiarch
-- `latest-debian` - debian, multiarch
+- `debian-latest` - debian, multiarch
 - `$version` - distroless, multiarch, pinned to a release (i.e. `0.4.0`)
 - `$version-debian` - debian, multiarch, pinned to a release (i.e. `0.4.0-debian`)
 

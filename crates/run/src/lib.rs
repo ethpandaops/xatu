@@ -133,6 +133,8 @@ pub type Running = Pin<Box<dyn Future<Output = Result<()>> + Send>>;
 
 const STOP_DEADLINE: Duration = Duration::from_secs(300);
 
+const MIN_WORKER_THREADS: usize = 2;
+
 const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 
 const FIRST_RESTART_DELAY: Duration = Duration::from_secs(1);
@@ -180,17 +182,22 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 ///
 /// Each instance of a service runs on its own runtime, whose threads add
 /// `service=<name>` to every log line, including those of the tasks the
-/// service spawns.
+/// service spawns. The services share the available parallelism: each
+/// runtime gets an equal share of it as worker threads, and at least two.
 pub async fn run_config(config: Config) -> Result<()> {
     config.validate()?;
     if config.clickhouse.migrate {
         xatu_clickhouse::migration::up(&config.clickhouse.dsn).await?;
     }
     serve_metrics(config.metrics_addr.clone());
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .div_ceil(config.services.len())
+        .max(MIN_WORKER_THREADS);
     let services = config
         .services
         .iter()
-        .map(|service| on_own_runtime(&config.clickhouse, service))
+        .map(|service| on_own_runtime(&config.clickhouse, service, workers))
         .collect();
     supervise(services, signal()).await
 }
@@ -332,36 +339,27 @@ async fn drain(mut running: JoinSet<()>) {
 }
 
 async fn signal() {
-    let terminate = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(mut term) => {
-                term.recv().await;
-            }
-            Err(_) => std::future::pending().await,
-        }
-    };
-    tokio::select! {
-        _ = tokio::signal::ctrl_c() => {}
-        () = terminate => {}
-    }
+    tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
 }
 
-fn on_own_runtime(clickhouse: &ClickHouseConfig, service: &ServiceConfig) -> Service {
+fn on_own_runtime(clickhouse: &ClickHouseConfig, service: &ServiceConfig, workers: usize) -> Service {
     let config = Arc::new((clickhouse.clone(), service.clone()));
     Service {
         name: service.name.clone(),
-        start: Box::new(move |instance| Box::pin(run_on_own_runtime(Arc::clone(&config), instance))),
+        start: Box::new(move |instance| Box::pin(run_on_own_runtime(Arc::clone(&config), workers, instance))),
     }
 }
 
 async fn run_on_own_runtime(
     config: Arc<(ClickHouseConfig, ServiceConfig)>,
+    workers: usize,
     instance: Instance,
 ) -> Result<()> {
     let name = config.1.name.clone();
     let runtime = {
         let name = name.clone();
         tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(workers)
             .enable_all()
             .thread_name(format!("xatu-{name}"))
             .on_thread_start(move || xatu_common::logging::set_thread_field("service", &name))

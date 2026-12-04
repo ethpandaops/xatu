@@ -114,6 +114,24 @@ func TestNewEventBlockV2FromVersionedProposal(t *testing.T) {
 			expectedError:   false,
 			expectedVersion: v2.BlockVersion_GLOAS,
 		},
+		{
+			name: "blinded fulu proposal",
+			proposal: &api.VersionedProposal{
+				Version: spec.DataVersionFulu,
+				Blinded: true,
+			},
+			expectedError: true,
+		},
+		{
+			name: "blinded flag on a gloas proposal is ignored",
+			proposal: &api.VersionedProposal{
+				Version: spec.DataVersionGloas,
+				Blinded: true,
+				Gloas:   mockGloasBlock(),
+			},
+			expectedError:   false,
+			expectedVersion: v2.BlockVersion_GLOAS,
+		},
 	}
 
 	for _, tt := range tests {

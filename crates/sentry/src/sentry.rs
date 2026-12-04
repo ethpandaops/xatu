@@ -413,6 +413,12 @@ impl Sentry {
                 Some(Ok(chunk)) => {
                     decoder.push(&chunk);
                     self.enqueue(&mut decoder, topic, queue, overflow);
+                    if decoder.overflowed() {
+                        return Attempt::Failed(format!(
+                            "event stream message is larger than {} bytes",
+                            sse::MAX_MESSAGE
+                        ));
+                    }
                 }
                 Some(Err(e)) => return Attempt::Failed(e.to_string()),
                 None if self.stopping.is_cancelled() => {

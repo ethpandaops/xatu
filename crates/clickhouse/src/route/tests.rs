@@ -239,6 +239,110 @@ fn metric_points_take_their_time_value_and_sorted_attributes() {
     );
 }
 
+#[test]
+fn optional_traffic_coverage_distinguishes_omitted_directions_and_methods() {
+    let mut payload = json!({
+        "envelope": {"process_id": "p", "event_seq": "1"},
+        "stream_io": {
+            "rx": {"status": "observed", "hook": "read", "dispatch_before_hook": "mux"},
+            "tx": {"status": "not_exposed", "hook": "unknown", "dispatch_before_hook": "unknown"},
+        },
+        "rpc_io": {
+            "rx": {"hook": "read", "dispatch_before_hook": "mux"},
+            "tx": {"hook": "write", "dispatch_before_hook": "none"},
+            "methods": [
+                {"method": "status", "rx": "observed", "tx": "observed"},
+                {"method": "metadata", "rx": "not_applicable", "tx": "not_exposed"},
+            ],
+        },
+    });
+    let context_row = |payload: Value| {
+        row(
+            "otel_cl_traffic_context",
+            &event(json!({
+                "event": {"name": "OTEL_CL_TRAFFIC_CONTEXT", "date_time": "2027-01-15T08:00:00Z"},
+                "otel_cl_traffic_context": payload,
+            })),
+        )
+    };
+    assert_columns(
+        &context_row(payload.clone()),
+        &json!({
+            "stream_io_rx_status": "observed",
+            "stream_io_rx_hook": "read",
+            "stream_io_rx_dispatch_before_hook": "mux",
+            "stream_io_tx_status": "not_exposed",
+            "stream_io_tx_hook": "unknown",
+            "stream_io_tx_dispatch_before_hook": "unknown",
+            "rpc_io_rx_hook": "read",
+            "rpc_io_rx_dispatch_before_hook": "mux",
+            "rpc_io_tx_hook": "write",
+            "rpc_io_tx_dispatch_before_hook": "none",
+            "rpc_io_method": ["status", "metadata"],
+            "rpc_io_rx_status": ["observed", "not_applicable"],
+            "rpc_io_tx_status": ["observed", "not_exposed"],
+        }),
+    );
+
+    payload.as_object_mut().unwrap().remove("stream_io");
+    payload.as_object_mut().unwrap().remove("rpc_io");
+    assert_columns(
+        &context_row(payload),
+        &json!({
+            "stream_io_rx_status": null,
+            "stream_io_rx_hook": null,
+            "stream_io_rx_dispatch_before_hook": null,
+            "stream_io_tx_status": null,
+            "stream_io_tx_hook": null,
+            "stream_io_tx_dispatch_before_hook": null,
+            "rpc_io_rx_hook": null,
+            "rpc_io_rx_dispatch_before_hook": null,
+            "rpc_io_tx_hook": null,
+            "rpc_io_tx_dispatch_before_hook": null,
+            "rpc_io_method": [],
+            "rpc_io_rx_status": [],
+            "rpc_io_tx_status": [],
+        }),
+    );
+}
+
+#[test]
+fn sum_rows_store_exact_integer_values_alongside_float_values() {
+    let point_row = |value: Value| {
+        let mut point = json!({
+            "metric": {
+                "process_id": "p", "name": "eth.cl.p2p.stream.io",
+                "start_time_unix_ns": "1800000000000000001",
+                "time_unix_ns": "1800000000100000007"
+            },
+            "aggregation_temporality": "cumulative",
+            "is_monotonic": true,
+        });
+        point
+            .as_object_mut()
+            .unwrap()
+            .extend(value.as_object().unwrap().clone());
+        row(
+            "otel_metrics_sum",
+            &event(json!({
+                "event": {"name": "OTEL_METRICS_SUM", "date_time": "2027-01-15T08:00:00Z"},
+                "otel_metrics_sum": point,
+            })),
+        )
+    };
+    for value in [0, (1 << 53) + 1, i64::MAX] {
+        assert_columns(
+            &point_row(json!({"as_int": value.to_string()})),
+            &json!({"value_int": value}),
+        );
+    }
+    assert_columns(
+        &point_row(json!({"as_double": 1.25})),
+        &json!({"value_int": null, "value": 1.25}),
+    );
+    assert_columns(&point_row(json!({})), &json!({"value_int": null}));
+}
+
 fn pq_block(name: &str, finalized: bool) -> DecoratedEvent {
     event(json!({
         "event": {"name": name, "date_time": "2027-01-15T08:00:00Z"},

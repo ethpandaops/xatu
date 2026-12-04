@@ -93,6 +93,22 @@ For asynchronous `xatu` outputs, admission means a nonblocking handoff to the lo
 
 `xatu_sentry_otlp_log_records_total{event_name,result}` counts decoded input record attempts. `admitted` counts confirmed queue handoffs. Other results include `admission_rejected` for a known pre-handoff refusal, `admission_incomplete` if one required output refused while another may have acted, `admission_unknown` when admission cannot be established, `filtered` for intentional filtering at all outputs, `unsupported` for an unknown event/schema pair, `rejected` for conversion failures, `unavailable` for missing Sentry metadata, and `cancelled` for records skipped after the request was canceled. A request retry can repeat these counts.
 
+### P2P bandwidth metrics
+
+To collect optional stream and Req/Resp byte counters, add the two names to the Sentry's existing allowlist. Both use the `OTEL_METRICS_SUM` event and the `otel_metrics_sum` table.
+
+```yaml
+otlp:
+  metricNamePrefixes:
+    - eth.cl.gossip.
+    - eth.cl.p2p.stream.io
+    - eth.cl.p2p.rpc.io
+```
+
+Read `value_int` for exact P2P byte totals, including values above 2⁵³. `value` retains the Float64 representation. A point flagged as having no recorded value has a NULL `value_int` and is missing for interval calculations. The receiver can admit points before it has received their traffic context. Resolve coverage by source process in `otel_cl_traffic_context`. Nullable hook fields and empty method arrays represent undeclared coverage. Explicit `not_exposed` and `not_applicable` statuses are retained.
+
+Apply migration 045 and deploy updated storage writers and Sentries before enabling producers that emit the optional `stream_io` and `rpc_io` context fields. Allowlist these counters on the collecting Sentries. [Bandwidth profile](https://github.com/ethDreamer/pq-measurement-spec/blob/d1dad191fcf5c50bc1eddf3e9942eafc94163f1f/spec/bandwidth.md)
+
 ### Output `xatu` configuration
 
 Output configuration to send sentry events to a [Xatu server](./server.md).

@@ -8,3 +8,7 @@ The original 0.5 CL and bandwidth fixtures match the measurement spec's
 Additional decode-error records exercise unavailable timing and the independent
 order of validation start and failed decode. The spec's per-record reference
 checker accepts or rejects each of these records as indicated.
+
+
+`bandwidth-examples-05.json` includes the optional stream and Req/Resp context
+from [d1dad19](https://github.com/ethDreamer/pq-measurement-spec/blob/d1dad191fcf5c50bc1eddf3e9942eafc94163f1f/tests/fixtures/bandwidth/examples.json).

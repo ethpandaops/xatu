@@ -239,8 +239,34 @@ message TrafficDescriptor {
   TrafficCapability tx = 7 [ json_name = "tx" ];
 }
 
+// StreamIo declares total P2P stream byte coverage by direction.
+message StreamIo {
+  TrafficCapability rx = 1 [ json_name = "rx" ];
+  TrafficCapability tx = 2 [ json_name = "tx" ];
+}
+
+// RpcIoHook describes the shared Req/Resp byte hook in one direction.
+message RpcIoHook {
+  string hook = 1 [ json_name = "hook" ];
+  string dispatch_before_hook = 2 [ json_name = "dispatch_before_hook" ];
+}
+
+// RpcMethodCoverage declares the RX and TX status of one Req/Resp method.
+message RpcMethodCoverage {
+  string method = 1 [ json_name = "method" ];
+  string rx = 2 [ json_name = "rx" ];
+  string tx = 3 [ json_name = "tx" ];
+}
+
+// RpcIo declares Req/Resp byte hook placement and per-method coverage.
+message RpcIo {
+  RpcIoHook rx = 1 [ json_name = "rx" ];
+  RpcIoHook tx = 2 [ json_name = "tx" ];
+  repeated RpcMethodCoverage methods = 3 [ json_name = "methods" ];
+}
+
 // TrafficContext is an eth.cl.traffic_context event: the immutable chain
-// and gossip traffic hook coverage of one emitting process.
+// and bandwidth hook coverage of one emitting process.
 message TrafficContext {
   xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
   string network = 2 [ json_name = "network" ];
@@ -253,4 +279,7 @@ message TrafficContext {
   string deployment_ref = 9 [ json_name = "deployment_ref" ];
   string subscription_config_ref = 10 [ json_name = "subscription_config_ref" ];
   repeated TrafficDescriptor descriptors = 11 [ json_name = "descriptors" ];
+  // Omitted P2P fields represent undeclared coverage.
+  StreamIo stream_io = 12 [ json_name = "stream_io" ];
+  RpcIo rpc_io = 13 [ json_name = "rpc_io" ];
 }

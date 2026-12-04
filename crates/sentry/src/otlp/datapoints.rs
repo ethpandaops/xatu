@@ -18,6 +18,7 @@ use xatu_proto::{
 };
 
 use super::{
+    bandwidth::{DIRECTION_ATTRIBUTE, RPC_IO_METRIC, RPC_METHOD_ATTRIBUTE, RPC_METHODS, STREAM_IO_METRIC},
     decode::float,
     new_event,
     record::{ATTRIBUTE_NODE_ID, ATTRIBUTE_PROCESS_ID, ATTRIBUTE_SERVICE_NAME},
@@ -93,6 +94,10 @@ pub(crate) fn data_point_event(
     if resource.process_id.is_empty() {
         return Err(format!("resource has no {ATTRIBUTE_PROCESS_ID}"));
     }
+    let p2p_bytes = matches!(m.name.as_str(), STREAM_IO_METRIC | RPC_IO_METRIC);
+    if p2p_bytes && (m.unit != "By" || !matches!(m.data, Some(Data::Sum(_)))) {
+        return Err("expected a byte Sum".into());
+    }
     let (name, time, data) = match &m.data {
         Some(Data::Sum(d)) => {
             let p = &d.data_points[i];
@@ -106,14 +111,21 @@ pub(crate) fn data_point_event(
                 p.flags,
             )?;
             let aggregation_temporality = temporality(d.aggregation_temporality)?;
-            let value = match number_value(p)? {
-                Number::Int(int) => sum::Value::AsInt(int),
-                Number::Double(double) => sum::Value::AsDouble(double),
+            let value = if p2p_bytes {
+                if !d.is_monotonic || d.aggregation_temporality != AggregationTemporality::Cumulative as i32 {
+                    return Err("expected a monotonic cumulative Sum".into());
+                }
+                p2p_byte_value(p, &metric)?
+            } else {
+                Some(match number_value(p)? {
+                    Number::Int(int) => sum::Value::AsInt(int),
+                    Number::Double(double) => sum::Value::AsDouble(double),
+                })
             };
             let time = p.time_unix_nano;
             let sum = metrics::Sum {
                 metric: Some(metric),
-                value: Some(value),
+                value,
                 aggregation_temporality,
                 is_monotonic: d.is_monotonic,
             };
@@ -209,6 +221,41 @@ fn number_value(p: &NumberDataPoint) -> Result<Number, String> {
         Some(number_data_point::Value::AsDouble(f)) => Ok(Number::Double(f)),
         None if p.flags & DataPointFlags::NoRecordedValueMask as u32 != 0 => Ok(Number::Double(0.0)),
         None => Err("data point has no value".into()),
+    }
+}
+
+fn p2p_byte_value(point: &NumberDataPoint, metric: &metrics::Metric) -> Result<Option<sum::Value>, String> {
+    if point.start_time_unix_nano == 0 {
+        return Err("expected a positive counter start time".into());
+    }
+
+    let attrs = &metric.attributes;
+    if !matches!(
+        attrs.get(DIRECTION_ATTRIBUTE).map(String::as_str),
+        Some("receive" | "transmit")
+    ) {
+        return Err(format!("expected receive or transmit in {DIRECTION_ATTRIBUTE}"));
+    }
+    if metric.name == RPC_IO_METRIC {
+        if attrs.len() != 2
+            || !attrs
+                .get(RPC_METHOD_ATTRIBUTE)
+                .is_some_and(|name| RPC_METHODS.contains(&name.as_str()))
+        {
+            return Err(format!(
+                "expected only {DIRECTION_ATTRIBUTE} and a registered {RPC_METHOD_ATTRIBUTE}"
+            ));
+        }
+    } else if attrs.len() != 1 {
+        return Err(format!("expected only {DIRECTION_ATTRIBUTE}"));
+    }
+
+    if point.flags & DataPointFlags::NoRecordedValueMask as u32 != 0 {
+        return Ok(None);
+    }
+    match point.value {
+        Some(number_data_point::Value::AsInt(n)) if n >= 0 => Ok(Some(sum::Value::AsInt(n))),
+        _ => Err("expected nonnegative integer bytes".into()),
     }
 }
 

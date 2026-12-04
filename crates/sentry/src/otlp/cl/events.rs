@@ -5,10 +5,11 @@ use xatu_proto::{
     pbjson_types::UInt64Value,
     xatu::telemetry::cl::{
         Context, Coverage, Hook, Message, Object as ClObject, ObjectProcessed, ObjectPublished,
-        ObjectReceived, ObjectStage, Point, Time, TrafficCapability, TrafficContext, TrafficDescriptor,
+        ObjectReceived, ObjectStage, Point, Time, TrafficContext, TrafficDescriptor,
     },
 };
 
+use super::bandwidth::{capability, rpc_io, stream_io};
 use super::{SCHEMA_VERSION_05, error_type, wire05};
 use crate::otlp::{
     decode::{GOSSIP_ID, Object, ROOT, UINT64, list, quote},
@@ -547,6 +548,8 @@ pub(super) fn traffic_context(o: &Object<'_>, r: &Record<'_>) -> (TrafficContext
         deployment_ref: o.string("deployment_ref", true),
         subscription_config_ref: o.string("subscription_config_ref", true),
         descriptors: Vec::new(),
+        stream_io: None,
+        rpc_io: None,
     };
     let (values, _) = o.list("descriptors", true);
     if values.len() < 6 || values.len() > 16 {
@@ -590,19 +593,10 @@ pub(super) fn traffic_context(o: &Object<'_>, r: &Record<'_>) -> (TrafficContext
     }
     if r.envelope.schema_version == SCHEMA_VERSION_05 {
         wire05::check_descriptors(o, &c.descriptors);
+        c.stream_io = stream_io(o);
+        c.rpc_io = rpc_io(o);
     }
     (c, String::new())
-}
-
-fn capability(o: &Object<'_>, key: &str) -> Option<TrafficCapability> {
-    let c = o.object(key, true)?;
-    let result = TrafficCapability {
-        status: c.enumeration("status", true, &["observed", NOT_EXPOSED, NOT_APPLICABLE]),
-        hook: c.string("hook", true),
-        dispatch_before_hook: c.string("dispatch_before_hook", true),
-    };
-    c.done();
-    Some(result)
 }
 
 pub(super) fn local_process(o: &Object<'_>, r: &Record<'_>) {

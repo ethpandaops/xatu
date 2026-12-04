@@ -163,6 +163,15 @@ pub(crate) fn sum_value(sum: &xatu_proto::xatu::telemetry::metrics::Sum) -> f64 
     }
 }
 
+pub(crate) fn sum_value_int(sum: &xatu_proto::xatu::telemetry::metrics::Sum) -> Option<i64> {
+    use xatu_proto::xatu::telemetry::metrics::sum::Value;
+
+    match sum.value {
+        Some(Value::AsInt(v)) => Some(v),
+        _ => None,
+    }
+}
+
 pub(crate) fn gauge_value(gauge: &xatu_proto::xatu::telemetry::metrics::Gauge) -> f64 {
     use xatu_proto::xatu::telemetry::metrics::gauge::Value;
     match gauge.value {

@@ -8,7 +8,7 @@ use std::{
 
 use secp256k1::SecretKey;
 use tokio::sync::SetOnce;
-use tokio::time::{sleep, timeout};
+use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 use xatu_common::rpcbootstrap::Bootstrap;
 use xatu_proto::xatu::{ConsensusNodeStatus, ExecutionNodeStatus};
@@ -116,7 +116,7 @@ impl Status {
                     let result = match crawler.crawl(&record) {
                         Ok(rx) => tokio::select! {
                             () = cancel.cancelled() => None,
-                            r = timeout(wait, rx) => Some(r),
+                            r = rx => Some(r),
                         },
                         Err(e) => {
                             tracing::debug!(error = %e, module = crate::MODULE_P2P, "failed to create consensus peer");
@@ -125,11 +125,11 @@ impl Status {
                     };
                     if let Some(r) = result {
                         let connected = match r {
-                            Ok(Ok(status)) => {
+                            Ok(status) => {
                                 handler(status).await;
                                 true
                             }
-                            _ => false,
+                            Err(_) => false,
                         };
                         let label = if connected { "success" } else { "failed" };
                         METRICS
@@ -314,5 +314,42 @@ mod tests {
             "worker held for {:?}",
             started.elapsed()
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_crawl_finishing_after_the_connection_timeout_is_still_recorded() {
+        let consensus = ConsensusConfig::default();
+        let eth = EthereumConfig {
+            beacon_node_address: beacon().await,
+            ..EthereumConfig::default()
+        };
+        let cancel = CancellationToken::new();
+        let crawler = Crawler::new(&eth, &consensus, cancel.clone()).await.unwrap();
+        let reply_after = consensus.connection_timeout * 2 / 3;
+        let peer = crate::consensus::tests::slow_peer(&crawler, reply_after).await;
+        let ready = Arc::new(SetOnce::new());
+        let _ = ready.set(crawler);
+        let recorded = Arc::new(parking_lot::Mutex::new(Vec::new()));
+        let status = Status::new(
+            ExecutionConfig::default(),
+            consensus.clone(),
+            ready,
+            Arc::new(|_| Box::pin(async {})),
+            Arc::new({
+                let recorded = recorded.clone();
+                move |s| {
+                    recorded.lock().push(s);
+                    Box::pin(async {})
+                }
+            }),
+            cancel,
+        );
+
+        let started = Instant::now();
+        status.add_consensus_node_records(vec![peer]);
+        assert!(status.wait_idle(consensus.connection_timeout * 4).await);
+
+        assert!(started.elapsed() > consensus.connection_timeout);
+        assert_eq!(recorded.lock().len(), 1);
     }
 }

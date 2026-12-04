@@ -812,6 +812,18 @@ mod tests {
     }
 
     #[test]
+    fn signatures_that_are_not_curve_points_are_kept() {
+        let raw = format!(
+            r#"{{"version":"gloas","data":{{"validator_index":"7","data":{{"beacon_block_root":"{ROOT}","slot":"9","payload_present":true,"blob_data_available":false}},"signature":"{}"}}}}"#,
+            sig()
+        );
+
+        let m: PayloadAttestationMessage = versioned(&raw).unwrap();
+
+        assert_eq!(prefixed(&m.signature.serialize()), sig());
+    }
+
+    #[test]
     fn electra_and_phase0_attestations_format_aggregation_bits() {
         let w = Wallclock::new(1000, Duration::from_secs(12), 32);
         let now = UNIX_EPOCH + Duration::from_millis(1000 * 1000 + 70 * 12 * 1000 + 1500);

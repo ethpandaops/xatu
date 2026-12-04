@@ -10298,6 +10298,7 @@ dependencies = [
  "async-channel",
  "axum",
  "base64 0.22.1",
+ "bls",
  "chrono",
  "clap",
  "ethereum_ssz",
@@ -10449,6 +10450,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum",
+ "bls",
  "clap",
  "crc32fast",
  "discv5",
@@ -10546,6 +10548,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
+ "bls",
  "chrono",
  "clap",
  "eth2",

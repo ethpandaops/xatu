@@ -16,6 +16,7 @@ anyhow.workspace = true
 async-channel.workspace = true
 axum.workspace = true
 base64.workspace = true
+bls.workspace = true
 chrono.workspace = true
 clap.workspace = true
 ethereum_ssz.workspace = true

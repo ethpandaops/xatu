@@ -649,3 +649,248 @@ fn payload_parts(b: &SignedBeaconBlock<E>) -> Option<PayloadParts<'_>> {
         withdrawals: payload.withdrawals().ok().map(ListRef::as_slice),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicI64;
+
+    use alloy_consensus::{SignableTransaction, TxEip4844, TxEnvelope, crypto::secp256k1::sign_message};
+    use alloy_eips::eip2718::Encodable2718;
+    use alloy_primitives::{Address, B256, U256};
+    use axum::{Json, Router, http::header, response::IntoResponse, routing::get};
+    use bls::Signature;
+    use serde_json::json;
+    use ssz::Encode;
+    use types::{
+        BeaconBlock, ChainSpec, ExecutionPayloadEnvelope, KzgCommitment, SignedExecutionPayloadEnvelope, Slot,
+    };
+    use xatu_proto::xatu::{ClientMeta, client_meta::AdditionalData, decorated_event::Data};
+
+    use super::*;
+    use crate::{
+        beacon::E,
+        config::{BeaconConfig, BlockArchiveConfig, IteratorConfig},
+        execution::iterator::tests::{Store, coordinator},
+    };
+
+    const SLOT: u64 = 100;
+
+    fn commitments() -> Vec<KzgCommitment> {
+        (1..=2).map(|i| KzgCommitment([i; 48])).collect()
+    }
+
+    fn blob_transaction() -> Vec<u8> {
+        let tx = TxEip4844 {
+            chain_id: 7,
+            to: Address::repeat_byte(0x22),
+            gas_limit: 21_000,
+            max_fee_per_gas: 2,
+            max_priority_fee_per_gas: 1,
+            max_fee_per_blob_gas: 1,
+            value: U256::ZERO,
+            blob_versioned_hashes: commitments()
+                .iter()
+                .map(|c| B256::from(c.calculate_versioned_hash().0))
+                .collect(),
+            ..Default::default()
+        };
+        let signature = sign_message(B256::repeat_byte(0x11), tx.signature_hash()).unwrap();
+        TxEnvelope::from(tx.into_signed(signature)).encoded_2718()
+    }
+
+    fn block_ssz(spec: &ChainSpec) -> Vec<u8> {
+        let mut block = BeaconBlock::<E>::empty(spec);
+        let BeaconBlock::Gloas(gloas) = &mut block else {
+            unreachable!("gloas genesis spec builds a gloas block");
+        };
+        gloas.slot = Slot::new(SLOT);
+        gloas
+            .body
+            .signed_execution_payload_bid
+            .message
+            .blob_kzg_commitments = commitments().try_into().unwrap();
+        SignedBeaconBlock::from_block(block, Signature::empty()).as_ssz_bytes()
+    }
+
+    fn envelope_ssz() -> Vec<u8> {
+        let mut message = ExecutionPayloadEnvelope::<E>::empty();
+        message.payload.transactions = vec![blob_transaction().try_into().unwrap()].try_into().unwrap();
+        SignedExecutionPayloadEnvelope {
+            message,
+            signature: Signature::empty(),
+        }
+        .as_ssz_bytes()
+    }
+
+    async fn gloas_node_without_blobs() -> Arc<crate::beacon::BeaconNode> {
+        let spec = ForkName::Gloas.make_genesis_spec(ChainSpec::mainnet());
+        let block = block_ssz(&spec);
+        let genesis_time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - (SLOT + 10) * 12;
+        let envelope = envelope_ssz();
+        let ssz = |bytes: Vec<u8>| {
+            (
+                [
+                    (header::CONTENT_TYPE, "application/octet-stream"),
+                    (header::HeaderName::from_static("eth-consensus-version"), "gloas"),
+                ],
+                bytes,
+            )
+                .into_response()
+        };
+        let app = Router::new()
+            .route(
+                "/eth/v1/config/spec",
+                get(|| async {
+                    Json(json!({ "data": {
+                        "SECONDS_PER_SLOT": "12",
+                        "SLOTS_PER_EPOCH": "32",
+                        "DEPOSIT_CHAIN_ID": "7",
+                        "ALTAIR_FORK_EPOCH": "0",
+                        "BELLATRIX_FORK_EPOCH": "0",
+                        "CAPELLA_FORK_EPOCH": "0",
+                        "DENEB_FORK_EPOCH": "0",
+                        "ELECTRA_FORK_EPOCH": "0",
+                        "FULU_FORK_EPOCH": "0",
+                        "GLOAS_FORK_EPOCH": "0",
+                        "MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS": "4096",
+                    }}))
+                }),
+            )
+            .route(
+                "/eth/v1/beacon/genesis",
+                get(move || async move {
+                    Json(json!({ "data": {
+                        "genesis_time": genesis_time.to_string(),
+                        "genesis_validators_root": format!("{:?}", types::Hash256::ZERO),
+                        "genesis_fork_version": "0x00000000",
+                    }}))
+                }),
+            )
+            .route(
+                "/eth/v1/node/version",
+                get(|| async { Json(json!({ "data": { "version": "Grandine/3.0.0" } })) }),
+            )
+            .route(
+                "/eth/v2/beacon/blocks/{block_id}",
+                get(move || {
+                    let block = block.clone();
+                    async move { ssz(block) }
+                }),
+            )
+            .route(
+                "/eth/v1/beacon/execution_payload_envelopes/{block_id}",
+                get(move || {
+                    let envelope = envelope.clone();
+                    async move { ssz(envelope) }
+                }),
+            )
+            .route(
+                "/eth/v1/beacon/blobs/{block_id}",
+                get(|| async { Json(json!({ "data": [], "finalized": true })) }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let beacon = crate::beacon::BeaconNode::new(
+            "mock",
+            &BeaconConfig {
+                address,
+                ..BeaconConfig::default()
+            },
+            &BlockArchiveConfig::default(),
+            "mocknet",
+        )
+        .unwrap();
+        beacon.start().await.unwrap();
+        beacon
+    }
+
+    async fn deriver(kind: Kind, cannon_type: CannonType) -> Deriver {
+        let beacon = gloas_node_without_blobs().await;
+        let store = Store(Arc::new(std::sync::Mutex::new(None)));
+        let iterator = BackfillingCheckpoint::new(
+            cannon_type,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            0,
+            IteratorConfig::default(),
+        );
+        let ctx = Ctx::new(beacon, ClientMeta::default(), Arc::new(AtomicI64::new(0)));
+        Deriver::new(
+            kind,
+            cannon_type,
+            "gloas",
+            DeriverConfig {
+                enabled: true,
+                workers: 1,
+                chunk_size: 1,
+                max_rows_per_batch: 1,
+                iterator: IteratorConfig::default(),
+            },
+            iterator,
+            Arc::new(ctx),
+        )
+    }
+
+    fn unavailable(cannon_type: CannonType, reason: &str) -> f64 {
+        xatu_common::metrics::gather_text()
+            .lines()
+            .find(|l| {
+                l.starts_with("xatu_cannon_beacon_blobs_unavailable_total{")
+                    && l.contains(&format!("type=\"{}\"", cannon_type.as_str_name()))
+                    && l.contains("network=\"mocknet\"")
+                    && l.contains(&format!("reason=\"{reason}\""))
+            })
+            .and_then(|l| l.rsplit(' ').next()?.parse().ok())
+            .unwrap_or(0.0)
+    }
+
+    #[tokio::test]
+    async fn gloas_transactions_are_written_with_unknown_blob_sizes_when_the_node_serves_no_blobs() {
+        let cannon_type = CannonType::BeaconApiEthV2BeaconBlockExecutionTransaction;
+        let deriver = deriver(Kind::ExecutionTransaction, cannon_type).await;
+
+        let events = deriver.process_slot(SLOT).await.unwrap();
+
+        let sizes: Vec<_> = events
+            .iter()
+            .map(
+                |e| match (&e.data, e.meta.as_ref().and_then(|m| m.client.as_ref())) {
+                    (Some(Data::EthV2BeaconBlockExecutionTransaction(tx)), Some(client)) => {
+                        let Some(AdditionalData::EthV2BeaconBlockExecutionTransaction(extra)) =
+                            &client.additional_data
+                        else {
+                            unreachable!("execution transaction additional data");
+                        };
+                        (
+                            tx.blob_hashes.len(),
+                            extra.blob_sidecars_size.clone(),
+                            extra.blob_sidecars_empty_size.clone(),
+                        )
+                    }
+                    _ => unreachable!("execution transaction event"),
+                },
+            )
+            .collect();
+        assert_eq!(sizes, [(2, String::new(), String::new())]);
+        assert_eq!(unavailable(cannon_type, "short"), 1.0);
+    }
+
+    #[tokio::test]
+    async fn gloas_blob_sidecars_retry_the_slot_and_count_it_when_the_node_serves_no_blobs() {
+        let cannon_type = CannonType::BeaconApiEthV1BeaconBlobSidecar;
+        let deriver = deriver(Kind::BlobSidecar, cannon_type).await;
+
+        let error = deriver.process_slot(SLOT).await.unwrap_err();
+
+        assert_eq!(
+            format!("{error:#}"),
+            format!("beacon node returned 0 blobs for 2 commitments at slot {SLOT}")
+        );
+        assert_eq!(unavailable(cannon_type, "short"), 1.0);
+    }
+}

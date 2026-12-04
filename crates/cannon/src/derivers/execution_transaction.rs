@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use alloy_consensus::{Transaction as _, TxEnvelope, transaction::SignerRecoverable};
 use alloy_eips::{Typed2718, eip2718::Decodable2718};
 use anyhow::{Context, Result, anyhow, bail};
+use xatu_common::output::SinkErrorLimiter;
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -11,13 +12,21 @@ use xatu_proto::xatu::{
     event::Name,
 };
 
-use super::{Deriver, blob_sidecar::blob_commitments, payload_parts};
+use super::{
+    Deriver,
+    blob_sidecar::{GloasBlobs, blob_commitments, count_unavailable_blobs},
+    payload_parts,
+};
 use crate::{
     beacon::{Block, err, is_status},
     util::{count_consecutive_empty_bytes, hex0x, u32v, u64v},
 };
 
 type BlobSizes = HashMap<[u8; 32], (usize, usize)>;
+
+static UNAVAILABLE_LOG: std::sync::LazyLock<SinkErrorLimiter> =
+    std::sync::LazyLock::new(SinkErrorLimiter::default);
+
 impl Deriver {
     async fn resolve_blob_sizes(&self, block: &Block, slot: u64) -> Result<Option<BlobSizes>> {
         let fork = block.block.fork_name_unchecked();
@@ -32,25 +41,49 @@ impl Deriver {
             }
         };
         if fork.gloas_enabled() {
-            return match self
+            let (reason, returned, commitments) = match self
                 .gloas_blobs(block, slot)
                 .await
                 .with_context(|| format!("failed to get beacon blobs for slot {slot}"))?
             {
-                Ok(blobs) => Ok(Some(
-                    blobs
-                        .iter()
-                        .map(|b| {
-                            (
-                                b.commitment.calculate_versioned_hash().0,
-                                (b.blob.len(), count_consecutive_empty_bytes(&b.blob, 4)),
-                            )
-                        })
-                        .collect(),
-                )),
-                Err(e) if is_status(&e, &[400, 404]) => unavailable_if_pruned(err(e)),
-                Err(e) => Err(err(e)).with_context(|| format!("failed to get beacon blobs for slot {slot}")),
+                Ok(GloasBlobs::Found(blobs)) => {
+                    return Ok(Some(
+                        blobs
+                            .iter()
+                            .map(|b| {
+                                (
+                                    b.commitment.calculate_versioned_hash().0,
+                                    (b.blob.len(), count_consecutive_empty_bytes(&b.blob, 4)),
+                                )
+                            })
+                            .collect(),
+                    ));
+                }
+                Ok(GloasBlobs::Short {
+                    returned,
+                    commitments,
+                }) => ("short", returned, commitments),
+                Err(e) if is_status(&e, &[400, 404]) => ("not_found", 0, blob_commitments(block)),
+                Err(e) => {
+                    return Err(err(e))
+                        .with_context(|| format!("failed to get beacon blobs for slot {slot}"));
+                }
             };
+            let network = self.ctx.beacon.network_name();
+            count_unavailable_blobs(self.type_name(), network, reason);
+            if let Some(suppressed) = UNAVAILABLE_LOG.allow() {
+                tracing::warn!(
+                    r#type = self.type_name(),
+                    network,
+                    slot,
+                    returned,
+                    commitments,
+                    reason,
+                    suppressed,
+                    "Beacon node did not serve the blobs of a Gloas block, writing its transactions with unknown blob sizes"
+                );
+            }
+            return Ok(None);
         }
         let commitments = blob_commitments(block);
         let sidecars = match self.fetch_blob_sidecars(slot).await {

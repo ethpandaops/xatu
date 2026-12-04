@@ -10488,6 +10488,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "xatu-frametx"
+version = "0.1.0"
+dependencies = [
+ "alloy-consensus",
+ "alloy-eips",
+ "alloy-primitives",
+ "alloy-rlp",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "xatu-mimicry"
 version = "0.1.0"
 dependencies = [

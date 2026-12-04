@@ -9,7 +9,8 @@
     clippy::obfuscated_if_else,
     clippy::unnecessary_lazy_evaluations,
     clippy::wildcard_imports,
-    reason = "generated getter chains apply null-safe accessors and type conversions uniformly"
+    clippy::struct_field_names,
+    reason = "generated fields follow the table columns, and getter chains apply null-safe accessors and type conversions uniformly"
 )]
 
 pub(crate) mod beacon_api_eth_v1_beacon_blob;
@@ -155,6 +156,27 @@ pub(crate) mod mev_relay_proposer_payload_delivered;
 pub(crate) mod mev_relay_validator_registration;
 pub(crate) mod node_record_consensus;
 pub(crate) mod node_record_execution;
+pub(crate) mod otel_cl_context;
+pub(crate) mod otel_cl_object_processed;
+pub(crate) mod otel_cl_object_publication;
+pub(crate) mod otel_cl_object_published;
+pub(crate) mod otel_cl_object_received;
+pub(crate) mod otel_cl_object_stage;
+pub(crate) mod otel_cl_traffic_context;
+pub(crate) mod otel_metrics_gauge;
+pub(crate) mod otel_metrics_histogram;
+pub(crate) mod otel_metrics_sum;
+pub(crate) mod otel_pq_aggregate_processed;
+pub(crate) mod otel_pq_aggregate_publication;
+pub(crate) mod otel_pq_aggregate_published;
+pub(crate) mod otel_pq_aggregate_received;
+pub(crate) mod otel_pq_aggregate_traffic;
+pub(crate) mod otel_pq_context;
+pub(crate) mod otel_pq_duty_completed;
+pub(crate) mod otel_pq_duty_scheduled;
+pub(crate) mod otel_pq_operation_admitted;
+pub(crate) mod otel_pq_operation_completed;
+pub(crate) mod otel_pq_validation_batch;
 
 pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
     vec![
@@ -288,5 +310,26 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         mev_relay_bid_trace::route(),
         mev_relay_proposer_payload_delivered::route(),
         mev_relay_validator_registration::route(),
+        otel_cl_context::route(),
+        otel_cl_object_processed::route(),
+        otel_cl_object_publication::route(),
+        otel_cl_object_published::route(),
+        otel_cl_object_received::route(),
+        otel_cl_object_stage::route(),
+        otel_cl_traffic_context::route(),
+        otel_metrics_gauge::route(),
+        otel_metrics_histogram::route(),
+        otel_metrics_sum::route(),
+        otel_pq_aggregate_processed::route(),
+        otel_pq_aggregate_publication::route(),
+        otel_pq_aggregate_published::route(),
+        otel_pq_aggregate_received::route(),
+        otel_pq_aggregate_traffic::route(),
+        otel_pq_context::route(),
+        otel_pq_duty_completed::route(),
+        otel_pq_duty_scheduled::route(),
+        otel_pq_operation_admitted::route(),
+        otel_pq_operation_completed::route(),
+        otel_pq_validation_batch::route(),
     ]
 }

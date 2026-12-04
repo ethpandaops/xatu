@@ -9,6 +9,7 @@ pub(crate) enum VK {
     Owned,
     Bytes,
     Num(&'static str),
+    Nanos,
     Bool,
     Enum(String),
     Msg(MessageDescriptor),
@@ -187,9 +188,6 @@ pub(crate) fn access(base: &Val, field: &str) -> Result<Val> {
     let c = &base.code;
     let kind = fd.kind();
     if fd.is_map() {
-        if opt {
-            bail!("map access through optional parent is not supported");
-        }
         let strings = match &kind {
             PKind::Message(entry) => {
                 entry.map_entry_key_field().kind() == PKind::String
@@ -197,7 +195,12 @@ pub(crate) fn access(base: &Val, field: &str) -> Result<Val> {
             }
             _ => false,
         };
-        return Ok(Val::new(format!("&{c}.{f}"), VK::Map(strings)));
+        let code = if opt {
+            format!("{c}.map(|x| &x.{f})")
+        } else {
+            format!("&{c}.{f}")
+        };
+        return Ok(Val::new(code, VK::Map(strings)));
     }
     if fd.is_list() {
         let elem = match scalar(&kind) {
@@ -265,8 +268,11 @@ fn numbered(v: &Val) -> Option<Val> {
 fn simplify_map(code: &str, conv: &str) -> String {
     if conv == "v" {
         code.to_string()
-    } else if conv == "Some(v)" {
-        format!("{code}.map(Some)")
+    } else if let Some(f) = conv.strip_suffix("(v)")
+        && f.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
+    {
+        format!("{code}.map({f})")
     } else {
         format!("{code}.map(|v| {conv})")
     }
@@ -330,6 +336,7 @@ fn scalar_conv(c: &str, kind: &VK, target: &Kind) -> Result<String> {
             )
         }
         (VK::Ts, Kind::DateTime | Kind::DateTime64(_)) => format!("Some({c})"),
+        (VK::Nanos, Kind::DateTime64(_)) => format!("UnixNanos({c})"),
         (VK::Opt(inner), Kind::Str | Kind::Fixed(_))
             if matches!(inner.as_ref(), VK::Num(_) | VK::Enum(_)) =>
         {
@@ -349,6 +356,7 @@ fn list_conv(c: &str, elem: &VK, e: &str) -> Result<String> {
         VK::Num(s) if *s == e => c.to_string(),
         VK::Num(_) => format!("{c}.iter().map(|v| *v as {e}).collect::<Vec<_>>()"),
         VK::Bool if e == "bool" => c.to_string(),
+        VK::Opt(k) if matches!(k.as_ref(), VK::Num(s) if e == format!("Option<{s}>")) => c.to_string(),
         VK::Owned if e == "String" || e.starts_with("FixedOwned") => c.to_string(),
         VK::Msg(d) => match wrapper(d) {
             Some("str") => format!("{c}.iter().map(|v| v.value.clone()).collect::<Vec<_>>()"),
@@ -377,7 +385,80 @@ pub(crate) fn missing(v: &Val) -> String {
         VK::Opt(_) => format!("{c}.is_none()"),
         VK::Str | VK::Bytes | VK::Owned | VK::List(_) | VK::Map(_) => format!("{c}.is_empty()"),
         VK::Bool => format!("!{c}"),
-        VK::Num(_) | VK::Enum(_) => format!("{c} == {}", zero(&v.kind)),
+        VK::Num(_) | VK::Nanos | VK::Enum(_) => format!("{c} == {}", zero(&v.kind)),
         VK::Ts | VK::Msg(_) | VK::Raw | VK::Struct(_) => "false".to_string(),
     }
+}
+
+fn has_message_field(desc: &MessageDescriptor, name: &str) -> Option<MessageDescriptor> {
+    match find_field(desc, name)?.kind() {
+        PKind::Message(m) => Some(m),
+        _ => None,
+    }
+}
+
+/// Resolves a telemetry time to its Unix nanoseconds: a `Time` (`unix_ns`,
+/// NULL when unset), a `Point` (its time's `unix_ns`, zero when the time has
+/// none, NULL without a time), a message holding either as `at`, or a
+/// `*_unix_ns` wrapper.
+pub(crate) fn telemetry_time(v: &Val) -> Option<Val> {
+    let c = &v.code;
+    let VK::Opt(inner) = &v.kind else {
+        return None;
+    };
+    let d = match inner.as_ref() {
+        VK::Num("u64") => return Some(Val::new(c.clone(), VK::Opt(Box::new(VK::Nanos)))),
+        VK::Msg(d) => d,
+        _ => return None,
+    };
+    let nanos = VK::Opt(Box::new(VK::Nanos));
+    if has_message_field(d, "unix_ns").is_some_and(|m| wrapper(&m) == Some("u64")) {
+        return Some(Val::new(
+            format!("{c}.and_then(|x| x.unix_ns.as_ref()).map(|v| v.value)"),
+            nanos,
+        ));
+    }
+    if has_message_field(d, "time")
+        .and_then(|t| has_message_field(&t, "unix_ns"))
+        .is_some_and(|m| wrapper(&m) == Some("u64"))
+    {
+        return Some(Val::new(
+            format!("{c}.and_then(|x| x.time.as_ref()).map(|t| t.unix_ns.as_ref().map_or(0, |v| v.value))"),
+            nanos,
+        ));
+    }
+    if has_message_field(d, "at").is_some() {
+        return telemetry_time(&access(v, "at").ok()?);
+    }
+    None
+}
+
+/// A condition that holds when any `*unix_ns` wrapper reachable from `code`
+/// (a `&` of `desc`) exceeds `i64::MAX`, or `None` when `desc` has none.
+pub(crate) fn unix_ns_overflow(desc: &MessageDescriptor, code: &str, depth: usize) -> Option<String> {
+    if depth > 8 {
+        return None;
+    }
+    let mut conds = Vec::new();
+    for fd in desc.fields() {
+        let PKind::Message(m) = fd.kind() else {
+            continue;
+        };
+        if fd.is_map() {
+            continue;
+        }
+        let f = rust_field(&snake_name(&fd));
+        if fd.is_list() {
+            if let Some(inner) = unix_ns_overflow(&m, &format!("y{depth}"), depth + 1) {
+                conds.push(format!("{code}.{f}.iter().any(|y{depth}| {inner})"));
+            }
+        } else if wrapper(&m) == Some("u64") && fd.name().ends_with("unix_ns") {
+            conds.push(format!(
+                "{code}.{f}.as_ref().is_some_and(|v| v.value > i64::MAX as u64)"
+            ));
+        } else if let Some(inner) = unix_ns_overflow(&m, &format!("x{depth}"), depth + 1) {
+            conds.push(format!("{code}.{f}.as_ref().is_some_and(|x{depth}| {inner})"));
+        }
+    }
+    (!conds.is_empty()).then(|| conds.join(" || "))
 }

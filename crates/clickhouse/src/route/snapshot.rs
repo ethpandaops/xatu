@@ -94,6 +94,9 @@ impl Snap for DateTime {
 impl<const P: u8> Snap for DateTime64<P> {
     fn snap(&self, i: usize) -> Value {
         let v = i128::from(self.0[i]);
+        if P == 9 {
+            return json!(self.0[i]);
+        }
         let millis = if P >= 3 {
             v / 10_i128.pow(u32::from(P - 3))
         } else {
@@ -175,6 +178,12 @@ impl SnapElem for U256Le {
             u64::from_le_bytes(b)
         };
         json!({"Low": {"Low": w(0), "High": w(1)}, "High": {"Low": w(2), "High": w(3)}})
+    }
+}
+
+impl<T: SnapElem> SnapElem for Option<T> {
+    fn snap_elem(&self) -> Value {
+        self.as_ref().map_or(Value::Null, SnapElem::snap_elem)
     }
 }
 

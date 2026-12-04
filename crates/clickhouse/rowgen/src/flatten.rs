@@ -7,7 +7,7 @@ use prost_reflect::{DescriptorPool, MessageDescriptor};
 use crate::Kind;
 use crate::funcs;
 use crate::spec::{Expr, Spec, TableSpec, parse};
-use crate::value::{VK, Val, access, convert, missing, to_camel, wrapper};
+use crate::value::{VK, Val, access, convert, missing, telemetry_time, to_camel, unix_ns_overflow, wrapper};
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(crate) struct Stats {
@@ -118,9 +118,9 @@ impl Ctx<'_> {
                 };
                 return Ok(Val::new(format!("{}.unwrap_or_default()", v.code), *inner));
             }
-            "pluck" => {
+            "pluck" | "pluck_opt" => {
                 let [list, Expr::Path(field)] = args else {
-                    bail!("pluck(list, field) takes a list and a field path")
+                    bail!("{name}(list, field) takes a list and a field path")
                 };
                 let lv = self.eval(list)?;
                 let VK::List(elem) = &lv.kind else {
@@ -129,7 +129,7 @@ impl Ctx<'_> {
                 let item = Self::follow(Val::new("x", (**elem).clone()), field)?;
                 let (code, kind) = match &item.kind {
                     VK::Str => (format!("{}.to_string()", item.code), VK::Owned),
-                    VK::Opt(k) if matches!(k.as_ref(), VK::Num(_)) => {
+                    VK::Opt(k) if name == "pluck" && matches!(k.as_ref(), VK::Num(_)) => {
                         (format!("{}.unwrap_or_default()", item.code), (**k).clone())
                     }
                     k => (item.code.clone(), k.clone()),
@@ -137,6 +137,34 @@ impl Ctx<'_> {
                 return Ok(Val::new(
                     format!("{}.iter().map(|x| {code}).collect::<Vec<_>>()", lv.code),
                     VK::List(Box::new(kind)),
+                ));
+            }
+            "nanos" => {
+                let [a] = args else {
+                    bail!("nanos() takes one argument")
+                };
+                let v = self.eval(a)?;
+                return telemetry_time(&v)
+                    .with_context(|| format!("nanos() needs a telemetry time, got {:?}", v.kind));
+            }
+            "last_where" => {
+                let [list, Expr::Path(field), value] = args else {
+                    bail!("last_where(list, field, value) takes a list, a field and a value")
+                };
+                let lv = self.eval(list)?;
+                let VK::List(elem) = &lv.kind else {
+                    bail!("last_where() needs a repeated field")
+                };
+                let VK::Msg(d) = elem.as_ref() else {
+                    bail!("last_where() needs a repeated message")
+                };
+                let key = Self::follow(Val::new("x", (**elem).clone()), field)?;
+                let want = self.eval(value)?;
+                let key = funcs::coerce(&key, funcs::P::Str)?;
+                let want = funcs::coerce(&want, funcs::P::Str)?;
+                return Ok(Val::new(
+                    format!("{}.iter().rev().find(|x| {key} == {want})", lv.code),
+                    VK::Opt(Box::new(VK::Msg(d.clone()))),
                 ));
             }
             "when" => {
@@ -201,7 +229,7 @@ impl Ctx<'_> {
     }
 }
 
-fn resolve_fields(desc: &MessageDescriptor, tokens: &[&str]) -> Option<Vec<String>> {
+fn resolve_fields(desc: &MessageDescriptor, tokens: &[&str], transparent: &[&str]) -> Option<Vec<String>> {
     for k in (1..=tokens.len()).rev() {
         let name = tokens[..k].join("_");
         let Some(fd) = crate::value::find_field(desc, &name) else {
@@ -217,18 +245,18 @@ fn resolve_fields(desc: &MessageDescriptor, tokens: &[&str]) -> Option<Vec<Strin
         if let prost_reflect::Kind::Message(m) = fd.kind()
             && wrapper(&m).is_none()
             && m.full_name() != "google.protobuf.Timestamp"
-            && let Some(mut rest) = resolve_fields(&m, &tokens[k..])
+            && let Some(mut rest) = resolve_fields(&m, &tokens[k..], transparent)
         {
             rest.insert(0, name);
             return Some(rest);
         }
     }
-    for container in TRANSPARENT {
+    for container in transparent {
         if let Some(fd) = crate::value::find_field(desc, container)
             && !fd.is_list()
             && let prost_reflect::Kind::Message(m) = fd.kind()
             && wrapper(&m).is_none()
-            && let Some(mut rest) = resolve_fields(&m, tokens)
+            && let Some(mut rest) = resolve_fields(&m, tokens, transparent)
         {
             rest.insert(0, (*container).to_string());
             return Some(rest);
@@ -238,6 +266,7 @@ fn resolve_fields(desc: &MessageDescriptor, tokens: &[&str]) -> Option<Vec<Strin
 }
 
 const TRANSPARENT: &[&str] = &["message", "data"];
+const TELEMETRY_TRANSPARENT: &[&str] = &["message", "data", "time", "at"];
 
 fn root_desc(v: &Val) -> Option<MessageDescriptor> {
     match &v.kind {
@@ -438,6 +467,11 @@ pub(crate) fn generate(
         convention_roots.push(ctx.eval(&parse(r)?)?);
     }
 
+    let transparent = if ts.telemetry {
+        TELEMETRY_TRANSPARENT
+    } else {
+        TRANSPARENT
+    };
     for ((col, _), kind) in t.columns.iter().zip(t.kinds) {
         let f = crate::field_name(col);
         if col == "updated_date_time" {
@@ -491,7 +525,7 @@ pub(crate) fn generate(
                     Ctx::follow(lv.clone(), &[rest.to_string()])?
                 }
                 _ => match root_desc(lv)
-                    .and_then(|d| resolve_fields(&d, &rest.split('_').collect::<Vec<_>>()))
+                    .and_then(|d| resolve_fields(&d, &rest.split('_').collect::<Vec<_>>(), transparent))
                 {
                     Some(path) => Ctx::follow(lv.clone(), &path)?,
                     None => continue,
@@ -502,6 +536,30 @@ pub(crate) fn generate(
                 break;
             }
         }
+        let is_time = match kind {
+            Kind::Nullable(k) => matches!(k.as_ref(), Kind::DateTime64(_)),
+            k => matches!(k, Kind::DateTime64(_)),
+        };
+        if ts.telemetry && is_time {
+            'time: for name in &names {
+                let Some(stem) = name.strip_suffix("_date_time") else {
+                    continue;
+                };
+                for candidate in [stem.to_string(), format!("{stem}_unix_ns")] {
+                    let tokens: Vec<&str> = candidate.split('_').collect();
+                    for root in &convention_roots {
+                        if let Some(d) = root_desc(root)
+                            && let Some(path) = resolve_fields(&d, &tokens, transparent)
+                            && let Some(v) = telemetry_time(&Ctx::follow(root.clone(), &path)?)
+                            && let Ok(c) = convert(&v, kind)
+                        {
+                            found = Some(c);
+                            break 'time;
+                        }
+                    }
+                }
+            }
+        }
         'outer: for name in &names {
             if found.is_some() {
                 break;
@@ -509,7 +567,7 @@ pub(crate) fn generate(
             let tokens: Vec<&str> = name.split('_').collect();
             for root in &convention_roots {
                 if let Some(d) = root_desc(root)
-                    && let Some(path) = resolve_fields(&d, &tokens)
+                    && let Some(path) = resolve_fields(&d, &tokens, transparent)
                 {
                     let v = Ctx::follow(root.clone(), &path)?;
                     let v = apply_convert(&mut ctx, spec, ts, col, v)?;
@@ -522,7 +580,7 @@ pub(crate) fn generate(
             if let Some(rest) = name.strip_prefix("event_") {
                 let root = ctx.root("event")?;
                 if let Some(d) = root_desc(&root)
-                    && let Some(path) = resolve_fields(&d, &rest.split('_').collect::<Vec<_>>())
+                    && let Some(path) = resolve_fields(&d, &rest.split('_').collect::<Vec<_>>(), transparent)
                 {
                     let v = Ctx::follow(root, &path)?;
                     let v = apply_convert(&mut ctx, spec, ts, col, v)?;
@@ -591,6 +649,19 @@ pub(crate) fn generate(
     let mut body = String::new();
     body.push_str(&pre);
     body.push_str(&requires);
+    if ts.telemetry {
+        let d = ctx
+            .payload
+            .as_ref()
+            .and_then(root_desc)
+            .context("telemetry tables need a message payload")?;
+        if let Some(cond) = unix_ns_overflow(&d, "p", 0) {
+            let _ = writeln!(
+                body,
+                "        if {cond} {{\n            return Err(invalid(\"unix_ns beyond the DateTime64(9) range\"));\n        }}"
+            );
+        }
+    }
     for l in &pre_fallible {
         let _ = writeln!(body, "        {l}");
     }
@@ -628,7 +699,9 @@ pub(crate) fn generate(
 
     s.push_str("impl Flatten for Batch {\n");
     s.push_str("    fn flatten_to(&mut self, event: &DecoratedEvent) -> Result<(), FlattenError> {\n");
-    s.push_str("        if event.event.is_none() {\n            return Ok(());\n        }\n");
+    if !ts.telemetry {
+        s.push_str("        if event.event.is_none() {\n            return Ok(());\n        }\n");
+    }
     if let Some((variant, field)) = &payload_variant {
         if uses_ident(&body, "p") {
             let _ = writeln!(

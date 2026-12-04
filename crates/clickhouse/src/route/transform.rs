@@ -153,3 +153,21 @@ pub(crate) fn seahash_or_zero(s: &str) -> i64 {
 pub(crate) fn nonzero_string(v: u64) -> String {
     if v == 0 { String::new() } else { v.to_string() }
 }
+
+pub(crate) fn sum_value(sum: &xatu_proto::xatu::telemetry::metrics::Sum) -> f64 {
+    use xatu_proto::xatu::telemetry::metrics::sum::Value;
+    match sum.value {
+        Some(Value::AsInt(v)) => v as f64,
+        Some(Value::AsDouble(v)) => v,
+        None => 0.0,
+    }
+}
+
+pub(crate) fn gauge_value(gauge: &xatu_proto::xatu::telemetry::metrics::Gauge) -> f64 {
+    use xatu_proto::xatu::telemetry::metrics::gauge::Value;
+    match gauge.value {
+        Some(Value::AsInt(v)) => v as f64,
+        Some(Value::AsDouble(v)) => v,
+        None => 0.0,
+    }
+}

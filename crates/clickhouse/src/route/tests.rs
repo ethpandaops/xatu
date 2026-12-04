@@ -32,6 +32,213 @@ fn assert_columns(row: &Row, want: &Value) {
     }
 }
 
+fn meta() -> Value {
+    json!({
+        "client": {
+            "name": "sentry-1",
+            "ethereum": {"network": {"name": "pq-devnet-1"}},
+            "labels": {"b": "2", "a": "1"}
+        }
+    })
+}
+
+fn envelope() -> Value {
+    json!({
+        "node_id": "node-a",
+        "service_name": "lighthouse-bn",
+        "process_id": "11111111-1111-4111-8111-111111111111",
+        "event_seq": "7",
+        "context_id": "ctx-a",
+        "mode": "production",
+        "schema_version": "eth.telemetry/0.5"
+    })
+}
+
+fn aggregate_processed(data: &Value) -> DecoratedEvent {
+    let mut payload = json!({"envelope": envelope()});
+    if let (Some(p), Some(d)) = (payload.as_object_mut(), data.as_object()) {
+        p.extend(d.clone());
+    }
+    event(json!({
+        "event": {"name": "OTEL_PQ_AGGREGATE_PROCESSED", "date_time": "2027-01-15T08:00:00.123456789Z"},
+        "meta": meta(),
+        "otel_pq_aggregate_processed": payload
+    }))
+}
+
+#[test]
+fn pq_telemetry_times_keep_nanoseconds_and_their_nulls() {
+    let row = row(
+        "otel_pq_aggregate_processed",
+        &aggregate_processed(&json!({
+            "message": {"topic": "/eth2/00000000/beacon_aggregate_and_proof/ssz_snappy", "gossip_id": "0xab"},
+            "metadata_status": "decoded",
+            "vote": {"slot": "12", "attestation_data_root": "", "aggregation_bits": {"bit_length": "64", "ssz": "0x01"}},
+            "queued": {"time": {"process_id": "p", "unix_ns": "1800000000123456789", "mono_ns": "5"}, "missing": ""},
+            "started": {"time": {"process_id": "p"}},
+            "finished": {"missing": "not_exposed"},
+            "submitted": {"time": {"process_id": "p"}},
+            "admission": {"outcome": "accepted", "at": {"time": {"unix_ns": "1800000000000000001"}}},
+            "closed": {"at": {"process_id": "", "mono_ns": "9"}, "cause": "accepted"}
+        })),
+    );
+    assert_columns(
+        &row,
+        &json!({
+            "event_date_time": 1_800_000_000_123_456_789_i64,
+            "node_id": "node-a",
+            "event_seq": 7,
+            "message_gossip_id": "0xab",
+            "vote_slot": 12,
+            "vote_attestation_data_root": null,
+            "vote_aggregation_bits_bit_length": 64,
+            "vote_aggregation_bits_ssz": "0x01",
+            "vote_committee_index": null,
+            "queued_date_time": 1_800_000_000_123_456_789_i64,
+            "queued_mono_ns": 5,
+            "queued_process_id": "p",
+            "started_date_time": 0,
+            "started_mono_ns": null,
+            "finished_date_time": null,
+            "finished_missing": "not_exposed",
+            "submitted_date_time": null,
+            "submitted_process_id": "p",
+            "admission_outcome": "accepted",
+            "admission_date_time": 1_800_000_000_000_000_001_i64,
+            "admission_process_id": null,
+            "closed_date_time": null,
+            "closed_mono_ns": 9,
+            "closed_process_id": null,
+            "closed_cause": "accepted",
+            "outcome": null,
+            "meta_network_name": "pq-devnet-1",
+        }),
+    );
+}
+
+#[test]
+fn telemetry_events_without_identity_or_in_range_times_are_invalid() {
+    let missing_seq = {
+        let mut ev = aggregate_processed(&json!({}));
+        if let Some(xatu_proto::xatu::decorated_event::Data::OtelPqAggregateProcessed(p)) = ev.data.as_mut() {
+            p.envelope.as_mut().expect("envelope").event_seq = None;
+        }
+        ev
+    };
+    let beyond_range = aggregate_processed(&json!({
+        "admission": {"at": {"time": {"unix_ns": "9223372036854775808"}}}
+    }));
+    let without_event = DecoratedEvent {
+        event: None,
+        ..aggregate_processed(&json!({}))
+    };
+    for ev in [missing_seq, beyond_range, without_event] {
+        let err = flatten("otel_pq_aggregate_processed", &ev).expect_err("invalid event");
+        assert!(err.is_invalid(), "{err}");
+    }
+}
+
+#[test]
+fn cl_context_reads_the_last_coverage_of_each_object_kind() {
+    let row = row(
+        "otel_cl_context",
+        &event(json!({
+            "event": {"name": "OTEL_CL_CONTEXT", "date_time": "2027-01-15T08:00:00Z"},
+            "meta": meta(),
+            "otel_cl_context": {
+                "envelope": envelope(),
+                "genesis_validators_root": "0x11",
+                "genesis_time_unix_seconds": "1795788000",
+                "coverage": [
+                    {"object_kind": "beacon_block", "import_hook": {"status": "first"}},
+                    {"object_kind": "execution_payload_envelope", "import_hook": {"status": "observed", "description": "import"}, "receive_sources": ["gossip", "rpc"]},
+                    {"object_kind": "beacon_block", "import_hook": {"status": "observed"}, "handoff": {"status": "unavailable"}}
+                ]
+            }
+        })),
+    );
+    assert_columns(
+        &row,
+        &json!({
+            "genesis_date_time": 1_795_788_000,
+            "block_import_status": "observed",
+            "block_handoff_status": "unavailable",
+            "block_receive_sources": [],
+            "envelope_import_status": "observed",
+            "envelope_import_description": "import",
+            "envelope_receive_sources": ["gossip", "rpc"],
+        }),
+    );
+}
+
+#[test]
+fn pq_traffic_buckets_keep_their_unknown_counts() {
+    let row = row(
+        "otel_pq_aggregate_traffic",
+        &event(json!({
+            "event": {"name": "OTEL_PQ_AGGREGATE_TRAFFIC", "date_time": "2027-01-15T08:00:00Z"},
+            "meta": meta(),
+            "otel_pq_aggregate_traffic": {
+                "envelope": envelope(),
+                "window_start": {"unix_ns": "1800000000000000000", "mono_ns": "3"},
+                "bucket_ns": "1000000000",
+                "buckets": [
+                    {"rx": {"payload_bytes": "10", "message_copies": "1"}, "tx": {"missing": "not_exposed"}},
+                    {"rx": {"payload_bytes": "0"}}
+                ]
+            }
+        })),
+    );
+    assert_columns(
+        &row,
+        &json!({
+            "window_start_date_time": 1_800_000_000_000_000_000_i64,
+            "buckets_rx_payload_bytes": [10, 0],
+            "buckets_rx_message_copies": [1, null],
+            "buckets_tx_payload_bytes": [null, null],
+            "buckets_tx_missing": ["not_exposed", ""],
+        }),
+    );
+}
+
+#[test]
+fn metric_points_take_their_time_value_and_sorted_attributes() {
+    let row = row(
+        "otel_metrics_sum",
+        &event(json!({
+            "event": {"name": "OTEL_METRICS_SUM", "date_time": "2027-01-15T08:00:00Z"},
+            "meta": meta(),
+            "otel_metrics_sum": {
+                "metric": {
+                    "process_id": "p",
+                    "scope_name": "lighthouse.eth.telemetry",
+                    "name": "eth.cl.gossip.io",
+                    "unit": "By",
+                    "attributes": {"network.io.direction": "receive", "eth.cl.gossip.category": "attestation"},
+                    "start_time_unix_ns": "1",
+                    "time_unix_ns": "1800000000000000002",
+                    "flags": 1
+                },
+                "as_int": "-5",
+                "aggregation_temporality": "delta",
+                "is_monotonic": true
+            }
+        })),
+    );
+    assert_columns(
+        &row,
+        &json!({
+            "event_date_time": 1_800_000_000_000_000_002_i64,
+            "start_date_time": 1,
+            "metric_name": "eth.cl.gossip.io",
+            "value": -5.0,
+            "is_monotonic": true,
+            "flags": 1,
+            "attributes": {"eth.cl.gossip.category": "attestation", "network.io.direction": "receive"},
+        }),
+    );
+}
+
 fn pq_block(name: &str, finalized: bool) -> DecoratedEvent {
     event(json!({
         "event": {"name": name, "date_time": "2027-01-15T08:00:00Z"},

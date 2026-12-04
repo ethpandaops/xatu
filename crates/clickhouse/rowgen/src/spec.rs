@@ -21,6 +21,8 @@ pub(crate) struct TableSpec {
     #[serde(default)]
     pub(crate) custom: bool,
     #[serde(default)]
+    pub(crate) telemetry: bool,
+    #[serde(default)]
     pub(crate) events: Vec<String>,
     pub(crate) payload: Option<String>,
     pub(crate) additional: Option<String>,

@@ -26,6 +26,9 @@ fn str_() -> VK {
 fn u64_() -> VK {
     VK::Num("u64")
 }
+fn f64_() -> VK {
+    VK::Num("f64")
+}
 fn u32_() -> VK {
     VK::Num("u32")
 }
@@ -122,6 +125,8 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
         "u32s" => f(&[P::Any], raw, false, "wrapped_u32s({0})"),
         "builder_index" => f(&[P::Any], opt_u64, false, "{0}.and_then(nullable_builder_index)"),
         "seahash" => f(&[P::Str], i64_, false, "seahash_i64({0})"),
+        "sum_value" => f(&[P::Any], f64_, false, "sum_value({0})"),
+        "gauge_value" => f(&[P::Any], f64_, false, "gauge_value({0})"),
         "peer_key" => f(&[P::Str, P::Str], i64_, false, "peer_key({0}, {1})"),
         "network_name" => f(&[], str_, false, "network_name(event)"),
         "topic" => f(&[P::Str], topic, false, "parse_topic({0})"),

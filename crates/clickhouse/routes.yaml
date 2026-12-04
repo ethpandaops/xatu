@@ -1204,3 +1204,185 @@ tables:
   node_record_execution:
     custom: true
     events: [NODE_RECORD_EXECUTION]
+  otel_cl_context:
+    events: [OTEL_CL_CONTEXT]
+    telemetry: true
+    roots: [payload.envelope]
+    let:
+      - block: 'last_where(payload.coverage, object_kind, "beacon_block")'
+      - envelope: 'last_where(payload.coverage, object_kind, "execution_payload_envelope")'
+    require: &telemetry
+      - event.date_time
+      - payload.envelope.process_id
+      - payload.envelope.event_seq
+    columns:
+      genesis_date_time: payload.genesis_time_unix_seconds
+      block_import_status: $block.import_hook.status
+      block_import_description: $block.import_hook.description
+      envelope_import_status: $envelope.import_hook.status
+      envelope_import_description: $envelope.import_hook.description
+  otel_cl_object_processed:
+    events: [OTEL_CL_OBJECT_PROCESSED]
+    telemetry: true
+    roots: [payload.envelope]
+    strip_prefix: [readiness_]
+    require: *telemetry
+    columns:
+      submitted_date_time: nanos(payload.submitted.time)
+      admission_date_time: nanos(payload.admission.at.time)
+      readiness_gap_import: payload.import_gap
+      readiness_gap_data_availability: payload.data_availability_gap
+      readiness_gap_execution: payload.execution_gap
+  otel_cl_object_publication:
+    events: [OTEL_CL_OBJECT_PUBLICATION]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_cl_object_published:
+    events: [OTEL_CL_OBJECT_PUBLISHED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_cl_object_received:
+    events: [OTEL_CL_OBJECT_RECEIVED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_cl_object_stage:
+    events: [OTEL_CL_OBJECT_STAGE]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_cl_traffic_context:
+    events: [OTEL_CL_TRAFFIC_CONTEXT]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      genesis_date_time: nanos(payload.genesis_time_unix_ns)
+      descriptor_id: pluck(payload.descriptors, id)
+      descriptor_category: pluck(payload.descriptors, category)
+      descriptor_protocol: pluck(payload.descriptors, protocol)
+      descriptor_representation: pluck(payload.descriptors, representation)
+      descriptor_encoding: pluck(payload.descriptors, encoding)
+      descriptor_rx_status: pluck(payload.descriptors, rx.status)
+      descriptor_rx_hook: pluck(payload.descriptors, rx.hook)
+      descriptor_rx_dispatch_before_hook: pluck(payload.descriptors, rx.dispatch_before_hook)
+      descriptor_tx_status: pluck(payload.descriptors, tx.status)
+      descriptor_tx_hook: pluck(payload.descriptors, tx.hook)
+      descriptor_tx_dispatch_before_hook: pluck(payload.descriptors, tx.dispatch_before_hook)
+  otel_metrics_gauge:
+    events: [OTEL_METRICS_GAUGE]
+    telemetry: true
+    roots: [payload.metric]
+    require: &metric
+      - event.date_time
+      - payload.metric.process_id
+      - payload.metric.time_unix_ns
+    columns:
+      event_date_time: nanos(payload.metric.time_unix_ns)
+      start_date_time: nanos(payload.metric.start_time_unix_ns)
+      value: gauge_value(payload)
+  otel_metrics_histogram:
+    events: [OTEL_METRICS_HISTOGRAM]
+    telemetry: true
+    roots: [payload.metric]
+    require: *metric
+    columns:
+      event_date_time: nanos(payload.metric.time_unix_ns)
+      start_date_time: nanos(payload.metric.start_time_unix_ns)
+  otel_metrics_sum:
+    events: [OTEL_METRICS_SUM]
+    telemetry: true
+    roots: [payload.metric]
+    require: *metric
+    columns:
+      event_date_time: nanos(payload.metric.time_unix_ns)
+      start_date_time: nanos(payload.metric.start_time_unix_ns)
+      value: sum_value(payload)
+  otel_pq_aggregate_processed:
+    events: [OTEL_PQ_AGGREGATE_PROCESSED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      submitted_date_time: nanos(payload.submitted.time)
+      admission_date_time: nanos(payload.admission.at.time)
+  otel_pq_aggregate_publication:
+    events: [OTEL_PQ_AGGREGATE_PUBLICATION]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_aggregate_published:
+    events: [OTEL_PQ_AGGREGATE_PUBLISHED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_aggregate_received:
+    events: [OTEL_PQ_AGGREGATE_RECEIVED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_aggregate_traffic:
+    events: [OTEL_PQ_AGGREGATE_TRAFFIC]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      buckets_rx_payload_bytes: pluck_opt(payload.buckets, rx.payload_bytes)
+      buckets_rx_message_copies: pluck_opt(payload.buckets, rx.message_copies)
+      buckets_rx_missing: pluck(payload.buckets, rx.missing)
+      buckets_tx_payload_bytes: pluck_opt(payload.buckets, tx.payload_bytes)
+      buckets_tx_message_copies: pluck_opt(payload.buckets, tx.message_copies)
+      buckets_tx_missing: pluck(payload.buckets, tx.missing)
+  otel_pq_context:
+    events: [OTEL_PQ_CONTEXT]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_duty_completed:
+    events: [OTEL_PQ_DUTY_COMPLETED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      late: 'when(eq(payload.envelope.schema_version, "eth.telemetry/0.3"), payload.late)'
+      selected_operations_process_id: pluck(payload.selected_operations.refs, process_id)
+      selected_operations_id: pluck(payload.selected_operations.refs, id)
+      selected_operations_present: is_set(payload.selected_operations)
+      reused_messages_topic: pluck(payload.reused_messages.messages, topic)
+      reused_messages_gossip_id: pluck(payload.reused_messages.messages, gossip_id)
+      reused_messages_present: is_set(payload.reused_messages)
+      claims_by_slot_slot: pluck(payload.claims_by_slot.slot_claims, slot)
+      claims_by_slot_claims: pluck(payload.claims_by_slot.slot_claims, claims)
+      claims_by_slot_present: is_set(payload.claims_by_slot)
+  otel_pq_duty_scheduled:
+    events: [OTEL_PQ_DUTY_SCHEDULED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_operation_admitted:
+    events: [OTEL_PQ_OPERATION_ADMITTED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      workload_vote_slots: payload.workload.vote_slots.slots
+      workload_vote_slots_present: is_set(payload.workload.vote_slots)
+  otel_pq_operation_completed:
+    events: [OTEL_PQ_OPERATION_COMPLETED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      workload_vote_slots: payload.workload.vote_slots.slots
+      workload_vote_slots_present: is_set(payload.workload.vote_slots)
+      claims_present: is_set(payload.claims)
+  otel_pq_validation_batch:
+    events: [OTEL_PQ_VALIDATION_BATCH]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      members_process_id: pluck(payload.members, process_id)
+      members_id: pluck(payload.members, id)

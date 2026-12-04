@@ -3,7 +3,7 @@ pub(crate) use xatu_proto::xatu::{
     DecoratedEvent, client_meta::AdditionalData, decorated_event::Data, event::Name,
 };
 
-pub(crate) use crate::route::column::{Column, Push};
+pub(crate) use crate::route::column::{Column, Push, UnixNanos};
 pub(crate) use crate::route::convert::{
     boolv, decode_graffiti, i64v, nullable_builder_index, parse_ipv6, parse_u64_strict, parse_u128,
     parse_u256, seahash_i64, seahash64, strv, u64v,

@@ -14,6 +14,7 @@ mod iterator;
 mod location;
 mod output;
 mod phase0;
+mod steps;
 mod util;
 
 use std::{
@@ -221,10 +222,12 @@ async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
             return Ok(());
         }
     };
+    let stop = CancellationToken::new();
     for (deriver, output) in derivers {
+        let stop = stop.clone();
         tasks.spawn(async move {
             let name = deriver.cannon_type.as_str_name();
-            if let Err(e) = deriver.run(output).await {
+            if let Err(e) = deriver.run(output, stop).await {
                 tracing::error!(
                     deriver = name,
                     error = format!("{e:#}"),
@@ -237,7 +240,8 @@ async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
     }
     for deriver in execution_derivers {
         let output = Arc::clone(&execution_output);
-        tasks.spawn(async move { deriver.run(output).await });
+        let stop = stop.clone();
+        tasks.spawn(async move { deriver.run(output, stop).await });
     }
 
     let result = tokio::select! {
@@ -245,7 +249,7 @@ async fn start(config: Config, shutdown: CancellationToken) -> Result<()> {
         Some(res) = join_failure(&mut tasks) => res,
     };
     tracing::info!("Shutting down");
-    tasks.abort_all();
+    steps::drain(&mut tasks, &stop, steps::DRAIN_TIMEOUT).await;
     let stopped = stop_sinks(&sinks).await;
     result?;
     stopped?;

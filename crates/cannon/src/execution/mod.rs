@@ -2,15 +2,16 @@ mod cryo;
 mod datasets;
 mod iterator;
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 use xatu_proto::xatu::{CannonType, DecoratedEvent, Event, Meta};
 
 use crate::{
     beacon::BeaconNode, config::Config, config::ExecutionDeriverConfig, coordinator::Coordinator,
-    events::Ctx, output::Output, util::now,
+    events::Ctx, output::Output, steps, util::now,
 };
 
 use datasets::Dataset;
@@ -61,7 +62,7 @@ impl ExecutionDeriver {
         self.dataset.cannon_type()
     }
 
-    pub(crate) async fn run(self: Arc<Self>, output: Arc<Output>) -> Result<()> {
+    pub(crate) async fn run(self: Arc<Self>, output: Arc<Output>, stop: CancellationToken) -> Result<()> {
         let name = self.cannon_type().as_str_name();
         let module = self.dataset.module();
         let label = self.dataset.label();
@@ -72,29 +73,23 @@ impl ExecutionDeriver {
         }
         tracing::info!(module, r#type = name, "Execution {label} deriver enabled");
         self.iterator.start();
-        let mut backoff = Duration::from_millis(500);
-        loop {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            match self.step(&output).await {
-                Ok(()) => backoff = Duration::from_millis(500),
-                Err(e) => {
-                    tracing::warn!(
-                        module,
-                        r#type = name,
-                        error = format!("{e:#}"),
-                        next_attempt = u64::try_from(backoff.as_nanos()).unwrap_or(u64::MAX),
-                        "Failed to process"
-                    );
-                    tokio::time::sleep(backoff).await;
-                    backoff = backoff.mul_f64(1.5).min(Duration::from_secs(180));
-                }
-            }
-        }
+        steps::run(
+            &stop,
+            module,
+            name,
+            || Box::pin(self.next_position()),
+            |position| self.step(&output, position),
+        )
+        .await;
+        Ok(())
     }
 
-    async fn step(&self, output: &Output) -> Result<()> {
+    async fn next_position(&self) -> Result<Position> {
         self.ctx.beacon.synced()?;
-        let position = self.iterator.next().await?;
+        self.iterator.next().await
+    }
+
+    async fn step(&self, output: &Output, position: Position) -> Result<()> {
         let events = self.process_range(position).await.inspect_err(|e| {
             tracing::error!(
                 module = self.dataset.module(),

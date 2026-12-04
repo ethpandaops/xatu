@@ -342,7 +342,7 @@ async fn server(sink: &str) -> Result<Server> {
 }
 
 async fn post_events(port: u16) -> std::io::Result<String> {
-    let body = r#"{"events":[]}"#;
+    let body = std::str::from_utf8(BLOCK).unwrap_or_default();
     let mut conn = tokio::net::TcpStream::connect(("127.0.0.1", port)).await?;
     conn.write_all(
         format!(
@@ -390,6 +390,7 @@ async fn shutdown_lets_http_requests_in_flight_reach_the_sinks() {
         .expect("the server did not stop")
         .unwrap()
         .unwrap();
+    assert_eq!(sink.received.load(Ordering::SeqCst), 1);
     assert!(sink.stopped.load(Ordering::SeqCst));
 }
 

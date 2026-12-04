@@ -1,7 +1,10 @@
+# Regenerates crates/clickhouse/src/route/generated from the migrated schema,
+# as the routes CI job does. Requires docker.
 .PHONY: clickhouse-routes
 clickhouse-routes:
-	@echo "Generating ClickHouse route code (requires Docker)..."
-	go run ./pkg/clickhouse/route/cmd/generate
+	docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
+	cargo run --locked -p xatu --no-default-features -- migrate clickhouse --dsn clickhouse://default@localhost:9000/default
+	cargo run --locked -p xatu-clickhouse-rowgen
 
 .PHONY: docker
 # Build the local all-in-one image (xatu + cryo, for EL cannon). The cryo git

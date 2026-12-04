@@ -1,5 +1,5 @@
 use std::{
-    sync::{Arc, OnceLock},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -31,7 +31,6 @@ struct SpecSubset {
 
 pub(crate) struct BeaconNode {
     client: BeaconNodeHttpClient,
-    wallclock: OnceLock<Arc<Wallclock>>,
 }
 
 const BEACON_MODULE: &str = "consensus/beacon";
@@ -52,7 +51,6 @@ impl BeaconNode {
             .map_err(|e| anyhow!("invalid beaconNodeUrl: {e:?}"))?;
         Ok(Self {
             client: BeaconNodeHttpClient::from_components(url, http, Timeouts::set_all(REQUEST_TIMEOUT)),
-            wallclock: OnceLock::new(),
         })
     }
 
@@ -105,7 +103,6 @@ impl BeaconNode {
             }
         };
         let wallclock = Arc::new(wallclock);
-        let _ = self.wallclock.set(wallclock.clone());
         tracing::info!(
             component = "relaymonitor/ethereum/beacon",
             current_slot = wallclock.current_slot(),

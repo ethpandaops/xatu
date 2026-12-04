@@ -16,3 +16,5 @@ pub mod processor;
 pub mod rpcbootstrap;
 pub mod signal;
 pub mod version;
+#[cfg(feature = "wallclock")]
+pub mod wallclock;

@@ -5,7 +5,6 @@ mod ethereum;
 mod monitor;
 mod registrations;
 mod relay;
-mod wallclock;
 
 use std::{
     path::PathBuf,
@@ -18,7 +17,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use tokio::sync::mpsc;
-use xatu_common::{output, processor::ShippingMethod, version};
+use xatu_common::{output, processor::ShippingMethod, version, wallclock::Wallclock};
 
 use crate::{
     config::{Config, Override},
@@ -27,7 +26,6 @@ use crate::{
     monitor::Monitor,
     registrations::RegistrationEvent,
     relay::{Params, RelayClient},
-    wallclock::Wallclock,
 };
 
 pub(crate) const NAMESPACE: &str = "xatu_relay_monitor";

@@ -50,6 +50,7 @@ alloy-primitives = { workspace = true, optional = true, features = ["serde"] }
 alloy-rlp = { workspace = true, optional = true }
 reth-chainspec = { workspace = true, optional = true }
 reth-eth-wire = { workspace = true, optional = true }
+slot_clock = { workspace = true, optional = true }
 
 [features]
 heap-profiling = ["dep:jemalloc_pprof", "dep:tikv-jemalloc-ctl"]
@@ -61,6 +62,7 @@ rpcbootstrap = [
     "dep:reth-chainspec",
     "dep:reth-eth-wire",
 ]
+wallclock = ["dep:slot_clock"]
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

@@ -10,7 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-xatu-common.workspace = true
+xatu-common = { workspace = true, features = ["wallclock"] }
 xatu-proto.workspace = true
 anyhow.workspace = true
 clap.workspace = true
@@ -18,7 +18,6 @@ tokio.workspace = true
 tracing.workspace = true
 eth2.workspace = true
 types.workspace = true
-slot_clock.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true

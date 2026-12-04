@@ -12,8 +12,9 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use sensitive_url::SensitiveUrl;
 use serde::{Deserialize, Serialize};
 
-use crate::{config::EthereumConfig, wallclock::Wallclock};
-use xatu_common::duration;
+use xatu_common::{duration, wallclock::Wallclock};
+
+use crate::config::EthereumConfig;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Validator {
@@ -76,7 +77,8 @@ impl BeaconNode {
             genesis.genesis_time,
             Duration::from_secs(seconds_per_slot),
             slots_per_epoch,
-        ))
+        )
+        .wrap_overflowing_slots())
     }
 
     pub(crate) async fn start(&self) -> Result<Arc<Wallclock>> {

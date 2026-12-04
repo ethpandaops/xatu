@@ -17,6 +17,7 @@ use xatu_common::{
     metrics::counter_vec,
     output::{Sink, SinkErrorLimiter, send_to_sinks},
     version,
+    wallclock::Wallclock,
 };
 use xatu_proto::{
     Timestamp,
@@ -39,7 +40,6 @@ use crate::{
     config::Config,
     ethereum::Validator,
     relay::{Params, RelayClient},
-    wallclock::Wallclock,
 };
 
 static DECORATED_EVENTS: LazyLock<CounterVec> = LazyLock::new(|| {
@@ -279,9 +279,9 @@ impl Monitor {
         let start = w.slot_start(wallclock_slot);
         let ms = |t: SystemTime| t.duration_since(start).unwrap_or_default().as_millis() as u64;
         Timing {
-            slot: w.slot_v2(slot),
+            slot: w.slot_v2(slot, true),
             epoch: w.epoch_v2(w.epoch_of_slot(slot)),
-            wallclock_slot: w.slot_v2(wallclock_slot),
+            wallclock_slot: w.slot_v2(wallclock_slot, true),
             wallclock_epoch: w.epoch_v2(w.epoch_at(requested_at)),
             requested_at_slot_time: ms(requested_at),
             response_at_slot_time: ms(response_at),
@@ -447,8 +447,8 @@ impl Monitor {
         let additional =
             AdditionalData::MevRelayValidatorRegistration(AdditionalMevRelayValidatorRegistrationData {
                 relay: Some(Self::relay_proto(relay)),
-                slot: Some(w.slot_v2(registered_slot)),
-                wallclock_slot: Some(w.slot_v2(wallclock_slot)),
+                slot: Some(w.slot_v2(registered_slot, true)),
+                wallclock_slot: Some(w.slot_v2(wallclock_slot, true)),
                 epoch: Some(w.epoch_v2(w.epoch_of_slot(registered_slot))),
                 wallclock_epoch: Some(w.epoch_v2(w.epoch_of_slot(wallclock_slot))),
                 validator_index: Some(validator.index.into()),
@@ -482,7 +482,7 @@ mod tests {
         Monitor::new(
             Config::default(),
             "test".into(),
-            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32)),
+            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32).wrap_overflowing_slots()),
             Vec::new(),
             sinks,
             Arc::new(AtomicI64::new(0)),

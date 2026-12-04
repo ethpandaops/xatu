@@ -4,16 +4,8 @@ use std::time::Duration;
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 use xatu_clickhouse::config::{ClickHouseConfig, TlsConfig};
-use xatu_common::duration::{self, Signed};
+use xatu_common::duration::Signed;
 use xatu_proto::xatu::event::Name;
-
-fn d(s: &str) -> Duration {
-    duration::parse(s).unwrap_or_default()
-}
-
-fn sd(s: &str) -> Signed {
-    d(s).into()
-}
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -145,110 +137,35 @@ impl SaslConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct KafkaConfig {
-    #[serde(default)]
     pub brokers: Vec<String>,
-    #[serde(default)]
     pub topics: Vec<String>,
-    #[serde(default)]
     pub consumer_group: String,
-    #[serde(default, rename = "clientId")]
+    #[serde(rename = "clientId")]
     pub client_id: String,
-    #[serde(default = "default_encoding")]
     pub encoding: String,
-    #[serde(default)]
     pub tls: TlsConfig,
-    #[serde(default, rename = "sasl")]
+    #[serde(rename = "sasl")]
     pub sasl_config: Option<SaslConfig>,
-    #[serde(default = "default_one")]
     pub fetch_min_bytes: i64,
-    #[serde(default = "default_fetch_wait")]
     pub fetch_wait_max_ms: i64,
-    #[serde(default = "default_partition_fetch")]
     pub max_partition_fetch_bytes: i64,
-    #[serde(default = "default_fetch_max")]
     pub fetch_max_bytes: i64,
-    #[serde(default = "default_session_timeout")]
     pub session_timeout_ms: i64,
-    #[serde(default = "default_rebalance_timeout")]
     pub rebalance_timeout: Signed,
-    #[serde(default = "default_offset")]
     pub offset_default: String,
-    #[serde(default = "default_new_topic_max_age")]
     pub new_topic_max_age: Signed,
-    #[serde(default = "default_commit_interval")]
     pub commit_interval: Signed,
-    #[serde(default = "default_shutdown_timeout")]
     pub shutdown_timeout: Signed,
-    #[serde(default)]
     pub rejected_topic: String,
-    #[serde(default = "default_topic_refresh")]
     pub topic_refresh_interval: Signed,
-    #[serde(default = "default_lag_poll")]
     pub lag_poll_interval: Signed,
-    #[serde(default = "default_connect_timeout")]
     pub connect_timeout: Signed,
-    #[serde(default = "default_batch_count")]
     pub output_batch_count: i64,
-    #[serde(default = "default_batch_period")]
     pub output_batch_period: Signed,
-    #[serde(default = "default_max_in_flight")]
     pub max_in_flight: i64,
-    #[serde(default)]
     pub topic_overrides: BTreeMap<String, TopicOverride>,
-}
-
-fn default_encoding() -> String {
-    "json".into()
-}
-fn default_one() -> i64 {
-    1
-}
-fn default_fetch_wait() -> i64 {
-    250
-}
-fn default_partition_fetch() -> i64 {
-    3_145_728
-}
-fn default_fetch_max() -> i64 {
-    10_485_760
-}
-fn default_session_timeout() -> i64 {
-    30_000
-}
-fn default_rebalance_timeout() -> Signed {
-    sd("15s")
-}
-fn default_offset() -> String {
-    "earliest".into()
-}
-fn default_new_topic_max_age() -> Signed {
-    sd("24h")
-}
-fn default_commit_interval() -> Signed {
-    sd("5s")
-}
-fn default_shutdown_timeout() -> Signed {
-    sd("30s")
-}
-fn default_topic_refresh() -> Signed {
-    sd("60s")
-}
-fn default_lag_poll() -> Signed {
-    sd("30s")
-}
-fn default_connect_timeout() -> Signed {
-    sd("10s")
-}
-fn default_batch_count() -> i64 {
-    10_000
-}
-fn default_batch_period() -> Signed {
-    sd("5s")
-}
-fn default_max_in_flight() -> i64 {
-    64
 }
 
 impl Default for KafkaConfig {
@@ -258,26 +175,26 @@ impl Default for KafkaConfig {
             topics: Vec::new(),
             consumer_group: String::new(),
             client_id: String::new(),
-            encoding: default_encoding(),
+            encoding: "json".into(),
             tls: TlsConfig::default(),
             sasl_config: None,
             fetch_min_bytes: 1,
             fetch_wait_max_ms: 250,
-            max_partition_fetch_bytes: default_partition_fetch(),
-            fetch_max_bytes: default_fetch_max(),
-            session_timeout_ms: default_session_timeout(),
-            rebalance_timeout: default_rebalance_timeout(),
-            offset_default: default_offset(),
-            new_topic_max_age: default_new_topic_max_age(),
-            commit_interval: default_commit_interval(),
-            shutdown_timeout: default_shutdown_timeout(),
+            max_partition_fetch_bytes: 3_145_728,
+            fetch_max_bytes: 10_485_760,
+            session_timeout_ms: 30_000,
+            rebalance_timeout: Duration::from_secs(15).into(),
+            offset_default: "earliest".into(),
+            new_topic_max_age: Duration::from_hours(24).into(),
+            commit_interval: Duration::from_secs(5).into(),
+            shutdown_timeout: Duration::from_secs(30).into(),
             rejected_topic: String::new(),
-            topic_refresh_interval: default_topic_refresh(),
-            lag_poll_interval: default_lag_poll(),
-            connect_timeout: default_connect_timeout(),
-            output_batch_count: default_batch_count(),
-            output_batch_period: default_batch_period(),
-            max_in_flight: default_max_in_flight(),
+            topic_refresh_interval: Duration::from_secs(60).into(),
+            lag_poll_interval: Duration::from_secs(30).into(),
+            connect_timeout: Duration::from_secs(10).into(),
+            output_batch_count: 10_000,
+            output_batch_period: Duration::from_secs(5).into(),
+            max_in_flight: 64,
             topic_overrides: BTreeMap::new(),
         }
     }

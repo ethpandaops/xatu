@@ -1173,6 +1173,7 @@ impl Sentry {
             handle.abort();
         }
         self.stop_tasks().await;
+        self.beacon.stop().await;
         self.execution.shutdown().await;
         tracing::info!(module = "sentry", "Flushing sinks");
         let mut errs = Vec::new();
@@ -1460,7 +1461,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn shutdown_finishes_in_flight_tasks_and_abandons_stuck_ones() {
+    async fn shutdown_finishes_in_flight_tasks_abandons_stuck_ones_and_stops_pollers() {
         struct Dropped(Arc<std::sync::atomic::AtomicBool>);
         impl Drop for Dropped {
             fn drop(&mut self) {
@@ -1475,7 +1476,8 @@ mod tests {
             ..Default::default()
         };
         let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
-        let sentry = Sentry::new(config, String::new(), beacon, Vec::new());
+        beacon.spawn_pollers();
+        let sentry = Sentry::new(config, String::new(), beacon.clone(), Vec::new());
         let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let done = finished.clone();
         sentry.spawn_task(async move {
@@ -1494,6 +1496,7 @@ mod tests {
 
         assert!(finished.load(Ordering::SeqCst));
         assert!(stuck.load(Ordering::SeqCst));
+        assert_eq!(Arc::strong_count(&beacon), 2, "beacon pollers outlived shutdown");
         assert!(started.elapsed() < TASK_DRAIN + Duration::from_secs(5));
     }
 

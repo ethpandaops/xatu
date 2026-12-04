@@ -311,7 +311,9 @@ impl SessionHandler for PeerInner {
             let mut state = self.lock();
             let override_name = &self.ctx.ethereum.override_network_name;
             state.network_name = if override_name.is_empty() {
-                network_name(network_id).to_string()
+                xatu_common::networks::name(network_id)
+                    .unwrap_or("unknown")
+                    .to_string()
             } else {
                 tracing::info!(network = %override_name, node_record = %self.node_record, "Using override network name");
                 override_name.clone()
@@ -373,17 +375,6 @@ impl SessionHandler for PeerInner {
                 self.handle_transaction(tx).await;
             }
         }
-    }
-}
-
-pub(crate) fn network_name(id: u64) -> &'static str {
-    match id {
-        1 => "mainnet",
-        5 => "goerli",
-        11_155_111 => "sepolia",
-        17_000 => "holesky",
-        560_048 => "hoodi",
-        _ => "unknown",
     }
 }
 

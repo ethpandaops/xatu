@@ -10,22 +10,6 @@ use xatu_proto::{
     },
 };
 
-const NETWORKS: &[(u64, &str)] = &[
-    (1, "mainnet"),
-    (5, "goerli"),
-    (11_155_111, "sepolia"),
-    (17000, "holesky"),
-    (560_048, "hoodi"),
-];
-
-pub(crate) fn network_name(id: u64) -> String {
-    NETWORKS
-        .iter()
-        .find(|(i, _)| *i == id)
-        .map_or("unknown", |(_, n)| *n)
-        .to_string()
-}
-
 fn sv(v: impl Into<String>) -> StringValue {
     StringValue { value: v.into() }
 }
@@ -45,7 +29,9 @@ pub(crate) struct EventBuilder {
 
 impl EventBuilder {
     fn meta(&self, network_id: u64) -> ClientMeta {
-        let mut name = network_name(network_id);
+        let mut name = xatu_common::networks::name(network_id)
+            .unwrap_or("unknown")
+            .to_string();
         if !self.network_override.is_empty() {
             name.clone_from(&self.network_override);
         }

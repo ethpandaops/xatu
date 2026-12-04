@@ -379,9 +379,10 @@ impl BeaconNode {
         }
         if self.network.get().is_none() {
             let root = util::hex0x(genesis.genesis_validators_root.as_slice());
-            let id = known_network_id(&root);
             let name = if self.override_network_name.is_empty() {
-                id.and_then(network_name).unwrap_or("unknown").to_string()
+                xatu_common::networks::from_genesis_root(&root)
+                    .map_or("unknown", |(_, name)| name)
+                    .to_string()
             } else {
                 self.override_network_name.clone()
             };
@@ -1169,28 +1170,6 @@ pub(crate) fn err(e: eth2::Error) -> anyhow::Error {
 
 pub(crate) fn is_status(e: &eth2::Error, codes: &[u16]) -> bool {
     e.status().is_some_and(|s| codes.contains(&s.as_u16()))
-}
-
-fn known_network_id(genesis_validators_root: &str) -> Option<u64> {
-    match genesis_validators_root {
-        "0x4b363db94e286120d76eb905340fdd4e54bfe9f06bf33ff6cf5ad27f511bfe95" => Some(1),
-        "0x043db0d9a83813551ee2f33450d23797757d430911a9320530ad8a0eabc43efb" => Some(5),
-        "0xd8ea171f3c94aea21ebc42a1ed61052acf3f9209c00e4efbaaddac09ed9b8078" => Some(11_155_111),
-        "0x9143aa7c615a7f7115e2b6aac319c03529df8242ae705fba9df39b79c59fa8b1" => Some(17000),
-        "0x212f13fc4df078b6cb7db228f1c8307566dcecf900867401a92023d7ba99cb5f" => Some(560_048),
-        _ => None,
-    }
-}
-
-fn network_name(id: u64) -> Option<&'static str> {
-    match id {
-        1 => Some("mainnet"),
-        5 => Some("goerli"),
-        11_155_111 => Some("sepolia"),
-        17000 => Some("holesky"),
-        560_048 => Some("hoodi"),
-        _ => None,
-    }
 }
 
 fn sync_gate(syncing: &SyncingData, current_slot: u64) -> Result<()> {

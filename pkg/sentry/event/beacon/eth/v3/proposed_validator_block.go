@@ -83,8 +83,21 @@ func (e *ValidatorBlock) Decorate(_ context.Context) (*xatu.DecoratedEvent, erro
 	return decoratedEvent, nil
 }
 
+// ShouldIgnore skips blinded proposals: a beacon node returns the builder's
+// blinded block when its own execution client misses the payload deadline,
+// even when asked not to, and that carries no execution payload to record.
 func (e *ValidatorBlock) ShouldIgnore(_ context.Context) (bool, error) {
-	return e.event == nil, nil
+	if e.event == nil {
+		return true, nil
+	}
+
+	if eth.IsBlindedProposal(e.event) {
+		e.log.WithField("version", e.event.Version.String()).Debug("Ignoring blinded proposal")
+
+		return true, nil
+	}
+
+	return false, nil
 }
 
 func (e *ValidatorBlock) addAdditionalData(decoratedEvent *xatu.DecoratedEvent) error {

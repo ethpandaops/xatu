@@ -290,27 +290,14 @@ impl BackfillingBlock {
                 .with_label_values(&[network])
                 .set(ceiling as f64);
 
-            let Some(location) = self
-                .coordinator
-                .get_cannon_location(self.cannon_type, &self.network_id)
-                .await
-                .context("failed to get cannon location")?
-            else {
+            let Some(cursor) = self.stored_cursor().await? else {
                 return Ok(Position {
                     from: ceiling,
                     to: ceiling,
                     direction: Direction::Head,
                 });
             };
-            let marker = marker(&location)?;
-            let (finalized, backfill) = (marker.finalized_block, marker.backfill_block);
-            if finalized == 0 && backfill <= 0 {
-                return Ok(Position {
-                    from: ceiling,
-                    to: ceiling,
-                    direction: Direction::Head,
-                });
-            }
+            let finalized = cursor.finalized;
             METRICS
                 .finalized_block
                 .with_label_values(&[typ, network])
@@ -318,7 +305,7 @@ impl BackfillingBlock {
             METRICS
                 .backfill_block
                 .with_label_values(&[typ, network])
-                .set(backfill as f64);
+                .set(cursor.backfill_block() as f64);
 
             if finalized < ceiling {
                 let from = finalized + 1;
@@ -335,8 +322,11 @@ impl BackfillingBlock {
             }
 
             let floor = self.config.backfill.to_block.max(self.min_backfill_block());
-            if self.config.backfill.enabled && backfill > floor as i64 {
-                let to = (backfill - 1) as u64;
+            if self.config.backfill.enabled
+                && let Some(backfill) = cursor.backfilled_to
+                && backfill > floor
+            {
+                let to = backfill - 1;
                 let from = if to + 1 > self.max_range() {
                     to + 1 - self.max_range()
                 } else {
@@ -346,7 +336,7 @@ impl BackfillingBlock {
                 METRICS
                     .lag
                     .with_label_values(&[typ, network, Direction::Backfill.as_str()])
-                    .set((backfill - floor as i64) as f64);
+                    .set((backfill - floor) as f64);
                 return Ok(Position {
                     from,
                     to,
@@ -359,7 +349,7 @@ impl BackfillingBlock {
                 module = MODULE,
                 cannon_type = typ,
                 finalized_block = finalized,
-                backfill_block = backfill,
+                backfill_block = cursor.backfill_block(),
                 ceiling_block = ceiling,
                 sleep_for = duration::format(sleep),
                 "Caught up to CL-finalized ceiling, sleeping until next epoch"
@@ -370,31 +360,25 @@ impl BackfillingBlock {
 
     pub(crate) async fn update_location(&self, position: Position) -> Result<()> {
         let Position { from, to, direction } = position;
-        let location = match self
-            .coordinator
-            .get_cannon_location(self.cannon_type, &self.network_id)
-            .await
-            .context("failed to get cannon location")?
-        {
-            Some(location) => location,
-            None => new_location(self.cannon_type, &self.network_id, to, from as i64)
-                .context("failed to create fresh location")?,
+        let cursor = match (self.stored_cursor().await?, direction) {
+            (None, _) => Cursor {
+                finalized: to,
+                backfilled_to: Some(from),
+            },
+            (Some(stored), Direction::Head) => Cursor {
+                finalized: to,
+                backfilled_to: stored.backfilled_to.or(Some(from)),
+            },
+            (Some(stored), Direction::Backfill) => Cursor {
+                backfilled_to: Some(from),
+                ..stored
+            },
         };
-        let mut marker = marker(&location)?;
-        match direction {
-            Direction::Head => {
-                marker.finalized_block = to;
-                if marker.backfill_block <= 0 {
-                    marker.backfill_block = from as i64;
-                }
-            }
-            Direction::Backfill => marker.backfill_block = from as i64,
-        }
         let location = new_location(
             self.cannon_type,
             &self.network_id,
-            marker.finalized_block,
-            marker.backfill_block,
+            cursor.finalized,
+            cursor.backfill_block(),
         )?;
         self.coordinator
             .upsert_cannon_location(location)
@@ -404,12 +388,44 @@ impl BackfillingBlock {
         METRICS
             .finalized_block
             .with_label_values(&labels)
-            .set(marker.finalized_block as f64);
+            .set(cursor.finalized as f64);
         METRICS
             .backfill_block
             .with_label_values(&labels)
-            .set(marker.backfill_block as f64);
+            .set(cursor.backfill_block() as f64);
         Ok(())
+    }
+
+    async fn stored_cursor(&self) -> Result<Option<Cursor>> {
+        let location = self
+            .coordinator
+            .get_cannon_location(self.cannon_type, &self.network_id)
+            .await
+            .context("failed to get cannon location")?;
+        location.as_ref().map_or(Ok(None), Cursor::read)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Cursor {
+    finalized: u64,
+    backfilled_to: Option<u64>,
+}
+
+impl Cursor {
+    fn read(location: &CannonLocation) -> Result<Option<Self>> {
+        let marker = marker(location)?;
+        if marker.finalized_block == 0 && marker.backfill_block <= 0 {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            finalized: marker.finalized_block,
+            backfilled_to: u64::try_from(marker.backfill_block).ok(),
+        }))
+    }
+
+    fn backfill_block(self) -> i64 {
+        self.backfilled_to.map_or(-1, |block| block as i64)
     }
 }
 
@@ -471,7 +487,231 @@ block_locations! {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering},
+    };
+
+    use axum::{Json, Router, routing::get};
+    use bls::Signature;
+    use serde_json::json;
+    use ssz::Encode;
+    use tonic::{
+        Request, Response, Status,
+        codec::CompressionEncoding,
+        transport::{Server, server::TcpIncoming},
+    };
+    use types::{BeaconBlock, ChainSpec, ForkName};
+    use xatu_proto::xatu::coordinator_server::{self, CoordinatorServer};
+
     use super::*;
+    use crate::config::{BeaconConfig, BlockArchiveConfig, BlockIteratorBackfillConfig, CoordinatorConfig};
+
+    #[derive(Clone)]
+    struct Store(Arc<Mutex<Option<CannonLocation>>>);
+
+    impl Store {
+        fn marker(&self) -> (u64, i64) {
+            let m = marker(self.0.lock().unwrap().as_ref().unwrap()).unwrap();
+            (m.finalized_block, m.backfill_block)
+        }
+    }
+
+    macro_rules! coordinator {
+        ($($rpc:ident($req:ident) -> $res:ident),* $(,)?) => {
+            #[tonic::async_trait]
+            impl coordinator_server::Coordinator for Store {
+                $(async fn $rpc(&self, _: Request<x::$req>) -> std::result::Result<Response<x::$res>, Status> {
+                    Err(Status::unimplemented(stringify!($rpc)))
+                })*
+
+                async fn get_cannon_location(
+                    &self,
+                    _: Request<x::GetCannonLocationRequest>,
+                ) -> std::result::Result<Response<x::GetCannonLocationResponse>, Status> {
+                    let location = self.0.lock().unwrap().clone();
+                    Ok(Response::new(x::GetCannonLocationResponse { location }))
+                }
+
+                async fn upsert_cannon_location(
+                    &self,
+                    request: Request<x::UpsertCannonLocationRequest>,
+                ) -> std::result::Result<Response<x::UpsertCannonLocationResponse>, Status> {
+                    *self.0.lock().unwrap() = request.into_inner().location;
+                    Ok(Response::new(x::UpsertCannonLocationResponse {}))
+                }
+            }
+        };
+    }
+
+    coordinator! {
+        create_node_records(CreateNodeRecordsRequest) -> CreateNodeRecordsResponse,
+        list_stalled_execution_node_records(ListStalledExecutionNodeRecordsRequest) -> ListStalledExecutionNodeRecordsResponse,
+        create_execution_node_record_status(CreateExecutionNodeRecordStatusRequest) -> CreateExecutionNodeRecordStatusResponse,
+        coordinate_execution_node_records(CoordinateExecutionNodeRecordsRequest) -> CoordinateExecutionNodeRecordsResponse,
+        list_stalled_consensus_node_records(ListStalledConsensusNodeRecordsRequest) -> ListStalledConsensusNodeRecordsResponse,
+        create_consensus_node_record_status(CreateConsensusNodeRecordStatusRequest) -> CreateConsensusNodeRecordStatusResponse,
+        create_consensus_node_record_statuses(CreateConsensusNodeRecordStatusesRequest) -> CreateConsensusNodeRecordStatusesResponse,
+        coordinate_consensus_node_records(CoordinateConsensusNodeRecordsRequest) -> CoordinateConsensusNodeRecordsResponse,
+        get_discovery_node_record(GetDiscoveryNodeRecordRequest) -> GetDiscoveryNodeRecordResponse,
+        get_discovery_execution_node_record(GetDiscoveryExecutionNodeRecordRequest) -> GetDiscoveryExecutionNodeRecordResponse,
+        get_discovery_consensus_node_record(GetDiscoveryConsensusNodeRecordRequest) -> GetDiscoveryConsensusNodeRecordResponse,
+        get_relay_monitor_location(GetRelayMonitorLocationRequest) -> GetRelayMonitorLocationResponse,
+        upsert_relay_monitor_location(UpsertRelayMonitorLocationRequest) -> UpsertRelayMonitorLocationResponse,
+    }
+
+    async fn coordinator(store: &Store) -> Coordinator {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let service = CoordinatorServer::new(store.clone())
+            .accept_compressed(CompressionEncoding::Gzip)
+            .send_compressed(CompressionEncoding::Gzip);
+        tokio::spawn(
+            Server::builder()
+                .add_service(service)
+                .serve_with_incoming(TcpIncoming::from(listener)),
+        );
+        Coordinator::new(&CoordinatorConfig {
+            address,
+            ..CoordinatorConfig::default()
+        })
+        .await
+        .unwrap()
+    }
+
+    fn root(execution_block: u64) -> Hash256 {
+        Hash256::left_padding_from(&execution_block.to_be_bytes())
+    }
+
+    fn finalized_block_ssz(execution_block: u64) -> Vec<u8> {
+        let spec = ForkName::Bellatrix.make_genesis_spec(ChainSpec::mainnet());
+        let mut block = BeaconBlock::<E>::empty(&spec);
+        let BeaconBlock::Bellatrix(bellatrix) = &mut block else {
+            panic!("expected a bellatrix block");
+        };
+        bellatrix.body.execution_payload.execution_payload.block_number = execution_block;
+        SignedBeaconBlock::from_block(block, Signature::empty()).as_ssz_bytes()
+    }
+
+    async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {
+        let finalized = Arc::clone(&finalized_execution_block);
+        let app =
+            Router::new()
+                .route(
+                    "/eth/v1/config/spec",
+                    get(|| async {
+                        Json(json!({ "data": {
+                            "SECONDS_PER_SLOT": "12",
+                            "SLOTS_PER_EPOCH": "32",
+                            "ALTAIR_FORK_EPOCH": "0",
+                            "BELLATRIX_FORK_EPOCH": "0",
+                            "DEPOSIT_CHAIN_ID": "7",
+                        }}))
+                    }),
+                )
+                .route(
+                    "/eth/v1/beacon/genesis",
+                    get(|| async {
+                        Json(json!({ "data": {
+                            "genesis_time": "0",
+                            "genesis_validators_root": format!("{:?}", Hash256::ZERO),
+                            "genesis_fork_version": "0x00000000",
+                        }}))
+                    }),
+                )
+                .route(
+                    "/eth/v1/node/version",
+                    get(|| async { Json(json!({ "data": { "version": "mock" } })) }),
+                )
+                .route(
+                    "/eth/v1/beacon/states/head/finality_checkpoints",
+                    get(move || async move {
+                        let checkpoint = json!({
+                            "epoch": "1",
+                            "root": format!("{:?}", root(finalized.load(Ordering::SeqCst))),
+                        });
+                        Json(json!({ "data": {
+                            "previous_justified": checkpoint,
+                            "current_justified": checkpoint,
+                            "finalized": checkpoint,
+                        }}))
+                    }),
+                )
+                .route(
+                    "/eth/v2/beacon/blocks/{block_id}",
+                    get(move || async move {
+                        finalized_block_ssz(finalized_execution_block.load(Ordering::SeqCst))
+                    }),
+                );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let beacon = BeaconNode::new(
+            "mock",
+            &BeaconConfig {
+                address,
+                ..BeaconConfig::default()
+            },
+            &BlockArchiveConfig::default(),
+            "mocknet",
+        )
+        .unwrap();
+        beacon.start().await.unwrap();
+        beacon
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_backfill_finished_at_block_zero_stays_finished_when_the_head_advances() {
+        let typ = CannonType::ExecutionCanonicalBlock;
+        let finalized_execution_block = Arc::new(AtomicU64::new(100));
+        let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
+        let store = Store(Arc::new(Mutex::new(Some(
+            new_location(typ, "7", 100, 12).unwrap(),
+        ))));
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(beacon)),
+            BlockIteratorConfig {
+                max_range_size: 10,
+                backfill: BlockIteratorBackfillConfig {
+                    enabled: true,
+                    to_block: 0,
+                },
+            },
+        );
+
+        for (from, to) in [(2, 11), (0, 1)] {
+            let position = iterator.next().await.unwrap();
+            assert_eq!(
+                position,
+                Position {
+                    from,
+                    to,
+                    direction: Direction::Backfill
+                }
+            );
+            iterator.update_location(position).await.unwrap();
+        }
+        assert_eq!(store.marker(), (100, 0));
+
+        finalized_execution_block.store(110, Ordering::SeqCst);
+        let head = iterator.next().await.unwrap();
+        assert_eq!(
+            head,
+            Position {
+                from: 101,
+                to: 110,
+                direction: Direction::Head
+            }
+        );
+        iterator.update_location(head).await.unwrap();
+
+        assert_eq!(store.marker(), (110, 0));
+        let idle = tokio::time::timeout(Duration::from_secs(600), iterator.next()).await;
+        assert!(idle.is_err(), "expected no more work, got {idle:?}");
+    }
 
     #[test]
     fn location_round_trips_block_marker() {

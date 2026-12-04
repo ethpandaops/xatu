@@ -4,14 +4,6 @@ use anyhow::{Result, bail};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use xatu_common::output;
 
-fn null_default<'de, D, T>(d: D) -> Result<T, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Default + Deserialize<'de>,
-{
-    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
-}
-
 fn serialize_durations<S: Serializer>(v: &[Duration], s: S) -> Result<S::Ok, S::Error> {
     s.collect_seq(v.iter().map(|d| format!("{}s", d.as_secs_f64())))
 }
@@ -27,43 +19,30 @@ fn durations<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Duration>, D::Error>
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct Config {
-    #[serde(rename = "logging", deserialize_with = "null_default")]
+    #[serde(rename = "logging")]
     pub(crate) logging_level: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) metrics_addr: String,
     pub(crate) pprof_addr: Option<String>,
     pub(crate) probe_addr: Option<String>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) name: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) ethereum: EthereumConfig,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) outputs: Vec<output::Config>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) labels: HashMap<String, String>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) ntp_server: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) schedule: Schedule,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) relays: Vec<RelayConfig>,
     pub(crate) fetch_proposer_payload_delivered: Option<bool>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) validator_registrations: RegistrationsConfig,
     pub(crate) coordinator: Option<CoordinatorConfig>,
     pub(crate) consistency: Option<ConsistencyConfig>,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) tracing: xatu_common::observability::TracingConfig,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct EthereumConfig {
-    #[serde(deserialize_with = "null_default")]
     pub(crate) network: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) beacon_node_url: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) beacon_node_headers: HashMap<String, String>,
 }
 
@@ -77,9 +56,7 @@ pub(crate) struct Schedule {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct RelayConfig {
-    #[serde(deserialize_with = "null_default")]
     pub(crate) url: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) name: String,
     pub(crate) batch: Option<BatchConfig>,
 }
@@ -108,9 +85,7 @@ pub(crate) struct RegistrationsConfig {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct CoordinatorConfig {
-    #[serde(deserialize_with = "null_default")]
     pub(crate) address: String,
-    #[serde(deserialize_with = "null_default")]
     pub(crate) headers: HashMap<String, String>,
     pub(crate) tls: bool,
 }
@@ -299,7 +274,7 @@ mod tests {
     use super::*;
 
     fn parse(yaml: &str) -> Config {
-        let mut c: Config = serde_yaml::from_str(yaml).unwrap();
+        let mut c: Config = xatu_common::config::from_value(serde_yaml::from_str(yaml).unwrap()).unwrap();
         c.apply_defaults();
         c
     }

@@ -36,6 +36,7 @@ use tokio::sync::Mutex;
 const NOSNIFF: (HeaderName, &str) = (header::X_CONTENT_TYPE_OPTIONS, "nosniff");
 const TEXT: &str = "text/plain; charset=utf-8";
 const CPU_SAMPLE_HZ: i32 = 100;
+const MAX_CPU_PROFILE_SECONDS: i64 = 3600;
 const UNWIND_BLOCKLIST: [&str; 4] = ["libc", "libgcc", "pthread", "vdso"];
 #[cfg(feature = "heap-profiling")]
 const HEAP_DROP_FRAMES: &str = r"_rjem_\w+|do_rallocx|imalloc\w*|ialloc\w*|prof_backtrace\w*|(__rustc::)?__rust_(alloc|alloc_zeroed|realloc)|<tikv_jemallocator::Jemalloc as core::alloc::global::GlobalAlloc>::\w+";
@@ -216,6 +217,12 @@ async fn cpu_profile(Query(query): Query<HashMap<String, String>>) -> Response {
         .and_then(|s| s.parse::<i64>().ok())
         .filter(|s| *s > 0)
         .unwrap_or(30);
+    if seconds > MAX_CPU_PROFILE_SECONDS {
+        return serve_error(
+            StatusCode::BAD_REQUEST,
+            &format!("profile duration of {seconds}s exceeds the limit of {MAX_CPU_PROFILE_SECONDS}s"),
+        );
+    }
     let guard = match pprof::ProfilerGuardBuilder::default()
         .frequency(CPU_SAMPLE_HZ)
         .blocklist(&UNWIND_BLOCKLIST)

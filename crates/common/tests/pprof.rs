@@ -70,3 +70,19 @@ async fn reports_bind_errors() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn rejects_a_cpu_profile_longer_than_an_hour() -> Result<()> {
+    let base = start().await?;
+    let resp = reqwest::Client::new()
+        .get(format!("{base}/debug/pprof/profile?seconds=3601"))
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await?;
+    assert_eq!(resp.status().as_u16(), 400);
+    assert_eq!(
+        resp.text().await?,
+        "profile duration of 3601s exceeds the limit of 3600s\n"
+    );
+    Ok(())
+}

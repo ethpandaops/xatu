@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     sync::{Arc, LazyLock, Mutex, PoisonError},
     time::{Duration, Instant},
 };
@@ -8,13 +8,14 @@ use alloy_consensus::{BlockBody, EMPTY_OMMER_ROOT_HASH, EMPTY_ROOT_HASH, Header}
 use alloy_eips::{
     BlockHashOrNumber,
     eip4895::{Withdrawal, Withdrawals},
+    eip7910::{EthConfig, EthForkConfig},
 };
 use alloy_primitives::{Address, B256, Bytes, Log, LogData, U64, U256, hex};
 use alloy_rlp::{BufMut, Encodable};
 use anyhow::{Result, anyhow, bail};
 use reth_chainspec::{
-    Chain, ChainSpec, EthereumHardfork, ForkCondition, ForkFilter, ForkId, HOODI, Head, MAINNET, SEPOLIA,
-    ValidationError,
+    Chain, ChainSpec, EthereumHardfork, ForkCondition, ForkFilter, ForkFilterKey, ForkHash, ForkId, HOODI,
+    Head, MAINNET, SEPOLIA, ValidationError,
 };
 use reth_eth_wire::{EthVersion, GetBlockHeaders, Status, StatusEth69, StatusMessage};
 use serde::{Deserialize, de::DeserializeOwned};
@@ -31,25 +32,74 @@ const STATUS_TIMEOUT: Duration = Duration::from_secs(5);
 const HEADERS_TIMEOUT: Duration = Duration::from_secs(10);
 const BODIES_TIMEOUT: Duration = Duration::from_secs(15);
 
-// Hoodi's deployed Amsterdam time, from go-ethereum v1.17.6; reth v2.11.0 schedules 1797361944.
-const HOODI_AMSTERDAM_TIMESTAMP: u64 = 1_793_036_568;
-
-static HOODI_DEPLOYED: LazyLock<ChainSpec> = LazyLock::new(|| {
-    let mut spec = (**HOODI).clone();
-    spec.hardforks.insert(
-        EthereumHardfork::Amsterdam,
-        ForkCondition::Timestamp(HOODI_AMSTERDAM_TIMESTAMP),
-    );
-    spec
-});
-
 fn chain_spec(network_id: u64) -> Option<&'static ChainSpec> {
     match network_id {
         1 => Some(&MAINNET),
         11_155_111 => Some(&SEPOLIA),
-        560_048 => Some(&HOODI_DEPLOYED),
+        560_048 => Some(&HOODI),
         _ => None,
     }
+}
+
+fn fork_hash(config: &EthForkConfig) -> Result<ForkHash> {
+    let hash = <[u8; 4]>::try_from(config.fork_id.as_ref()).map_err(|_| {
+        anyhow!(
+            "eth_config forkId must be 4 bytes, got 0x{}",
+            hex::encode(&config.fork_id)
+        )
+    })?;
+    Ok(ForkHash(hash))
+}
+
+fn eth_config_fork(spec: &ChainSpec, head: Head, config: &EthConfig) -> Result<(ForkId, ForkFilter)> {
+    let fork_id = ForkId {
+        hash: fork_hash(&config.current)?,
+        next: config.next.as_ref().map_or(0, |next| next.activation_time),
+    };
+    let current = config.current.activation_time;
+    let genesis_timestamp = spec.genesis_timestamp();
+    let leads_to_current = |hash: ForkHash| {
+        if current > genesis_timestamp {
+            hash + current == fork_id.hash
+        } else {
+            hash == fork_id.hash
+        }
+    };
+    let spec_past: BTreeSet<ForkFilterKey> = spec
+        .hardforks
+        .forks_iter()
+        .filter_map(|(_, condition)| match condition {
+            ForkCondition::Block(block)
+            | ForkCondition::TTD {
+                fork_block: Some(block),
+                ..
+            } if block > 0 => Some(ForkFilterKey::Block(block)),
+            ForkCondition::Timestamp(time) if time > genesis_timestamp && time < current => {
+                Some(ForkFilterKey::Time(time))
+            }
+            _ => None,
+        })
+        .collect();
+    let mut hash = ForkHash::from(spec.genesis_hash());
+    let mut shared = 0;
+    for (index, key) in spec_past.iter().enumerate() {
+        hash += u64::from(*key);
+        if leads_to_current(hash) {
+            shared = index + 1;
+        }
+    }
+    let past = spec_past.into_iter().take(shared);
+    let scheduled = std::iter::once(current)
+        .chain(config.next.as_ref().map(|next| next.activation_time))
+        .map(ForkFilterKey::Time);
+    let mut filter = ForkFilter::new(
+        head,
+        spec.genesis_hash(),
+        genesis_timestamp,
+        past.chain(scheduled),
+    );
+    filter.set_current_fork_id(fork_id);
+    Ok((fork_id, filter))
 }
 
 #[derive(Clone)]
@@ -108,10 +158,6 @@ impl Bootstrap {
             result: Option<Value>,
             error: Option<RpcError>,
         }
-        #[derive(Deserialize)]
-        struct RpcError {
-            message: String,
-        }
         let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
         let res = self
             .http
@@ -128,7 +174,7 @@ impl Bootstrap {
         }
         let res: Response = serde_json::from_slice(&text)?;
         if let Some(e) = res.error {
-            bail!(e.message);
+            return Err(e.into());
         }
         match res.result {
             None | Some(Value::Null) => Ok(None),
@@ -177,14 +223,22 @@ impl Bootstrap {
             timestamp: head.timestamp,
             ..Head::default()
         };
+        let eth_config: Option<EthConfig> = match self.call("eth_config", json!([]), STATUS_TIMEOUT).await {
+            Err(e) if e.is::<RpcError>() => None,
+            config => config.map_err(|e| anyhow!("fetch eth_config: {e:#}"))?,
+        };
+        let (fork_id, filter) = match eth_config {
+            Some(config) => eth_config_fork(spec, fork_head, &config)?,
+            None => (spec.fork_id(&fork_head), spec.fork_filter(fork_head)),
+        };
         let snapshot = Snapshot {
             network_id,
             genesis: spec.genesis_hash(),
             terminal_total_difficulty: spec.fork(EthereumHardfork::Paris).ttd().unwrap_or_default(),
             head_number: head.number,
             head_hash: head.hash_slow(),
-            fork_id: spec.fork_id(&fork_head),
-            filter: spec.fork_filter(fork_head),
+            fork_id,
+            filter,
             expires_at: Instant::now() + STATUS_TTL,
         };
         *cache = Some(snapshot.clone());
@@ -331,6 +385,19 @@ impl Bootstrap {
         Ok(receipts)
     }
 }
+
+#[derive(Debug, Deserialize)]
+struct RpcError {
+    message: String,
+}
+
+impl std::fmt::Display for RpcError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for RpcError {}
 
 fn post_error(url: &str, e: reqwest::Error) -> String {
     let url = crate::redact::origin(url);
@@ -505,12 +572,16 @@ impl Encodable for WireReceipt {
 #[cfg(test)]
 mod tests {
     use alloy_primitives::b256;
-    use reth_chainspec::ForkHash;
 
     use super::*;
 
+    const HOODI_GENESIS: B256 = b256!("0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b");
+    const HOODI_BPO1: u64 = 1_762_365_720;
+    const HOODI_BPO2: u64 = 1_762_955_544;
+    const HOODI_AMSTERDAM: u64 = 1_797_361_944;
+
     #[test]
-    fn fork_ids_match_go_ethereum() {
+    fn chain_spec_fork_ids() {
         let cases = [
             (1, 0, 0, "fc64ec04", 1_150_000),
             (1, 15_537_394, 1_663_224_179, "f0afd0e3", 1_681_338_455),
@@ -523,8 +594,8 @@ mod tests {
             (11_155_111, 24_000_000, 1_800_000_000, "6c1d9423", 0),
             (560_048, 0, 0, "bef71d30", 1_742_999_832),
             (560_048, 23_000_000, 1_760_000_000, "0929e24e", 1_761_677_592),
-            (560_048, 24_000_000, 1_765_000_000, "23aa1351", 1_793_036_568),
-            (560_048, 2_000_000, 1_797_361_944, "3d068b59", 0),
+            (560_048, 24_000_000, 1_795_000_000, "23aa1351", HOODI_AMSTERDAM),
+            (560_048, 2_000_000, HOODI_AMSTERDAM, "3ae0b2e6", 0),
         ];
         for (id, number, timestamp, hash, next) in cases {
             let spec = chain_spec(id).unwrap_or_else(|| unreachable!());
@@ -541,7 +612,12 @@ mod tests {
         }
     }
 
-    async fn rpc_node(network_id: u64, number: u64, timestamp: u64) -> Arc<Bootstrap> {
+    async fn rpc_node(
+        network_id: u64,
+        number: u64,
+        timestamp: u64,
+        eth_config: Option<Value>,
+    ) -> Arc<Bootstrap> {
         use axum::{Json, Router, routing::post};
         let head = serde_json::to_value(Header {
             number,
@@ -552,10 +628,20 @@ mod tests {
         let app = Router::new().route(
             "/",
             post(move |Json(req): Json<Value>| async move {
-                let result = match req["method"].as_str() {
-                    Some("net_version") => json!(network_id.to_string()),
-                    Some("eth_getBlockByNumber") => head,
-                    _ => Value::Null,
+                let result = match (req["method"].as_str(), &eth_config) {
+                    (Some("net_version"), _) => json!(network_id.to_string()),
+                    (Some("eth_getBlockByNumber"), _) => head,
+                    (Some("eth_config"), Some(config)) => config.clone(),
+                    (method, _) => {
+                        return Json(json!({
+                            "jsonrpc": "2.0",
+                            "id": req["id"],
+                            "error": {
+                                "code": -32601,
+                                "message": format!("the method {} does not exist/is not available", method.unwrap_or_default()),
+                            },
+                        }));
+                    }
                 };
                 Json(json!({"jsonrpc": "2.0", "id": req["id"], "result": result}))
             }),
@@ -566,6 +652,17 @@ mod tests {
         Bootstrap::shared(&format!("http://{addr}")).unwrap()
     }
 
+    fn fork_config(activation_time: u64, fork_id: &str) -> Value {
+        json!({
+            "activationTime": activation_time,
+            "blobSchedule": {"baseFeeUpdateFraction": 11_684_671, "max": 21, "target": 14},
+            "chainId": "0x88bb0",
+            "forkId": fork_id,
+            "precompiles": {"ECREC": "0x0000000000000000000000000000000000000001"},
+            "systemContracts": {"BEACON_ROOTS_ADDRESS": "0x000f3df6d732807ef1319fb7b8bb8522d0beac02"},
+        })
+    }
+
     fn legacy(status: StatusMessage) -> Status {
         let StatusMessage::Legacy(status) = status else {
             unreachable!("eth/68 status");
@@ -573,9 +670,127 @@ mod tests {
         status
     }
 
+    fn advertised(status: &StatusMessage) -> (String, u64) {
+        let fork = status.forkid();
+        (hex::encode(fork.hash.0), fork.next)
+    }
+
+    fn hoodi_peer(hash: ForkHash, next: u64) -> StatusMessage {
+        StatusMessage::Eth69(StatusEth69 {
+            version: EthVersion::Eth69,
+            chain: Chain::from_id(560_048),
+            genesis: HOODI_GENESIS,
+            forkid: ForkId { hash, next },
+            earliest: 0,
+            latest: 0,
+            blockhash: B256::ZERO,
+        })
+    }
+
+    async fn peer_error(node: &Bootstrap, peer: &StatusMessage) -> Option<String> {
+        node.status(EthVersion::Eth69, Some(peer))
+            .await
+            .err()
+            .map(|e| e.to_string())
+    }
+
     #[tokio::test]
-    async fn status_advertises_the_deployed_schedule_and_terminal_difficulty() {
-        let mainnet = rpc_node(1, 24_000_000, 1_765_000_000).await;
+    async fn status_follows_the_bootstrap_eth_config() {
+        let bpo2 = ForkHash([0x23, 0xaa, 0x13, 0x51]);
+        let amsterdam = ForkHash([0x3a, 0xe0, 0xb2, 0xe6]);
+        let hoodi = rpc_node(
+            560_048,
+            2_000_000,
+            1_795_000_000,
+            Some(json!({
+                "current": fork_config(HOODI_BPO2, "0x23aa1351"),
+                "next": fork_config(HOODI_AMSTERDAM, "0x3ae0b2e6"),
+                "last": fork_config(HOODI_AMSTERDAM, "0x3ae0b2e6"),
+            })),
+        )
+        .await;
+        let status = hoodi.status(EthVersion::Eth69, None).await.unwrap();
+        assert_eq!(advertised(&status), ("23aa1351".to_string(), HOODI_AMSTERDAM));
+
+        let bpo1 = HOODI.fork_id(&Head {
+            timestamp: HOODI_BPO1,
+            ..Head::default()
+        });
+        assert_eq!(bpo1.next, HOODI_BPO2);
+        for compatible in [
+            hoodi_peer(bpo2, HOODI_AMSTERDAM),
+            hoodi_peer(bpo2, 0),
+            hoodi_peer(amsterdam, 0),
+            hoodi_peer(bpo1.hash, HOODI_BPO2),
+        ] {
+            assert_eq!(
+                peer_error(&hoodi, &compatible).await,
+                None,
+                "{:?}",
+                compatible.forkid()
+            );
+        }
+        assert_eq!(
+            peer_error(&hoodi, &hoodi_peer(ForkHash([0x3d, 0x06, 0x8b, 0x59]), 0))
+                .await
+                .as_deref(),
+            Some(
+                "peer fork id 0x3d068b59/0 is incompatible with bootstrap fork id 0x23aa1351/1797361944: local incompatible or needs update"
+            )
+        );
+        assert_eq!(
+            peer_error(&hoodi, &hoodi_peer(bpo1.hash, 1_793_036_568))
+                .await
+                .as_deref(),
+            Some(&*format!(
+                "peer fork id 0x{}/1793036568 is incompatible with bootstrap fork id 0x23aa1351/1797361944: remote needs update",
+                hex::encode(bpo1.hash.0)
+            ))
+        );
+        assert_eq!(
+            peer_error(&hoodi, &hoodi_peer(bpo2, 1_794_000_000))
+                .await
+                .as_deref(),
+            Some(
+                "peer fork id 0x23aa1351/1794000000 is incompatible with bootstrap fork id 0x23aa1351/1797361944: local incompatible or needs update"
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn status_follows_a_fork_the_chain_spec_does_not_schedule() {
+        let rescheduled = 1_799_000_000;
+        let bpo2 = ForkHash([0x23, 0xaa, 0x13, 0x51]);
+        let amsterdam = bpo2 + rescheduled;
+        let hoodi = rpc_node(
+            560_048,
+            2_100_000,
+            1_799_500_000,
+            Some(json!({
+                "current": fork_config(rescheduled, &format!("0x{}", hex::encode(amsterdam.0))),
+                "next": null,
+                "last": null,
+            })),
+        )
+        .await;
+        let status = hoodi.status(EthVersion::Eth69, None).await.unwrap();
+        assert_eq!(advertised(&status), (hex::encode(amsterdam.0), 0));
+        assert_eq!(peer_error(&hoodi, &hoodi_peer(amsterdam, 0)).await, None);
+        assert_eq!(peer_error(&hoodi, &hoodi_peer(bpo2, rescheduled)).await, None);
+        assert_eq!(
+            peer_error(&hoodi, &hoodi_peer(bpo2, HOODI_AMSTERDAM))
+                .await
+                .as_deref(),
+            Some(&*format!(
+                "peer fork id 0x23aa1351/1797361944 is incompatible with bootstrap fork id 0x{}/0: remote needs update",
+                hex::encode(amsterdam.0)
+            ))
+        );
+    }
+
+    #[tokio::test]
+    async fn status_falls_back_to_the_chain_spec_without_eth_config() {
+        let mainnet = rpc_node(1, 24_000_000, 1_765_000_000, None).await;
         let status = legacy(mainnet.status(EthVersion::Eth68, None).await.unwrap());
         assert_eq!(
             (
@@ -591,7 +806,7 @@ mod tests {
                 1_765_290_071
             )
         );
-        let sepolia = rpc_node(11_155_111, 24_000_000, 1_765_000_000).await;
+        let sepolia = rpc_node(11_155_111, 24_000_000, 1_765_000_000, None).await;
         let status = legacy(sepolia.status(EthVersion::Eth68, None).await.unwrap());
         assert_eq!(
             (status.genesis, status.total_difficulty),
@@ -601,9 +816,8 @@ mod tests {
             )
         );
 
-        let hoodi = rpc_node(560_048, 2_000_000, 1_795_000_000).await;
+        let hoodi = rpc_node(560_048, 2_000_000, 1_795_000_000, None).await;
         let status = legacy(hoodi.status(EthVersion::Eth68, None).await.unwrap());
-        let genesis = b256!("0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b");
         assert_eq!(
             (
                 status.genesis,
@@ -611,32 +825,17 @@ mod tests {
                 hex::encode(status.forkid.hash.0),
                 status.forkid.next
             ),
-            (genesis, U256::ZERO, "3d068b59".to_string(), 0)
+            (HOODI_GENESIS, U256::ZERO, "23aa1351".to_string(), HOODI_AMSTERDAM)
         );
-        let peer = |hash: [u8; 4], next: u64| {
-            StatusMessage::Eth69(StatusEth69 {
-                version: EthVersion::Eth69,
-                chain: Chain::from_id(560_048),
-                genesis,
-                forkid: ForkId {
-                    hash: ForkHash(hash),
-                    next,
-                },
-                earliest: 0,
-                latest: 0,
-                blockhash: B256::ZERO,
-            })
-        };
-        let deployed = peer([0x3d, 0x06, 0x8b, 0x59], 0);
-        hoodi.status(EthVersion::Eth69, Some(&deployed)).await.unwrap();
-        let upstream = peer([0x23, 0xaa, 0x13, 0x51], 1_797_361_944);
+        let bpo2 = ForkHash([0x23, 0xaa, 0x13, 0x51]);
+        assert_eq!(peer_error(&hoodi, &hoodi_peer(bpo2, HOODI_AMSTERDAM)).await, None);
         assert_eq!(
-            hoodi
-                .status(EthVersion::Eth69, Some(&upstream))
+            peer_error(&hoodi, &hoodi_peer(ForkHash([0x3d, 0x06, 0x8b, 0x59]), 0))
                 .await
-                .unwrap_err()
-                .to_string(),
-            "peer fork id 0x23aa1351/1797361944 is incompatible with bootstrap fork id 0x3d068b59/0: remote needs update"
+                .as_deref(),
+            Some(
+                "peer fork id 0x3d068b59/0 is incompatible with bootstrap fork id 0x23aa1351/1797361944: local incompatible or needs update"
+            )
         );
     }
 

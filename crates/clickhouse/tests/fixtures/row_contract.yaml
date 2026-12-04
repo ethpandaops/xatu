@@ -1,0 +1,384 @@
+# Events and the rows their routes must write. Every expected value is
+# written by hand from the event; `updated_date_time` is the insert time and is
+# not compared. A row lists every other column of its table.
+#
+# Values follow the route snapshot encoding: DateTime as Unix seconds,
+# DateTime64(3) as Unix milliseconds, (U)Int128 and UInt256 as decimal strings,
+# a nullable IPv4-mapped IPv6 address as dotted IPv4 text.
+#
+# `readback` lists the values `toString(column)` returns in `ClickHouse` (UTC,
+# `NULL` for null) after the writer inserts the case, ordered by `order_by`.
+#
+# remote_peer_id_unique_key and unique_key of 16Uiu2HAmPeer1 on mainnet are
+# the SeaHash of "16Uiu2HAmPeer1mainnet" as written by the Go consumoor.
+
+anchors:
+  ethereum: &ethereum
+    network: { name: mainnet, id: "1" }
+    consensus: { implementation: lighthouse, version: Lighthouse/v4.5.6-abc/x86_64-linux }
+    execution:
+      implementation: geth
+      version: Geth/v1.14.12-stable/linux-amd64
+      version_major: "1"
+      version_minor: "14"
+      version_patch: "12"
+      fork_id: { hash: "0x9f3d2254", next: "1710338135" }
+  client: &client
+    name: sentry-ams-1
+    version: v1.2.3
+    id: client-1
+    implementation: Xatu
+    os: linux
+    ethereum: *ethereum
+  server_amsterdam: &server_amsterdam
+    client:
+      ip: 203.0.113.7
+      geo:
+        city: Amsterdam
+        country: Netherlands
+        country_code: NL
+        continent_code: EU
+        latitude: 52.37
+        longitude: 4.89
+        autonomous_system_number: 64500
+        autonomous_system_organization: Example Hosting
+  client_columns: &client_columns
+    meta_client_name: sentry-ams-1
+    meta_client_version: v1.2.3
+    meta_client_implementation: Xatu
+    meta_client_os: linux
+    meta_network_name: mainnet
+  amsterdam_columns: &amsterdam_columns
+    meta_client_ip: 203.0.113.7
+    meta_client_geo_city: Amsterdam
+    meta_client_geo_country: Netherlands
+    meta_client_geo_country_code: NL
+    meta_client_geo_continent_code: EU
+    meta_client_geo_longitude: 4.89
+    meta_client_geo_latitude: 52.37
+    meta_client_geo_autonomous_system_number: 64500
+    meta_client_geo_autonomous_system_organization: Example Hosting
+  no_server_columns: &no_server_columns
+    meta_client_ip: null
+    meta_client_geo_city: ""
+    meta_client_geo_country: ""
+    meta_client_geo_country_code: ""
+    meta_client_geo_continent_code: ""
+    meta_client_geo_longitude: 0
+    meta_client_geo_latitude: 0
+    meta_client_geo_autonomous_system_number: 0
+    meta_client_geo_autonomous_system_organization: ""
+  validators_epoch: &validators_epoch
+    epoch: 250003
+    epoch_start_date_time: 1705319712
+    meta_network_name: mainnet
+
+cases:
+  - name: beacon head seen by a sentry behind the server's GeoIP lookup
+    event:
+      event:
+        name: BEACON_API_ETH_V1_EVENTS_HEAD_V2
+        date_time: "2024-01-15T12:00:01.250Z"
+        id: head-1
+      meta:
+        client:
+          <<: *client
+          clock_drift_ms: "-15"
+          eth_v1_events_head_v2:
+            epoch: { number: "250003", start_date_time: "2024-01-15T11:55:12Z" }
+            slot: { number: "8000123", start_date_time: "2024-01-15T12:00:00Z" }
+            propagation: { slot_start_diff: "1250" }
+        server: *server_amsterdam
+      eth_v1_events_head_v2:
+        slot: "8000123"
+        block: "0xb10c000000000000000000000000000000000000000000000000000000000001"
+        state: "0x5ae000000000000000000000000000000000000000000000000000000000000c"
+        epoch_transition: true
+        execution_optimistic: false
+        previous_duty_dependent_root: "0xd0d000000000000000000000000000000000000000000000000000000000000a"
+        current_duty_dependent_root: "0xd0d000000000000000000000000000000000000000000000000000000000000b"
+    tables:
+      beacon_api_eth_v1_events_head:
+        - <<: [*client_columns, *amsterdam_columns]
+          event_date_time: 1705320001250
+          slot: 8000123
+          slot_start_date_time: 1705320000
+          propagation_slot_start_diff: 1250
+          block: "0xb10c000000000000000000000000000000000000000000000000000000000001"
+          epoch: 250003
+          epoch_start_date_time: 1705319712
+          epoch_transition: true
+          execution_optimistic: false
+          previous_duty_dependent_root: "0xd0d000000000000000000000000000000000000000000000000000000000000a"
+          current_duty_dependent_root: "0xd0d000000000000000000000000000000000000000000000000000000000000b"
+          meta_consensus_version: v4.5.6-abc
+          meta_consensus_version_major: "4"
+          meta_consensus_version_minor: "5"
+          meta_consensus_version_patch: "6"
+          meta_consensus_implementation: lighthouse
+          meta_client_clock_drift: -15
+    readback:
+      beacon_api_eth_v1_events_head:
+        order_by: slot
+        rows:
+          - event_date_time: "2024-01-15 12:00:01.250"
+            slot: "8000123"
+            epoch: "250003"
+            slot_start_date_time: "2024-01-15 12:00:00"
+            epoch_start_date_time: "2024-01-15 11:55:12"
+            propagation_slot_start_diff: "1250"
+            previous_duty_dependent_root: "0xd0d000000000000000000000000000000000000000000000000000000000000a"
+            current_duty_dependent_root: "0xd0d000000000000000000000000000000000000000000000000000000000000b"
+            meta_client_ip: "::ffff:203.0.113.7"
+            meta_client_geo_longitude: "4.89"
+            meta_client_geo_latitude: "52.37"
+            meta_client_clock_drift: "-15"
+
+  - name: canonical validators of an epoch, one row per validator
+    event:
+      event:
+        name: BEACON_API_ETH_V1_BEACON_VALIDATORS
+        date_time: "2024-01-15T12:01:00Z"
+        id: validators-1
+      meta:
+        client:
+          <<: *client
+          eth_v1_validators:
+            epoch: { number: "250003", start_date_time: "2024-01-15T11:55:12Z" }
+      eth_v1_validators:
+        validators:
+          - index: "1001"
+            balance: "32000123456"
+            status: active_exiting
+            data:
+              pubkey: "0xaa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+              withdrawal_credentials: "0x01000000000000000000000000000000000000000000000000000000000000e1"
+              effective_balance: "32000000000"
+              slashed: false
+              activation_eligibility_epoch: "100"
+              activation_epoch: "105"
+              exit_epoch: "250100"
+              withdrawable_epoch: "250356"
+          - index: "1002"
+            balance: "31999000000"
+            status: exited_slashed
+            data:
+              pubkey: "0xaa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002"
+              withdrawal_credentials: "0x01000000000000000000000000000000000000000000000000000000000000e2"
+              effective_balance: "31000000000"
+              slashed: true
+              activation_eligibility_epoch: "200"
+              activation_epoch: "210"
+              exit_epoch: "249000"
+              withdrawable_epoch: "257192"
+    tables:
+      canonical_beacon_validators:
+        - <<: *validators_epoch
+          index: 1001
+          balance: 32000123456
+          status: active_exiting
+          effective_balance: 32000000000
+          slashed: false
+          activation_eligibility_epoch: 100
+          activation_epoch: 105
+          exit_epoch: 250100
+          withdrawable_epoch: 250356
+        - <<: *validators_epoch
+          index: 1002
+          balance: 31999000000
+          status: exited_slashed
+          effective_balance: 31000000000
+          slashed: true
+          activation_eligibility_epoch: 200
+          activation_epoch: 210
+          exit_epoch: 249000
+          withdrawable_epoch: 257192
+      canonical_beacon_validators_pubkeys:
+        - <<: *validators_epoch
+          index: 1001
+          pubkey: "0xaa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+        - <<: *validators_epoch
+          index: 1002
+          pubkey: "0xaa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002"
+      canonical_beacon_validators_withdrawal_credentials:
+        - <<: *validators_epoch
+          index: 1001
+          withdrawal_credentials: "0x01000000000000000000000000000000000000000000000000000000000000e1"
+        - <<: *validators_epoch
+          index: 1002
+          withdrawal_credentials: "0x01000000000000000000000000000000000000000000000000000000000000e2"
+    readback:
+      canonical_beacon_validators:
+        order_by: index
+        rows:
+          - index: "1001"
+            balance: "32000123456"
+            effective_balance: "32000000000"
+            activation_eligibility_epoch: "100"
+            activation_epoch: "105"
+            exit_epoch: "250100"
+            withdrawable_epoch: "250356"
+            status: active_exiting
+          - index: "1002"
+            balance: "31999000000"
+            effective_balance: "31000000000"
+            activation_eligibility_epoch: "200"
+            activation_epoch: "210"
+            exit_epoch: "249000"
+            withdrawable_epoch: "257192"
+            status: exited_slashed
+
+  - name: validators without an epoch are rejected as invalid
+    event:
+      event:
+        name: BEACON_API_ETH_V1_BEACON_VALIDATORS
+        date_time: "2024-01-15T12:01:00Z"
+        id: validators-2
+      meta:
+        client: *client
+      eth_v1_validators:
+        validators:
+          - index: "1001"
+            status: active_ongoing
+            data:
+              pubkey: "0xaa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+              withdrawal_credentials: "0x01000000000000000000000000000000000000000000000000000000000000e1"
+              slashed: false
+    invalid:
+      - canonical_beacon_validators
+      - canonical_beacon_validators_pubkeys
+      - canonical_beacon_validators_withdrawal_credentials
+
+  - name: type 2 mempool transaction without blobs, seen without server metadata
+    event:
+      event:
+        name: MEMPOOL_TRANSACTION_V2
+        date_time: "2024-01-15T12:00:03.500Z"
+        id: mempool-1
+      meta:
+        client:
+          <<: *client
+          mempool_transaction_v2:
+            hash: "0x7a00000000000000000000000000000000000000000000000000000000000009"
+            from: "0xf00d00000000000000000000000000000000000f"
+            to: "0x7000000000000000000000000000000000000007"
+            nonce: "42"
+            gas_price: "30000000000"
+            gas: "21000"
+            value: "1000000000000000000"
+            size: "117"
+            call_data_size: "4"
+            type: 2
+            gas_tip_cap: "1500000000"
+            gas_fee_cap: "40000000000"
+      mempool_transaction_v2: "0x02f8"
+    tables:
+      mempool_transaction:
+        - <<: [*client_columns, *no_server_columns]
+          event_date_time: 1705320003500
+          hash: "0x7a00000000000000000000000000000000000000000000000000000000000009"
+          from: "0xf00d00000000000000000000000000000000000f"
+          to: "0x7000000000000000000000000000000000000007"
+          nonce: 42
+          gas_price: "30000000000"
+          gas: 21000
+          gas_tip_cap: "1500000000"
+          gas_fee_cap: "40000000000"
+          value: "1000000000000000000"
+          type: 2
+          size: 117
+          call_data_size: 4
+          blob_gas: null
+          blob_gas_fee_cap: null
+          blob_hashes: []
+          blob_sidecars_size: null
+          blob_sidecars_empty_size: null
+          meta_execution_fork_id_hash: "0x9f3d2254"
+          meta_execution_fork_id_next: "1710338135"
+          meta_client_clock_drift: null
+    readback:
+      mempool_transaction:
+        order_by: nonce
+        rows:
+          - from: "0xf00d00000000000000000000000000000000000f"
+            to: "0x7000000000000000000000000000000000000007"
+            nonce: "42"
+            gas: "21000"
+            gas_price: "30000000000"
+            gas_tip_cap: "1500000000"
+            gas_fee_cap: "40000000000"
+            value: "1000000000000000000"
+            size: "117"
+            call_data_size: "4"
+            blob_gas: "NULL"
+            meta_client_ip: "NULL"
+            meta_execution_fork_id_hash: "0x9f3d2254"
+            meta_execution_fork_id_next: "1710338135"
+
+  - name: libp2p inbound connection from a Lighthouse peer
+    event:
+      event:
+        name: LIBP2P_TRACE_CONNECTED
+        date_time: "2024-01-15T12:00:02Z"
+        id: connected-1
+      meta:
+        client:
+          <<: *client
+          clock_drift_ms: "7"
+          libp2p_trace_connected:
+            metadata: { peer_id: 16Uiu2HAmLocal }
+      libp2p_trace_connected:
+        remote_peer: 16Uiu2HAmPeer1
+        remote_maddrs: /ip4/198.51.100.23/tcp/9000
+        agent_version: Lighthouse/v4.5.6-abc/x86_64-linux
+        direction: inbound
+        opened: "2024-01-15T11:59:58Z"
+        transient: false
+    tables:
+      libp2p_connected:
+        - <<: [*client_columns, *no_server_columns]
+          event_date_time: 1705320002000
+          remote_peer_id_unique_key: 3152015577785134003
+          remote_protocol: ip4
+          remote_transport_protocol: tcp
+          remote_port: 9000
+          remote_ip: 198.51.100.23
+          remote_geo_city: ""
+          remote_geo_country: ""
+          remote_geo_country_code: ""
+          remote_geo_continent_code: ""
+          remote_geo_longitude: null
+          remote_geo_latitude: null
+          remote_geo_autonomous_system_number: null
+          remote_geo_autonomous_system_organization: null
+          remote_agent_implementation: lighthouse
+          remote_agent_version: v4.5.6-abc
+          remote_agent_version_major: "4"
+          remote_agent_version_minor: "5"
+          remote_agent_version_patch: "6"
+          remote_agent_platform: x86_64-linux
+          direction: inbound
+          opened: 1705319998
+          transient: false
+          meta_client_clock_drift: 7
+      libp2p_peer:
+        - unique_key: 3152015577785134003
+          peer_id: 16Uiu2HAmPeer1
+          meta_network_name: mainnet
+    readback:
+      libp2p_connected:
+        order_by: remote_peer_id_unique_key
+        rows:
+          - remote_peer_id_unique_key: "3152015577785134003"
+            remote_ip: "::ffff:198.51.100.23"
+            remote_port: "9000"
+            remote_protocol: ip4
+            remote_transport_protocol: tcp
+            remote_agent_implementation: lighthouse
+            remote_agent_platform: x86_64-linux
+            remote_geo_city: ""
+            remote_geo_longitude: "NULL"
+            direction: inbound
+            opened: "2024-01-15 11:59:58"
+            event_date_time: "2024-01-15 12:00:02.000"
+            meta_client_clock_drift: "7"

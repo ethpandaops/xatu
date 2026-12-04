@@ -281,8 +281,26 @@ fn enr_endpoint(enr: &str) -> Option<(crate::enr::ParsedEnr, Endpoint)> {
     Some((p, ep))
 }
 
-fn wrap_u32(v: Option<u32>) -> Option<UInt32Value> {
-    v.map(|value| UInt32Value { value })
+fn node_record_endpoint<const N: usize>(
+    geo: Option<&Provider>,
+    ep: &Endpoint,
+    ip: &mut Option<StringValue>,
+    ports: [(&mut Option<UInt32Value>, Option<u32>); N],
+    has_ipv6: &mut Option<BoolValue>,
+) -> Option<xatu_proto::xatu::server_meta::Geo> {
+    if let Some(value) = &ep.ip {
+        *ip = Some(StringValue { value: value.clone() });
+        for (field, port) in ports {
+            if let Some(value) = port {
+                *field = Some(UInt32Value { value });
+            }
+        }
+    }
+    let ip = ip.as_ref()?.value.clone();
+    if ep.has_ipv6 {
+        *has_ipv6 = Some(BoolValue { value: true });
+    }
+    node_record_geo(geo, &ip)
 }
 
 /// Adds server-side enrichment (peer geo, ENR endpoints) to the server meta and event data.
@@ -321,56 +339,21 @@ pub fn append_server_meta(ev: &mut DecoratedEvent, meta: &mut ServerMeta, geo: O
             .map(|peer| {
                 ServerData::Libp2pTraceIdentify(AdditionalLibp2PTraceIdentifyData { peer: Some(peer) })
             }),
-        Some(Data::NodeRecordConsensus(d)) => {
-            let Some((_, ep)) = enr_endpoint(sv(d.enr.as_ref())) else {
-                return;
-            };
-            if let Some(ip) = ep.ip {
-                d.ip = Some(StringValue { value: ip });
-                if ep.tcp.is_some() {
-                    d.tcp = wrap_u32(ep.tcp);
-                }
-                if ep.udp.is_some() {
-                    d.udp = wrap_u32(ep.udp);
-                }
-                if ep.quic.is_some() {
-                    d.quic = wrap_u32(ep.quic);
-                }
-            }
-            let Some(ip) = d.ip.as_ref().map(|v| v.value.clone()) else {
-                return;
-            };
-            if ep.has_ipv6 {
-                d.has_ipv6 = Some(BoolValue { value: true });
-            }
-            node_record_geo(geo, &ip)
-                .map(|g| ServerData::NodeRecordConsensus(AdditionalNodeRecordConsensusData { geo: Some(g) }))
-        }
-        Some(Data::NodeRecordExecution(d)) => {
-            let Some((parsed, ep)) = enr_endpoint(sv(d.enr.as_ref())) else {
-                return;
-            };
-            d.node_id = Some(StringValue {
-                value: parsed.node_id,
-            });
-            if let Some(ip) = ep.ip {
-                d.ip = Some(StringValue { value: ip });
-                if ep.tcp.is_some() {
-                    d.tcp = wrap_u32(ep.tcp);
-                }
-                if ep.udp.is_some() {
-                    d.udp = wrap_u32(ep.udp);
-                }
-            }
-            let Some(ip) = d.ip.as_ref().map(|v| v.value.clone()) else {
-                return;
-            };
-            if ep.has_ipv6 {
-                d.has_ipv6 = Some(BoolValue { value: true });
-            }
-            node_record_geo(geo, &ip)
-                .map(|g| ServerData::NodeRecordExecution(AdditionalNodeRecordExecutionData { geo: Some(g) }))
-        }
+        Some(Data::NodeRecordConsensus(d)) => enr_endpoint(sv(d.enr.as_ref()))
+            .and_then(|(_, ep)| {
+                let ports = [(&mut d.tcp, ep.tcp), (&mut d.udp, ep.udp), (&mut d.quic, ep.quic)];
+                node_record_endpoint(geo, &ep, &mut d.ip, ports, &mut d.has_ipv6)
+            })
+            .map(|g| ServerData::NodeRecordConsensus(AdditionalNodeRecordConsensusData { geo: Some(g) })),
+        Some(Data::NodeRecordExecution(d)) => enr_endpoint(sv(d.enr.as_ref()))
+            .and_then(|(parsed, ep)| {
+                d.node_id = Some(StringValue {
+                    value: parsed.node_id,
+                });
+                let ports = [(&mut d.tcp, ep.tcp), (&mut d.udp, ep.udp)];
+                node_record_endpoint(geo, &ep, &mut d.ip, ports, &mut d.has_ipv6)
+            })
+            .map(|g| ServerData::NodeRecordExecution(AdditionalNodeRecordExecutionData { geo: Some(g) })),
         _ => None,
     };
     if additional.is_some() {

@@ -15,7 +15,7 @@ use anyhow::{Result, anyhow, bail};
 use futures::{SinkExt, StreamExt};
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
-    BlockBodies, BlockHeaders, DisconnectReason, EthVersion, GetBlockBodies, GetBlockHeaders,
+    BlockBodies, BlockHeaders, DisconnectReason, EthMessageID, EthVersion, GetBlockBodies, GetBlockHeaders,
     GetPooledTransactions, GetReceipts, GetReceipts70, HelloMessage, HelloMessageWithProtocols,
     NewPooledTransactionHashes68, P2PStream, PooledTransactions, Receipts69, Receipts70, Status, StatusEth69,
     StatusMessage, Transactions, UnauthedP2PStream, errors::P2PHandshakeError, errors::P2PStreamError,
@@ -38,19 +38,6 @@ const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
-const STATUS: u8 = 0x00;
-const TRANSACTIONS: u8 = 0x02;
-const GET_BLOCK_HEADERS: u8 = 0x03;
-const BLOCK_HEADERS: u8 = 0x04;
-const GET_BLOCK_BODIES: u8 = 0x05;
-const BLOCK_BODIES: u8 = 0x06;
-const NEW_POOLED_TRANSACTION_HASHES: u8 = 0x08;
-const GET_POOLED_TRANSACTIONS: u8 = 0x09;
-const POOLED_TRANSACTIONS: u8 = 0x0a;
-const GET_RECEIPTS: u8 = 0x0f;
-const RECEIPTS: u8 = 0x10;
-const BLOCK_RANGE_UPDATE: u8 = 0x11;
-
 type Stream = P2PStream<ECIESStream<TcpStream>>;
 type PooledResult = std::result::Result<Vec<PooledTransaction>, String>;
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<PooledResult>>>>;
@@ -62,16 +49,9 @@ pub(crate) trait SessionHandler: Send + Sync {
     fn on_transactions(&self, txs: Vec<BroadcastTransaction>) -> impl Future<Output = ()> + Send;
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
 pub(crate) struct DecodeError(String);
-
-impl std::fmt::Display for DecodeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for DecodeError {}
 
 #[derive(Clone)]
 pub(crate) struct ClientHandle {
@@ -88,7 +68,7 @@ impl ClientHandle {
             .unwrap_or_else(PoisonError::into_inner)
             .insert(request_id, tx);
         let msg = encode(
-            GET_POOLED_TRANSACTIONS,
+            EthMessageID::GetPooledTransactions,
             &RequestPair {
                 request_id,
                 message: GetPooledTransactions(hashes),
@@ -188,17 +168,17 @@ pub(crate) fn reason_string(reason: DisconnectReason) -> String {
     .to_string()
 }
 
-fn encode<T: Encodable>(id: u8, msg: &T) -> Bytes {
+fn encode<T: Encodable>(id: EthMessageID, msg: &T) -> Bytes {
     let mut buf = BytesMut::with_capacity(1 + msg.length());
-    buf.put_u8(id);
+    buf.put_u8(id.to_u8());
     msg.encode(&mut buf);
     buf.freeze()
 }
 
 fn encode_status(status: &StatusMessage) -> Bytes {
     match status {
-        StatusMessage::Legacy(s) => encode(STATUS, s),
-        StatusMessage::Eth69(s) => encode(STATUS, s),
+        StatusMessage::Legacy(s) => encode(EthMessageID::Status, s),
+        StatusMessage::Eth69(s) => encode(EthMessageID::Status, s),
     }
 }
 
@@ -319,12 +299,13 @@ impl Session {
         msg: &[u8],
         handler: &H,
     ) -> std::result::Result<(), Ended> {
-        let Some((&id, mut body)) = msg.split_first() else {
+        let mut body = msg;
+        let Ok(id) = EthMessageID::decode(&mut body) else {
             return Ok(());
         };
         let buf = &mut body;
         match id {
-            STATUS => {
+            EthMessageID::Status => {
                 let status = if self.version < EthVersion::Eth69 {
                     StatusMessage::Legacy(
                         Status::decode(buf).map_err(|e| anyhow!("error decoding status: {e}"))?,
@@ -347,26 +328,28 @@ impl Session {
                     self.status_sent = true;
                 }
             }
-            TRANSACTIONS => match Transactions::<BroadcastTransaction>::decode(buf) {
+            EthMessageID::Transactions => match Transactions::<BroadcastTransaction>::decode(buf) {
                 Ok(txs) => handler.on_transactions(txs.0).await,
                 Err(e) => tracing::error!(error = %e, "failed to decode transactions"),
             },
-            NEW_POOLED_TRANSACTION_HASHES => {
+            EthMessageID::NewPooledTransactionHashes => {
                 let hashes = NewPooledTransactionHashes68::decode(buf)
                     .map_err(|e| anyhow!("error decoding new pooled transaction hashes: {e}"))?;
                 handler.on_announcement(hashes).await;
             }
-            GET_POOLED_TRANSACTIONS => {
+            EthMessageID::GetPooledTransactions => {
                 let req = RequestPair::<GetPooledTransactions>::decode(buf)
                     .map_err(|e| anyhow!("error decoding get pooled transactions: {e}"))?;
                 let res = RequestPair {
                     request_id: req.request_id,
                     message: PooledTransactions::<PooledTransaction>(Vec::new()),
                 };
-                stream.send(encode(POOLED_TRANSACTIONS, &res)).await?;
+                stream
+                    .send(encode(EthMessageID::PooledTransactions, &res))
+                    .await?;
             }
-            POOLED_TRANSACTIONS => self.pooled_transactions(body),
-            GET_BLOCK_HEADERS => {
+            EthMessageID::PooledTransactions => self.pooled_transactions(body),
+            EthMessageID::GetBlockHeaders => {
                 let req = RequestPair::<GetBlockHeaders>::decode(buf)
                     .map_err(|e| anyhow!("error decoding get block headers: {e}"))?;
                 let headers = match &self.bootstrap {
@@ -380,9 +363,9 @@ impl Session {
                     request_id: req.request_id,
                     message: BlockHeaders::<alloy_consensus::Header>(headers),
                 };
-                stream.send(encode(BLOCK_HEADERS, &res)).await?;
+                stream.send(encode(EthMessageID::BlockHeaders, &res)).await?;
             }
-            GET_BLOCK_BODIES => {
+            EthMessageID::GetBlockBodies => {
                 let req = RequestPair::<GetBlockBodies>::decode(buf)
                     .map_err(|e| anyhow!("error decoding get block bodies: {e}"))?;
                 let bodies = match &self.bootstrap {
@@ -396,9 +379,9 @@ impl Session {
                     request_id: req.request_id,
                     message: BlockBodies::<alloy_consensus::BlockBody<BroadcastTransaction>>(bodies),
                 };
-                stream.send(encode(BLOCK_BODIES, &res)).await?;
+                stream.send(encode(EthMessageID::BlockBodies, &res)).await?;
             }
-            GET_RECEIPTS => {
+            EthMessageID::GetReceipts => {
                 let out = if self.version >= EthVersion::Eth70 {
                     let req = RequestPair::<GetReceipts70>::decode(buf)
                         .map_err(|e| anyhow!("error decoding eth/70 get block receipts: {e}"))?;
@@ -406,7 +389,7 @@ impl Session {
                         .receipts(&req.message.block_hashes, req.message.first_block_receipt_index)
                         .await?;
                     encode(
-                        RECEIPTS,
+                        EthMessageID::Receipts,
                         &RequestPair {
                             request_id: req.request_id,
                             message: Receipts70::<WireReceipt> {
@@ -420,7 +403,7 @@ impl Session {
                         .map_err(|e| anyhow!("error decoding get block receipts: {e}"))?;
                     let receipts = self.receipts(&req.message.0, 0).await?;
                     encode(
-                        RECEIPTS,
+                        EthMessageID::Receipts,
                         &RequestPair {
                             request_id: req.request_id,
                             message: Receipts69::<WireReceipt>(receipts),
@@ -429,10 +412,13 @@ impl Session {
                 };
                 stream.send(out).await?;
             }
-            BLOCK_HEADERS | BLOCK_RANGE_UPDATE => {
-                tracing::trace!(code = u64::from(id) + 0x10, "received message");
+            EthMessageID::BlockHeaders | EthMessageID::BlockRangeUpdate => {
+                tracing::trace!(code = u64::from(id.to_u8()) + 0x10, "received message");
             }
-            other => tracing::debug!(code = u64::from(other) + 0x10, "received unhandled message code"),
+            other => tracing::debug!(
+                code = u64::from(other.to_u8()) + 0x10,
+                "received unhandled message code"
+            ),
         }
         Ok(())
     }

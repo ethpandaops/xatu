@@ -414,11 +414,7 @@ impl BeaconNode {
         let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(err)?.data;
         let current = self.meta()?;
         let mut spec = (*current.spec).clone();
-        let fork = |name: &str| spec_u64(&raw, &format!("{name}_FORK_EPOCH")).map(Epoch::new);
-        spec.electra_fork_epoch = fork("ELECTRA");
-        spec.fulu_fork_epoch = fork("FULU");
-        spec.gloas_fork_epoch = fork("GLOAS");
-        spec.heze_fork_epoch = fork("HEZE");
+        set_fork_epochs(&mut spec, &raw);
         let meta = Metadata {
             spec: Arc::new(spec),
             raw,

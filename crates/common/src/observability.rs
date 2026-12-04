@@ -2,8 +2,8 @@ use std::{
     collections::{BTreeMap, HashMap},
     future::Future,
     sync::{
-        Arc, LazyLock, OnceLock,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, LazyLock, Mutex, PoisonError, RwLock,
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
@@ -185,39 +185,43 @@ const OTELGRPC_SCOPE: &str = "go.opentelemetry.io/contrib/instrumentation/google
 const OTEL_CONTRIB_VERSION: &str = "0.70.0";
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
-static ACTIVE_GUARDS: AtomicUsize = AtomicUsize::new(0);
 
 struct Pipeline {
     processor: BatchSpanProcessor,
     sampler: Sampler,
+    service_name: String,
+    config: TracingConfig,
 }
 
-static PIPELINE: OnceLock<Pipeline> = OnceLock::new();
+static PIPELINE: RwLock<Option<Arc<Pipeline>>> = RwLock::new(None);
+static ACTIVE_GUARDS: Mutex<usize> = Mutex::new(0);
+
+fn pipeline() -> Option<Arc<Pipeline>> {
+    PIPELINE.read().unwrap_or_else(PoisonError::into_inner).clone()
+}
 
 #[derive(Debug, Clone)]
 struct Deferred;
 
 impl SpanProcessor for Deferred {
     fn on_start(&self, span: &mut Span, cx: &Context) {
-        if let Some(p) = PIPELINE.get() {
+        if let Some(p) = pipeline() {
             p.processor.on_start(span, cx);
         }
     }
 
     fn on_end(&self, span: SpanData) {
-        if let Some(p) = PIPELINE.get() {
+        if let Some(p) = pipeline() {
             p.processor.on_end(span);
         }
     }
 
     fn force_flush(&self) -> OTelSdkResult {
-        PIPELINE.get().map_or(Ok(()), |p| p.processor.force_flush())
+        pipeline().map_or(Ok(()), |p| p.processor.force_flush())
     }
 
     fn shutdown_with_timeout(&self, timeout: Duration) -> OTelSdkResult {
-        PIPELINE
-            .get()
-            .map_or(Ok(()), |p| p.processor.shutdown_with_timeout(timeout))
+        pipeline().map_or(Ok(()), |p| p.processor.shutdown_with_timeout(timeout))
     }
 }
 
@@ -231,7 +235,7 @@ impl ShouldSample for Deferred {
         attributes: &[KeyValue],
         links: &[Link],
     ) -> SamplingResult {
-        match PIPELINE.get() {
+        match pipeline() {
             Some(p) => p
                 .sampler
                 .should_sample(parent_context, trace_id, name, span_kind, attributes, links),
@@ -287,7 +291,7 @@ pub fn tracer() -> &'static SdkTracer {
 }
 
 /// Flushes and shuts the trace pipeline down (5 s budget) when the last
-/// active guard is dropped.
+/// active guard is dropped. A later [`setup`] starts a new pipeline.
 #[must_use = "dropping the last guard shuts tracing down"]
 pub struct Guard {
     active: bool,
@@ -295,13 +299,21 @@ pub struct Guard {
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        if !self.active || ACTIVE_GUARDS.fetch_sub(1, Ordering::AcqRel) != 1 {
+        if !self.active {
             return;
         }
-        if let Err(e) = PROVIDER.shutdown_with_timeout(SHUTDOWN_TIMEOUT) {
-            tracing::warn!(error = %e, "observability shutdown reported errors");
+        let mut guards = ACTIVE_GUARDS.lock().unwrap_or_else(PoisonError::into_inner);
+        *guards = guards.saturating_sub(1);
+        if *guards > 0 {
+            return;
         }
         ENABLED.store(false, Ordering::Relaxed);
+        let Some(pipeline) = PIPELINE.write().unwrap_or_else(PoisonError::into_inner).take() else {
+            return;
+        };
+        if let Err(e) = pipeline.processor.shutdown_with_timeout(SHUTDOWN_TIMEOUT) {
+            tracing::warn!(error = %e, "observability shutdown reported errors");
+        }
     }
 }
 
@@ -310,10 +322,12 @@ impl Drop for Guard {
 /// context and baggage propagators, and enables spans from `xatu*` crates'
 /// `tracing` spans. Keep the guard alive for the life of the component.
 ///
-/// Every later call in the same process, such as another service under
-/// `xatu run`, validates its own config and then shares the pipeline the first
-/// call created, so all services' spans keep being exported until the last
-/// guard is dropped.
+/// Every later call in the same process while a guard is alive, such as another
+/// service under `xatu run`, validates its own config and then shares the
+/// pipeline the first call created (its exporter, sampling and service name), so
+/// all services' spans keep being exported until the last guard is dropped. A
+/// call after the last guard was dropped, such as a restarted service, starts a
+/// new pipeline from its own config.
 pub fn setup(config: &TracingConfig, service_name: &str, service_version: &str) -> Result<Guard> {
     if !config.enabled {
         return Ok(Guard { active: false });
@@ -326,17 +340,36 @@ pub fn setup(config: &TracingConfig, service_name: &str, service_version: &str) 
     }
     let exporter =
         exporter(config).map_err(|e| anyhow!("create trace provider: creating OTLP trace exporter: {e}"))?;
-    if PIPELINE.get().is_none() {
-        let resource = Resource::builder()
-            .with_service_name(service_name.to_string())
-            .with_attribute(KeyValue::new("service.version", service_version.to_string()))
-            .build();
-        let mut processor = BatchSpanProcessor::builder(exporter).build();
-        processor.set_resource(&resource);
-        let sampler = Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(config.sampling.rate)));
-        let _ = PIPELINE.set(Pipeline { processor, sampler });
+    let mut guards = ACTIVE_GUARDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut active = PIPELINE.write().unwrap_or_else(PoisonError::into_inner);
+    match active.as_deref() {
+        Some(shared) if shared.service_name != service_name || shared.config != *config => {
+            tracing::warn!(
+                service = service_name,
+                tracing_service = shared.service_name,
+                "Tracing is already running in this process; this service's spans use its exporter, sampling and service name"
+            );
+        }
+        Some(_) => {}
+        None => {
+            let resource = Resource::builder()
+                .with_service_name(service_name.to_string())
+                .with_attribute(KeyValue::new("service.version", service_version.to_string()))
+                .build();
+            let mut processor = BatchSpanProcessor::builder(exporter).build();
+            processor.set_resource(&resource);
+            let sampler = Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(config.sampling.rate)));
+            *active = Some(Arc::new(Pipeline {
+                processor,
+                sampler,
+                service_name: service_name.to_string(),
+                config: config.clone(),
+            }));
+        }
     }
-    ACTIVE_GUARDS.fetch_add(1, Ordering::AcqRel);
+    drop(active);
+    *guards += 1;
+    drop(guards);
     opentelemetry::global::set_text_map_propagator(propagator());
     opentelemetry::global::set_tracer_provider(PROVIDER.clone());
     ENABLED.store(true, Ordering::Relaxed);

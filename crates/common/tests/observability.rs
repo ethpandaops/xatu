@@ -47,7 +47,7 @@ fn collector() -> Result<(String, mpsc::Receiver<String>)> {
 }
 
 #[test]
-fn a_second_setup_succeeds_and_spans_export_until_the_last_guard_drops() {
+fn spans_export_until_the_last_guard_drops_and_again_after_a_new_setup() {
     let (endpoint, requests) = collector().unwrap();
     let config = TracingConfig {
         enabled: true,
@@ -69,6 +69,14 @@ fn a_second_setup_succeeds_and_spans_export_until_the_last_guard_drops() {
     drop(second);
 
     assert!(!observability::enabled());
+    assert_eq!(
+        requests.recv_timeout(Duration::from_secs(10)).unwrap(),
+        "POST /v1/traces HTTP/1.1"
+    );
+
+    let restarted = observability::setup(&config, "xatu-server", "test").unwrap();
+    observability::tracer().start("after a restart").end();
+    drop(restarted);
     assert_eq!(
         requests.recv_timeout(Duration::from_secs(10)).unwrap(),
         "POST /v1/traces HTTP/1.1"

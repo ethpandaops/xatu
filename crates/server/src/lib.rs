@@ -157,7 +157,18 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     cfg.validate()?;
     cfg.apply_overrides(&args.overrides())
         .map_err(|e| anyhow!("failed to apply overrides: {e}"))?;
-    start(cfg, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    let (ready, started) = oneshot::channel();
+    tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            if started.await.is_ok() {
+                shutdown_signal().await;
+                shutdown.cancel();
+            }
+        }
+    });
+    start(cfg, shutdown, ready).await?;
     tracing::info!("Xatu server exited - cya!");
     Ok(())
 }
@@ -165,8 +176,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 /// Builds the server of a `xatu run` service from its `config` block, with
 /// the event ingester enabled and the service `name` as its client name salt
 /// unless the block sets them. The returned future sends `ready` once it is
-/// listening, and runs it until a shutdown signal or until `shutdown` is
-/// cancelled; `xatu run` serves its metrics.
+/// listening, and runs it until `shutdown` is cancelled; `xatu run` serves its
+/// metrics and handles signals.
 pub fn service(
     name: &str,
     mut config: serde_yaml::Value,
@@ -373,7 +384,6 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
 
     let _ = ready.send(());
     tokio::select! {
-        () = shutdown_signal() => {}
         () = shutdown.cancelled() => {}
         res = &mut grpc_task => {
             res?;

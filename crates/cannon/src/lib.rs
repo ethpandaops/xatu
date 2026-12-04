@@ -121,7 +121,15 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(location = %args.config.display(), "Loaded config");
     config.validate()?;
     config.apply_overrides(&args.overrides());
-    start(config, CancellationToken::new(), oneshot::channel().0).await?;
+    let shutdown = CancellationToken::new();
+    tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            signal().await;
+            shutdown.cancel();
+        }
+    });
+    start(config, shutdown, oneshot::channel().0).await?;
     tracing::info!("Xatu cannon exited - cya!");
     Ok(())
 }
@@ -130,8 +138,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
 /// service `name` as the default name and deriver positions kept in
 /// `ClickHouse` at `dsn` unless the block sets another coordinator. The
 /// returned future sends `ready` once the derivers are running, and runs them
-/// until a shutdown signal or until `shutdown` is cancelled; `xatu run` serves
-/// its metrics.
+/// until `shutdown` is cancelled; `xatu run` serves its metrics and handles
+/// signals.
 pub fn service(
     name: &str,
     dsn: &str,
@@ -218,7 +226,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
 
     let (derivers, execution_derivers, execution_output) = tokio::select! {
         res = startup => res?,
-        () = shutdown_signal(&shutdown) => {
+        () = shutdown.cancelled() => {
             tracing::info!("Shutting down");
             stop_sinks(&sinks).await?;
             return Ok(());
@@ -248,7 +256,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
 
     let _ = ready.send(());
     let result = tokio::select! {
-        () = shutdown_signal(&shutdown) => Ok(()),
+        () = shutdown.cancelled() => Ok(()),
         Some(res) = join_failure(&mut tasks) => res,
     };
     tracing::info!("Shutting down");
@@ -277,13 +285,6 @@ async fn stop_sinks(sinks: &[Arc<dyn sinks::Sink>]) -> Result<()> {
     Output::new(sinks.to_vec(), String::new())
         .stop(SHUTDOWN_TIMEOUT)
         .await
-}
-
-async fn shutdown_signal(shutdown: &CancellationToken) {
-    tokio::select! {
-        () = signal() => {}
-        () = shutdown.cancelled() => {}
-    }
 }
 
 async fn signal() {

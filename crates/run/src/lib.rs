@@ -341,8 +341,8 @@ async fn signal() {
         }
     };
     tokio::select! {
-        _ = tokio::signal::ctrl_c() => {}
-        () = terminate => {}
+        _ = tokio::signal::ctrl_c() => tracing::info!("Caught signal: interrupt"),
+        () = terminate => tracing::info!("Caught signal: terminated"),
     }
 }
 

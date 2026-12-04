@@ -10525,10 +10525,12 @@ name = "xatu-proto"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "heck",
  "pbjson",
  "pbjson-build",
  "pbjson-types",
  "prost",
+ "prost-types",
  "serde",
  "serde_json",
  "tonic",

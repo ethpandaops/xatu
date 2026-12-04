@@ -6,8 +6,8 @@ use alloy_rlp::Decodable;
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::{
-    BeaconState, Builder, BuilderDepositRequest, BuilderExitRequest, BuilderPendingPayment,
-    BuilderPendingWithdrawal, ExecutionPayloadBidGloas, PayloadAttestation, SignedBeaconBlock,
+    BeaconState, BeaconStateError, Builder, BuilderDepositRequest, BuilderExitRequest, BuilderPendingPayment,
+    BuilderPendingWithdrawal, ExecutionPayloadBidGloas, ForkName, PayloadAttestation, SignedBeaconBlock,
     SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidPq, SignedExecutionPayloadEnvelopeGloas,
 };
 use xatu_proto::xatu::{
@@ -41,18 +41,38 @@ pub(crate) struct GloasEpochState {
 
 impl GloasEpochState {
     pub(crate) fn new(state: &BeaconState<E>) -> Result<Self> {
-        let BeaconState::Gloas(s) = state else {
-            bail!("beacon state is {}, expected gloas", state.fork_name_unchecked());
-        };
+        let fork = state.fork_name_unchecked();
+        if fork != ForkName::Gloas && fork != ForkName::Pq {
+            bail!("beacon state is {fork}, expected gloas or pq");
+        }
+        let field = |e: BeaconStateError| anyhow!("{fork} beacon state: {e:?}");
         Ok(Self {
-            slot: s.slot.as_u64(),
-            latest_block_header_slot: s.latest_block_header.slot.as_u64(),
-            finalized_epoch: s.finalized_checkpoint.epoch.as_u64(),
-            ptc_window: s.ptc_window.iter().map(|c| c.to_vec()).collect(),
-            builders: s.builders.iter().cloned().collect(),
-            builder_pending_payments: s.builder_pending_payments.iter().cloned().collect(),
-            builder_pending_withdrawals: s.builder_pending_withdrawals.iter().cloned().collect(),
-            execution_payload_availability: s.execution_payload_availability.as_ssz_bytes(),
+            slot: state.slot().as_u64(),
+            latest_block_header_slot: state.latest_block_header().slot.as_u64(),
+            finalized_epoch: state.finalized_checkpoint().epoch.as_u64(),
+            ptc_window: state
+                .ptc_window()
+                .map_err(field)?
+                .iter()
+                .map(|c| c.to_vec())
+                .collect(),
+            builders: state.builders().map_err(field)?.iter().cloned().collect(),
+            builder_pending_payments: state
+                .builder_pending_payments()
+                .map_err(field)?
+                .iter()
+                .cloned()
+                .collect(),
+            builder_pending_withdrawals: state
+                .builder_pending_withdrawals()
+                .map_err(field)?
+                .iter()
+                .cloned()
+                .collect(),
+            execution_payload_availability: state
+                .execution_payload_availability()
+                .map_err(field)?
+                .as_ssz_bytes(),
         })
     }
 
@@ -163,7 +183,9 @@ pub(crate) fn builders(ctx: &Ctx, input: &StateInput<'_>) -> Vec<DecoratedEvent>
                 Name::BeaconApiEthV1BeaconStateBuilder,
                 D::EthV1BeaconStateBuilder(x::BuilderData {
                     index: u64v(index as u64),
-                    pubkey: ssz_hex(&b.pubkey),
+                    // A builder's XMSS key is widened to the 48 bytes the builders table holds with 16 leading zero
+                    // bytes, the deposit key form of the PQ beacon API.
+                    pubkey: hex0x(&[&[0u8; 16][..], b.pubkey.as_bytes()].concat()),
                     version: u32v(u32::from(b.version)),
                     execution_address: hex0x(b.execution_address.as_slice()),
                     balance: u64v(b.balance),

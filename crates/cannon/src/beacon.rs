@@ -994,7 +994,7 @@ impl BeaconNode {
         fetch_blobs(&self.client, block_id).await
     }
 
-    async fn fetch_state(&self, state_id: &str, fork: &str) -> Result<BeaconState<E>> {
+    async fn fetch_state(&self, state_id: &str, forks: &[&str]) -> Result<BeaconState<E>> {
         let spec = Arc::clone(&self.meta()?.spec);
         let id = StateId::from_str(state_id).map_err(|e| anyhow!(e))?;
         let path = self.client.get_debug_beacon_states_path(id).map_err(err)?;
@@ -1010,8 +1010,11 @@ impl BeaconNode {
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default()
             .to_string();
-        if version != fork {
-            bail!("beacon state {state_id} has consensus version {version:?}, expected {fork}");
+        if !forks.contains(&version.as_str()) {
+            bail!(
+                "beacon state {state_id} has consensus version {version:?}, expected {}",
+                forks.join(" or ")
+            );
         }
         let bytes = response
             .bytes()
@@ -1033,7 +1036,7 @@ impl BeaconNode {
             .try_get_with(state_id.to_string(), async {
                 let _permit = self.state_sem.acquire().await?;
                 let start = Instant::now();
-                let state = self.fetch_state(state_id, "gloas").await?;
+                let state = self.fetch_state(state_id, &["gloas", "pq"]).await?;
                 let reduced = GloasEpochState::new(&state)
                     .with_context(|| format!("failed to decode beacon state {state_id}"))?;
                 self.metrics
@@ -1048,7 +1051,7 @@ impl BeaconNode {
 
     pub(crate) async fn phase0_state(&self, state_id: &str) -> Result<BeaconState<E>> {
         let start = Instant::now();
-        let state = self.fetch_state(state_id, "phase0").await?;
+        let state = self.fetch_state(state_id, &["phase0"]).await?;
         self.metrics
             .state_fetch
             .with_label_values(&self.labels())

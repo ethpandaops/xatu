@@ -190,13 +190,8 @@ fn os_error_text(e: &std::io::Error) -> String {
         .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
 
-fn request_error_text(e: &reqwest::Error) -> String {
-    let mut url = e.url().cloned();
-    if let Some(u) = url.as_mut()
-        && u.password().is_some()
-    {
-        let _ = u.set_password(Some("***"));
-    }
+fn request_error_text(base: &str, e: &reqwest::Error) -> String {
+    let url = e.url();
     let mut innermost: &dyn std::error::Error = e;
     let mut io = None;
     while let Some(next) = innermost.source() {
@@ -207,7 +202,7 @@ fn request_error_text(e: &reqwest::Error) -> String {
     }
     let cause = if e.is_timeout() {
         "context deadline exceeded (Client.Timeout exceeded while awaiting headers)".to_string()
-    } else if let (true, Some(io), Some(u)) = (e.is_connect(), io, url.as_ref()) {
+    } else if let (true, Some(io), Some(u)) = (e.is_connect(), io, url) {
         format!(
             "dial tcp {}:{}: connect: {}",
             u.host_str().unwrap_or_default(),
@@ -219,8 +214,16 @@ fn request_error_text(e: &reqwest::Error) -> String {
     };
     format!(
         "Get \"{}\": {cause}",
-        url.map_or_else(String::new, |u| u.to_string())
+        url.map_or_else(String::new, |u| request_display(base, u))
     )
+}
+
+fn request_display(base: &str, url: &Url) -> String {
+    let base_path =
+        Url::parse(base).map_or_else(|_| String::new(), |b| b.path().trim_end_matches('/').to_string());
+    let path = url.path().strip_prefix(base_path.as_str()).unwrap_or(url.path());
+    let query = url.query().map_or_else(String::new, |q| format!("?{q}"));
+    format!("{}{path}{query}", xatu_common::redact::origin(base))
 }
 
 fn status_message(status: StatusCode, body: &[u8]) -> String {
@@ -294,7 +297,7 @@ impl RelayClient {
                 };
                 return Err(RelayError::Other(anyhow!(
                     "failed to {op} request: {}",
-                    request_error_text(&e)
+                    request_error_text(&self.url, &e)
                 )));
             }
         };
@@ -443,5 +446,69 @@ impl RelayClient {
             }),
             signature: Some(raw.signature.into()),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn serve(reply: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(reply).await;
+            }
+        });
+        port
+    }
+
+    fn client(port: u16) -> RelayClient {
+        let config = RelayConfig {
+            url: format!("http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET"),
+            name: "relay".into(),
+            batch: None,
+        };
+        RelayClient::new(&config, "mainnet", RelayClient::http_client().unwrap()).unwrap()
+    }
+
+    fn rendered(e: RelayError) -> String {
+        let err = format!("{:#}", anyhow!(e));
+        for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET"] {
+            assert!(!err.contains(secret), "{secret} in {err}");
+        }
+        err
+    }
+
+    #[tokio::test]
+    async fn request_errors_leave_out_the_relay_credentials() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        let params = Params::from([("slot", "1".to_string())]);
+        let err = client(refused)
+            .get_proposer_payload_delivered(&params)
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(
+            rendered(err),
+            format!(
+                "failed to execute request: Get \"http://127.0.0.1:{refused}/relay/v1/data/bidtraces/proposer_payload_delivered?slot=1\": dial tcp 127.0.0.1:{refused}: connect: connection refused"
+            )
+        );
+        let err = client(refused).get_bids(&params).await.err().unwrap();
+        assert_eq!(
+            rendered(err),
+            format!(
+                "failed to make request: Get \"http://127.0.0.1:{refused}/relay/v1/data/bidtraces/builder_blocks_received?slot=1\": dial tcp 127.0.0.1:{refused}: connect: connection refused"
+            )
+        );
+        let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n[").await;
+        let err = client(truncated).get_bids(&params).await.err().unwrap();
+        assert!(rendered(err).starts_with("failed to decode response: "));
     }
 }

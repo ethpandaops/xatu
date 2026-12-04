@@ -32,7 +32,11 @@ pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
         let client = client.clone();
         let url = format!("{base}/{file}");
         async move {
-            let res = client.get(&url).send().await?;
+            let res = client
+                .get(&url)
+                .send()
+                .await
+                .map_err(reqwest::Error::without_url)?;
             if !res.status().is_success() {
                 bail!("unexpected status code: {}", res.status().as_u16());
             }
@@ -165,6 +169,38 @@ pub(crate) fn parse(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn serve(reply: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(reply).await;
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn fetch_errors_leave_out_the_url() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{").await;
+        for port in [refused, truncated] {
+            let url = format!("http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET/?token=QUERYSECRET");
+            let err = format!("{:#}", fetch(&url).await.unwrap_err());
+            assert!(
+                err.starts_with("failed to fetch metadata/genesis.json: "),
+                "{err}"
+            );
+            for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+                assert!(!err.contains(secret), "{secret} in {err}");
+            }
+        }
+    }
 
     const GENESIS: &[u8] = br#"{"config":{"chainId":7032118028},"nonce":"0x0","timestamp":"0x0","extraData":"0x","gasLimit":"0x1c9c380","difficulty":"0x1","alloc":{}}"#;
 

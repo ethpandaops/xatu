@@ -398,7 +398,7 @@ impl Sentry {
         };
         let rsp = match rsp {
             Ok(rsp) => rsp,
-            Err(e) => return Attempt::Failed(e.to_string()),
+            Err(e) => return Attempt::Failed(e.without_url().to_string()),
         };
         let mut stream = rsp.bytes_stream().fuse();
         let mut decoder = sse::Decoder::default();
@@ -1254,6 +1254,61 @@ mod tests {
         async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
             self.0.lock().unwrap().extend(events);
             Ok(())
+        }
+    }
+
+    async fn serve(reply: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(reply).await;
+            }
+        });
+        port
+    }
+
+    fn assert_no_secrets(err: &str) {
+        for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+            assert!(!err.contains(secret), "{secret} in {err}");
+        }
+    }
+
+    #[tokio::test]
+    async fn beacon_request_errors_leave_out_the_address() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        let unauthorized = serve(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n").await;
+        for port in [refused, unauthorized] {
+            let config = Config {
+                ethereum: EthereumConfig {
+                    beacon_node_address: format!(
+                        "http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET?key=QUERYSECRET"
+                    ),
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+            let sentry = Sentry::new(config, String::new(), beacon.clone(), Vec::new());
+            let (queue, _received) = mpsc::channel(1);
+            let url = beacon.url("/eth/v1/events?topics=head");
+            let Attempt::Failed(err) = sentry
+                .stream_events(&url, "head", &queue, &mut Overflow::new())
+                .await
+            else {
+                unreachable!("event stream from port {port} did not fail");
+            };
+            assert_no_secrets(&err);
+            if port == refused {
+                let Err(err) = crate::produce_block_v4::produce(&beacon, 1, "0x00").await else {
+                    unreachable!("block proposal from port {port} did not fail");
+                };
+                assert_no_secrets(&format!("{err:#}"));
+            }
         }
     }
 

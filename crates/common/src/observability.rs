@@ -436,7 +436,8 @@ impl HttpClient for OtlpClient {
             .request(parts.method, parts.uri.to_string())
             .headers(parts.headers)
             .body(body.to_vec())
-            .send()?;
+            .send()
+            .map_err(reqwest::Error::without_url)?;
         let mut out = Response::builder().status(rsp.status());
         if let Some(headers) = out.headers_mut() {
             headers.extend(rsp.headers().clone());
@@ -995,6 +996,26 @@ fn grpc_canonical(code: tonic::Code) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn otlp_export_errors_leave_out_the_endpoint() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = closed.local_addr().unwrap().port();
+        drop(closed);
+        let request = Request::builder()
+            .method("POST")
+            .uri(format!(
+                "http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET?key=QUERYSECRET"
+            ))
+            .body(Bytes::new())
+            .unwrap();
+        let client = OtlpClient(reqwest::blocking::Client::new());
+        let err = futures::executor::block_on(client.send_bytes(request)).unwrap_err();
+        let err = format!("{:#}", anyhow!(err));
+        for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+            assert!(!err.contains(secret), "{secret} in {err}");
+        }
+    }
 
     #[test]
     fn config_defaults_and_keys() {

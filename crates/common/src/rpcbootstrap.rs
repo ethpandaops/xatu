@@ -199,7 +199,7 @@ impl Bootstrap {
             .json(&body)
             .send()
             .await
-            .map_err(|e| anyhow!(post_error(&self.url, &e)))?;
+            .map_err(|e| anyhow!(post_error(&self.url, e)))?;
         let status = res.status();
         let text = res.bytes().await?;
         if !status.is_success() {
@@ -407,11 +407,12 @@ impl Bootstrap {
     }
 }
 
-fn post_error(url: &str, e: &reqwest::Error) -> String {
+fn post_error(url: &str, e: reqwest::Error) -> String {
+    let url = crate::redact::origin(url);
     if e.is_timeout() {
         return format!("Post \"{url}\": context deadline exceeded");
     }
-    let mut source = std::error::Error::source(e);
+    let mut source = std::error::Error::source(&e);
     while let Some(err) = source {
         if let Some(io) = err.downcast_ref::<std::io::Error>()
             && e.is_connect()
@@ -425,7 +426,7 @@ fn post_error(url: &str, e: &reqwest::Error) -> String {
         }
         source = err.source();
     }
-    format!("Post \"{url}\": {e}")
+    format!("Post \"{url}\": {}", e.without_url())
 }
 
 fn check_body_matches_header(
@@ -606,6 +607,58 @@ mod tests {
                 "{id} {number} {time}"
             );
         }
+    }
+
+    async fn serve(reply: &'static [u8]) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let _ = stream.read(&mut [0u8; 4096]).await;
+                let _ = stream.write_all(reply).await;
+            }
+        });
+        port
+    }
+
+    async fn status_error(port: u16) -> String {
+        let url = format!("http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET?apikey=QUERYSECRET");
+        let Err(e) = Bootstrap::shared(&url).unwrap().current_status().await else {
+            unreachable!("status from {url}");
+        };
+        let err = format!("{e:#}");
+        for secret in ["USERSECRET", "PASSSECRET", "PATHSECRET", "QUERYSECRET"] {
+            assert!(!err.contains(secret), "{secret} in {err}");
+        }
+        err
+    }
+
+    #[tokio::test]
+    async fn rpc_errors_name_only_the_endpoint_origin() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let refused = closed.local_addr().unwrap().port();
+        drop(closed);
+        assert_eq!(
+            status_error(refused).await,
+            format!(
+                "fetch network id: Post \"http://127.0.0.1:{refused}\": dial tcp 127.0.0.1:{refused}: connect: connection refused"
+            )
+        );
+        let dropped = serve(b"").await;
+        let err = status_error(dropped).await;
+        assert!(
+            err.starts_with(&format!(
+                "fetch network id: Post \"http://127.0.0.1:{dropped}\": "
+            )),
+            "{err}"
+        );
+        let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{").await;
+        let err = status_error(truncated).await;
+        assert!(
+            err.starts_with("fetch network id: error decoding response body"),
+            "{err}"
+        );
     }
 
     #[test]

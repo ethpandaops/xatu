@@ -197,17 +197,21 @@ fn exec_error_text(binary: &str, e: &std::io::Error) -> String {
     format!("fork/exec {binary}: {text}")
 }
 
-// cryo echoes its RPC URL, basic-auth password included.
+// cryo echoes its RPC URL, credentials, path and query included.
 fn redact_rpc(s: &str, rpc: &str) -> String {
-    let Ok(url) = reqwest::Url::parse(rpc) else {
-        return s.to_string();
-    };
-    let Some(password) = url.password().filter(|p| !p.is_empty()) else {
-        return s.to_string();
-    };
-    let redacted = rpc.replacen(&format!(":{password}@"), ":xxxxx@", 1);
-    let decoded = percent_decode(password);
-    s.replace(rpc, &redacted).replace(&decoded, "xxxxx")
+    let mut out = s.replace(rpc, &xatu_common::redact::origin(rpc));
+    if let Ok(url) = reqwest::Url::parse(rpc) {
+        let secrets = [
+            percent_decode(url.username()),
+            url.password().map_or_else(String::new, percent_decode),
+            url.path().trim_start_matches('/').to_string(),
+            url.query().unwrap_or_default().to_string(),
+        ];
+        for secret in secrets.iter().filter(|s| !s.is_empty()) {
+            out = out.replace(secret.as_str(), "xxxxx");
+        }
+    }
+    out
 }
 
 fn percent_decode(s: &str) -> String {
@@ -233,11 +237,31 @@ fn percent_decode(s: &str) -> String {
 mod tests {
     use super::*;
 
-    #[test]
-    fn redacts_basic_auth_password() {
-        let rpc = "https://user:s3cr%21t@rpc.example.com";
-        let out = redact_rpc(&format!("- source: {rpc}\nfailed s3cr!t"), rpc);
-        assert_eq!(out, "- source: https://user:xxxxx@rpc.example.com\nfailed xxxxx");
+    #[tokio::test]
+    async fn failures_leave_out_the_rpc_credentials() {
+        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cryo = dir.join("cryo");
+        std::fs::write(
+            &cryo,
+            "#!/bin/sh\necho \"- source: $ETH_RPC_URL\"\necho 'GET https://rpc.example.com/v3/PATHSECRET?key=QUERYSECRET: auth P4SS!SECRET for USERSECRET' >&2\nexit 1\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let runner = Runner::new(
+            CryoConfig {
+                binary_path: cryo.to_string_lossy().into_owned(),
+                output_dir: dir.join("out").to_string_lossy().into_owned(),
+                ..CryoConfig::default()
+            },
+            "https://USERSECRET:P4SS%21SECRET@rpc.example.com/v3/PATHSECRET?key=QUERYSECRET".into(),
+        );
+        let err = runner.collect("blocks", 5, 6, &[]).await.err().unwrap();
+        assert_eq!(
+            format!("{err:#}"),
+            "cryo blocks [5:6] failed: exit status 1: - source: https://rpc.example.com; stderr: GET https://rpc.example.com/xxxxx?xxxxx: auth xxxxx for xxxxx"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(redact_rpc("plain", "http://127.0.0.1:8545"), "plain");
     }
 

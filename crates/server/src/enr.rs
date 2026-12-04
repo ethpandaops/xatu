@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use alloy_rlp::{Decodable, Header};
+use alloy_rlp::Bytes;
 use anyhow::{Result, anyhow};
 use enr::{Enr, k256::ecdsa::SigningKey};
 
@@ -30,17 +30,7 @@ pub struct ParsedEnr {
 }
 
 fn raw_bytes(enr: &Enr<SigningKey>, key: &str) -> Option<Vec<u8>> {
-    let mut raw = enr.get_raw_rlp(key)?;
-    let header = Header::decode(&mut raw).ok()?;
-    if header.list || raw.len() < header.payload_length {
-        return None;
-    }
-    Some(raw[..header.payload_length].to_vec())
-}
-
-fn port(enr: &Enr<SigningKey>, key: &str) -> Option<u16> {
-    let mut raw = enr.get_raw_rlp(key)?;
-    u16::decode(&mut raw).ok()
+    enr.get_decodable::<Bytes>(key)?.ok().map(Vec::from)
 }
 
 fn nonzero(p: Option<u16>) -> Option<u32> {
@@ -141,16 +131,13 @@ pub fn parse(record: &str) -> Result<ParsedEnr> {
         ));
     }
     let enr: Enr<SigningKey> = record.parse().map_err(|e| anyhow!("failed to parse enr: {e}"))?;
-    let ip4 = raw_bytes(&enr, "ip").and_then(|b| <[u8; 4]>::try_from(b.as_slice()).ok().map(Ipv4Addr::from));
-    let ip6 =
-        raw_bytes(&enr, "ip6").and_then(|b| <[u8; 16]>::try_from(b.as_slice()).ok().map(Ipv6Addr::from));
     let ports = Ports {
-        udp: port(&enr, "udp"),
-        tcp: port(&enr, "tcp"),
-        udp6: port(&enr, "udp6"),
-        tcp6: port(&enr, "tcp6"),
-        quic: port(&enr, "quic"),
-        quic6: port(&enr, "quic6"),
+        udp: enr.udp4(),
+        tcp: enr.tcp4(),
+        udp6: enr.udp6(),
+        tcp6: enr.tcp6(),
+        quic: enr.get_decodable("quic").and_then(Result::ok),
+        quic6: enr.get_decodable("quic6").and_then(Result::ok),
     };
     let secp256k1 = raw_bytes(&enr, "secp256k1");
     let parsed = ParsedEnr {
@@ -168,7 +155,7 @@ pub fn parse(record: &str) -> Result<ParsedEnr> {
         nfd: raw_bytes(&enr, "nfd"),
         ..ParsedEnr::default()
     };
-    Ok(with_endpoints(parsed, ip4, ip6, &ports))
+    Ok(with_endpoints(parsed, enr.ip4(), enr.ip6(), &ports))
 }
 
 fn parse_enode(record: &str, url: &str) -> Result<ParsedEnr> {

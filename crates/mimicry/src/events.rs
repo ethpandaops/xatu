@@ -6,7 +6,11 @@ use std::{
 use alloy_consensus::{
     EthereumTxEnvelope, Transaction, TxEip4844, TxEip4844WithSidecar, transaction::SignerRecoverable,
 };
-use alloy_eips::{eip2718::Encodable2718, eip7594::BlobTransactionSidecarVariant};
+use alloy_eips::{
+    eip2718::{EIP4844_TX_TYPE_ID, Encodable2718},
+    eip4844::DATA_GAS_PER_BLOB,
+    eip7594::BlobTransactionSidecarVariant,
+};
 use alloy_primitives::{B256, hex};
 use anyhow::{Result, anyhow, bail};
 use regex::Regex;
@@ -24,9 +28,6 @@ use xatu_proto::{
 
 pub(crate) type BroadcastTransaction = EthereumTxEnvelope<TxEip4844>;
 pub(crate) type PooledTransaction = EthereumTxEnvelope<TxEip4844WithSidecar<BlobTransactionSidecarVariant>>;
-
-const BLOB_GAS_PER_BLOB: u64 = 131_072;
-const BLOB_TX_TYPE: u8 = 3;
 
 pub(crate) trait MempoolTransaction: Transaction + Encodable2718 + SignerRecoverable {
     fn mempool_hash(&self) -> B256;
@@ -144,10 +145,10 @@ fn transaction_data<T: MempoolTransaction>(
         gas_fee_cap: fee_cap.to_string(),
         ..Default::default()
     };
-    if tx.ty() == BLOB_TX_TYPE {
+    if tx.ty() == EIP4844_TX_TYPE_ID {
         let hashes = tx.blob_versioned_hashes().unwrap_or_default();
         extra.blob_gas = Some(UInt64Value {
-            value: BLOB_GAS_PER_BLOB * hashes.len() as u64,
+            value: DATA_GAS_PER_BLOB * hashes.len() as u64,
         });
         extra.blob_gas_fee_cap = tx.max_fee_per_blob_gas().unwrap_or_default().to_string();
         extra.blob_hashes = hashes.iter().map(|h| format!("{h:#x}")).collect();

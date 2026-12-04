@@ -1,0 +1,449 @@
+{
+  "cases": [
+    {
+      "event": {
+        "event": {
+          "name": "OTEL_PQ_AGGREGATE_RECEIVED",
+          "date_time": "2027-01-15T08:00:10.300Z",
+          "id": "bd89fb01-44b6-4c76-aee0-762014fa5096"
+        },
+        "meta": {
+          "client": {
+            "name": "test-sentry"
+          }
+        },
+        "OTEL_PQ_AGGREGATE_RECEIVED": {
+          "envelope": {
+            "node_id": "node-b",
+            "service_name": "example-other-client-bn",
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "event_seq": "3",
+            "context_id": "woof-b",
+            "mode": "experiment",
+            "schema_version": "eth.telemetry/0.6",
+            "record_digest": "e74fcb2f0b909e52ed6f501085fd03c08dd74e5cb7cb3b2a66a5fee0a86b6d1f"
+          },
+          "message": {
+            "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+            "transport": "waggle",
+            "slot": "1000",
+            "aggregator_index": "42",
+            "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+          },
+          "attempt": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "id": "woof-recv-1"
+          },
+          "received": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "unix_ns": "1800000010300000000",
+            "mono_ns": "300000000"
+          },
+          "tracking": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "id": "woof-track-2"
+          },
+          "reconstruction_ready": {
+            "time": {
+              "process_id": "44444444-4444-4444-8444-444444444444",
+              "unix_ns": "1800000010295000813",
+              "mono_ns": "295000813"
+            }
+          },
+          "waggle_progress": {
+            "format": "woof_all_64_v1",
+            "header_ready": {
+              "time": {
+                "process_id": "44444444-4444-4444-8444-444444444444",
+                "unix_ns": "1800000010234000000",
+                "mono_ns": "234000000"
+              }
+            },
+            "first_valid_piece": {
+              "time": {
+                "process_id": "44444444-4444-4444-8444-444444444444",
+                "unix_ns": "1800000010235000000",
+                "mono_ns": "235000000"
+              }
+            },
+            "piece_offsets_us": [
+              0,
+              10400,
+              0,
+              31200,
+              41600,
+              800,
+              11200,
+              21600,
+              32000,
+              42400,
+              1600,
+              12000,
+              22400,
+              32800,
+              43200,
+              2400,
+              12800,
+              60000,
+              33600,
+              44000,
+              3200,
+              13600,
+              24000,
+              34400,
+              44800,
+              4000,
+              14400,
+              24800,
+              35200,
+              45600,
+              4800,
+              15200,
+              25600,
+              36000,
+              46400,
+              5600,
+              16000,
+              26400,
+              36800,
+              47200,
+              6400,
+              16800,
+              27200,
+              37600,
+              48000,
+              7200,
+              17600,
+              28000,
+              38400,
+              48800,
+              8000,
+              18400,
+              28800,
+              39200,
+              49600,
+              8800,
+              19200,
+              29600,
+              40000,
+              50400,
+              9600,
+              20000,
+              30400,
+              40800
+            ]
+          }
+        }
+      },
+      "copies": 2,
+      "readback": {
+        "otel_pq_aggregate_received": {
+          "order_by": "record_digest",
+          "final_rows": true,
+          "rows": [
+            {
+              "record_digest": "e74fcb2f0b909e52ed6f501085fd03c08dd74e5cb7cb3b2a66a5fee0a86b6d1f",
+              "event_seq": "3",
+              "message_transport": "waggle",
+              "message_slot": "1000",
+              "message_aggregator_index": "42",
+              "reconstruction_ready_date_time": "2027-01-15 08:00:10.295000813",
+              "reconstruction_ready_mono_ns": "295000813",
+              "reconstruction_ready_missing": "NULL",
+              "waggle_progress_format": "woof_all_64_v1",
+              "waggle_progress_piece_offsets_us": "[0,10400,0,31200,41600,800,11200,21600,32000,42400,1600,12000,22400,32800,43200,2400,12800,60000,33600,44000,3200,13600,24000,34400,44800,4000,14400,24800,35200,45600,4800,15200,25600,36000,46400,5600,16000,26400,36800,47200,6400,16800,27200,37600,48000,7200,17600,28000,38400,48800,8000,18400,28800,39200,49600,8800,19200,29600,40000,50400,9600,20000,30400,40800]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "event": {
+          "name": "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE",
+          "date_time": "2027-01-15T08:00:10.270Z",
+          "id": "da0fc4a2-f8c4-46de-839c-e40a2d58de8f"
+        },
+        "meta": {
+          "client": {
+            "name": "test-sentry"
+          }
+        },
+        "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE": {
+          "envelope": {
+            "node_id": "node-b",
+            "service_name": "example-other-client-bn",
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "event_seq": "102",
+            "context_id": "woof-b",
+            "mode": "experiment",
+            "schema_version": "eth.telemetry/0.6",
+            "record_digest": "4a3ec5781ccd1f7e4eefd4da640262fd681203d1f00b5749ca763ba69866a8e8"
+          },
+          "message": {
+            "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+            "transport": "waggle",
+            "slot": "1000",
+            "aggregator_index": "42",
+            "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+          },
+          "tracking": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "id": "probe-empty"
+          },
+          "terminal": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "unix_ns": "1800000010270000000",
+            "mono_ns": "270000000"
+          },
+          "outcome": "expired",
+          "reason": "timeout",
+          "reconstruction_ready": {
+            "missing": "not_reached"
+          },
+          "waggle_progress": {
+            "format": "woof_all_64_v1",
+            "header_ready": {
+              "missing": "not_exposed"
+            },
+            "first_valid_piece": {
+              "missing": "not_reached"
+            },
+            "piece_offsets_us": [
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295,
+              4294967295
+            ]
+          }
+        }
+      },
+      "copies": 2,
+      "readback": {
+        "otel_pq_aggregate_receive_incomplete": {
+          "order_by": "record_digest",
+          "final_rows": true,
+          "rows": [
+            {
+              "record_digest": "4a3ec5781ccd1f7e4eefd4da640262fd681203d1f00b5749ca763ba69866a8e8",
+              "event_seq": "102",
+              "message_transport": "waggle",
+              "message_slot": "1000",
+              "message_aggregator_index": "42",
+              "reason": "timeout",
+              "tracking_id": "probe-empty",
+              "reconstruction_ready_date_time": "NULL",
+              "reconstruction_ready_mono_ns": "NULL",
+              "reconstruction_ready_missing": "not_reached",
+              "waggle_progress_format": "woof_all_64_v1",
+              "waggle_progress_piece_offsets_us": "[4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295]",
+              "waggle_progress_first_valid_piece_missing": "not_reached"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "event": {
+          "name": "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE",
+          "date_time": "2027-01-15T08:00:10.270Z",
+          "id": "ef227b8e-805f-477a-8d0e-b740aa598399"
+        },
+        "meta": {
+          "client": {
+            "name": "test-sentry"
+          }
+        },
+        "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE": {
+          "envelope": {
+            "node_id": "node-b",
+            "service_name": "example-other-client-bn",
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "event_seq": "103",
+            "context_id": "woof-b",
+            "mode": "experiment",
+            "schema_version": "eth.telemetry/0.6",
+            "record_digest": "b0bff121a2f41b6bfdae557344a6df4ca0822a3d1b36da21df654aa7ca1edf3d"
+          },
+          "message": {
+            "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+            "transport": "waggle",
+            "slot": "1000",
+            "aggregator_index": "42",
+            "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+          },
+          "tracking": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "id": "probe-omitted"
+          },
+          "terminal": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "unix_ns": "1800000010270000000",
+            "mono_ns": "270000000"
+          },
+          "outcome": "expired",
+          "reason": "evicted",
+          "reconstruction_ready": {
+            "missing": "not_reached"
+          }
+        }
+      },
+      "copies": 2,
+      "readback": {
+        "otel_pq_aggregate_receive_incomplete": {
+          "order_by": "record_digest",
+          "final_rows": true,
+          "rows": [
+            {
+              "record_digest": "b0bff121a2f41b6bfdae557344a6df4ca0822a3d1b36da21df654aa7ca1edf3d",
+              "event_seq": "103",
+              "message_transport": "waggle",
+              "message_slot": "1000",
+              "message_aggregator_index": "42",
+              "reason": "evicted",
+              "tracking_id": "probe-omitted",
+              "reconstruction_ready_date_time": "NULL",
+              "reconstruction_ready_mono_ns": "NULL",
+              "reconstruction_ready_missing": "not_reached",
+              "waggle_progress_format": "NULL",
+              "waggle_progress_piece_offsets_us": "[]",
+              "waggle_progress_first_valid_piece_missing": "NULL"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "event": {
+        "event": {
+          "name": "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE",
+          "date_time": "2027-01-15T08:00:10.270Z",
+          "id": "44f56cb7-2bf6-49bf-802e-57ab14b758ae"
+        },
+        "meta": {
+          "client": {
+            "name": "test-sentry"
+          }
+        },
+        "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE": {
+          "envelope": {
+            "node_id": "node-b",
+            "service_name": "example-other-client-bn",
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "event_seq": "103",
+            "context_id": "woof-b",
+            "mode": "experiment",
+            "schema_version": "eth.telemetry/0.6",
+            "record_digest": "f29daa658762009d6b53675e1459b36969cd95ac99a9d513808e994ec4ab9444"
+          },
+          "message": {
+            "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+            "transport": "waggle",
+            "slot": "1000",
+            "aggregator_index": "42",
+            "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+          },
+          "tracking": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "id": "probe-omitted"
+          },
+          "terminal": {
+            "process_id": "44444444-4444-4444-8444-444444444444",
+            "unix_ns": "1800000010270000000",
+            "mono_ns": "270000000"
+          },
+          "outcome": "expired",
+          "reason": "timeout",
+          "reconstruction_ready": {
+            "missing": "not_reached"
+          }
+        }
+      },
+      "copies": 2,
+      "readback": {
+        "otel_pq_aggregate_receive_incomplete": {
+          "order_by": "record_digest",
+          "final_rows": true,
+          "rows": [
+            {
+              "record_digest": "f29daa658762009d6b53675e1459b36969cd95ac99a9d513808e994ec4ab9444",
+              "event_seq": "103",
+              "message_transport": "waggle",
+              "message_slot": "1000",
+              "message_aggregator_index": "42",
+              "reason": "timeout",
+              "tracking_id": "probe-omitted",
+              "reconstruction_ready_date_time": "NULL",
+              "reconstruction_ready_mono_ns": "NULL",
+              "reconstruction_ready_missing": "not_reached",
+              "waggle_progress_format": "NULL",
+              "waggle_progress_piece_offsets_us": "[]",
+              "waggle_progress_first_valid_piece_missing": "NULL"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

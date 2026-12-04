@@ -2,7 +2,6 @@
 // no v2 endpoint, so the JSON is decoded here.
 
 use std::{
-    collections::BTreeMap,
     sync::{
         Arc,
         atomic::{AtomicI64, Ordering},
@@ -157,27 +156,16 @@ impl ForkChoice {
     }
 }
 
-fn canonical(v: Value) -> Value {
-    match v {
-        Value::Object(m) => {
-            let sorted: BTreeMap<String, Value> = m.into_iter().map(|(k, v)| (k, canonical(v))).collect();
-            Value::Object(sorted.into_iter().collect())
-        }
-        Value::Array(a) => Value::Array(a.into_iter().map(canonical).collect()),
-        other => other,
-    }
-}
-
 fn marshal(map: Option<serde_json::Map<String, Value>>) -> String {
     match map {
         None => "null".to_string(),
-        Some(m) => canonical(Value::Object(m)).to_string(),
+        Some(m) => Value::Object(m).to_string(),
     }
 }
 
 fn marshal_top(map: Option<serde_json::Map<String, Value>>) -> String {
     match map {
-        Some(m) if !m.is_empty() => canonical(Value::Object(m)).to_string(),
+        Some(m) if !m.is_empty() => Value::Object(m).to_string(),
         _ => String::new(),
     }
 }

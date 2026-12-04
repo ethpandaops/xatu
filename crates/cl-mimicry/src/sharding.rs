@@ -158,10 +158,6 @@ impl UnifiedSharder {
                 event_type_constraint: constraint,
             });
         }
-        for (pattern, cfg) in &topics {
-            cfg.validate(pattern)
-                .map_err(|e| anyhow!("invalid sharding config: {e}"))?;
-        }
         Ok(Self {
             topics,
             no_sharding_key_enabled: config.no_sharding_key_events.as_ref().is_none_or(|c| c.enabled),

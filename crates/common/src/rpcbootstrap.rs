@@ -8,7 +8,6 @@ use alloy_consensus::{BlockBody, EMPTY_OMMER_ROOT_HASH, EMPTY_ROOT_HASH, Header}
 use alloy_eips::{
     BlockHashOrNumber,
     eip4895::{Withdrawal, Withdrawals},
-    eip7910::{EthConfig, EthForkConfig},
 };
 use alloy_primitives::{Address, B256, B512, Bytes, Log, LogData, U8, U64, U256, hex};
 use alloy_rlp::{BufMut, Encodable};
@@ -43,6 +42,19 @@ fn chain_spec(network_id: u64) -> Option<&'static ChainSpec> {
         560_048 => Some(&HOODI),
         _ => None,
     }
+}
+
+#[derive(Deserialize)]
+struct EthConfig {
+    current: EthForkConfig,
+    next: Option<EthForkConfig>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EthForkConfig {
+    activation_time: u64,
+    fork_id: Bytes,
 }
 
 fn fork_hash(config: &EthForkConfig) -> Result<ForkHash> {
@@ -845,6 +857,22 @@ mod tests {
                 hex::encode(amsterdam.0)
             ))
         );
+    }
+
+    #[tokio::test]
+    async fn status_reads_only_the_fork_fields_of_eth_config() {
+        let hoodi = rpc_node(
+            560_048,
+            2_000_000,
+            1_795_000_000,
+            Some(json!({
+                "current": {"activationTime": HOODI_BPO2, "forkId": "0x23aa1351"},
+                "next": {"activationTime": HOODI_AMSTERDAM, "forkId": "0x3ae0b2e6"},
+            })),
+        )
+        .await;
+        let status = hoodi.status(EthVersion::Eth69, None).await.unwrap();
+        assert_eq!(advertised(&status), ("23aa1351".to_string(), HOODI_AMSTERDAM));
     }
 
     #[tokio::test]

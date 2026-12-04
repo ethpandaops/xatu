@@ -3,6 +3,7 @@ pub mod duration;
 pub mod filter;
 pub mod logging;
 pub mod metrics;
+pub mod net;
 pub mod observability;
 pub mod output;
 pub mod parity;

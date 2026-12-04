@@ -16,7 +16,7 @@ use std::{io::Read, sync::Arc};
 
 #[cfg(feature = "heap-profiling")]
 use anyhow::Context;
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use axum::{
     Router,
     extract::{Path, Query},
@@ -67,16 +67,10 @@ const PROFILES: [(&str, &str); 3] = [
 /// Fails with `listen tcp <addr>: bind: <reason>` when the address
 /// cannot be bound.
 pub async fn serve(addr: &str) -> Result<()> {
-    let listener = tokio::net::TcpListener::bind(crate::metrics::normalize_addr(addr))
-        .await
-        .map_err(|e| anyhow!("listen tcp {addr}: bind: {}", os_error_text(&e)))?;
+    let listener = crate::net::bind(addr).await?;
     #[cfg(feature = "heap-profiling")]
     activate_heap_profiling().await;
-    tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, router()).await {
-            tracing::error!(error = %e, "pprof server failed");
-        }
-    });
+    crate::net::serve(listener, router());
     Ok(())
 }
 
@@ -111,15 +105,6 @@ async fn activate_heap_profiling() {
     {
         tracing::warn!(error = %e, "Failed to activate jemalloc heap profiling");
     }
-}
-
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
 
 fn serve_error(status: StatusCode, text: &str) -> Response {

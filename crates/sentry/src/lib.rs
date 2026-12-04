@@ -144,15 +144,8 @@ async fn start(
 
     if !config.metrics_addr.is_empty() {
         tracing::info!(module = "sentry", "Serving metrics at {}", config.metrics_addr);
-        let addr = xatu_common::metrics::normalize_addr(&config.metrics_addr);
-        let listener = tokio::net::TcpListener::bind(&addr)
-            .await
-            .map_err(|e| anyhow!("listen tcp {}: bind: {}", config.metrics_addr, os_error_text(&e)))?;
-        tokio::spawn(async move {
-            if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
-                tracing::error!(module = "sentry", error = %e, "metrics server failed");
-            }
-        });
+        let listener = xatu_common::net::bind(&config.metrics_addr).await?;
+        xatu_common::net::serve(listener, xatu_common::metrics::router());
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!(module = "sentry", "Serving pprof at {addr}");
@@ -256,15 +249,6 @@ const DEFAULT_SUBSCRIBES_ATTESTATION: bool = true;
 const SUMMARY_INTERVAL: Duration = Duration::from_secs(60);
 
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(240);
-
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
-}
 
 /// Effective config after defaults and the preset, plus keys the YAML set
 /// that the config ignores.

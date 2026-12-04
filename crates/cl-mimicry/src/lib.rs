@@ -150,11 +150,7 @@ async fn serve_metrics(addr: &str) -> Result<()> {
         .await
         .with_context(|| format!("failed to bind metrics address {addr}"))?;
     tracing::info!(module = MODULE, "Serving metrics at {addr}");
-    tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
-            tracing::error!(module = MODULE, error = %e, "metrics server failed");
-        }
-    });
+    xatu_common::net::serve(listener, xatu_common::metrics::router());
     Ok(())
 }
 
@@ -163,12 +159,7 @@ async fn serve_probe(addr: &str) -> Result<()> {
         .await
         .with_context(|| format!("failed to bind probe address {addr}"))?;
     tracing::info!(module = MODULE, "Serving probe at {addr}");
-    let app = axum::Router::new().fallback(|| async { "OK" });
-    tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, app).await {
-            tracing::error!(module = MODULE, error = %e, "probe server failed");
-        }
-    });
+    xatu_common::net::serve(listener, axum::Router::new().fallback(|| async { "OK" }));
     Ok(())
 }
 

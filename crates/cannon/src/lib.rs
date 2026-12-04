@@ -298,26 +298,9 @@ fn serve_metrics(addr: &str) {
         return;
     }
     tracing::info!("Serving metrics at {addr}");
-    let listen = xatu_common::metrics::normalize_addr(addr);
-    let addr = addr.to_string();
-    tokio::spawn(async move {
-        let listener = match tokio::net::TcpListener::bind(&listen).await {
-            Ok(l) => l,
-            Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", os_error_text(&e))),
-        };
-        if let Err(e) = axum::serve(listener, xatu_common::metrics::router()).await {
-            xatu_common::logging::fatal(&e.to_string());
-        }
+    xatu_common::net::spawn_server(addr.to_string(), xatu_common::metrics::router(), |addr, e| {
+        xatu_common::logging::fatal(&xatu_common::net::bind_error(addr, &e));
     });
-}
-
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
 
 fn spawn_ntp(server: String, drift: Arc<AtomicI64>) {

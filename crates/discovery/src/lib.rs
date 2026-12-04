@@ -215,16 +215,8 @@ fn serve_metrics(addr: &str) {
         return;
     }
     tracing::info!("Serving metrics at {addr}");
-    let addr = xatu_common::metrics::normalize_addr(addr);
-    tokio::spawn(async move {
-        let served = async {
-            let listener = tokio::net::TcpListener::bind(&addr).await?;
-            axum::serve(listener, xatu_common::metrics::router()).await?;
-            Ok::<_, anyhow::Error>(())
-        };
-        if let Err(e) = served.await {
-            tracing::error!(error = %e, "Metrics server error");
-        }
+    xatu_common::net::spawn_server(addr.to_string(), xatu_common::metrics::router(), |_, e| {
+        tracing::error!(error = %e, "Metrics server error");
     });
 }
 

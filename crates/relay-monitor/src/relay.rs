@@ -181,15 +181,6 @@ fn parse_i64(field: &str, v: &str) -> Result<i64> {
         .map_err(|e| anyhow!("failed to parse {field} {v:?}: {e}"))
 }
 
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
-}
-
 fn request_error_text(e: &reqwest::Error) -> String {
     let mut url = e.url().cloned();
     if let Some(u) = url.as_mut()
@@ -212,7 +203,7 @@ fn request_error_text(e: &reqwest::Error) -> String {
             "dial tcp {}:{}: connect: {}",
             u.host_str().unwrap_or_default(),
             u.port_or_known_default().unwrap_or_default(),
-            os_error_text(io)
+            xatu_common::net::os_error_text(io)
         )
     } else {
         innermost.to_string()

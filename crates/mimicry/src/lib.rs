@@ -187,10 +187,8 @@ fn spawn_metrics(addr: String) {
     if addr.is_empty() {
         return;
     }
-    tokio::spawn(async move {
-        tracing::info!("Serving metrics at {addr}");
-        serve(&addr, xatu_common::metrics::router()).await;
-    });
+    tracing::info!("Serving metrics at {addr}");
+    serve(addr, xatu_common::metrics::router());
 }
 
 fn spawn_probe(addr: String, capture_delay: Duration) {
@@ -202,29 +200,14 @@ fn spawn_probe(addr: String, capture_delay: Duration) {
             (StatusCode::SERVICE_UNAVAILABLE, "Service is not ready yet")
         }
     });
-    tokio::spawn(async move {
-        tracing::info!("Serving probe at {addr}");
-        serve(&addr, app).await;
+    tracing::info!("Serving probe at {addr}");
+    serve(addr, app);
+}
+
+fn serve(addr: String, app: Router) {
+    xatu_common::net::spawn_server(addr, app, |addr, e| {
+        xatu_common::logging::fatal(&xatu_common::net::bind_error(addr, &e));
     });
-}
-
-async fn serve(addr: &str, app: Router) {
-    let listener = match tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr)).await {
-        Ok(listener) => listener,
-        Err(e) => xatu_common::logging::fatal(&format!("listen tcp {addr}: bind: {}", os_error_text(&e))),
-    };
-    if let Err(e) = axum::serve(listener, app).await {
-        xatu_common::logging::fatal(&os_error_text(&e));
-    }
-}
-
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
 }
 
 fn signed_duration(nanos: i64) -> String {

@@ -61,16 +61,7 @@ pub fn read(path: &Path) -> Result<String> {
 }
 
 pub fn open_error(path: &Path, e: &std::io::Error) -> anyhow::Error {
-    anyhow!("open {}: {}", path.display(), os_error_text(e))
-}
-
-fn os_error_text(e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect())
+    anyhow!("open {}: {}", path.display(), crate::net::os_error_text(e))
 }
 
 /// Drops mapping entries whose value is `null`, so they decode to the field's

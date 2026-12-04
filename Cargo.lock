@@ -10446,7 +10446,6 @@ dependencies = [
  "alloy-rlp",
  "anyhow",
  "async-trait",
- "axum",
  "clap",
  "crc32fast",
  "discv5",
@@ -10573,7 +10572,6 @@ name = "xatu-run"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "axum",
  "clap",
  "serde",
  "serde_json",

@@ -179,27 +179,10 @@ async fn start(config: Config) -> Result<()> {
     Ok(())
 }
 
-fn listen_error(addr: &str, e: &std::io::Error) -> String {
-    let text = e.to_string();
-    let text = text.split(" (os error").next().unwrap_or(&text);
-    let mut chars = text.chars();
-    let text: String = chars
-        .next()
-        .map_or_else(String::new, |c| c.to_lowercase().chain(chars).collect());
-    format!("listen tcp {addr}: bind: {text}")
-}
-
 fn serve(addr: String, what: &'static str, app: axum::Router) {
-    tokio::spawn(async move {
-        tracing::info!("Serving {what} at {addr}");
-        let listener = match tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(&addr)).await
-        {
-            Ok(l) => l,
-            Err(e) => xatu_common::logging::fatal(&listen_error(&addr, &e)),
-        };
-        if let Err(e) = axum::serve(listener, app).await {
-            xatu_common::logging::fatal(&e.to_string());
-        }
+    tracing::info!("Serving {what} at {addr}");
+    xatu_common::net::spawn_server(addr, app, |addr, e| {
+        xatu_common::logging::fatal(&xatu_common::net::bind_error(addr, &e));
     });
 }
 

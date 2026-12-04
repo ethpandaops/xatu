@@ -24,7 +24,7 @@ use crate::{
 #[derive(Debug)]
 pub enum RouteError {
     Unknown(String),
-    Invalid(String, &'static str),
+    Invalid(String, std::borrow::Cow<'static, str>),
 }
 
 impl std::fmt::Display for RouteError {
@@ -194,6 +194,61 @@ routes! {
     "LIBP2P_TRACE_RPC_DATA_COLUMN_CUSTODY_PROBE" => Libp2pTraceRpcDataColumnCustodyProbe,
 }
 
+macro_rules! telemetry {
+    (
+        envelope: { $($ename:literal => $evariant:ident,)* }
+        metric: { $($mname:literal => $mvariant:ident,)* }
+    ) => {
+        /// Validates a client telemetry event a sentry received over OTLP, or
+        /// returns `None` for other event types.
+        fn validate_telemetry(name: &str, data: Option<&Data>) -> Option<Result<(), String>> {
+            let failure = match (name, data) {
+                $(($ename, Some(Data::$evariant(d))) => d
+                    .envelope
+                    .as_ref()
+                    .is_none_or(|e| e.process_id.is_empty() || e.event_seq.is_none())
+                    .then(|| format!("{name} telemetry envelope is missing process_id or event_seq")),)*
+                $(($mname, Some(Data::$mvariant(d))) => d
+                    .metric
+                    .as_ref()
+                    .is_none_or(|m| m.process_id.is_empty() || m.time_unix_ns.is_none())
+                    .then(|| format!("{name} metric is missing process_id or time")),)*
+                ($($ename)|* | $($mname)|*, _) => Some(format!("event data is not {name}")),
+                _ => return None,
+            };
+            Some(failure.map_or(Ok(()), Err))
+        }
+    };
+}
+
+telemetry! {
+    envelope: {
+        "OTEL_PQ_CONTEXT" => OtelPqContext,
+        "OTEL_PQ_AGGREGATE_RECEIVED" => OtelPqAggregateReceived,
+        "OTEL_PQ_AGGREGATE_PROCESSED" => OtelPqAggregateProcessed,
+        "OTEL_PQ_AGGREGATE_PUBLISHED" => OtelPqAggregatePublished,
+        "OTEL_PQ_VALIDATION_BATCH" => OtelPqValidationBatch,
+        "OTEL_PQ_OPERATION_ADMITTED" => OtelPqOperationAdmitted,
+        "OTEL_PQ_OPERATION_COMPLETED" => OtelPqOperationCompleted,
+        "OTEL_PQ_DUTY_SCHEDULED" => OtelPqDutyScheduled,
+        "OTEL_PQ_DUTY_COMPLETED" => OtelPqDutyCompleted,
+        "OTEL_PQ_AGGREGATE_TRAFFIC" => OtelPqAggregateTraffic,
+        "OTEL_CL_CONTEXT" => OtelClContext,
+        "OTEL_CL_OBJECT_PUBLISHED" => OtelClObjectPublished,
+        "OTEL_CL_OBJECT_RECEIVED" => OtelClObjectReceived,
+        "OTEL_CL_OBJECT_PROCESSED" => OtelClObjectProcessed,
+        "OTEL_CL_OBJECT_STAGE" => OtelClObjectStage,
+        "OTEL_CL_TRAFFIC_CONTEXT" => OtelClTrafficContext,
+        "OTEL_PQ_AGGREGATE_PUBLICATION" => OtelPqAggregatePublication,
+        "OTEL_CL_OBJECT_PUBLICATION" => OtelClObjectPublication,
+    }
+    metric: {
+        "OTEL_METRICS_SUM" => OtelMetricsSum,
+        "OTEL_METRICS_GAUGE" => OtelMetricsGauge,
+        "OTEL_METRICS_HISTOGRAM" => OtelMetricsHistogram,
+    }
+}
+
 fn sv(v: Option<&StringValue>) -> &str {
     v.map_or("", |s| s.value.as_str())
 }
@@ -217,12 +272,20 @@ impl StateRoot for Option<StringValue> {
 #[allow(deprecated, reason = "deprecated event payloads are still ingested")]
 pub fn validate(name: &str, ev: &DecoratedEvent) -> Result<(), RouteError> {
     let data = ev.data.as_ref();
+    if let Some(result) = validate_telemetry(name, data) {
+        return result.map_err(|why| RouteError::Invalid(name.to_string(), why.into()));
+    }
     match data_matches(name, data) {
         None => return Err(RouteError::Unknown(name.to_string())),
-        Some(false) => return Err(RouteError::Invalid(name.to_string(), "failed to cast event data")),
+        Some(false) => {
+            return Err(RouteError::Invalid(
+                name.to_string(),
+                "failed to cast event data".into(),
+            ));
+        }
         Some(true) => {}
     }
-    let invalid = |why| Err(RouteError::Invalid(name.to_string(), why));
+    let invalid = |why: &'static str| Err(RouteError::Invalid(name.to_string(), why.into()));
     match data {
         Some(Data::EthV1BeaconStateRandao(d)) if d.randao.is_empty() => invalid("randao is empty"),
         Some(Data::EthV1ForkChoiceReorg(d)) if d.before.is_none() && d.after.is_none() => {
@@ -270,7 +333,7 @@ fn v1_state_root<'a>(version: &str, msg: Option<&'a event_block::Message>) -> Op
     })
 }
 
-fn v2_state_root<'a>(version: &str, msg: Option<&'a event_block_v2::Message>) -> Option<&'a str> {
+fn v2_state_root<'a>(version: &str, msg: Option<&'a event_block_v2::Message>, pq: bool) -> Option<&'a str> {
     use event_block_v2::Message as M;
     Some(match (version, msg?) {
         ("phase0", M::Phase0Block(b)) => b.state_root.root(),
@@ -281,6 +344,7 @@ fn v2_state_root<'a>(version: &str, msg: Option<&'a event_block_v2::Message>) ->
         ("electra", M::ElectraBlock(b)) => b.state_root.root(),
         ("fulu", M::FuluBlock(b)) => b.state_root.root(),
         ("gloas", M::GloasBlock(b)) => b.state_root.root(),
+        ("pq", M::PqBlock(b)) if pq => b.state_root.root(),
         _ => return None,
     })
 }
@@ -313,7 +377,7 @@ pub async fn filter(ev: &DecoratedEvent, cache: &Cache) -> bool {
         }
         (Some(Data::EthV2BeaconBlockV2(d)), Some(ClientData::EthV2BeaconBlockV2(a))) => {
             let version = a.version.as_str();
-            match v2_state_root(version, d.message.as_ref()) {
+            match v2_state_root(version, d.message.as_ref(), true) {
                 Some(hash) if !hash.is_empty() => {
                     !a.finalized_when_requested && seen_before(cache, hash, version).await
                 }
@@ -321,7 +385,7 @@ pub async fn filter(ev: &DecoratedEvent, cache: &Cache) -> bool {
             }
         }
         (Some(Data::EthV3ValidatorBlock(d)), Some(ClientData::EthV3ValidatorBlock(a))) => {
-            v2_state_root(&a.version, d.message.as_ref()).is_none_or(str::is_empty)
+            v2_state_root(&a.version, d.message.as_ref(), false).is_none_or(str::is_empty)
         }
         (Some(Data::EthV2BeaconBlock(_) | Data::EthV2BeaconBlockV2(_) | Data::EthV3ValidatorBlock(_)), _) => {
             true
@@ -524,6 +588,114 @@ mod tests {
             validate("BEACON_API_ETH_V1_EVENTS_UNKNOWN", &ev),
             Err(RouteError::Unknown(_))
         ));
+    }
+
+    #[test]
+    fn telemetry_events_need_their_payload_and_identity() {
+        use pbjson_types::UInt64Value;
+        use xatu_proto::xatu::telemetry::{Envelope, metrics, pq};
+
+        let event = |data| DecoratedEvent {
+            event: Some(Event::default()),
+            data: Some(data),
+            ..Default::default()
+        };
+        let envelope = Envelope {
+            process_id: "11111111-1111-4111-8111-111111111111".into(),
+            event_seq: Some(UInt64Value { value: 0 }),
+            ..Default::default()
+        };
+        let scheduled = event(Data::OtelPqDutyScheduled(pq::DutyScheduled {
+            envelope: Some(envelope.clone()),
+            ..Default::default()
+        }));
+        assert!(validate("OTEL_PQ_DUTY_SCHEDULED", &scheduled).is_ok());
+        assert_eq!(
+            validate("OTEL_PQ_DUTY_COMPLETED", &scheduled).map_err(|e| e.to_string()),
+            Err(
+                "OTEL_PQ_DUTY_COMPLETED event failed validation: event data is not OTEL_PQ_DUTY_COMPLETED"
+                    .into()
+            )
+        );
+        let anonymous = event(Data::OtelPqContext(pq::Context {
+            envelope: Some(Envelope::default()),
+            ..Default::default()
+        }));
+        assert_eq!(
+            validate("OTEL_PQ_CONTEXT", &anonymous).map_err(|e| e.to_string()),
+            Err("OTEL_PQ_CONTEXT event failed validation: OTEL_PQ_CONTEXT telemetry envelope is missing process_id or event_seq".into())
+        );
+        assert!(validate("OTEL_PQ_CONTEXT", &DecoratedEvent::default()).is_err());
+
+        let metric = metrics::Metric {
+            process_id: envelope.process_id,
+            time_unix_ns: Some(UInt64Value { value: 1 }),
+            ..Default::default()
+        };
+        let sum = event(Data::OtelMetricsSum(metrics::Sum {
+            metric: Some(metric.clone()),
+            ..Default::default()
+        }));
+        assert!(validate("OTEL_METRICS_SUM", &sum).is_ok());
+        assert!(validate("OTEL_METRICS_GAUGE", &sum).is_err());
+        let untimed = event(Data::OtelMetricsGauge(metrics::Gauge {
+            metric: Some(metrics::Metric {
+                time_unix_ns: None,
+                ..metric
+            }),
+            ..Default::default()
+        }));
+        assert_eq!(
+            validate("OTEL_METRICS_GAUGE", &untimed).map_err(|e| e.to_string()),
+            Err("OTEL_METRICS_GAUGE event failed validation: OTEL_METRICS_GAUGE metric is missing process_id or time".into())
+        );
+    }
+
+    #[tokio::test]
+    async fn telemetry_events_are_never_filtered() {
+        let cache = Cache::new(&crate::store::Config::default()).unwrap();
+        let ev = DecoratedEvent {
+            data: Some(Data::OtelPqContext(
+                xatu_proto::xatu::telemetry::pq::Context::default(),
+            )),
+            ..Default::default()
+        };
+        assert!(!filter(&ev, &cache).await);
+    }
+
+    #[tokio::test]
+    async fn pq_blocks_are_deduplicated_by_state_root() {
+        use xatu_proto::xatu::{
+            ClientMeta, Meta,
+            client_meta::AdditionalEthV2BeaconBlockV2Data,
+            eth::v2::{BeaconBlockPq, EventBlockV2},
+        };
+
+        let cache = Cache::new(&crate::store::Config::default()).unwrap();
+        let block = |state_root: &str, version: &str| DecoratedEvent {
+            data: Some(Data::EthV2BeaconBlockV2(EventBlockV2 {
+                message: Some(event_block_v2::Message::PqBlock(BeaconBlockPq {
+                    state_root: state_root.into(),
+                    ..Default::default()
+                })),
+                ..Default::default()
+            })),
+            meta: Some(Meta {
+                client: Some(ClientMeta {
+                    additional_data: Some(ClientData::EthV2BeaconBlockV2(AdditionalEthV2BeaconBlockV2Data {
+                        version: version.into(),
+                        ..Default::default()
+                    })),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(!filter(&block("0x01", "pq"), &cache).await);
+        assert!(filter(&block("0x01", "pq"), &cache).await);
+        assert!(!filter(&block("0x02", "pq"), &cache).await);
+        assert!(filter(&block("0x03", "gloas"), &cache).await);
     }
 
     #[test]

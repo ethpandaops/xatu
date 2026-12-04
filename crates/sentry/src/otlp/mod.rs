@@ -3,7 +3,6 @@
 //! version. It also receives OTLP metrics and turns each data point of an
 //! allowlisted metric into a Xatu event.
 
-mod bandwidth;
 mod cl;
 mod datapoints;
 mod decode;

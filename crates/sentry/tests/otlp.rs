@@ -18,7 +18,7 @@ use opentelemetry_proto::tonic::{
     common::v1::{AnyValue, InstrumentationScope, KeyValue, any_value::Value},
     logs::v1::{LogRecord, ResourceLogs, ScopeLogs},
     metrics::v1::{
-        AggregationTemporality, DataPointFlags, Gauge, Metric, NumberDataPoint, ResourceMetrics,
+        AggregationTemporality, DataPointFlags, Metric, NumberDataPoint, ResourceMetrics,
         ScopeMetrics, Sum, metric::Data, number_data_point,
     },
     resource::v1::Resource,
@@ -669,18 +669,15 @@ async fn allowlisted_metric_data_points_become_events() {
         .unwrap()
         .into_inner();
     let p = rsp.partial_success.unwrap();
-    assert_eq!(p.rejected_data_points, 2);
-    assert_eq!(
-        p.error_message,
-        "eth.cl.gossip.io: integer 9007199254740993 is beyond the exact Float64 range"
-    );
+    assert_eq!(p.rejected_data_points, 1);
+    assert!(p.error_message.contains("service.instance.id"), "{}", p.error_message);
     let events = h.take_events();
-    let [event] = events.as_slice() else {
-        panic!("{} events", events.len());
-    };
-    let e = event.event.as_ref().unwrap();
-    assert_eq!(e.name, Name::OtelMetricsSum as i32);
-    assert_eq!(e.date_time.map(|t| (t.seconds, t.nanos)), Some((2, 3)));
+    assert_eq!(events.len(), 2);
+    for event in &events {
+        let e = event.event.as_ref().unwrap();
+        assert_eq!(e.name, Name::OtelMetricsSum as i32);
+        assert_eq!(e.date_time.map(|t| (t.seconds, t.nanos)), Some((2, 3)));
+    }
 }
 
 #[tokio::test]
@@ -788,7 +785,7 @@ async fn optional_traffic_coverage_keeps_presence_status_and_method_order() {
 }
 
 #[tokio::test]
-async fn p2p_byte_points_are_narrow_cumulative_integer_series() {
+async fn p2p_byte_points_keep_exact_integers_as_generic_sums() {
     const STREAM: &str = "eth.cl.p2p.stream.io";
     const RPC: &str = "eth.cl.p2p.rpc.io";
     const DIRECTION: &str = "network.io.direction";
@@ -822,55 +819,18 @@ async fn p2p_byte_points_are_narrow_cumulative_integer_series() {
         value: None,
         ..point(rx(), 0)
     };
-    let stream = sum_metric(
-        STREAM,
-        vec![
-            point(rx(), 0),
-            missing,
-            point(rx(), -1),
-            point(vec![string(DIRECTION, "rx")], 1),
-            point(vec![string(DIRECTION, "receive"), string("peer", "p")], 1),
-            NumberDataPoint {
-                value: Some(number_data_point::Value::AsDouble(1.0)),
-                ..point(rx(), 1)
-            },
-            NumberDataPoint {
-                start_time_unix_nano: 0,
-                ..point(rx(), 1)
-            },
-        ],
-    );
+    let stream = sum_metric(STREAM, vec![point(rx(), 0), missing]);
     let mut req_resp = sum_metric(
         RPC,
         vec![
             point(rpc("data_column_sidecars_by_root"), (1 << 53) + 1),
             point(rpc("light_client_updates_by_range"), i64::MAX),
-            point(rpc("experimental_method"), 1),
-            point(rx(), 1),
         ],
     );
     let Some(Data::Sum(rpc_sum)) = &mut req_resp.data else {
         unreachable!()
     };
     rpc_sum.data_points[1].attributes.reverse();
-    let invalid_gauge = Metric {
-        data: Some(Data::Gauge(Gauge {
-            data_points: vec![point(rx(), 1)],
-        })),
-        ..sum_metric(STREAM, vec![])
-    };
-    let bad_unit = Metric {
-        unit: "s".into(),
-        ..sum_metric(RPC, vec![point(rpc("status"), 1)])
-    };
-    let delta = Metric {
-        data: Some(Data::Sum(Sum {
-            aggregation_temporality: AggregationTemporality::Delta as i32,
-            data_points: vec![point(rx(), 1)],
-            is_monotonic: true,
-        })),
-        ..sum_metric(STREAM, vec![])
-    };
     let req = ExportMetricsServiceRequest {
         resource_metrics: vec![ResourceMetrics {
             resource: Some(Resource {
@@ -889,9 +849,6 @@ async fn p2p_byte_points_are_narrow_cumulative_integer_series() {
                 metrics: vec![
                     stream,
                     req_resp,
-                    invalid_gauge,
-                    bad_unit,
-                    delta,
                     sum_metric("eth.cl.p2p.unregistered.io", vec![point(rx(), 1)]),
                 ],
                 ..Default::default()
@@ -907,9 +864,7 @@ async fn p2p_byte_points_are_narrow_cumulative_integer_series() {
         .await
         .unwrap()
         .into_inner();
-    let partial = response.partial_success.as_ref().unwrap();
-    assert_eq!(partial.rejected_data_points, 10);
-    assert!(partial.error_message.contains("nonnegative integer bytes"));
+    assert_eq!(response.partial_success.as_ref().map_or(0, |p| p.rejected_data_points), 0);
 
     let (code, body) = h
         .post("/v1/metrics", "application/x-protobuf", None, req.encode_to_vec())
@@ -921,7 +876,7 @@ async fn p2p_byte_points_are_narrow_cumulative_integer_series() {
     );
 
     let events = h.take_events();
-    assert_eq!(events.len(), 8);
+    assert_eq!(events.len(), 4);
     for (index, event) in events.into_iter().enumerate() {
         let event = DecoratedEvent::decode(event.encode_to_vec().as_slice()).unwrap();
         let Some(EventData::OtelMetricsSum(point)) = event.data else {

@@ -2,9 +2,30 @@ use std::collections::HashSet;
 
 use xatu_proto::xatu::telemetry::cl::{RpcIo, RpcIoHook, RpcMethodCoverage, StreamIo, TrafficCapability};
 
-use crate::otlp::{bandwidth::RPC_METHODS, decode::Object};
+use crate::otlp::decode::Object;
 
 const STATUSES: &[&str] = &["observed", "not_exposed", "not_applicable"];
+
+// https://github.com/ethDreamer/pq-measurement-spec/blob/d1dad191fcf5c50bc1eddf3e9942eafc94163f1f/registry/bandwidth_metrics.yaml
+const RPC_METHODS: &[&str] = &[
+    "status",
+    "goodbye",
+    "ping",
+    "metadata",
+    "beacon_blocks_by_range",
+    "beacon_blocks_by_root",
+    "beacon_blocks_by_head",
+    "blob_sidecars_by_range",
+    "blob_sidecars_by_root",
+    "data_column_sidecars_by_range",
+    "data_column_sidecars_by_root",
+    "execution_payload_envelopes_by_range",
+    "execution_payload_envelopes_by_root",
+    "light_client_bootstrap",
+    "light_client_optimistic_update",
+    "light_client_finality_update",
+    "light_client_updates_by_range",
+];
 
 pub(super) fn capability(o: &Object<'_>, key: &str) -> Option<TrafficCapability> {
     let c = o.object(key, true)?;

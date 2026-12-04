@@ -8,7 +8,7 @@ use anyhow::{Result, anyhow};
 use bls::SignatureBytes;
 use eth2::types::{FullBlockContents, ProduceBlockV3Response, SkipRandaoVerification};
 use futures::future::join_all;
-use types::Slot;
+use types::{Graffiti, Slot};
 use xatu_proto::{
     Timestamp,
     pbjson_types::UInt64Value,
@@ -205,7 +205,7 @@ impl Sentry {
                 .get_validator_blocks_v3_modular::<crate::beacon::Spec>(
                     Slot::new(slot),
                     &randao,
-                    None,
+                    Some(&Graffiti::default()),
                     SkipRandaoVerification::Yes,
                     Some(0),
                     None,

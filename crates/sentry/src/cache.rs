@@ -1,9 +1,10 @@
 use std::{
     collections::{HashMap, hash_map::Entry},
     hash::{BuildHasherDefault, Hash, Hasher},
-    sync::Mutex,
     time::{Duration, Instant},
 };
+
+use parking_lot::Mutex;
 
 const CONSENSUS_TTL: Duration = Duration::from_mins(7);
 const SHARDS: usize = 64;
@@ -58,9 +59,7 @@ impl Duplicates {
     pub(crate) fn seen(&self, key: u64) -> bool {
         let now = self.start.elapsed().as_secs() as u32;
         let ttl = self.ttl;
-        let mut shard = self.shards[(key >> 58) as usize % SHARDS]
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut shard = self.shards[(key >> 58) as usize % SHARDS].lock();
         if now >= shard.next_sweep {
             shard.seen.retain(|_, at| now.saturating_sub(*at) <= ttl);
             shard.next_sweep = now + SWEEP_EVERY_SECS;
@@ -81,7 +80,6 @@ impl Duplicates {
     pub(crate) fn forget(&self, key: u64) {
         self.shards[(key >> 58) as usize % SHARDS]
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .seen
             .remove(&key);
     }

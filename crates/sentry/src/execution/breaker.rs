@@ -1,10 +1,10 @@
 use std::{
     future::Future,
-    sync::Mutex,
     time::{Duration, Instant},
 };
 
 use anyhow::{Result, anyhow};
+use parking_lot::Mutex;
 
 use super::metrics::Metrics;
 
@@ -67,12 +67,6 @@ impl Breaker {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
     fn set_state(&self, inner: &mut Inner, state: State, now: Instant) {
         if inner.state == state {
             return;
@@ -108,7 +102,7 @@ impl Breaker {
     }
 
     pub(crate) fn state(&self) -> State {
-        let mut inner = self.lock();
+        let mut inner = self.inner.lock();
         self.current(&mut inner, Instant::now()).0
     }
 
@@ -117,7 +111,7 @@ impl Breaker {
         F: Future<Output = Result<T>>,
     {
         let generation = {
-            let mut inner = self.lock();
+            let mut inner = self.inner.lock();
             let (state, generation) = self.current(&mut inner, Instant::now());
             if state == State::Open {
                 return Err(anyhow!("circuit breaker is open"));
@@ -129,7 +123,7 @@ impl Breaker {
             generation
         };
         let result = req.await;
-        let mut inner = self.lock();
+        let mut inner = self.inner.lock();
         let now = Instant::now();
         let (state, current) = self.current(&mut inner, now);
         if current == generation {

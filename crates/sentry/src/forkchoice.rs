@@ -4,13 +4,14 @@
 use std::{
     collections::BTreeMap,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicI64, Ordering},
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Result, anyhow, bail};
+use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::Value;
 use xatu_proto::{
@@ -106,17 +107,11 @@ impl ForkChoice {
     }
 
     pub(crate) fn latest(&self) -> Option<Arc<Snapshot>> {
-        self.latest
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        self.latest.lock().clone()
     }
 
     pub(crate) fn set_latest(&self, s: Arc<Snapshot>) {
-        *self
-            .latest
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(s);
+        *self.latest.lock() = Some(s);
     }
 
     pub(crate) async fn fetch(&self, beacon: &crate::beacon::BeaconNode) -> Result<ev1::ForkChoiceV2> {

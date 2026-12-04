@@ -1,6 +1,6 @@
 use std::{
     sync::{
-        Arc, RwLock,
+        Arc,
         atomic::{AtomicU64, Ordering},
     },
     time::Duration,
@@ -11,6 +11,7 @@ use alloy_pubsub::RawSubscription;
 use alloy_rpc_client::{ClientBuilder, RpcClient, WsConnect};
 use alloy_transport::TransportResult;
 use anyhow::{Result, anyhow, bail};
+use parking_lot::RwLock;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
@@ -208,11 +209,7 @@ impl Client {
             .await
             .map_err(|e| anyhow!("failed to get client version: {e}"))?;
         self.init_signer().await;
-        let (version, meta) = self
-            .meta
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
+        let (version, meta) = self.meta.read().clone();
         tracing::info!(
             module = "sentry",
             component = COMPONENT,
@@ -252,10 +249,7 @@ impl Client {
     async fn refresh_metadata(&self) -> Result<()> {
         let version: String = self.call("web3_clientVersion", ()).await?;
         let meta = parse_client_version(&version);
-        *self
-            .meta
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = (version, meta);
+        *self.meta.write() = (version, meta);
         Ok(())
     }
 
@@ -281,11 +275,7 @@ impl Client {
     }
 
     pub(crate) fn metadata(&self) -> ClientMetadata {
-        self.meta
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .1
-            .clone()
+        self.meta.read().1.clone()
     }
 
     pub(crate) async fn call<P, R>(&self, method: &'static str, params: P) -> Result<R>

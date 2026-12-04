@@ -25,7 +25,7 @@ pub(crate) struct StateSizeWatcher {
     callback: StateSizeCallback,
     cancel: CancellationToken,
     subscribed: Arc<AtomicBool>,
-    task: std::sync::Mutex<Option<JoinHandle<()>>>,
+    task: parking_lot::Mutex<Option<JoinHandle<()>>>,
 }
 
 impl StateSizeWatcher {
@@ -41,7 +41,7 @@ impl StateSizeWatcher {
             callback,
             cancel,
             subscribed: Arc::new(AtomicBool::new(false)),
-            task: std::sync::Mutex::new(None),
+            task: parking_lot::Mutex::new(None),
         })
     }
 
@@ -82,19 +82,12 @@ impl StateSizeWatcher {
                 None
             }
         };
-        *self
-            .task
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = task;
+        *self.task.lock() = task;
     }
 
     pub(crate) async fn stop(&self) {
         self.cancel.cancel();
-        let task = self
-            .task
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
+        let task = self.task.lock().take();
         if let Some(task) = task {
             let _ = task.await;
         }

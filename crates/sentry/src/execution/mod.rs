@@ -9,13 +9,14 @@ mod tx;
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant, SystemTime},
 };
 
 use anyhow::{Result, anyhow};
+use parking_lot::Mutex;
 use serde_json::{Map, Value};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -85,10 +86,6 @@ pub(crate) struct Execution {
     shutting_down: AtomicBool,
 }
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
 pub(crate) fn start(sentry: &Arc<Sentry>) {
     let Some(config) = sentry.config.execution.as_ref().filter(|e| e.enabled) else {
         tracing::info!(module = "sentry", "Execution watchers disabled");
@@ -117,7 +114,7 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
     }
     let me = sentry.clone();
     let handle = tokio::spawn(async move { supervise(&me, &specs, &metrics).await });
-    *lock(&sentry.execution.supervisor) = Some(handle);
+    *sentry.execution.supervisor.lock() = Some(handle);
 }
 
 async fn supervise(s: &Arc<Sentry>, specs: &[&'static str], metrics: &Metrics) {
@@ -195,7 +192,7 @@ async fn start_watcher(s: &Arc<Sentry>, name: &'static str, metrics: &Metrics) -
             shared.stops.push(w.clone());
             drop(shared);
             if let Watcher::StateSize(ss) = &w {
-                *lock(&s.execution.state_size) = Some(ss.clone());
+                *s.execution.state_size.lock() = Some(ss.clone());
             }
             return Ok(w);
         }
@@ -340,7 +337,7 @@ impl Execution {
         if last {
             shared.stopped = true;
         }
-        lock(&self.state_size).take();
+        self.state_size.lock().take();
         while let Some(w) = shared.stops.pop() {
             w.stop().await;
         }
@@ -352,7 +349,7 @@ impl Execution {
     pub(crate) async fn shutdown(&self) {
         self.shutting_down.store(true, Ordering::Release);
         self.cancel.cancel();
-        let supervisor = lock(&self.supervisor).take();
+        let supervisor = self.supervisor.lock().take();
         if let Some(handle) = supervisor {
             let _ = handle.await;
         }
@@ -360,7 +357,7 @@ impl Execution {
     }
 
     pub(crate) async fn on_head_event(&self) -> Result<()> {
-        let watcher = lock(&self.state_size).clone();
+        let watcher = self.state_size.lock().clone();
         match watcher {
             Some(w) => w.on_head_event().await,
             None => Ok(()),
@@ -368,7 +365,7 @@ impl Execution {
     }
 
     fn seen_state_root(&self, root: &str, now: SystemTime) -> Option<SystemTime> {
-        let mut roots = lock(&self.state_roots);
+        let mut roots = self.state_roots.lock();
         let at = Instant::now();
         roots.retain(|_, (_, expires)| *expires > at);
         if let Some((first, expires)) = roots.get_mut(root) {

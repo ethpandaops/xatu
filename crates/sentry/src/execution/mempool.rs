@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant, SystemTime},
@@ -9,6 +9,7 @@ use std::{
 
 use anyhow::{Result, anyhow, bail};
 use futures::future::BoxFuture;
+use parking_lot::Mutex;
 use serde_json::{Map, Value, value::RawValue};
 use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
@@ -63,10 +64,6 @@ pub(crate) struct MempoolWatcher {
     pending_breaker: Breaker,
     cancel: CancellationToken,
     tasks: Mutex<Vec<JoinHandle<()>>>,
-}
-
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 struct ExponentialBackoff {
@@ -140,7 +137,7 @@ impl MempoolWatcher {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        lock(&self.tasks).push(tokio::spawn(fut));
+        self.tasks.lock().push(tokio::spawn(fut));
     }
 
     pub(crate) fn start(self: &Arc<Self>) -> Result<()> {
@@ -189,7 +186,7 @@ impl MempoolWatcher {
             "Stopping mempool watcher"
         );
         self.cancel.cancel();
-        let tasks: Vec<_> = lock(&self.tasks).drain(..).collect();
+        let tasks: Vec<_> = self.tasks.lock().drain(..).collect();
         for t in tasks {
             let _ = t.await;
         }
@@ -381,7 +378,9 @@ impl MempoolWatcher {
                 }
             }
         }
-        let to_remove: Vec<String> = lock(&self.pending)
+        let to_remove: Vec<String> = self
+            .pending
+            .lock()
             .iter()
             .filter(|(hash, r)| r.marked_for_pruning && !all.contains(*hash))
             .map(|(hash, _)| hash.clone())
@@ -390,7 +389,7 @@ impl MempoolWatcher {
             for hash in &to_remove {
                 self.mark_processed(hash);
             }
-            let mut pending = lock(&self.pending);
+            let mut pending = self.pending.lock();
             for hash in &to_remove {
                 pending.remove(hash);
             }
@@ -400,7 +399,7 @@ impl MempoolWatcher {
         let process_time = process_start.elapsed();
         let total_time = start.elapsed();
         self.metrics.observe_batch_duration(process_time.as_secs_f64());
-        let pending = lock(&self.pending).len();
+        let pending = self.pending.lock().len();
         tracing::debug!(
             module = "sentry",
             component = COMPONENT,
@@ -498,7 +497,9 @@ impl MempoolWatcher {
             processed += 1;
             self.add_pending(hash, Some(Arc::new(tx.clone())), "rpc_eth_pendingTransactions");
         }
-        let to_clear: Vec<String> = lock(&self.pending)
+        let to_clear: Vec<String> = self
+            .pending
+            .lock()
             .iter()
             .filter(|(hash, r)| r.marked_for_pruning && all.contains(*hash))
             .map(|(hash, _)| hash.clone())
@@ -507,7 +508,7 @@ impl MempoolWatcher {
             for hash in &to_clear {
                 tracing::debug!(module = "sentry", component = COMPONENT, tx_hash = %hash, "Transaction previously marked for pruning was found in eth_pendingTransactions, clearing flag");
             }
-            let mut pending = lock(&self.pending);
+            let mut pending = self.pending.lock();
             for hash in &to_clear {
                 if let Some(r) = pending.get_mut(hash) {
                     r.marked_for_pruning = false;
@@ -604,10 +605,11 @@ impl MempoolWatcher {
                         Ok(()) => self.metrics.add_outcome("success", 1),
                     }
                     self.mark_processed(&hash);
-                    lock(&self.pending).remove(&hash);
+                    self.pending.lock().remove(&hash);
                 }
                 None => {
-                    lock(&self.pending)
+                    self.pending
+                        .lock()
                         .entry(item.record.hash.clone())
                         .or_insert(item.record);
                 }
@@ -618,7 +620,7 @@ impl MempoolWatcher {
     async fn process_batch(self: &Arc<Self>) {
         let start = Instant::now();
         let without_data: HashMap<String, PendingTxRecord> = {
-            let pending = lock(&self.pending);
+            let pending = self.pending.lock();
             pending
                 .iter()
                 .filter(|(hash, r)| r.tx_data.is_none() && !self.is_processed(hash))
@@ -705,11 +707,11 @@ impl MempoolWatcher {
             }
             if raw.get() == "null" {
                 self.metrics.add_outcome("null", 1);
-                if let Some(r) = lock(&self.pending).get_mut(hash) {
+                if let Some(r) = self.pending.lock().get_mut(hash) {
                     r.marked_for_pruning = true;
                 }
                 self.mark_processed(hash);
-                lock(&self.pending).remove(hash);
+                self.pending.lock().remove(hash);
                 continue;
             }
             let Some(record) = records.get(hash) else {
@@ -727,7 +729,7 @@ impl MempoolWatcher {
                 Ok(()) => self.metrics.add_outcome("success", 1),
             }
             self.mark_processed(hash);
-            lock(&self.pending).remove(hash);
+            self.pending.lock().remove(hash);
         }
     }
 
@@ -736,12 +738,12 @@ impl MempoolWatcher {
     }
 
     fn is_processed(&self, hash: &str) -> bool {
-        lock(&self.processed).contains_key(hash)
+        self.processed.lock().contains_key(hash)
     }
 
     fn mark_processed(&self, hash: &str) {
         let size = {
-            let mut processed = lock(&self.processed);
+            let mut processed = self.processed.lock();
             processed.insert(hash.to_string(), Instant::now());
             processed.len()
         };
@@ -751,7 +753,7 @@ impl MempoolWatcher {
 
     fn prune_processed(&self) -> usize {
         let ttl = Duration::from_secs(self.config.prune_duration as u64);
-        let mut processed = lock(&self.processed);
+        let mut processed = self.processed.lock();
         let before = processed.len();
         processed.retain(|_, at| at.elapsed() <= ttl);
         let pruned = before - processed.len();
@@ -771,7 +773,7 @@ impl MempoolWatcher {
             return;
         }
         let record = {
-            let mut pending = lock(&self.pending);
+            let mut pending = self.pending.lock();
             if let Some(record) = pending.get_mut(&hash) {
                 if record.tx_data.is_none() && tx_data.is_some() {
                     record.tx_data.clone_from(&tx_data);
@@ -824,7 +826,7 @@ impl MempoolWatcher {
 
     fn prune_pending(&self) {
         let ttl = Duration::from_secs(self.config.prune_duration as u64);
-        let mut pending = lock(&self.pending);
+        let mut pending = self.pending.lock();
         let expired: Vec<String> = pending
             .iter()
             .filter(|(_, r)| r.first_seen_at.elapsed() > ttl)
@@ -854,7 +856,7 @@ impl MempoolWatcher {
                 _ = t.tick() => {}
             }
             let (pending, marked) = {
-                let pending = lock(&self.pending);
+                let pending = self.pending.lock();
                 (
                     pending.len(),
                     pending.values().filter(|r| r.marked_for_pruning).count(),

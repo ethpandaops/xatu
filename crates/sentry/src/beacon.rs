@@ -2,7 +2,7 @@ use std::{
     collections::HashMap,
     str::FromStr,
     sync::{
-        Arc, OnceLock, RwLock,
+        Arc, OnceLock,
         atomic::{AtomicBool, AtomicU32, Ordering},
     },
     time::{Duration, Instant},
@@ -13,6 +13,7 @@ use eth2::{
     BeaconNodeHttpClient, Timeouts,
     types::{CommitteeData, GenesisData, ProposerData, StateId},
 };
+use parking_lot::RwLock;
 use sensitive_url::SensitiveUrl;
 use serde::de::DeserializeOwned;
 use sha2::Digest;
@@ -138,14 +139,14 @@ impl<V> TtlMap<V> {
     }
 
     fn get(&self, k: u64) -> Option<Arc<V>> {
-        let m = self.0.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let m = self.0.read();
         m.get(&k)
             .filter(|(at, _)| at.elapsed() < DUTIES_TTL)
             .map(|(_, v)| v.clone())
     }
 
     fn set(&self, k: u64, v: Arc<V>) {
-        let mut m = self.0.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut m = self.0.write();
         m.retain(|_, (at, _)| at.elapsed() < DUTIES_TTL);
         m.insert(k, (Instant::now(), v));
     }
@@ -231,16 +232,12 @@ impl BeaconNode {
         ))
     }
 
-    fn meta(&self) -> std::sync::RwLockReadGuard<'_, Metadata> {
-        self.meta
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    fn meta(&self) -> parking_lot::RwLockReadGuard<'_, Metadata> {
+        self.meta.read()
     }
 
-    fn meta_mut(&self) -> std::sync::RwLockWriteGuard<'_, Metadata> {
-        self.meta
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    fn meta_mut(&self) -> parking_lot::RwLockWriteGuard<'_, Metadata> {
+        self.meta.write()
     }
 
     pub(crate) fn url(&self, path: &str) -> String {
@@ -285,10 +282,7 @@ impl BeaconNode {
     }
 
     pub(crate) fn syncing(&self) -> Option<bool> {
-        *self
-            .syncing
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        *self.syncing.read()
     }
 
     async fn fetch_spec(&self) -> Result<()> {
@@ -478,10 +472,7 @@ impl BeaconNode {
         match self.client.get_node_syncing().await {
             Ok(rsp) => {
                 let is_syncing = rsp.data.is_syncing;
-                *self
-                    .syncing
-                    .write()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(is_syncing);
+                *self.syncing.write() = Some(is_syncing);
                 if self.committees_enabled && is_syncing != self.last_sync_state.load(Ordering::Relaxed) {
                     tracing::info!(
                         module = "sentry/ethereum/duties",

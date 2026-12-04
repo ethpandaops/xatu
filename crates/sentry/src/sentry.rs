@@ -3,7 +3,7 @@ use std::{
     future::Future,
     hash::{Hash, Hasher},
     sync::{
-        Arc, Mutex, OnceLock, RwLock,
+        Arc, OnceLock,
         atomic::{AtomicI64, AtomicU64, Ordering},
     },
     time::{Duration, Instant, SystemTime},
@@ -12,6 +12,7 @@ use std::{
 use anyhow::{Result, anyhow};
 use eth2::types::{BlockId, EventKind};
 use futures::{FutureExt, Stream, StreamExt};
+use parking_lot::{Mutex, RwLock};
 use prometheus::{CounterVec, GaugeVec};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -177,31 +178,20 @@ impl Sentry {
             additional_data: None,
             ..xatu_common::version::client_meta(name, &self.id, ModuleName::Sentry)
         };
-        *self
-            .base_meta
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(meta);
+        *self.base_meta.write() = Arc::new(meta);
         Ok(())
     }
 
     /// The client meta for an event whose timestamps were shifted by
     /// `drift_ms`, the NTP correction read once for that event.
     pub(crate) fn client_meta(&self, drift_ms: i64) -> ClientMeta {
-        let base = self
-            .base_meta
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
+        let base = self.base_meta.read().clone();
         if base.id.is_empty()
             && let Err(e) = self.refresh_meta()
         {
             tracing::error!(module = "sentry", error = %e, "Failed to create client meta");
         }
-        let mut meta = (**self
-            .base_meta
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner))
-        .clone();
+        let mut meta = (**self.base_meta.read()).clone();
         meta.clock_drift = self.clock_drift_ms.load(Ordering::Relaxed) as u64;
         meta.clock_drift_ms = Some(Int64Value { value: drift_ms });
         meta
@@ -262,7 +252,6 @@ impl Sentry {
     fn stream_counter(&self, topic: &str) -> Arc<AtomicU64> {
         self.stream_counts
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(topic.to_string())
             .or_default()
             .clone()
@@ -1033,7 +1022,6 @@ impl Sentry {
         let mut counts: Vec<(String, u64)> = self
             .stream_counts
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
             .map(|(k, v)| (k.clone(), v.swap(0, Ordering::Relaxed)))
             .filter(|(_, c)| *c > 0)
@@ -1065,31 +1053,20 @@ impl Sentry {
         F: Future<Output = ()> + Send + 'static,
     {
         let handle = tokio::spawn(fut).abort_handle();
-        self.producers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(handle);
+        self.producers.lock().push(handle);
     }
 
     fn spawn_subscription<F>(&self, fut: F)
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        self.subscriptions
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(tokio::spawn(fut));
+        self.subscriptions.lock().push(tokio::spawn(fut));
     }
 
     async fn stop_subscriptions(&self) {
         let _ = self.drain_deadline.set(Instant::now() + SUBSCRIPTION_DRAIN);
         self.stopping.cancel();
-        let subscriptions = std::mem::take(
-            &mut *self
-                .subscriptions
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        );
+        let subscriptions = std::mem::take(&mut *self.subscriptions.lock());
         let aborts: Vec<_> = subscriptions
             .iter()
             .map(tokio::task::JoinHandle::abort_handle)
@@ -1110,12 +1087,7 @@ impl Sentry {
 
     pub(crate) async fn shutdown(&self) -> Result<()> {
         self.stop_subscriptions().await;
-        for handle in self
-            .producers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .drain(..)
-        {
+        for handle in self.producers.lock().drain(..) {
             handle.abort();
         }
         self.execution.shutdown().await;
@@ -1203,7 +1175,7 @@ mod tests {
             "recorder"
         }
         async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
-            self.0.lock().unwrap().extend(events);
+            self.0.lock().extend(events);
             Ok(())
         }
     }
@@ -1245,7 +1217,7 @@ mod tests {
         tokio::time::sleep(after_two_refetches).await;
 
         let mut emitted: HashMap<(u64, u64, u64), usize> = HashMap::new();
-        for event in recorder.0.lock().unwrap().iter() {
+        for event in recorder.0.lock().iter() {
             let Some(Data::EthV1BeaconCommittee(c)) = &event.data else {
                 continue;
             };

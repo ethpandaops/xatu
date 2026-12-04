@@ -105,14 +105,19 @@ pub fn new(
             "s3blobstore ignores shippingMethod; uploads are inline"
         );
     }
-    let scheme = if config.insecure { "http" } else { "https" };
+    let endpoint = if config.endpoint.contains("://") {
+        config.endpoint.clone()
+    } else {
+        let scheme = if config.insecure { "http" } else { "https" };
+        format!("{scheme}://{}", config.endpoint)
+    };
     let store = AmazonS3Builder::new()
-        .with_endpoint(format!("{scheme}://{}", config.endpoint))
+        .with_allow_http(config.insecure || endpoint.starts_with("http://"))
+        .with_endpoint(endpoint)
         .with_bucket_name(&config.bucket)
         .with_region(&config.region)
         .with_access_key_id(&config.access_key_id)
         .with_secret_access_key(&config.secret_access_key)
-        .with_allow_http(config.insecure)
         .with_virtual_hosted_style_request(false)
         .build()
         .map_err(|e| anyhow!("creating s3 client: constructing s3 client: {e}"))?;

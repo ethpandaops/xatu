@@ -111,6 +111,11 @@ jobs:
         env:
           XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
           XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
+      - name: end abandoned inserts on the server
+        run: cargo test --locked -p xatu-clickhouse --test abandoned_insert -- --ignored
+        env:
+          XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
+          XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
       - run: cargo run --locked -p xatu-clickhouse-rowgen
       - run: |
           git diff --exit-code -- crates/clickhouse/src/route/generated

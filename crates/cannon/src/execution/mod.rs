@@ -103,7 +103,11 @@ impl ExecutionDeriver {
                 "Failed to process block range"
             );
         })?;
-        output.send(events).await.context("failed to send events")?;
+        let rows_per_event = usize::try_from(self.cfg.chunk_size).unwrap_or(1);
+        output
+            .send_rows(events, rows_per_event)
+            .await
+            .context("failed to send events")?;
         self.iterator.update_location(position).await
     }
 

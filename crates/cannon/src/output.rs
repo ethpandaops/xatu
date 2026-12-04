@@ -12,7 +12,7 @@ use xatu_proto::xatu::{DecoratedEvent, event::Name};
 
 const CLICKHOUSE_METRICS_SUBSYSTEM: &str = "cannon";
 const CLICKHOUSE_TABLE_PREFIXES: &[&str] = &["canonical_"];
-const EVENTS_PER_SEND: usize = 200_000;
+const ROWS_PER_SEND: usize = 200_000;
 
 pub(crate) fn create_sinks(outputs: &[output::Config]) -> Result<Vec<Arc<dyn Sink>>> {
     outputs
@@ -58,12 +58,17 @@ impl Output {
     }
 
     pub(crate) async fn send(&self, events: Vec<DecoratedEvent>) -> Result<()> {
-        if events.len() <= EVENTS_PER_SEND {
+        self.send_rows(events, 1).await
+    }
+
+    pub(crate) async fn send_rows(&self, events: Vec<DecoratedEvent>, rows_per_event: usize) -> Result<()> {
+        let per_send = (ROWS_PER_SEND / rows_per_event.max(1)).max(1);
+        if events.len() <= per_send {
             return self.send_part(events).await;
         }
         let mut events = events.into_iter();
         loop {
-            let part: Vec<DecoratedEvent> = events.by_ref().take(EVENTS_PER_SEND).collect();
+            let part: Vec<DecoratedEvent> = events.by_ref().take(per_send).collect();
             if part.is_empty() {
                 return Ok(());
             }
@@ -160,7 +165,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn large_sends_reach_sinks_in_parts_of_at_most_200k_events() {
+    async fn large_sends_reach_sinks_in_parts_of_at_most_200k_rows() {
         let recorder = Arc::new(Recorder::default());
         let output = Output::new(vec![recorder.clone()], "mocknet".into());
         output
@@ -171,6 +176,13 @@ mod tests {
             .send(vec![DecoratedEvent::default(); 200_000])
             .await
             .unwrap();
-        assert_eq!(*recorder.0.lock().unwrap(), [200_000, 200_000, 50_001, 200_000]);
+        output
+            .send_rows(vec![DecoratedEvent::default(); 4_500], 100)
+            .await
+            .unwrap();
+        assert_eq!(
+            *recorder.0.lock().unwrap(),
+            [200_000, 200_000, 50_001, 200_000, 2_000, 2_000, 500]
+        );
     }
 }

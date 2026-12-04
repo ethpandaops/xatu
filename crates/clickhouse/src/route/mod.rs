@@ -1,4 +1,6 @@
 pub mod column;
+#[cfg(test)]
+mod contract;
 pub mod convert;
 #[cfg(test)]
 mod golden;

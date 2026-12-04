@@ -367,4 +367,5 @@ pub fn new(
         }),
         o,
     )
+    .map(BatchSink::reporting_admission)
 }

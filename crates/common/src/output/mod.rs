@@ -13,7 +13,7 @@ use xatu_proto::xatu::DecoratedEvent;
 
 use crate::{
     filter::{EventFilter, EventFilterConfig},
-    processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod},
+    processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod, WriteError},
 };
 
 pub type Event = Arc<DecoratedEvent>;
@@ -33,6 +33,19 @@ pub struct Config {
     pub shipping_method: Option<ShippingMethod>,
 }
 
+/// What a sink reports about one event handed to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Admission {
+    /// The sink may have acted on the event without reporting whether it did.
+    Unknown,
+    /// The sink's queue took the event.
+    Admitted,
+    /// The sink's filter dropped the event.
+    Filtered,
+    /// The sink refused the event before it could act on it.
+    Rejected,
+}
+
 #[async_trait]
 pub trait Sink: Send + Sync {
     async fn start(&self) -> Result<()>;
@@ -49,6 +62,20 @@ pub trait Sink: Send + Sync {
     /// `xatu_processor_items_dropped_total`. Sinks without a batch processor
     /// have no such counter and ignore it.
     fn record_dropped(&self, _items: u64) {}
+
+    /// Hands one event to the sink and reports its admission with the
+    /// sink's error, if any. Only asynchronous `xatu` sinks confirm admission;
+    /// other sinks handle the event as `handle_new_decorated_event` does and
+    /// report `Unknown`.
+    async fn admit_decorated_event(&self, event: Event) -> (Admission, Result<()>) {
+        (Admission::Unknown, self.handle_new_decorated_event(event).await)
+    }
+}
+
+/// Whether `e` is a write the processor refused because its queue was full or
+/// it was shutting down, both transient.
+pub fn is_transient_write_error(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<WriteError>().is_some()
 }
 
 /// A sink is an event filter in front of a batch processor in front of an exporter.
@@ -57,6 +84,8 @@ pub struct BatchSink {
     sink_type: &'static str,
     filter: EventFilter,
     proc: Arc<BatchItemProcessor<DecoratedEvent>>,
+    shipping: ShippingMethod,
+    reports_admission: bool,
 }
 
 impl BatchSink {
@@ -67,6 +96,7 @@ impl BatchSink {
         exporter: Arc<dyn ItemExporter<DecoratedEvent>>,
         opts: Options,
     ) -> Result<Self> {
+        let shipping = opts.shipping_method;
         let proc = BatchItemProcessor::new(
             exporter,
             format!(
@@ -82,7 +112,16 @@ impl BatchSink {
             sink_type,
             filter: EventFilter::new(filter)?,
             proc,
+            shipping,
+            reports_admission: false,
         })
+    }
+
+    /// Makes `admit_decorated_event` report whether the queue took each event.
+    #[must_use]
+    pub fn reporting_admission(mut self) -> Self {
+        self.reports_admission = true;
+        self
     }
 }
 
@@ -122,6 +161,24 @@ impl Sink for BatchSink {
             kept
         };
         self.proc.write(events).await
+    }
+
+    async fn admit_decorated_event(&self, event: Event) -> (Admission, Result<()>) {
+        if !self.reports_admission {
+            return (Admission::Unknown, self.handle_new_decorated_event(event).await);
+        }
+        match self.filter.should_be_dropped(&event) {
+            Err(e) => return (Admission::Rejected, Err(e)),
+            Ok(true) => return (Admission::Filtered, Ok(())),
+            Ok(false) => {}
+        }
+        let queued = self.shipping == ShippingMethod::Async;
+        match self.proc.write(vec![event]).await {
+            Err(e) if queued || is_transient_write_error(&e) => (Admission::Rejected, Err(e)),
+            Err(e) => (Admission::Unknown, Err(e)),
+            Ok(()) if queued => (Admission::Admitted, Ok(())),
+            Ok(()) => (Admission::Unknown, Ok(())),
+        }
     }
 }
 
@@ -231,6 +288,75 @@ mod tests {
     fn error(yaml: &str) -> String {
         let cfg: Config = serde_yaml::from_str(yaml).unwrap();
         new_sink(&cfg, ShippingMethod::Async).err().unwrap().to_string()
+    }
+
+    fn event(name: xatu_proto::xatu::event::Name) -> Event {
+        Arc::new(DecoratedEvent {
+            event: Some(xatu_proto::xatu::Event {
+                name: name as i32,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+    }
+
+    fn xatu_sink(shipping: ShippingMethod, filter: &EventFilterConfig) -> BatchSink {
+        let config = xatu::Config {
+            address: "127.0.0.1:1".into(),
+            max_queue_size: 1,
+            max_export_batch_size: 1,
+            ..Default::default()
+        };
+        xatu::new("x", config, filter, shipping).unwrap()
+    }
+
+    #[tokio::test]
+    async fn xatu_sinks_report_queue_admission() {
+        use xatu_proto::xatu::event::Name;
+        let filter = EventFilterConfig {
+            event_names: vec!["OTEL_PQ_CONTEXT".into()],
+            ..Default::default()
+        };
+        let sink = xatu_sink(ShippingMethod::Async, &filter);
+        let (admission, result) = sink.admit_decorated_event(event(Name::OtelClContext)).await;
+        assert_eq!(admission, Admission::Filtered);
+        assert!(result.is_ok());
+
+        let (admission, result) = sink.admit_decorated_event(event(Name::OtelPqContext)).await;
+        assert_eq!(admission, Admission::Admitted);
+        assert!(result.is_ok());
+
+        let (admission, result) = sink.admit_decorated_event(event(Name::OtelPqContext)).await;
+        assert_eq!(admission, Admission::Rejected);
+        let err = result.unwrap_err();
+        assert_eq!(err.to_string(), "queue is full");
+        assert!(is_transient_write_error(&err));
+
+        sink.stop().await.unwrap();
+        let (admission, result) = sink.admit_decorated_event(event(Name::OtelPqContext)).await;
+        assert_eq!(admission, Admission::Rejected);
+        assert_eq!(result.unwrap_err().to_string(), "processor is shutting down");
+    }
+
+    #[tokio::test]
+    async fn sync_and_non_xatu_sinks_leave_admission_unknown() {
+        use xatu_proto::xatu::event::Name;
+        let sink = xatu_sink(ShippingMethod::Sync, &EventFilterConfig::default());
+        sink.stop().await.unwrap();
+        let (admission, result) = sink.admit_decorated_event(event(Name::OtelPqContext)).await;
+        assert_eq!(admission, Admission::Rejected);
+        assert!(is_transient_write_error(&result.unwrap_err()));
+
+        let stdout = stdout::new(
+            "s",
+            decode(&None).unwrap(),
+            &EventFilterConfig::default(),
+            ShippingMethod::Async,
+        )
+        .unwrap();
+        let (admission, result) = stdout.admit_decorated_event(event(Name::OtelPqContext)).await;
+        assert_eq!(admission, Admission::Unknown);
+        assert!(result.is_ok());
     }
 
     #[test]

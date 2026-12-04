@@ -32,6 +32,26 @@ impl ShippingMethod {
     }
 }
 
+/// Why [`BatchItemProcessor::write`] refused an item before it was queued.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WriteError {
+    /// The queue had no room for the item.
+    QueueFull,
+    /// The processor is stopping and takes no new items.
+    ShuttingDown,
+}
+
+impl std::fmt::Display for WriteError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::QueueFull => "queue is full",
+            Self::ShuttingDown => "processor is shutting down",
+        })
+    }
+}
+
+impl std::error::Error for WriteError {}
+
 #[async_trait]
 pub trait ItemExporter<T>: Send + Sync + 'static {
     async fn export_items(&self, items: &[Arc<T>]) -> Result<()>;
@@ -403,7 +423,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
         else {
-            bail!("processor is shutting down");
+            return Err(WriteError::ShuttingDown.into());
         };
         let cx = crate::observability::current_context();
         let chunk = self.opts.workers * self.opts.max_export_batch_size;
@@ -416,7 +436,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
             let last = items.len() - 1;
             for (i, item) in items.into_iter().enumerate() {
                 if self.stopping.load(Ordering::Acquire) {
-                    bail!("processor is shutting down");
+                    return Err(WriteError::ShuttingDown.into());
                 }
                 let (result, waiter) = if sync {
                     let (tx, rx) = oneshot::channel();
@@ -441,11 +461,11 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                             .dropped
                             .with_label_values(&[&self.name])
                             .inc_by(unqueued as f64);
-                        bail!("queue is full");
+                        return Err(WriteError::QueueFull.into());
                     }
                     Err(mpsc::error::TrySendError::Closed(_)) => {
                         self.pending.fetch_sub(1, Ordering::AcqRel);
-                        bail!("processor is shutting down");
+                        return Err(WriteError::ShuttingDown.into());
                     }
                 }
             }
@@ -457,7 +477,7 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                 match w.await {
                     Ok(Ok(())) => {}
                     Ok(Err(e)) => bail!(e),
-                    Err(_) => bail!("processor is shutting down"),
+                    Err(_) => return Err(WriteError::ShuttingDown.into()),
                 }
             }
         }

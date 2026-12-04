@@ -4,6 +4,7 @@ use anyhow::{Result, anyhow, bail};
 use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 use prometheus::GaugeVec;
 use tokio::time::MissedTickBehavior;
+use tracing::Instrument;
 use xatu_common::metrics::gauge_vec;
 use xatu_proto::xatu::{
     RelayMonitorLocation, RelayMonitorLocationBidTrace, RelayMonitorLocationPayloadDelivered,
@@ -496,20 +497,19 @@ impl Worker {
 
     async fn process_slot(&self, iter: &FillIterator, slot: u64) {
         self.record_position(iter, slot);
-        macro_rules! log {
-            ($level:ident, $($rest:tt)+) => {
-                tracing::$level!(
-                    slot,
-                    event_type = iter.typ.as_str_name(),
-                    process = iter.process.as_str(),
-                    mode = "slot-by-slot",
-                    relay = self.relay.name(),
-                    component = COMPONENT,
-                    $($rest)+
-                )
-            };
-        }
-        log!(debug, "Processing slot");
+        let log = xatu_common::log_context!(
+            slot,
+            event_type = iter.typ.as_str_name(),
+            process = iter.process.as_str(),
+            mode = "slot-by-slot",
+            relay = self.relay.name(),
+            component = COMPONENT,
+        );
+        self.fetch_slot(iter, slot).instrument(log).await;
+    }
+
+    async fn fetch_slot(&self, iter: &FillIterator, slot: u64) {
+        tracing::debug!("Processing slot");
         tokio::select! {
             () = self.limiter.until_ready() => {}
             () = self.monitor.inflight.stopped() => return,
@@ -524,36 +524,35 @@ impl Worker {
             Ok(Some(_)) => {}
             Ok(None) => return,
             Err(e) => {
-                log!(error, error = format!("{e:#}"), "Failed to fetch slot data");
+                tracing::error!(error = format!("{e:#}"), "Failed to fetch slot data");
                 return;
             }
         }
         if let Err(e) = iter.update_location(slot).await {
-            log!(error, error = format!("{e:#}"), "Failed to update location");
+            tracing::error!(error = format!("{e:#}"), "Failed to update location");
         }
     }
 
     async fn process_batch(&self, iter: &FillIterator, batch: BatchRequest) {
         self.record_position(iter, batch.current_slot);
-        macro_rules! log {
-            ($level:ident, $($rest:tt)+) => {
-                tracing::$level!(
-                    current_slot = batch.current_slot,
-                    target_slot = batch.target_slot,
-                    event_type = iter.typ.as_str_name(),
-                    process = iter.process.as_str(),
-                    relay = self.relay.name(),
-                    component = COMPONENT,
-                    $($rest)+
-                )
-            };
-        }
-        log!(debug, "Processing batch");
+        let log = xatu_common::log_context!(
+            current_slot = batch.current_slot,
+            target_slot = batch.target_slot,
+            event_type = iter.typ.as_str_name(),
+            process = iter.process.as_str(),
+            relay = self.relay.name(),
+            component = COMPONENT,
+        );
+        self.fetch_batch(iter, &batch).instrument(log).await;
+    }
+
+    async fn fetch_batch(&self, iter: &FillIterator, batch: &BatchRequest) {
+        tracing::debug!("Processing batch");
         let new_location = match iter.process {
             Process::ForwardFill => {
                 let mut page = batch.cursor;
                 loop {
-                    let Some(summary) = self.fetch_page(iter, &batch, page).await else {
+                    let Some(summary) = self.fetch_page(iter, batch, page).await else {
                         return;
                     };
                     if (summary.count as i64) < batch.batch_size || summary.lowest_slot <= batch.current_slot
@@ -573,7 +572,7 @@ impl Worker {
                 batch.cursor
             }
             Process::Backfill => {
-                let Some(summary) = self.fetch_page(iter, &batch, batch.cursor).await else {
+                let Some(summary) = self.fetch_page(iter, batch, batch.cursor).await else {
                     return;
                 };
                 if summary.count == 0 {
@@ -588,7 +587,7 @@ impl Worker {
             }
         };
         if let Err(e) = iter.update_location(new_location).await {
-            log!(error, error = format!("{e:#}"), "Failed to update location");
+            tracing::error!(error = format!("{e:#}"), "Failed to update location");
         }
     }
 
@@ -598,19 +597,6 @@ impl Worker {
         batch: &BatchRequest,
         cursor: u64,
     ) -> Option<crate::monitor::FetchSummary> {
-        macro_rules! log {
-            ($level:ident, $($rest:tt)+) => {
-                tracing::$level!(
-                    current_slot = batch.current_slot,
-                    target_slot = batch.target_slot,
-                    event_type = iter.typ.as_str_name(),
-                    process = iter.process.as_str(),
-                    relay = self.relay.name(),
-                    component = COMPONENT,
-                    $($rest)+
-                )
-            };
-        }
         tokio::select! {
             () = self.limiter.until_ready() => {}
             () = self.monitor.inflight.stopped() => return None,
@@ -625,8 +611,7 @@ impl Worker {
         drop(fetching);
         match fetched {
             Ok(Some(summary)) => {
-                log!(
-                    debug,
+                tracing::debug!(
                     payloads_fetched = summary.count,
                     highest_slot = summary.highest_slot,
                     lowest_slot = summary.lowest_slot,
@@ -636,7 +621,7 @@ impl Worker {
             }
             Ok(None) => None,
             Err(e) => {
-                log!(error, error = format!("{e:#}"), "Failed to fetch batch data");
+                tracing::error!(error = format!("{e:#}"), "Failed to fetch batch data");
                 None
             }
         }

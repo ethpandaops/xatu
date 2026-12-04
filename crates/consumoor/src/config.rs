@@ -50,10 +50,10 @@ impl Config {
         self.kafka.validate()?;
         self.clickhouse.validate()?;
         if self.clickhouse.writer.group_retry_base_delay.get().is_zero() {
-            bail!("clickhouse.chgo: groupRetryBaseDelay must be > 0");
+            bail!("clickhouse.writer: groupRetryBaseDelay must be > 0");
         }
         if self.clickhouse.writer.group_retry_max_delay.get().is_zero() {
-            bail!("clickhouse.chgo: groupRetryMaxDelay must be > 0");
+            bail!("clickhouse.writer: groupRetryMaxDelay must be > 0");
         }
         self.disabled_event_enums()?;
         self.tracing
@@ -415,7 +415,7 @@ mod tests {
             "kafka: {brokers: [a], topics: [b], consumerGroup: c, bogus: 1}",
             "kafka: {brokers: [a], topics: [b], consumerGroup: c, topicOverrides: {t: {bogus: 1}}}",
             "kafka: {brokers: [a], topics: [b], consumerGroup: c, sasl: {bogus: 1}}",
-            "clickhouse: {dsn: x, chgo: {adaptiveLimiter: {bogus: 1}}}",
+            "clickhouse: {dsn: x, writer: {adaptiveLimiter: {bogus: 1}}}",
             "clickhouse: {dsn: x, tables: {t: {bogus: 1}}}",
             "tracing: {bogus: 1}",
             "tracing: {sampling: {bogus: 1}}",
@@ -468,13 +468,13 @@ mod tests {
             ),
             (
                 "",
-                "chgo: {queryTimeout: -1s}",
-                "clickhouse.chgo: queryTimeout must be >= 0",
+                "writer: {queryTimeout: -1s}",
+                "clickhouse.writer: queryTimeout must be >= 0",
             ),
             (
                 "",
-                "chgo: {dialTimeout: -1s}",
-                "clickhouse.chgo: dialTimeout must be > 0",
+                "writer: {dialTimeout: -1s}",
+                "clickhouse.writer: dialTimeout must be > 0",
             ),
         ] {
             let cfg: Config = serde_yaml::from_str(&format!(

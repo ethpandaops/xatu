@@ -342,7 +342,7 @@ jobs:
             type: clickhouse
             config:
               dsn: clickhouse://default:@xatu-clickhouse-01:9000/default
-              chgo:
+              writer:
                 adaptiveLimiter:
                   enabled: false
               # One replica per shard: no peer to form the canonical tables' default insert quorum with.

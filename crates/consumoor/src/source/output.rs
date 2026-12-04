@@ -438,7 +438,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         drop(listener);
         let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-            "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{maxRetries: 0, dialTimeout: 1s}}"
+            "dsn: clickhouse://default@127.0.0.1:{port}/default\nwriter: {{maxRetries: 0, dialTimeout: 1s}}"
         ))
         .unwrap();
         let mut writer =

@@ -14,7 +14,7 @@ const HTTP_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// A `ClickHouse` client for a writer DSN: the native protocol for native DSNs and
 /// the HTTP interface for `http://` and `https://` DSNs. Queries run on pooled
-/// connections, with the `chgo` block's pool limits and the `chgo_pool_*` statistics.
+/// connections, with the `writer` block's pool limits and the `chgo_pool_*` statistics.
 #[derive(Clone)]
 pub struct Client {
     inner: Arc<Inner>,

@@ -84,7 +84,7 @@ The `adaptive_limiter_limit` and `adaptive_limiter_queued` gauges are refreshed 
 
 ### Connection Pool Metrics
 
-Refreshed every `clickhouse.chgo.poolMetricsInterval` (default 15s; 0 disables them). For `http://` and `https://` DSNs the pool counts request slots rather than TCP connections.
+Refreshed every `clickhouse.writer.poolMetricsInterval` (default 15s; 0 disables them). For `http://` and `https://` DSNs the pool counts request slots rather than TCP connections.
 
 | Metric | Type | Description | What to watch |
 |--------|------|-------------|---------------|
@@ -296,21 +296,23 @@ Common causes of startup failure:
 
 ### Key Knobs
 
+The `clickhouse.writer` block was called `clickhouse.chgo`; that key is still accepted, but a config may set only one of them.
+
 | Parameter | Path | Default | When to adjust |
 |-----------|------|---------|----------------|
 | `outputBatchCount` | `kafka.outputBatchCount` | 10000 | Increase for higher throughput (more rows per INSERT); decrease to reduce memory per batch. 0 = batch by `outputBatchPeriod` only |
 | `outputBatchPeriod` | `kafka.outputBatchPeriod` | 5s | Decrease for lower latency; increase if batches are too small |
 | `maxInFlight` | `kafka.maxInFlight` | 64 | Concurrent batches per topic stream; increase for more throughput, decrease if ClickHouse is overloaded or memory is tight |
 | `commitInterval` | `kafka.commitInterval` | 5s | Decrease to reduce duplicate replay window on crash; increase to reduce Kafka commit overhead |
-| `maxConns` | `clickhouse.chgo.maxConns` | 64 | Increase when `chgo_pool_acquired_resources` sits at `chgo_pool_max_resources` |
-| `queryTimeout` | `clickhouse.chgo.queryTimeout` | 30s | Per INSERT attempt (0 disables); increase if large batches legitimately take longer to insert. Each INSERT also sends the attempt's remaining time as `max_execution_time`, so ClickHouse ends a timed-out insert itself without needing the KILL QUERY grant, and the client waits a tenth of `queryTimeout` longer (1 to 5 s) for that answer before it abandons the attempt; an explicit `insertSettings.max_execution_time` replaces it |
-| `maxRetries` | `clickhouse.chgo.maxRetries` | 3 | Increase if transient ClickHouse errors are frequent but recover quickly |
-| `groupRetryMaxAttempts` | `clickhouse.chgo.groupRetryMaxAttempts` | 0 | 0 retries transient write failures in place until they succeed, so backpressure pauses the Kafka input. N > 0 NAKs the messages after N retries; the stream then replays them with backoff (100ms up to 5s) until they succeed, rewriting them to every table they route to, so keep it at 0 unless you need that |
-| `groupRetryMaxDelay` | `clickhouse.chgo.groupRetryMaxDelay` | 30s | Cap on the in-place retry backoff (starts at `groupRetryBaseDelay`, default 1s); lower it to resume sooner after ClickHouse recovers |
+| `maxConns` | `clickhouse.writer.maxConns` | 64 | Increase when `chgo_pool_acquired_resources` sits at `chgo_pool_max_resources` |
+| `queryTimeout` | `clickhouse.writer.queryTimeout` | 30s | Per INSERT attempt (0 disables); increase if large batches legitimately take longer to insert. Each INSERT also sends the attempt's remaining time as `max_execution_time`, so ClickHouse ends a timed-out insert itself without needing the KILL QUERY grant, and the client waits a tenth of `queryTimeout` longer (1 to 5 s) for that answer before it abandons the attempt; an explicit `insertSettings.max_execution_time` replaces it |
+| `maxRetries` | `clickhouse.writer.maxRetries` | 3 | Increase if transient ClickHouse errors are frequent but recover quickly |
+| `groupRetryMaxAttempts` | `clickhouse.writer.groupRetryMaxAttempts` | 0 | 0 retries transient write failures in place until they succeed, so backpressure pauses the Kafka input. N > 0 NAKs the messages after N retries; the stream then replays them with backoff (100ms up to 5s) until they succeed, rewriting them to every table they route to, so keep it at 0 unless you need that |
+| `groupRetryMaxDelay` | `clickhouse.writer.groupRetryMaxDelay` | 30s | Cap on the in-place retry backoff (starts at `groupRetryBaseDelay`, default 1s); lower it to resume sooner after ClickHouse recovers |
 | `sessionTimeoutMs` | `kafka.sessionTimeoutMs` | 30000 | Increase if rebalances are frequent due to missed heartbeats |
-| `adaptiveLimiter.enabled` | `clickhouse.chgo.adaptiveLimiter.enabled` | true | Per-table adaptive (Gradient2) concurrency limiting; INSERTs over the limit wait for a slot. Disable if all tables have uniform latency. `queueInitialRejectionFactor` and `queueMaxRejectionFactor` are validated but have no effect |
-| `adaptiveLimiter.initialLimit` | `clickhouse.chgo.adaptiveLimiter.initialLimit` | 8 | Starting concurrent INSERTs per table before adaptation |
-| `adaptiveLimiter.maxLimit` | `clickhouse.chgo.adaptiveLimiter.maxLimit` | 50 | Upper bound on concurrent INSERTs per table |
+| `adaptiveLimiter.enabled` | `clickhouse.writer.adaptiveLimiter.enabled` | true | Per-table adaptive (Gradient2) concurrency limiting; INSERTs over the limit wait for a slot. Disable if all tables have uniform latency. `queueInitialRejectionFactor` and `queueMaxRejectionFactor` are validated but have no effect |
+| `adaptiveLimiter.initialLimit` | `clickhouse.writer.adaptiveLimiter.initialLimit` | 8 | Starting concurrent INSERTs per table before adaptation |
+| `adaptiveLimiter.maxLimit` | `clickhouse.writer.adaptiveLimiter.maxLimit` | 50 | Upper bound on concurrent INSERTs per table |
 | `topicOverrides` | `kafka.topicOverrides.<topic>` | (none) | Per-topic overrides for `outputBatchCount`, `outputBatchPeriod`, and `maxInFlight`; matched by exact topic name |
 | `tableSuffix` | `clickhouse.tableSuffix` | (empty) | Set to `_local` to bypass Distributed tables in clustered setups |
 

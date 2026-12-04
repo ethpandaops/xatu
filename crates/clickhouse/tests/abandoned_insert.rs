@@ -83,7 +83,7 @@ async fn an_insert_abandoned_on_timeout_is_killed_on_the_server() {
     });
 
     let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-        "dsn: http://127.0.0.1:{port}/default\nchgo: {{queryTimeout: 300ms, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+        "dsn: http://127.0.0.1:{port}/default\nwriter: {{queryTimeout: 300ms, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
     ))
     .unwrap();
     let mut writer = Writer::new(&cfg, Metrics::new("xatu", "abandoned_insert_test")).unwrap();
@@ -175,7 +175,7 @@ async fn an_insert_whose_connection_resets_is_killed_before_the_write_fails() {
         }
     });
     let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-        "dsn: http://127.0.0.1:{port}/default\nchgo: {{queryTimeout: 30s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+        "dsn: http://127.0.0.1:{port}/default\nwriter: {{queryTimeout: 30s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
     ))
     .unwrap();
     let mut writer = Writer::new(&cfg, Metrics::new("xatu", "reset_insert_test")).unwrap();
@@ -275,7 +275,7 @@ async fn abandoned_insert_on_server(admin_dsn: &str) -> anyhow::Result<Vec<(Stri
         admin_dsn,
         &admin,
         true,
-        "chgo: {queryTimeout: 500ms, maxRetries: 0, adaptiveLimiter: {enabled: false}}",
+        "writer: {queryTimeout: 500ms, maxRetries: 0, adaptiveLimiter: {enabled: false}}",
     )
     .await?;
     if flush_head(&writer).await? {
@@ -357,7 +357,7 @@ async fn a_connection_abandoned_mid_insert_is_not_reused_over_the_native_protoco
             &dsn,
             &admin,
             false,
-            "chgo: {queryTimeout: 500ms, maxRetries: 0, maxConns: 1}\ndefaults: {insertSettings: {max_execution_time: 0}}",
+            "writer: {queryTimeout: 500ms, maxRetries: 0, maxConns: 1}\ndefaults: {insertSettings: {max_execution_time: 0}}",
         )
             .await
             .unwrap();
@@ -429,7 +429,7 @@ async fn an_insert_answered_with_another_querys_result_fails_over_the_native_pro
         }
     });
     let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
-        "dsn: clickhouse://default@127.0.0.1:{port}/default\nchgo: {{queryTimeout: 5s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
+        "dsn: clickhouse://default@127.0.0.1:{port}/default\nwriter: {{queryTimeout: 5s, maxRetries: 0, adaptiveLimiter: {{enabled: false}}}}"
     ))
     .unwrap();
     let mut writer = Writer::new(&cfg, Metrics::new("xatu", "out_of_sync_insert_test")).unwrap();

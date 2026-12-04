@@ -38,7 +38,7 @@ pub struct SinkConfig {
 /// acknowledged every table. With the async shipping method events are queued
 /// and flushed in batches, for producers that hand over one event at a time.
 /// An async batch has no deadline of its own: each insert attempt is bounded by
-/// `chgo.queryTimeout` and the writer gives up after `chgo.maxRetries`.
+/// `writer.queryTimeout` and the writer gives up after `writer.maxRetries`.
 pub struct ClickHouseSink {
     name: String,
     span: tracing::Span,
@@ -320,7 +320,7 @@ mod tests {
         });
         let cfg: SinkConfig = output::decode(&Some(
             serde_yaml::from_str(&format!(
-                "dsn: http://127.0.0.1:{port}/default\nmetricsSubsystem: async_export_test\nfailOnMissingTables: false\nchgo: {{queryTimeout: 0s, maxRetries: 2, retryBaseDelay: 20s, retryMaxDelay: 20s, poolMetricsInterval: 0s, adaptiveLimiter: {{enabled: false}}}}"
+                "dsn: http://127.0.0.1:{port}/default\nmetricsSubsystem: async_export_test\nfailOnMissingTables: false\nwriter: {{queryTimeout: 0s, maxRetries: 2, retryBaseDelay: 20s, retryMaxDelay: 20s, poolMetricsInterval: 0s, adaptiveLimiter: {{enabled: false}}}}"
             ))
             .unwrap(),
         ))
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn sink_config_inlines_the_writer_config_with_defaults() {
         let raw = serde_yaml::from_str(
-            "dsn: clickhouse://default:@localhost:9000/default\nmetricsSubsystem: cannon\nrestrictToTablePrefixes: [canonical_]\nchgo: {adaptiveLimiter: {enabled: false}}\ndefaults: {insertSettings: {insert_quorum: 0}}\nunknownKey: 1",
+            "dsn: clickhouse://default:@localhost:9000/default\nmetricsSubsystem: cannon\nrestrictToTablePrefixes: [canonical_]\nwriter: {adaptiveLimiter: {enabled: false}}\ndefaults: {insertSettings: {insert_quorum: 0}}\nunknownKey: 1",
         )
         .unwrap();
         let cfg: SinkConfig = output::decode(&Some(raw)).unwrap();

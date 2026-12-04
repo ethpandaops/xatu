@@ -239,7 +239,7 @@ impl Default for WriterConfig {
 
 impl WriterConfig {
     pub fn validate(&self) -> Result<()> {
-        let p = "clickhouse.chgo";
+        let p = "clickhouse.writer";
         if self.dial_timeout.get().is_zero() {
             bail!("{p}: dialTimeout must be > 0");
         }
@@ -301,7 +301,7 @@ pub struct ClickHouseConfig {
     pub defaults: TableConfig,
     #[serde(default)]
     pub tables: BTreeMap<String, TableConfig>,
-    #[serde(default, rename = "chgo")]
+    #[serde(default, alias = "chgo")]
     pub writer: WriterConfig,
 }
 
@@ -394,6 +394,40 @@ impl ClickHouseConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_writer_block_reads_from_writer_or_its_former_key_chgo_but_not_both() {
+        let block = "{queryTimeout: 7s, maxConns: 3, adaptiveLimiter: {enabled: false}}";
+        let load = |yaml: String| -> Result<serde_json::Value, String> {
+            let direct = serde_yaml::from_str::<ClickHouseConfig>(&yaml)
+                .map(|c| serde_json::to_value(c.writer).unwrap());
+            let sink = serde_yaml::from_str::<crate::sink::SinkConfig>(&yaml)
+                .map(|c| serde_json::to_value(c.clickhouse.writer).unwrap());
+            match (direct, sink) {
+                (Ok(direct), Ok(sink)) => {
+                    assert_eq!(direct, sink, "{yaml}");
+                    Ok(direct)
+                }
+                (Err(direct), Err(sink)) => Err(format!("{direct} | {sink}")),
+                other => {
+                    panic!("the clickhouse config and the clickhouse output disagree on {yaml}: {other:?}")
+                }
+            }
+        };
+
+        let writer = load(format!("dsn: h\nwriter: {block}")).unwrap();
+        let chgo = load(format!("dsn: h\nchgo: {block}")).unwrap();
+        let both = load(format!("dsn: h\nwriter: {block}\nchgo: {block}"));
+
+        assert_eq!(writer, chgo);
+        assert_eq!(writer["queryTimeout"], serde_json::to_value(sd("7s")).unwrap());
+        assert_eq!(writer["maxConns"], 3);
+        assert!(
+            both.as_ref()
+                .is_err_and(|e| e.matches("duplicate field `writer`").count() == 2),
+            "{both:?}"
+        );
+    }
 
     #[test]
     fn canonical_tables_get_quorum_defaults() {

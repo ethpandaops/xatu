@@ -446,6 +446,9 @@ impl<T: Send + Sync + 'static> BatchItemProcessor<T> {
                             .dropped
                             .with_label_values(&[&self.name])
                             .inc_by(unqueued as f64);
+                        for w in waiters {
+                            let _ = w.await;
+                        }
                         bail!("queue is full");
                     }
                     Err(mpsc::error::TrySendError::Closed(_)) => {

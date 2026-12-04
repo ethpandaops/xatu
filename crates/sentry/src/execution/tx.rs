@@ -611,7 +611,10 @@ mod tests {
             let input = case["input"].as_object().unwrap();
             let hash = input["hash"].as_str().unwrap();
             let tx = parse_from_pool(input, hash).unwrap();
-            assert_eq!(crate::hexfmt::prefixed(&raw(&tx)), case["raw"].as_str().unwrap());
+            assert_eq!(
+                xatu_common::bytes::hex0x(&raw(&tx)),
+                case["raw"].as_str().unwrap()
+            );
             let (extra, err) = additional_data(&tx, hash, input["from"].as_str().unwrap(), 1);
             assert!(err.is_none());
             assert_eq!(

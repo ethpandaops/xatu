@@ -29,12 +29,11 @@ use crate::{
     block,
     events::{ChainReorg, Converted, Stamp, attestation_data, decorate},
     forkchoice::{Snapshot, reorg_converted},
-    hexfmt::prefixed,
     produce_block_v4,
     sentry::Sentry,
     wallclock::millis_since,
 };
-use xatu_common::duration;
+use xatu_common::{bytes::hex0x, duration};
 
 fn spawn_interval<F, Fut>(sentry: &Arc<Sentry>, every: Duration, what: &'static str, f: F)
 where
@@ -189,7 +188,7 @@ impl Sentry {
             .gloas_active_at(w.epoch_of_slot(slot))
             .map_err(|e| anyhow!("failed to get fork at slot {slot}: {e}"))?;
         let (data, execution_value, consensus_value) = if gloas {
-            let p = produce_block_v4::produce(&self.beacon, slot, &prefixed(&INFINITY_RANDAO_REVEAL))
+            let p = produce_block_v4::produce(&self.beacon, slot, &hex0x(&INFINITY_RANDAO_REVEAL))
                 .await
                 .inspect_err(|e| tracing::error!(module = "sentry", error = %e, "Failed to get proposal"))?;
             let mut data = block::convert_gloas_proposal(&p.block)?;

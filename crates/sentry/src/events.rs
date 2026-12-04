@@ -10,6 +10,7 @@ use types::{
     AttestationData, Hash256, PayloadAttestationMessage, SignedContributionAndProof,
     SignedExecutionPayloadBidGloas, SignedProposerPreferences, SignedVoluntaryExit,
 };
+use xatu_common::bytes::hex0x;
 use xatu_proto::{
     pbjson_types::UInt32Value,
     wrappers::u64v,
@@ -38,7 +39,7 @@ use xatu_proto::{
 use crate::{
     beacon::{BeaconNode, Spec},
     block,
-    hexfmt::{prefixed, prefixed_or_empty, trimmed},
+    hexfmt::{prefixed_or_empty, trimmed},
     wallclock::Wallclock,
 };
 
@@ -80,7 +81,7 @@ pub(crate) fn decorate(c: Converted, now: SystemTime, mut meta: ClientMeta) -> D
 }
 
 pub(crate) fn root(h: &Hash256) -> String {
-    prefixed(h.as_slice())
+    hex0x(h.as_slice())
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
@@ -284,7 +285,7 @@ pub(crate) fn block(w: &Wallclock, now: SystemTime, b: &SseBlock) -> Converted {
             builder_index: b.builder_index.as_ref().and_then(|q| u64v(q.value)),
             block_hash: b
                 .block_hash
-                .map_or_else(String::new, |h| prefixed(h.into_root().as_slice())),
+                .map_or_else(String::new, |h| hex0x(h.into_root().as_slice())),
         }),
         extra: Some(AdditionalData::EthV1EventsBlockV2(
             AdditionalEthV1EventsBlockV2Data {
@@ -343,7 +344,7 @@ pub(crate) fn voluntary_exit(w: &Wallclock, e: &SignedVoluntaryExit) -> Converte
     Converted {
         name: Name::BeaconApiEthV1EventsVoluntaryExitV2,
         data: Data::EthV1EventsVoluntaryExitV2(ev1::EventVoluntaryExitV2 {
-            signature: prefixed(&e.signature.serialize()),
+            signature: hex0x(&e.signature.serialize()),
             message: Some(ev1::EventVoluntaryExitMessageV2 {
                 epoch: u64v(epoch),
                 validator_index: u64v(e.message.validator_index),
@@ -369,15 +370,15 @@ pub(crate) fn contribution_and_proof(
     Converted {
         name: Name::BeaconApiEthV1EventsContributionAndProofV2,
         data: Data::EthV1EventsContributionAndProofV2(ev1::EventContributionAndProofV2 {
-            signature: trimmed(prefixed(&c.signature.serialize())),
+            signature: trimmed(hex0x(&c.signature.serialize())),
             message: Some(ev1::ContributionAndProofV2 {
                 aggregator_index: u64v(c.message.aggregator_index),
-                selection_proof: trimmed(prefixed(&c.message.selection_proof.serialize())),
+                selection_proof: trimmed(hex0x(&c.message.selection_proof.serialize())),
                 contribution: Some(ev1::SyncCommitteeContributionV2 {
                     slot: u64v(slot),
                     subcommittee_index: u64v(contribution.subcommittee_index),
                     aggregation_bits: prefixed_or_empty(&contribution.aggregation_bits.as_ssz_bytes()),
-                    signature: trimmed(prefixed(&contribution.signature.serialize())),
+                    signature: trimmed(hex0x(&contribution.signature.serialize())),
                     beacon_block_root: root(&contribution.beacon_block_root),
                 }),
             }),
@@ -402,7 +403,7 @@ pub(crate) fn blob_sidecar(w: &Wallclock, now: SystemTime, b: &SseBlobSidecar) -
             block_root: root(&b.block_root),
             slot: u64v(slot),
             index: u64v(b.index),
-            kzg_commitment: prefixed(&b.kzg_commitment.0),
+            kzg_commitment: hex0x(&b.kzg_commitment.0),
             versioned_hash: root(&b.versioned_hash),
         }),
         extra: Some(AdditionalData::EthV1EventsBlobSidecar(
@@ -422,7 +423,7 @@ pub(crate) fn execution_payload(w: &Wallclock, now: SystemTime, e: &SseExecution
         data: Data::EthV1EventsExecutionPayload(ev1::ExecutionPayloadEvent {
             slot: u64v(slot),
             builder_index: u64v(e.builder_index),
-            block_hash: prefixed(e.block_hash.into_root().as_slice()),
+            block_hash: hex0x(e.block_hash.into_root().as_slice()),
             block_root: root(&e.block_root),
             execution_optimistic: e.execution_optimistic,
         }),
@@ -447,7 +448,7 @@ pub(crate) fn execution_payload_gossip(
         data: Data::EthV1EventsExecutionPayloadGossip(ev1::ExecutionPayloadEvent {
             slot: u64v(slot),
             builder_index: u64v(e.builder_index),
-            block_hash: prefixed(e.block_hash.into_root().as_slice()),
+            block_hash: hex0x(e.block_hash.into_root().as_slice()),
             block_root: root(&e.block_root),
             execution_optimistic: false,
         }),
@@ -726,7 +727,7 @@ pub(crate) fn payload_attestation(
         data: Data::EthV1EventsPayloadAttestation(ev1::PayloadAttestationMessage {
             validator_index: u64v(m.validator_index),
             data: block::payload_attestation_data(&m.data),
-            signature: prefixed(&m.signature.serialize()),
+            signature: hex0x(&m.signature.serialize()),
         }),
         extra: Some(AdditionalData::EthV1EventsPayloadAttestation(
             AdditionalEthV1EventsPayloadAttestationData {
@@ -755,7 +756,7 @@ pub(crate) fn proposer_preferences(
                 target_gas_limit: u64v(m.target_gas_limit),
                 dependent_root: root(&m.dependent_root),
             }),
-            signature: prefixed(&p.signature.serialize()),
+            signature: hex0x(&p.signature.serialize()),
         }),
         extra: Some(AdditionalData::EthV1EventsProposerPreferences(
             AdditionalEthV1EventsProposerPreferencesData {

@@ -180,12 +180,12 @@ fn root(s: &str) -> Result<String> {
     let out: [u8; 32] = bytes
         .try_into()
         .map_err(|b: Vec<u8>| anyhow!("incorrect length {} for root", b.len()))?;
-    Ok(crate::hexfmt::prefixed(&out))
+    Ok(xatu_common::bytes::hex0x(&out))
 }
 
 fn v1_parent_root(s: Option<&str>) -> Result<String> {
     match s {
-        None | Some("" | "0x") => Ok(crate::hexfmt::prefixed(&[0u8; 32])),
+        None | Some("" | "0x") => Ok(xatu_common::bytes::hex0x(&[0u8; 32])),
         Some(s) => root(s),
     }
 }

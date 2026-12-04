@@ -20,6 +20,7 @@ use parking_lot::Mutex;
 use serde_json::{Map, Value};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+use xatu_common::bytes::hex0x;
 use xatu_proto::{
     Timestamp,
     pbjson_types::{UInt32Value, UInt64Value},
@@ -39,7 +40,6 @@ use self::{
 use crate::{
     beacon::NETWORK_NAME_UNKNOWN,
     events::{Converted, decorate, shift},
-    hexfmt::prefixed,
     sentry::Sentry,
 };
 
@@ -380,7 +380,7 @@ async fn process_mempool_transaction(
     }
     let c = Converted {
         name: Name::MempoolTransactionV2,
-        data: Data::MempoolTransactionV2(prefixed(&tx::raw(&tx))),
+        data: Data::MempoolTransactionV2(hex0x(&tx::raw(&tx))),
         extra: Some(AdditionalData::MempoolTransactionV2(extra)),
     };
     let ev = decorate(c, shift(record.first_seen, drift), meta);
@@ -400,7 +400,7 @@ async fn process_removed(s: &Arc<Sentry>, removed: Vec<RemovedTx>) {
         let mut data = MempoolTransactionRemoved {
             hash: tx.hash.clone(),
             from: tx.from.to_checksum(None),
-            to: tx.to.map_or_default(|a| prefixed(a.as_slice())),
+            to: tx.to.map_or_default(|a| hex0x(a.as_slice())),
             nonce: Some(UInt64Value { value: tx.nonce }),
             r#type: Some(UInt32Value {
                 value: u32::from(tx.ty),

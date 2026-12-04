@@ -43,10 +43,9 @@ use crate::{
     config::Config,
     events::{self, Converted, Stamp, decorate, root},
     forkchoice::ForkChoice,
-    hexfmt::prefixed,
     sse,
 };
-use xatu_common::duration;
+use xatu_common::{bytes::hex0x, duration};
 
 const DEFAULT_TOPICS: &[&str] = &[
     "attestation",
@@ -822,7 +821,7 @@ impl Sentry {
                 block_root: root(&block_root),
                 block_parent_root: root(&parent),
                 proposer_index: Some(UInt64Value { value: proposer }),
-                kzg_commitment: prefixed(&commitment.0),
+                kzg_commitment: hex0x(&commitment.0),
                 versioned_hash: root(&versioned),
             };
             if self.beacon.synced().is_err() {
@@ -898,7 +897,7 @@ impl Sentry {
                 name: Name::BeaconApiEthV1ProposerDuty,
                 data: Data::EthV1ProposerDuty(ev1::ProposerDuty {
                     slot: Some(UInt64Value { value: slot }),
-                    pubkey: prefixed(&duty.pubkey.serialize()),
+                    pubkey: hex0x(&duty.pubkey.serialize()),
                     validator_index: Some(UInt64Value {
                         value: duty.validator_index,
                     }),

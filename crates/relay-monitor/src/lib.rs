@@ -166,7 +166,7 @@ async fn start(config: Config) -> Result<()> {
         tracing::error!(error = %e, "Failed to start consistency processes");
     }
 
-    let signal = wait_for_signal().await;
+    let signal = xatu_common::signal::wait().await;
     tracing::info!("Caught signal: {signal}");
     monitor.inflight.drain().await;
     if let Some(coordinator) = &coordinator {
@@ -184,26 +184,6 @@ fn serve(addr: String, what: &'static str, app: axum::Router) {
     xatu_common::net::spawn_server(addr, app, |addr, e| {
         xatu_common::logging::fatal(&xatu_common::net::bind_error(addr, &e));
     });
-}
-
-async fn wait_for_signal() -> &'static str {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        let Ok(mut term) = signal(SignalKind::terminate()) else {
-            let _ = tokio::signal::ctrl_c().await;
-            return "interrupt";
-        };
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => "interrupt",
-            _ = term.recv() => "terminated",
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-        "interrupt"
-    }
 }
 
 async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {

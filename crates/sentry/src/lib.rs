@@ -228,14 +228,10 @@ async fn start(
         }
     };
 
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {
         r = main => r?,
-        _ = tokio::signal::ctrl_c() => {
-            tracing::info!(module = "sentry", "Caught signal: interrupt");
-        }
-        _ = sigterm.recv() => {
-            tracing::info!(module = "sentry", "Caught signal: terminated");
+        signal = xatu_common::signal::wait() => {
+            tracing::info!(module = "sentry", "Caught signal: {signal}");
         }
     }
     tokio::time::timeout(SHUTDOWN_TIMEOUT, s.shutdown())

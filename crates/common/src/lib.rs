@@ -11,4 +11,5 @@ pub mod pprof;
 pub mod processor;
 #[cfg(feature = "rpcbootstrap")]
 pub mod rpcbootstrap;
+pub mod signal;
 pub mod version;

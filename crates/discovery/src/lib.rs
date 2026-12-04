@@ -172,7 +172,7 @@ async fn start(config: Config) -> Result<()> {
         sink.start().await?;
     }
 
-    wait_for_signal().await;
+    tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
     cancel.cancel();
     tracing::info!("Flushing sinks");
     for sink in &sinks {
@@ -270,21 +270,6 @@ async fn start_crawler(
             () = sleep(delay) => {}
         }
         delay = (delay * 2).min(Duration::from_secs(15));
-    }
-}
-
-async fn wait_for_signal() {
-    let mut term = match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!(error = %e, "failed to install SIGTERM handler");
-            let _ = tokio::signal::ctrl_c().await;
-            return;
-        }
-    };
-    tokio::select! {
-        _ = tokio::signal::ctrl_c() => tracing::info!("Caught signal: interrupt"),
-        _ = term.recv() => tracing::info!("Caught signal: terminated"),
     }
 }
 

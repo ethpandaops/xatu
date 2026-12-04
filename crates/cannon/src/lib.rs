@@ -271,26 +271,7 @@ async fn stop_sinks(sinks: &[Arc<dyn sinks::Sink>]) -> Result<()> {
 }
 
 async fn shutdown_signal() {
-    #[cfg(unix)]
-    {
-        let term = async {
-            match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-                Ok(mut s) => {
-                    s.recv().await;
-                }
-                Err(_) => std::future::pending::<()>().await,
-            }
-        };
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => tracing::info!("Caught signal: interrupt"),
-            () = term => tracing::info!("Caught signal: terminated"),
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-        tracing::info!("Caught signal: interrupt");
-    }
+    tracing::info!("Caught signal: {}", xatu_common::signal::wait().await);
 }
 
 fn serve_metrics(addr: &str) {

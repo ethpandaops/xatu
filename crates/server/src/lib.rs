@@ -134,21 +134,6 @@ fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) {
     });
 }
 
-async fn shutdown_signal() {
-    let ctrl_c = tokio::signal::ctrl_c();
-    #[cfg(unix)]
-    {
-        if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            tokio::select! {
-                _ = ctrl_c => {}
-                _ = term.recv() => {}
-            }
-            return;
-        }
-    }
-    let _ = ctrl_c.await;
-}
-
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let mut cfg: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &cfg.logging_level, "");
@@ -368,7 +353,7 @@ async fn start(cfg: Config) -> Result<()> {
     }));
 
     tokio::select! {
-        () = shutdown_signal() => {}
+        _ = xatu_common::signal::wait() => {}
         res = &mut grpc_task => {
             res?;
             return Err(anyhow!("gRPC server exited unexpectedly"));

@@ -129,7 +129,7 @@ async fn start(config: Config) -> Result<()> {
     }
     coordinator.start(ctx.clone(), config.name.clone());
 
-    let signal = wait_for_signal().await;
+    let signal = xatu_common::signal::wait().await;
     tracing::info!("Caught signal: {signal}");
     ctx.flush_fetch_queues(FETCH_FLUSH_TIMEOUT).await;
     tracing::info!("Flushing sinks");
@@ -168,19 +168,6 @@ fn typed_with_ignored<T: serde::de::DeserializeOwned + serde::Serialize>(
     let mut ignored = Vec::new();
     let typed: T = serde_ignored::deserialize(value, |p| ignored.push(p.to_string()))?;
     Ok((serde_json::to_value(&typed)?, ignored))
-}
-
-async fn wait_for_signal() -> &'static str {
-    use tokio::signal::unix::{SignalKind, signal};
-    let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt()))
-    else {
-        let _ = tokio::signal::ctrl_c().await;
-        return "interrupt";
-    };
-    tokio::select! {
-        _ = term.recv() => "terminated",
-        _ = int.recv() => "interrupt",
-    }
 }
 
 fn spawn_metrics(addr: String) {

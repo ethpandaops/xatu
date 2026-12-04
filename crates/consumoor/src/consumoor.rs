@@ -99,25 +99,6 @@ fn listen_error(addr: &str, e: &std::io::Error) -> anyhow::Error {
     anyhow!("listen tcp {addr}: bind: {text}")
 }
 
-async fn wait_for_signal() {
-    let ctrl_c = tokio::signal::ctrl_c();
-    #[cfg(unix)]
-    {
-        let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) else {
-            let _ = ctrl_c.await;
-            return;
-        };
-        tokio::select! {
-            _ = ctrl_c => {}
-            _ = term.recv() => {}
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = ctrl_c.await;
-    }
-}
-
 fn not_ready_body(error: &str) -> String {
     let error = serde_json::Value::String(error.to_string())
         .to_string()
@@ -366,11 +347,11 @@ pub(crate) async fn run(config: Config) -> Result<()> {
     drop(new_stream_tx);
 
     let mut result: Result<()> = Ok(());
-    let signal = wait_for_signal();
+    let signal = xatu_common::signal::wait();
     tokio::pin!(signal);
     loop {
         tokio::select! {
-            () = &mut signal => break,
+            _ = &mut signal => break,
             Some(s) = new_stream_rx.recv() => {
                 let rx = shutdown_rx.clone();
                 let topic = s.topic.clone();

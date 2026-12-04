@@ -303,10 +303,8 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     }
 
     let exit_at_eof = input.exit_at_eof && input.input_type == "file";
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {
-        _ = tokio::signal::ctrl_c() => tracing::info!(module = MODULE, "Caught signal: interrupt"),
-        _ = sigterm.recv() => tracing::info!(module = MODULE, "Caught signal: terminated"),
+        signal = xatu_common::signal::wait() => tracing::info!(module = MODULE, "Caught signal: {signal}"),
         () = async {
             let _ = input_handle.await;
             while workers.join_next().await.is_some() {}

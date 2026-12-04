@@ -380,7 +380,17 @@ impl Processor {
                     att.data.index,
                 )
             }
-            Gossip::AggregateElectra(a) | Gossip::AggregateGloas(a) => {
+            Gossip::AggregateElectra(a) => {
+                let att = &a.message.aggregate;
+                (
+                    a.message.aggregator_index,
+                    att.aggregation_bits.as_ssz_bytes(),
+                    &att.data,
+                    &att.signature,
+                    att.committee_bits.iter().position(|b| b).unwrap_or(0) as u64,
+                )
+            }
+            Gossip::AggregateGloas(a) => {
                 let att = &a.message.aggregate;
                 (
                     a.message.aggregator_index,

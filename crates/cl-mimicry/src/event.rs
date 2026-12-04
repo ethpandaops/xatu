@@ -56,7 +56,7 @@ pub enum Gossip {
     SingleAttestation(Box<wire::SingleAttestation>),
     AggregateBase(Box<wire::SignedAggregateAndProofBase>),
     AggregateElectra(Box<wire::SignedAggregateAndProofElectra>),
-    AggregateGloas(Box<wire::SignedAggregateAndProofElectra>),
+    AggregateGloas(Box<wire::SignedAggregateAndProofGloas>),
     BlobSidecar(Box<wire::BlobSidecar>),
     DataColumnSidecar(Box<wire::DataColumnSidecarFulu>),
     DataColumnSidecarGloas(Box<wire::DataColumnSidecarGloas>),

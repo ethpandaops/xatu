@@ -49,11 +49,11 @@ impl Coordinator {
                         .await
                         .map_err(|e| anyhow!("failed to fetch network config: {e:#}"))?;
                     cfg.network_ids = vec![devnet.chain_id];
-                    cfg.fork_id_hashes = vec![devnet.fork_id_hash_hex()];
+                    cfg.fork_id_hashes.clone_from(&devnet.fork_id_hashes);
                     cfg.enodes = devnet.enodes;
                     tracing::info!(
                         chain_id = devnet.chain_id,
-                        fork_id_hash = %cfg.fork_id_hashes[0],
+                        fork_id_hash = %devnet.fork_id_hash,
                         boot_nodes = devnet.boot_nodes,
                         enodes = cfg.enodes.len(),
                         "Applied network configuration from URL"

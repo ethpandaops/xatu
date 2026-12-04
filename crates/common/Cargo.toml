@@ -78,4 +78,5 @@ rpcbootstrap = [
 ]
 
 [dev-dependencies]
+alloy-genesis.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

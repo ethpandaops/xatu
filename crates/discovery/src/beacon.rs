@@ -25,8 +25,10 @@ const FORK_ORDER: &[&str] = &[
     "ELECTRA",
     "FULU",
     "GLOAS",
+    "DAISUGI",
 ];
 const FULU_INDEX: usize = 6;
+const DAISUGI_INDEX: usize = 8;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ChainStatus {
@@ -193,7 +195,7 @@ impl Chain {
         leaf[32..].copy_from_slice(&self.gvr);
         let root = Sha256::digest(leaf);
         let mut digest = [root[0], root[1], root[2], root[3]];
-        if current.order >= FULU_INDEX {
+        if (FULU_INDEX..DAISUGI_INDEX).contains(&current.order) {
             let (sched_epoch, max_blobs) = self
                 .blob_schedule
                 .iter()
@@ -308,5 +310,22 @@ mod tests {
         assert_eq!(chain.network_id, 1);
         assert_eq!(hex::encode(chain.fork_digest(364_032)), "ad532ceb");
         assert_eq!(hex::encode(chain.fork_digest(0)), "b5303f2a");
+    }
+
+    #[test]
+    fn daisugi_fork_digest_has_no_blob_parameters() {
+        let spec: HashMap<String, Value> = serde_json::from_str(
+            r#"{"SECONDS_PER_SLOT":"12","SLOTS_PER_EPOCH":"32","GENESIS_FORK_VERSION":"0x10683924",
+            "ELECTRA_FORK_VERSION":"0x60683924","ELECTRA_FORK_EPOCH":"0",
+            "FULU_FORK_VERSION":"0x70683924","FULU_FORK_EPOCH":"18446744073709551615",
+            "DAISUGI_FORK_VERSION":"0xd0683924","DAISUGI_FORK_EPOCH":"10",
+            "MAX_BLOBS_PER_BLOCK_ELECTRA":"9","BLOB_SCHEDULE":[],"DEPOSIT_CHAIN_ID":"701563864"}"#,
+        )
+        .unwrap();
+        let gvr =
+            hex_bytes::<32>("0xbb8095d1b2aadfbc87d5981cd3783ce5e4cbb85e81de5a557593ac64c12eba98").unwrap();
+        let chain = Chain::from_spec(&spec, 1_795_014_000, gvr).unwrap();
+        assert_eq!(hex::encode(chain.fork_digest(9)), "b8f7097b");
+        assert_eq!(hex::encode(chain.fork_digest(10)), "9c14ff73");
     }
 }

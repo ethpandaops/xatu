@@ -245,7 +245,7 @@ async fn apply_network_config(x: &mut XatuConfig) -> Result<()> {
         .await
         .context("failed to fetch network config")?;
     x.network_ids = vec![fetched.chain_id];
-    x.fork_id_hashes = vec![fetched.fork_id_hash.clone()];
+    x.fork_id_hashes.clone_from(&fetched.fork_id_hashes);
     x.fork_digests.clone_from(&fetched.fork_digests);
     x.boot_nodes.clone_from(&fetched.boot_nodes);
     x.enodes.clone_from(&fetched.enodes);

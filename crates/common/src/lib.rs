@@ -3,6 +3,8 @@ pub mod config;
 pub mod daisugi;
 pub mod duration;
 pub mod filter;
+#[cfg(feature = "rpcbootstrap")]
+pub mod forkid;
 pub mod logging;
 pub mod metrics;
 pub mod observability;

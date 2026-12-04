@@ -124,7 +124,6 @@ alloy-transport-http = { version = "2.7", default-features = false, features = [
 alloy-transport = "2.7"
 alloy-pubsub = "2.7"
 alloy-json-rpc = "2.7"
-crc32fast = "1.5"
 moka = { version = "0.12.16", features = ["future"] }
 sensitive_url = "0.1"
 arrow = { version = "60.2", default-features = false }

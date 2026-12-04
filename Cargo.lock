@@ -10375,6 +10375,7 @@ version = "0.1.0"
 dependencies = [
  "alloy-consensus",
  "alloy-eips",
+ "alloy-genesis",
  "alloy-primitives",
  "alloy-rlp",
  "anyhow",
@@ -10455,7 +10456,6 @@ dependencies = [
  "async-trait",
  "axum",
  "clap",
- "crc32fast",
  "discv5",
  "enr",
  "eth2",
@@ -10514,7 +10514,6 @@ dependencies = [
  "async-trait",
  "axum",
  "clap",
- "crc32fast",
  "futures",
  "hex",
  "moka",

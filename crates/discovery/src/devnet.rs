@@ -1,9 +1,11 @@
 use std::time::Duration;
 
-use alloy_primitives::{B256, keccak256};
+use alloy_primitives::B256;
 use anyhow::{Context as _, Result, anyhow, bail};
 use reth_chainspec::ChainSpec;
 use serde_yaml::{Mapping, Value};
+use sha2::{Digest, Sha256};
+use xatu_common::forkid;
 
 const GENESIS: &str = "metadata/genesis.json";
 const CONFIG: &str = "metadata/config.yaml";
@@ -15,6 +17,7 @@ const ENODES: &str = "metadata/enodes.txt";
 pub(crate) struct Devnet {
     pub(crate) chain_id: u64,
     pub(crate) fork_id_hash: String,
+    pub(crate) fork_id_hashes: Vec<String>,
     pub(crate) fork_digests: Vec<String>,
     pub(crate) boot_nodes: Vec<String>,
     pub(crate) enodes: Vec<String>,
@@ -46,7 +49,10 @@ pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
     let config = required(CONFIG, config)?;
     let gvr = required(GVR, gvr)?;
     let boot = required(BOOT_NODES, boot)?;
-    parse(&genesis, &config, &gvr, &boot, enodes.ok().as_deref())
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    parse(&genesis, &config, &gvr, &boot, enodes.ok().as_deref(), now)
 }
 
 fn lines_with_prefix(data: &[u8], prefix: &str) -> Vec<String> {
@@ -109,12 +115,11 @@ fn fork_versions(config: &Mapping) -> Vec<(u64, [u8; 4])> {
     versions
 }
 
-// This fork digest is the first 4 bytes of the Keccak-256 of `fork_version || genesis_validators_root`, not
-// the spec's fork data root.
 fn fork_digest(version: [u8; 4], gvr: &B256) -> String {
-    let mut data = version.to_vec();
-    data.extend_from_slice(gvr.as_slice());
-    format!("0x{}", hex::encode(&keccak256(&data)[..4]))
+    let mut fork_data = [0u8; 64];
+    fork_data[..4].copy_from_slice(&version);
+    fork_data[32..].copy_from_slice(gvr.as_slice());
+    format!("0x{}", hex::encode(&Sha256::digest(fork_data)[..4]))
 }
 
 pub(crate) fn parse(
@@ -123,12 +128,25 @@ pub(crate) fn parse(
     gvr: &[u8],
     boot: &[u8],
     enodes: Option<&[u8]>,
+    now: u64,
 ) -> Result<Devnet> {
+    let raw: serde_json::Value = serde_json::from_slice(genesis)
+        .context("failed to unmarshal genesis")
+        .context("failed to parse genesis.json")?;
     let genesis: alloy_genesis::Genesis = serde_json::from_slice(genesis)
         .context("failed to unmarshal genesis")
         .context("failed to parse genesis.json")?;
     let genesis_chain_id = genesis.config.chain_id;
+    let genesis_time = genesis.timestamp;
     let genesis_hash = ChainSpec::from_genesis(genesis).genesis_hash();
+    let fork_hashes = forkid::fork_hashes(
+        genesis_hash,
+        genesis_time,
+        raw.get("config")
+            .and_then(serde_json::Value::as_object)
+            .unwrap_or(&serde_json::Map::new()),
+        now,
+    );
     let config: Mapping =
         match xatu_common::config::parse_yaml_wide_ints(config).context("failed to parse config.yaml")? {
             Value::Mapping(m) => m,
@@ -152,7 +170,12 @@ pub(crate) fn parse(
     );
     Ok(Devnet {
         chain_id,
-        fork_id_hash: format!("0x{:08x}", crc32fast::hash(genesis_hash.as_slice())),
+        fork_id_hash: format!("0x{}", hex::encode(fork_hashes.current.0)),
+        fork_id_hashes: fork_hashes
+            .all
+            .iter()
+            .map(|h| format!("0x{}", hex::encode(h.0)))
+            .collect(),
         fork_digests: fork_versions(&config)
             .into_iter()
             .map(|(_, v)| fork_digest(v, &gvr))
@@ -178,6 +201,7 @@ mod tests {
             gvr.as_bytes(),
             b"enr:-abc\n# comment\n\nenr:-def\n",
             Some(b"enode://abc@1.2.3.4:30303\nenr:-skip\n"),
+            0,
         )
         .unwrap();
         assert_eq!(devnet.chain_id, 7_032_118_028);
@@ -197,8 +221,17 @@ mod tests {
     }
 
     #[test]
+    fn fork_digests_are_fork_data_roots() {
+        let gvr: B256 = "0xbb8095d1b2aadfbc87d5981cd3783ce5e4cbb85e81de5a557593ac64c12eba98"
+            .parse()
+            .unwrap();
+        assert_eq!(fork_digest([0x60, 0x68, 0x39, 0x24], &gvr), "0xb8f7097b");
+        assert_eq!(fork_digest([0xd0, 0x68, 0x39, 0x24], &gvr), "0x9c14ff73");
+    }
+
+    #[test]
     fn missing_deposit_chain_id_falls_back_to_genesis() {
-        let devnet = parse(GENESIS, b"{}", "00".repeat(32).as_bytes(), b"", None).unwrap();
+        let devnet = parse(GENESIS, b"{}", "00".repeat(32).as_bytes(), b"", None, 0).unwrap();
         assert_eq!(devnet.chain_id, 7_032_118_028);
         assert_eq!(devnet.fork_digests, Vec::<String>::new());
         assert_eq!(devnet.fork_id_hash.len(), 10);
@@ -206,7 +239,7 @@ mod tests {
 
     #[test]
     fn rejects_bad_validators_root() {
-        let err = parse(GENESIS, b"{}", b"0x1234", b"", None).unwrap_err();
+        let err = parse(GENESIS, b"{}", b"0x1234", b"", None, 0).unwrap_err();
         assert_eq!(
             format!("{err:#}"),
             "failed to parse genesis_validators_root.txt: invalid genesis validators root length: 4"

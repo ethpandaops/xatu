@@ -386,6 +386,7 @@ pub(crate) async fn run(config: Config) -> Result<()> {
             "Timed out waiting for streams to stop; abandoning them"
         );
         tasks.abort_all();
+        while tasks.join_next().await.is_some() {}
     }
     tracing::info!(component = COMPONENT, "Stopping consumoor");
     writer.stop().await;

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 use tower_resilience_adaptive::AdaptiveError;
 use xatu_proto::xatu::DecoratedEvent;
 
@@ -100,31 +100,37 @@ impl InFlightInsert<'_> {
     fn finished(&mut self) {
         self.query_id = None;
     }
-}
 
-impl Drop for InFlightInsert<'_> {
-    fn drop(&mut self) {
-        let Some(query_id) = self.query_id.take() else {
-            return;
-        };
+    fn abandon(&mut self) -> Option<oneshot::Receiver<()>> {
+        let query_id = self.query_id.take()?;
         self.lease.close();
         self.abandoned.probe_first.store(true, Ordering::Relaxed);
         if self.abandoned.kill_denied.load(Ordering::Relaxed) {
-            return;
+            return None;
         }
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
+        let runtime = tokio::runtime::Handle::try_current().ok()?;
+        let (killed, done) = oneshot::channel();
         let mut kills = self
             .abandoned
             .kills
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         while kills.try_join_next().is_some() {}
+        let (client, abandoned) = (self.client.clone(), self.abandoned.clone());
         kills.spawn_on(
-            kill_query(self.client.clone(), query_id, self.abandoned.clone()),
+            async move {
+                kill_query(client, query_id, abandoned).await;
+                let _ = killed.send(());
+            },
             &runtime,
         );
+        Some(done)
+    }
+}
+
+impl Drop for InFlightInsert<'_> {
+    fn drop(&mut self) {
+        let _ = self.abandon();
     }
 }
 
@@ -762,7 +768,11 @@ impl Writer {
                 payload,
             )
             .await;
-        in_flight.finished();
+        if matches!(res, Ok(()) | Err(WriteError::ClickHouse { .. })) {
+            in_flight.finished();
+        } else if let Some(killed) = in_flight.abandon() {
+            let _ = killed.await;
+        }
         res
     }
 

@@ -5,12 +5,11 @@ mod iterator;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use uuid::Uuid;
-use xatu_proto::xatu::{CannonType, DecoratedEvent, Event, Meta};
+use xatu_proto::xatu::{CannonType, DecoratedEvent};
 
 use crate::{
     beacon::BeaconNode, config::Config, config::ExecutionDeriverConfig, coordinator::Coordinator,
-    derivers::retry_steps, events::Ctx, output::Output, util::now,
+    derivers::retry_steps, events::Ctx, output::Output,
 };
 
 use datasets::Dataset;
@@ -115,22 +114,11 @@ impl ExecutionDeriver {
         let rows = rows
             .context("parquet reader task failed")?
             .with_context(|| format!("failed to read cryo {} parquet", dataset.label()))?;
-        let name = dataset.event_name() as i32;
+        let name = dataset.event_name();
         Ok(dataset
             .payloads(&rows, self.cfg.chunk_size)
             .into_iter()
-            .map(|data| DecoratedEvent {
-                event: Some(Event {
-                    name,
-                    date_time: now(),
-                    id: Uuid::new_v4().to_string(),
-                }),
-                meta: Some(Meta {
-                    client: Some(self.ctx.client_meta.clone()),
-                    server: None,
-                }),
-                data: Some(data),
-            })
+            .map(|data| self.ctx.decorate(name, data, None))
             .collect())
     }
 }

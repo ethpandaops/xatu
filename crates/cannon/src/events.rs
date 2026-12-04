@@ -24,8 +24,12 @@ pub(crate) struct Ctx {
 
 impl Ctx {
     pub(crate) fn event(&self, name: Name, data: Data, extra: AdditionalData) -> DecoratedEvent {
+        self.decorate(name, data, Some(extra))
+    }
+
+    pub(crate) fn decorate(&self, name: Name, data: Data, extra: Option<AdditionalData>) -> DecoratedEvent {
         let mut client = self.client_meta.clone();
-        client.additional_data = Some(extra);
+        client.additional_data = extra;
         DecoratedEvent {
             event: Some(Event {
                 name: name as i32,

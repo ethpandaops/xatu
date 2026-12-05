@@ -19,7 +19,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 use xatu_common::{
     ntp,
     output::{Event, Sink},
@@ -158,15 +158,18 @@ async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
     Ok(())
 }
 
-fn start_clock_drift_sync(server: String, drift: Arc<AtomicI64>) {
+fn start_clock_drift_sync(server: String, drift: Arc<AtomicI64>) -> DropGuard {
+    let stop = CancellationToken::new();
+    let cancel = stop.clone();
     tokio::spawn(async move {
-        ntp::every(CLOCK_DRIFT_INTERVAL, &CancellationToken::new(), || async {
+        ntp::every(CLOCK_DRIFT_INTERVAL, &cancel, || async {
             if let Err(e) = sync_clock_drift(&server, &drift).await {
                 tracing::error!(module = MODULE, error = %e, "Failed to sync clock drift");
             }
         })
         .await;
     });
+    stop.drop_guard()
 }
 
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
@@ -226,7 +229,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(module = MODULE, "{}", cfg.sharding.log_summary());
 
     let clock_drift = Arc::new(AtomicI64::new(0));
-    start_clock_drift_sync(cfg.ntp_server.clone(), clock_drift.clone());
+    let _clock_drift_sync = start_clock_drift_sync(cfg.ntp_server.clone(), clock_drift.clone());
 
     for sink in &sinks {
         sink.start().await?;

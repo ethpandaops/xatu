@@ -26,6 +26,7 @@ use xatu_common::{
     processor::ShippingMethod,
     version,
 };
+use xatu_ethereum::networks;
 use xatu_proto::xatu::{
     ClientMeta, DecoratedEvent, ModuleName,
     client_meta::{
@@ -62,13 +63,9 @@ pub struct Args {
 }
 
 fn known_network(name: &str) -> Option<(i64, u64)> {
-    match name {
-        "mainnet" => Some((1_606_824_023, 1)),
-        "sepolia" => Some((1_655_733_600, 11_155_111)),
-        "holesky" => Some((1_695_902_400, 17_000)),
-        "hoodi" => Some((1_742_213_400, 560_048)),
-        _ => None,
-    }
+    networks::by_name(name)
+        .filter(|n| n.name != "goerli")
+        .map(|n| (n.genesis_time as i64, n.chain_id))
 }
 
 struct Output {

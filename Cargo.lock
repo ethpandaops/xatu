@@ -10398,6 +10398,7 @@ dependencies = [
  "types",
  "uuid",
  "xatu-common",
+ "xatu-ethereum",
  "xatu-proto",
 ]
 

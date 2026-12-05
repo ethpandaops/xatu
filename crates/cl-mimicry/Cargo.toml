@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 xatu-common.workspace = true
+xatu-ethereum.workspace = true
 xatu-proto.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true

@@ -46,7 +46,7 @@ impl Ctx {
         meta.clock_drift = self.clock_drift_ms.load(Ordering::Relaxed) as u64;
         if let Some(consensus) = meta.ethereum.as_mut().and_then(|e| e.consensus.as_mut()) {
             let version = self.beacon.node_version();
-            consensus.implementation = xatu_common::version::client_from_version(&version);
+            consensus.implementation = xatu_ethereum::client_version::client_from_version(&version);
             consensus.version = version;
         }
         meta

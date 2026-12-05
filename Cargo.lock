@@ -10432,6 +10432,7 @@ dependencies = [
  "tracing",
  "uuid",
  "xatu-common",
+ "xatu-ethereum",
  "xatu-proto",
 ]
 
@@ -10586,6 +10587,7 @@ dependencies = [
  "axum",
  "ethereum_ssz",
  "parking_lot",
+ "regex",
  "reqwest 0.12.28",
  "reth-chainspec",
  "reth-eth-wire",
@@ -10618,7 +10620,6 @@ dependencies = [
  "parking_lot",
  "prometheus 0.14.0",
  "rand 0.9.5",
- "regex",
  "reth-chainspec",
  "reth-ecies",
  "reth-eth-wire",

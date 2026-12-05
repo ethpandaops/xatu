@@ -176,7 +176,7 @@ impl Sentry {
                 }),
                 execution: Some(client_meta::ethereum::Execution::default()),
                 consensus: Some(client_meta::ethereum::Consensus {
-                    implementation: xatu_common::version::client_from_version(&node_version),
+                    implementation: xatu_ethereum::client_version::client_from_version(&node_version),
                     version: node_version,
                 }),
             }),

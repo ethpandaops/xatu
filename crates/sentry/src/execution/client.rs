@@ -15,6 +15,7 @@ use anyhow::{Result, anyhow, bail};
 use parking_lot::RwLock;
 use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
+use xatu_ethereum::client_version::parse_execution_client_version;
 use xatu_proto::xatu::ExecutionStateSize;
 
 use super::tx::decode_uint64;
@@ -50,34 +51,15 @@ fn without_url(e: TransportError) -> TransportError {
 }
 
 pub(crate) fn parse_client_version(client_version: &str) -> ClientMetadata {
-    let split = |s: &str, sep: char| -> Vec<String> {
-        s.split(sep)
-            .filter(|p| !p.is_empty())
-            .map(str::to_string)
-            .collect()
-    };
-    let mut meta = ClientMetadata {
+    let parsed = parse_execution_client_version(client_version);
+    ClientMetadata {
+        implementation: parsed.implementation.to_string(),
+        version: parsed.version.to_string(),
+        version_major: parsed.major.to_string(),
+        version_minor: parsed.minor.to_string(),
+        version_patch: parsed.patch.to_string(),
         initialized: true,
-        ..Default::default()
-    };
-    let parts = split(client_version, '/');
-    let Some(implementation) = parts.first() else {
-        meta.implementation = client_version.to_string();
-        return meta;
-    };
-    meta.implementation.clone_from(implementation);
-    let Some(version) = parts.get(1) else {
-        return meta;
-    };
-    let version = version.strip_prefix('v').unwrap_or(version);
-    let core = version.split(['-', '+']).next().unwrap_or(version);
-    let numbers = split(core, '.');
-    let at = |i: usize| numbers.get(i).cloned().unwrap_or_default();
-    meta.version_major = at(0);
-    meta.version_minor = at(1);
-    meta.version_patch = at(2);
-    meta.version = version.to_string();
-    meta
+    }
 }
 
 pub(crate) fn hex_to_decimal(s: &str) -> Result<String> {

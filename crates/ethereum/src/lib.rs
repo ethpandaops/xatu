@@ -1,5 +1,6 @@
 #[cfg(feature = "beacon-block")]
 pub mod beacon_block;
+pub mod client_version;
 pub mod devnet;
 pub mod networks;
 #[cfg(feature = "rpcbootstrap")]

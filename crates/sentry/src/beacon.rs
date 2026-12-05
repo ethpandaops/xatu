@@ -21,7 +21,10 @@ use tokio::sync::{Mutex, Notify, mpsc};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use types::Epoch;
 
-use crate::{config::EthereumConfig, wallclock::Wallclock};
+use crate::{
+    config::EthereumConfig,
+    wallclock::{Clock, Wallclock},
+};
 use xatu_common::duration;
 
 pub(crate) type Spec = types::MainnetEthSpec;
@@ -147,6 +150,7 @@ pub(crate) struct BeaconNode {
     base: String,
     override_network_name: String,
     meta: RwLock<Metadata>,
+    clock: Clock,
     wallclock: OnceLock<Arc<Wallclock>>,
     healthy: AtomicBool,
     successes: AtomicU32,
@@ -170,6 +174,15 @@ impl BeaconNode {
         config: &EthereumConfig,
         committees_enabled: bool,
         proposers_enabled: bool,
+    ) -> Result<(Arc<Self>, mpsc::UnboundedReceiver<DutyUpdate>)> {
+        Self::with_clock(config, committees_enabled, proposers_enabled, Clock::System)
+    }
+
+    pub(crate) fn with_clock(
+        config: &EthereumConfig,
+        committees_enabled: bool,
+        proposers_enabled: bool,
+        clock: Clock,
     ) -> Result<(Arc<Self>, mpsc::UnboundedReceiver<DutyUpdate>)> {
         let mut headers = reqwest::header::HeaderMap::new();
         for (k, v) in &config.beacon_node_headers {
@@ -207,6 +220,7 @@ impl BeaconNode {
                     node_id_hash: String::new(),
                     identity: false,
                 }),
+                clock,
                 wallclock: OnceLock::new(),
                 healthy: AtomicBool::new(false),
                 successes: AtomicU32::new(0),
@@ -356,10 +370,11 @@ impl BeaconNode {
         }
         let m = self.meta();
         if let (Some(g), Some(s)) = (&m.genesis, &m.spec) {
-            let _ = self.wallclock.set(Arc::new(Wallclock::new(
+            let _ = self.wallclock.set(Arc::new(Wallclock::with_clock(
                 g.genesis_time,
                 s.seconds_per_slot,
                 s.slots_per_epoch,
+                self.clock,
             )));
         }
     }
@@ -730,7 +745,7 @@ impl BeaconNode {
         self.spawn(async move {
             let ends_in = w
                 .epoch_start(epoch + 1)
-                .duration_since(std::time::SystemTime::now())
+                .duration_since(w.now())
                 .unwrap_or_default();
             tokio::time::sleep(ends_in.saturating_sub(Duration::from_secs(2))).await;
             tracing::debug!(

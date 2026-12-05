@@ -2,12 +2,13 @@ use std::io::Read;
 
 use anyhow::Result;
 use pprof::protos::Message;
+use tokio_util::task::AbortOnDropHandle;
 
-async fn start() -> Result<String> {
+async fn start() -> Result<(String, AbortOnDropHandle<()>)> {
     let [port] = xatu_testutil::free_ports()?;
     let addr = format!("127.0.0.1:{port}");
-    xatu_common::pprof::serve(&addr).await?;
-    Ok(format!("http://{addr}"))
+    let server = xatu_common::pprof::serve(&addr).await?;
+    Ok((format!("http://{addr}"), server))
 }
 
 async fn get(url: &str) -> Result<(u16, String)> {
@@ -18,7 +19,7 @@ async fn get(url: &str) -> Result<(u16, String)> {
 
 #[tokio::test]
 async fn serves_the_index_and_rejects_unknown_profiles() -> Result<()> {
-    let base = start().await?;
+    let (base, _server) = start().await?;
     let (status, body) = get(&format!("{base}/debug/pprof/")).await?;
     assert_eq!(status, 200);
     for name in ["cmdline", "heap", "profile"] {
@@ -41,7 +42,7 @@ async fn serves_the_index_and_rejects_unknown_profiles() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cpu_profile_is_gzipped_pprof() -> Result<()> {
-    let base = start().await?;
+    let (base, _server) = start().await?;
     let resp = reqwest::get(format!("{base}/debug/pprof/profile?seconds=1")).await?;
     assert_eq!(resp.status().as_u16(), 200);
     let gz = resp.bytes().await?;
@@ -72,8 +73,19 @@ async fn reports_bind_errors() -> Result<()> {
 }
 
 #[tokio::test]
+async fn stops_serving_once_dropped_so_the_address_can_be_bound_again() -> Result<()> {
+    let [port] = xatu_testutil::free_ports()?;
+    let addr = format!("127.0.0.1:{port}");
+    let server = xatu_common::pprof::serve(&addr).await?;
+    drop(server);
+    tokio::task::yield_now().await;
+    let _again = xatu_common::pprof::serve(&addr).await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn rejects_a_cpu_profile_longer_than_an_hour() -> Result<()> {
-    let base = start().await?;
+    let (base, _server) = start().await?;
     let resp = reqwest::Client::new()
         .get(format!("{base}/debug/pprof/profile?seconds=3601"))
         .timeout(std::time::Duration::from_secs(10))

@@ -151,9 +151,10 @@ pub fn service(
 
 async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-cannon", &version::short())?;
+    let mut servers = Vec::new();
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
 
     let sinks = output::create_sinks(&config.outputs)?;
@@ -236,7 +237,7 @@ async fn run_derivers(
     let stop = CancellationToken::new();
     for (deriver, output) in derivers {
         let stop = stop.clone();
-        tasks.spawn(async move {
+        tasks.spawn(xatu_common::logging::in_task_context(async move {
             let name = deriver.spec.cannon_type.as_str_name();
             if let Err(e) = deriver.run(output, stop).await {
                 tracing::error!(
@@ -247,12 +248,14 @@ async fn run_derivers(
                 return Err(e);
             }
             Ok(())
-        });
+        }));
     }
     for deriver in execution_derivers {
         let output = Arc::clone(&execution_output);
         let stop = stop.clone();
-        tasks.spawn(async move { deriver.run(output, stop).await });
+        tasks.spawn(xatu_common::logging::in_task_context(async move {
+            deriver.run(output, stop).await
+        }));
     }
 
     let _ = ready.send(());
@@ -294,14 +297,14 @@ async fn serve_metrics(addr: &str) -> Result<()> {
     }
     tracing::info!("Serving metrics at {addr}");
     let listener = xatu_common::net::bind(addr).await?;
-    xatu_common::net::serve(listener, xatu_common::metrics::router());
+    xatu_common::net::serve(listener, xatu_common::metrics::router()).detach();
     Ok(())
 }
 
 fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
     let stop = CancellationToken::new();
     let running = stop.clone();
-    tokio::spawn(running.run_until_cancelled_owned(async move {
+    let sync = running.run_until_cancelled_owned(async move {
         loop {
             match ntp::offset(&server, ntp::DEFAULT_TIMEOUT).await {
                 Ok(offset) => {
@@ -313,7 +316,8 @@ fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
             }
             tokio::time::sleep(Duration::from_secs(300)).await;
         }
-    }));
+    });
+    tokio::spawn(xatu_common::logging::in_task_context(sync));
     stop.drop_guard()
 }
 

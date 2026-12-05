@@ -56,7 +56,9 @@ impl StateSizeWatcher {
                     "Starting state size watcher in interval mode"
                 );
                 let me = self.clone();
-                Some(tokio::spawn(async move { me.poll_interval().await }))
+                Some(tokio::spawn(xatu_common::logging::in_task_context(async move {
+                    me.poll_interval().await;
+                })))
             }
             "block" => {
                 tracing::info!(
@@ -65,10 +67,10 @@ impl StateSizeWatcher {
                     "Starting state size watcher in block mode (subscribing to execution layer blocks)"
                 );
                 let me = self.clone();
-                Some(tokio::spawn(async move {
+                Some(tokio::spawn(xatu_common::logging::in_task_context(async move {
                     me.follow_blocks().await;
                     me.subscribed.store(false, Ordering::Relaxed);
-                }))
+                })))
             }
             _ => {
                 tracing::info!(

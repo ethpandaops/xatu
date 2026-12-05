@@ -204,7 +204,7 @@ impl Client {
             "Connected to execution client"
         );
         let me = self.clone();
-        tokio::spawn(async move {
+        tokio::spawn(xatu_common::logging::in_task_context(async move {
             let mut t =
                 tokio::time::interval_at(tokio::time::Instant::now() + METADATA_REFRESH, METADATA_REFRESH);
             loop {
@@ -216,7 +216,7 @@ impl Client {
                     tracing::warn!(module = "sentry", component = COMPONENT, error = %e, "Failed to refresh execution client metadata");
                 }
             }
-        });
+        }));
         Ok(())
     }
 

@@ -63,7 +63,7 @@ impl Lifecycle {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        let handle = tokio::spawn(fut).abort_handle();
+        let handle = tokio::spawn(xatu_common::logging::in_task_context(fut)).abort_handle();
         self.producers.lock().push(handle);
     }
 
@@ -72,19 +72,22 @@ impl Lifecycle {
         F: Future<Output = ()> + Send + 'static,
     {
         let abandon = self.abandon_tasks.clone();
-        self.tasks.spawn(async move {
-            tokio::select! {
-                () = abandon.cancelled() => {}
-                () = fut => {}
-            }
-        });
+        self.tasks
+            .spawn(xatu_common::logging::in_task_context(async move {
+                tokio::select! {
+                    () = abandon.cancelled() => {}
+                    () = fut => {}
+                }
+            }));
     }
 
     pub(super) fn spawn_subscription<F>(&self, fut: F)
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        self.subscriptions.lock().push(tokio::spawn(fut));
+        self.subscriptions
+            .lock()
+            .push(tokio::spawn(xatu_common::logging::in_task_context(fut)));
     }
 
     pub(super) fn is_stopping(&self) -> bool {
@@ -135,7 +138,7 @@ impl Lifecycle {
         }
     }
 
-    fn abort_producers(&self) {
+    pub(super) fn abort_producers(&self) {
         for handle in self.producers.lock().drain(..) {
             handle.abort();
         }
@@ -299,6 +302,10 @@ impl Sentry {
         F: Future<Output = ()> + Send + 'static,
     {
         self.lifecycle.spawn_task(fut);
+    }
+
+    pub(crate) fn abort_producers(&self) {
+        self.lifecycle.abort_producers();
     }
 
     pub(crate) async fn shutdown(&self) -> Result<()> {

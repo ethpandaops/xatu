@@ -112,10 +112,10 @@ impl InFlightInsert<'_> {
         while kills.try_join_next().is_some() {}
         let (client, abandoned) = (self.client.clone(), self.abandoned.clone());
         kills.spawn_on(
-            async move {
+            xatu_common::logging::in_task_context(async move {
                 kill_query(client, query_id, abandoned).await;
                 let _ = killed.send(());
-            },
+            }),
             &runtime,
         );
         Some(done)
@@ -257,7 +257,7 @@ impl Writer {
         }
         let writer = Arc::downgrade(self);
         let mut stop = self.stop.subscribe();
-        let task = tokio::spawn(async move {
+        let task = tokio::spawn(xatu_common::logging::in_task_context(async move {
             let mut ticker = tokio::time::interval_at(tokio::time::Instant::now() + interval, interval);
             let mut prev = PoolStat::default();
             loop {
@@ -270,7 +270,7 @@ impl Writer {
                 };
                 prev = w.collect_pool_metrics(prev);
             }
-        });
+        }));
         *self
             .metrics_task
             .lock()
@@ -506,10 +506,10 @@ impl Writer {
             }
             let tw = self.table_writer(base);
             let writer = self.clone();
-            tasks.spawn(async move {
+            tasks.spawn(xatu_common::logging::in_task_context(async move {
                 let out = writer.flush_table(&tw, events).await;
                 (tw.base_table, out)
-            });
+            }));
         }
         let mut result = FlushResult::default();
         while let Some(joined) = tasks.join_next().await {

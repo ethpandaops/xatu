@@ -24,6 +24,7 @@ use anyhow::{Context, Result, anyhow};
 use tokio::sync::{oneshot, watch};
 use tokio_util::sync::{CancellationToken, DropGuard};
 use tonic::{codec::CompressionEncoding, server::NamedService};
+use tracing::Instrument;
 use xatu_common::ntp;
 use xatu_proto::xatu::{coordinator_server::CoordinatorServer, event_ingester_server::EventIngesterServer};
 
@@ -87,7 +88,7 @@ impl Args {
 fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) -> DropGuard {
     let stop = CancellationToken::new();
     let cancel = stop.clone();
-    tokio::spawn(async move {
+    tokio::spawn(xatu_common::logging::in_task_context(async move {
         ntp::every(Duration::from_secs(300), &cancel, || async {
             match ntp::offset(&server, ntp::DEFAULT_TIMEOUT).await {
                 Ok(offset) => {
@@ -99,7 +100,7 @@ fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) -> DropGuard {
             }
         })
         .await;
-    });
+    }));
     stop.drop_guard()
 }
 
@@ -207,9 +208,10 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         tracing::info!(component = "server", addr = %cfg.metrics_addr, "Starting metrics server");
         xatu_common::metrics::spawn(&cfg.metrics_addr);
     }
+    let mut servers = Vec::new();
     if let Some(addr) = &cfg.pprof_addr {
         tracing::info!(component = "server", addr = %addr, "Starting pprof server");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
 
     let health = health::Health::default();
@@ -299,16 +301,22 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         let addr = xatu_common::metrics::normalize_addr(&cfg.http_ingester.addr);
         tracing::info!("server/module" = "http-ingester", addr = %cfg.http_ingester.addr, "Starting HTTP ingester");
         let listener = tokio::net::TcpListener::bind(&addr).await?;
+        let context = xatu_common::logging::task_context();
         let app = http_ingester::router(p.clone())
-            .layer(axum::middleware::from_fn(xatu_common::observability::http_server));
+            .layer(axum::middleware::from_fn(xatu_common::observability::http_server))
+            .layer(axum::middleware::from_fn(
+                move |request: axum::extract::Request, next: axum::middleware::Next| {
+                    next.run(request).instrument(context.clone())
+                },
+            ));
         let mut rx = stop_rx.clone();
-        http_task = Some(tokio::spawn(async move {
+        http_task = Some(tokio::spawn(xatu_common::logging::in_task_context(async move {
             axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
                 .with_graceful_shutdown(async move {
                     let _ = rx.wait_for(|v| *v).await;
                 })
                 .await
-        }));
+        })));
     }
 
     let addr: SocketAddr = xatu_common::metrics::parse_addr(&cfg.addr).context("invalid addr")?;
@@ -317,9 +325,14 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         .map_err(|e| anyhow!("failed to listen: {e}"))?
         .with_nodelay(Some(true));
     let mut grpc_rx = stop_rx.clone();
-    let mut grpc_task = tokio::spawn(serve::serve(routes, incoming, limits, async move {
-        let _ = grpc_rx.wait_for(|v| *v).await;
-    }));
+    let mut grpc_task = tokio::spawn(xatu_common::logging::in_task_context(serve::serve(
+        routes,
+        incoming,
+        limits,
+        async move {
+            let _ = grpc_rx.wait_for(|v| *v).await;
+        },
+    )));
 
     let _ = ready.send(());
     tokio::select! {

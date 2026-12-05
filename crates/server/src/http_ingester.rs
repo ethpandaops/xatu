@@ -121,7 +121,11 @@ async fn read_body(
             Ok(wire)
         };
     }
-    match tokio::task::spawn_blocking(move || inflate(&wire, limits.decoded)).await {
+    match tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
+        inflate(&wire, limits.decoded)
+    }))
+    .await
+    {
         Ok(Ok(decoded)) => Ok(decoded.into()),
         Ok(Err(InflateError::TooLarge)) => Err(too_large()),
         Ok(Err(InflateError::Corrupt)) => Err(text_error(

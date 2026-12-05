@@ -3,14 +3,16 @@ use std::{cell::RefCell, collections::BTreeMap, fmt::Write as _, io::Write as _,
 use chrono::{DateTime, Local, SecondsFormat, Utc};
 use serde::Serialize;
 use serde_json::Value;
+use tokio::sync::oneshot;
 use tracing::{
-    Event, Level, Metadata, Subscriber,
+    Event, Instrument, Level, Metadata, Span, Subscriber,
     field::{Field, Visit},
+    instrument::Instrumented,
     level_filters::LevelFilter,
     span::{Attributes, Id, Record},
 };
 use tracing_subscriber::{
-    EnvFilter, Layer,
+    EnvFilter, Layer, Registry,
     filter::{FilterExt, filter_fn},
     fmt::{FmtContext, FormatEvent, FormatFields, format::Writer},
     layer::{self, Filter, SubscriberExt},
@@ -240,17 +242,67 @@ impl Visit for Fields {
     }
 }
 
-thread_local! {
-    static THREAD_FIELDS: RefCell<BTreeMap<String, Value>> = const { RefCell::new(BTreeMap::new()) };
+const SERVICE_SPAN: &str = "service";
+
+struct OnClose {
+    _closed: oneshot::Sender<()>,
 }
 
-/// Adds `key = value` to every line logged from the current thread, below the
-/// fields of the event and its spans. `xatu run` sets `service` on the threads
-/// of each service's runtime.
-pub fn set_thread_field(key: &str, value: &str) {
-    THREAD_FIELDS.with(|f| {
-        f.borrow_mut().insert(key.to_string(), Value::from(value));
+/// The context `xatu run` runs an instance of a service in: a span adding
+/// `service = name` to every line logged inside it, below the fields of the
+/// event and its other spans, and a future that completes once the span has
+/// closed. The span closes once it and every span inside it are dropped, which
+/// includes the futures instrumented with them and the [`task_context`] of every
+/// task spawned inside it, so the future completes once the instance and all
+/// its tasks have ended. Without a subscriber that records spans the future
+/// completes at once.
+pub fn service_context(name: &str) -> (Span, impl Future<Output = ()> + Send + use<>) {
+    let span = tracing::info_span!(target: CONTEXT_TARGET, SERVICE_SPAN, service = name);
+    let (on_close, closed) = oneshot::channel();
+    span.with_subscriber(|(id, dispatch)| {
+        if let Some(span) = dispatch
+            .downcast_ref::<Registry>()
+            .and_then(|registry| registry.span(id))
+        {
+            span.extensions_mut().insert(OnClose { _closed: on_close });
+        }
     });
+    (span, async move {
+        let _ = closed.await;
+    })
+}
+
+/// The span to spawn a task in, with `.instrument(..)` or, for a blocking task,
+/// `.in_scope(..)`: inside a [`service_context`] it adds that service's
+/// `service` field, and no other field of the caller's spans, to every line the
+/// task logs, and keeps the service context open until the task ends. Elsewhere
+/// it is [`Span::none`].
+pub fn task_context() -> Span {
+    Span::current()
+        .with_subscriber(|(id, dispatch)| {
+            let registry = dispatch.downcast_ref::<Registry>()?;
+            let service = registry
+                .span(id)?
+                .scope()
+                .find(|span| span.metadata().target() == CONTEXT_TARGET && span.name() == SERVICE_SPAN)?;
+            Some(tracing::info_span!(target: CONTEXT_TARGET, parent: service.id(), "log_context"))
+        })
+        .flatten()
+        .unwrap_or_else(Span::none)
+}
+
+/// `future` in the [`task_context`] of the caller, to spawn it with.
+pub fn in_task_context<F: Future>(future: F) -> Instrumented<F> {
+    future.instrument(task_context())
+}
+
+/// `f` in the [`task_context`] of the caller, to spawn it with `spawn_blocking`.
+pub fn in_task_context_blocking<F, R>(f: F) -> impl FnOnce() -> R + Send + 'static
+where
+    F: FnOnce() -> R + Send + 'static,
+{
+    let context = task_context();
+    move || context.in_scope(f)
 }
 
 struct SpanFieldMap(BTreeMap<String, Value>);
@@ -312,11 +364,6 @@ where
         event: &Event<'_>,
     ) -> std::fmt::Result {
         let mut fields = Fields::default();
-        THREAD_FIELDS.with(|f| {
-            fields
-                .fields
-                .extend(f.borrow().iter().map(|(k, v)| (k.clone(), v.clone())));
-        });
         if let Some(scope) = ctx.event_scope() {
             for span in scope.from_root() {
                 if let Some(map) = span.extensions().get::<SpanFieldMap>() {
@@ -445,9 +492,10 @@ fn quote(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
-
-    use tracing::Instrument;
+    use std::{
+        sync::{Arc, Mutex},
+        time::Duration,
+    };
 
     use super::*;
 
@@ -524,6 +572,61 @@ mod tests {
             lines(&out),
             vec![r#"{"component":"cannon","level":"info","msg":"spawned"}"#]
         );
+    }
+
+    #[tokio::test]
+    async fn tasks_spawned_in_a_service_context_carry_only_its_service() {
+        let out = Capture::default();
+        let _guard = tracing::subscriber::set_default(subscriber(Format::Text, "info", &out));
+        let (service, _closed) = service_context("sentry");
+        async {
+            tracing::info!(service = "own", "event field wins");
+            async {
+                tracing::info!("inside");
+                tokio::spawn(in_task_context(async { tracing::info!("spawned") }))
+                    .await
+                    .unwrap();
+            }
+            .instrument(crate::log_context!(module = "sentry"))
+            .await;
+        }
+        .instrument(service)
+        .await;
+        tokio::spawn(in_task_context(async { tracing::info!("outside") }))
+            .await
+            .unwrap();
+        assert_eq!(
+            lines(&out),
+            vec![
+                r#"level=info msg="event field wins" service=own"#,
+                "level=info msg=inside module=sentry service=sentry",
+                "level=info msg=spawned service=sentry",
+                "level=info msg=outside",
+            ]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_service_context_closes_once_its_tasks_have_ended() {
+        let _guard = tracing::subscriber::set_default(subscriber(Format::Json, "info", &Capture::default()));
+        let (service, closed) = service_context("cannon");
+        let (finish, finished) = oneshot::channel::<()>();
+        service.in_scope(|| {
+            tokio::spawn(in_task_context(async {
+                let _ = finished.await;
+            }))
+        });
+        drop(service);
+        let mut closed = std::pin::pin!(closed);
+        assert!(
+            tokio::time::timeout(Duration::from_secs(60), &mut closed)
+                .await
+                .is_err()
+        );
+        drop(finish);
+        tokio::time::timeout(Duration::from_secs(60), closed)
+            .await
+            .unwrap();
     }
 
     #[test]

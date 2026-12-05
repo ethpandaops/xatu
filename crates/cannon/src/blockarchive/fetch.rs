@@ -89,7 +89,7 @@ impl<T: Clone + Send + Sync + 'static> Group<T> {
         let group = Arc::clone(self);
         let owned = key.to_string();
         let flight = make();
-        let task = tokio::spawn(async move {
+        let task = tokio::spawn(xatu_common::logging::in_task_context(async move {
             let out = flight.await;
             group
                 .inflight
@@ -97,7 +97,7 @@ impl<T: Clone + Send + Sync + 'static> Group<T> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(&owned);
             out
-        });
+        }));
         let shared = async move { task.await.unwrap_or(failed) }.boxed().shared();
         inflight.insert(key.to_string(), shared.clone());
         shared

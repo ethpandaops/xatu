@@ -1,5 +1,6 @@
 use std::{
     net::{Ipv4Addr, SocketAddr},
+    pin::Pin,
     sync::Arc,
     time::Duration,
 };
@@ -132,7 +133,7 @@ impl<P: Protocol> Disc<P> {
             return;
         }
         let boot = self.boot.clone();
-        *task = Some(tokio::spawn(async move {
+        *task = Some(tokio::spawn(xatu_common::logging::in_task_context(async move {
             loop {
                 let boot = {
                     let boot = boot.lock();
@@ -152,7 +153,7 @@ impl<P: Protocol> Disc<P> {
                     return;
                 }
             }
-        }));
+        })));
     }
 }
 
@@ -177,6 +178,7 @@ async fn run_v5(
     };
     let config = ConfigBuilder::new(ListenConfig::from_ip(Ipv4Addr::UNSPECIFIED.into(), 0))
         .table_filter(table_filter)
+        .executor(Box::new(InTaskContext))
         .build();
     let mut disc = Discv5::new(enr, key, config).map_err(|e| anyhow!(e))?;
     disc.start().await.map_err(|e| anyhow!("{e:?}"))?;
@@ -196,7 +198,7 @@ async fn run_v5(
         let disc = disc.clone();
         let tx = tx.clone();
         let cancel = cancel.clone();
-        tokio::spawn(async move {
+        tokio::spawn(xatu_common::logging::in_task_context(async move {
             let mut tick = lookup_ticker();
             while !cancel.is_cancelled() {
                 tick.tick().await;
@@ -209,7 +211,7 @@ async fn run_v5(
                     }
                 }
             }
-        })
+        }))
     };
 
     let deadline = sleep(restart);
@@ -257,26 +259,38 @@ async fn run_v4(
     let (disc, mut service, ingress) = Discv4::bind_shared(socket.clone(), None, local, secret, config)?;
     let local = disc.node_record();
     let mut updates = service.update_stream();
-    let service = service.spawn();
+    // `Discv4Service::spawn` does not keep the caller's span, so its loop is spawned here.
+    let service = tokio::spawn(xatu_common::logging::in_task_context(async move {
+        service.bootstrap();
+        while let Some(event) = futures::StreamExt::next(&mut service).await {
+            tracing::trace!(target: "discv4", ?event, "processed");
+        }
+        tracing::trace!(target: "discv4", "service terminated");
+    }));
     let enr = CombinedKey::secp256k1_from_bytes(&mut secret.to_secret_bytes())
         .ok()
         .and_then(|key| Enr::builder().udp4(local.udp_port).tcp4(0).build(&key).ok())
         .map_or_else(String::new, |e| e.to_base64());
     tracing::info!(ENR = %enr, module = crate::MODULE_DISC, "Started discovery v4");
-    let receiver = tokio::spawn(receive_v4(socket, ingress, tx.clone(), local));
+    let receiver = tokio::spawn(xatu_common::logging::in_task_context(receive_v4(
+        socket,
+        ingress,
+        tx.clone(),
+        local,
+    )));
 
     // A reth lookup only completes once every node it pinged answered or its
     // ping expired, so v4 lookups are started on the timer without waiting for
     // the previous one; results are taken from the `Neighbours` packets.
     let lookups = {
         let disc = disc.clone();
-        tokio::spawn(async move {
+        tokio::spawn(xatu_common::logging::in_task_context(async move {
             let mut tick = lookup_ticker();
             loop {
                 tick.tick().await;
                 disc.send_lookup(PeerId::random());
             }
-        })
+        }))
     };
 
     let deadline = sleep(restart);
@@ -304,6 +318,15 @@ async fn run_v4(
     disc.terminate();
     service.abort();
     Ok(())
+}
+
+#[derive(Clone)]
+struct InTaskContext;
+
+impl discv5::Executor for InTaskContext {
+    fn spawn(&self, future: Pin<Box<dyn Future<Output = ()> + Send>>) {
+        tokio::spawn(xatu_common::logging::in_task_context(future));
+    }
 }
 
 const NEIGHBOURS_PACKET_TYPE_OFFSET: usize = 97;

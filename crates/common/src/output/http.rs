@@ -117,16 +117,17 @@ impl Exporter {
         let compression = self.config.compression;
         let events = items.to_vec();
         let per_event = self.event_bytes.load(Ordering::Relaxed).max(512);
-        let (body, event_bytes) = tokio::task::spawn_blocking(move || {
-            let mut body = Vec::with_capacity(events.len() * (per_event + per_event / 8));
-            for e in &events {
-                serde_json::to_writer(&mut body, &**e)?;
-                body.push(b'\n');
-            }
-            let event_bytes = body.len().div_ceil(events.len().max(1));
-            compression.compress(body).map(|body| (body, event_bytes))
-        })
-        .await??;
+        let (body, event_bytes) =
+            tokio::task::spawn_blocking(crate::logging::in_task_context_blocking(move || {
+                let mut body = Vec::with_capacity(events.len() * (per_event + per_event / 8));
+                for e in &events {
+                    serde_json::to_writer(&mut body, &**e)?;
+                    body.push(b'\n');
+                }
+                let event_bytes = body.len().div_ceil(events.len().max(1));
+                compression.compress(body).map(|body| (body, event_bytes))
+            }))
+            .await??;
         self.event_bytes.store(event_bytes, Ordering::Relaxed);
         let mut req = self.client.post(&self.config.address);
         for (k, v) in &self.config.headers {

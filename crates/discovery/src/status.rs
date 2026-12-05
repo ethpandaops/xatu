@@ -86,7 +86,7 @@ impl Status {
             let handler = self.on_execution.clone();
             let cancel = self.cancel.clone();
             let active = self.active_execution.clone();
-            tokio::spawn(async move {
+            tokio::spawn(xatu_common::logging::in_task_context(async move {
                 if !cancel.is_cancelled() {
                     tokio::select! {
                         () = cancel.cancelled() => {}
@@ -94,7 +94,7 @@ impl Status {
                     }
                 }
                 add_active(&active, "execution", -1);
-            });
+            }));
         }
     }
 
@@ -106,7 +106,7 @@ impl Status {
             let cancel = self.cancel.clone();
             let active = self.active_consensus.clone();
             let wait = self.consensus.connection_timeout;
-            tokio::spawn(async move {
+            tokio::spawn(xatu_common::logging::in_task_context(async move {
                 let crawler = tokio::select! {
                     () = cancel.cancelled() => None,
                     () = sleep(wait) => None,
@@ -141,7 +141,7 @@ impl Status {
                     tracing::error!(module = crate::MODULE_P2P, "consensus crawler not initialized");
                 }
                 add_active(&active, "consensus", -1);
-            });
+            }));
         }
     }
 }

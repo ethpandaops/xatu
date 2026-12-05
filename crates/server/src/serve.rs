@@ -115,7 +115,7 @@ fn serve_connection(
         let active = Active::start(&svc_activity);
         req.extensions_mut().insert(info.clone());
         let mut routes = routes.clone();
-        async move {
+        xatu_common::logging::in_task_context(async move {
             let res = routes.call(req.map(Body::new)).await?;
             Ok::<_, std::convert::Infallible>(res.map(|body| {
                 Body::new(body.map_err(move |e| {
@@ -123,9 +123,9 @@ fn serve_connection(
                     e
                 }))
             }))
-        }
+        })
     });
-    tokio::spawn(async move {
+    tokio::spawn(xatu_common::logging::in_task_context(async move {
         let mut conn = pin!(builder.serve_connection(TokioIo::new(io), svc));
         let mut age = pin!(sleep_or_pending(limits.max_connection_age.map(with_jitter)));
         let mut grace = pin!(sleep_or_pending(None));
@@ -169,7 +169,7 @@ fn serve_connection(
                 drained.set(close_when_drained(Some(GOAWAY_PING_TIMEOUT), &activity));
             }
         }
-    });
+    }));
 }
 
 /// Serves `routes` over HTTP/2 like tonic's server, adding

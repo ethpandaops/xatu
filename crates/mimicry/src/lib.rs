@@ -17,7 +17,10 @@ use std::{
 use anyhow::{Context as _, Result, anyhow};
 use axum::{Router, http::StatusCode};
 use tokio::sync::oneshot;
-use tokio_util::{sync::CancellationToken, task::TaskTracker};
+use tokio_util::{
+    sync::CancellationToken,
+    task::{AbortOnDropHandle, TaskTracker},
+};
 use xatu_common::{ntp, output, processor::ShippingMethod, version};
 use xatu_ethereum::rpcbootstrap as bootstrap;
 use xatu_proto::xatu::{ClientMeta, ModuleName};
@@ -107,17 +110,18 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         bootstrap,
     ));
 
+    let mut servers = Vec::new();
     if !config.metrics_addr.is_empty() {
         tracing::info!("Serving metrics at {}", config.metrics_addr);
-        serve(&config.metrics_addr, xatu_common::metrics::router()).await?;
+        servers.push(serve(&config.metrics_addr, xatu_common::metrics::router()).await?);
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
     if let Some(addr) = &config.probe_addr {
         tracing::info!("Serving probe at {addr}");
-        serve(addr, probe(config.capture_delay)).await?;
+        servers.push(serve(addr, probe(config.capture_delay)).await?);
     }
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in mimicry mode");
     let tasks = Tasks::default();
@@ -159,9 +163,10 @@ pub(crate) struct Tasks {
 impl Tasks {
     pub(crate) fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
         let cancel = self.cancel.clone();
-        self.tracker.spawn(async move {
-            cancel.run_until_cancelled(task).await;
-        });
+        self.tracker
+            .spawn(xatu_common::logging::in_task_context(async move {
+                cancel.run_until_cancelled(task).await;
+            }));
     }
 
     pub(crate) async fn stop(&self) {
@@ -189,10 +194,9 @@ fn probe(capture_delay: Duration) -> Router {
     })
 }
 
-async fn serve(addr: &str, app: Router) -> Result<()> {
+async fn serve(addr: &str, app: Router) -> Result<AbortOnDropHandle<()>> {
     let listener = xatu_common::net::bind(addr).await?;
-    xatu_common::net::serve(listener, app);
-    Ok(())
+    Ok(xatu_common::net::serve(listener, app))
 }
 
 fn signed_duration(nanos: i64) -> String {

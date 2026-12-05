@@ -366,7 +366,10 @@ impl ItemExporter<DecoratedEvent> for Exporter {
 
     async fn shutdown(&self) -> Result<()> {
         let producer = self.producer.clone();
-        tokio::task::spawn_blocking(move || producer.flush(SHUTDOWN_FLUSH_TIMEOUT)).await??;
+        tokio::task::spawn_blocking(crate::logging::in_task_context_blocking(move || {
+            producer.flush(SHUTDOWN_FLUSH_TIMEOUT)
+        }))
+        .await??;
         Ok(())
     }
 }

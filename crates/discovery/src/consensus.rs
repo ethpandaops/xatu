@@ -157,15 +157,25 @@ impl Crawler {
                 ping: rpc_behaviour(&[PING_V1]),
                 goodbye: rpc_behaviour(&[GOODBYE_V1]),
             })?
-            .with_swarm_config(|c| c.with_idle_connection_timeout(Duration::from_secs(10)))
+            .with_swarm_config(|_| {
+                libp2p::swarm::Config::with_executor(|connection| {
+                    tokio::spawn(xatu_common::logging::in_task_context(connection));
+                })
+                .with_idle_connection_timeout(Duration::from_secs(10))
+            })
             .build();
         let (cmd, rx) = mpsc::unbounded_channel();
-        tokio::spawn(drive(swarm, rx, beacon.clone(), cancel.clone()));
+        tokio::spawn(xatu_common::logging::in_task_context(drive(
+            swarm,
+            rx,
+            beacon.clone(),
+            cancel.clone(),
+        )));
         {
             let beacon = beacon.clone();
             let cancel = cancel.clone();
             let every = Duration::from_secs(beacon.chain.seconds_per_slot.max(1));
-            tokio::spawn(async move {
+            tokio::spawn(xatu_common::logging::in_task_context(async move {
                 loop {
                     tokio::select! {
                         () = cancel.cancelled() => return,
@@ -175,7 +185,7 @@ impl Crawler {
                         tracing::error!(error = %e, "Failed to fetch and set status");
                     }
                 }
-            });
+            }));
         }
         tracing::info!(module = MODULE, "Consensus crawler ready");
         Ok(Arc::new(Self {
@@ -196,7 +206,9 @@ impl Crawler {
         let (tx, rx) = oneshot::channel();
         let this = self.clone();
         let record = record.to_string();
-        tokio::spawn(async move { this.run(record, enr, target, tx).await });
+        tokio::spawn(xatu_common::logging::in_task_context(async move {
+            this.run(record, enr, target, tx).await;
+        }));
         Ok(rx)
     }
 

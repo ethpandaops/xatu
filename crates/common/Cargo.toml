@@ -34,7 +34,7 @@ saphyr-parser.workspace = true
 serde_ignored.workspace = true
 snap.workspace = true
 tokio.workspace = true
-tokio-util.workspace = true
+tokio-util = { workspace = true, features = ["rt"] }
 rsntp.workspace = true
 async-channel.workspace = true
 tonic.workspace = true

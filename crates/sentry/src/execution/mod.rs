@@ -119,7 +119,9 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
         sentry.set_execution_watcher_up(spec, false);
     }
     let me = sentry.clone();
-    let handle = tokio::spawn(async move { supervise(&me, &specs, &metrics).await });
+    let handle = tokio::spawn(xatu_common::logging::in_task_context(async move {
+        supervise(&me, &specs, &metrics).await;
+    }));
     *sentry.execution.supervisor.lock() = Some(handle);
 }
 

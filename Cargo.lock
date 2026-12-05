@@ -10713,6 +10713,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
  "xatu-cannon",
  "xatu-clickhouse",
  "xatu-common",

@@ -19,7 +19,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use tokio::sync::{mpsc, oneshot};
-use tokio_util::sync::CancellationToken;
+use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
 use xatu_common::{ntp, output, processor::ShippingMethod, version};
 use xatu_ethereum::wallclock::Wallclock;
 
@@ -107,15 +107,16 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         .context("failed to create coordinator client")?;
     let id = uuid::Uuid::new_v4().to_string();
 
+    let mut servers = Vec::new();
     if !config.metrics_addr.is_empty() {
-        serve(&config.metrics_addr, "metrics", xatu_common::metrics::router()).await?;
+        servers.push(serve(&config.metrics_addr, "metrics", xatu_common::metrics::router()).await?);
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
     if let Some(addr) = &config.probe_addr {
-        serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?;
+        servers.push(serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?);
     }
 
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in relay monitor mode");
@@ -149,11 +150,14 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         sinks.clone(),
         drift.clone(),
     ));
+    let _stop_inflight = monitor.inflight.stop_on_drop();
 
     let tasks = CancellationToken::new();
     let _stop_tasks = tasks.clone().drop_guard();
     let (reg_tx, reg_rx) = mpsc::channel::<RegistrationEvent>(10_000);
-    let registration_events = tokio::spawn(handle_registration_events(monitor.clone(), reg_rx));
+    let registration_events = tokio::spawn(xatu_common::logging::in_task_context(
+        handle_registration_events(monitor.clone(), reg_rx),
+    ));
 
     start_crons(&monitor, &config.ntp_server, &drift, &tasks);
 
@@ -202,11 +206,10 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     }
 }
 
-async fn serve(addr: &str, what: &'static str, app: axum::Router) -> Result<()> {
+async fn serve(addr: &str, what: &'static str, app: axum::Router) -> Result<AbortOnDropHandle<()>> {
     tracing::info!("Serving {what} at {addr}");
     let listener = xatu_common::net::bind(addr).await?;
-    xatu_common::net::serve(listener, app);
-    Ok(())
+    Ok(xatu_common::net::serve(listener, app))
 }
 
 async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {
@@ -229,14 +232,14 @@ fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>,
         let server = ntp_server.to_string();
         let drift = drift.clone();
         let cancel = cancel.clone();
-        tokio::spawn(async move {
+        tokio::spawn(xatu_common::logging::in_task_context(async move {
             ntp::every(CLOCK_DRIFT_INTERVAL, &cancel, || async {
                 if let Err(e) = sync_clock_drift(&server, &drift).await {
                     tracing::error!(error = format!("{e:#}"), "Failed to sync clock drift");
                 }
             })
             .await;
-        });
+        }));
     }
     for offset in &monitor.config.schedule.at_slot_times {
         for relay in &monitor.relays {
@@ -251,7 +254,9 @@ fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>,
     if !monitor.config.fetch_proposer_payload_delivered() {
         tracing::warn!("Proposer payload delivered fetching is disabled");
     }
-    tokio::spawn(run_slot_schedule(monitor.clone()));
+    tokio::spawn(xatu_common::logging::in_task_context(run_slot_schedule(
+        monitor.clone(),
+    )));
 }
 
 async fn run_slot_schedule(monitor: Arc<Monitor>) {
@@ -271,7 +276,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
             for relay in &monitor.relays {
                 let monitor = monitor.clone();
                 let relay = relay.clone();
-                tokio::spawn(async move {
+                tokio::spawn(xatu_common::logging::in_task_context(async move {
                     tokio::select! {
                         () = tokio::time::sleep(offset) => {}
                         () = monitor.inflight.stopped() => return,
@@ -294,7 +299,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                             "Failed to fetch bid traces"
                         );
                     }
-                });
+                }));
             }
         }
         if monitor.config.fetch_proposer_payload_delivered() {
@@ -302,7 +307,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                 let monitor = monitor.clone();
                 let relay = relay.clone();
                 let end = wallclock.slot_end(slot);
-                tokio::spawn(async move {
+                tokio::spawn(xatu_common::logging::in_task_context(async move {
                     let wait = end.duration_since(SystemTime::now()).unwrap_or_default();
                     tokio::select! {
                         () = tokio::time::sleep(wait) => {}
@@ -322,7 +327,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                             "Failed to fetch proposer payload delivered"
                         );
                     }
-                });
+                }));
             }
         }
     }
@@ -418,6 +423,87 @@ outputs:
 
         assert!(SECOND_SINK_STOPPED.load(Ordering::SeqCst));
         assert_eq!(result.unwrap_err().to_string(), "sink first: flush failed");
+    }
+
+    static HELD_SINK_DROPPED: AtomicBool = AtomicBool::new(false);
+
+    struct HeldSink;
+
+    impl Drop for HeldSink {
+        fn drop(&mut self) {
+            HELD_SINK_DROPPED.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl Sink for HeldSink {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+
+        fn sink_type(&self) -> &'static str {
+            "held_test"
+        }
+
+        fn name(&self) -> &'static str {
+            "held"
+        }
+
+        async fn handle_new_decorated_events(&self, _: Vec<Event>) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_monitor_that_fails_to_start_stops_its_slot_schedule() {
+        output::register_sink("held_test", |_, _| Ok(Arc::new(HeldSink)));
+        let spec = Json(serde_json::json!({"data": {"SECONDS_PER_SLOT": "12", "SLOTS_PER_EPOCH": "32"}}));
+        let genesis = Json(serde_json::json!({"data": {
+            "genesis_time": "0",
+            "genesis_validators_root": format!("0x{}", "00".repeat(32)),
+            "genesis_fork_version": "0x00000000",
+        }}));
+        let beacon = testutil::serve(
+            Router::new()
+                .route("/eth/v1/config/spec", get(move || async move { spec }))
+                .route("/eth/v1/beacon/genesis", get(move || async move { genesis })),
+        )
+        .await;
+        let config = serde_yaml::from_str(&format!(
+            "ntpServer: 127.0.0.1:9
+ethereum: {{network: mainnet, beaconNodeUrl: '{beacon}'}}
+schedule: {{atSlotTimes: [4s]}}
+validatorRegistrations: {{enabled: true}}
+outputs:
+  - {{name: held, type: held_test}}
+"
+        ))
+        .unwrap();
+        let (ready, _started) = oneshot::channel();
+
+        let err = service("test", config, CancellationToken::new(), ready)
+            .unwrap()
+            .await
+            .unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "no relays found\nfailed to start validator registration"
+        );
+        for _ in 0..100 {
+            if HELD_SINK_DROPPED.load(Ordering::SeqCst) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        assert!(
+            HELD_SINK_DROPPED.load(Ordering::SeqCst),
+            "a background task still holds the monitor"
+        );
     }
 
     #[test]

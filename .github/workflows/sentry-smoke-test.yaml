@@ -206,6 +206,13 @@ jobs:
         echo '{"level":"warn","msg":"Slow block","block":{"number":16,"hash":"0x'$(printf '%064d' 16)'","gas_used":30000000,"tx_count":200},"timing":{"execution_ms":40,"state_read_ms":12,"state_hash_ms":8,"commit_ms":5,"total_ms":65},"throughput":{"mgas_per_sec":461},"state_reads":{"accounts":10,"storage_slots":20,"code":3,"code_bytes":4000},"state_writes":{"accounts":5,"accounts_deleted":0,"storage_slots":7,"storage_slots_deleted":1,"code":0,"code_bytes":0},"cache":{"account":{"hits":10,"misses":0,"hit_rate":100},"storage":{"hits":0,"misses":20,"hit_rate":0},"code":{"hits":3,"misses":0,"hit_rate":100,"hit_bytes":4000,"miss_bytes":0}}}' >> deploy/local/docker-compose/sentry-logs/logs/geth.log
         echo "Injected 1 test log entry with whole-number timings and hit rates"
 
+        echo '{"t":"2026-01-28T12:58:41.456Z","lvl":"warn","msg":"{\"level\":\"warn\",\"msg\":\"Slow block\",\"block\":{\"number\":17,\"hash\":\"0x'$(printf '%064d' 17)'\",\"gas_used\":15000000,\"tx_count\":150},\"timing\":{\"execution_ms\":45.2,\"state_read_ms\":12.1,\"state_hash_ms\":8.3,\"commit_ms\":5.4,\"total_ms\":71.0},\"throughput\":{\"mgas_per_sec\":211.27},\"state_reads\":{\"accounts\":1234,\"storage_slots\":5678,\"code\":89,\"code_bytes\":45000},\"state_writes\":{\"accounts\":234,\"accounts_deleted\":5,\"storage_slots\":890,\"storage_slots_deleted\":12,\"code\":3,\"code_bytes\":15000},\"cache\":{\"account\":{\"hits\":1000,\"misses\":234,\"hit_rate\":81.0},\"storage\":{\"hits\":5000,\"misses\":678,\"hit_rate\":88.0},\"code\":{\"hits\":80,\"misses\":9,\"hit_rate\":89.9,\"hit_bytes\":40000,\"miss_bytes\":5000}}}"}' >> deploy/local/docker-compose/sentry-logs/logs/geth.log
+        echo "Injected 1 test log entry in geth's JSON format (--log.format json)"
+
+        block_6_line=$(grep -m1 '"number":6,' deploy/local/docker-compose/sentry-logs/logs/geth.log)
+        echo "$block_6_line" >> deploy/local/docker-compose/sentry-logs/logs/geth.log
+        echo "Re-sent the block 6 log entry, as a restart that re-reads the log does"
+
         # State metrics fixture for execution_state_size_delta + execution_mpt_depth.
         # Raw JSON format only; the three-format coverage above already exercises
         # the parser path. State root / parent state root are 66-char hex strings.
@@ -299,7 +306,7 @@ jobs:
         retry_count=0
         while true; do
           data_count=$(docker exec xatu-clickhouse-01 clickhouse-client --query "SELECT COUNT(*) FROM default.execution_block_metrics" 2>/dev/null || echo "0")
-          if [[ "$data_count" -ge 16 ]]; then
+          if [[ "$data_count" -ge 17 ]]; then
             echo "SUCCESS: execution_block_metrics has $data_count entries"
             break
           fi
@@ -335,6 +342,30 @@ jobs:
         }
         assert_values 1 '45.2,12.1,8.3,5.4,71,211.27,81,88,89.9'
         assert_values 16 '40,12,8,5,65,461,100,0,100'
+
+        assert_event_time() {
+          local block=$1 pattern=$2 actual
+          actual=$(docker exec xatu-clickhouse-01 clickhouse-client --query "SELECT DISTINCT toString(event_date_time, 'UTC') FROM default.execution_block_metrics WHERE block_number = ${block}")
+          if [[ "$actual" != $pattern ]]; then
+            echo "FAILED: block ${block} event_date_time = '${actual}', want the log line's timestamp '${pattern}'"
+            exit 1
+          fi
+          echo "SUCCESS: block ${block} event_date_time ${actual}"
+        }
+        assert_event_time 6 '20[0-9][0-9]-01-28 12:58:41.123'
+        assert_event_time 11 '2026-01-28 12:58:41.000'
+        assert_event_time 17 '2026-01-28 12:58:41.456'
+
+        for i in $(seq 1 15); do
+          [[ $(docker exec xatu-clickhouse-01 clickhouse-client --query "SELECT count() FROM default.execution_block_metrics WHERE block_number = 6") -ge 2 ]] && break
+          sleep 2
+        done
+        block_6_rows=$(docker exec xatu-clickhouse-01 clickhouse-client --query "SELECT count() FROM default.execution_block_metrics FINAL WHERE block_number = 6")
+        if [[ "$block_6_rows" != "1" ]]; then
+          echo "FAILED: re-sent block 6 left ${block_6_rows} rows after FINAL, want 1"
+          exit 1
+        fi
+        echo "SUCCESS: re-sent block 6 collapses into one row"
 
     - name: Verify sentry-logs (execution_state_size_delta + execution_mpt_depth) pipelines
       if: steps.canary.outputs.skip != 'true'

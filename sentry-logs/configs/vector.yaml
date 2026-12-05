@@ -45,27 +45,42 @@ transforms:
     drop_on_error: true
     source: |
       raw = string!(.message)
+      source_time = .timestamp
+      log_time = null
 
       # Strategy 1: Direct JSON parse (raw JSON and --log.format json)
       parsed, err = parse_json(raw)
       if err == null {
         . = parsed
+        log_time = parse_timestamp(.t, "%+") ?? null
       } else {
         # Strategy 2: Terminal format — "LEVEL [timestamp] {json...}"
-        matched, regex_err = parse_regex(raw, r'^[A-Z]+\s+\[[^\]]+\]\s*(?P<json>\{.+\})\s*$')
+        matched, regex_err = parse_regex(raw, r'^[A-Z]+\s+\[(?P<time>[^\]]+)\]\s*(?P<json>\{.+\})\s*$')
         if regex_err == null {
           . = parse_json!(string!(matched.json))
+          # Geth's terminal timestamp is "MM-DD|HH:MM:SS.mmm" with no year or zone.
+          term_time = string!(matched.time)
+          year = to_int!(format_timestamp!(now(), format: "%Y", timezone: "UTC"))
+          log_time = parse_timestamp(to_string(year) + "-" + term_time, "%Y-%m-%d|%H:%M:%S%.f", timezone: "UTC") ?? null
+          if log_time == null || to_unix_timestamp(timestamp(log_time) ?? now()) > to_unix_timestamp(now()) + 86400 {
+            log_time = parse_timestamp(to_string(year - 1) + "-" + term_time, "%Y-%m-%d|%H:%M:%S%.f", timezone: "UTC") ?? null
+          }
         } else {
           # Strategy 3: Logfmt — extract msg field, parse as JSON
           logfmt_parsed, logfmt_err = parse_logfmt(raw)
           if logfmt_err == null {
             msg_val = string(logfmt_parsed.msg) ?? ""
             . = parse_json!(msg_val)
+            log_time = parse_timestamp(logfmt_parsed.t, "%Y-%m-%dT%H:%M:%S%z") ?? null
           } else {
             abort
           }
         }
       }
+      if log_time == null {
+        log_time = timestamp(source_time) ?? now()
+      }
+      %xatu_log_time = log_time
 
   # Handle double-encoded JSON (some clients output JSON as string in msg field)
   parse_nested_json:
@@ -290,7 +305,6 @@ transforms:
       .event_data = .normalized
       .event_data.source = "client-logs"
       .event_name = "EXECUTION_BLOCK_METRICS"
-      .event_time = format_timestamp!(now(), format: "%Y-%m-%dT%H:%M:%S%.fZ")
 
   # State size delta event builder: extracts writes/deletes fields from state metrics.
   # ClickHouse derives delta = writes - deletes via MATERIALIZED columns.
@@ -325,7 +339,6 @@ transforms:
         "storage_trienode_delete_bytes": .deletes.storage_trienode_bytes
       }
       .event_name = "EXECUTION_STATE_SIZE_DELTA"
-      .event_time = format_timestamp!(now(), format: "%Y-%m-%dT%H:%M:%S%.fZ")
 
   # MPT depth event builder: extracts depth fields from state metrics
   build_mpt_depth_event:
@@ -356,7 +369,6 @@ transforms:
         "storage_deleted_bytes": get(depth, ["storage_deleted_bytes"]) ?? {}
       }
       .event_name = "EXECUTION_MPT_DEPTH"
-      .event_time = format_timestamp!(now(), format: "%Y-%m-%dT%H:%M:%S%.fZ")
 
   # ============================================================================
   # Stage 7: Assemble Final DecoratedEvent
@@ -371,11 +383,12 @@ transforms:
     source: |
       network_id_str = to_string!(.network_id)
       event_name = string!(.event_name)
+      event_time = timestamp(%xatu_log_time) ?? now()
 
       event = {
         "event": {
           "name": event_name,
-          "date_time": .event_time
+          "date_time": format_timestamp!(event_time, format: "%Y-%m-%dT%H:%M:%S%.fZ", timezone: "UTC")
         },
         "meta": {
           "client": {

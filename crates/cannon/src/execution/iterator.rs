@@ -415,60 +415,171 @@ impl Cursor {
     }
 }
 
-macro_rules! block_locations {
-    ($($ct:ident => $msg:ident),* $(,)?) => {
-        fn marker(location: &CannonLocation) -> Result<BackfillingBlockMarker> {
-            let typ = CannonType::try_from(location.r#type)?;
-            let marker = match typ {
-                $(CannonType::$ct => match &location.data {
-                    Some(Data::$ct(d)) => d.backfilling_block_marker,
-                    _ => None,
-                },)*
-                other => bail!("unknown cannon type {}", other.as_str_name()),
-            };
-            Ok(marker.unwrap_or(BackfillingBlockMarker {
-                finalized_block: 0,
-                backfill_block: -1,
-            }))
+fn marker(location: &CannonLocation) -> Result<BackfillingBlockMarker> {
+    use CannonType as T;
+    let typ = T::try_from(location.r#type)?;
+    let marker = match (typ, &location.data) {
+        (T::ExecutionCanonicalBlock, Some(Data::ExecutionCanonicalBlock(d))) => d.backfilling_block_marker,
+        (T::ExecutionCanonicalTransaction, Some(Data::ExecutionCanonicalTransaction(d))) => {
+            d.backfilling_block_marker
         }
-
-        fn new_location(typ: CannonType, network_id: &str, finalized: u64, backfill: i64) -> Result<CannonLocation> {
-            let marker = Some(BackfillingBlockMarker {
-                finalized_block: finalized,
-                backfill_block: backfill,
-            });
-            let data = match typ {
-                $(CannonType::$ct => Data::$ct(x::$msg {
-                    backfilling_block_marker: marker,
-                }),)*
-                other => bail!("unknown cannon type {}", other.as_str_name()),
-            };
-            Ok(CannonLocation {
-                network_id: network_id.to_string(),
-                r#type: typ as i32,
-                data: Some(data),
-            })
+        (T::ExecutionCanonicalLogs, Some(Data::ExecutionCanonicalLogs(d))) => d.backfilling_block_marker,
+        (T::ExecutionCanonicalTraces, Some(Data::ExecutionCanonicalTraces(d))) => d.backfilling_block_marker,
+        (T::ExecutionCanonicalNativeTransfers, Some(Data::ExecutionCanonicalNativeTransfers(d))) => {
+            d.backfilling_block_marker
         }
+        (T::ExecutionCanonicalErc20Transfers, Some(Data::ExecutionCanonicalErc20Transfers(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalErc721Transfers, Some(Data::ExecutionCanonicalErc721Transfers(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalContracts, Some(Data::ExecutionCanonicalContracts(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalBalanceDiffs, Some(Data::ExecutionCanonicalBalanceDiffs(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalStorageDiffs, Some(Data::ExecutionCanonicalStorageDiffs(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalNonceDiffs, Some(Data::ExecutionCanonicalNonceDiffs(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalBalanceReads, Some(Data::ExecutionCanonicalBalanceReads(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalStorageReads, Some(Data::ExecutionCanonicalStorageReads(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalNonceReads, Some(Data::ExecutionCanonicalNonceReads(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalFourByteCounts, Some(Data::ExecutionCanonicalFourByteCounts(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalAddressAppearances, Some(Data::ExecutionCanonicalAddressAppearances(d))) => {
+            d.backfilling_block_marker
+        }
+        (
+            T::ExecutionCanonicalBlock
+            | T::ExecutionCanonicalTransaction
+            | T::ExecutionCanonicalLogs
+            | T::ExecutionCanonicalTraces
+            | T::ExecutionCanonicalNativeTransfers
+            | T::ExecutionCanonicalErc20Transfers
+            | T::ExecutionCanonicalErc721Transfers
+            | T::ExecutionCanonicalContracts
+            | T::ExecutionCanonicalBalanceDiffs
+            | T::ExecutionCanonicalStorageDiffs
+            | T::ExecutionCanonicalNonceDiffs
+            | T::ExecutionCanonicalBalanceReads
+            | T::ExecutionCanonicalStorageReads
+            | T::ExecutionCanonicalNonceReads
+            | T::ExecutionCanonicalFourByteCounts
+            | T::ExecutionCanonicalAddressAppearances,
+            _,
+        ) => None,
+        (other, _) => bail!("unknown cannon type {}", other.as_str_name()),
     };
+    Ok(marker.unwrap_or(BackfillingBlockMarker {
+        finalized_block: 0,
+        backfill_block: -1,
+    }))
 }
 
-block_locations! {
-    ExecutionCanonicalBlock => CannonLocationExecutionCanonicalBlock,
-    ExecutionCanonicalTransaction => CannonLocationExecutionCanonicalTransaction,
-    ExecutionCanonicalLogs => CannonLocationExecutionCanonicalLogs,
-    ExecutionCanonicalTraces => CannonLocationExecutionCanonicalTraces,
-    ExecutionCanonicalNativeTransfers => CannonLocationExecutionCanonicalNativeTransfers,
-    ExecutionCanonicalErc20Transfers => CannonLocationExecutionCanonicalErc20Transfers,
-    ExecutionCanonicalErc721Transfers => CannonLocationExecutionCanonicalErc721Transfers,
-    ExecutionCanonicalContracts => CannonLocationExecutionCanonicalContracts,
-    ExecutionCanonicalBalanceDiffs => CannonLocationExecutionCanonicalBalanceDiffs,
-    ExecutionCanonicalStorageDiffs => CannonLocationExecutionCanonicalStorageDiffs,
-    ExecutionCanonicalNonceDiffs => CannonLocationExecutionCanonicalNonceDiffs,
-    ExecutionCanonicalBalanceReads => CannonLocationExecutionCanonicalBalanceReads,
-    ExecutionCanonicalStorageReads => CannonLocationExecutionCanonicalStorageReads,
-    ExecutionCanonicalNonceReads => CannonLocationExecutionCanonicalNonceReads,
-    ExecutionCanonicalFourByteCounts => CannonLocationExecutionCanonicalFourByteCounts,
-    ExecutionCanonicalAddressAppearances => CannonLocationExecutionCanonicalAddressAppearances,
+fn new_location(typ: CannonType, network_id: &str, finalized: u64, backfill: i64) -> Result<CannonLocation> {
+    use CannonType as T;
+    let backfilling_block_marker = Some(BackfillingBlockMarker {
+        finalized_block: finalized,
+        backfill_block: backfill,
+    });
+    let data = match typ {
+        T::ExecutionCanonicalBlock => {
+            Data::ExecutionCanonicalBlock(x::CannonLocationExecutionCanonicalBlock {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalTransaction => {
+            Data::ExecutionCanonicalTransaction(x::CannonLocationExecutionCanonicalTransaction {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalLogs => Data::ExecutionCanonicalLogs(x::CannonLocationExecutionCanonicalLogs {
+            backfilling_block_marker,
+        }),
+        T::ExecutionCanonicalTraces => {
+            Data::ExecutionCanonicalTraces(x::CannonLocationExecutionCanonicalTraces {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalNativeTransfers => {
+            Data::ExecutionCanonicalNativeTransfers(x::CannonLocationExecutionCanonicalNativeTransfers {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalErc20Transfers => {
+            Data::ExecutionCanonicalErc20Transfers(x::CannonLocationExecutionCanonicalErc20Transfers {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalErc721Transfers => {
+            Data::ExecutionCanonicalErc721Transfers(x::CannonLocationExecutionCanonicalErc721Transfers {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalContracts => {
+            Data::ExecutionCanonicalContracts(x::CannonLocationExecutionCanonicalContracts {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalBalanceDiffs => {
+            Data::ExecutionCanonicalBalanceDiffs(x::CannonLocationExecutionCanonicalBalanceDiffs {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalStorageDiffs => {
+            Data::ExecutionCanonicalStorageDiffs(x::CannonLocationExecutionCanonicalStorageDiffs {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalNonceDiffs => {
+            Data::ExecutionCanonicalNonceDiffs(x::CannonLocationExecutionCanonicalNonceDiffs {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalBalanceReads => {
+            Data::ExecutionCanonicalBalanceReads(x::CannonLocationExecutionCanonicalBalanceReads {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalStorageReads => {
+            Data::ExecutionCanonicalStorageReads(x::CannonLocationExecutionCanonicalStorageReads {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalNonceReads => {
+            Data::ExecutionCanonicalNonceReads(x::CannonLocationExecutionCanonicalNonceReads {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalFourByteCounts => {
+            Data::ExecutionCanonicalFourByteCounts(x::CannonLocationExecutionCanonicalFourByteCounts {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalAddressAppearances => Data::ExecutionCanonicalAddressAppearances(
+            x::CannonLocationExecutionCanonicalAddressAppearances {
+                backfilling_block_marker,
+            },
+        ),
+        other => bail!("unknown cannon type {}", other.as_str_name()),
+    };
+    Ok(CannonLocation {
+        network_id: network_id.to_string(),
+        r#type: typ as i32,
+        data: Some(data),
+    })
 }
 
 #[cfg(test)]

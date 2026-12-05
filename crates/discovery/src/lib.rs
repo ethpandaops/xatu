@@ -128,6 +128,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     tracing::info!(module = MODULE_CACHE, "Duplicate cache started");
     let id = uuid::Uuid::new_v4().to_string();
     let cancel = CancellationToken::new();
+    let _stop_tasks = cancel.clone().drop_guard();
 
     serve_metrics(&config.metrics_addr);
     tracing::info!(version = %xatu_common::version::full(), id = %id, "Starting Xatu in discovery mode");

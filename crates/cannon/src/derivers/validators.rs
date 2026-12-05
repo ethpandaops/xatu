@@ -119,7 +119,7 @@ mod tests {
     use xatu_proto::xatu::{CannonType, decorated_event::Data};
 
     use super::*;
-    use crate::derivers::{Kind, tests::deriver};
+    use crate::derivers::tests::deriver;
 
     const EPOCH: u64 = 300;
 
@@ -167,7 +167,7 @@ mod tests {
             validator(7, 32_000_000_000, 32_000_000_000, [1, 310, FAR, FAR], false),
             validator(8, 32_000_000_000, 32_000_000_000, [FAR, FAR, FAR, FAR], false),
         ];
-        let deriver = deriver(Kind::BeaconValidators, CannonType::BeaconApiEthV1BeaconValidators).await;
+        let deriver = deriver(CannonType::BeaconApiEthV1BeaconValidators).await;
 
         let event = deriver.validators_event(EPOCH, &validators);
 

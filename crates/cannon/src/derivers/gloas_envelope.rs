@@ -1,11 +1,23 @@
 use anyhow::{Context, Result};
-use xatu_proto::xatu::DecoratedEvent;
+use types::SignedExecutionPayloadEnvelope;
+use xatu_proto::xatu::{BlockIdentifier, DecoratedEvent};
 
-use super::{Deriver, Kind};
-use crate::{beacon::Block, gloas};
+use super::Deriver;
+use crate::{
+    beacon::{Block, E},
+    events::Ctx,
+};
+
+pub(super) type EnvelopeEvents =
+    fn(&Ctx, &BlockIdentifier, u64, &SignedExecutionPayloadEnvelope<E>) -> Result<Vec<DecoratedEvent>>;
 
 impl Deriver {
-    pub(super) async fn envelope_events(&self, block: &Block, slot: u64) -> Result<Vec<DecoratedEvent>> {
+    pub(super) async fn envelope_events(
+        &self,
+        block: &Block,
+        slot: u64,
+        events: EnvelopeEvents,
+    ) -> Result<Vec<DecoratedEvent>> {
         if !block.block.fork_name_unchecked().gloas_enabled() {
             return Ok(Vec::new());
         }
@@ -19,11 +31,6 @@ impl Deriver {
         else {
             return Ok(Vec::new());
         };
-        Ok(match self.kind {
-            Kind::BuilderDeposit => gloas::builder_deposits(ctx, &id, &envelope),
-            Kind::BuilderExit => gloas::builder_exits(ctx, &id, &envelope),
-            Kind::BlockAccessListSummary => gloas::access_list_summary(ctx, &id, slot, &envelope)?,
-            _ => gloas::access_list(ctx, &id, &envelope),
-        })
+        events(ctx, &id, slot, &envelope)
     }
 }

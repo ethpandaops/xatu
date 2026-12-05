@@ -1,11 +1,15 @@
 use anyhow::{Context, Result, anyhow, bail};
 use xatu_proto::xatu::DecoratedEvent;
 
-use super::{Deriver, Kind};
+use super::{Deriver, table::StateEvents};
 use crate::gloas;
 
 impl Deriver {
-    pub(super) async fn gloas_state_events(&self, epoch: u64) -> Result<Vec<DecoratedEvent>> {
+    pub(super) async fn gloas_state_events(
+        &self,
+        epoch: u64,
+        events: StateEvents,
+    ) -> Result<Vec<DecoratedEvent>> {
         let ctx = &*self.ctx;
         let spe = ctx.slots_per_epoch();
         let boundary = epoch * spe;
@@ -33,12 +37,6 @@ impl Deriver {
             slots_per_epoch: spe,
             fork_epoch,
         };
-        Ok(match self.kind {
-            Kind::PtcMember => gloas::ptc_members(ctx, &input)?,
-            Kind::StateBuilder => gloas::builders(ctx, &input),
-            Kind::BuilderPendingPayment => gloas::builder_pending_payments(ctx, &input)?,
-            Kind::BuilderPendingWithdrawal => gloas::builder_pending_withdrawals(ctx, &input),
-            _ => gloas::payload_availability(ctx, &input)?,
-        })
+        events(ctx, &input)
     }
 }

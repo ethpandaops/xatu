@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Result, anyhow};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
@@ -201,10 +201,14 @@ async fn start(
             name = sink.name(),
             "Starting sink"
         );
-        sink.start()
+        if let Err(e) = sink
+            .start()
             .instrument(xatu_common::log_context!(module = "sentry"))
             .await
-            .context("starting sink")?;
+        {
+            s.abort_producers();
+            return Err(e.context("starting sink"));
+        }
     }
 
     let summary = s.clone();
@@ -336,5 +340,72 @@ mod tests {
             "Unable to determine Ethereum network. Provide an override network name via ethereum.overrideNetworkName"
         );
         assert!(STOPPED.load(Ordering::SeqCst), "the sink was not stopped");
+    }
+
+    static UNSTARTABLE_DROPPED: AtomicBool = AtomicBool::new(false);
+
+    struct Unstartable;
+
+    impl Drop for Unstartable {
+        fn drop(&mut self) {
+            UNSTARTABLE_DROPPED.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl xatu_common::output::Sink for Unstartable {
+        async fn start(&self) -> Result<()> {
+            Err(anyhow!("connection refused"))
+        }
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "sentry-unstartable"
+        }
+        fn name(&self) -> &'static str {
+            "unstartable"
+        }
+        async fn handle_new_decorated_events(&self, _events: Vec<xatu_common::output::Event>) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_sink_that_does_not_start_stops_the_background_tasks() {
+        xatu_common::output::register_sink("sentry-unstartable", |_, _| Ok(Arc::new(Unstartable)));
+        let config = config::Config {
+            metrics_addr: String::new(),
+            ntp_server: String::new(),
+            ethereum: config::EthereumConfig {
+                beacon_node_address: "http://127.0.0.1:1".to_string(),
+                ..Default::default()
+            },
+            outputs: vec![xatu_common::output::Config {
+                name: "unstartable".to_string(),
+                sink_type: "sentry-unstartable".to_string(),
+                config: None,
+                filter: xatu_common::filter::EventFilterConfig::default(),
+                shipping_method: None,
+            }],
+            ..Default::default()
+        };
+        let (ready, _started) = oneshot::channel();
+
+        let err = start(config, None, false, CancellationToken::new(), ready)
+            .await
+            .unwrap_err();
+
+        assert_eq!(format!("{err:#}"), "starting sink: connection refused");
+        for _ in 0..100 {
+            if UNSTARTABLE_DROPPED.load(Ordering::SeqCst) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        assert!(
+            UNSTARTABLE_DROPPED.load(Ordering::SeqCst),
+            "a background task still holds the sentry"
+        );
     }
 }

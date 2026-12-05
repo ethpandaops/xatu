@@ -1121,11 +1121,15 @@ impl Sentry {
         }
     }
 
-    pub(crate) async fn shutdown(&self) -> Result<()> {
-        self.stop_subscriptions().await;
+    pub(crate) fn abort_producers(&self) {
         for handle in self.producers.lock().drain(..) {
             handle.abort();
         }
+    }
+
+    pub(crate) async fn shutdown(&self) -> Result<()> {
+        self.stop_subscriptions().await;
+        self.abort_producers();
         self.stop_tasks().await;
         self.beacon.stop().await;
         self.execution.shutdown().await;

@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeSet, HashMap},
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -9,8 +9,9 @@ use alloy_eips::{
     BlockHashOrNumber,
     eip4895::{Withdrawal, Withdrawals},
 };
-use alloy_primitives::{Address, B256, B512, Bytes, Log, LogData, U8, U64, U256, hex};
-use alloy_rlp::{BufMut, Encodable};
+use alloy_json_rpc::{Id, Request, Response, ResponsePayload};
+use alloy_primitives::{B256, B512, Bytes, Log, U8, U64, U256, hex};
+use alloy_rlp::RlpEncodable;
 use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
 use reth_chainspec::{
@@ -48,6 +49,7 @@ fn chain_spec(network_id: u64) -> Option<&'static ChainSpec> {
 struct EthConfig {
     current: EthForkConfig,
     next: Option<EthForkConfig>,
+    last: Option<EthForkConfig>,
 }
 
 #[derive(Deserialize)]
@@ -118,6 +120,32 @@ fn eth_config_fork(spec: &ChainSpec, head: Head, config: &EthConfig) -> Result<(
     Ok((fork_id, filter))
 }
 
+/// The EIP-2124 fork hashes of `spec` at `timestamp` and after each of its forks scheduled later, as
+/// `0x`-prefixed hex, current first. Every block-based fork counts as passed.
+pub fn scheduled_fork_hashes(spec: &ChainSpec, timestamp: u64) -> Vec<String> {
+    let at = |timestamp| {
+        spec.fork_id(&Head {
+            number: u64::MAX,
+            timestamp,
+            ..Head::default()
+        })
+        .hash
+    };
+    let scheduled = spec
+        .hardforks
+        .forks_iter()
+        .filter_map(|(_, condition)| condition.as_timestamp())
+        .filter(|time| *time > timestamp);
+    let mut hashes: Vec<String> = Vec::new();
+    for hash in std::iter::once(at(timestamp)).chain(scheduled.map(at)) {
+        let hash = format!("0x{}", hex::encode(hash.0));
+        if !hashes.contains(&hash) {
+            hashes.push(hash);
+        }
+    }
+    hashes
+}
+
 #[derive(Clone)]
 pub struct Snapshot {
     network_id: u64,
@@ -135,6 +163,7 @@ pub struct Snapshot {
 pub struct Bootstrap {
     url: String,
     http: reqwest::Client,
+    chain: OnceLock<Arc<ChainSpec>>,
     status: tokio::sync::Mutex<Option<Snapshot>>,
 }
 
@@ -157,29 +186,33 @@ impl Bootstrap {
         let bootstrap = Arc::new(Self {
             url: url.to_string(),
             http: reqwest::Client::builder().build()?,
+            chain: OnceLock::new(),
             status: tokio::sync::Mutex::new(None),
         });
         shared.insert(url.to_string(), bootstrap.clone());
         Ok(bootstrap)
     }
 
+    /// Returns the bootstrap for `url`, as [`Bootstrap::shared`] does, serving `chain` whatever
+    /// network ID the node reports: a chain such as a devnet, which is not known by its network ID.
+    /// The first chain given for a URL is kept.
+    pub fn shared_with_chain(url: &str, chain: ChainSpec) -> Result<Arc<Self>> {
+        let bootstrap = Self::shared(url)?;
+        let _ = bootstrap.chain.set(Arc::new(chain));
+        Ok(bootstrap)
+    }
+
     async fn call<T: DeserializeOwned>(
         &self,
-        method: &str,
+        method: &'static str,
         params: Value,
         timeout: Duration,
     ) -> Result<Option<T>> {
-        #[derive(Deserialize)]
-        struct Response {
-            result: Option<Value>,
-            error: Option<RpcError>,
-        }
-        let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
         let res = self
             .http
             .post(&self.url)
             .timeout(timeout)
-            .json(&body)
+            .json(&Request::new(method, Id::Number(1), params))
             .send()
             .await
             .map_err(|e| anyhow!(post_error(&self.url, e)))?;
@@ -188,13 +221,14 @@ impl Bootstrap {
         if !status.is_success() {
             bail!("{status}: {}", String::from_utf8_lossy(&text));
         }
-        let res: Response = serde_json::from_slice(&text)?;
-        if let Some(e) = res.error {
-            return Err(e.into());
-        }
-        match res.result {
-            None | Some(Value::Null) => Ok(None),
-            Some(v) => Ok(Some(serde_json::from_value(v)?)),
+        let res: Response<Value> = serde_json::from_slice(&text)?;
+        match res.payload {
+            ResponsePayload::Failure(e) => Err(RpcError {
+                message: e.message.into_owned(),
+            }
+            .into()),
+            ResponsePayload::Success(Value::Null) => Ok(None),
+            ResponsePayload::Success(v) => Ok(Some(serde_json::from_value(v)?)),
         }
     }
 
@@ -227,8 +261,11 @@ impl Bootstrap {
         let network_id: u64 = version
             .parse()
             .map_err(|_| anyhow!("fetch network id: invalid net_version result {version:?}"))?;
-        let spec = chain_spec(network_id)
-            .ok_or_else(|| anyhow!("unsupported bootstrap RPC network id: {network_id}"))?;
+        let spec = match self.chain.get() {
+            Some(chain) => chain.as_ref(),
+            None => chain_spec(network_id)
+                .ok_or_else(|| anyhow!("unsupported bootstrap RPC network id: {network_id}"))?,
+        };
         let head: Header = self
             .call("eth_getBlockByNumber", json!(["latest", false]), STATUS_TIMEOUT)
             .await
@@ -259,6 +296,29 @@ impl Bootstrap {
         };
         *cache = Some(snapshot.clone());
         Ok(snapshot)
+    }
+
+    /// The fork hashes the node's `eth_config` reports for its current, next and last forks, as
+    /// `0x`-prefixed hex, current first, or `None` when the node does not serve `eth_config`.
+    pub async fn eth_config_fork_hashes(&self) -> Result<Option<Vec<String>>> {
+        let config: Option<EthConfig> = match self.call("eth_config", json!([]), STATUS_TIMEOUT).await {
+            Err(e) if e.is::<RpcError>() => return Ok(None),
+            config => config.map_err(|e| anyhow!("fetch eth_config: {e:#}"))?,
+        };
+        let Some(config) = config else {
+            return Ok(None);
+        };
+        let mut hashes: Vec<String> = Vec::new();
+        for fork in std::iter::once(&config.current)
+            .chain(&config.next)
+            .chain(&config.last)
+        {
+            let hash = format!("0x{}", hex::encode(fork_hash(fork)?.0));
+            if !hashes.contains(&hash) {
+                hashes.push(hash);
+            }
+        }
+        Ok(Some(hashes))
     }
 
     /// Builds our Status for `version` from the chain head, rejecting a peer
@@ -402,7 +462,7 @@ impl Bootstrap {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 struct RpcError {
     message: String,
 }
@@ -512,18 +572,12 @@ struct RpcReceipt {
     #[serde(default)]
     status: Option<U64>,
     cumulative_gas_used: U64,
-    logs: Vec<RpcLog>,
-}
-
-#[derive(Deserialize)]
-struct RpcLog {
-    address: Address,
-    topics: Vec<B256>,
-    data: Bytes,
+    logs: Vec<Log>,
 }
 
 /// A receipt in the eth/69 wire format go-ethereum sends: `[tx-type,
 /// post-state-or-status, cumulative-gas-used, logs]`.
+#[derive(RlpEncodable)]
 pub struct WireReceipt {
     ty: u8,
     post_state_or_status: Bytes,
@@ -533,55 +587,15 @@ pub struct WireReceipt {
 
 impl From<RpcReceipt> for WireReceipt {
     fn from(r: RpcReceipt) -> Self {
-        let post_state_or_status = r.root.unwrap_or_else(|| {
-            let status = r.status.unwrap_or_default().to::<u64>();
-            if status == 0 {
-                Bytes::new()
-            } else {
-                Bytes::copy_from_slice(&status.to_be_bytes()[status.leading_zeros() as usize / 8..])
-            }
-        });
+        let post_state_or_status = r
+            .root
+            .unwrap_or_else(|| r.status.unwrap_or_default().to_be_bytes_trimmed_vec().into());
         Self {
             ty: r.ty.to::<u8>(),
             post_state_or_status,
             cumulative_gas_used: r.cumulative_gas_used.to(),
-            logs: r
-                .logs
-                .into_iter()
-                .map(|l| Log {
-                    address: l.address,
-                    data: LogData::new_unchecked(l.topics, l.data),
-                })
-                .collect(),
+            logs: r.logs,
         }
-    }
-}
-
-impl WireReceipt {
-    fn payload_length(&self) -> usize {
-        self.ty.length()
-            + self.post_state_or_status.length()
-            + self.cumulative_gas_used.length()
-            + self.logs.length()
-    }
-}
-
-impl Encodable for WireReceipt {
-    fn encode(&self, out: &mut dyn BufMut) {
-        alloy_rlp::Header {
-            list: true,
-            payload_length: self.payload_length(),
-        }
-        .encode(out);
-        self.ty.encode(out);
-        self.post_state_or_status.encode(out);
-        self.cumulative_gas_used.encode(out);
-        self.logs.encode(out);
-    }
-
-    fn length(&self) -> usize {
-        let payload = self.payload_length();
-        payload + alloy_rlp::length_of_length(payload)
     }
 }
 
@@ -622,6 +636,7 @@ pub fn disconnect_reason(reason: DisconnectReason) -> &'static str {
 #[cfg(test)]
 mod tests {
     use alloy_primitives::b256;
+    use alloy_rlp::Encodable;
 
     use super::*;
 
@@ -953,9 +968,8 @@ mod tests {
 
     #[tokio::test]
     async fn rpc_errors_name_only_the_endpoint_origin() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let refused = closed.local_addr().unwrap().port();
-        drop(closed);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let refused = closed.port();
         assert_eq!(
             status_error(refused).await,
             format!(

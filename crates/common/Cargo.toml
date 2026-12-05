@@ -56,6 +56,7 @@ parking_lot.workspace = true
 heap-profiling = ["dep:jemalloc_pprof", "dep:tikv-jemalloc-ctl"]
 
 [dev-dependencies]
+xatu-testutil.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 opentelemetry-proto.workspace = true
 tower.workspace = true

@@ -21,7 +21,6 @@ anyhow.workspace = true
 async-trait.workspace = true
 bls.workspace = true
 clap.workspace = true
-crc32fast.workspace = true
 discv5.workspace = true
 enr.workspace = true
 eth2.workspace = true
@@ -52,5 +51,6 @@ types.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+xatu-testutil.workspace = true
 axum.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

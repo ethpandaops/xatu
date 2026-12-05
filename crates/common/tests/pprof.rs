@@ -5,7 +5,7 @@ use pprof::protos::Message;
 use tokio_util::task::AbortOnDropHandle;
 
 async fn start() -> Result<(String, AbortOnDropHandle<()>)> {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+    let [port] = xatu_testutil::free_ports()?;
     let addr = format!("127.0.0.1:{port}");
     let server = xatu_common::pprof::serve(&addr).await?;
     Ok((format!("http://{addr}"), server))
@@ -74,7 +74,7 @@ async fn reports_bind_errors() -> Result<()> {
 
 #[tokio::test]
 async fn stops_serving_once_dropped_so_the_address_can_be_bound_again() -> Result<()> {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+    let [port] = xatu_testutil::free_ports()?;
     let addr = format!("127.0.0.1:{port}");
     let server = xatu_common::pprof::serve(&addr).await?;
     drop(server);

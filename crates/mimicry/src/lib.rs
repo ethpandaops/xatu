@@ -75,6 +75,7 @@ pub fn service(
 
 async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-el-mimicry", &version::short())?;
+    let coordinator = Coordinator::new(&config.coordinator, &config.ethereum.bootstrap_rpc_url).await?;
     let bootstrap = match config.ethereum.bootstrap_rpc_url.as_str() {
         "" => None,
         url => {
@@ -89,7 +90,6 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     };
 
     let sinks = output::new_sinks(&config.outputs, ShippingMethod::Async)?;
-    let coordinator = Coordinator::new(&config.coordinator).await?;
     let key = if config.ethereum.private_key.is_empty() {
         secp256k1::SecretKey::new(&mut rand::rng())
     } else {

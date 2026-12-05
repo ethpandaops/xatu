@@ -2,7 +2,7 @@
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    net::{TcpListener, TcpStream},
+    net::TcpStream,
     process::{Child, Command, Stdio},
 };
 
@@ -17,7 +17,8 @@ impl Drop for Killed {
 
 #[test]
 fn a_heap_profiling_build_serves_a_jemalloc_heap_profile() {
-    let pprof = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let [port] = xatu_testutil::free_ports().unwrap();
+    let pprof = format!("127.0.0.1:{port}");
     let config = std::env::temp_dir().join(format!("xatu-heap-profile-{}.yaml", std::process::id()));
     std::fs::write(
         &config,

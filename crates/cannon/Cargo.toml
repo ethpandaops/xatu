@@ -46,6 +46,7 @@ types.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+xatu-testutil.workspace = true
 async-trait.workspace = true
 sensitive_url.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

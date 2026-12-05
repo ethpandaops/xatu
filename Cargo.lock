@@ -10352,7 +10352,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "slot_clock",
  "snap",
  "state_processing",
  "tokio",

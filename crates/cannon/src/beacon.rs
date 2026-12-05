@@ -18,7 +18,6 @@ use futures::TryStreamExt;
 use moka::{future::Cache, policy::EvictionPolicy};
 use prometheus::{CounterVec, GaugeVec, HistogramVec};
 use serde_json::Value;
-use slot_clock::{SlotClock, SystemTimeSlotClock};
 use ssz::Decode;
 use tokio::sync::{Mutex, Semaphore, mpsc};
 use tokio_util::{
@@ -31,7 +30,10 @@ use types::{
     SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Transactions,
 };
 use xatu_common::metrics;
-use xatu_ethereum::beacon::{self as eth_beacon, ChainConfig, error, is_status, spec_u64};
+use xatu_ethereum::{
+    beacon::{self as eth_beacon, ChainConfig, error, is_status, spec_u64},
+    wallclock::Wallclock,
+};
 
 use crate::{
     blockarchive::{self, Archive},
@@ -58,8 +60,6 @@ const COMMITTEE_CACHE_EPOCHS: u64 = 256;
 pub(crate) struct Metadata {
     pub(crate) spec: Arc<ChainSpec>,
     pub(crate) raw: HashMap<String, Value>,
-    pub(crate) genesis_time: u64,
-    pub(crate) slot_duration: Duration,
     pub(crate) slots_per_epoch: u64,
     pub(crate) epochs_per_sync_committee_period: u64,
     pub(crate) sync_committee_size: u64,
@@ -160,7 +160,7 @@ pub(crate) struct BeaconNode {
     override_network_name: String,
     meta: RwLock<Option<Arc<Metadata>>>,
     network: OnceLock<Network>,
-    clock: OnceLock<SystemTimeSlotClock>,
+    wallclock: OnceLock<Wallclock>,
     node_version: RwLock<String>,
     finality: RwLock<Option<FinalityCheckpointsData>>,
     syncing: RwLock<Option<SyncingData>>,
@@ -234,7 +234,7 @@ impl BeaconNode {
             override_network_name: override_network_name.to_string(),
             meta: RwLock::new(None),
             network: OnceLock::new(),
-            clock: OnceLock::new(),
+            wallclock: OnceLock::new(),
             node_version: RwLock::new(String::new()),
             finality: RwLock::new(None),
             syncing: RwLock::new(None),
@@ -300,43 +300,26 @@ impl BeaconNode {
             .map_or_else(|_| String::new(), |v| v.clone())
     }
 
-    pub(crate) fn clock(&self) -> Result<&SystemTimeSlotClock> {
-        self.clock.get().ok_or_else(|| anyhow!("missing wallclock"))
-    }
-
-    pub(crate) fn current_slot(&self) -> u64 {
-        self.clock()
-            .ok()
-            .and_then(SlotClock::now)
-            .map_or(0, |s| s.as_u64())
+    fn wallclock(&self) -> Result<&Wallclock> {
+        self.wallclock.get().ok_or_else(|| anyhow!("missing wallclock"))
     }
 
     pub(crate) fn current_epoch(&self) -> u64 {
-        let spe = self.meta().map_or(32, |m| m.slots_per_epoch);
-        self.current_slot() / spe
+        self.wallclock().map_or(0, Wallclock::current_epoch)
     }
 
     pub(crate) fn slot_start(&self, slot: u64) -> Duration {
-        self.meta().map_or(Duration::ZERO, |m| {
-            let slot_ms = u64::try_from(m.slot_duration.as_millis()).unwrap_or(u64::MAX);
-            Duration::from_millis(
-                m.genesis_time
-                    .saturating_mul(1000)
-                    .saturating_add(slot.saturating_mul(slot_ms)),
-            )
-        })
+        self.wallclock().map_or(Duration::ZERO, |w| w.slot_offset(slot))
     }
 
     pub(crate) fn epoch_start(&self, epoch: u64) -> Duration {
-        let spe = self.meta().map_or(32, |m| m.slots_per_epoch);
-        self.slot_start(epoch.saturating_mul(spe))
+        self.wallclock().map_or(Duration::ZERO, |w| w.epoch_offset(epoch))
     }
 
     pub(crate) fn duration_to_next_epoch(&self) -> Duration {
-        let spe = self.meta().map_or(32, |m| m.slots_per_epoch);
-        self.clock()
+        self.wallclock()
             .ok()
-            .and_then(|c| c.duration_to_next_epoch(spe))
+            .and_then(Wallclock::duration_to_next_epoch)
             .unwrap_or(Duration::from_secs(12))
     }
 
@@ -368,8 +351,6 @@ impl BeaconNode {
         }
         let meta = Metadata {
             spec: Arc::new(spec),
-            genesis_time: genesis.genesis_time,
-            slot_duration,
             slots_per_epoch,
             epochs_per_sync_committee_period: spec_u64(&raw, "EPOCHS_PER_SYNC_COMMITTEE_PERIOD")
                 .unwrap_or(256),
@@ -381,12 +362,10 @@ impl BeaconNode {
             bail!("node version is not available");
         }
         *self.node_version.write().map_err(|_| anyhow!("lock poisoned"))? = version;
-        if self.clock.get().is_none() {
-            let _ = self.clock.set(SystemTimeSlotClock::new(
-                Slot::new(0),
-                Duration::from_secs(genesis.genesis_time),
-                slot_duration,
-            ));
+        if self.wallclock.get().is_none() {
+            let _ = self.wallclock.set(
+                Wallclock::new(genesis.genesis_time, slot_duration, slots_per_epoch).saturate_slot_starts(),
+            );
         }
         if self.network.get().is_none() {
             let name = if self.override_network_name.is_empty() {
@@ -419,8 +398,6 @@ impl BeaconNode {
         let meta = Metadata {
             spec: Arc::new(spec),
             raw,
-            genesis_time: current.genesis_time,
-            slot_duration: current.slot_duration,
             slots_per_epoch: current.slots_per_epoch,
             epochs_per_sync_committee_period: current.epochs_per_sync_committee_period,
             sync_committee_size: current.sync_committee_size,
@@ -579,7 +556,7 @@ impl BeaconNode {
             .map_err(|_| anyhow!("lock poisoned"))?
             .clone()
             .ok_or_else(|| anyhow!("missing beacon node status sync state"))?;
-        sync_gate(&syncing, self.clock()?.now().map_or(0, |s| s.as_u64()))?;
+        sync_gate(&syncing, self.wallclock()?.current_slot())?;
         self.meta()?;
         if self.node_version().is_empty() {
             bail!("node version is not available");

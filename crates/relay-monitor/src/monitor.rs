@@ -11,7 +11,7 @@ use anyhow::Result;
 use parking_lot::Mutex;
 use prometheus::CounterVec;
 use tokio_util::{
-    sync::CancellationToken,
+    sync::{CancellationToken, DropGuard},
     task::{TaskTracker, task_tracker::TaskTrackerToken},
 };
 use xatu_common::{
@@ -85,6 +85,10 @@ impl Inflight {
 
     pub(crate) async fn stopped(&self) {
         self.stop.cancelled().await;
+    }
+
+    pub(crate) fn stop_on_drop(&self) -> DropGuard {
+        self.stop.clone().drop_guard()
     }
 
     pub(crate) async fn drain(&self) {

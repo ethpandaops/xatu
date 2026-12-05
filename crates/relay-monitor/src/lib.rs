@@ -149,6 +149,7 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         sinks.clone(),
         drift.clone(),
     ));
+    let _stop_inflight = monitor.inflight.stop_on_drop();
 
     let tasks = CancellationToken::new();
     let _stop_tasks = tasks.clone().drop_guard();
@@ -427,6 +428,87 @@ outputs:
 
         assert!(SECOND_SINK_STOPPED.load(Ordering::SeqCst));
         assert_eq!(result.unwrap_err().to_string(), "sink first: flush failed");
+    }
+
+    static HELD_SINK_DROPPED: AtomicBool = AtomicBool::new(false);
+
+    struct HeldSink;
+
+    impl Drop for HeldSink {
+        fn drop(&mut self) {
+            HELD_SINK_DROPPED.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl Sink for HeldSink {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+
+        fn sink_type(&self) -> &'static str {
+            "held_test"
+        }
+
+        fn name(&self) -> &'static str {
+            "held"
+        }
+
+        async fn handle_new_decorated_events(&self, _: Vec<Event>) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_monitor_that_fails_to_start_stops_its_slot_schedule() {
+        output::register_sink("held_test", |_, _| Ok(Arc::new(HeldSink)));
+        let spec = Json(serde_json::json!({"data": {"SECONDS_PER_SLOT": "12", "SLOTS_PER_EPOCH": "32"}}));
+        let genesis = Json(serde_json::json!({"data": {
+            "genesis_time": "0",
+            "genesis_validators_root": format!("0x{}", "00".repeat(32)),
+            "genesis_fork_version": "0x00000000",
+        }}));
+        let beacon = testutil::serve(
+            Router::new()
+                .route("/eth/v1/config/spec", get(move || async move { spec }))
+                .route("/eth/v1/beacon/genesis", get(move || async move { genesis })),
+        )
+        .await;
+        let config = serde_yaml::from_str(&format!(
+            "ntpServer: 127.0.0.1:9
+ethereum: {{network: mainnet, beaconNodeUrl: '{beacon}'}}
+schedule: {{atSlotTimes: [4s]}}
+validatorRegistrations: {{enabled: true}}
+outputs:
+  - {{name: held, type: held_test}}
+"
+        ))
+        .unwrap();
+        let (ready, _started) = oneshot::channel();
+
+        let err = service("test", config, CancellationToken::new(), ready)
+            .unwrap()
+            .await
+            .unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "no relays found\nfailed to start validator registration"
+        );
+        for _ in 0..100 {
+            if HELD_SINK_DROPPED.load(Ordering::SeqCst) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        assert!(
+            HELD_SINK_DROPPED.load(Ordering::SeqCst),
+            "a background task still holds the monitor"
+        );
     }
 
     #[test]

@@ -202,6 +202,10 @@ jobs:
 
         echo "Injected 15 test log entries (5 raw JSON, 5 terminal, 5 logfmt)"
 
+        # Whole-number values for every float field: geth logs "hit_rate":100, not 100.0.
+        echo '{"level":"warn","msg":"Slow block","block":{"number":16,"hash":"0x'$(printf '%064d' 16)'","gas_used":30000000,"tx_count":200},"timing":{"execution_ms":40,"state_read_ms":12,"state_hash_ms":8,"commit_ms":5,"total_ms":65},"throughput":{"mgas_per_sec":461},"state_reads":{"accounts":10,"storage_slots":20,"code":3,"code_bytes":4000},"state_writes":{"accounts":5,"accounts_deleted":0,"storage_slots":7,"storage_slots_deleted":1,"code":0,"code_bytes":0},"cache":{"account":{"hits":10,"misses":0,"hit_rate":100},"storage":{"hits":0,"misses":20,"hit_rate":0},"code":{"hits":3,"misses":0,"hit_rate":100,"hit_bytes":4000,"miss_bytes":0}}}' >> deploy/local/docker-compose/sentry-logs/logs/geth.log
+        echo "Injected 1 test log entry with whole-number timings and hit rates"
+
         # State metrics fixture for execution_state_size_delta + execution_mpt_depth.
         # Raw JSON format only; the three-format coverage above already exercises
         # the parser path. State root / parent state root are 66-char hex strings.
@@ -295,7 +299,7 @@ jobs:
         retry_count=0
         while true; do
           data_count=$(docker exec xatu-clickhouse-01 clickhouse-client --query "SELECT COUNT(*) FROM default.execution_block_metrics" 2>/dev/null || echo "0")
-          if [[ "$data_count" -ge 15 ]]; then
+          if [[ "$data_count" -ge 16 ]]; then
             echo "SUCCESS: execution_block_metrics has $data_count entries"
             break
           fi
@@ -319,6 +323,18 @@ jobs:
         # Verify data content
         echo "Sample execution_block_metrics data:"
         docker exec xatu-clickhouse-01 clickhouse-client --query "SELECT block_number, total_ms, mgas_per_sec, meta_client_name FROM default.execution_block_metrics LIMIT 5"
+
+        assert_values() {
+          local block=$1 expected=$2 actual
+          actual=$(docker exec xatu-clickhouse-01 clickhouse-client --query "SELECT DISTINCT concat_ws(',', toString(execution_ms), toString(state_read_ms), toString(state_hash_ms), toString(commit_ms), toString(total_ms), toString(mgas_per_sec), toString(account_cache_hit_rate), toString(storage_cache_hit_rate), toString(code_cache_hit_rate)) FROM default.execution_block_metrics WHERE block_number = ${block}")
+          if [[ "$actual" != "$expected" ]]; then
+            echo "FAILED: block ${block} execution_ms..code_cache_hit_rate = '${actual}', want '${expected}'"
+            exit 1
+          fi
+          echo "SUCCESS: block ${block} values ${actual}"
+        }
+        assert_values 1 '45.2,12.1,8.3,5.4,71,211.27,81,88,89.9'
+        assert_values 16 '40,12,8,5,65,461,100,0,100'
 
     - name: Verify sentry-logs (execution_state_size_delta + execution_mpt_depth) pipelines
       if: steps.canary.outputs.skip != 'true'

@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeSet, HashMap},
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -48,6 +48,7 @@ fn chain_spec(network_id: u64) -> Option<&'static ChainSpec> {
 struct EthConfig {
     current: EthForkConfig,
     next: Option<EthForkConfig>,
+    last: Option<EthForkConfig>,
 }
 
 #[derive(Deserialize)]
@@ -118,6 +119,32 @@ fn eth_config_fork(spec: &ChainSpec, head: Head, config: &EthConfig) -> Result<(
     Ok((fork_id, filter))
 }
 
+/// The EIP-2124 fork hashes of `spec` at `timestamp` and after each of its forks scheduled later, as
+/// `0x`-prefixed hex, current first. Every block-based fork counts as passed.
+pub fn scheduled_fork_hashes(spec: &ChainSpec, timestamp: u64) -> Vec<String> {
+    let at = |timestamp| {
+        spec.fork_id(&Head {
+            number: u64::MAX,
+            timestamp,
+            ..Head::default()
+        })
+        .hash
+    };
+    let scheduled = spec
+        .hardforks
+        .forks_iter()
+        .filter_map(|(_, condition)| condition.as_timestamp())
+        .filter(|time| *time > timestamp);
+    let mut hashes: Vec<String> = Vec::new();
+    for hash in std::iter::once(at(timestamp)).chain(scheduled.map(at)) {
+        let hash = format!("0x{}", hex::encode(hash.0));
+        if !hashes.contains(&hash) {
+            hashes.push(hash);
+        }
+    }
+    hashes
+}
+
 #[derive(Clone)]
 pub struct Snapshot {
     network_id: u64,
@@ -135,6 +162,7 @@ pub struct Snapshot {
 pub struct Bootstrap {
     url: String,
     http: reqwest::Client,
+    chain: OnceLock<Arc<ChainSpec>>,
     status: tokio::sync::Mutex<Option<Snapshot>>,
 }
 
@@ -157,9 +185,19 @@ impl Bootstrap {
         let bootstrap = Arc::new(Self {
             url: url.to_string(),
             http: reqwest::Client::builder().build()?,
+            chain: OnceLock::new(),
             status: tokio::sync::Mutex::new(None),
         });
         shared.insert(url.to_string(), bootstrap.clone());
+        Ok(bootstrap)
+    }
+
+    /// Returns the bootstrap for `url`, as [`Bootstrap::shared`] does, serving `chain` whatever
+    /// network ID the node reports: a chain such as a devnet, which is not known by its network ID.
+    /// The first chain given for a URL is kept.
+    pub fn shared_with_chain(url: &str, chain: ChainSpec) -> Result<Arc<Self>> {
+        let bootstrap = Self::shared(url)?;
+        let _ = bootstrap.chain.set(Arc::new(chain));
         Ok(bootstrap)
     }
 
@@ -227,8 +265,11 @@ impl Bootstrap {
         let network_id: u64 = version
             .parse()
             .map_err(|_| anyhow!("fetch network id: invalid net_version result {version:?}"))?;
-        let spec = chain_spec(network_id)
-            .ok_or_else(|| anyhow!("unsupported bootstrap RPC network id: {network_id}"))?;
+        let spec = match self.chain.get() {
+            Some(chain) => chain.as_ref(),
+            None => chain_spec(network_id)
+                .ok_or_else(|| anyhow!("unsupported bootstrap RPC network id: {network_id}"))?,
+        };
         let head: Header = self
             .call("eth_getBlockByNumber", json!(["latest", false]), STATUS_TIMEOUT)
             .await
@@ -259,6 +300,29 @@ impl Bootstrap {
         };
         *cache = Some(snapshot.clone());
         Ok(snapshot)
+    }
+
+    /// The fork hashes the node's `eth_config` reports for its current, next and last forks, as
+    /// `0x`-prefixed hex, current first, or `None` when the node does not serve `eth_config`.
+    pub async fn eth_config_fork_hashes(&self) -> Result<Option<Vec<String>>> {
+        let config: Option<EthConfig> = match self.call("eth_config", json!([]), STATUS_TIMEOUT).await {
+            Err(e) if e.is::<RpcError>() => return Ok(None),
+            config => config.map_err(|e| anyhow!("fetch eth_config: {e:#}"))?,
+        };
+        let Some(config) = config else {
+            return Ok(None);
+        };
+        let mut hashes: Vec<String> = Vec::new();
+        for fork in std::iter::once(&config.current)
+            .chain(&config.next)
+            .chain(&config.last)
+        {
+            let hash = format!("0x{}", hex::encode(fork_hash(fork)?.0));
+            if !hashes.contains(&hash) {
+                hashes.push(hash);
+            }
+        }
+        Ok(Some(hashes))
     }
 
     /// Builds our Status for `version` from the chain head, rejecting a peer

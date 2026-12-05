@@ -348,7 +348,7 @@ fn payload_parts(b: &SignedBeaconBlock<E>) -> Option<PayloadParts<'_>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::sync::atomic::AtomicI64;
 
     use alloy_consensus::{SignableTransaction, TxEip4844, TxEnvelope, crypto::secp256k1::sign_message};
@@ -532,7 +532,7 @@ mod tests {
         beacon
     }
 
-    async fn deriver(cannon_type: CannonType) -> Deriver {
+    pub(in crate::derivers) async fn deriver(cannon_type: CannonType) -> Deriver {
         deriver_on(cannon_type, chain(&gloas_spec(), Some(PAYLOAD)), "mocknet").await
     }
 

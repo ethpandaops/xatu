@@ -271,7 +271,7 @@ async fn fetch_errors_leave_out_the_archive_credentials() {
             ..BlockArchiveConfig::default()
         };
         let archive = Archive::new(&cfg, Box::new(|_| Box::pin(async { Ok(None) }))).unwrap();
-        let listing = archive.refresh("net").await.unwrap_err();
+        let listing = archive.eras.refresh("net").await.unwrap_err();
         let deadline = Instant::now() + Duration::from_secs(5);
         let tail = archive
             .remote

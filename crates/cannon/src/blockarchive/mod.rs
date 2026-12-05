@@ -14,7 +14,6 @@ use std::{
 };
 
 use anyhow::Result;
-use futures::StreamExt;
 use moka::{Expiry, future::Cache, policy::EvictionPolicy};
 use tokio::{sync::Semaphore, time::timeout_at};
 use types::ChainSpec;
@@ -27,7 +26,7 @@ use self::{
         parse_era_tail, plan_window, slot_index_size,
     },
     fetch::{FetchError, Group, Remote},
-    listing::{EraFile, Listing, next_page},
+    listing::{EraFile, Eras},
     metrics::Metrics,
     verify::{canonical_block, check_anchor, check_links},
 };
@@ -37,9 +36,6 @@ use crate::{
 };
 
 const MODULE: &str = "cannon/ethereum/blockarchive";
-const LISTING_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_LISTING_SIZE: usize = 64 << 20;
-const MAX_LISTING_PAGES: usize = 1000;
 const WINDOW_MEMO_SIZE: u64 = 64;
 const SKIPPED_CACHE_SIZE: u64 = 1024;
 const BEACON_RETRY_AFTER: Duration = Duration::from_secs(10);
@@ -123,8 +119,6 @@ struct WindowMemo {
 #[derive(Default)]
 struct State {
     chain: Option<Arc<Chain>>,
-    eras: HashMap<u64, EraFile>,
-    listed: Option<Instant>,
     unavailable: Option<Instant>,
 }
 
@@ -132,14 +126,13 @@ type FetchResult = std::result::Result<Arc<Slots>, FetchError>;
 
 pub(crate) struct Archive {
     cfg: BlockArchiveConfig,
-    remote: Remote,
-    listing_url: String,
+    remote: Arc<Remote>,
+    eras: Arc<Eras>,
     canonical: CanonicalBlock,
     metrics: Metrics,
     sem: Arc<Semaphore>,
     state: Mutex<State>,
     fetches: Arc<Group<FetchResult>>,
-    listings: Arc<Group<std::result::Result<(), String>>>,
     skipped: Expiring<&'static str>,
     windows: Expiring<Arc<WindowMemo>>,
 }
@@ -154,16 +147,11 @@ pub(crate) const fn max_fetch_slots(cfg: &BlockArchiveConfig) -> u64 {
 
 impl Archive {
     pub(crate) fn new(cfg: &BlockArchiveConfig, canonical: CanonicalBlock) -> Result<Arc<Self>> {
-        let remote = Remote::new(cfg)?;
-        let listing_url = if cfg.listing_url.is_empty() {
-            remote.file_url("")
-        } else {
-            cfg.listing_url.clone()
-        };
+        let remote = Arc::new(Remote::new(cfg)?);
         Ok(Arc::new(Self {
             cfg: cfg.clone(),
+            eras: Arc::new(Eras::new(Arc::clone(&remote), cfg)),
             remote,
-            listing_url,
             canonical,
             metrics: Metrics::new(),
             sem: Arc::new(Semaphore::new(
@@ -171,7 +159,6 @@ impl Archive {
             )),
             state: Mutex::new(State::default()),
             fetches: Arc::new(Group::new()),
-            listings: Arc::new(Group::new()),
             skipped: expiring(SKIPPED_CACHE_SIZE),
             windows: expiring(WINDOW_MEMO_SIZE),
         }))
@@ -309,7 +296,7 @@ impl Archive {
     }
 
     async fn resolve(
-        self: &Arc<Self>,
+        &self,
         network: &str,
         chain: impl FnOnce() -> Result<Chain>,
         slot: u64,
@@ -371,26 +358,8 @@ impl Archive {
         self.remote.forget_index(name).await;
     }
 
-    async fn lookup(self: &Arc<Self>, network: &str, era: u64) -> Result<Option<EraFile>> {
-        let fresh = self
-            .state()
-            .listed
-            .is_some_and(|at| at.elapsed() < self.cfg.listing_ttl);
-        if !fresh {
-            let refresh = self
-                .listings
-                .run("listing", Err("listing task failed".into()), || {
-                    let (me, network) = (Arc::clone(self), network.to_string());
-                    async move {
-                        match tokio::time::timeout(LISTING_TIMEOUT, me.refresh(&network)).await {
-                            Ok(r) => r,
-                            Err(_) => Err("era listing: deadline exceeded".to_string()),
-                        }
-                    }
-                });
-            refresh.await.map_err(|e| anyhow::anyhow!(e))?;
-        }
-        let Some(mut file) = self.state().eras.get(&era).cloned() else {
+    async fn lookup(&self, network: &str, era: u64) -> Result<Option<EraFile>> {
+        let Some(mut file) = self.eras.file(network, era).await? else {
             return Ok(None);
         };
         if self.skipped.get(&file.name).await.is_some() {
@@ -402,70 +371,6 @@ impl Archive {
             file.envelopes = None;
         }
         Ok(Some(file))
-    }
-
-    async fn refresh(&self, network: &str) -> std::result::Result<(), String> {
-        let mut found = Listing::new(network).map_err(|e| e.to_string())?;
-        let mut target = Some(self.listing_url.clone());
-        let mut pages = 0;
-        while let Some(page) = target {
-            if pages == MAX_LISTING_PAGES {
-                return Err(format!("era listing: more than {MAX_LISTING_PAGES} pages"));
-            }
-            let body = self
-                .listing_page(&page)
-                .await
-                .map_err(|e| format!("era listing: {e}"))?;
-            pages += 1;
-            found.add(&body);
-            target = next_page(&page, &body).map_err(|e| format!("era listing: {e}"))?;
-        }
-        let eras = found.files();
-        let count = eras.len();
-        {
-            let mut state = self.state();
-            state.eras = eras;
-            state.listed = Some(Instant::now());
-        }
-        if count == 0 {
-            tracing::warn!(
-                module = MODULE,
-                network,
-                eras = count,
-                pages,
-                "Era listing names no era files for the network"
-            );
-        } else {
-            tracing::debug!(
-                module = MODULE,
-                network,
-                eras = count,
-                pages,
-                "Refreshed era listing"
-            );
-        }
-        Ok(())
-    }
-
-    async fn listing_page(&self, target: &str) -> std::result::Result<Vec<u8>, String> {
-        let rsp = self.remote.get(target, None).await.map_err(|e| e.to_string())?;
-        let origin = xatu_common::redact::origin(target);
-        if rsp.status() != reqwest::StatusCode::OK {
-            return Err(format!(
-                "unexpected status {} from {origin}",
-                rsp.status().as_u16()
-            ));
-        }
-        let mut body = Vec::new();
-        let mut stream = rsp.bytes_stream();
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| format!("failed to read {origin}: {e}"))?;
-            body.extend_from_slice(&chunk);
-            if body.len() > MAX_LISTING_SIZE {
-                return Err(format!("{origin} is larger than {MAX_LISTING_SIZE} bytes"));
-            }
-        }
-        Ok(body)
     }
 
     #[expect(

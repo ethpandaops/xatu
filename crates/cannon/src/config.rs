@@ -4,6 +4,8 @@ use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use xatu_common::output;
 
+use crate::derivers::DERIVERS;
+
 pub(crate) const MAX_EPOCHS_PER_BATCH: u64 = 64;
 pub(crate) const MAX_REWARD_WORKERS: i64 = 16;
 const LOOK_AHEAD_SLOTS_PER_EPOCH: u64 = 32;
@@ -565,74 +567,131 @@ impl ExecutionDeriversConfig {
     }
 }
 
-macro_rules! consensus_config {
-    ($($field:ident: $ty:ty => $yaml:literal),* $(,)?) => {
-        #[derive(Debug, Clone, Default, Deserialize, Serialize)]
-        #[serde(default)]
-        pub struct ConsensusConfig {
-            $(#[serde(rename = $yaml)] pub $field: $ty,)*
-        }
-
-        impl ConsensusConfig {
-            pub fn all(&self) -> Vec<(&'static str, DeriverConfig)> {
-                vec![$(($yaml, self.$field.runtime()),)*]
-            }
-        }
-    };
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConsensusConfig {
+    pub attester_slashing: BlockDeriverConfig,
+    pub bls_to_execution_change: BlockDeriverConfig,
+    pub deposit: BlockDeriverConfig,
+    pub execution_transaction: BlockDeriverConfig,
+    pub proposer_slashing: BlockDeriverConfig,
+    pub voluntary_exit: BlockDeriverConfig,
+    pub withdrawal: BlockDeriverConfig,
+    pub beacon_block: BlockDeriverConfig,
+    pub beacon_blob_sidecar: BlockDeriverConfig,
+    pub proposer_duty: BlockDeriverConfig,
+    pub elaborated_attestation: BlockDeriverConfig,
+    pub beacon_validators: ValidatorsDeriverConfig,
+    pub beacon_committee: BlockDeriverConfig,
+    pub beacon_sync_committee: BlockDeriverConfig,
+    pub beacon_block_sync_aggregate: BlockDeriverConfig,
+    pub beacon_block_graffiti: BlockDeriverConfig,
+    pub execution_request_deposit: BlockDeriverConfig,
+    pub execution_request_withdrawal: BlockDeriverConfig,
+    pub execution_request_consolidation: BlockDeriverConfig,
+    pub block_reward: RewardDeriverConfig,
+    pub attestation_reward: RewardDeriverConfig,
+    pub phase0_reward: Phase0RewardDeriverConfig,
+    pub sync_committee_reward: RewardDeriverConfig,
+    pub randao: BlockDeriverConfig,
+    pub finality_checkpoint: BlockDeriverConfig,
+    pub beacon_state_pending_deposit: BlockDeriverConfig,
+    pub beacon_state_pending_partial_withdrawal: BlockDeriverConfig,
+    pub beacon_state_pending_consolidation: BlockDeriverConfig,
+    pub beacon_state_ptc_member: BlockDeriverConfig,
+    pub beacon_state_builder: BlockDeriverConfig,
+    pub beacon_state_builder_pending_payment: BlockDeriverConfig,
+    pub beacon_state_builder_pending_withdrawal: BlockDeriverConfig,
+    pub beacon_state_execution_payload_availability: BlockDeriverConfig,
+    pub block_access_list: BlockAccessListDeriverConfig,
+    pub payload_attestation: BlockDeriverConfig,
+    pub execution_payload_bid: BlockDeriverConfig,
+    pub execution_request_builder_deposit: BlockDeriverConfig,
+    pub execution_request_builder_exit: BlockDeriverConfig,
+    pub block_access_list_summary: BlockDeriverConfig,
 }
 
-consensus_config! {
-    attester_slashing: BlockDeriverConfig => "attesterSlashing",
-    bls_to_execution_change: BlockDeriverConfig => "blsToExecutionChange",
-    deposit: BlockDeriverConfig => "deposit",
-    execution_transaction: BlockDeriverConfig => "executionTransaction",
-    proposer_slashing: BlockDeriverConfig => "proposerSlashing",
-    voluntary_exit: BlockDeriverConfig => "voluntaryExit",
-    withdrawal: BlockDeriverConfig => "withdrawal",
-    beacon_block: BlockDeriverConfig => "beaconBlock",
-    beacon_blob_sidecar: BlockDeriverConfig => "beaconBlobSidecar",
-    proposer_duty: BlockDeriverConfig => "proposerDuty",
-    elaborated_attestation: BlockDeriverConfig => "elaboratedAttestation",
-    beacon_validators: ValidatorsDeriverConfig => "beaconValidators",
-    beacon_committee: BlockDeriverConfig => "beaconCommittee",
-    beacon_sync_committee: BlockDeriverConfig => "beaconSyncCommittee",
-    beacon_block_sync_aggregate: BlockDeriverConfig => "beaconBlockSyncAggregate",
-    beacon_block_graffiti: BlockDeriverConfig => "beaconBlockGraffiti",
-    execution_request_deposit: BlockDeriverConfig => "executionRequestDeposit",
-    execution_request_withdrawal: BlockDeriverConfig => "executionRequestWithdrawal",
-    execution_request_consolidation: BlockDeriverConfig => "executionRequestConsolidation",
-    block_reward: RewardDeriverConfig => "blockReward",
-    attestation_reward: RewardDeriverConfig => "attestationReward",
-    phase0_reward: Phase0RewardDeriverConfig => "phase0Reward",
-    sync_committee_reward: RewardDeriverConfig => "syncCommitteeReward",
-    randao: BlockDeriverConfig => "randao",
-    finality_checkpoint: BlockDeriverConfig => "finalityCheckpoint",
-    beacon_state_pending_deposit: BlockDeriverConfig => "beaconStatePendingDeposit",
-    beacon_state_pending_partial_withdrawal: BlockDeriverConfig => "beaconStatePendingPartialWithdrawal",
-    beacon_state_pending_consolidation: BlockDeriverConfig => "beaconStatePendingConsolidation",
-    beacon_state_ptc_member: BlockDeriverConfig => "beaconStatePtcMember",
-    beacon_state_builder: BlockDeriverConfig => "beaconStateBuilder",
-    beacon_state_builder_pending_payment: BlockDeriverConfig => "beaconStateBuilderPendingPayment",
-    beacon_state_builder_pending_withdrawal: BlockDeriverConfig => "beaconStateBuilderPendingWithdrawal",
-    beacon_state_execution_payload_availability: BlockDeriverConfig => "beaconStateExecutionPayloadAvailability",
-    block_access_list: BlockAccessListDeriverConfig => "blockAccessList",
-    payload_attestation: BlockDeriverConfig => "payloadAttestation",
-    execution_payload_bid: BlockDeriverConfig => "executionPayloadBid",
-    execution_request_builder_deposit: BlockDeriverConfig => "executionRequestBuilderDeposit",
-    execution_request_builder_exit: BlockDeriverConfig => "executionRequestBuilderExit",
-    block_access_list_summary: BlockDeriverConfig => "blockAccessListSummary",
+impl ConsensusConfig {
+    pub fn all(&self) -> Vec<(&'static str, DeriverConfig)> {
+        vec![
+            ("attesterSlashing", self.attester_slashing.runtime()),
+            ("blsToExecutionChange", self.bls_to_execution_change.runtime()),
+            ("deposit", self.deposit.runtime()),
+            ("executionTransaction", self.execution_transaction.runtime()),
+            ("proposerSlashing", self.proposer_slashing.runtime()),
+            ("voluntaryExit", self.voluntary_exit.runtime()),
+            ("withdrawal", self.withdrawal.runtime()),
+            ("beaconBlock", self.beacon_block.runtime()),
+            ("beaconBlobSidecar", self.beacon_blob_sidecar.runtime()),
+            ("proposerDuty", self.proposer_duty.runtime()),
+            ("elaboratedAttestation", self.elaborated_attestation.runtime()),
+            ("beaconValidators", self.beacon_validators.runtime()),
+            ("beaconCommittee", self.beacon_committee.runtime()),
+            ("beaconSyncCommittee", self.beacon_sync_committee.runtime()),
+            (
+                "beaconBlockSyncAggregate",
+                self.beacon_block_sync_aggregate.runtime(),
+            ),
+            ("beaconBlockGraffiti", self.beacon_block_graffiti.runtime()),
+            (
+                "executionRequestDeposit",
+                self.execution_request_deposit.runtime(),
+            ),
+            (
+                "executionRequestWithdrawal",
+                self.execution_request_withdrawal.runtime(),
+            ),
+            (
+                "executionRequestConsolidation",
+                self.execution_request_consolidation.runtime(),
+            ),
+            ("blockReward", self.block_reward.runtime()),
+            ("attestationReward", self.attestation_reward.runtime()),
+            ("phase0Reward", self.phase0_reward.runtime()),
+            ("syncCommitteeReward", self.sync_committee_reward.runtime()),
+            ("randao", self.randao.runtime()),
+            ("finalityCheckpoint", self.finality_checkpoint.runtime()),
+            (
+                "beaconStatePendingDeposit",
+                self.beacon_state_pending_deposit.runtime(),
+            ),
+            (
+                "beaconStatePendingPartialWithdrawal",
+                self.beacon_state_pending_partial_withdrawal.runtime(),
+            ),
+            (
+                "beaconStatePendingConsolidation",
+                self.beacon_state_pending_consolidation.runtime(),
+            ),
+            ("beaconStatePtcMember", self.beacon_state_ptc_member.runtime()),
+            ("beaconStateBuilder", self.beacon_state_builder.runtime()),
+            (
+                "beaconStateBuilderPendingPayment",
+                self.beacon_state_builder_pending_payment.runtime(),
+            ),
+            (
+                "beaconStateBuilderPendingWithdrawal",
+                self.beacon_state_builder_pending_withdrawal.runtime(),
+            ),
+            (
+                "beaconStateExecutionPayloadAvailability",
+                self.beacon_state_execution_payload_availability.runtime(),
+            ),
+            ("blockAccessList", self.block_access_list.runtime()),
+            ("payloadAttestation", self.payload_attestation.runtime()),
+            ("executionPayloadBid", self.execution_payload_bid.runtime()),
+            (
+                "executionRequestBuilderDeposit",
+                self.execution_request_builder_deposit.runtime(),
+            ),
+            (
+                "executionRequestBuilderExit",
+                self.execution_request_builder_exit.runtime(),
+            ),
+            ("blockAccessListSummary", self.block_access_list_summary.runtime()),
+        ]
+    }
 }
-
-const SINGLE_EPOCH: [&str; 8] = [
-    "beaconSyncCommittee",
-    "beaconValidators",
-    "blockAccessList",
-    "beaconStatePtcMember",
-    "beaconStateBuilder",
-    "beaconStateBuilderPendingPayment",
-    "beaconStateBuilderPendingWithdrawal",
-    "beaconStateExecutionPayloadAvailability",
-];
 
 impl DeriversConfig {
     pub fn validate(&self) -> Result<()> {
@@ -655,7 +714,10 @@ impl DeriversConfig {
                 .validate()
                 .map_err(|e| anyhow!("consensus.{name}: {e}"))?;
             let per_batch = d.iterator.backfill.epochs_per_batch;
-            if SINGLE_EPOCH.contains(&name) && per_batch > 1 {
+            let single_epoch = DERIVERS
+                .iter()
+                .any(|spec| spec.config_key == name && spec.single_epoch);
+            if single_epoch && per_batch > 1 {
                 bail!("consensus.{name}: iterator.backfill.epochsPerBatch is not supported, got {per_batch}");
             }
         }

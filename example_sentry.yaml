@@ -126,6 +126,7 @@ otlp:
   #   - eth.cl.p2p.protocol.io
   #   - eth.cl.p2p.protocol.topic.io
   #   - eth.cl.p2p.protocol.remainder.io
+  #   - eth.el.
 
 outputs:
 - name: http-sink

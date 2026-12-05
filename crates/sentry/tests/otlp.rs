@@ -18,8 +18,8 @@ use opentelemetry_proto::tonic::{
     common::v1::{AnyValue, InstrumentationScope, KeyValue, any_value::Value},
     logs::v1::{LogRecord, ResourceLogs, ScopeLogs},
     metrics::v1::{
-        AggregationTemporality, DataPointFlags, Metric, NumberDataPoint, ResourceMetrics, ScopeMetrics, Sum,
-        metric::Data, number_data_point,
+        AggregationTemporality, DataPointFlags, Histogram, HistogramDataPoint, Metric, NumberDataPoint,
+        ResourceMetrics, ScopeMetrics, Sum, metric::Data, number_data_point,
     },
     resource::v1::Resource,
 };
@@ -1990,4 +1990,218 @@ async fn otlp_events_get_ids_unless_omitted() {
             assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), 3);
         }
     }
+}
+
+#[tokio::test]
+async fn el_frame_metrics_ingestion_via_prefix() {
+    const START_NS: u64 = 1_800_000_000_000_000_000;
+    const END_NS: u64 = START_NS + 100_000_000;
+
+    let h = Harness::with_metric_prefixes(&["eth.el."]).await;
+
+    let duration_bounds = vec![
+        0.000_000_5,
+        0.000_001,
+        0.000_002_5,
+        0.000_005,
+        0.000_01,
+        0.000_025,
+        0.000_05,
+        0.000_1,
+        0.000_15,
+        0.000_25,
+        0.000_5,
+        0.001,
+        0.0025,
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        2.5,
+        10.0,
+    ];
+    let prefix_gas_bounds = vec![
+        25_000.0,
+        50_000.0,
+        75_000.0,
+        100_000.0,
+        150_000.0,
+        200_000.0,
+        250_000.0,
+        300_000.0,
+        400_000.0,
+        500_000.0,
+        750_000.0,
+        1_000_000.0,
+        2_000_000.0,
+        16_777_216.0,
+    ];
+
+    let hist_metric = |name: &str, unit: &str, bounds: &[f64], attributes: Vec<KeyValue>| {
+        let mut bucket_counts = vec![0; bounds.len() + 1];
+        bucket_counts[0] = 1;
+        Metric {
+            name: name.into(),
+            unit: unit.into(),
+            data: Some(Data::Histogram(Histogram {
+                aggregation_temporality: AggregationTemporality::Cumulative as i32,
+                data_points: vec![HistogramDataPoint {
+                    start_time_unix_nano: START_NS,
+                    time_unix_nano: END_NS,
+                    count: 1,
+                    sum: Some(bounds[0]),
+                    explicit_bounds: bounds.to_vec(),
+                    bucket_counts,
+                    attributes,
+                    ..Default::default()
+                }],
+            })),
+            ..Default::default()
+        }
+    };
+
+    let request = ExportMetricsServiceRequest {
+        resource_metrics: vec![ResourceMetrics {
+            resource: Some(Resource {
+                attributes: vec![
+                    string("eth.node.id", "reth-bogota-1"),
+                    string("service.name", "reth-el"),
+                    string("service.instance.id", "550e8400-e29b-41d4-a716-446655440000"),
+                ],
+                ..Default::default()
+            }),
+            scope_metrics: vec![ScopeMetrics {
+                scope: Some(InstrumentationScope {
+                    name: "eth.telemetry.el".into(),
+                    version: "0.13.0".into(),
+                    ..Default::default()
+                }),
+                metrics: vec![
+                    hist_metric(
+                        "eth.el.frame.duration",
+                        "s",
+                        &duration_bounds,
+                        vec![
+                            string("eth.el.path", "block_exec"),
+                            string("eth.el.frame.mode", "proof"),
+                            string("eth.el.frame.role", "proof"),
+                            string("eth.el.frame.eval_path", "native_verifier"),
+                            string("eth.el.frame.status", "success"),
+                        ],
+                    ),
+                    hist_metric(
+                        "eth.el.verify.duration",
+                        "s",
+                        &duration_bounds,
+                        vec![
+                            string("eth.el.path", "block_exec"),
+                            string("eth.el.verify.scheme", "leansphincs"),
+                            string("eth.el.verify.source", "computed"),
+                            string("eth.el.outcome", "valid"),
+                        ],
+                    ),
+                    hist_metric(
+                        "eth.el.tx.duration",
+                        "s",
+                        &duration_bounds,
+                        vec![
+                            string("eth.el.path", "block_exec"),
+                            string("eth.el.tx.type", "frame_0x06"),
+                            string("eth.el.outcome", "valid"),
+                        ],
+                    ),
+                    hist_metric(
+                        "eth.el.validation_prefix.gas",
+                        "{gas}",
+                        &prefix_gas_bounds,
+                        vec![
+                            string("eth.el.path", "block_exec"),
+                            string("eth.el.outcome", "valid"),
+                        ],
+                    ),
+                    Metric {
+                        name: "eth.el.gas.processed".into(),
+                        unit: "{gas}".into(),
+                        data: Some(Data::Sum(Sum {
+                            is_monotonic: true,
+                            aggregation_temporality: AggregationTemporality::Cumulative as i32,
+                            data_points: vec![NumberDataPoint {
+                                start_time_unix_nano: START_NS,
+                                time_unix_nano: END_NS,
+                                value: Some(number_data_point::Value::AsDouble(45_000.0)),
+                                attributes: vec![
+                                    string("eth.el.path", "block_exec"),
+                                    string("eth.el.tx.type", "frame_0x06"),
+                                    string("eth.el.gas.dimension", "execution"),
+                                    string("eth.el.frame.mode", "verify"),
+                                ],
+                                ..Default::default()
+                            }],
+                        })),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }],
+    };
+
+    let (code, body) = h
+        .post(
+            "/v1/metrics",
+            "application/x-protobuf",
+            None,
+            request.encode_to_vec(),
+        )
+        .await;
+    assert_eq!(code, 200);
+
+    let response = ExportMetricsServiceResponse::decode(body.as_slice()).unwrap();
+    assert!(
+        response.partial_success.is_none(),
+        "{:?}",
+        response.partial_success
+    );
+
+    let mut histogram_names = Vec::new();
+    let mut sum_count = 0usize;
+    for event in h.take_events() {
+        let name = event.event.as_ref().unwrap().name;
+        match event.data.unwrap() {
+            EventData::OtelMetricsHistogram(point) => {
+                assert_eq!(name, Name::OtelMetricsHistogram as i32);
+                let metric = point.metric.unwrap();
+                if metric.name == "eth.el.validation_prefix.gas" {
+                    assert_eq!(point.explicit_bounds, prefix_gas_bounds);
+                } else {
+                    assert_eq!(point.explicit_bounds, duration_bounds);
+                }
+                histogram_names.push(metric.name);
+            }
+            EventData::OtelMetricsSum(point) => {
+                assert_eq!(name, Name::OtelMetricsSum as i32);
+                let metric = point.metric.unwrap();
+                assert_eq!(metric.name, "eth.el.gas.processed");
+                assert_eq!(point.value, Some(sum::Value::AsDouble(45_000.0)));
+                sum_count += 1;
+            }
+            other => panic!("unexpected event data: {other:?}"),
+        }
+    }
+
+    assert_eq!(
+        histogram_names,
+        vec![
+            "eth.el.frame.duration",
+            "eth.el.verify.duration",
+            "eth.el.tx.duration",
+            "eth.el.validation_prefix.gas",
+        ]
+    );
+    assert_eq!(sum_count, 1);
 }

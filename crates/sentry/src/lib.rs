@@ -21,7 +21,6 @@ mod produce_block_v4;
 mod schedules;
 mod sentry;
 mod sse;
-mod wallclock;
 
 #[derive(Debug, Clone, clap::Args)]
 pub struct Args {

@@ -613,6 +613,61 @@ func TestPersistenceIntegration(t *testing.T) {
 			assert.Equal(t, fresh, *available[0])
 		})
 
+		t.Run("ListAvailableExecutionNodeRecordsReleaseCooldown", func(t *testing.T) {
+			enr := func(name string) string {
+				return "enr:-IS4QExecCooldown-" + name + "-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+			}
+
+			const releasingClient = "client-a"
+
+			released, fresh, held, expired, stale := enr("released"), enr("fresh"), enr("held"), enr("expired"), enr("stale")
+
+			for enr, age := range map[string]string{
+				released: "0 minutes",
+				fresh:    "1 minute",
+				held:     "1 hour",
+				expired:  "2 hours",
+				stale:    "3 days",
+			} {
+				nodeRecord := createTestNodeRecord(enr)
+				nodeRecord.ETH2 = nil
+				require.NoError(t, tc.Client.InsertNodeRecords(ctx, []*node.Record{nodeRecord}))
+
+				execRecord := createTestExecutionRecord(enr)
+				execRecord.NetworkID = "11155111"
+				require.NoError(t, tc.Client.InsertNodeRecordExecution(ctx, execRecord))
+
+				_, err := tc.DB.ExecContext(ctx,
+					"UPDATE node_record_execution SET create_time = now() - $2::interval WHERE enr = $1", enr, age)
+				require.NoError(t, err)
+			}
+
+			require.NoError(t, tc.Client.UpsertNodeRecordActivities(ctx, []*node.Activity{
+				{Enr: released, ClientID: releasingClient, Connected: false},
+				{Enr: held, ClientID: releasingClient, Connected: true},
+				{Enr: expired, ClientID: releasingClient, Connected: false},
+			}))
+
+			_, err := tc.DB.ExecContext(ctx,
+				"UPDATE node_record_activity SET update_time = now() - interval '45 minutes' WHERE enr = $1", expired)
+			require.NoError(t, err)
+
+			available, err := tc.Client.ListAvailableExecutionNodeRecords(ctx, releasingClient, []string{}, []uint64{11155111}, nil, nil, 10)
+			require.NoError(t, err)
+
+			got := make([]string, 0, len(available))
+			for _, enr := range available {
+				got = append(got, *enr)
+			}
+
+			assert.Equal(t, []string{fresh, held, expired, stale}, got)
+
+			available, err = tc.Client.ListAvailableExecutionNodeRecords(ctx, "client-b", []string{}, []uint64{11155111}, nil, nil, 1)
+			require.NoError(t, err)
+			require.Len(t, available, 1)
+			assert.Equal(t, released, *available[0])
+		})
+
 		t.Run("ListAvailableConsensusNodeRecords", func(t *testing.T) {
 			// Create consensus node records with different characteristics
 			testData := []struct {

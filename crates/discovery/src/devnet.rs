@@ -25,7 +25,7 @@ pub(crate) async fn fetch(url: &str, bootstrap_rpc_url: &str) -> Result<Devnet> 
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
-    let mut devnet = parse(
+    let (mut devnet, execution) = parse(
         &files.genesis,
         &files.config,
         &files.genesis_validators_root,
@@ -33,17 +33,20 @@ pub(crate) async fn fetch(url: &str, bootstrap_rpc_url: &str) -> Result<Devnet> 
         files.enodes.as_deref(),
         now,
     )?;
-    if let Some(hashes) = eth_config_fork_hashes(bootstrap_rpc_url).await {
+    if let Some(hashes) = eth_config_fork_hashes(bootstrap_rpc_url, execution).await {
         devnet.fork_id_hashes = hashes;
     }
     Ok(devnet)
 }
 
-async fn eth_config_fork_hashes(bootstrap_rpc_url: &str) -> Option<Vec<String>> {
+async fn eth_config_fork_hashes(
+    bootstrap_rpc_url: &str,
+    execution: reth_chainspec::ChainSpec,
+) -> Option<Vec<String>> {
     if bootstrap_rpc_url.is_empty() {
         return None;
     }
-    let hashes = match Bootstrap::shared(bootstrap_rpc_url) {
+    let hashes = match Bootstrap::shared_with_chain(bootstrap_rpc_url, execution) {
         Ok(bootstrap) => bootstrap.eth_config_fork_hashes().await,
         Err(e) => Err(e),
     };
@@ -83,7 +86,7 @@ fn parse(
     boot: &[u8],
     enodes: Option<&[u8]>,
     now: u64,
-) -> Result<Devnet> {
+) -> Result<(Devnet, reth_chainspec::ChainSpec)> {
     let genesis: alloy_genesis::Genesis = serde_json::from_slice(genesis)
         .context("failed to unmarshal genesis")
         .context("failed to parse genesis.json")?;
@@ -109,13 +112,14 @@ fn parse(
             .map_err(|e| anyhow!("invalid hex: {e}"))
             .context("failed to parse genesis_validators_root.txt")?,
     );
-    Ok(Devnet {
+    let devnet = Devnet {
         chain_id,
         fork_id_hashes: scheduled_fork_hashes(&execution, now),
         fork_digests: fork_digests(&spec, gvr),
         boot_nodes: lines_with_prefix(boot, "enr:"),
         enodes: enodes.map_or_else(Vec::new, |data| lines_with_prefix(data, "enode://")),
-    })
+    };
+    Ok((devnet, execution))
 }
 
 #[cfg(test)]
@@ -244,10 +248,22 @@ BLOB_SCHEDULE:
         let app = Router::new().route(
             "/",
             post(move |Json(req): Json<Value>| async move {
-                Json(match &eth_config {
-                    Some(config) => json!({"jsonrpc": "2.0", "id": req["id"], "result": config}),
-                    None => json!({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32601, "message": "method not found"}}),
-                })
+                let zero = format!("0x{}", "00".repeat(32));
+                let result = match (req["method"].as_str(), &eth_config) {
+                    (Some("net_version"), _) => json!("7032118028"),
+                    (Some("eth_getBlockByNumber"), _) => json!({
+                        "parentHash": zero, "sha3Uncles": zero, "miner": format!("0x{}", "00".repeat(20)),
+                        "stateRoot": zero, "transactionsRoot": zero, "receiptsRoot": zero,
+                        "logsBloom": format!("0x{}", "00".repeat(256)), "difficulty": "0x0", "number": "0x5",
+                        "gasLimit": "0x1c9c380", "gasUsed": "0x0", "timestamp": "0x7d0", "extraData": "0x",
+                        "mixHash": zero, "nonce": "0x0000000000000000",
+                    }),
+                    (Some("eth_config"), Some(config)) => config.clone(),
+                    _ => {
+                        return Json(json!({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32601, "message": "method not found"}}));
+                    }
+                };
+                Json(json!({"jsonrpc": "2.0", "id": req["id"], "result": result}))
             }),
         );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -285,6 +301,31 @@ BLOB_SCHEDULE:
         assert_eq!(
             fork_id_hashes(&rpc).await,
             ["0x05842a50", "0x0a0b0c0d", "0x01020304"]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_bootstrap_rpc_serves_the_devnet_chain() {
+        let rpc = bootstrap_rpc(None).await;
+        fork_id_hashes(&rpc).await;
+
+        let status = Bootstrap::shared(&rpc)
+            .unwrap()
+            .status(reth_eth_wire::EthVersion::Eth69, None)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            (
+                format!("{:?}", status.genesis()),
+                hex0x(&status.forkid().hash.0),
+                status.forkid().next,
+            ),
+            (
+                "0x53da3876c39e5425447936e8a8ed95490b401f871449098f78ca7c06a6808364".to_string(),
+                "0xc48586fe".to_string(),
+                4_000_000_000,
+            )
         );
     }
 

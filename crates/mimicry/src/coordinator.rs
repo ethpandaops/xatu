@@ -12,6 +12,7 @@ use futures::future::BoxFuture;
 use parking_lot::Mutex;
 use tokio::sync::Semaphore;
 use xatu_common::output;
+use xatu_ethereum::rpcbootstrap::Bootstrap;
 use xatu_proto::xatu::{CoordinateExecutionNodeRecordsRequest, CoordinateExecutionNodeRecordsResponse};
 
 use crate::{
@@ -36,7 +37,7 @@ pub(crate) enum Coordinator {
 }
 
 impl Coordinator {
-    pub(crate) async fn new(config: &CoordinatorConfig) -> Result<Self> {
+    pub(crate) async fn new(config: &CoordinatorConfig, bootstrap_rpc_url: &str) -> Result<Self> {
         match config.coordinator_type.as_str() {
             "static" => {
                 let cfg: StaticConfig = output::decode(&config.config)?;
@@ -55,6 +56,9 @@ impl Coordinator {
                         .map_err(|e| anyhow!("failed to fetch network config: {e:#}"))?;
                     cfg.network_ids = vec![devnet.chain_id];
                     cfg.fork_id_hashes = devnet.fork_id_hashes;
+                    if !bootstrap_rpc_url.is_empty() {
+                        let _ = Bootstrap::shared_with_chain(bootstrap_rpc_url, devnet.execution);
+                    }
                     cfg.enodes = devnet.enodes;
                     tracing::info!(
                         chain_id = devnet.chain_id,

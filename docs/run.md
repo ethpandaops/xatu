@@ -45,6 +45,8 @@ Each service gets these defaults, which its `config` can override:
 
 A service's own `metricsAddr` is ignored; `metricsAddr` above serves them all.
 
+Every log line a service writes carries its name as `service`. The exception is lines from tasks that a library spawns internally, such as alloy's WebSocket backend or tokio-postgres's connection task: these have no `service` field.
+
 ## Failures and restarts
 
 A service is ready once its config is valid and it is listening and connected: the server has bound its ports, the cannon's derivers are running, and the other services have started their outputs.

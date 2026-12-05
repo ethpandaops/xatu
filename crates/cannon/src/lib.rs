@@ -30,7 +30,7 @@ use anyhow::{Context, Result};
 use tokio::{sync::oneshot, task::JoinSet};
 use tokio_util::sync::{CancellationToken, DropGuard};
 use uuid::Uuid;
-use xatu_common::{output as sinks, version};
+use xatu_common::{ntp, output as sinks, version};
 use xatu_proto::{
     pbjson_types::Int64Value,
     xatu::{CannonType, ClientMeta, ModuleName, client_meta},
@@ -304,13 +304,11 @@ async fn serve_metrics(addr: &str) -> Result<()> {
 fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
     let stop = CancellationToken::new();
     let running = stop.clone();
-    let ntp = running.run_until_cancelled_owned(async move {
-        let client = rsntp::AsyncSntpClient::new();
+    let sync = running.run_until_cancelled_owned(async move {
         loop {
-            match client.synchronize(server.as_str()).await {
-                Ok(res) => {
-                    let offset = res.clock_offset().as_secs_f64();
-                    let ms = (offset * 1000.0).round() as i64;
+            match ntp::offset(&server, ntp::DEFAULT_TIMEOUT).await {
+                Ok(offset) => {
+                    let ms = ntp::round_millis(offset);
                     drift.store(ms, Ordering::Relaxed);
                     tracing::info!(drift = ms * 1_000_000, "Updated clock drift");
                 }
@@ -319,7 +317,7 @@ fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
             tokio::time::sleep(Duration::from_secs(300)).await;
         }
     });
-    tokio::spawn(xatu_common::logging::in_task_context(ntp));
+    tokio::spawn(xatu_common::logging::in_task_context(sync));
     stop.drop_guard()
 }
 

@@ -23,7 +23,7 @@ pub(crate) struct EventBuilder {
 
 impl EventBuilder {
     fn meta(&self, network_id: u64) -> ClientMeta {
-        let mut name = xatu_common::networks::name(network_id)
+        let mut name = xatu_ethereum::networks::name(network_id)
             .unwrap_or("unknown")
             .to_string();
         if !self.network_override.is_empty() {

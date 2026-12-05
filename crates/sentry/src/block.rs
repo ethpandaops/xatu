@@ -1,8 +1,8 @@
 use anyhow::Result;
 use ssz::Encode;
 use types::{BeaconBlock, BeaconBlockRef, SignedBeaconBlock};
-use xatu_common::beacon_block::{event_block_v2, message};
-pub(crate) use xatu_common::beacon_block::{payload_attestation_data, signed_bid};
+use xatu_ethereum::beacon_block::{event_block_v2, message};
+pub(crate) use xatu_ethereum::beacon_block::{payload_attestation_data, signed_bid};
 use xatu_proto::xatu::eth::v2 as ev2;
 
 use crate::beacon::Spec;

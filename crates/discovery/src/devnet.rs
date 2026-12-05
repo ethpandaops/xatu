@@ -1,6 +1,7 @@
 use anyhow::{Context as _, Result, anyhow};
 use types::{ChainSpec, Epoch, Hash256};
 use xatu_common::bytes::hex0x;
+use xatu_ethereum::devnet::lines_with_prefix;
 
 use crate::beacon::chain_spec;
 
@@ -14,7 +15,7 @@ pub(crate) struct Devnet {
 }
 
 pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
-    let files = xatu_common::devnet::fetch(url).await?;
+    let files = xatu_ethereum::devnet::fetch(url).await?;
     parse(
         &files.genesis,
         &files.config,
@@ -22,15 +23,6 @@ pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
         &files.boot_nodes,
         files.enodes.as_deref(),
     )
-}
-
-fn lines_with_prefix(data: &[u8], prefix: &str) -> Vec<String> {
-    String::from_utf8_lossy(data)
-        .lines()
-        .map(str::trim)
-        .filter(|l| l.starts_with(prefix))
-        .map(String::from)
-        .collect()
 }
 
 fn fork_digests(spec: &ChainSpec, gvr: Hash256) -> Vec<String> {

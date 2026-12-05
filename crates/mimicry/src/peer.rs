@@ -12,13 +12,13 @@ use reth_eth_wire::{HelloMessage, NewPooledTransactionHashes68, StatusMessage};
 use reth_network_peers::{AnyNode, NodeRecord, pk2id};
 use tracing::Instrument;
 use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod};
+use xatu_ethereum::devp2p;
 use xatu_proto::xatu::{
-    ClientMeta, ExecutionNodeStatus, ForkId,
+    ClientMeta, ForkId,
     client_meta::{
         Ethereum,
         ethereum::{Execution, Network},
     },
-    execution_node_status,
 };
 
 use crate::{
@@ -42,9 +42,6 @@ pub(crate) fn parse_node_record(record: &str) -> Result<NodeRecord> {
 struct PeerState {
     implementation: String,
     version: String,
-    name: String,
-    protocol_version: u64,
-    capabilities: Vec<(String, u32)>,
     network_name: String,
     network_id: u64,
     fork_id: Option<ForkId>,
@@ -264,13 +261,6 @@ impl SessionHandler for PeerInner {
         let mut split = hello.client_version.splitn(2, '/');
         state.implementation = split.next().unwrap_or_default().to_lowercase();
         state.version = split.next().unwrap_or_default().to_string();
-        state.name.clone_from(&hello.client_version);
-        state.protocol_version = hello.protocol_version as u64;
-        state.capabilities = hello
-            .capabilities
-            .iter()
-            .map(|c| (c.name.to_string(), u32::from(c.version as u8)))
-            .collect();
         tracing::debug!(
             implementation = %state.implementation,
             version = %state.version,
@@ -278,36 +268,13 @@ impl SessionHandler for PeerInner {
         );
     }
 
-    async fn on_status(&self, status: &StatusMessage) {
-        let (head, network_id) = match status {
-            StatusMessage::Legacy(s) => (s.blockhash, s.chain.id()),
-            StatusMessage::Eth69(s) => (s.blockhash, s.chain.id()),
-        };
+    async fn on_status(&self, hello: &HelloMessage, status: &StatusMessage) {
+        let network_id = status.chain().id();
         let fork_id = status.forkid();
-        let node_status = {
-            let state = self.state.lock();
-            ExecutionNodeStatus {
-                node_record: self.node_record.clone(),
-                name: state.name.clone(),
-                capabilities: state
-                    .capabilities
-                    .iter()
-                    .map(|(name, version)| execution_node_status::Capability {
-                        name: name.clone(),
-                        version: *version,
-                    })
-                    .collect(),
-                protocol_version: state.protocol_version,
-                network_id,
-                head: head.to_vec(),
-                genesis: status.genesis().to_vec(),
-                fork_id: Some(execution_node_status::ForkId {
-                    hash: fork_id.hash.0.to_vec(),
-                    next: fork_id.next,
-                }),
-                ..ExecutionNodeStatus::default()
-            }
-        };
+        let mut node_status = devp2p::node_status(&self.node_record, hello, status);
+        for capability in &mut node_status.capabilities {
+            capability.version = u32::from(capability.version as u8);
+        }
         if let Some(reporter) = &self.ctx.status_reporter
             && let Err(e) = reporter.report(&node_status).await
         {
@@ -317,7 +284,7 @@ impl SessionHandler for PeerInner {
             let mut state = self.state.lock();
             let override_name = &self.ctx.ethereum.override_network_name;
             state.network_name = if override_name.is_empty() {
-                xatu_common::networks::name(network_id)
+                xatu_ethereum::networks::name(network_id)
                     .unwrap_or("unknown")
                     .to_string()
             } else {

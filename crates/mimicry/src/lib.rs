@@ -21,7 +21,8 @@ use tokio_util::{
     sync::CancellationToken,
     task::{AbortOnDropHandle, TaskTracker},
 };
-use xatu_common::{output, processor::ShippingMethod, rpcbootstrap as bootstrap, version};
+use xatu_common::{ntp, output, processor::ShippingMethod, version};
+use xatu_ethereum::rpcbootstrap as bootstrap;
 use xatu_proto::xatu::{ClientMeta, ModuleName};
 
 use crate::{config::Config, context::Context, coordinator::Coordinator};
@@ -208,24 +209,20 @@ fn signed_duration(nanos: i64) -> String {
 }
 
 fn spawn_clock_drift(ctx: Arc<Context>, server: String, tasks: &Tasks) {
+    let cancel = tasks.cancel.clone();
     tasks.spawn(async move {
-        let mut tick = tokio::time::interval(Duration::from_secs(300));
-        loop {
-            tick.tick().await;
-            let client = rsntp::AsyncSntpClient::new();
-            match client.synchronize(server.as_str()).await {
-                Ok(res) => match res.clock_offset().as_secs_f64() {
-                    offset if offset.is_finite() => {
-                        let ms = (offset * 1000.0).round() as i64;
-                        let nanos = ms * 1_000_000;
-                        ctx.set_drift_ms(ms);
-                        tracing::info!(drift = %signed_duration(nanos), "Updated clock drift");
-                    }
-                    _ => tracing::error!("Failed to sync clock drift: invalid offset"),
-                },
+        ntp::every(Duration::from_secs(300), &cancel, || async {
+            match ntp::offset(&server, ntp::DEFAULT_TIMEOUT).await {
+                Ok(offset) if offset.as_secs_f64().is_finite() => {
+                    let ms = ntp::round_millis(offset);
+                    ctx.set_drift_ms(ms);
+                    tracing::info!(drift = %signed_duration(ms * 1_000_000), "Updated clock drift");
+                }
+                Ok(_) => tracing::error!("Failed to sync clock drift: invalid offset"),
                 Err(e) => tracing::error!(error = %e, "Failed to sync clock drift"),
             }
-        }
+        })
+        .await;
     });
 }
 

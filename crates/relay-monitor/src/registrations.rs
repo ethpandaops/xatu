@@ -445,7 +445,7 @@ mod tests {
     async fn a_registration_with_an_unrepresentable_timestamp_does_not_stop_later_ones() {
         use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
-        use xatu_common::wallclock::Wallclock;
+        use xatu_ethereum::wallclock::Wallclock;
         use xatu_proto::xatu::event::Name;
 
         use crate::{config::Config, monitor::Monitor, testutil::Recorder};

@@ -338,7 +338,12 @@ impl MempoolWatcher {
                         duplicates += 1;
                         continue;
                     }
-                    self.add_pending(hash.to_string(), Some(Arc::new(tx.clone())), "rpc_txpool_content");
+                    self.add_pending_when_queue_has_room(
+                        hash.to_string(),
+                        Arc::new(tx.clone()),
+                        "rpc_txpool_content",
+                    )
+                    .await;
                 }
             }
         }
@@ -446,7 +451,8 @@ impl MempoolWatcher {
                 continue;
             }
             processed += 1;
-            self.add_pending(hash, Some(Arc::new(tx.clone())), "rpc_eth_pendingTransactions");
+            self.add_pending_when_queue_has_room(hash, Arc::new(tx.clone()), "rpc_eth_pendingTransactions")
+                .await;
         }
         let to_clear: Vec<String> = self
             .pending
@@ -723,13 +729,40 @@ impl MempoolWatcher {
     }
 
     fn add_pending(&self, hash: String, tx_data: Option<Arc<Value>>, source: &str) {
+        let Some(item) = self.track_pending(hash, tx_data, source) else {
+            return;
+        };
+        match self.queue_tx.try_send(item) {
+            Ok(()) => self.count_queued(),
+            Err(_) => self.metrics.add_queue_rejections(1),
+        }
+    }
+
+    async fn add_pending_when_queue_has_room(&self, hash: String, tx_data: Arc<Value>, source: &str) {
+        let Some(item) = self.track_pending(hash, Some(tx_data), source) else {
+            return;
+        };
+        tokio::select! {
+            () = self.cancel.cancelled() => {}
+            sent = self.queue_tx.send(item) => if sent.is_ok() {
+                self.count_queued();
+            },
+        }
+    }
+
+    fn count_queued(&self) {
+        self.metrics.set_queue_size(self.queue_len());
+        self.metrics.add_queue_throughput(1);
+    }
+
+    fn track_pending(&self, hash: String, tx_data: Option<Arc<Value>>, source: &str) -> Option<QueueItem> {
         let hash = if hash.len() >= 2 && !hash.starts_with("0x") {
             format!("0x{hash}")
         } else {
             hash
         };
         if self.is_processed(&hash) {
-            return;
+            return None;
         }
         let record = {
             let mut pending = self.pending.lock();
@@ -739,7 +772,7 @@ impl MempoolWatcher {
                     tracing::debug!(module = "sentry", component = COMPONENT, tx_hash = %hash, source, "Cleared pruning mark for transaction still active in the network");
                 }
                 if record.tx_data.is_some() || tx_data.is_none() {
-                    return;
+                    return None;
                 }
                 record.tx_data.clone_from(&tx_data);
                 record.clone()
@@ -759,15 +792,9 @@ impl MempoolWatcher {
             }
         };
         if self.is_processed(&record.hash) {
-            return;
+            return None;
         }
-        match self.queue_tx.try_send(QueueItem { record, tx_data }) {
-            Ok(()) => {
-                self.metrics.set_queue_size(self.queue_len());
-                self.metrics.add_queue_throughput(1);
-            }
-            Err(_) => self.metrics.add_queue_rejections(1),
-        }
+        Some(QueueItem { record, tx_data })
     }
 
     async fn run_pending_pruner(self: Arc<Self>) {
@@ -1370,9 +1397,20 @@ mod tests {
         txpool: &[&Tx],
     ) -> (Arc<MempoolWatcher>, mpsc::UnboundedReceiver<String>) {
         let config = ExecutionConfig {
-            tx_pool_content_enabled: false,
             processor_worker_count: workers,
             ..Default::default()
+        };
+        processing_watcher_with(network, config, txpool).await
+    }
+
+    async fn processing_watcher_with(
+        network: &str,
+        config: ExecutionConfig,
+        txpool: &[&Tx],
+    ) -> (Arc<MempoolWatcher>, mpsc::UnboundedReceiver<String>) {
+        let config = ExecutionConfig {
+            tx_pool_content_enabled: false,
+            ..config
         };
         let accounts: Map<String, Value> = txpool
             .iter()
@@ -1493,5 +1531,37 @@ mod tests {
                 format!("execution_tx_watcher_received_total{{network_id=\"{network}\"}} 2"),
             ]
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_txpool_snapshot_larger_than_the_queue_is_emitted_in_full() {
+        let network = "mempool-snapshot-over-queue";
+        let txs = transactions();
+        let snapshot: Vec<&Tx> = txs.iter().collect();
+        let config = ExecutionConfig {
+            processor_worker_count: 2,
+            queue_size: 2,
+            ..Default::default()
+        };
+        let (watcher, mut emitted) = processing_watcher_with(network, config, &snapshot).await;
+
+        watcher.fetch_txpool().await.unwrap();
+
+        let mut all = Vec::new();
+        for _ in &snapshot {
+            all.push(within(emitted.recv()).await.unwrap());
+        }
+        all.sort();
+        let mut expected: Vec<String> = snapshot.iter().map(|t| t.raw.clone()).collect();
+        expected.sort();
+        assert_eq!(all, expected);
+        let rejections = format!("execution_tx_queue_rejections_total{{network_id=\"{network}\"}}");
+        assert!(
+            !xatu_common::metrics::gather_text()
+                .lines()
+                .any(|l| l.starts_with(&rejections) && !l.ends_with(" 0")),
+            "transactions were rejected"
+        );
+        watcher.stop().await;
     }
 }

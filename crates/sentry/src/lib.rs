@@ -157,14 +157,15 @@ async fn start(
         tracing::info!(module = "sentry", "Overriding output authorization");
     }
 
+    let mut servers = Vec::new();
     if !config.metrics_addr.is_empty() {
         tracing::info!(module = "sentry", "Serving metrics at {}", config.metrics_addr);
         let listener = xatu_common::net::bind(&config.metrics_addr).await?;
-        xatu_common::net::serve(listener, xatu_common::metrics::router());
+        servers.push(xatu_common::net::serve(listener, xatu_common::metrics::router()));
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!(module = "sentry", "Serving pprof at {addr}");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
 
     let s = sentry::Sentry::new(

@@ -19,6 +19,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
+use tokio_util::task::AbortOnDropHandle;
 use xatu_common::{
     output::{Event, Sink},
     processor::ShippingMethod,
@@ -138,13 +139,12 @@ async fn worker(lines: Lines, processor: Arc<Processor>, output: Arc<Output>) {
     }
 }
 
-async fn serve(addr: &str, what: &str, app: axum::Router) -> Result<()> {
+async fn serve(addr: &str, what: &str, app: axum::Router) -> Result<AbortOnDropHandle<()>> {
     let listener = tokio::net::TcpListener::bind(xatu_common::metrics::normalize_addr(addr))
         .await
         .with_context(|| format!("failed to bind {what} address {addr}"))?;
     tracing::info!(module = MODULE, "Serving {what} at {addr}");
-    xatu_common::net::serve(listener, app);
-    Ok(())
+    Ok(xatu_common::net::serve(listener, app))
 }
 
 async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
@@ -185,9 +185,10 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         &version::with_component("CL_MIMICRY"),
         &version::short(),
     )?;
+    let mut servers = Vec::new();
     if let Some(addr) = &cfg.pprof_addr {
         tracing::info!(module = MODULE, "Serving pprof at {addr}");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
 
     let sinks = xatu_common::output::new_sinks(&cfg.outputs, ShippingMethod::Async)?;
@@ -218,10 +219,10 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     };
 
     if !cfg.metrics_addr.is_empty() {
-        serve(&cfg.metrics_addr, "metrics", xatu_common::metrics::router()).await?;
+        servers.push(serve(&cfg.metrics_addr, "metrics", xatu_common::metrics::router()).await?);
     }
     if let Some(addr) = &cfg.probe_addr {
-        serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?;
+        servers.push(serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?);
     }
     let id = uuid::Uuid::new_v4().to_string();
     tracing::info!(module = MODULE, version = %version::full(), id = %id, "Starting Xatu in consensus layer mimicry mode");

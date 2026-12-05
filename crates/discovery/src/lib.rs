@@ -106,10 +106,12 @@ pub fn service(
 async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel =
         xatu_common::observability::setup(&config.tracing, "xatu-discovery", &xatu_common::version::short())?;
+    let mut servers = Vec::new();
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
-        if let Err(e) = xatu_common::pprof::serve(addr).await {
-            tracing::error!(error = %e, "PProf server error");
+        match xatu_common::pprof::serve(addr).await {
+            Ok(server) => servers.push(server),
+            Err(e) => tracing::error!(error = %e, "PProf server error"),
         }
     }
 

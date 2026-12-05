@@ -31,6 +31,7 @@ use jemalloc_pprof::JemallocProfCtl;
 use pprof::protos::Message;
 #[cfg(feature = "heap-profiling")]
 use tokio::sync::Mutex;
+use tokio_util::task::AbortOnDropHandle;
 
 const NOSNIFF: (HeaderName, &str) = (header::X_CONTENT_TYPE_OPTIONS, "nosniff");
 const TEXT: &str = "text/plain; charset=utf-8";
@@ -62,16 +63,16 @@ const PROFILES: [(&str, &str); 3] = [
 ];
 
 /// Binds `addr` (`host:port`, or `:port` for every interface), activates jemalloc heap
-/// sampling and serves the profiling endpoints in the background.
+/// sampling and serves the profiling endpoints in the background until the returned
+/// handle is dropped.
 ///
 /// Fails with `listen tcp <addr>: bind: <reason>` when the address
 /// cannot be bound.
-pub async fn serve(addr: &str) -> Result<()> {
+pub async fn serve(addr: &str) -> Result<AbortOnDropHandle<()>> {
     let listener = crate::net::bind(addr).await?;
     #[cfg(feature = "heap-profiling")]
     activate_heap_profiling().await;
-    crate::net::serve(listener, router());
-    Ok(())
+    Ok(crate::net::serve(listener, router()))
 }
 
 fn router() -> Router {

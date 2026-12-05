@@ -10495,6 +10495,7 @@ dependencies = [
  "snap",
  "tikv-jemalloc-ctl",
  "tokio",
+ "tokio-util",
  "tonic",
  "tower",
  "tracing",

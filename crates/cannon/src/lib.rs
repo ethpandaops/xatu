@@ -151,9 +151,10 @@ pub fn service(
 
 async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Sender<()>) -> Result<()> {
     let _otel = xatu_common::observability::setup(&config.tracing, "xatu-cannon", &version::short())?;
+    let mut servers = Vec::new();
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
 
     let sinks = output::create_sinks(&config.outputs)?;
@@ -294,7 +295,7 @@ async fn serve_metrics(addr: &str) -> Result<()> {
     }
     tracing::info!("Serving metrics at {addr}");
     let listener = xatu_common::net::bind(addr).await?;
-    xatu_common::net::serve(listener, xatu_common::metrics::router());
+    xatu_common::net::serve(listener, xatu_common::metrics::router()).detach();
     Ok(())
 }
 

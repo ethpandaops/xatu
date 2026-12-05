@@ -141,9 +141,10 @@ pub(crate) async fn run(config: Config) -> Result<()> {
     config.validate().map_err(|e| anyhow!("invalid config: {e}"))?;
     let _otel =
         xatu_common::observability::setup(&config.tracing, "xatu-consumoor", &xatu_common::version::short())?;
+    let mut servers = Vec::new();
     if let Some(addr) = &config.pprof_addr {
         tracing::info!(component = COMPONENT, addr = %addr, "Starting pprof server");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
     let metrics = Metrics::new(COMPONENT);
     let writer_metrics = telemetry::Metrics::new("xatu", COMPONENT);

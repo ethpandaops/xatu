@@ -32,7 +32,7 @@ serde_yaml.workspace = true
 siphasher.workspace = true
 ssz_types.workspace = true
 tokio.workspace = true
-tokio-util = { workspace = true, features = ["codec"] }
+tokio-util = { workspace = true, features = ["codec", "rt"] }
 tracing.workspace = true
 tree_hash.workspace = true
 tree_hash_derive.workspace = true

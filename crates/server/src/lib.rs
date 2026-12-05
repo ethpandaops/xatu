@@ -205,9 +205,10 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
         tracing::info!(component = "server", addr = %cfg.metrics_addr, "Starting metrics server");
         xatu_common::metrics::spawn(&cfg.metrics_addr);
     }
+    let mut servers = Vec::new();
     if let Some(addr) = &cfg.pprof_addr {
         tracing::info!(component = "server", addr = %addr, "Starting pprof server");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
 
     let health = health::Health::default();

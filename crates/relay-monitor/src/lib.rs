@@ -19,7 +19,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use tokio::sync::{mpsc, oneshot};
-use tokio_util::sync::CancellationToken;
+use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
 use xatu_common::{output, processor::ShippingMethod, version, wallclock::Wallclock};
 
 use crate::{
@@ -106,15 +106,16 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         .context("failed to create coordinator client")?;
     let id = uuid::Uuid::new_v4().to_string();
 
+    let mut servers = Vec::new();
     if !config.metrics_addr.is_empty() {
-        serve(&config.metrics_addr, "metrics", xatu_common::metrics::router()).await?;
+        servers.push(serve(&config.metrics_addr, "metrics", xatu_common::metrics::router()).await?);
     }
     if let Some(addr) = &config.pprof_addr {
         tracing::info!("Serving pprof at {addr}");
-        xatu_common::pprof::serve(addr).await?;
+        servers.push(xatu_common::pprof::serve(addr).await?);
     }
     if let Some(addr) = &config.probe_addr {
-        serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?;
+        servers.push(serve(addr, "probe", axum::Router::new().fallback(|| async { "OK" })).await?);
     }
 
     tracing::info!(version = %version::full(), id = %id, "Starting Xatu in relay monitor mode");
@@ -201,11 +202,10 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     }
 }
 
-async fn serve(addr: &str, what: &'static str, app: axum::Router) -> Result<()> {
+async fn serve(addr: &str, what: &'static str, app: axum::Router) -> Result<AbortOnDropHandle<()>> {
     tracing::info!("Serving {what} at {addr}");
     let listener = xatu_common::net::bind(addr).await?;
-    xatu_common::net::serve(listener, app);
-    Ok(())
+    Ok(xatu_common::net::serve(listener, app))
 }
 
 async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: CancellationToken) {

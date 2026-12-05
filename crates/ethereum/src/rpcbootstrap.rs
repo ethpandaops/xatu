@@ -9,6 +9,7 @@ use alloy_eips::{
     BlockHashOrNumber,
     eip4895::{Withdrawal, Withdrawals},
 };
+use alloy_json_rpc::{Id, Request, Response, ResponsePayload};
 use alloy_primitives::{Address, B256, B512, Bytes, Log, LogData, U8, U64, U256, hex};
 use alloy_rlp::{BufMut, Encodable};
 use anyhow::{Result, anyhow, bail};
@@ -165,21 +166,15 @@ impl Bootstrap {
 
     async fn call<T: DeserializeOwned>(
         &self,
-        method: &str,
+        method: &'static str,
         params: Value,
         timeout: Duration,
     ) -> Result<Option<T>> {
-        #[derive(Deserialize)]
-        struct Response {
-            result: Option<Value>,
-            error: Option<RpcError>,
-        }
-        let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
         let res = self
             .http
             .post(&self.url)
             .timeout(timeout)
-            .json(&body)
+            .json(&Request::new(method, Id::Number(1), params))
             .send()
             .await
             .map_err(|e| anyhow!(post_error(&self.url, e)))?;
@@ -188,13 +183,14 @@ impl Bootstrap {
         if !status.is_success() {
             bail!("{status}: {}", String::from_utf8_lossy(&text));
         }
-        let res: Response = serde_json::from_slice(&text)?;
-        if let Some(e) = res.error {
-            return Err(e.into());
-        }
-        match res.result {
-            None | Some(Value::Null) => Ok(None),
-            Some(v) => Ok(Some(serde_json::from_value(v)?)),
+        let res: Response<Value> = serde_json::from_slice(&text)?;
+        match res.payload {
+            ResponsePayload::Failure(e) => Err(RpcError {
+                message: e.message.into_owned(),
+            }
+            .into()),
+            ResponsePayload::Success(Value::Null) => Ok(None),
+            ResponsePayload::Success(v) => Ok(Some(serde_json::from_value(v)?)),
         }
     }
 
@@ -402,7 +398,7 @@ impl Bootstrap {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 struct RpcError {
     message: String,
 }

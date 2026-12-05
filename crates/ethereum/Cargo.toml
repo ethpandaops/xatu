@@ -20,6 +20,7 @@ serde_json.workspace = true
 tokio.workspace = true
 alloy-consensus = { workspace = true, optional = true, features = ["serde"] }
 alloy-eips = { workspace = true, optional = true, features = ["serde"] }
+alloy-json-rpc = { workspace = true, optional = true }
 alloy-primitives = { workspace = true, optional = true, features = ["serde"] }
 alloy-rlp = { workspace = true, optional = true }
 reth-chainspec = { workspace = true, optional = true }
@@ -33,6 +34,7 @@ beacon-block = ["dep:types", "dep:ethereum_ssz"]
 rpcbootstrap = [
     "dep:alloy-consensus",
     "dep:alloy-eips",
+    "dep:alloy-json-rpc",
     "dep:alloy-primitives",
     "dep:alloy-rlp",
     "dep:reth-chainspec",

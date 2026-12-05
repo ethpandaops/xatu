@@ -9,8 +9,9 @@ use alloy_eips::{
     BlockHashOrNumber,
     eip4895::{Withdrawal, Withdrawals},
 };
-use alloy_primitives::{Address, B256, B512, Bytes, Log, LogData, U8, U64, U256, hex};
-use alloy_rlp::{BufMut, Encodable};
+use alloy_json_rpc::{Id, Request, Response, ResponsePayload};
+use alloy_primitives::{B256, B512, Bytes, Log, U8, U64, U256, hex};
+use alloy_rlp::RlpEncodable;
 use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
 use reth_chainspec::{
@@ -203,21 +204,15 @@ impl Bootstrap {
 
     async fn call<T: DeserializeOwned>(
         &self,
-        method: &str,
+        method: &'static str,
         params: Value,
         timeout: Duration,
     ) -> Result<Option<T>> {
-        #[derive(Deserialize)]
-        struct Response {
-            result: Option<Value>,
-            error: Option<RpcError>,
-        }
-        let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
         let res = self
             .http
             .post(&self.url)
             .timeout(timeout)
-            .json(&body)
+            .json(&Request::new(method, Id::Number(1), params))
             .send()
             .await
             .map_err(|e| anyhow!(post_error(&self.url, e)))?;
@@ -226,13 +221,14 @@ impl Bootstrap {
         if !status.is_success() {
             bail!("{status}: {}", String::from_utf8_lossy(&text));
         }
-        let res: Response = serde_json::from_slice(&text)?;
-        if let Some(e) = res.error {
-            return Err(e.into());
-        }
-        match res.result {
-            None | Some(Value::Null) => Ok(None),
-            Some(v) => Ok(Some(serde_json::from_value(v)?)),
+        let res: Response<Value> = serde_json::from_slice(&text)?;
+        match res.payload {
+            ResponsePayload::Failure(e) => Err(RpcError {
+                message: e.message.into_owned(),
+            }
+            .into()),
+            ResponsePayload::Success(Value::Null) => Ok(None),
+            ResponsePayload::Success(v) => Ok(Some(serde_json::from_value(v)?)),
         }
     }
 
@@ -466,7 +462,7 @@ impl Bootstrap {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 struct RpcError {
     message: String,
 }
@@ -576,18 +572,12 @@ struct RpcReceipt {
     #[serde(default)]
     status: Option<U64>,
     cumulative_gas_used: U64,
-    logs: Vec<RpcLog>,
-}
-
-#[derive(Deserialize)]
-struct RpcLog {
-    address: Address,
-    topics: Vec<B256>,
-    data: Bytes,
+    logs: Vec<Log>,
 }
 
 /// A receipt in the eth/69 wire format go-ethereum sends: `[tx-type,
 /// post-state-or-status, cumulative-gas-used, logs]`.
+#[derive(RlpEncodable)]
 pub struct WireReceipt {
     ty: u8,
     post_state_or_status: Bytes,
@@ -597,55 +587,15 @@ pub struct WireReceipt {
 
 impl From<RpcReceipt> for WireReceipt {
     fn from(r: RpcReceipt) -> Self {
-        let post_state_or_status = r.root.unwrap_or_else(|| {
-            let status = r.status.unwrap_or_default().to::<u64>();
-            if status == 0 {
-                Bytes::new()
-            } else {
-                Bytes::copy_from_slice(&status.to_be_bytes()[status.leading_zeros() as usize / 8..])
-            }
-        });
+        let post_state_or_status = r
+            .root
+            .unwrap_or_else(|| r.status.unwrap_or_default().to_be_bytes_trimmed_vec().into());
         Self {
             ty: r.ty.to::<u8>(),
             post_state_or_status,
             cumulative_gas_used: r.cumulative_gas_used.to(),
-            logs: r
-                .logs
-                .into_iter()
-                .map(|l| Log {
-                    address: l.address,
-                    data: LogData::new_unchecked(l.topics, l.data),
-                })
-                .collect(),
+            logs: r.logs,
         }
-    }
-}
-
-impl WireReceipt {
-    fn payload_length(&self) -> usize {
-        self.ty.length()
-            + self.post_state_or_status.length()
-            + self.cumulative_gas_used.length()
-            + self.logs.length()
-    }
-}
-
-impl Encodable for WireReceipt {
-    fn encode(&self, out: &mut dyn BufMut) {
-        alloy_rlp::Header {
-            list: true,
-            payload_length: self.payload_length(),
-        }
-        .encode(out);
-        self.ty.encode(out);
-        self.post_state_or_status.encode(out);
-        self.cumulative_gas_used.encode(out);
-        self.logs.encode(out);
-    }
-
-    fn length(&self) -> usize {
-        let payload = self.payload_length();
-        payload + alloy_rlp::length_of_length(payload)
     }
 }
 
@@ -686,6 +636,7 @@ pub fn disconnect_reason(reason: DisconnectReason) -> &'static str {
 #[cfg(test)]
 mod tests {
     use alloy_primitives::b256;
+    use alloy_rlp::Encodable;
 
     use super::*;
 

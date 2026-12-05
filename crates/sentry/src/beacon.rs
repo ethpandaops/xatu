@@ -24,7 +24,7 @@ use crate::config::EthereumConfig;
 use xatu_common::duration;
 use xatu_ethereum::{
     beacon::{self as eth_beacon, ChainConfig, error, spec_u64},
-    wallclock::Wallclock,
+    wallclock::{Clock, Wallclock},
 };
 
 pub(crate) type Spec = types::MainnetEthSpec;
@@ -139,6 +139,7 @@ pub(crate) struct BeaconNode {
     base: String,
     override_network_name: String,
     meta: RwLock<Metadata>,
+    clock: Clock,
     wallclock: OnceLock<Arc<Wallclock>>,
     healthy: AtomicBool,
     successes: AtomicU32,
@@ -162,6 +163,15 @@ impl BeaconNode {
         config: &EthereumConfig,
         committees_enabled: bool,
         proposers_enabled: bool,
+    ) -> Result<(Arc<Self>, mpsc::UnboundedReceiver<DutyUpdate>)> {
+        Self::with_clock(config, committees_enabled, proposers_enabled, Clock::System)
+    }
+
+    pub(crate) fn with_clock(
+        config: &EthereumConfig,
+        committees_enabled: bool,
+        proposers_enabled: bool,
+        clock: Clock,
     ) -> Result<(Arc<Self>, mpsc::UnboundedReceiver<DutyUpdate>)> {
         let http = reqwest::Client::builder()
             .default_headers(eth_beacon::headers(&config.beacon_node_headers)?)
@@ -187,6 +197,7 @@ impl BeaconNode {
                     node_id_hash: String::new(),
                     identity: false,
                 }),
+                clock,
                 wallclock: OnceLock::new(),
                 healthy: AtomicBool::new(false),
                 successes: AtomicU32::new(0),
@@ -336,10 +347,11 @@ impl BeaconNode {
         }
         let m = self.meta();
         if let (Some(g), Some(s)) = (&m.genesis, &m.spec) {
-            let _ = self.wallclock.set(Arc::new(Wallclock::new(
+            let _ = self.wallclock.set(Arc::new(Wallclock::with_clock(
                 g.genesis_time,
                 s.seconds_per_slot,
                 s.slots_per_epoch,
+                self.clock,
             )));
         }
     }
@@ -710,7 +722,7 @@ impl BeaconNode {
         self.spawn(async move {
             let ends_in = w
                 .epoch_start(epoch + 1)
-                .duration_since(std::time::SystemTime::now())
+                .duration_since(w.now())
                 .unwrap_or_default();
             tokio::time::sleep(ends_in.saturating_sub(Duration::from_secs(2))).await;
             tracing::debug!(
@@ -926,6 +938,15 @@ pub(crate) mod tests {
     const SLOTS_PER_EPOCH: u64 = 16;
     const SLOT_MS: u64 = 250;
 
+    pub(crate) fn clock_after_genesis(since_genesis: Duration) -> (Clock, u64) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap();
+        let genesis_time = now.as_secs() - since_genesis.as_secs();
+        let start = std::time::UNIX_EPOCH + Duration::from_secs(genesis_time) + since_genesis;
+        (Clock::tokio_from(start), genesis_time)
+    }
+
     pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
         let enr = enr::Enr::builder()
             .build(&enr::k256::ecdsa::SigningKey::from_slice(&[7; 32]).unwrap())
@@ -1019,29 +1040,22 @@ pub(crate) mod tests {
         format!("http://{addr}")
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn next_epoch_committees_are_announced_once_after_startup() {
-        let genesis_time = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs()
-            - 1000;
+        let (clock, genesis_time) = clock_after_genesis(Duration::from_secs(1000));
         let config = EthereumConfig {
             beacon_node_address: mock_beacon(genesis_time).await,
             override_network_name: "mocknet".to_string(),
             ..Default::default()
         };
-        let (beacon, mut duties) = BeaconNode::new(&config, true, false).unwrap();
+        let (beacon, mut duties) = BeaconNode::with_clock(&config, true, false, clock).unwrap();
         beacon.bootstrap().await;
         beacon.spawn_pollers();
         beacon.start_services().await.unwrap();
         let w = beacon.wallclock().unwrap().clone();
         let next = w.current_epoch() + 1;
-        let before_next_prefetch = w
-            .epoch_start(next)
-            .duration_since(std::time::SystemTime::now())
-            .unwrap_or_default()
-            + Duration::from_millis(1500);
+        let before_next_prefetch =
+            w.epoch_start(next).duration_since(w.now()).unwrap_or_default() + Duration::from_millis(1500);
         tokio::time::sleep(before_next_prefetch).await;
         let mut announced = Vec::new();
         while let Ok(update) = duties.try_recv() {
@@ -1058,31 +1072,27 @@ pub(crate) mod tests {
         assert!(beacon.attestation_duties(next).is_ok());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn an_epoch_reached_during_a_stall_still_fetches_its_duties() {
-        let genesis_time = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs()
-            - 1000;
+        let (clock, genesis_time) = clock_after_genesis(Duration::from_secs(1000));
         let config = EthereumConfig {
             beacon_node_address: mock_beacon(genesis_time).await,
             override_network_name: "mocknet".to_string(),
             ..Default::default()
         };
-        let (beacon, mut duties) = BeaconNode::new(&config, false, true).unwrap();
+        let (beacon, mut duties) = BeaconNode::with_clock(&config, false, true, clock).unwrap();
         beacon.bootstrap().await;
         beacon.spawn_pollers();
         beacon.start_services().await.unwrap();
         let w = beacon.wallclock().unwrap().clone();
-        let until =
-            |t: std::time::SystemTime| t.duration_since(std::time::SystemTime::now()).unwrap_or_default();
-        let epoch = w.epoch_at(std::time::SystemTime::now() + Duration::from_secs(1)) + 1;
+        let until = |t: std::time::SystemTime| t.duration_since(w.now()).unwrap_or_default();
+        let epoch = w.epoch_at(w.now() + Duration::from_secs(1)) + 1;
 
         tokio::time::sleep(until(w.epoch_start(epoch)).saturating_sub(Duration::from_millis(100))).await;
-        std::thread::sleep(
+        tokio::time::advance(
             until(w.slot_start(epoch * SLOTS_PER_EPOCH + 1)) + Duration::from_millis(SLOT_MS / 2),
-        );
+        )
+        .await;
         let fetched = tokio::time::timeout(Duration::from_secs(2), async {
             while let Some(update) = duties.recv().await {
                 if let DutyUpdate::Proposers(d) = update

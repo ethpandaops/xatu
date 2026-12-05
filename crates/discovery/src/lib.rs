@@ -238,17 +238,17 @@ async fn apply_network_config(x: &mut XatuConfig) -> Result<()> {
         return Ok(());
     };
     tracing::info!(url = %xatu_common::redact::origin(&url), "Fetching network configuration from URL");
-    let fetched = devnet::fetch(&url)
+    let fetched = devnet::fetch(&url, &x.execution.bootstrap_rpc_url)
         .await
         .context("failed to fetch network config")?;
     x.network_ids = vec![fetched.chain_id];
-    x.fork_id_hashes = vec![fetched.fork_id_hash.clone()];
+    x.fork_id_hashes.clone_from(&fetched.fork_id_hashes);
     x.fork_digests.clone_from(&fetched.fork_digests);
     x.boot_nodes.clone_from(&fetched.boot_nodes);
     x.enodes.clone_from(&fetched.enodes);
     tracing::info!(
         chain_id = fetched.chain_id,
-        fork_id_hash = %fetched.fork_id_hash,
+        fork_id_hashes = xatu_common::logging::list(&fetched.fork_id_hashes),
         fork_digests = ?fetched.fork_digests,
         boot_nodes = fetched.boot_nodes.len(),
         enodes = fetched.enodes.len(),

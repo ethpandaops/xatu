@@ -15,7 +15,7 @@ use futures::{
     FutureExt, StreamExt,
     future::{BoxFuture, Shared},
 };
-use moka::{future::Cache, policy::EvictionPolicy};
+use moka::{Expiry, future::Cache, policy::EvictionPolicy};
 use prometheus::{CounterVec, HistogramVec};
 use tokio::{sync::Semaphore, time::timeout_at};
 use types::{ChainSpec, Hash256};
@@ -207,35 +207,32 @@ impl Metrics {
     }
 }
 
-struct Expiring<V: Clone + Send + Sync + 'static> {
-    cache: Cache<String, (V, Instant)>,
-    ttl: Duration,
+type Expiring<V> = Cache<String, (V, Duration)>;
+
+struct PerEntryTtl;
+
+impl<V> Expiry<String, (V, Duration)> for PerEntryTtl {
+    fn expire_after_create(&self, _: &String, (_, ttl): &(V, Duration), _: Instant) -> Option<Duration> {
+        Some(*ttl)
+    }
+
+    fn expire_after_update(
+        &self,
+        _: &String,
+        (_, ttl): &(V, Duration),
+        _: Instant,
+        _: Option<Duration>,
+    ) -> Option<Duration> {
+        Some(*ttl)
+    }
 }
 
-impl<V: Clone + Send + Sync + 'static> Expiring<V> {
-    fn new(capacity: u64, ttl: Duration) -> Self {
-        Self {
-            cache: Cache::builder()
-                .max_capacity(capacity)
-                .eviction_policy(EvictionPolicy::lru())
-                .build(),
-            ttl,
-        }
-    }
-
-    async fn get(&self, key: &str) -> Option<V> {
-        let (v, expires) = self.cache.get(key).await?;
-        if Instant::now() < expires {
-            return Some(v);
-        }
-        self.cache.invalidate(key).await;
-        None
-    }
-
-    async fn insert(&self, key: String, v: V, ttl: Option<Duration>) {
-        let expires = Instant::now() + ttl.unwrap_or(self.ttl);
-        self.cache.insert(key, (v, expires)).await;
-    }
+fn expiring<V: Clone + Send + Sync + 'static>(capacity: u64) -> Expiring<V> {
+    Cache::builder()
+        .max_capacity(capacity)
+        .eviction_policy(EvictionPolicy::lru())
+        .expire_after(PerEntryTtl)
+        .build()
 }
 
 struct Group<T: Clone + Send + Sync + 'static> {
@@ -354,12 +351,12 @@ impl Archive {
             state: Mutex::new(State::default()),
             fetches: Arc::new(Group::new()),
             listings: Arc::new(Group::new()),
-            skipped: Expiring::new(SKIPPED_CACHE_SIZE, cfg.listing_ttl),
+            skipped: expiring(SKIPPED_CACHE_SIZE),
             indexes: Cache::builder()
                 .max_capacity(INDEX_CACHE_SIZE)
                 .eviction_policy(EvictionPolicy::lru())
                 .build(),
-            windows: Expiring::new(WINDOW_MEMO_SIZE, cfg.listing_ttl),
+            windows: expiring(WINDOW_MEMO_SIZE),
         }))
     }
 
@@ -393,11 +390,11 @@ impl Archive {
         let era = chain.era_of(slot);
         let (first, last) = self.window(&chain, era, slot);
         let key = window_key(&file.name, first, last);
-        if let Some(result) = self.skipped.get(&key).await {
+        if let Some((result, _)) = self.skipped.get(&key).await {
             self.metrics.lookup(network, result);
             return Ok(None);
         }
-        if let Some(memo) = self.windows.get(&key).await
+        if let Some((memo, _)) = self.windows.get(&key).await
             && !memo.blocks.contains(&slot)
         {
             self.metrics.lookup(network, RESULT_UNCOVERED);
@@ -431,7 +428,9 @@ impl Archive {
     ) -> Result<Option<Arc<Slots>>> {
         match err {
             FetchError::BeaconMissing(slot) => {
-                self.skipped.insert(key.clone(), RESULT_NO_BEACON, None).await;
+                self.skipped
+                    .insert(key.clone(), (RESULT_NO_BEACON, self.cfg.listing_ttl))
+                    .await;
                 self.metrics.lookup(network, RESULT_NO_BEACON);
                 tracing::warn!(
                     module = MODULE,
@@ -442,7 +441,9 @@ impl Archive {
                 return Ok(None);
             }
             FetchError::NotCanonical(_) => {
-                self.skipped.insert(key.clone(), RESULT_NOT_CANONICAL, None).await;
+                self.skipped
+                    .insert(key.clone(), (RESULT_NOT_CANONICAL, self.cfg.listing_ttl))
+                    .await;
                 self.metrics.lookup(network, RESULT_NOT_CANONICAL);
                 tracing::warn!(
                     module = MODULE,
@@ -454,7 +455,7 @@ impl Archive {
             }
             FetchError::Beacon(_) => {
                 self.skipped
-                    .insert(key, RESULT_BEACON_ERROR, Some(BEACON_RETRY_AFTER))
+                    .insert(key, (RESULT_BEACON_ERROR, BEACON_RETRY_AFTER))
                     .await;
                 self.metrics.lookup(network, RESULT_BEACON_ERROR);
                 return Err(anyhow::anyhow!("{err}"));
@@ -484,7 +485,7 @@ impl Archive {
         if self.skipped.get(&key).await.is_some() {
             return Ok(false);
         }
-        if let Some(memo) = self.windows.get(&key).await {
+        if let Some((memo, _)) = self.windows.get(&key).await {
             return Ok(memo.envelopes.contains(&slot));
         }
         Ok(true)
@@ -547,7 +548,9 @@ impl Archive {
     }
 
     async fn skip(&self, name: &str) {
-        self.skipped.insert(name.to_string(), SKIPPED_FILE, None).await;
+        self.skipped
+            .insert(name.to_string(), (SKIPPED_FILE, self.cfg.listing_ttl))
+            .await;
         self.indexes.invalidate(name).await;
     }
 
@@ -680,7 +683,9 @@ impl Archive {
                 .map(|(slot, _)| *slot)
                 .collect(),
         };
-        self.windows.insert(key.to_string(), Arc::new(memo), None).await;
+        self.windows
+            .insert(key.to_string(), (Arc::new(memo), self.cfg.listing_ttl))
+            .await;
         Ok(Arc::new(slots))
     }
 

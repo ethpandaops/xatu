@@ -1,0 +1,309 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+
+// Each row is one eth.cl.traffic_object_bytes batch or seal. All row arrays have the same order and are empty for seals.
+message OtelClTrafficObjectBytes {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision
+  int64 event_date_time = 12;
+  // Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client
+  string node_id = 13;
+  // Emitting service (resource attribute service.name), for example lighthouse-bn
+  string service_name = 14;
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 15;
+  // Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries
+  uint64 event_seq = 16;
+  // Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_cl_traffic_context on (process_id, context_id)
+  string context_id = 17;
+  // production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode)
+  string mode = 18;
+  // Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.6
+  string schema_version = 19;
+  // Selected dissemination protocol family
+  string protocol = 20;
+  // Source I/O direction
+  string direction = 21;
+  // Inclusive accounting window UTC start in source nanoseconds
+  uint64 window_start_unix_ns = 22;
+  // Exclusive accounting window UTC end in source nanoseconds
+  uint64 window_end_unix_ns = 23;
+  // Earliest uncertain source UTC in nanoseconds, zero leaves the lower bound open
+  google.protobuf.UInt64Value clock_uncertain_since_unix_ns = 24;
+  // Zero-based batch index, NULL for a seal
+  google.protobuf.UInt32Value batch_index = 25;
+  // Expected number of batches including zero, NULL for a batch
+  google.protobuf.UInt32Value seal_batch_count = 26;
+  // Coverage status, NULL for a batch
+  string seal_status = 27;
+  // Bytes with unresolved ownership, NULL for a batch
+  google.protobuf.Int64Value seal_unresolved_bytes = 28;
+  // Capture loss bytes, NULL for a batch or unknown loss
+  google.protobuf.Int64Value seal_capture_lost_bytes = 29;
+  // Native object kind
+  repeated string row_kind = 30;
+  // Full topic including fork scope
+  repeated string row_topic = 31;
+  // Native object ID in lowercase whole-byte hex
+  repeated string row_native_id = 32;
+  // Encoded object payload bytes
+  repeated int64 row_data_bytes = 33;
+  // Object-owned control bytes
+  repeated int64 row_control_bytes = 34;
+  // Object-owned framing bytes
+  repeated int64 row_framing_bytes = 35;
+  // Standalone reference control bytes
+  repeated int64 row_reference_bytes = 36;
+  // Verified alias commitment rule
+  repeated string row_alias_rule = 37;
+  // Verified alias commitment or verified DA block root
+  repeated string row_alias_commitment = 38;
+  // Verified alias origin slot
+  repeated uint64 row_alias_slot = 39;
+  // Verified alias DA column index
+  repeated uint64 row_alias_column_index = 40;
+  // Verified alias provenance
+  repeated string row_alias_provenance = 41;
+  // Verified alias evidence kind
+  repeated string row_alias_evidence = 42;
+  // Name of the sentry that received the event
+  string meta_client_name = 43;
+  // Version of the sentry that received the event
+  string meta_client_version = 44;
+  // Implementation of the sentry that received the event
+  string meta_client_implementation = 45;
+  // Operating system of the sentry that received the event
+  string meta_client_os = 46;
+  // IP address of the sentry that received the event
+  google.protobuf.StringValue meta_client_ip = 47;
+  // City of the sentry that received the event
+  string meta_client_geo_city = 48;
+  // Country of the sentry that received the event
+  string meta_client_geo_country = 49;
+  // Country code of the sentry that received the event
+  string meta_client_geo_country_code = 50;
+  // Continent code of the sentry that received the event
+  string meta_client_geo_continent_code = 51;
+  // Longitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 52;
+  // Latitude of the sentry that received the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 53;
+  // Autonomous system number of the sentry that received the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 54;
+  // Autonomous system organization of the sentry that received the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 55;
+  // Ethereum network name of the beacon node the sentry is attached to
+  string meta_network_name = 56;
+  // Version of the consensus client the sentry is attached to
+  string meta_consensus_version = 57;
+  // Major version of the consensus client the sentry is attached to
+  string meta_consensus_version_major = 58;
+  // Minor version of the consensus client the sentry is attached to
+  string meta_consensus_version_minor = 59;
+  // Patch version of the consensus client the sentry is attached to
+  string meta_consensus_version_patch = 60;
+  // Implementation of the consensus client the sentry is attached to
+  string meta_consensus_implementation = 61;
+  // Signed NTP clock offset in milliseconds that the collector reported, NULL when unavailable
+  google.protobuf.Int64Value meta_client_clock_drift = 62;
+  // Digest of the wire 0.6 source record to retain conflicting payloads
+  string record_digest = 63;
+  // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
+  optional int64 event_date_time_unix_nano = 200002;
+  // Element-aligned NULL bitmap for row_data_bytes: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_data_bytes_nulls = 100023;
+  // Element-aligned NULL bitmap for row_control_bytes: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_control_bytes_nulls = 100024;
+  // Element-aligned NULL bitmap for row_framing_bytes: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_framing_bytes_nulls = 100025;
+  // Element-aligned NULL bitmap for row_reference_bytes: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_reference_bytes_nulls = 100026;
+  // Element-aligned NULL bitmap for row_alias_rule: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_alias_rule_nulls = 100027;
+  // Element-aligned NULL bitmap for row_alias_commitment: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_alias_commitment_nulls = 100028;
+  // Element-aligned NULL bitmap for row_alias_slot: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_alias_slot_nulls = 100029;
+  // Element-aligned NULL bitmap for row_alias_column_index: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_alias_column_index_nulls = 100030;
+  // Element-aligned NULL bitmap for row_alias_provenance: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_alias_provenance_nulls = 100031;
+  // Element-aligned NULL bitmap for row_alias_evidence: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool row_alias_evidence_nulls = 100032;
+}
+
+// Request for listing otel_cl_traffic_object_bytes records
+message ListOtelClTrafficObjectBytesRequest {
+  // Filter by process_id - UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID (PRIMARY KEY - required)
+  StringFilter process_id = 1;
+
+  // Filter by event_date_time - Source event time: the OTLP LogRecord timestamp set by the emitting client, nanosecond precision (ORDER BY column 2 - optional)
+  Int64Filter event_date_time = 2;
+
+  // Filter by event_seq - Sequence number of the event within process_id (eth.telemetry.event_seq), (process_id, event_seq) identifies an event across export retries (ORDER BY column 3 - optional)
+  UInt64Filter event_seq = 3;
+
+  // Filter by node_id - Operator-assigned logical node identity (resource attribute eth.node.id), shared by an associated beacon node and validator client (ORDER BY column 4 - optional)
+  StringFilter node_id = 4;
+
+  // Filter by service_name - Emitting service (resource attribute service.name), for example lighthouse-bn (ORDER BY column 5 - optional)
+  StringFilter service_name = 5;
+
+  // Filter by record_digest - Digest of the wire 0.6 source record to retain conflicting payloads (ORDER BY column 6 - optional)
+  StringFilter record_digest = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by context_id - Immutable context within process_id (eth.telemetry.context_id), resolve it with otel_cl_traffic_context on (process_id, context_id) (optional)
+  StringFilter context_id = 8;
+  // Filter by mode - production for live gossip and actual duties, experiment or replay for records from separate tooling (eth.telemetry.mode) (optional)
+  StringFilter mode = 9;
+  // Filter by schema_version - Telemetry schema version of the record (eth.telemetry.schema_version), for example eth.telemetry/0.6 (optional)
+  StringFilter schema_version = 10;
+  // Filter by protocol - Selected dissemination protocol family (optional)
+  StringFilter protocol = 11;
+  // Filter by direction - Source I/O direction (optional)
+  StringFilter direction = 12;
+  // Filter by window_start_unix_ns - Inclusive accounting window UTC start in source nanoseconds (optional)
+  UInt64Filter window_start_unix_ns = 13;
+  // Filter by window_end_unix_ns - Exclusive accounting window UTC end in source nanoseconds (optional)
+  UInt64Filter window_end_unix_ns = 14;
+  // Filter by clock_uncertain_since_unix_ns - Earliest uncertain source UTC in nanoseconds, zero leaves the lower bound open (optional)
+  NullableUInt64Filter clock_uncertain_since_unix_ns = 15;
+  // Filter by batch_index - Zero-based batch index, NULL for a seal (optional)
+  NullableUInt32Filter batch_index = 16;
+  // Filter by seal_batch_count - Expected number of batches including zero, NULL for a batch (optional)
+  NullableUInt32Filter seal_batch_count = 17;
+  // Filter by seal_status - Coverage status, NULL for a batch (optional)
+  StringFilter seal_status = 18;
+  // Filter by seal_unresolved_bytes - Bytes with unresolved ownership, NULL for a batch (optional)
+  NullableInt64Filter seal_unresolved_bytes = 19;
+  // Filter by seal_capture_lost_bytes - Capture loss bytes, NULL for a batch or unknown loss (optional)
+  NullableInt64Filter seal_capture_lost_bytes = 20;
+  // Filter by row_kind - Native object kind (optional)
+  ArrayStringFilter row_kind = 21;
+  // Filter by row_topic - Full topic including fork scope (optional)
+  ArrayStringFilter row_topic = 22;
+  // Filter by row_native_id - Native object ID in lowercase whole-byte hex (optional)
+  ArrayStringFilter row_native_id = 23;
+  // Filter by row_data_bytes - Encoded object payload bytes (optional)
+  ArrayInt64Filter row_data_bytes = 24;
+  // Filter by row_control_bytes - Object-owned control bytes (optional)
+  ArrayInt64Filter row_control_bytes = 25;
+  // Filter by row_framing_bytes - Object-owned framing bytes (optional)
+  ArrayInt64Filter row_framing_bytes = 26;
+  // Filter by row_reference_bytes - Standalone reference control bytes (optional)
+  ArrayInt64Filter row_reference_bytes = 27;
+  // Filter by row_alias_rule - Verified alias commitment rule (optional)
+  ArrayStringFilter row_alias_rule = 28;
+  // Filter by row_alias_commitment - Verified alias commitment or verified DA block root (optional)
+  ArrayStringFilter row_alias_commitment = 29;
+  // Filter by row_alias_slot - Verified alias origin slot (optional)
+  ArrayUInt64Filter row_alias_slot = 30;
+  // Filter by row_alias_column_index - Verified alias DA column index (optional)
+  ArrayUInt64Filter row_alias_column_index = 31;
+  // Filter by row_alias_provenance - Verified alias provenance (optional)
+  ArrayStringFilter row_alias_provenance = 32;
+  // Filter by row_alias_evidence - Verified alias evidence kind (optional)
+  ArrayStringFilter row_alias_evidence = 33;
+  // Filter by meta_client_name - Name of the sentry that received the event (optional)
+  StringFilter meta_client_name = 34;
+  // Filter by meta_client_version - Version of the sentry that received the event (optional)
+  StringFilter meta_client_version = 35;
+  // Filter by meta_client_implementation - Implementation of the sentry that received the event (optional)
+  StringFilter meta_client_implementation = 36;
+  // Filter by meta_client_os - Operating system of the sentry that received the event (optional)
+  StringFilter meta_client_os = 37;
+  // Filter by meta_client_ip - IP address of the sentry that received the event (optional)
+  NullableStringFilter meta_client_ip = 38;
+  // Filter by meta_client_geo_city - City of the sentry that received the event (optional)
+  StringFilter meta_client_geo_city = 39;
+  // Filter by meta_client_geo_country - Country of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country = 40;
+  // Filter by meta_client_geo_country_code - Country code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_country_code = 41;
+  // Filter by meta_client_geo_continent_code - Continent code of the sentry that received the event (optional)
+  StringFilter meta_client_geo_continent_code = 42;
+  // Filter by meta_client_geo_longitude - Longitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 43;
+  // Filter by meta_client_geo_latitude - Latitude of the sentry that received the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 44;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the sentry that received the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 45;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the sentry that received the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 46;
+  // Filter by meta_network_name - Ethereum network name of the beacon node the sentry is attached to (optional)
+  StringFilter meta_network_name = 47;
+  // Filter by meta_consensus_version - Version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version = 48;
+  // Filter by meta_consensus_version_major - Major version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_major = 49;
+  // Filter by meta_consensus_version_minor - Minor version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_minor = 50;
+  // Filter by meta_consensus_version_patch - Patch version of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_version_patch = 51;
+  // Filter by meta_consensus_implementation - Implementation of the consensus client the sentry is attached to (optional)
+  StringFilter meta_consensus_implementation = 52;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the collector reported, NULL when unavailable (optional)
+  NullableInt64Filter meta_client_clock_drift = 53;
+
+  // The maximum number of otel_cl_traffic_object_bytes to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListOtelClTrafficObjectBytes` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+
+  // Exact signed Unix nanosecond filter for event_date_time. Do not combine with its legacy microsecond filter.
+  Int64Filter event_date_time_unix_nano = 200002;
+}
+
+// Response for listing otel_cl_traffic_object_bytes records
+message ListOtelClTrafficObjectBytesResponse {
+  // The list of otel_cl_traffic_object_bytes.
+  repeated OtelClTrafficObjectBytes otel_cl_traffic_object_bytes = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single otel_cl_traffic_object_bytes record by primary key
+message GetOtelClTrafficObjectBytesRequest {
+  // UUID the emitting process generated at start (resource attribute service.instance.id), not an OS PID
+  string process_id = 1; // Primary key (required)
+}
+
+// Response for getting a single otel_cl_traffic_object_bytes record
+message GetOtelClTrafficObjectBytesResponse {
+  OtelClTrafficObjectBytes item = 1;
+}
+
+// Query otel_cl_traffic_object_bytes data
+service OtelClTrafficObjectBytesService {
+  // List records | Each row is one eth.cl.traffic_object_bytes batch or seal. All row arrays have the same order and are empty for seals.
+  rpc List(ListOtelClTrafficObjectBytesRequest) returns (ListOtelClTrafficObjectBytesResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetOtelClTrafficObjectBytesRequest) returns (GetOtelClTrafficObjectBytesResponse);
+}

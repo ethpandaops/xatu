@@ -163,6 +163,7 @@ pub(crate) mod otel_cl_object_published;
 pub(crate) mod otel_cl_object_received;
 pub(crate) mod otel_cl_object_stage;
 pub(crate) mod otel_cl_traffic_context;
+pub(crate) mod otel_cl_traffic_object_bytes;
 pub(crate) mod otel_metrics_gauge;
 pub(crate) mod otel_metrics_histogram;
 pub(crate) mod otel_metrics_sum;
@@ -318,6 +319,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         otel_cl_object_received::route(),
         otel_cl_object_stage::route(),
         otel_cl_traffic_context::route(),
+        otel_cl_traffic_object_bytes::route(),
         otel_metrics_gauge::route(),
         otel_metrics_histogram::route(),
         otel_metrics_sum::route(),

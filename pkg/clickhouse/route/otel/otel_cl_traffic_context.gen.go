@@ -13,125 +13,186 @@ import (
 const otelClTrafficContextTableName route.TableName = "otel_cl_traffic_context"
 
 type otelClTrafficContextBatch struct {
-	UpdatedDateTime                           proto.ColDateTime
-	EventDateTime                             proto.ColDateTime64
-	NodeID                                    proto.ColStr
-	ServiceName                               proto.ColStr
-	ProcessID                                 proto.ColStr
-	EventSeq                                  proto.ColUInt64
-	ContextID                                 proto.ColStr
-	Mode                                      proto.ColStr
-	SchemaVersion                             proto.ColStr
-	Network                                   proto.ColStr
-	GenesisValidatorsRoot                     route.SafeColFixedStr
-	GenesisDateTime                           proto.ColDateTime64
-	SlotDurationNs                            proto.ColUInt64
-	ClientVersion                             proto.ColStr
-	NetworkLibraryRevision                    proto.ColStr
-	InstrumentationRevision                   proto.ColStr
-	DeploymentRef                             proto.ColStr
-	SubscriptionConfigRef                     proto.ColStr
-	DescriptorID                              *proto.ColArr[uint8]
-	DescriptorCategory                        *proto.ColArr[string]
-	DescriptorProtocol                        *proto.ColArr[string]
-	DescriptorRepresentation                  *proto.ColArr[string]
-	DescriptorEncoding                        *proto.ColArr[string]
-	DescriptorRxStatus                        *proto.ColArr[string]
-	DescriptorRxHook                          *proto.ColArr[string]
-	DescriptorRxDispatchBeforeHook            *proto.ColArr[string]
-	DescriptorTxStatus                        *proto.ColArr[string]
-	DescriptorTxHook                          *proto.ColArr[string]
-	DescriptorTxDispatchBeforeHook            *proto.ColArr[string]
-	MetaClientName                            proto.ColStr
-	MetaClientVersion                         proto.ColStr
-	MetaClientImplementation                  proto.ColStr
-	MetaClientOS                              proto.ColStr
-	MetaClientIP                              *proto.ColNullable[proto.IPv6]
-	MetaClientGeoCity                         proto.ColStr
-	MetaClientGeoCountry                      proto.ColStr
-	MetaClientGeoCountryCode                  proto.ColStr
-	MetaClientGeoContinentCode                proto.ColStr
-	MetaClientGeoLongitude                    *proto.ColNullable[float64]
-	MetaClientGeoLatitude                     *proto.ColNullable[float64]
-	MetaClientGeoAutonomousSystemNumber       *proto.ColNullable[uint32]
-	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
-	MetaNetworkName                           proto.ColStr
-	MetaConsensusVersion                      proto.ColStr
-	MetaConsensusVersionMajor                 proto.ColStr
-	MetaConsensusVersionMinor                 proto.ColStr
-	MetaConsensusVersionPatch                 proto.ColStr
-	MetaConsensusImplementation               proto.ColStr
-	MetaClientClockDrift                      *proto.ColNullable[int64]
-	StreamIoRxStatus                          *proto.ColNullable[string]
-	StreamIoRxHook                            *proto.ColNullable[string]
-	StreamIoRxDispatchBeforeHook              *proto.ColNullable[string]
-	StreamIoTxStatus                          *proto.ColNullable[string]
-	StreamIoTxHook                            *proto.ColNullable[string]
-	StreamIoTxDispatchBeforeHook              *proto.ColNullable[string]
-	RPCIoRxHook                               *proto.ColNullable[string]
-	RPCIoRxDispatchBeforeHook                 *proto.ColNullable[string]
-	RPCIoTxHook                               *proto.ColNullable[string]
-	RPCIoTxDispatchBeforeHook                 *proto.ColNullable[string]
-	RPCIoMethod                               *proto.ColArr[string]
-	RPCIoRxStatus                             *proto.ColArr[string]
-	RPCIoTxStatus                             *proto.ColArr[string]
-	WaggleIoCategory                          *proto.ColNullable[string]
-	WaggleIoProtocol                          *proto.ColNullable[string]
-	WaggleIoNetworkLibraryRevision            *proto.ColNullable[string]
-	WaggleIoRxStatus                          *proto.ColNullable[string]
-	WaggleIoRxHook                            *proto.ColNullable[string]
-	WaggleIoRxDispatchBeforeHook              *proto.ColNullable[string]
-	WaggleIoTxStatus                          *proto.ColNullable[string]
-	WaggleIoTxHook                            *proto.ColNullable[string]
-	WaggleIoTxDispatchBeforeHook              *proto.ColNullable[string]
-	RecordDigest                              proto.ColStr
-	rows                                      int
+	UpdatedDateTime                                proto.ColDateTime
+	EventDateTime                                  proto.ColDateTime64
+	NodeID                                         proto.ColStr
+	ServiceName                                    proto.ColStr
+	ProcessID                                      proto.ColStr
+	EventSeq                                       proto.ColUInt64
+	ContextID                                      proto.ColStr
+	Mode                                           proto.ColStr
+	SchemaVersion                                  proto.ColStr
+	Network                                        proto.ColStr
+	GenesisValidatorsRoot                          route.SafeColFixedStr
+	GenesisDateTime                                proto.ColDateTime64
+	SlotDurationNs                                 proto.ColUInt64
+	ClientVersion                                  proto.ColStr
+	NetworkLibraryRevision                         proto.ColStr
+	InstrumentationRevision                        proto.ColStr
+	DeploymentRef                                  proto.ColStr
+	SubscriptionConfigRef                          proto.ColStr
+	DescriptorID                                   *proto.ColArr[uint8]
+	DescriptorCategory                             *proto.ColArr[string]
+	DescriptorProtocol                             *proto.ColArr[string]
+	DescriptorRepresentation                       *proto.ColArr[string]
+	DescriptorEncoding                             *proto.ColArr[string]
+	DescriptorRxStatus                             *proto.ColArr[string]
+	DescriptorRxHook                               *proto.ColArr[string]
+	DescriptorRxDispatchBeforeHook                 *proto.ColArr[string]
+	DescriptorTxStatus                             *proto.ColArr[string]
+	DescriptorTxHook                               *proto.ColArr[string]
+	DescriptorTxDispatchBeforeHook                 *proto.ColArr[string]
+	MetaClientName                                 proto.ColStr
+	MetaClientVersion                              proto.ColStr
+	MetaClientImplementation                       proto.ColStr
+	MetaClientOS                                   proto.ColStr
+	MetaClientIP                                   *proto.ColNullable[proto.IPv6]
+	MetaClientGeoCity                              proto.ColStr
+	MetaClientGeoCountry                           proto.ColStr
+	MetaClientGeoCountryCode                       proto.ColStr
+	MetaClientGeoContinentCode                     proto.ColStr
+	MetaClientGeoLongitude                         *proto.ColNullable[float64]
+	MetaClientGeoLatitude                          *proto.ColNullable[float64]
+	MetaClientGeoAutonomousSystemNumber            *proto.ColNullable[uint32]
+	MetaClientGeoAutonomousSystemOrganization      *proto.ColNullable[string]
+	MetaNetworkName                                proto.ColStr
+	MetaConsensusVersion                           proto.ColStr
+	MetaConsensusVersionMajor                      proto.ColStr
+	MetaConsensusVersionMinor                      proto.ColStr
+	MetaConsensusVersionPatch                      proto.ColStr
+	MetaConsensusImplementation                    proto.ColStr
+	MetaClientClockDrift                           *proto.ColNullable[int64]
+	StreamIoRxStatus                               *proto.ColNullable[string]
+	StreamIoRxHook                                 *proto.ColNullable[string]
+	StreamIoRxDispatchBeforeHook                   *proto.ColNullable[string]
+	StreamIoTxStatus                               *proto.ColNullable[string]
+	StreamIoTxHook                                 *proto.ColNullable[string]
+	StreamIoTxDispatchBeforeHook                   *proto.ColNullable[string]
+	RPCIoRxHook                                    *proto.ColNullable[string]
+	RPCIoRxDispatchBeforeHook                      *proto.ColNullable[string]
+	RPCIoTxHook                                    *proto.ColNullable[string]
+	RPCIoTxDispatchBeforeHook                      *proto.ColNullable[string]
+	RPCIoMethod                                    *proto.ColArr[string]
+	RPCIoRxStatus                                  *proto.ColArr[string]
+	RPCIoTxStatus                                  *proto.ColArr[string]
+	WaggleIoCategory                               *proto.ColNullable[string]
+	WaggleIoProtocol                               *proto.ColNullable[string]
+	WaggleIoNetworkLibraryRevision                 *proto.ColNullable[string]
+	WaggleIoRxStatus                               *proto.ColNullable[string]
+	WaggleIoRxHook                                 *proto.ColNullable[string]
+	WaggleIoRxDispatchBeforeHook                   *proto.ColNullable[string]
+	WaggleIoTxStatus                               *proto.ColNullable[string]
+	WaggleIoTxHook                                 *proto.ColNullable[string]
+	WaggleIoTxDispatchBeforeHook                   *proto.ColNullable[string]
+	RecordDigest                                   proto.ColStr
+	ProtocolIoPresent                              proto.ColBool
+	ProtocolGossipsubNegotiatedIds                 *proto.ColArr[string]
+	ProtocolWaggleNegotiatedIds                    *proto.ColArr[string]
+	ProtocolDirectionProtocol                      *proto.ColArr[string]
+	ProtocolDirectionDirection                     *proto.ColArr[string]
+	ProtocolDirectionTotalStatus                   *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionTotalHook                     *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionTotalDispatchBeforeHook       *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionPartitionStatus               *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionPartitionHook                 *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionPartitionDispatchBeforeHook   *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionIDTopicResolutionMaxEntries   *proto.ColArr[proto.Nullable[uint32]]
+	ProtocolDirectionIDTopicResolutionMaxAgeNs     *proto.ColArr[proto.Nullable[uint64]]
+	ProtocolDirectionIDTopicResolutionEvidence     *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionObjectsHookHook               *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionObjectsHookDispatchBeforeHook *proto.ColArr[proto.Nullable[string]]
+	ProtocolDirectionObjectsFollowupNs             *proto.ColArr[proto.Nullable[uint64]]
+	ProtocolDirectionObjectsMaxWindowNs            *proto.ColArr[proto.Nullable[uint64]]
+	ProtocolDirectionObjectsMaxRowsPerWindow       *proto.ColArr[proto.Nullable[uint32]]
+	ProtocolDirectionObjectsMaxPendingWindows      *proto.ColArr[proto.Nullable[uint32]]
+	ProtocolCategoryProtocol                       *proto.ColArr[string]
+	ProtocolCategoryDirection                      *proto.ColArr[string]
+	ProtocolCategoryCategory                       *proto.ColArr[string]
+	ProtocolCategoryStatus                         *proto.ColArr[string]
+	ProtocolObjectProtocol                         *proto.ColArr[string]
+	ProtocolObjectDirection                        *proto.ColArr[string]
+	ProtocolObjectKind                             *proto.ColArr[string]
+	ProtocolObjectOwnedFrames                      *proto.ColArr[proto.Nullable[string]]
+	ProtocolObjectReferenceControl                 *proto.ColArr[proto.Nullable[string]]
+	ProtocolObjectIDRule                           *proto.ColArr[proto.Nullable[string]]
+	ProtocolObjectIDScope                          *proto.ColArr[proto.Nullable[string]]
+	rows                                           int
 }
 
 func newotelClTrafficContextBatch() *otelClTrafficContextBatch {
 	return &otelClTrafficContextBatch{
-		EventDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		GenesisValidatorsRoot:                     func() route.SafeColFixedStr { var c route.SafeColFixedStr; c.SetSize(66); return c }(),
-		GenesisDateTime:                           func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		DescriptorID:                              proto.NewArray[uint8](new(proto.ColUInt8)),
-		DescriptorCategory:                        proto.NewArray[string](new(proto.ColStr)),
-		DescriptorProtocol:                        proto.NewArray[string](new(proto.ColStr)),
-		DescriptorRepresentation:                  proto.NewArray[string](new(proto.ColStr)),
-		DescriptorEncoding:                        proto.NewArray[string](new(proto.ColStr)),
-		DescriptorRxStatus:                        proto.NewArray[string](new(proto.ColStr)),
-		DescriptorRxHook:                          proto.NewArray[string](new(proto.ColStr)),
-		DescriptorRxDispatchBeforeHook:            proto.NewArray[string](new(proto.ColStr)),
-		DescriptorTxStatus:                        proto.NewArray[string](new(proto.ColStr)),
-		DescriptorTxHook:                          proto.NewArray[string](new(proto.ColStr)),
-		DescriptorTxDispatchBeforeHook:            proto.NewArray[string](new(proto.ColStr)),
-		MetaClientIP:                              new(proto.ColIPv6).Nullable(),
-		MetaClientGeoLongitude:                    new(proto.ColFloat64).Nullable(),
-		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
-		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
-		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
-		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
-		StreamIoRxStatus:                          new(proto.ColStr).Nullable(),
-		StreamIoRxHook:                            new(proto.ColStr).Nullable(),
-		StreamIoRxDispatchBeforeHook:              new(proto.ColStr).Nullable(),
-		StreamIoTxStatus:                          new(proto.ColStr).Nullable(),
-		StreamIoTxHook:                            new(proto.ColStr).Nullable(),
-		StreamIoTxDispatchBeforeHook:              new(proto.ColStr).Nullable(),
-		RPCIoRxHook:                               new(proto.ColStr).Nullable(),
-		RPCIoRxDispatchBeforeHook:                 new(proto.ColStr).Nullable(),
-		RPCIoTxHook:                               new(proto.ColStr).Nullable(),
-		RPCIoTxDispatchBeforeHook:                 new(proto.ColStr).Nullable(),
-		RPCIoMethod:                               proto.NewArray[string](new(proto.ColStr)),
-		RPCIoRxStatus:                             proto.NewArray[string](new(proto.ColStr)),
-		RPCIoTxStatus:                             proto.NewArray[string](new(proto.ColStr)),
-		WaggleIoCategory:                          new(proto.ColStr).Nullable(),
-		WaggleIoProtocol:                          new(proto.ColStr).Nullable(),
-		WaggleIoNetworkLibraryRevision:            new(proto.ColStr).Nullable(),
-		WaggleIoRxStatus:                          new(proto.ColStr).Nullable(),
-		WaggleIoRxHook:                            new(proto.ColStr).Nullable(),
-		WaggleIoRxDispatchBeforeHook:              new(proto.ColStr).Nullable(),
-		WaggleIoTxStatus:                          new(proto.ColStr).Nullable(),
-		WaggleIoTxHook:                            new(proto.ColStr).Nullable(),
-		WaggleIoTxDispatchBeforeHook:              new(proto.ColStr).Nullable(),
+		EventDateTime:                                  func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		GenesisValidatorsRoot:                          func() route.SafeColFixedStr { var c route.SafeColFixedStr; c.SetSize(66); return c }(),
+		GenesisDateTime:                                func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		DescriptorID:                                   proto.NewArray[uint8](new(proto.ColUInt8)),
+		DescriptorCategory:                             proto.NewArray[string](new(proto.ColStr)),
+		DescriptorProtocol:                             proto.NewArray[string](new(proto.ColStr)),
+		DescriptorRepresentation:                       proto.NewArray[string](new(proto.ColStr)),
+		DescriptorEncoding:                             proto.NewArray[string](new(proto.ColStr)),
+		DescriptorRxStatus:                             proto.NewArray[string](new(proto.ColStr)),
+		DescriptorRxHook:                               proto.NewArray[string](new(proto.ColStr)),
+		DescriptorRxDispatchBeforeHook:                 proto.NewArray[string](new(proto.ColStr)),
+		DescriptorTxStatus:                             proto.NewArray[string](new(proto.ColStr)),
+		DescriptorTxHook:                               proto.NewArray[string](new(proto.ColStr)),
+		DescriptorTxDispatchBeforeHook:                 proto.NewArray[string](new(proto.ColStr)),
+		MetaClientIP:                                   new(proto.ColIPv6).Nullable(),
+		MetaClientGeoLongitude:                         new(proto.ColFloat64).Nullable(),
+		MetaClientGeoLatitude:                          new(proto.ColFloat64).Nullable(),
+		MetaClientGeoAutonomousSystemNumber:            new(proto.ColUInt32).Nullable(),
+		MetaClientGeoAutonomousSystemOrganization:      new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                           new(proto.ColInt64).Nullable(),
+		StreamIoRxStatus:                               new(proto.ColStr).Nullable(),
+		StreamIoRxHook:                                 new(proto.ColStr).Nullable(),
+		StreamIoRxDispatchBeforeHook:                   new(proto.ColStr).Nullable(),
+		StreamIoTxStatus:                               new(proto.ColStr).Nullable(),
+		StreamIoTxHook:                                 new(proto.ColStr).Nullable(),
+		StreamIoTxDispatchBeforeHook:                   new(proto.ColStr).Nullable(),
+		RPCIoRxHook:                                    new(proto.ColStr).Nullable(),
+		RPCIoRxDispatchBeforeHook:                      new(proto.ColStr).Nullable(),
+		RPCIoTxHook:                                    new(proto.ColStr).Nullable(),
+		RPCIoTxDispatchBeforeHook:                      new(proto.ColStr).Nullable(),
+		RPCIoMethod:                                    proto.NewArray[string](new(proto.ColStr)),
+		RPCIoRxStatus:                                  proto.NewArray[string](new(proto.ColStr)),
+		RPCIoTxStatus:                                  proto.NewArray[string](new(proto.ColStr)),
+		WaggleIoCategory:                               new(proto.ColStr).Nullable(),
+		WaggleIoProtocol:                               new(proto.ColStr).Nullable(),
+		WaggleIoNetworkLibraryRevision:                 new(proto.ColStr).Nullable(),
+		WaggleIoRxStatus:                               new(proto.ColStr).Nullable(),
+		WaggleIoRxHook:                                 new(proto.ColStr).Nullable(),
+		WaggleIoRxDispatchBeforeHook:                   new(proto.ColStr).Nullable(),
+		WaggleIoTxStatus:                               new(proto.ColStr).Nullable(),
+		WaggleIoTxHook:                                 new(proto.ColStr).Nullable(),
+		WaggleIoTxDispatchBeforeHook:                   new(proto.ColStr).Nullable(),
+		ProtocolGossipsubNegotiatedIds:                 proto.NewArray[string](new(proto.ColStr)),
+		ProtocolWaggleNegotiatedIds:                    proto.NewArray[string](new(proto.ColStr)),
+		ProtocolDirectionProtocol:                      proto.NewArray[string](new(proto.ColStr)),
+		ProtocolDirectionDirection:                     proto.NewArray[string](new(proto.ColStr)),
+		ProtocolDirectionTotalStatus:                   proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionTotalHook:                     proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionTotalDispatchBeforeHook:       proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionPartitionStatus:               proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionPartitionHook:                 proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionPartitionDispatchBeforeHook:   proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionIDTopicResolutionMaxEntries:   proto.NewArray[proto.Nullable[uint32]](new(proto.ColUInt32).Nullable()),
+		ProtocolDirectionIDTopicResolutionMaxAgeNs:     proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
+		ProtocolDirectionIDTopicResolutionEvidence:     proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionObjectsHookHook:               proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionObjectsHookDispatchBeforeHook: proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolDirectionObjectsFollowupNs:             proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
+		ProtocolDirectionObjectsMaxWindowNs:            proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
+		ProtocolDirectionObjectsMaxRowsPerWindow:       proto.NewArray[proto.Nullable[uint32]](new(proto.ColUInt32).Nullable()),
+		ProtocolDirectionObjectsMaxPendingWindows:      proto.NewArray[proto.Nullable[uint32]](new(proto.ColUInt32).Nullable()),
+		ProtocolCategoryProtocol:                       proto.NewArray[string](new(proto.ColStr)),
+		ProtocolCategoryDirection:                      proto.NewArray[string](new(proto.ColStr)),
+		ProtocolCategoryCategory:                       proto.NewArray[string](new(proto.ColStr)),
+		ProtocolCategoryStatus:                         proto.NewArray[string](new(proto.ColStr)),
+		ProtocolObjectProtocol:                         proto.NewArray[string](new(proto.ColStr)),
+		ProtocolObjectDirection:                        proto.NewArray[string](new(proto.ColStr)),
+		ProtocolObjectKind:                             proto.NewArray[string](new(proto.ColStr)),
+		ProtocolObjectOwnedFrames:                      proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolObjectReferenceControl:                 proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolObjectIDRule:                           proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
+		ProtocolObjectIDScope:                          proto.NewArray[proto.Nullable[string]](new(proto.ColStr).Nullable()),
 	}
 }
 
@@ -261,6 +322,37 @@ func (b *otelClTrafficContextBatch) Input() proto.Input {
 		{Name: "waggle_io_tx_hook", Data: b.WaggleIoTxHook},
 		{Name: "waggle_io_tx_dispatch_before_hook", Data: b.WaggleIoTxDispatchBeforeHook},
 		{Name: "record_digest", Data: &b.RecordDigest},
+		{Name: "protocol_io_present", Data: &b.ProtocolIoPresent},
+		{Name: "protocol_gossipsub_negotiated_ids", Data: b.ProtocolGossipsubNegotiatedIds},
+		{Name: "protocol_waggle_negotiated_ids", Data: b.ProtocolWaggleNegotiatedIds},
+		{Name: "protocol_direction_protocol", Data: b.ProtocolDirectionProtocol},
+		{Name: "protocol_direction_direction", Data: b.ProtocolDirectionDirection},
+		{Name: "protocol_direction_total_status", Data: b.ProtocolDirectionTotalStatus},
+		{Name: "protocol_direction_total_hook", Data: b.ProtocolDirectionTotalHook},
+		{Name: "protocol_direction_total_dispatch_before_hook", Data: b.ProtocolDirectionTotalDispatchBeforeHook},
+		{Name: "protocol_direction_partition_status", Data: b.ProtocolDirectionPartitionStatus},
+		{Name: "protocol_direction_partition_hook", Data: b.ProtocolDirectionPartitionHook},
+		{Name: "protocol_direction_partition_dispatch_before_hook", Data: b.ProtocolDirectionPartitionDispatchBeforeHook},
+		{Name: "protocol_direction_id_topic_resolution_max_entries", Data: b.ProtocolDirectionIDTopicResolutionMaxEntries},
+		{Name: "protocol_direction_id_topic_resolution_max_age_ns", Data: b.ProtocolDirectionIDTopicResolutionMaxAgeNs},
+		{Name: "protocol_direction_id_topic_resolution_evidence", Data: b.ProtocolDirectionIDTopicResolutionEvidence},
+		{Name: "protocol_direction_objects_hook_hook", Data: b.ProtocolDirectionObjectsHookHook},
+		{Name: "protocol_direction_objects_hook_dispatch_before_hook", Data: b.ProtocolDirectionObjectsHookDispatchBeforeHook},
+		{Name: "protocol_direction_objects_followup_ns", Data: b.ProtocolDirectionObjectsFollowupNs},
+		{Name: "protocol_direction_objects_max_window_ns", Data: b.ProtocolDirectionObjectsMaxWindowNs},
+		{Name: "protocol_direction_objects_max_rows_per_window", Data: b.ProtocolDirectionObjectsMaxRowsPerWindow},
+		{Name: "protocol_direction_objects_max_pending_windows", Data: b.ProtocolDirectionObjectsMaxPendingWindows},
+		{Name: "protocol_category_protocol", Data: b.ProtocolCategoryProtocol},
+		{Name: "protocol_category_direction", Data: b.ProtocolCategoryDirection},
+		{Name: "protocol_category_category", Data: b.ProtocolCategoryCategory},
+		{Name: "protocol_category_status", Data: b.ProtocolCategoryStatus},
+		{Name: "protocol_object_protocol", Data: b.ProtocolObjectProtocol},
+		{Name: "protocol_object_direction", Data: b.ProtocolObjectDirection},
+		{Name: "protocol_object_kind", Data: b.ProtocolObjectKind},
+		{Name: "protocol_object_owned_frames", Data: b.ProtocolObjectOwnedFrames},
+		{Name: "protocol_object_reference_control", Data: b.ProtocolObjectReferenceControl},
+		{Name: "protocol_object_id_rule", Data: b.ProtocolObjectIDRule},
+		{Name: "protocol_object_id_scope", Data: b.ProtocolObjectIDScope},
 	}
 }
 
@@ -337,6 +429,37 @@ func (b *otelClTrafficContextBatch) Reset() {
 	b.WaggleIoTxHook.Reset()
 	b.WaggleIoTxDispatchBeforeHook.Reset()
 	b.RecordDigest.Reset()
+	b.ProtocolIoPresent.Reset()
+	b.ProtocolGossipsubNegotiatedIds.Reset()
+	b.ProtocolWaggleNegotiatedIds.Reset()
+	b.ProtocolDirectionProtocol.Reset()
+	b.ProtocolDirectionDirection.Reset()
+	b.ProtocolDirectionTotalStatus.Reset()
+	b.ProtocolDirectionTotalHook.Reset()
+	b.ProtocolDirectionTotalDispatchBeforeHook.Reset()
+	b.ProtocolDirectionPartitionStatus.Reset()
+	b.ProtocolDirectionPartitionHook.Reset()
+	b.ProtocolDirectionPartitionDispatchBeforeHook.Reset()
+	b.ProtocolDirectionIDTopicResolutionMaxEntries.Reset()
+	b.ProtocolDirectionIDTopicResolutionMaxAgeNs.Reset()
+	b.ProtocolDirectionIDTopicResolutionEvidence.Reset()
+	b.ProtocolDirectionObjectsHookHook.Reset()
+	b.ProtocolDirectionObjectsHookDispatchBeforeHook.Reset()
+	b.ProtocolDirectionObjectsFollowupNs.Reset()
+	b.ProtocolDirectionObjectsMaxWindowNs.Reset()
+	b.ProtocolDirectionObjectsMaxRowsPerWindow.Reset()
+	b.ProtocolDirectionObjectsMaxPendingWindows.Reset()
+	b.ProtocolCategoryProtocol.Reset()
+	b.ProtocolCategoryDirection.Reset()
+	b.ProtocolCategoryCategory.Reset()
+	b.ProtocolCategoryStatus.Reset()
+	b.ProtocolObjectProtocol.Reset()
+	b.ProtocolObjectDirection.Reset()
+	b.ProtocolObjectKind.Reset()
+	b.ProtocolObjectOwnedFrames.Reset()
+	b.ProtocolObjectReferenceControl.Reset()
+	b.ProtocolObjectIDRule.Reset()
+	b.ProtocolObjectIDScope.Reset()
 	b.rows = 0
 }
 
@@ -345,7 +468,7 @@ func (b *otelClTrafficContextBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 72)
+		row := make(map[string]any, 103)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -518,6 +641,37 @@ func (b *otelClTrafficContextBatch) Snapshot() []map[string]any {
 			row["waggle_io_tx_dispatch_before_hook"] = nil
 		}
 		row["record_digest"] = b.RecordDigest.Row(i)
+		row["protocol_io_present"] = b.ProtocolIoPresent.Row(i)
+		row["protocol_gossipsub_negotiated_ids"] = b.ProtocolGossipsubNegotiatedIds.Row(i)
+		row["protocol_waggle_negotiated_ids"] = b.ProtocolWaggleNegotiatedIds.Row(i)
+		row["protocol_direction_protocol"] = b.ProtocolDirectionProtocol.Row(i)
+		row["protocol_direction_direction"] = b.ProtocolDirectionDirection.Row(i)
+		row["protocol_direction_total_status"] = route.NullableSliceToAny(b.ProtocolDirectionTotalStatus.Row(i))
+		row["protocol_direction_total_hook"] = route.NullableSliceToAny(b.ProtocolDirectionTotalHook.Row(i))
+		row["protocol_direction_total_dispatch_before_hook"] = route.NullableSliceToAny(b.ProtocolDirectionTotalDispatchBeforeHook.Row(i))
+		row["protocol_direction_partition_status"] = route.NullableSliceToAny(b.ProtocolDirectionPartitionStatus.Row(i))
+		row["protocol_direction_partition_hook"] = route.NullableSliceToAny(b.ProtocolDirectionPartitionHook.Row(i))
+		row["protocol_direction_partition_dispatch_before_hook"] = route.NullableSliceToAny(b.ProtocolDirectionPartitionDispatchBeforeHook.Row(i))
+		row["protocol_direction_id_topic_resolution_max_entries"] = route.NullableSliceToAny(b.ProtocolDirectionIDTopicResolutionMaxEntries.Row(i))
+		row["protocol_direction_id_topic_resolution_max_age_ns"] = route.NullableSliceToAny(b.ProtocolDirectionIDTopicResolutionMaxAgeNs.Row(i))
+		row["protocol_direction_id_topic_resolution_evidence"] = route.NullableSliceToAny(b.ProtocolDirectionIDTopicResolutionEvidence.Row(i))
+		row["protocol_direction_objects_hook_hook"] = route.NullableSliceToAny(b.ProtocolDirectionObjectsHookHook.Row(i))
+		row["protocol_direction_objects_hook_dispatch_before_hook"] = route.NullableSliceToAny(b.ProtocolDirectionObjectsHookDispatchBeforeHook.Row(i))
+		row["protocol_direction_objects_followup_ns"] = route.NullableSliceToAny(b.ProtocolDirectionObjectsFollowupNs.Row(i))
+		row["protocol_direction_objects_max_window_ns"] = route.NullableSliceToAny(b.ProtocolDirectionObjectsMaxWindowNs.Row(i))
+		row["protocol_direction_objects_max_rows_per_window"] = route.NullableSliceToAny(b.ProtocolDirectionObjectsMaxRowsPerWindow.Row(i))
+		row["protocol_direction_objects_max_pending_windows"] = route.NullableSliceToAny(b.ProtocolDirectionObjectsMaxPendingWindows.Row(i))
+		row["protocol_category_protocol"] = b.ProtocolCategoryProtocol.Row(i)
+		row["protocol_category_direction"] = b.ProtocolCategoryDirection.Row(i)
+		row["protocol_category_category"] = b.ProtocolCategoryCategory.Row(i)
+		row["protocol_category_status"] = b.ProtocolCategoryStatus.Row(i)
+		row["protocol_object_protocol"] = b.ProtocolObjectProtocol.Row(i)
+		row["protocol_object_direction"] = b.ProtocolObjectDirection.Row(i)
+		row["protocol_object_kind"] = b.ProtocolObjectKind.Row(i)
+		row["protocol_object_owned_frames"] = route.NullableSliceToAny(b.ProtocolObjectOwnedFrames.Row(i))
+		row["protocol_object_reference_control"] = route.NullableSliceToAny(b.ProtocolObjectReferenceControl.Row(i))
+		row["protocol_object_id_rule"] = route.NullableSliceToAny(b.ProtocolObjectIDRule.Row(i))
+		row["protocol_object_id_scope"] = route.NullableSliceToAny(b.ProtocolObjectIDScope.Row(i))
 		out[i] = row
 	}
 

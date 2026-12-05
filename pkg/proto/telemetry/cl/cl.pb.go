@@ -2155,9 +2155,10 @@ type TrafficContext struct {
 	SubscriptionConfigRef   string                  `protobuf:"bytes,10,opt,name=subscription_config_ref,proto3" json:"subscription_config_ref,omitempty"`
 	Descriptors             []*TrafficDescriptor    `protobuf:"bytes,11,rep,name=descriptors,proto3" json:"descriptors,omitempty"`
 	// Omitted P2P fields represent undeclared coverage.
-	StreamIo *StreamIo `protobuf:"bytes,12,opt,name=stream_io,proto3" json:"stream_io,omitempty"`
-	RpcIo    *RpcIo    `protobuf:"bytes,13,opt,name=rpc_io,proto3" json:"rpc_io,omitempty"`
-	WaggleIo *WaggleIo `protobuf:"bytes,14,opt,name=waggle_io,proto3" json:"waggle_io,omitempty"`
+	StreamIo   *StreamIo   `protobuf:"bytes,12,opt,name=stream_io,proto3" json:"stream_io,omitempty"`
+	RpcIo      *RpcIo      `protobuf:"bytes,13,opt,name=rpc_io,proto3" json:"rpc_io,omitempty"`
+	WaggleIo   *WaggleIo   `protobuf:"bytes,14,opt,name=waggle_io,proto3" json:"waggle_io,omitempty"`
+	ProtocolIo *ProtocolIo `protobuf:"bytes,15,opt,name=protocol_io,proto3" json:"protocol_io,omitempty"`
 }
 
 func (x *TrafficContext) Reset() {
@@ -2286,6 +2287,955 @@ func (x *TrafficContext) GetRpcIo() *RpcIo {
 func (x *TrafficContext) GetWaggleIo() *WaggleIo {
 	if x != nil {
 		return x.WaggleIo
+	}
+	return nil
+}
+
+func (x *TrafficContext) GetProtocolIo() *ProtocolIo {
+	if x != nil {
+		return x.ProtocolIo
+	}
+	return nil
+}
+
+// ProtocolIo is the optional directional capability at selected substream boundaries.
+type ProtocolIo struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	GossipsubNegotiatedIds []string                `protobuf:"bytes,1,rep,name=gossipsub_negotiated_ids,proto3" json:"gossipsub_negotiated_ids,omitempty"`
+	WaggleNegotiatedIds    []string                `protobuf:"bytes,2,rep,name=waggle_negotiated_ids,proto3" json:"waggle_negotiated_ids,omitempty"`
+	Directions             []*ProtocolIoDirection  `protobuf:"bytes,3,rep,name=directions,proto3" json:"directions,omitempty"`
+	Categories             []*ProtocolIoCategory   `protobuf:"bytes,4,rep,name=categories,proto3" json:"categories,omitempty"`
+	ObjectKinds            []*ProtocolIoObjectKind `protobuf:"bytes,5,rep,name=object_kinds,proto3" json:"object_kinds,omitempty"`
+}
+
+func (x *ProtocolIo) Reset() {
+	*x = ProtocolIo{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[23]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ProtocolIo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtocolIo) ProtoMessage() {}
+
+func (x *ProtocolIo) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[23]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtocolIo.ProtoReflect.Descriptor instead.
+func (*ProtocolIo) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ProtocolIo) GetGossipsubNegotiatedIds() []string {
+	if x != nil {
+		return x.GossipsubNegotiatedIds
+	}
+	return nil
+}
+
+func (x *ProtocolIo) GetWaggleNegotiatedIds() []string {
+	if x != nil {
+		return x.WaggleNegotiatedIds
+	}
+	return nil
+}
+
+func (x *ProtocolIo) GetDirections() []*ProtocolIoDirection {
+	if x != nil {
+		return x.Directions
+	}
+	return nil
+}
+
+func (x *ProtocolIo) GetCategories() []*ProtocolIoCategory {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
+}
+
+func (x *ProtocolIo) GetObjectKinds() []*ProtocolIoObjectKind {
+	if x != nil {
+		return x.ObjectKinds
+	}
+	return nil
+}
+
+type ProtocolIoDirection struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Protocol          string                     `protobuf:"bytes,1,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Direction         string                     `protobuf:"bytes,2,opt,name=direction,proto3" json:"direction,omitempty"`
+	Total             *TrafficCapability         `protobuf:"bytes,3,opt,name=total,proto3" json:"total,omitempty"`
+	Partition         *TrafficCapability         `protobuf:"bytes,4,opt,name=partition,proto3" json:"partition,omitempty"`
+	IdTopicResolution *ProtocolIoTopicResolution `protobuf:"bytes,5,opt,name=id_topic_resolution,proto3" json:"id_topic_resolution,omitempty"`
+	Objects           *ProtocolIoObjectBounds    `protobuf:"bytes,6,opt,name=objects,proto3" json:"objects,omitempty"`
+}
+
+func (x *ProtocolIoDirection) Reset() {
+	*x = ProtocolIoDirection{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[24]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ProtocolIoDirection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtocolIoDirection) ProtoMessage() {}
+
+func (x *ProtocolIoDirection) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[24]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtocolIoDirection.ProtoReflect.Descriptor instead.
+func (*ProtocolIoDirection) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ProtocolIoDirection) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *ProtocolIoDirection) GetDirection() string {
+	if x != nil {
+		return x.Direction
+	}
+	return ""
+}
+
+func (x *ProtocolIoDirection) GetTotal() *TrafficCapability {
+	if x != nil {
+		return x.Total
+	}
+	return nil
+}
+
+func (x *ProtocolIoDirection) GetPartition() *TrafficCapability {
+	if x != nil {
+		return x.Partition
+	}
+	return nil
+}
+
+func (x *ProtocolIoDirection) GetIdTopicResolution() *ProtocolIoTopicResolution {
+	if x != nil {
+		return x.IdTopicResolution
+	}
+	return nil
+}
+
+func (x *ProtocolIoDirection) GetObjects() *ProtocolIoObjectBounds {
+	if x != nil {
+		return x.Objects
+	}
+	return nil
+}
+
+type ProtocolIoTopicResolution struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	MaxEntries *wrapperspb.UInt32Value `protobuf:"bytes,1,opt,name=max_entries,proto3" json:"max_entries,omitempty"`
+	MaxAgeNs   *wrapperspb.UInt64Value `protobuf:"bytes,2,opt,name=max_age_ns,proto3" json:"max_age_ns,omitempty"`
+	Evidence   string                  `protobuf:"bytes,3,opt,name=evidence,proto3" json:"evidence,omitempty"`
+}
+
+func (x *ProtocolIoTopicResolution) Reset() {
+	*x = ProtocolIoTopicResolution{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[25]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ProtocolIoTopicResolution) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtocolIoTopicResolution) ProtoMessage() {}
+
+func (x *ProtocolIoTopicResolution) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[25]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtocolIoTopicResolution.ProtoReflect.Descriptor instead.
+func (*ProtocolIoTopicResolution) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ProtocolIoTopicResolution) GetMaxEntries() *wrapperspb.UInt32Value {
+	if x != nil {
+		return x.MaxEntries
+	}
+	return nil
+}
+
+func (x *ProtocolIoTopicResolution) GetMaxAgeNs() *wrapperspb.UInt64Value {
+	if x != nil {
+		return x.MaxAgeNs
+	}
+	return nil
+}
+
+func (x *ProtocolIoTopicResolution) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+type ProtocolIoObjectBounds struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Hook              *RpcIoHook              `protobuf:"bytes,1,opt,name=hook,proto3" json:"hook,omitempty"`
+	FollowupNs        *wrapperspb.UInt64Value `protobuf:"bytes,2,opt,name=followup_ns,proto3" json:"followup_ns,omitempty"`
+	MaxWindowNs       *wrapperspb.UInt64Value `protobuf:"bytes,3,opt,name=max_window_ns,proto3" json:"max_window_ns,omitempty"`
+	MaxRowsPerWindow  *wrapperspb.UInt32Value `protobuf:"bytes,4,opt,name=max_rows_per_window,proto3" json:"max_rows_per_window,omitempty"`
+	MaxPendingWindows *wrapperspb.UInt32Value `protobuf:"bytes,5,opt,name=max_pending_windows,proto3" json:"max_pending_windows,omitempty"`
+}
+
+func (x *ProtocolIoObjectBounds) Reset() {
+	*x = ProtocolIoObjectBounds{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[26]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ProtocolIoObjectBounds) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtocolIoObjectBounds) ProtoMessage() {}
+
+func (x *ProtocolIoObjectBounds) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[26]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtocolIoObjectBounds.ProtoReflect.Descriptor instead.
+func (*ProtocolIoObjectBounds) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ProtocolIoObjectBounds) GetHook() *RpcIoHook {
+	if x != nil {
+		return x.Hook
+	}
+	return nil
+}
+
+func (x *ProtocolIoObjectBounds) GetFollowupNs() *wrapperspb.UInt64Value {
+	if x != nil {
+		return x.FollowupNs
+	}
+	return nil
+}
+
+func (x *ProtocolIoObjectBounds) GetMaxWindowNs() *wrapperspb.UInt64Value {
+	if x != nil {
+		return x.MaxWindowNs
+	}
+	return nil
+}
+
+func (x *ProtocolIoObjectBounds) GetMaxRowsPerWindow() *wrapperspb.UInt32Value {
+	if x != nil {
+		return x.MaxRowsPerWindow
+	}
+	return nil
+}
+
+func (x *ProtocolIoObjectBounds) GetMaxPendingWindows() *wrapperspb.UInt32Value {
+	if x != nil {
+		return x.MaxPendingWindows
+	}
+	return nil
+}
+
+type ProtocolIoCategory struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Protocol  string `protobuf:"bytes,1,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Direction string `protobuf:"bytes,2,opt,name=direction,proto3" json:"direction,omitempty"`
+	Category  string `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
+	Status    string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+}
+
+func (x *ProtocolIoCategory) Reset() {
+	*x = ProtocolIoCategory{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[27]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ProtocolIoCategory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtocolIoCategory) ProtoMessage() {}
+
+func (x *ProtocolIoCategory) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[27]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtocolIoCategory.ProtoReflect.Descriptor instead.
+func (*ProtocolIoCategory) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ProtocolIoCategory) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *ProtocolIoCategory) GetDirection() string {
+	if x != nil {
+		return x.Direction
+	}
+	return ""
+}
+
+func (x *ProtocolIoCategory) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *ProtocolIoCategory) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+type ProtocolIoObjectKind struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Protocol         string `protobuf:"bytes,1,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Direction        string `protobuf:"bytes,2,opt,name=direction,proto3" json:"direction,omitempty"`
+	Kind             string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	OwnedFrames      string `protobuf:"bytes,4,opt,name=owned_frames,proto3" json:"owned_frames,omitempty"`
+	ReferenceControl string `protobuf:"bytes,5,opt,name=reference_control,proto3" json:"reference_control,omitempty"`
+	IdRule           string `protobuf:"bytes,6,opt,name=id_rule,proto3" json:"id_rule,omitempty"`
+	IdScope          string `protobuf:"bytes,7,opt,name=id_scope,proto3" json:"id_scope,omitempty"`
+}
+
+func (x *ProtocolIoObjectKind) Reset() {
+	*x = ProtocolIoObjectKind{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[28]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ProtocolIoObjectKind) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProtocolIoObjectKind) ProtoMessage() {}
+
+func (x *ProtocolIoObjectKind) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[28]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProtocolIoObjectKind.ProtoReflect.Descriptor instead.
+func (*ProtocolIoObjectKind) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ProtocolIoObjectKind) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *ProtocolIoObjectKind) GetDirection() string {
+	if x != nil {
+		return x.Direction
+	}
+	return ""
+}
+
+func (x *ProtocolIoObjectKind) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ProtocolIoObjectKind) GetOwnedFrames() string {
+	if x != nil {
+		return x.OwnedFrames
+	}
+	return ""
+}
+
+func (x *ProtocolIoObjectKind) GetReferenceControl() string {
+	if x != nil {
+		return x.ReferenceControl
+	}
+	return ""
+}
+
+func (x *ProtocolIoObjectKind) GetIdRule() string {
+	if x != nil {
+		return x.IdRule
+	}
+	return ""
+}
+
+func (x *ProtocolIoObjectKind) GetIdScope() string {
+	if x != nil {
+		return x.IdScope
+	}
+	return ""
+}
+
+// TrafficObjectBytes carries one indexed batch or coverage seal.
+type TrafficObjectBytes struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Envelope                  *telemetry.Envelope     `protobuf:"bytes,1,opt,name=envelope,proto3" json:"envelope,omitempty"`
+	Protocol                  string                  `protobuf:"bytes,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Direction                 string                  `protobuf:"bytes,3,opt,name=direction,proto3" json:"direction,omitempty"`
+	WindowStartUnixNs         *wrapperspb.UInt64Value `protobuf:"bytes,4,opt,name=window_start_unix_ns,proto3" json:"window_start_unix_ns,omitempty"`
+	WindowEndUnixNs           *wrapperspb.UInt64Value `protobuf:"bytes,5,opt,name=window_end_unix_ns,proto3" json:"window_end_unix_ns,omitempty"`
+	ClockUncertainSinceUnixNs *wrapperspb.UInt64Value `protobuf:"bytes,6,opt,name=clock_uncertain_since_unix_ns,proto3" json:"clock_uncertain_since_unix_ns,omitempty"`
+	Batch                     *TrafficObjectBatch     `protobuf:"bytes,7,opt,name=batch,proto3" json:"batch,omitempty"`
+	Seal                      *TrafficObjectSeal      `protobuf:"bytes,8,opt,name=seal,proto3" json:"seal,omitempty"`
+}
+
+func (x *TrafficObjectBytes) Reset() {
+	*x = TrafficObjectBytes{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[29]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *TrafficObjectBytes) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrafficObjectBytes) ProtoMessage() {}
+
+func (x *TrafficObjectBytes) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[29]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrafficObjectBytes.ProtoReflect.Descriptor instead.
+func (*TrafficObjectBytes) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *TrafficObjectBytes) GetEnvelope() *telemetry.Envelope {
+	if x != nil {
+		return x.Envelope
+	}
+	return nil
+}
+
+func (x *TrafficObjectBytes) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *TrafficObjectBytes) GetDirection() string {
+	if x != nil {
+		return x.Direction
+	}
+	return ""
+}
+
+func (x *TrafficObjectBytes) GetWindowStartUnixNs() *wrapperspb.UInt64Value {
+	if x != nil {
+		return x.WindowStartUnixNs
+	}
+	return nil
+}
+
+func (x *TrafficObjectBytes) GetWindowEndUnixNs() *wrapperspb.UInt64Value {
+	if x != nil {
+		return x.WindowEndUnixNs
+	}
+	return nil
+}
+
+func (x *TrafficObjectBytes) GetClockUncertainSinceUnixNs() *wrapperspb.UInt64Value {
+	if x != nil {
+		return x.ClockUncertainSinceUnixNs
+	}
+	return nil
+}
+
+func (x *TrafficObjectBytes) GetBatch() *TrafficObjectBatch {
+	if x != nil {
+		return x.Batch
+	}
+	return nil
+}
+
+func (x *TrafficObjectBytes) GetSeal() *TrafficObjectSeal {
+	if x != nil {
+		return x.Seal
+	}
+	return nil
+}
+
+type TrafficObjectBatch struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Index *wrapperspb.UInt32Value `protobuf:"bytes,1,opt,name=index,proto3" json:"index,omitempty"`
+	Rows  []*TrafficObjectRow     `protobuf:"bytes,2,rep,name=rows,proto3" json:"rows,omitempty"`
+}
+
+func (x *TrafficObjectBatch) Reset() {
+	*x = TrafficObjectBatch{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[30]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *TrafficObjectBatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrafficObjectBatch) ProtoMessage() {}
+
+func (x *TrafficObjectBatch) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[30]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrafficObjectBatch.ProtoReflect.Descriptor instead.
+func (*TrafficObjectBatch) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *TrafficObjectBatch) GetIndex() *wrapperspb.UInt32Value {
+	if x != nil {
+		return x.Index
+	}
+	return nil
+}
+
+func (x *TrafficObjectBatch) GetRows() []*TrafficObjectRow {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+type TrafficObjectRow struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Kind     string                `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Topic    string                `protobuf:"bytes,2,opt,name=topic,proto3" json:"topic,omitempty"`
+	NativeId string                `protobuf:"bytes,3,opt,name=native_id,proto3" json:"native_id,omitempty"`
+	Bytes    *TrafficObjectAmounts `protobuf:"bytes,4,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Alias    *TrafficObjectAlias   `protobuf:"bytes,5,opt,name=alias,proto3" json:"alias,omitempty"`
+}
+
+func (x *TrafficObjectRow) Reset() {
+	*x = TrafficObjectRow{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[31]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *TrafficObjectRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrafficObjectRow) ProtoMessage() {}
+
+func (x *TrafficObjectRow) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[31]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrafficObjectRow.ProtoReflect.Descriptor instead.
+func (*TrafficObjectRow) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *TrafficObjectRow) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *TrafficObjectRow) GetTopic() string {
+	if x != nil {
+		return x.Topic
+	}
+	return ""
+}
+
+func (x *TrafficObjectRow) GetNativeId() string {
+	if x != nil {
+		return x.NativeId
+	}
+	return ""
+}
+
+func (x *TrafficObjectRow) GetBytes() *TrafficObjectAmounts {
+	if x != nil {
+		return x.Bytes
+	}
+	return nil
+}
+
+func (x *TrafficObjectRow) GetAlias() *TrafficObjectAlias {
+	if x != nil {
+		return x.Alias
+	}
+	return nil
+}
+
+type TrafficObjectAmounts struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	DataBytes      *wrapperspb.Int64Value `protobuf:"bytes,1,opt,name=data_bytes,proto3" json:"data_bytes,omitempty"`
+	ControlBytes   *wrapperspb.Int64Value `protobuf:"bytes,2,opt,name=control_bytes,proto3" json:"control_bytes,omitempty"`
+	FramingBytes   *wrapperspb.Int64Value `protobuf:"bytes,3,opt,name=framing_bytes,proto3" json:"framing_bytes,omitempty"`
+	ReferenceBytes *wrapperspb.Int64Value `protobuf:"bytes,4,opt,name=reference_bytes,proto3" json:"reference_bytes,omitempty"`
+}
+
+func (x *TrafficObjectAmounts) Reset() {
+	*x = TrafficObjectAmounts{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[32]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *TrafficObjectAmounts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrafficObjectAmounts) ProtoMessage() {}
+
+func (x *TrafficObjectAmounts) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[32]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrafficObjectAmounts.ProtoReflect.Descriptor instead.
+func (*TrafficObjectAmounts) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *TrafficObjectAmounts) GetDataBytes() *wrapperspb.Int64Value {
+	if x != nil {
+		return x.DataBytes
+	}
+	return nil
+}
+
+func (x *TrafficObjectAmounts) GetControlBytes() *wrapperspb.Int64Value {
+	if x != nil {
+		return x.ControlBytes
+	}
+	return nil
+}
+
+func (x *TrafficObjectAmounts) GetFramingBytes() *wrapperspb.Int64Value {
+	if x != nil {
+		return x.FramingBytes
+	}
+	return nil
+}
+
+func (x *TrafficObjectAmounts) GetReferenceBytes() *wrapperspb.Int64Value {
+	if x != nil {
+		return x.ReferenceBytes
+	}
+	return nil
+}
+
+type TrafficObjectAlias struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Rule        string                  `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	Commitment  string                  `protobuf:"bytes,2,opt,name=commitment,proto3" json:"commitment,omitempty"`
+	Slot        *wrapperspb.UInt64Value `protobuf:"bytes,3,opt,name=slot,proto3" json:"slot,omitempty"`
+	ColumnIndex *wrapperspb.UInt64Value `protobuf:"bytes,4,opt,name=column_index,proto3" json:"column_index,omitempty"`
+	Provenance  string                  `protobuf:"bytes,5,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	Evidence    string                  `protobuf:"bytes,6,opt,name=evidence,proto3" json:"evidence,omitempty"`
+}
+
+func (x *TrafficObjectAlias) Reset() {
+	*x = TrafficObjectAlias{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[33]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *TrafficObjectAlias) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrafficObjectAlias) ProtoMessage() {}
+
+func (x *TrafficObjectAlias) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[33]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrafficObjectAlias.ProtoReflect.Descriptor instead.
+func (*TrafficObjectAlias) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *TrafficObjectAlias) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *TrafficObjectAlias) GetCommitment() string {
+	if x != nil {
+		return x.Commitment
+	}
+	return ""
+}
+
+func (x *TrafficObjectAlias) GetSlot() *wrapperspb.UInt64Value {
+	if x != nil {
+		return x.Slot
+	}
+	return nil
+}
+
+func (x *TrafficObjectAlias) GetColumnIndex() *wrapperspb.UInt64Value {
+	if x != nil {
+		return x.ColumnIndex
+	}
+	return nil
+}
+
+func (x *TrafficObjectAlias) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *TrafficObjectAlias) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+type TrafficObjectSeal struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	BatchCount       *wrapperspb.UInt32Value `protobuf:"bytes,1,opt,name=batch_count,proto3" json:"batch_count,omitempty"`
+	Status           string                  `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	UnresolvedBytes  *wrapperspb.Int64Value  `protobuf:"bytes,3,opt,name=unresolved_bytes,proto3" json:"unresolved_bytes,omitempty"`
+	CaptureLostBytes *wrapperspb.Int64Value  `protobuf:"bytes,4,opt,name=capture_lost_bytes,proto3" json:"capture_lost_bytes,omitempty"`
+}
+
+func (x *TrafficObjectSeal) Reset() {
+	*x = TrafficObjectSeal{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[34]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *TrafficObjectSeal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrafficObjectSeal) ProtoMessage() {}
+
+func (x *TrafficObjectSeal) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_telemetry_cl_cl_proto_msgTypes[34]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrafficObjectSeal.ProtoReflect.Descriptor instead.
+func (*TrafficObjectSeal) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *TrafficObjectSeal) GetBatchCount() *wrapperspb.UInt32Value {
+	if x != nil {
+		return x.BatchCount
+	}
+	return nil
+}
+
+func (x *TrafficObjectSeal) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *TrafficObjectSeal) GetUnresolvedBytes() *wrapperspb.Int64Value {
+	if x != nil {
+		return x.UnresolvedBytes
+	}
+	return nil
+}
+
+func (x *TrafficObjectSeal) GetCaptureLostBytes() *wrapperspb.Int64Value {
+	if x != nil {
+		return x.CaptureLostBytes
 	}
 	return nil
 }
@@ -2756,7 +3706,7 @@ var file_pkg_proto_telemetry_cl_cl_proto_rawDesc = []byte{
 	0x02, 0x72, 0x78, 0x12, 0x34, 0x0a, 0x02, 0x74, 0x78, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32,
 	0x24, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79,
 	0x2e, 0x63, 0x6c, 0x2e, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69, 0x63, 0x43, 0x61, 0x70, 0x61, 0x62,
-	0x69, 0x6c, 0x69, 0x74, 0x79, 0x52, 0x02, 0x74, 0x78, 0x22, 0xa8, 0x06, 0x0a, 0x0e, 0x54, 0x72,
+	0x69, 0x6c, 0x69, 0x74, 0x79, 0x52, 0x02, 0x74, 0x78, 0x22, 0xe9, 0x06, 0x0a, 0x0e, 0x54, 0x72,
 	0x61, 0x66, 0x66, 0x69, 0x63, 0x43, 0x6f, 0x6e, 0x74, 0x65, 0x78, 0x74, 0x12, 0x34, 0x0a, 0x08,
 	0x65, 0x6e, 0x76, 0x65, 0x6c, 0x6f, 0x70, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x18,
 	0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e,
@@ -2807,11 +3757,222 @@ var file_pkg_proto_telemetry_cl_cl_proto_rawDesc = []byte{
 	0x67, 0x6c, 0x65, 0x5f, 0x69, 0x6f, 0x18, 0x0e, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1b, 0x2e, 0x78,
 	0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c,
 	0x2e, 0x57, 0x61, 0x67, 0x67, 0x6c, 0x65, 0x49, 0x6f, 0x52, 0x09, 0x77, 0x61, 0x67, 0x67, 0x6c,
-	0x65, 0x5f, 0x69, 0x6f, 0x42, 0x34, 0x5a, 0x32, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63,
-	0x6f, 0x6d, 0x2f, 0x65, 0x74, 0x68, 0x70, 0x61, 0x6e, 0x64, 0x61, 0x6f, 0x70, 0x73, 0x2f, 0x78,
-	0x61, 0x74, 0x75, 0x2f, 0x70, 0x6b, 0x67, 0x2f, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x2f, 0x74, 0x65,
-	0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2f, 0x63, 0x6c, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74,
-	0x6f, 0x33,
+	0x65, 0x5f, 0x69, 0x6f, 0x12, 0x3f, 0x0a, 0x0b, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c,
+	0x5f, 0x69, 0x6f, 0x18, 0x0f, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1d, 0x2e, 0x78, 0x61, 0x74, 0x75,
+	0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x50, 0x72,
+	0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49, 0x6f, 0x52, 0x0b, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x63,
+	0x6f, 0x6c, 0x5f, 0x69, 0x6f, 0x22, 0xda, 0x02, 0x0a, 0x0a, 0x50, 0x72, 0x6f, 0x74, 0x6f, 0x63,
+	0x6f, 0x6c, 0x49, 0x6f, 0x12, 0x3a, 0x0a, 0x18, 0x67, 0x6f, 0x73, 0x73, 0x69, 0x70, 0x73, 0x75,
+	0x62, 0x5f, 0x6e, 0x65, 0x67, 0x6f, 0x74, 0x69, 0x61, 0x74, 0x65, 0x64, 0x5f, 0x69, 0x64, 0x73,
+	0x18, 0x01, 0x20, 0x03, 0x28, 0x09, 0x52, 0x18, 0x67, 0x6f, 0x73, 0x73, 0x69, 0x70, 0x73, 0x75,
+	0x62, 0x5f, 0x6e, 0x65, 0x67, 0x6f, 0x74, 0x69, 0x61, 0x74, 0x65, 0x64, 0x5f, 0x69, 0x64, 0x73,
+	0x12, 0x34, 0x0a, 0x15, 0x77, 0x61, 0x67, 0x67, 0x6c, 0x65, 0x5f, 0x6e, 0x65, 0x67, 0x6f, 0x74,
+	0x69, 0x61, 0x74, 0x65, 0x64, 0x5f, 0x69, 0x64, 0x73, 0x18, 0x02, 0x20, 0x03, 0x28, 0x09, 0x52,
+	0x15, 0x77, 0x61, 0x67, 0x67, 0x6c, 0x65, 0x5f, 0x6e, 0x65, 0x67, 0x6f, 0x74, 0x69, 0x61, 0x74,
+	0x65, 0x64, 0x5f, 0x69, 0x64, 0x73, 0x12, 0x46, 0x0a, 0x0a, 0x64, 0x69, 0x72, 0x65, 0x63, 0x74,
+	0x69, 0x6f, 0x6e, 0x73, 0x18, 0x03, 0x20, 0x03, 0x28, 0x0b, 0x32, 0x26, 0x2e, 0x78, 0x61, 0x74,
+	0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x50,
+	0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49, 0x6f, 0x44, 0x69, 0x72, 0x65, 0x63, 0x74, 0x69,
+	0x6f, 0x6e, 0x52, 0x0a, 0x64, 0x69, 0x72, 0x65, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x73, 0x12, 0x45,
+	0x0a, 0x0a, 0x63, 0x61, 0x74, 0x65, 0x67, 0x6f, 0x72, 0x69, 0x65, 0x73, 0x18, 0x04, 0x20, 0x03,
+	0x28, 0x0b, 0x32, 0x25, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65,
+	0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x50, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49,
+	0x6f, 0x43, 0x61, 0x74, 0x65, 0x67, 0x6f, 0x72, 0x79, 0x52, 0x0a, 0x63, 0x61, 0x74, 0x65, 0x67,
+	0x6f, 0x72, 0x69, 0x65, 0x73, 0x12, 0x4b, 0x0a, 0x0c, 0x6f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x5f,
+	0x6b, 0x69, 0x6e, 0x64, 0x73, 0x18, 0x05, 0x20, 0x03, 0x28, 0x0b, 0x32, 0x27, 0x2e, 0x78, 0x61,
+	0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e,
+	0x50, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49, 0x6f, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74,
+	0x4b, 0x69, 0x6e, 0x64, 0x52, 0x0c, 0x6f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x5f, 0x6b, 0x69, 0x6e,
+	0x64, 0x73, 0x22, 0xf4, 0x02, 0x0a, 0x13, 0x50, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49,
+	0x6f, 0x44, 0x69, 0x72, 0x65, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x12, 0x1a, 0x0a, 0x08, 0x70, 0x72,
+	0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x70, 0x72,
+	0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x12, 0x1c, 0x0a, 0x09, 0x64, 0x69, 0x72, 0x65, 0x63, 0x74,
+	0x69, 0x6f, 0x6e, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x09, 0x64, 0x69, 0x72, 0x65, 0x63,
+	0x74, 0x69, 0x6f, 0x6e, 0x12, 0x3a, 0x0a, 0x05, 0x74, 0x6f, 0x74, 0x61, 0x6c, 0x18, 0x03, 0x20,
+	0x01, 0x28, 0x0b, 0x32, 0x24, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d,
+	0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69, 0x63, 0x43,
+	0x61, 0x70, 0x61, 0x62, 0x69, 0x6c, 0x69, 0x74, 0x79, 0x52, 0x05, 0x74, 0x6f, 0x74, 0x61, 0x6c,
+	0x12, 0x42, 0x0a, 0x09, 0x70, 0x61, 0x72, 0x74, 0x69, 0x74, 0x69, 0x6f, 0x6e, 0x18, 0x04, 0x20,
+	0x01, 0x28, 0x0b, 0x32, 0x24, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d,
+	0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69, 0x63, 0x43,
+	0x61, 0x70, 0x61, 0x62, 0x69, 0x6c, 0x69, 0x74, 0x79, 0x52, 0x09, 0x70, 0x61, 0x72, 0x74, 0x69,
+	0x74, 0x69, 0x6f, 0x6e, 0x12, 0x5e, 0x0a, 0x13, 0x69, 0x64, 0x5f, 0x74, 0x6f, 0x70, 0x69, 0x63,
+	0x5f, 0x72, 0x65, 0x73, 0x6f, 0x6c, 0x75, 0x74, 0x69, 0x6f, 0x6e, 0x18, 0x05, 0x20, 0x01, 0x28,
+	0x0b, 0x32, 0x2c, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74,
+	0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x50, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49, 0x6f,
+	0x54, 0x6f, 0x70, 0x69, 0x63, 0x52, 0x65, 0x73, 0x6f, 0x6c, 0x75, 0x74, 0x69, 0x6f, 0x6e, 0x52,
+	0x13, 0x69, 0x64, 0x5f, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x5f, 0x72, 0x65, 0x73, 0x6f, 0x6c, 0x75,
+	0x74, 0x69, 0x6f, 0x6e, 0x12, 0x43, 0x0a, 0x07, 0x6f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x73, 0x18,
+	0x06, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x29, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c,
+	0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x50, 0x72, 0x6f, 0x74, 0x6f, 0x63,
+	0x6f, 0x6c, 0x49, 0x6f, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x42, 0x6f, 0x75, 0x6e, 0x64, 0x73,
+	0x52, 0x07, 0x6f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x73, 0x22, 0xb5, 0x01, 0x0a, 0x19, 0x50, 0x72,
+	0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49, 0x6f, 0x54, 0x6f, 0x70, 0x69, 0x63, 0x52, 0x65, 0x73,
+	0x6f, 0x6c, 0x75, 0x74, 0x69, 0x6f, 0x6e, 0x12, 0x3e, 0x0a, 0x0b, 0x6d, 0x61, 0x78, 0x5f, 0x65,
+	0x6e, 0x74, 0x72, 0x69, 0x65, 0x73, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67,
+	0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55,
+	0x49, 0x6e, 0x74, 0x33, 0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0b, 0x6d, 0x61, 0x78, 0x5f,
+	0x65, 0x6e, 0x74, 0x72, 0x69, 0x65, 0x73, 0x12, 0x3c, 0x0a, 0x0a, 0x6d, 0x61, 0x78, 0x5f, 0x61,
+	0x67, 0x65, 0x5f, 0x6e, 0x73, 0x18, 0x02, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f,
+	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49,
+	0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0a, 0x6d, 0x61, 0x78, 0x5f, 0x61,
+	0x67, 0x65, 0x5f, 0x6e, 0x73, 0x12, 0x1a, 0x0a, 0x08, 0x65, 0x76, 0x69, 0x64, 0x65, 0x6e, 0x63,
+	0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x65, 0x76, 0x69, 0x64, 0x65, 0x6e, 0x63,
+	0x65, 0x22, 0xee, 0x02, 0x0a, 0x16, 0x50, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49, 0x6f,
+	0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x42, 0x6f, 0x75, 0x6e, 0x64, 0x73, 0x12, 0x30, 0x0a, 0x04,
+	0x68, 0x6f, 0x6f, 0x6b, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x78, 0x61, 0x74,
+	0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x52,
+	0x70, 0x63, 0x49, 0x6f, 0x48, 0x6f, 0x6f, 0x6b, 0x52, 0x04, 0x68, 0x6f, 0x6f, 0x6b, 0x12, 0x3e,
+	0x0a, 0x0b, 0x66, 0x6f, 0x6c, 0x6c, 0x6f, 0x77, 0x75, 0x70, 0x5f, 0x6e, 0x73, 0x18, 0x02, 0x20,
+	0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f,
+	0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75,
+	0x65, 0x52, 0x0b, 0x66, 0x6f, 0x6c, 0x6c, 0x6f, 0x77, 0x75, 0x70, 0x5f, 0x6e, 0x73, 0x12, 0x42,
+	0x0a, 0x0d, 0x6d, 0x61, 0x78, 0x5f, 0x77, 0x69, 0x6e, 0x64, 0x6f, 0x77, 0x5f, 0x6e, 0x73, 0x18,
+	0x03, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70,
+	0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61,
+	0x6c, 0x75, 0x65, 0x52, 0x0d, 0x6d, 0x61, 0x78, 0x5f, 0x77, 0x69, 0x6e, 0x64, 0x6f, 0x77, 0x5f,
+	0x6e, 0x73, 0x12, 0x4e, 0x0a, 0x13, 0x6d, 0x61, 0x78, 0x5f, 0x72, 0x6f, 0x77, 0x73, 0x5f, 0x70,
+	0x65, 0x72, 0x5f, 0x77, 0x69, 0x6e, 0x64, 0x6f, 0x77, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32,
+	0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75,
+	0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x33, 0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x13, 0x6d,
+	0x61, 0x78, 0x5f, 0x72, 0x6f, 0x77, 0x73, 0x5f, 0x70, 0x65, 0x72, 0x5f, 0x77, 0x69, 0x6e, 0x64,
+	0x6f, 0x77, 0x12, 0x4e, 0x0a, 0x13, 0x6d, 0x61, 0x78, 0x5f, 0x70, 0x65, 0x6e, 0x64, 0x69, 0x6e,
+	0x67, 0x5f, 0x77, 0x69, 0x6e, 0x64, 0x6f, 0x77, 0x73, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32,
+	0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75,
+	0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x33, 0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x13, 0x6d,
+	0x61, 0x78, 0x5f, 0x70, 0x65, 0x6e, 0x64, 0x69, 0x6e, 0x67, 0x5f, 0x77, 0x69, 0x6e, 0x64, 0x6f,
+	0x77, 0x73, 0x22, 0x82, 0x01, 0x0a, 0x12, 0x50, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x49,
+	0x6f, 0x43, 0x61, 0x74, 0x65, 0x67, 0x6f, 0x72, 0x79, 0x12, 0x1a, 0x0a, 0x08, 0x70, 0x72, 0x6f,
+	0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x70, 0x72, 0x6f,
+	0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x12, 0x1c, 0x0a, 0x09, 0x64, 0x69, 0x72, 0x65, 0x63, 0x74, 0x69,
+	0x6f, 0x6e, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x09, 0x64, 0x69, 0x72, 0x65, 0x63, 0x74,
+	0x69, 0x6f, 0x6e, 0x12, 0x1a, 0x0a, 0x08, 0x63, 0x61, 0x74, 0x65, 0x67, 0x6f, 0x72, 0x79, 0x18,
+	0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x63, 0x61, 0x74, 0x65, 0x67, 0x6f, 0x72, 0x79, 0x12,
+	0x16, 0x0a, 0x06, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x18, 0x04, 0x20, 0x01, 0x28, 0x09, 0x52,
+	0x06, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x22, 0xec, 0x01, 0x0a, 0x14, 0x50, 0x72, 0x6f, 0x74,
+	0x6f, 0x63, 0x6f, 0x6c, 0x49, 0x6f, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x4b, 0x69, 0x6e, 0x64,
+	0x12, 0x1a, 0x0a, 0x08, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x18, 0x01, 0x20, 0x01,
+	0x28, 0x09, 0x52, 0x08, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x12, 0x1c, 0x0a, 0x09,
+	0x64, 0x69, 0x72, 0x65, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52,
+	0x09, 0x64, 0x69, 0x72, 0x65, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x12, 0x12, 0x0a, 0x04, 0x6b, 0x69,
+	0x6e, 0x64, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04, 0x6b, 0x69, 0x6e, 0x64, 0x12, 0x22,
+	0x0a, 0x0c, 0x6f, 0x77, 0x6e, 0x65, 0x64, 0x5f, 0x66, 0x72, 0x61, 0x6d, 0x65, 0x73, 0x18, 0x04,
+	0x20, 0x01, 0x28, 0x09, 0x52, 0x0c, 0x6f, 0x77, 0x6e, 0x65, 0x64, 0x5f, 0x66, 0x72, 0x61, 0x6d,
+	0x65, 0x73, 0x12, 0x2c, 0x0a, 0x11, 0x72, 0x65, 0x66, 0x65, 0x72, 0x65, 0x6e, 0x63, 0x65, 0x5f,
+	0x63, 0x6f, 0x6e, 0x74, 0x72, 0x6f, 0x6c, 0x18, 0x05, 0x20, 0x01, 0x28, 0x09, 0x52, 0x11, 0x72,
+	0x65, 0x66, 0x65, 0x72, 0x65, 0x6e, 0x63, 0x65, 0x5f, 0x63, 0x6f, 0x6e, 0x74, 0x72, 0x6f, 0x6c,
+	0x12, 0x18, 0x0a, 0x07, 0x69, 0x64, 0x5f, 0x72, 0x75, 0x6c, 0x65, 0x18, 0x06, 0x20, 0x01, 0x28,
+	0x09, 0x52, 0x07, 0x69, 0x64, 0x5f, 0x72, 0x75, 0x6c, 0x65, 0x12, 0x1a, 0x0a, 0x08, 0x69, 0x64,
+	0x5f, 0x73, 0x63, 0x6f, 0x70, 0x65, 0x18, 0x07, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x69, 0x64,
+	0x5f, 0x73, 0x63, 0x6f, 0x70, 0x65, 0x22, 0xff, 0x03, 0x0a, 0x12, 0x54, 0x72, 0x61, 0x66, 0x66,
+	0x69, 0x63, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x42, 0x79, 0x74, 0x65, 0x73, 0x12, 0x34, 0x0a,
+	0x08, 0x65, 0x6e, 0x76, 0x65, 0x6c, 0x6f, 0x70, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32,
+	0x18, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79,
+	0x2e, 0x45, 0x6e, 0x76, 0x65, 0x6c, 0x6f, 0x70, 0x65, 0x52, 0x08, 0x65, 0x6e, 0x76, 0x65, 0x6c,
+	0x6f, 0x70, 0x65, 0x12, 0x1a, 0x0a, 0x08, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x18,
+	0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x63, 0x6f, 0x6c, 0x12,
+	0x1c, 0x0a, 0x09, 0x64, 0x69, 0x72, 0x65, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x18, 0x03, 0x20, 0x01,
+	0x28, 0x09, 0x52, 0x09, 0x64, 0x69, 0x72, 0x65, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x12, 0x50, 0x0a,
+	0x14, 0x77, 0x69, 0x6e, 0x64, 0x6f, 0x77, 0x5f, 0x73, 0x74, 0x61, 0x72, 0x74, 0x5f, 0x75, 0x6e,
+	0x69, 0x78, 0x5f, 0x6e, 0x73, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f,
+	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49,
+	0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x14, 0x77, 0x69, 0x6e, 0x64, 0x6f,
+	0x77, 0x5f, 0x73, 0x74, 0x61, 0x72, 0x74, 0x5f, 0x75, 0x6e, 0x69, 0x78, 0x5f, 0x6e, 0x73, 0x12,
+	0x4c, 0x0a, 0x12, 0x77, 0x69, 0x6e, 0x64, 0x6f, 0x77, 0x5f, 0x65, 0x6e, 0x64, 0x5f, 0x75, 0x6e,
+	0x69, 0x78, 0x5f, 0x6e, 0x73, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f,
+	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49,
+	0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x12, 0x77, 0x69, 0x6e, 0x64, 0x6f,
+	0x77, 0x5f, 0x65, 0x6e, 0x64, 0x5f, 0x75, 0x6e, 0x69, 0x78, 0x5f, 0x6e, 0x73, 0x12, 0x62, 0x0a,
+	0x1d, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x75, 0x6e, 0x63, 0x65, 0x72, 0x74, 0x61, 0x69, 0x6e,
+	0x5f, 0x73, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x75, 0x6e, 0x69, 0x78, 0x5f, 0x6e, 0x73, 0x18, 0x06,
+	0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72,
+	0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c,
+	0x75, 0x65, 0x52, 0x1d, 0x63, 0x6c, 0x6f, 0x63, 0x6b, 0x5f, 0x75, 0x6e, 0x63, 0x65, 0x72, 0x74,
+	0x61, 0x69, 0x6e, 0x5f, 0x73, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x75, 0x6e, 0x69, 0x78, 0x5f, 0x6e,
+	0x73, 0x12, 0x3b, 0x0a, 0x05, 0x62, 0x61, 0x74, 0x63, 0x68, 0x18, 0x07, 0x20, 0x01, 0x28, 0x0b,
+	0x32, 0x25, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72,
+	0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69, 0x63, 0x4f, 0x62, 0x6a, 0x65,
+	0x63, 0x74, 0x42, 0x61, 0x74, 0x63, 0x68, 0x52, 0x05, 0x62, 0x61, 0x74, 0x63, 0x68, 0x12, 0x38,
+	0x0a, 0x04, 0x73, 0x65, 0x61, 0x6c, 0x18, 0x08, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x24, 0x2e, 0x78,
+	0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c,
+	0x2e, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69, 0x63, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x53, 0x65,
+	0x61, 0x6c, 0x52, 0x04, 0x73, 0x65, 0x61, 0x6c, 0x22, 0x81, 0x01, 0x0a, 0x12, 0x54, 0x72, 0x61,
+	0x66, 0x66, 0x69, 0x63, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x42, 0x61, 0x74, 0x63, 0x68, 0x12,
+	0x32, 0x0a, 0x05, 0x69, 0x6e, 0x64, 0x65, 0x78, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c,
+	0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66,
+	0x2e, 0x55, 0x49, 0x6e, 0x74, 0x33, 0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x05, 0x69, 0x6e,
+	0x64, 0x65, 0x78, 0x12, 0x37, 0x0a, 0x04, 0x72, 0x6f, 0x77, 0x73, 0x18, 0x02, 0x20, 0x03, 0x28,
+	0x0b, 0x32, 0x23, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74,
+	0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69, 0x63, 0x4f, 0x62, 0x6a,
+	0x65, 0x63, 0x74, 0x52, 0x6f, 0x77, 0x52, 0x04, 0x72, 0x6f, 0x77, 0x73, 0x22, 0xd6, 0x01, 0x0a,
+	0x10, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69, 0x63, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x52, 0x6f,
+	0x77, 0x12, 0x12, 0x0a, 0x04, 0x6b, 0x69, 0x6e, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52,
+	0x04, 0x6b, 0x69, 0x6e, 0x64, 0x12, 0x14, 0x0a, 0x05, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x18, 0x02,
+	0x20, 0x01, 0x28, 0x09, 0x52, 0x05, 0x74, 0x6f, 0x70, 0x69, 0x63, 0x12, 0x1c, 0x0a, 0x09, 0x6e,
+	0x61, 0x74, 0x69, 0x76, 0x65, 0x5f, 0x69, 0x64, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x09,
+	0x6e, 0x61, 0x74, 0x69, 0x76, 0x65, 0x5f, 0x69, 0x64, 0x12, 0x3d, 0x0a, 0x05, 0x62, 0x79, 0x74,
+	0x65, 0x73, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x27, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e,
+	0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x54, 0x72, 0x61,
+	0x66, 0x66, 0x69, 0x63, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x41, 0x6d, 0x6f, 0x75, 0x6e, 0x74,
+	0x73, 0x52, 0x05, 0x62, 0x79, 0x74, 0x65, 0x73, 0x12, 0x3b, 0x0a, 0x05, 0x61, 0x6c, 0x69, 0x61,
+	0x73, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x25, 0x2e, 0x78, 0x61, 0x74, 0x75, 0x2e, 0x74,
+	0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2e, 0x63, 0x6c, 0x2e, 0x54, 0x72, 0x61, 0x66,
+	0x66, 0x69, 0x63, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x41, 0x6c, 0x69, 0x61, 0x73, 0x52, 0x05,
+	0x61, 0x6c, 0x69, 0x61, 0x73, 0x22, 0xa0, 0x02, 0x0a, 0x14, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69,
+	0x63, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x41, 0x6d, 0x6f, 0x75, 0x6e, 0x74, 0x73, 0x12, 0x3b,
+	0x0a, 0x0a, 0x64, 0x61, 0x74, 0x61, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x18, 0x01, 0x20, 0x01,
+	0x28, 0x0b, 0x32, 0x1b, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74,
+	0x6f, 0x62, 0x75, 0x66, 0x2e, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52,
+	0x0a, 0x64, 0x61, 0x74, 0x61, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x12, 0x41, 0x0a, 0x0d, 0x63,
+	0x6f, 0x6e, 0x74, 0x72, 0x6f, 0x6c, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x18, 0x02, 0x20, 0x01,
+	0x28, 0x0b, 0x32, 0x1b, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74,
+	0x6f, 0x62, 0x75, 0x66, 0x2e, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52,
+	0x0d, 0x63, 0x6f, 0x6e, 0x74, 0x72, 0x6f, 0x6c, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x12, 0x41,
+	0x0a, 0x0d, 0x66, 0x72, 0x61, 0x6d, 0x69, 0x6e, 0x67, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x18,
+	0x03, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1b, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70,
+	0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c,
+	0x75, 0x65, 0x52, 0x0d, 0x66, 0x72, 0x61, 0x6d, 0x69, 0x6e, 0x67, 0x5f, 0x62, 0x79, 0x74, 0x65,
+	0x73, 0x12, 0x45, 0x0a, 0x0f, 0x72, 0x65, 0x66, 0x65, 0x72, 0x65, 0x6e, 0x63, 0x65, 0x5f, 0x62,
+	0x79, 0x74, 0x65, 0x73, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1b, 0x2e, 0x67, 0x6f, 0x6f,
+	0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x49, 0x6e, 0x74,
+	0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0f, 0x72, 0x65, 0x66, 0x65, 0x72, 0x65, 0x6e,
+	0x63, 0x65, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x22, 0xf8, 0x01, 0x0a, 0x12, 0x54, 0x72, 0x61,
+	0x66, 0x66, 0x69, 0x63, 0x4f, 0x62, 0x6a, 0x65, 0x63, 0x74, 0x41, 0x6c, 0x69, 0x61, 0x73, 0x12,
+	0x12, 0x0a, 0x04, 0x72, 0x75, 0x6c, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04, 0x72,
+	0x75, 0x6c, 0x65, 0x12, 0x1e, 0x0a, 0x0a, 0x63, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x6d, 0x65, 0x6e,
+	0x74, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0a, 0x63, 0x6f, 0x6d, 0x6d, 0x69, 0x74, 0x6d,
+	0x65, 0x6e, 0x74, 0x12, 0x30, 0x0a, 0x04, 0x73, 0x6c, 0x6f, 0x74, 0x18, 0x03, 0x20, 0x01, 0x28,
+	0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f,
+	0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52,
+	0x04, 0x73, 0x6c, 0x6f, 0x74, 0x12, 0x40, 0x0a, 0x0c, 0x63, 0x6f, 0x6c, 0x75, 0x6d, 0x6e, 0x5f,
+	0x69, 0x6e, 0x64, 0x65, 0x78, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f,
+	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49,
+	0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0c, 0x63, 0x6f, 0x6c, 0x75, 0x6d,
+	0x6e, 0x5f, 0x69, 0x6e, 0x64, 0x65, 0x78, 0x12, 0x1e, 0x0a, 0x0a, 0x70, 0x72, 0x6f, 0x76, 0x65,
+	0x6e, 0x61, 0x6e, 0x63, 0x65, 0x18, 0x05, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0a, 0x70, 0x72, 0x6f,
+	0x76, 0x65, 0x6e, 0x61, 0x6e, 0x63, 0x65, 0x12, 0x1a, 0x0a, 0x08, 0x65, 0x76, 0x69, 0x64, 0x65,
+	0x6e, 0x63, 0x65, 0x18, 0x06, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x65, 0x76, 0x69, 0x64, 0x65,
+	0x6e, 0x63, 0x65, 0x22, 0x81, 0x02, 0x0a, 0x11, 0x54, 0x72, 0x61, 0x66, 0x66, 0x69, 0x63, 0x4f,
+	0x62, 0x6a, 0x65, 0x63, 0x74, 0x53, 0x65, 0x61, 0x6c, 0x12, 0x3e, 0x0a, 0x0b, 0x62, 0x61, 0x74,
+	0x63, 0x68, 0x5f, 0x63, 0x6f, 0x75, 0x6e, 0x74, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c,
+	0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66,
+	0x2e, 0x55, 0x49, 0x6e, 0x74, 0x33, 0x32, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x0b, 0x62, 0x61,
+	0x74, 0x63, 0x68, 0x5f, 0x63, 0x6f, 0x75, 0x6e, 0x74, 0x12, 0x16, 0x0a, 0x06, 0x73, 0x74, 0x61,
+	0x74, 0x75, 0x73, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x73, 0x74, 0x61, 0x74, 0x75,
+	0x73, 0x12, 0x47, 0x0a, 0x10, 0x75, 0x6e, 0x72, 0x65, 0x73, 0x6f, 0x6c, 0x76, 0x65, 0x64, 0x5f,
+	0x62, 0x79, 0x74, 0x65, 0x73, 0x18, 0x03, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1b, 0x2e, 0x67, 0x6f,
+	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x49, 0x6e,
+	0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x10, 0x75, 0x6e, 0x72, 0x65, 0x73, 0x6f,
+	0x6c, 0x76, 0x65, 0x64, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x12, 0x4b, 0x0a, 0x12, 0x63, 0x61,
+	0x70, 0x74, 0x75, 0x72, 0x65, 0x5f, 0x6c, 0x6f, 0x73, 0x74, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73,
+	0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1b, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e,
+	0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61,
+	0x6c, 0x75, 0x65, 0x52, 0x12, 0x63, 0x61, 0x70, 0x74, 0x75, 0x72, 0x65, 0x5f, 0x6c, 0x6f, 0x73,
+	0x74, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x42, 0x34, 0x5a, 0x32, 0x67, 0x69, 0x74, 0x68, 0x75,
+	0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x65, 0x74, 0x68, 0x70, 0x61, 0x6e, 0x64, 0x61, 0x6f, 0x70,
+	0x73, 0x2f, 0x78, 0x61, 0x74, 0x75, 0x2f, 0x70, 0x6b, 0x67, 0x2f, 0x70, 0x72, 0x6f, 0x74, 0x6f,
+	0x2f, 0x74, 0x65, 0x6c, 0x65, 0x6d, 0x65, 0x74, 0x72, 0x79, 0x2f, 0x63, 0x6c, 0x62, 0x06, 0x70,
+	0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (
@@ -2826,118 +3987,166 @@ func file_pkg_proto_telemetry_cl_cl_proto_rawDescGZIP() []byte {
 	return file_pkg_proto_telemetry_cl_cl_proto_rawDescData
 }
 
-var file_pkg_proto_telemetry_cl_cl_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_pkg_proto_telemetry_cl_cl_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_pkg_proto_telemetry_cl_cl_proto_goTypes = []any{
-	(*Time)(nil),                   // 0: xatu.telemetry.cl.Time
-	(*Point)(nil),                  // 1: xatu.telemetry.cl.Point
-	(*Message)(nil),                // 2: xatu.telemetry.cl.Message
-	(*Object)(nil),                 // 3: xatu.telemetry.cl.Object
-	(*Hook)(nil),                   // 4: xatu.telemetry.cl.Hook
-	(*Coverage)(nil),               // 5: xatu.telemetry.cl.Coverage
-	(*Context)(nil),                // 6: xatu.telemetry.cl.Context
-	(*ObjectPublished)(nil),        // 7: xatu.telemetry.cl.ObjectPublished
-	(*ObjectReceived)(nil),         // 8: xatu.telemetry.cl.ObjectReceived
-	(*ObjectProcessed)(nil),        // 9: xatu.telemetry.cl.ObjectProcessed
-	(*Admission)(nil),              // 10: xatu.telemetry.cl.Admission
-	(*Closed)(nil),                 // 11: xatu.telemetry.cl.Closed
-	(*PublicationResult)(nil),      // 12: xatu.telemetry.cl.PublicationResult
-	(*ObjectPublication)(nil),      // 13: xatu.telemetry.cl.ObjectPublication
-	(*ObjectStage)(nil),            // 14: xatu.telemetry.cl.ObjectStage
-	(*TrafficCapability)(nil),      // 15: xatu.telemetry.cl.TrafficCapability
-	(*TrafficDescriptor)(nil),      // 16: xatu.telemetry.cl.TrafficDescriptor
-	(*StreamIo)(nil),               // 17: xatu.telemetry.cl.StreamIo
-	(*RpcIoHook)(nil),              // 18: xatu.telemetry.cl.RpcIoHook
-	(*RpcMethodCoverage)(nil),      // 19: xatu.telemetry.cl.RpcMethodCoverage
-	(*RpcIo)(nil),                  // 20: xatu.telemetry.cl.RpcIo
-	(*WaggleIo)(nil),               // 21: xatu.telemetry.cl.WaggleIo
-	(*TrafficContext)(nil),         // 22: xatu.telemetry.cl.TrafficContext
-	(*wrapperspb.UInt64Value)(nil), // 23: google.protobuf.UInt64Value
-	(*telemetry.Envelope)(nil),     // 24: xatu.telemetry.Envelope
+	(*Time)(nil),                      // 0: xatu.telemetry.cl.Time
+	(*Point)(nil),                     // 1: xatu.telemetry.cl.Point
+	(*Message)(nil),                   // 2: xatu.telemetry.cl.Message
+	(*Object)(nil),                    // 3: xatu.telemetry.cl.Object
+	(*Hook)(nil),                      // 4: xatu.telemetry.cl.Hook
+	(*Coverage)(nil),                  // 5: xatu.telemetry.cl.Coverage
+	(*Context)(nil),                   // 6: xatu.telemetry.cl.Context
+	(*ObjectPublished)(nil),           // 7: xatu.telemetry.cl.ObjectPublished
+	(*ObjectReceived)(nil),            // 8: xatu.telemetry.cl.ObjectReceived
+	(*ObjectProcessed)(nil),           // 9: xatu.telemetry.cl.ObjectProcessed
+	(*Admission)(nil),                 // 10: xatu.telemetry.cl.Admission
+	(*Closed)(nil),                    // 11: xatu.telemetry.cl.Closed
+	(*PublicationResult)(nil),         // 12: xatu.telemetry.cl.PublicationResult
+	(*ObjectPublication)(nil),         // 13: xatu.telemetry.cl.ObjectPublication
+	(*ObjectStage)(nil),               // 14: xatu.telemetry.cl.ObjectStage
+	(*TrafficCapability)(nil),         // 15: xatu.telemetry.cl.TrafficCapability
+	(*TrafficDescriptor)(nil),         // 16: xatu.telemetry.cl.TrafficDescriptor
+	(*StreamIo)(nil),                  // 17: xatu.telemetry.cl.StreamIo
+	(*RpcIoHook)(nil),                 // 18: xatu.telemetry.cl.RpcIoHook
+	(*RpcMethodCoverage)(nil),         // 19: xatu.telemetry.cl.RpcMethodCoverage
+	(*RpcIo)(nil),                     // 20: xatu.telemetry.cl.RpcIo
+	(*WaggleIo)(nil),                  // 21: xatu.telemetry.cl.WaggleIo
+	(*TrafficContext)(nil),            // 22: xatu.telemetry.cl.TrafficContext
+	(*ProtocolIo)(nil),                // 23: xatu.telemetry.cl.ProtocolIo
+	(*ProtocolIoDirection)(nil),       // 24: xatu.telemetry.cl.ProtocolIoDirection
+	(*ProtocolIoTopicResolution)(nil), // 25: xatu.telemetry.cl.ProtocolIoTopicResolution
+	(*ProtocolIoObjectBounds)(nil),    // 26: xatu.telemetry.cl.ProtocolIoObjectBounds
+	(*ProtocolIoCategory)(nil),        // 27: xatu.telemetry.cl.ProtocolIoCategory
+	(*ProtocolIoObjectKind)(nil),      // 28: xatu.telemetry.cl.ProtocolIoObjectKind
+	(*TrafficObjectBytes)(nil),        // 29: xatu.telemetry.cl.TrafficObjectBytes
+	(*TrafficObjectBatch)(nil),        // 30: xatu.telemetry.cl.TrafficObjectBatch
+	(*TrafficObjectRow)(nil),          // 31: xatu.telemetry.cl.TrafficObjectRow
+	(*TrafficObjectAmounts)(nil),      // 32: xatu.telemetry.cl.TrafficObjectAmounts
+	(*TrafficObjectAlias)(nil),        // 33: xatu.telemetry.cl.TrafficObjectAlias
+	(*TrafficObjectSeal)(nil),         // 34: xatu.telemetry.cl.TrafficObjectSeal
+	(*wrapperspb.UInt64Value)(nil),    // 35: google.protobuf.UInt64Value
+	(*telemetry.Envelope)(nil),        // 36: xatu.telemetry.Envelope
+	(*wrapperspb.UInt32Value)(nil),    // 37: google.protobuf.UInt32Value
+	(*wrapperspb.Int64Value)(nil),     // 38: google.protobuf.Int64Value
 }
 var file_pkg_proto_telemetry_cl_cl_proto_depIdxs = []int32{
-	23, // 0: xatu.telemetry.cl.Time.unix_ns:type_name -> google.protobuf.UInt64Value
-	23, // 1: xatu.telemetry.cl.Time.mono_ns:type_name -> google.protobuf.UInt64Value
-	0,  // 2: xatu.telemetry.cl.Point.time:type_name -> xatu.telemetry.cl.Time
-	23, // 3: xatu.telemetry.cl.Object.slot:type_name -> google.protobuf.UInt64Value
-	23, // 4: xatu.telemetry.cl.Object.proposer_index:type_name -> google.protobuf.UInt64Value
-	23, // 5: xatu.telemetry.cl.Object.builder_index:type_name -> google.protobuf.UInt64Value
-	4,  // 6: xatu.telemetry.cl.Coverage.handoff:type_name -> xatu.telemetry.cl.Hook
-	4,  // 7: xatu.telemetry.cl.Coverage.network_result:type_name -> xatu.telemetry.cl.Hook
-	4,  // 8: xatu.telemetry.cl.Coverage.receipt:type_name -> xatu.telemetry.cl.Hook
-	4,  // 9: xatu.telemetry.cl.Coverage.decode:type_name -> xatu.telemetry.cl.Hook
-	4,  // 10: xatu.telemetry.cl.Coverage.validation:type_name -> xatu.telemetry.cl.Hook
-	4,  // 11: xatu.telemetry.cl.Coverage.import_hook:type_name -> xatu.telemetry.cl.Hook
-	4,  // 12: xatu.telemetry.cl.Coverage.payload_available:type_name -> xatu.telemetry.cl.Hook
-	4,  // 13: xatu.telemetry.cl.Coverage.execution_validation:type_name -> xatu.telemetry.cl.Hook
-	24, // 14: xatu.telemetry.cl.Context.envelope:type_name -> xatu.telemetry.Envelope
-	23, // 15: xatu.telemetry.cl.Context.genesis_time_unix_seconds:type_name -> google.protobuf.UInt64Value
-	23, // 16: xatu.telemetry.cl.Context.slot_duration_ns:type_name -> google.protobuf.UInt64Value
-	23, // 17: xatu.telemetry.cl.Context.wall_resolution_ns:type_name -> google.protobuf.UInt64Value
-	23, // 18: xatu.telemetry.cl.Context.monotonic_resolution_ns:type_name -> google.protobuf.UInt64Value
-	5,  // 19: xatu.telemetry.cl.Context.coverage:type_name -> xatu.telemetry.cl.Coverage
-	23, // 20: xatu.telemetry.cl.Context.dedup_slots:type_name -> google.protobuf.UInt64Value
-	23, // 21: xatu.telemetry.cl.Context.max_tracked_receipts:type_name -> google.protobuf.UInt64Value
-	23, // 22: xatu.telemetry.cl.Context.summary_timeout_slots:type_name -> google.protobuf.UInt64Value
-	24, // 23: xatu.telemetry.cl.ObjectPublished.envelope:type_name -> xatu.telemetry.Envelope
-	3,  // 24: xatu.telemetry.cl.ObjectPublished.object:type_name -> xatu.telemetry.cl.Object
-	2,  // 25: xatu.telemetry.cl.ObjectPublished.message:type_name -> xatu.telemetry.cl.Message
-	0,  // 26: xatu.telemetry.cl.ObjectPublished.handoff:type_name -> xatu.telemetry.cl.Time
-	1,  // 27: xatu.telemetry.cl.ObjectPublished.invoked:type_name -> xatu.telemetry.cl.Point
-	1,  // 28: xatu.telemetry.cl.ObjectPublished.returned:type_name -> xatu.telemetry.cl.Point
-	0,  // 29: xatu.telemetry.cl.ObjectPublished.terminal:type_name -> xatu.telemetry.cl.Time
-	24, // 30: xatu.telemetry.cl.ObjectReceived.envelope:type_name -> xatu.telemetry.Envelope
-	2,  // 31: xatu.telemetry.cl.ObjectReceived.message:type_name -> xatu.telemetry.cl.Message
-	0,  // 32: xatu.telemetry.cl.ObjectReceived.received:type_name -> xatu.telemetry.cl.Time
-	24, // 33: xatu.telemetry.cl.ObjectProcessed.envelope:type_name -> xatu.telemetry.Envelope
-	3,  // 34: xatu.telemetry.cl.ObjectProcessed.object:type_name -> xatu.telemetry.cl.Object
-	2,  // 35: xatu.telemetry.cl.ObjectProcessed.message:type_name -> xatu.telemetry.cl.Message
-	0,  // 36: xatu.telemetry.cl.ObjectProcessed.admitted:type_name -> xatu.telemetry.cl.Time
-	1,  // 37: xatu.telemetry.cl.ObjectProcessed.decode_started:type_name -> xatu.telemetry.cl.Point
-	1,  // 38: xatu.telemetry.cl.ObjectProcessed.decode_finished:type_name -> xatu.telemetry.cl.Point
-	1,  // 39: xatu.telemetry.cl.ObjectProcessed.validation_started:type_name -> xatu.telemetry.cl.Point
-	1,  // 40: xatu.telemetry.cl.ObjectProcessed.validation_finished:type_name -> xatu.telemetry.cl.Point
-	0,  // 41: xatu.telemetry.cl.ObjectProcessed.terminal:type_name -> xatu.telemetry.cl.Time
-	1,  // 42: xatu.telemetry.cl.ObjectProcessed.imported:type_name -> xatu.telemetry.cl.Point
-	1,  // 43: xatu.telemetry.cl.ObjectProcessed.payload_available:type_name -> xatu.telemetry.cl.Point
-	1,  // 44: xatu.telemetry.cl.ObjectProcessed.execution_validated:type_name -> xatu.telemetry.cl.Point
-	1,  // 45: xatu.telemetry.cl.ObjectProcessed.submitted:type_name -> xatu.telemetry.cl.Point
-	10, // 46: xatu.telemetry.cl.ObjectProcessed.admission:type_name -> xatu.telemetry.cl.Admission
-	11, // 47: xatu.telemetry.cl.ObjectProcessed.closed:type_name -> xatu.telemetry.cl.Closed
-	1,  // 48: xatu.telemetry.cl.Admission.at:type_name -> xatu.telemetry.cl.Point
-	0,  // 49: xatu.telemetry.cl.Closed.at:type_name -> xatu.telemetry.cl.Time
-	1,  // 50: xatu.telemetry.cl.PublicationResult.at:type_name -> xatu.telemetry.cl.Point
-	24, // 51: xatu.telemetry.cl.ObjectPublication.envelope:type_name -> xatu.telemetry.Envelope
-	3,  // 52: xatu.telemetry.cl.ObjectPublication.object:type_name -> xatu.telemetry.cl.Object
-	2,  // 53: xatu.telemetry.cl.ObjectPublication.message:type_name -> xatu.telemetry.cl.Message
-	1,  // 54: xatu.telemetry.cl.ObjectPublication.handoff:type_name -> xatu.telemetry.cl.Point
-	1,  // 55: xatu.telemetry.cl.ObjectPublication.invoked:type_name -> xatu.telemetry.cl.Point
-	12, // 56: xatu.telemetry.cl.ObjectPublication.result:type_name -> xatu.telemetry.cl.PublicationResult
-	11, // 57: xatu.telemetry.cl.ObjectPublication.closed:type_name -> xatu.telemetry.cl.Closed
-	24, // 58: xatu.telemetry.cl.ObjectStage.envelope:type_name -> xatu.telemetry.Envelope
-	3,  // 59: xatu.telemetry.cl.ObjectStage.object:type_name -> xatu.telemetry.cl.Object
-	2,  // 60: xatu.telemetry.cl.ObjectStage.message:type_name -> xatu.telemetry.cl.Message
-	0,  // 61: xatu.telemetry.cl.ObjectStage.observed:type_name -> xatu.telemetry.cl.Time
-	15, // 62: xatu.telemetry.cl.TrafficDescriptor.rx:type_name -> xatu.telemetry.cl.TrafficCapability
-	15, // 63: xatu.telemetry.cl.TrafficDescriptor.tx:type_name -> xatu.telemetry.cl.TrafficCapability
-	15, // 64: xatu.telemetry.cl.StreamIo.rx:type_name -> xatu.telemetry.cl.TrafficCapability
-	15, // 65: xatu.telemetry.cl.StreamIo.tx:type_name -> xatu.telemetry.cl.TrafficCapability
-	18, // 66: xatu.telemetry.cl.RpcIo.rx:type_name -> xatu.telemetry.cl.RpcIoHook
-	18, // 67: xatu.telemetry.cl.RpcIo.tx:type_name -> xatu.telemetry.cl.RpcIoHook
-	19, // 68: xatu.telemetry.cl.RpcIo.methods:type_name -> xatu.telemetry.cl.RpcMethodCoverage
-	15, // 69: xatu.telemetry.cl.WaggleIo.rx:type_name -> xatu.telemetry.cl.TrafficCapability
-	15, // 70: xatu.telemetry.cl.WaggleIo.tx:type_name -> xatu.telemetry.cl.TrafficCapability
-	24, // 71: xatu.telemetry.cl.TrafficContext.envelope:type_name -> xatu.telemetry.Envelope
-	23, // 72: xatu.telemetry.cl.TrafficContext.genesis_time_unix_ns:type_name -> google.protobuf.UInt64Value
-	23, // 73: xatu.telemetry.cl.TrafficContext.slot_duration_ns:type_name -> google.protobuf.UInt64Value
-	16, // 74: xatu.telemetry.cl.TrafficContext.descriptors:type_name -> xatu.telemetry.cl.TrafficDescriptor
-	17, // 75: xatu.telemetry.cl.TrafficContext.stream_io:type_name -> xatu.telemetry.cl.StreamIo
-	20, // 76: xatu.telemetry.cl.TrafficContext.rpc_io:type_name -> xatu.telemetry.cl.RpcIo
-	21, // 77: xatu.telemetry.cl.TrafficContext.waggle_io:type_name -> xatu.telemetry.cl.WaggleIo
-	78, // [78:78] is the sub-list for method output_type
-	78, // [78:78] is the sub-list for method input_type
-	78, // [78:78] is the sub-list for extension type_name
-	78, // [78:78] is the sub-list for extension extendee
-	0,  // [0:78] is the sub-list for field type_name
+	35,  // 0: xatu.telemetry.cl.Time.unix_ns:type_name -> google.protobuf.UInt64Value
+	35,  // 1: xatu.telemetry.cl.Time.mono_ns:type_name -> google.protobuf.UInt64Value
+	0,   // 2: xatu.telemetry.cl.Point.time:type_name -> xatu.telemetry.cl.Time
+	35,  // 3: xatu.telemetry.cl.Object.slot:type_name -> google.protobuf.UInt64Value
+	35,  // 4: xatu.telemetry.cl.Object.proposer_index:type_name -> google.protobuf.UInt64Value
+	35,  // 5: xatu.telemetry.cl.Object.builder_index:type_name -> google.protobuf.UInt64Value
+	4,   // 6: xatu.telemetry.cl.Coverage.handoff:type_name -> xatu.telemetry.cl.Hook
+	4,   // 7: xatu.telemetry.cl.Coverage.network_result:type_name -> xatu.telemetry.cl.Hook
+	4,   // 8: xatu.telemetry.cl.Coverage.receipt:type_name -> xatu.telemetry.cl.Hook
+	4,   // 9: xatu.telemetry.cl.Coverage.decode:type_name -> xatu.telemetry.cl.Hook
+	4,   // 10: xatu.telemetry.cl.Coverage.validation:type_name -> xatu.telemetry.cl.Hook
+	4,   // 11: xatu.telemetry.cl.Coverage.import_hook:type_name -> xatu.telemetry.cl.Hook
+	4,   // 12: xatu.telemetry.cl.Coverage.payload_available:type_name -> xatu.telemetry.cl.Hook
+	4,   // 13: xatu.telemetry.cl.Coverage.execution_validation:type_name -> xatu.telemetry.cl.Hook
+	36,  // 14: xatu.telemetry.cl.Context.envelope:type_name -> xatu.telemetry.Envelope
+	35,  // 15: xatu.telemetry.cl.Context.genesis_time_unix_seconds:type_name -> google.protobuf.UInt64Value
+	35,  // 16: xatu.telemetry.cl.Context.slot_duration_ns:type_name -> google.protobuf.UInt64Value
+	35,  // 17: xatu.telemetry.cl.Context.wall_resolution_ns:type_name -> google.protobuf.UInt64Value
+	35,  // 18: xatu.telemetry.cl.Context.monotonic_resolution_ns:type_name -> google.protobuf.UInt64Value
+	5,   // 19: xatu.telemetry.cl.Context.coverage:type_name -> xatu.telemetry.cl.Coverage
+	35,  // 20: xatu.telemetry.cl.Context.dedup_slots:type_name -> google.protobuf.UInt64Value
+	35,  // 21: xatu.telemetry.cl.Context.max_tracked_receipts:type_name -> google.protobuf.UInt64Value
+	35,  // 22: xatu.telemetry.cl.Context.summary_timeout_slots:type_name -> google.protobuf.UInt64Value
+	36,  // 23: xatu.telemetry.cl.ObjectPublished.envelope:type_name -> xatu.telemetry.Envelope
+	3,   // 24: xatu.telemetry.cl.ObjectPublished.object:type_name -> xatu.telemetry.cl.Object
+	2,   // 25: xatu.telemetry.cl.ObjectPublished.message:type_name -> xatu.telemetry.cl.Message
+	0,   // 26: xatu.telemetry.cl.ObjectPublished.handoff:type_name -> xatu.telemetry.cl.Time
+	1,   // 27: xatu.telemetry.cl.ObjectPublished.invoked:type_name -> xatu.telemetry.cl.Point
+	1,   // 28: xatu.telemetry.cl.ObjectPublished.returned:type_name -> xatu.telemetry.cl.Point
+	0,   // 29: xatu.telemetry.cl.ObjectPublished.terminal:type_name -> xatu.telemetry.cl.Time
+	36,  // 30: xatu.telemetry.cl.ObjectReceived.envelope:type_name -> xatu.telemetry.Envelope
+	2,   // 31: xatu.telemetry.cl.ObjectReceived.message:type_name -> xatu.telemetry.cl.Message
+	0,   // 32: xatu.telemetry.cl.ObjectReceived.received:type_name -> xatu.telemetry.cl.Time
+	36,  // 33: xatu.telemetry.cl.ObjectProcessed.envelope:type_name -> xatu.telemetry.Envelope
+	3,   // 34: xatu.telemetry.cl.ObjectProcessed.object:type_name -> xatu.telemetry.cl.Object
+	2,   // 35: xatu.telemetry.cl.ObjectProcessed.message:type_name -> xatu.telemetry.cl.Message
+	0,   // 36: xatu.telemetry.cl.ObjectProcessed.admitted:type_name -> xatu.telemetry.cl.Time
+	1,   // 37: xatu.telemetry.cl.ObjectProcessed.decode_started:type_name -> xatu.telemetry.cl.Point
+	1,   // 38: xatu.telemetry.cl.ObjectProcessed.decode_finished:type_name -> xatu.telemetry.cl.Point
+	1,   // 39: xatu.telemetry.cl.ObjectProcessed.validation_started:type_name -> xatu.telemetry.cl.Point
+	1,   // 40: xatu.telemetry.cl.ObjectProcessed.validation_finished:type_name -> xatu.telemetry.cl.Point
+	0,   // 41: xatu.telemetry.cl.ObjectProcessed.terminal:type_name -> xatu.telemetry.cl.Time
+	1,   // 42: xatu.telemetry.cl.ObjectProcessed.imported:type_name -> xatu.telemetry.cl.Point
+	1,   // 43: xatu.telemetry.cl.ObjectProcessed.payload_available:type_name -> xatu.telemetry.cl.Point
+	1,   // 44: xatu.telemetry.cl.ObjectProcessed.execution_validated:type_name -> xatu.telemetry.cl.Point
+	1,   // 45: xatu.telemetry.cl.ObjectProcessed.submitted:type_name -> xatu.telemetry.cl.Point
+	10,  // 46: xatu.telemetry.cl.ObjectProcessed.admission:type_name -> xatu.telemetry.cl.Admission
+	11,  // 47: xatu.telemetry.cl.ObjectProcessed.closed:type_name -> xatu.telemetry.cl.Closed
+	1,   // 48: xatu.telemetry.cl.Admission.at:type_name -> xatu.telemetry.cl.Point
+	0,   // 49: xatu.telemetry.cl.Closed.at:type_name -> xatu.telemetry.cl.Time
+	1,   // 50: xatu.telemetry.cl.PublicationResult.at:type_name -> xatu.telemetry.cl.Point
+	36,  // 51: xatu.telemetry.cl.ObjectPublication.envelope:type_name -> xatu.telemetry.Envelope
+	3,   // 52: xatu.telemetry.cl.ObjectPublication.object:type_name -> xatu.telemetry.cl.Object
+	2,   // 53: xatu.telemetry.cl.ObjectPublication.message:type_name -> xatu.telemetry.cl.Message
+	1,   // 54: xatu.telemetry.cl.ObjectPublication.handoff:type_name -> xatu.telemetry.cl.Point
+	1,   // 55: xatu.telemetry.cl.ObjectPublication.invoked:type_name -> xatu.telemetry.cl.Point
+	12,  // 56: xatu.telemetry.cl.ObjectPublication.result:type_name -> xatu.telemetry.cl.PublicationResult
+	11,  // 57: xatu.telemetry.cl.ObjectPublication.closed:type_name -> xatu.telemetry.cl.Closed
+	36,  // 58: xatu.telemetry.cl.ObjectStage.envelope:type_name -> xatu.telemetry.Envelope
+	3,   // 59: xatu.telemetry.cl.ObjectStage.object:type_name -> xatu.telemetry.cl.Object
+	2,   // 60: xatu.telemetry.cl.ObjectStage.message:type_name -> xatu.telemetry.cl.Message
+	0,   // 61: xatu.telemetry.cl.ObjectStage.observed:type_name -> xatu.telemetry.cl.Time
+	15,  // 62: xatu.telemetry.cl.TrafficDescriptor.rx:type_name -> xatu.telemetry.cl.TrafficCapability
+	15,  // 63: xatu.telemetry.cl.TrafficDescriptor.tx:type_name -> xatu.telemetry.cl.TrafficCapability
+	15,  // 64: xatu.telemetry.cl.StreamIo.rx:type_name -> xatu.telemetry.cl.TrafficCapability
+	15,  // 65: xatu.telemetry.cl.StreamIo.tx:type_name -> xatu.telemetry.cl.TrafficCapability
+	18,  // 66: xatu.telemetry.cl.RpcIo.rx:type_name -> xatu.telemetry.cl.RpcIoHook
+	18,  // 67: xatu.telemetry.cl.RpcIo.tx:type_name -> xatu.telemetry.cl.RpcIoHook
+	19,  // 68: xatu.telemetry.cl.RpcIo.methods:type_name -> xatu.telemetry.cl.RpcMethodCoverage
+	15,  // 69: xatu.telemetry.cl.WaggleIo.rx:type_name -> xatu.telemetry.cl.TrafficCapability
+	15,  // 70: xatu.telemetry.cl.WaggleIo.tx:type_name -> xatu.telemetry.cl.TrafficCapability
+	36,  // 71: xatu.telemetry.cl.TrafficContext.envelope:type_name -> xatu.telemetry.Envelope
+	35,  // 72: xatu.telemetry.cl.TrafficContext.genesis_time_unix_ns:type_name -> google.protobuf.UInt64Value
+	35,  // 73: xatu.telemetry.cl.TrafficContext.slot_duration_ns:type_name -> google.protobuf.UInt64Value
+	16,  // 74: xatu.telemetry.cl.TrafficContext.descriptors:type_name -> xatu.telemetry.cl.TrafficDescriptor
+	17,  // 75: xatu.telemetry.cl.TrafficContext.stream_io:type_name -> xatu.telemetry.cl.StreamIo
+	20,  // 76: xatu.telemetry.cl.TrafficContext.rpc_io:type_name -> xatu.telemetry.cl.RpcIo
+	21,  // 77: xatu.telemetry.cl.TrafficContext.waggle_io:type_name -> xatu.telemetry.cl.WaggleIo
+	23,  // 78: xatu.telemetry.cl.TrafficContext.protocol_io:type_name -> xatu.telemetry.cl.ProtocolIo
+	24,  // 79: xatu.telemetry.cl.ProtocolIo.directions:type_name -> xatu.telemetry.cl.ProtocolIoDirection
+	27,  // 80: xatu.telemetry.cl.ProtocolIo.categories:type_name -> xatu.telemetry.cl.ProtocolIoCategory
+	28,  // 81: xatu.telemetry.cl.ProtocolIo.object_kinds:type_name -> xatu.telemetry.cl.ProtocolIoObjectKind
+	15,  // 82: xatu.telemetry.cl.ProtocolIoDirection.total:type_name -> xatu.telemetry.cl.TrafficCapability
+	15,  // 83: xatu.telemetry.cl.ProtocolIoDirection.partition:type_name -> xatu.telemetry.cl.TrafficCapability
+	25,  // 84: xatu.telemetry.cl.ProtocolIoDirection.id_topic_resolution:type_name -> xatu.telemetry.cl.ProtocolIoTopicResolution
+	26,  // 85: xatu.telemetry.cl.ProtocolIoDirection.objects:type_name -> xatu.telemetry.cl.ProtocolIoObjectBounds
+	37,  // 86: xatu.telemetry.cl.ProtocolIoTopicResolution.max_entries:type_name -> google.protobuf.UInt32Value
+	35,  // 87: xatu.telemetry.cl.ProtocolIoTopicResolution.max_age_ns:type_name -> google.protobuf.UInt64Value
+	18,  // 88: xatu.telemetry.cl.ProtocolIoObjectBounds.hook:type_name -> xatu.telemetry.cl.RpcIoHook
+	35,  // 89: xatu.telemetry.cl.ProtocolIoObjectBounds.followup_ns:type_name -> google.protobuf.UInt64Value
+	35,  // 90: xatu.telemetry.cl.ProtocolIoObjectBounds.max_window_ns:type_name -> google.protobuf.UInt64Value
+	37,  // 91: xatu.telemetry.cl.ProtocolIoObjectBounds.max_rows_per_window:type_name -> google.protobuf.UInt32Value
+	37,  // 92: xatu.telemetry.cl.ProtocolIoObjectBounds.max_pending_windows:type_name -> google.protobuf.UInt32Value
+	36,  // 93: xatu.telemetry.cl.TrafficObjectBytes.envelope:type_name -> xatu.telemetry.Envelope
+	35,  // 94: xatu.telemetry.cl.TrafficObjectBytes.window_start_unix_ns:type_name -> google.protobuf.UInt64Value
+	35,  // 95: xatu.telemetry.cl.TrafficObjectBytes.window_end_unix_ns:type_name -> google.protobuf.UInt64Value
+	35,  // 96: xatu.telemetry.cl.TrafficObjectBytes.clock_uncertain_since_unix_ns:type_name -> google.protobuf.UInt64Value
+	30,  // 97: xatu.telemetry.cl.TrafficObjectBytes.batch:type_name -> xatu.telemetry.cl.TrafficObjectBatch
+	34,  // 98: xatu.telemetry.cl.TrafficObjectBytes.seal:type_name -> xatu.telemetry.cl.TrafficObjectSeal
+	37,  // 99: xatu.telemetry.cl.TrafficObjectBatch.index:type_name -> google.protobuf.UInt32Value
+	31,  // 100: xatu.telemetry.cl.TrafficObjectBatch.rows:type_name -> xatu.telemetry.cl.TrafficObjectRow
+	32,  // 101: xatu.telemetry.cl.TrafficObjectRow.bytes:type_name -> xatu.telemetry.cl.TrafficObjectAmounts
+	33,  // 102: xatu.telemetry.cl.TrafficObjectRow.alias:type_name -> xatu.telemetry.cl.TrafficObjectAlias
+	38,  // 103: xatu.telemetry.cl.TrafficObjectAmounts.data_bytes:type_name -> google.protobuf.Int64Value
+	38,  // 104: xatu.telemetry.cl.TrafficObjectAmounts.control_bytes:type_name -> google.protobuf.Int64Value
+	38,  // 105: xatu.telemetry.cl.TrafficObjectAmounts.framing_bytes:type_name -> google.protobuf.Int64Value
+	38,  // 106: xatu.telemetry.cl.TrafficObjectAmounts.reference_bytes:type_name -> google.protobuf.Int64Value
+	35,  // 107: xatu.telemetry.cl.TrafficObjectAlias.slot:type_name -> google.protobuf.UInt64Value
+	35,  // 108: xatu.telemetry.cl.TrafficObjectAlias.column_index:type_name -> google.protobuf.UInt64Value
+	37,  // 109: xatu.telemetry.cl.TrafficObjectSeal.batch_count:type_name -> google.protobuf.UInt32Value
+	38,  // 110: xatu.telemetry.cl.TrafficObjectSeal.unresolved_bytes:type_name -> google.protobuf.Int64Value
+	38,  // 111: xatu.telemetry.cl.TrafficObjectSeal.capture_lost_bytes:type_name -> google.protobuf.Int64Value
+	112, // [112:112] is the sub-list for method output_type
+	112, // [112:112] is the sub-list for method input_type
+	112, // [112:112] is the sub-list for extension type_name
+	112, // [112:112] is the sub-list for extension extendee
+	0,   // [0:112] is the sub-list for field type_name
 }
 
 func init() { file_pkg_proto_telemetry_cl_cl_proto_init() }
@@ -3222,6 +4431,150 @@ func file_pkg_proto_telemetry_cl_cl_proto_init() {
 				return nil
 			}
 		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[23].Exporter = func(v any, i int) any {
+			switch v := v.(*ProtocolIo); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[24].Exporter = func(v any, i int) any {
+			switch v := v.(*ProtocolIoDirection); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[25].Exporter = func(v any, i int) any {
+			switch v := v.(*ProtocolIoTopicResolution); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[26].Exporter = func(v any, i int) any {
+			switch v := v.(*ProtocolIoObjectBounds); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[27].Exporter = func(v any, i int) any {
+			switch v := v.(*ProtocolIoCategory); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[28].Exporter = func(v any, i int) any {
+			switch v := v.(*ProtocolIoObjectKind); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[29].Exporter = func(v any, i int) any {
+			switch v := v.(*TrafficObjectBytes); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[30].Exporter = func(v any, i int) any {
+			switch v := v.(*TrafficObjectBatch); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[31].Exporter = func(v any, i int) any {
+			switch v := v.(*TrafficObjectRow); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[32].Exporter = func(v any, i int) any {
+			switch v := v.(*TrafficObjectAmounts); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[33].Exporter = func(v any, i int) any {
+			switch v := v.(*TrafficObjectAlias); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_pkg_proto_telemetry_cl_cl_proto_msgTypes[34].Exporter = func(v any, i int) any {
+			switch v := v.(*TrafficObjectSeal); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -3229,7 +4582,7 @@ func file_pkg_proto_telemetry_cl_cl_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_pkg_proto_telemetry_cl_cl_proto_rawDesc,
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

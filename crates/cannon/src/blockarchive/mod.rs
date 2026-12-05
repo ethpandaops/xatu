@@ -4,6 +4,7 @@ mod listing;
 mod metrics;
 #[cfg(test)]
 mod tests;
+mod verify;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -20,16 +21,18 @@ use futures::{
 };
 use moka::{Expiry, future::Cache, policy::EvictionPolicy};
 use tokio::{sync::Semaphore, time::timeout_at};
-use types::{ChainSpec, Hash256};
+use types::ChainSpec;
 
+pub(crate) use self::verify::{BlockId, CanonicalBlock};
 use self::{
-    decode::{check_links, decode_blocks, decode_envelopes},
+    decode::{decode_blocks, decode_envelopes},
     e2store::{
         FileIndex, TYPE_COMPRESSED_ENVELOPE, TYPE_COMPRESSED_SIGNED_BEACON_BLOCK, era_tail_size,
         indexed_entries, parse_envelope_tail, parse_era_tail, plan_window, slot_index_size,
     },
     listing::{EraFile, Listing, next_page},
     metrics::Metrics,
+    verify::{canonical_block, check_anchor, check_links},
 };
 use crate::{
     beacon::{SharedBlock, SharedEnvelope},
@@ -88,17 +91,8 @@ impl Chain {
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
-pub(crate) struct BlockId {
-    pub(crate) root: Hash256,
-    pub(crate) signature: Vec<u8>,
-}
-
-pub(crate) type CanonicalBlock =
-    Box<dyn Fn(u64) -> BoxFuture<'static, Result<Option<BlockId>>> + Send + Sync>;
-
 #[derive(Clone, Debug)]
-enum FetchError {
+pub(super) enum FetchError {
     Corrupt(String),
     Missing(String),
     Unreachable(String),
@@ -678,27 +672,9 @@ impl Archive {
         let Some(plan) = plan_window(&idx.slots, first, last) else {
             return (Ok(Slots::new()), 0);
         };
-        let want = match timeout_at(deadline.into(), (self.canonical)(plan.anchor)).await {
-            Ok(Ok(Some(id))) => id,
-            Ok(Ok(None)) => return (Err(FetchError::BeaconMissing(plan.anchor)), 0),
-            Ok(Err(e)) => {
-                return (
-                    Err(FetchError::Beacon(format!(
-                        "block at slot {}: {e:#}",
-                        plan.anchor
-                    ))),
-                    0,
-                );
-            }
-            Err(_) => {
-                return (
-                    Err(FetchError::Beacon(format!(
-                        "block at slot {}: context deadline exceeded",
-                        plan.anchor
-                    ))),
-                    0,
-                );
-            }
+        let want = match canonical_block(&self.canonical, plan.anchor, deadline).await {
+            Ok(want) => want,
+            Err(e) => return (Err(e), 0),
         };
         let (raw, mut size) = match self
             .entries(
@@ -731,29 +707,8 @@ impl Archive {
                 );
             }
         };
-        let Some(got) = decoded.get(&plan.anchor) else {
-            return (
-                Err(FetchError::Corrupt(format!(
-                    "{}: no block at indexed slot {}",
-                    file.name, plan.anchor
-                ))),
-                size,
-            );
-        };
-        let got_sig = got.block.signature().serialize().to_vec();
-        if got.root != want.root || got_sig != want.signature {
-            return (
-                Err(FetchError::NotCanonical(format!(
-                    "{} has block {:?} signed {} at slot {}, the beacon node {:?} signed {}",
-                    file.name,
-                    got.root,
-                    crate::util::hex0x(&got_sig),
-                    plan.anchor,
-                    want.root,
-                    crate::util::hex0x(&want.signature)
-                ))),
-                size,
-            );
+        if let Err(e) = check_anchor(&file.name, &decoded, plan.anchor, &want) {
+            return (Err(e), size);
         }
         let mut blocks = HashMap::new();
         let mut slots = Slots::with_capacity((plan.hi - plan.lo + 1) as usize);

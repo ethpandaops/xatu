@@ -14,7 +14,7 @@ use axum::{
 use bls::Signature;
 use ssz::Encode;
 use types::{
-    BeaconBlock, ExecutionBlockHash, ExecutionPayloadEnvelope, ForkName, SignedBeaconBlock,
+    BeaconBlock, ExecutionBlockHash, ExecutionPayloadEnvelope, ForkName, Hash256, SignedBeaconBlock,
     SignedExecutionPayloadEnvelope,
 };
 

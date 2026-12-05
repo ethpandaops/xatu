@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
 use types::Epoch;
+use xatu_ethereum::beacon::error;
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -8,7 +9,7 @@ use xatu_proto::xatu::{
     event::Name,
 };
 
-use crate::{beacon::err, convert::ssz_hex, events::Ctx, util::u64v};
+use crate::{convert::ssz_hex, events::Ctx, util::u64v};
 
 pub(super) async fn proposer_duty_events(ctx: &Ctx, epoch: u64) -> Result<Vec<DecoratedEvent>> {
     let beacon = &ctx.beacon;
@@ -17,7 +18,7 @@ pub(super) async fn proposer_duty_events(ctx: &Ctx, epoch: u64) -> Result<Vec<De
         .client
         .get_validator_duties_proposer(Epoch::new(epoch))
         .await
-        .map_err(err)
+        .map_err(error)
         .context("failed to fetch proposer duties")?
         .data;
     Ok(duties

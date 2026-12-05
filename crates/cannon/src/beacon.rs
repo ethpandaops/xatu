@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::{
-    BeaconNodeHttpClient, Timeouts,
+    BeaconNodeHttpClient,
     mixin::{RequestAccept, ResponseOptional},
     types::{
         Accept, BlockId, CommitteeData, FinalityCheckpointsData, GenericResponse, GenesisData, StateId,
@@ -17,9 +17,7 @@ use eth2::{
 use futures::TryStreamExt;
 use moka::{future::Cache, policy::EvictionPolicy};
 use prometheus::{CounterVec, GaugeVec, HistogramVec};
-use sensitive_url::SensitiveUrl;
 use serde_json::Value;
-use slot_clock::{SlotClock, SystemTimeSlotClock};
 use ssz::Decode;
 use tokio::sync::{Mutex, Semaphore, mpsc};
 use tokio_util::{
@@ -32,12 +30,15 @@ use types::{
     SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Transactions,
 };
 use xatu_common::metrics;
+use xatu_ethereum::{
+    beacon::{self as eth_beacon, ChainConfig, error, is_status, spec_u64},
+    wallclock::Wallclock,
+};
 
 use crate::{
     blockarchive::{self, Archive},
     config::{BeaconConfig, BlockArchiveConfig},
     gloas::GloasEpochState,
-    util,
 };
 
 pub(crate) type E = MainnetEthSpec;
@@ -59,8 +60,6 @@ const COMMITTEE_CACHE_EPOCHS: u64 = 256;
 pub(crate) struct Metadata {
     pub(crate) spec: Arc<ChainSpec>,
     pub(crate) raw: HashMap<String, Value>,
-    pub(crate) genesis_time: u64,
-    pub(crate) slot_duration: Duration,
     pub(crate) slots_per_epoch: u64,
     pub(crate) epochs_per_sync_committee_period: u64,
     pub(crate) sync_committee_size: u64,
@@ -77,14 +76,6 @@ impl Metadata {
             return Some(0);
         }
         self.spec_u64(&format!("{}_FORK_EPOCH", fork.to_uppercase()))
-    }
-}
-
-fn spec_u64(raw: &HashMap<String, Value>, key: &str) -> Option<u64> {
-    match raw.get(key)? {
-        Value::String(s) => s.parse().ok(),
-        Value::Number(n) => n.as_u64(),
-        _ => None,
     }
 }
 
@@ -169,7 +160,7 @@ pub(crate) struct BeaconNode {
     override_network_name: String,
     meta: RwLock<Option<Arc<Metadata>>>,
     network: OnceLock<Network>,
-    clock: OnceLock<SystemTimeSlotClock>,
+    wallclock: OnceLock<Wallclock>,
     node_version: RwLock<String>,
     finality: RwLock<Option<FinalityCheckpointsData>>,
     syncing: RwLock<Option<SyncingData>>,
@@ -200,8 +191,7 @@ impl BeaconNode {
         archive: &BlockArchiveConfig,
         override_network_name: &str,
     ) -> Result<Arc<Self>> {
-        let url =
-            SensitiveUrl::parse(&cfg.address).map_err(|e| anyhow!("invalid beacon node address: {e:?}"))?;
+        let url = eth_beacon::parse_address(&cfg.address)?;
         let mut headers = reqwest::header::HeaderMap::new();
         for (k, v) in &cfg.headers {
             headers.insert(
@@ -210,8 +200,7 @@ impl BeaconNode {
             );
         }
         let http = reqwest::Client::builder().default_headers(headers).build()?;
-        let client =
-            BeaconNodeHttpClient::from_components(url, http, Timeouts::set_all(Duration::from_secs(360)));
+        let client = eth_beacon::client(url, http, Duration::from_secs(360));
         let (preload_tx, preload_rx) = mpsc::channel(cfg.block_preload_queue_size.max(1) as usize);
         let (validators_tx, validators_rx) = mpsc::channel(2);
         let (mut block_cache_size, mut envelope_cache_size) = (cfg.block_cache_size, 256);
@@ -245,7 +234,7 @@ impl BeaconNode {
             override_network_name: override_network_name.to_string(),
             meta: RwLock::new(None),
             network: OnceLock::new(),
-            clock: OnceLock::new(),
+            wallclock: OnceLock::new(),
             node_version: RwLock::new(String::new()),
             finality: RwLock::new(None),
             syncing: RwLock::new(None),
@@ -311,43 +300,26 @@ impl BeaconNode {
             .map_or_else(|_| String::new(), |v| v.clone())
     }
 
-    pub(crate) fn clock(&self) -> Result<&SystemTimeSlotClock> {
-        self.clock.get().ok_or_else(|| anyhow!("missing wallclock"))
-    }
-
-    pub(crate) fn current_slot(&self) -> u64 {
-        self.clock()
-            .ok()
-            .and_then(SlotClock::now)
-            .map_or(0, |s| s.as_u64())
+    fn wallclock(&self) -> Result<&Wallclock> {
+        self.wallclock.get().ok_or_else(|| anyhow!("missing wallclock"))
     }
 
     pub(crate) fn current_epoch(&self) -> u64 {
-        let spe = self.meta().map_or(32, |m| m.slots_per_epoch);
-        self.current_slot() / spe
+        self.wallclock().map_or(0, Wallclock::current_epoch)
     }
 
     pub(crate) fn slot_start(&self, slot: u64) -> Duration {
-        self.meta().map_or(Duration::ZERO, |m| {
-            let slot_ms = u64::try_from(m.slot_duration.as_millis()).unwrap_or(u64::MAX);
-            Duration::from_millis(
-                m.genesis_time
-                    .saturating_mul(1000)
-                    .saturating_add(slot.saturating_mul(slot_ms)),
-            )
-        })
+        self.wallclock().map_or(Duration::ZERO, |w| w.slot_offset(slot))
     }
 
     pub(crate) fn epoch_start(&self, epoch: u64) -> Duration {
-        let spe = self.meta().map_or(32, |m| m.slots_per_epoch);
-        self.slot_start(epoch.saturating_mul(spe))
+        self.wallclock().map_or(Duration::ZERO, |w| w.epoch_offset(epoch))
     }
 
     pub(crate) fn duration_to_next_epoch(&self) -> Duration {
-        let spe = self.meta().map_or(32, |m| m.slots_per_epoch);
-        self.clock()
+        self.wallclock()
             .ok()
-            .and_then(|c| c.duration_to_next_epoch(spe))
+            .and_then(Wallclock::duration_to_next_epoch)
             .unwrap_or(Duration::from_secs(12))
     }
 
@@ -360,14 +332,14 @@ impl BeaconNode {
     }
 
     async fn refresh_metadata(&self) -> Result<()> {
-        let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(err)?.data;
-        let genesis: GenesisData = self.client.get_beacon_genesis().await.map_err(err)?.data;
-        let version = self.client.get_node_version().await.map_err(err)?.data.version;
-        let slot_duration = spec_u64(&raw, "SECONDS_PER_SLOT")
-            .map(Duration::from_secs)
-            .or_else(|| spec_u64(&raw, "SLOT_DURATION_MS").map(Duration::from_millis))
-            .context("spec has no SECONDS_PER_SLOT")?;
-        let slots_per_epoch = spec_u64(&raw, "SLOTS_PER_EPOCH").context("spec has no SLOTS_PER_EPOCH")?;
+        let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(error)?.data;
+        let genesis: GenesisData = self.client.get_beacon_genesis().await.map_err(error)?.data;
+        let version = self.client.get_node_version().await.map_err(error)?.data.version;
+        let ChainConfig {
+            slot_duration,
+            slots_per_epoch,
+            deposit_chain_id,
+        } = ChainConfig::from_spec(&raw)?;
         if slots_per_epoch != 32 {
             bail!("only mainnet-preset networks (SLOTS_PER_EPOCH=32) are supported, got {slots_per_epoch}");
         }
@@ -379,30 +351,25 @@ impl BeaconNode {
         }
         let meta = Metadata {
             spec: Arc::new(spec),
-            genesis_time: genesis.genesis_time,
-            slot_duration,
             slots_per_epoch,
             epochs_per_sync_committee_period: spec_u64(&raw, "EPOCHS_PER_SYNC_COMMITTEE_PERIOD")
                 .unwrap_or(256),
             sync_committee_size: spec_u64(&raw, "SYNC_COMMITTEE_SIZE").unwrap_or(512),
-            deposit_chain_id: spec_u64(&raw, "DEPOSIT_CHAIN_ID").unwrap_or(0),
+            deposit_chain_id,
             raw,
         };
         if version.is_empty() {
             bail!("node version is not available");
         }
         *self.node_version.write().map_err(|_| anyhow!("lock poisoned"))? = version;
-        if self.clock.get().is_none() {
-            let _ = self.clock.set(SystemTimeSlotClock::new(
-                Slot::new(0),
-                Duration::from_secs(genesis.genesis_time),
-                slot_duration,
-            ));
+        if self.wallclock.get().is_none() {
+            let _ = self.wallclock.set(
+                Wallclock::new(genesis.genesis_time, slot_duration, slots_per_epoch).saturate_slot_starts(),
+            );
         }
         if self.network.get().is_none() {
-            let root = util::hex0x(genesis.genesis_validators_root.as_slice());
             let name = if self.override_network_name.is_empty() {
-                xatu_ethereum::networks::from_genesis_root(&root)
+                eth_beacon::known_network(genesis.genesis_validators_root)
                     .map_or("unknown", |(_, name)| name)
                     .to_string()
             } else {
@@ -424,15 +391,13 @@ impl BeaconNode {
     }
 
     async fn refresh_spec(&self) -> Result<()> {
-        let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(err)?.data;
+        let raw: HashMap<String, Value> = self.client.get_config_spec().await.map_err(error)?.data;
         let current = self.meta()?;
         let mut spec = (*current.spec).clone();
         set_fork_epochs(&mut spec, &raw);
         let meta = Metadata {
             spec: Arc::new(spec),
             raw,
-            genesis_time: current.genesis_time,
-            slot_duration: current.slot_duration,
             slots_per_epoch: current.slots_per_epoch,
             epochs_per_sync_committee_period: current.epochs_per_sync_committee_period,
             sync_committee_size: current.sync_committee_size,
@@ -443,7 +408,7 @@ impl BeaconNode {
     }
 
     async fn refresh_syncing(&self) -> Result<()> {
-        let data = self.client.get_node_syncing().await.map_err(err)?.data;
+        let data = self.client.get_node_syncing().await.map_err(error)?.data;
         *self.syncing.write().map_err(|_| anyhow!("lock poisoned"))? = Some(data);
         Ok(())
     }
@@ -453,7 +418,7 @@ impl BeaconNode {
             .client
             .get_beacon_states_finality_checkpoints(StateId::Head)
             .await
-            .map_err(err)?
+            .map_err(error)?
             .ok_or_else(|| anyhow!("finality not found"))?
             .data;
         *self.finality.write().map_err(|_| anyhow!("lock poisoned"))? = Some(data);
@@ -591,7 +556,7 @@ impl BeaconNode {
             .map_err(|_| anyhow!("lock poisoned"))?
             .clone()
             .ok_or_else(|| anyhow!("missing beacon node status sync state"))?;
-        sync_gate(&syncing, self.clock()?.now().map_or(0, |s| s.as_u64()))?;
+        sync_gate(&syncing, self.wallclock()?.current_slot())?;
         self.meta()?;
         if self.node_version().is_empty() {
             bail!("node version is not available");
@@ -651,7 +616,7 @@ impl BeaconNode {
             .await
             .map_err(|e| match e.status().map(|s| s.as_u16()) {
                 Some(503) => anyhow!("beacon node is syncing"),
-                _ => err(e),
+                _ => error(e),
             })?;
         Ok(block.map(|mut block| {
             let root = block_root(&mut block);
@@ -674,7 +639,7 @@ impl BeaconNode {
                 .client
                 .get_beacon_headers_block_id(BlockId::Root(parent_root))
                 .await
-                .map_err(err)
+                .map_err(error)
                 .with_context(|| format!("failed to fetch block header {parent_root:?}"))?;
             let Some(parent) = parent else {
                 bail!(
@@ -716,7 +681,7 @@ impl BeaconNode {
             _ => {
                 fetch((epoch + 1) * spe)
                     .await
-                    .map_err(err)?
+                    .map_err(error)?
                     .ok_or_else(|| anyhow!("beacon committees for epoch {epoch} not found"))?
                     .data
             }
@@ -760,7 +725,7 @@ impl BeaconNode {
             .get_response(url, |b| b.accept(Accept::Json))
             .await
             .optional()
-            .map_err(err)?
+            .map_err(error)?
             .ok_or_else(|| anyhow!("validators for state {state} not found"))?;
         let body = SyncIoBridge::new(StreamReader::new(
             response.bytes_stream().map_err(std::io::Error::other),
@@ -893,13 +858,13 @@ impl BeaconNode {
                         );
                         Ok(None)
                     }
-                    Ok(false) => Err(err(e)),
+                    Ok(false) => Err(error(e)),
                     Err(w) => Err(anyhow!(
                         "envelope absent and reveal status undetermined ({w:#}): {e}"
                     )),
                 };
             }
-            Err(e) => return Err(err(e)),
+            Err(e) => return Err(error(e)),
         };
         let version = consensus_version(&response);
         if version != "gloas" && version != "heze" {
@@ -929,7 +894,7 @@ impl BeaconNode {
             self.client
                 .get_beacon_headers_block_id(BlockId::Root(root))
                 .await
-                .map_err(err)
+                .map_err(error)
                 .with_context(|| format!("failed to get block {block_id}"))?
                 .ok_or_else(|| anyhow!("no canonical block for id {block_id}"))?
                 .data
@@ -977,12 +942,12 @@ impl BeaconNode {
     async fn fetch_state(&self, state_id: &str, fork: &str) -> Result<BeaconState<E>> {
         let spec = Arc::clone(&self.meta()?.spec);
         let id = StateId::from_str(state_id).map_err(|e| anyhow!(e))?;
-        let path = self.client.get_debug_beacon_states_path(id).map_err(err)?;
+        let path = self.client.get_debug_beacon_states_path(id).map_err(error)?;
         let mut response = self
             .client
             .get_response(path, |b| b.accept(Accept::Ssz))
             .await
-            .map_err(err)
+            .map_err(error)
             .with_context(|| format!("failed to open beacon state {state_id}"))?;
         let version = consensus_version(&response);
         if version != fork {
@@ -1075,7 +1040,7 @@ fn canonical_block(client: BeaconNodeHttpClient) -> blockarchive::CanonicalBlock
             let header = client
                 .get_beacon_headers_block_id(BlockId::Slot(Slot::new(slot)))
                 .await
-                .map_err(err)
+                .map_err(error)
                 .with_context(|| format!("failed to fetch block header at slot {slot}"))?;
             Ok(header.map(|h| blockarchive::BlockId {
                 root: h.data.root,
@@ -1182,11 +1147,6 @@ fn transactions_root(transactions: &Transactions<E>) -> Hash256 {
     )
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "used as a map_err adapter")]
-pub(crate) fn err(e: eth2::Error) -> anyhow::Error {
-    anyhow!("{e}")
-}
-
 async fn fetch_blobs(
     client: &BeaconNodeHttpClient,
     block_id: &str,
@@ -1226,10 +1186,6 @@ async fn fetch_blobs(
         .collect()
 }
 
-pub(crate) fn is_status(e: &eth2::Error, codes: &[u16]) -> bool {
-    e.status().is_some_and(|s| codes.contains(&s.as_u16()))
-}
-
 fn sync_gate(syncing: &SyncingData, current_slot: u64) -> Result<()> {
     if syncing.is_syncing && syncing.sync_distance.as_u64() > 3 {
         bail!("beacon node is not synced");
@@ -1244,6 +1200,8 @@ fn sync_gate(syncing: &SyncingData, current_slot: u64) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use bls::Signature;
+    use eth2::Timeouts;
+    use sensitive_url::SensitiveUrl;
     use types::{BeaconBlock, ForkName};
 
     use super::*;

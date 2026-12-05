@@ -21,7 +21,10 @@ use types::{
     Hash256, PayloadAttestationMessage, SignedBeaconBlock, SignedExecutionPayloadBidGloas,
     SignedProposerPreferences,
 };
-use xatu_common::output::{Sink, SinkErrorLimiter};
+use xatu_common::{
+    ntp,
+    output::{Sink, SinkErrorLimiter},
+};
 use xatu_proto::{
     pbjson_types::{Int64Value, UInt64Value},
     xatu::{
@@ -173,7 +176,7 @@ impl Sentry {
                 }),
                 execution: Some(client_meta::ethereum::Execution::default()),
                 consensus: Some(client_meta::ethereum::Consensus {
-                    implementation: xatu_common::version::client_from_version(&node_version),
+                    implementation: xatu_ethereum::client_version::client_from_version(&node_version),
                     version: node_version,
                 }),
             }),
@@ -1001,10 +1004,8 @@ impl Sentry {
     }
 
     pub(crate) async fn sync_clock_drift(&self) -> Result<()> {
-        let client = rsntp::AsyncSntpClient::new();
-        let result = client.synchronize(self.config.ntp_server.as_str()).await?;
-        let offset = result.clock_offset();
-        let ms = (offset.as_secs_f64() * 1000.0).round() as i64;
+        let offset = ntp::offset(&self.config.ntp_server, ntp::DEFAULT_TIMEOUT).await?;
+        let ms = ntp::round_millis(offset);
         let drift = ms * 1_000_000;
         self.clock_drift_ms.store(ms, Ordering::Relaxed);
         tracing::debug!(module = "sentry", drift, "Updated clock drift");

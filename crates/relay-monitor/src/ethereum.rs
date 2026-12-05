@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::{
-    BeaconNodeHttpClient, Timeouts,
+    BeaconNodeHttpClient,
     types::{StateId, ValidatorStatus},
 };
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
@@ -13,7 +13,7 @@ use sensitive_url::SensitiveUrl;
 use serde::{Deserialize, Serialize};
 
 use xatu_common::duration;
-use xatu_ethereum::wallclock::Wallclock;
+use xatu_ethereum::{beacon, wallclock::Wallclock};
 
 use crate::config::EthereumConfig;
 
@@ -52,7 +52,7 @@ impl BeaconNode {
         let url = SensitiveUrl::parse(&config.beacon_node_url)
             .map_err(|e| anyhow!("invalid beaconNodeUrl: {e:?}"))?;
         Ok(Self {
-            client: BeaconNodeHttpClient::from_components(url, http, Timeouts::set_all(REQUEST_TIMEOUT)),
+            client: beacon::client(url, http, REQUEST_TIMEOUT),
         })
     }
 

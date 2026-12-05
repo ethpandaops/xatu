@@ -1,6 +1,7 @@
 use anyhow::{Context, Result};
 use eth2::types::StateId;
 use types::Slot;
+use xatu_ethereum::beacon::error;
 use xatu_proto::xatu::{
     self as x,
     client_meta::{self as cm, AdditionalData as AD},
@@ -11,7 +12,6 @@ use xatu_proto::xatu::{
 
 use super::Deriver;
 use crate::{
-    beacon::err,
     iterator::{Direction, Position},
     output::Output,
     util::u64v,
@@ -37,7 +37,7 @@ impl Deriver {
                     None,
                 )
                 .await
-                .map_err(err)
+                .map_err(error)
                 .context("failed to get sync committee from beacon node")
                 .context("failed to fetch sync committee")?
                 .data;

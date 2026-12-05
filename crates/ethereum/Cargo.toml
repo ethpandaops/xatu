@@ -14,6 +14,7 @@ xatu-common.workspace = true
 xatu-proto.workspace = true
 anyhow.workspace = true
 parking_lot.workspace = true
+regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -23,14 +24,18 @@ alloy-eips = { workspace = true, optional = true, features = ["serde"] }
 alloy-json-rpc = { workspace = true, optional = true }
 alloy-primitives = { workspace = true, optional = true, features = ["serde"] }
 alloy-rlp = { workspace = true, optional = true, features = ["derive"] }
+eth2 = { workspace = true, optional = true }
 reth-chainspec = { workspace = true, optional = true }
 reth-eth-wire = { workspace = true, optional = true }
+sensitive_url = { workspace = true, optional = true }
 slot_clock = { workspace = true, optional = true }
 types = { workspace = true, optional = true }
 ethereum_ssz = { workspace = true, optional = true }
 
 [features]
+beacon = ["dep:eth2", "dep:sensitive_url"]
 beacon-block = ["dep:types", "dep:ethereum_ssz"]
+devp2p = ["rpcbootstrap", "dep:alloy-primitives", "dep:alloy-rlp", "dep:reth-eth-wire"]
 rpcbootstrap = [
     "dep:alloy-consensus",
     "dep:alloy-eips",

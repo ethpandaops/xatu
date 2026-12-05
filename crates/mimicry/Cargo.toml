@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 xatu-common.workspace = true
-xatu-ethereum = { workspace = true, features = ["rpcbootstrap"] }
+xatu-ethereum = { workspace = true, features = ["devp2p", "rpcbootstrap"] }
 xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-genesis.workspace = true
@@ -29,12 +29,10 @@ moka = { workspace = true, features = ["sync"] }
 parking_lot.workspace = true
 prometheus.workspace = true
 rand.workspace = true
-regex.workspace = true
 reth-chainspec.workspace = true
 reth-ecies.workspace = true
 reth-eth-wire.workspace = true
 reth-network-peers.workspace = true
-rsntp.workspace = true
 secp256k1.workspace = true
 serde.workspace = true
 serde_json.workspace = true

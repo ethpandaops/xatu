@@ -268,7 +268,9 @@ impl Crawler {
                 Ok(status) => {
                     CRAWLER
                         .successful
-                        .with_label_values(&[&xatu_common::version::client_from_version(&status.name)])
+                        .with_label_values(&[&xatu_ethereum::client_version::client_from_version(
+                            &status.name,
+                        )])
                         .inc();
                     let _ = reply.send(status);
                     self.goodbye(target.peer).await;

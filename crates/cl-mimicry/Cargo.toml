@@ -25,7 +25,6 @@ hex.workspace = true
 parking_lot.workspace = true
 prometheus.workspace = true
 regex.workspace = true
-rsntp.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 serde_yaml.workspace = true

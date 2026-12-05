@@ -24,6 +24,7 @@ use anyhow::{Context, Result, anyhow};
 use tokio::sync::{oneshot, watch};
 use tokio_util::sync::CancellationToken;
 use tonic::{codec::CompressionEncoding, server::NamedService};
+use xatu_common::ntp;
 use xatu_proto::xatu::{coordinator_server::CoordinatorServer, event_ingester_server::EventIngesterServer};
 
 pub use config::Config;
@@ -85,19 +86,17 @@ impl Args {
 
 fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) {
     tokio::spawn(async move {
-        let client = rsntp::AsyncSntpClient::new();
-        let mut tick = tokio::time::interval(Duration::from_secs(300));
-        loop {
-            tick.tick().await;
-            match client.synchronize(server.as_str()).await {
-                Ok(r) => {
-                    let nanos = (r.clock_offset().as_secs_f64() * 1e9) as i64;
+        ntp::every(Duration::from_secs(300), &CancellationToken::new(), || async {
+            match ntp::offset(&server, ntp::DEFAULT_TIMEOUT).await {
+                Ok(offset) => {
+                    let nanos = (offset.as_secs_f64() * 1e9) as i64;
                     drift.store(nanos, Ordering::Relaxed);
                     tracing::info!(component = "server", drift = nanos, "Updated clock drift");
                 }
                 Err(e) => tracing::error!(component = "server", error = %e, "Failed to sync clock drift"),
             }
-        }
+        })
+        .await;
     });
 }
 

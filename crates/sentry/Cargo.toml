@@ -28,7 +28,6 @@ uuid.workspace = true
 sha2.workspace = true
 hex.workspace = true
 enr.workspace = true
-rsntp.workspace = true
 snap.workspace = true
 prometheus.workspace = true
 sensitive_url.workspace = true

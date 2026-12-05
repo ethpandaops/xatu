@@ -19,7 +19,9 @@ use std::{
 };
 
 use anyhow::{Context, Result};
+use tokio_util::sync::CancellationToken;
 use xatu_common::{
+    ntp,
     output::{Event, Sink},
     processor::ShippingMethod,
     version,
@@ -148,10 +150,7 @@ async fn serve(addr: &str, what: &str, app: axum::Router) -> Result<()> {
 }
 
 async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
-    let mut client = rsntp::AsyncSntpClient::new();
-    client.set_timeout(Duration::from_secs(5));
-    let result = client.synchronize(server).await?;
-    let offset = result.clock_offset();
+    let offset = ntp::offset(server, Duration::from_secs(5)).await?;
     let abs = i64::try_from(offset.abs_as_std_duration()?.as_nanos()).unwrap_or(i64::MAX);
     let nanos = abs * i64::from(offset.signum());
     drift.store(nanos, Ordering::Relaxed);
@@ -161,13 +160,12 @@ async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
 
 fn start_clock_drift_sync(server: String, drift: Arc<AtomicI64>) {
     tokio::spawn(async move {
-        let mut ticker = tokio::time::interval(CLOCK_DRIFT_INTERVAL);
-        loop {
-            ticker.tick().await;
+        ntp::every(CLOCK_DRIFT_INTERVAL, &CancellationToken::new(), || async {
             if let Err(e) = sync_clock_drift(&server, &drift).await {
                 tracing::error!(module = MODULE, error = %e, "Failed to sync clock drift");
             }
-        }
+        })
+        .await;
     });
 }
 

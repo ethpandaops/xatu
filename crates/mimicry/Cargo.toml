@@ -34,7 +34,6 @@ reth-chainspec.workspace = true
 reth-ecies.workspace = true
 reth-eth-wire.workspace = true
 reth-network-peers.workspace = true
-rsntp.workspace = true
 secp256k1.workspace = true
 serde.workspace = true
 serde_json.workspace = true

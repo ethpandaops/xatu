@@ -10323,6 +10323,7 @@ dependencies = [
  "xatu-run",
  "xatu-sentry",
  "xatu-server",
+ "xatu-testutil",
 ]
 
 [[package]]
@@ -10399,6 +10400,7 @@ dependencies = [
  "xatu-common",
  "xatu-ethereum",
  "xatu-proto",
+ "xatu-testutil",
 ]
 
 [[package]]
@@ -10496,6 +10498,7 @@ dependencies = [
  "tracing-subscriber",
  "webpki-roots 1.0.12",
  "xatu-proto",
+ "xatu-testutil",
  "zstd 0.13.6",
 ]
 
@@ -10524,6 +10527,7 @@ dependencies = [
  "xatu-clickhouse",
  "xatu-common",
  "xatu-proto",
+ "xatu-testutil",
 ]
 
 [[package]]
@@ -10570,6 +10574,7 @@ dependencies = [
  "xatu-common",
  "xatu-ethereum",
  "xatu-proto",
+ "xatu-testutil",
 ]
 
 [[package]]
@@ -10578,6 +10583,7 @@ version = "0.1.0"
 dependencies = [
  "alloy-consensus",
  "alloy-eips",
+ "alloy-json-rpc",
  "alloy-primitives",
  "alloy-rlp",
  "anyhow",
@@ -10597,6 +10603,7 @@ dependencies = [
  "types",
  "xatu-common",
  "xatu-proto",
+ "xatu-testutil",
 ]
 
 [[package]]
@@ -10636,6 +10643,7 @@ dependencies = [
  "xatu-common",
  "xatu-ethereum",
  "xatu-proto",
+ "xatu-testutil",
 ]
 
 [[package]]
@@ -10686,6 +10694,7 @@ dependencies = [
  "xatu-common",
  "xatu-ethereum",
  "xatu-proto",
+ "xatu-testutil",
 ]
 
 [[package]]
@@ -10754,6 +10763,7 @@ dependencies = [
  "xatu-common",
  "xatu-ethereum",
  "xatu-proto",
+ "xatu-testutil",
 ]
 
 [[package]]
@@ -10803,6 +10813,14 @@ dependencies = [
  "tracing",
  "xatu-common",
  "xatu-proto",
+ "xatu-testutil",
+]
+
+[[package]]
+name = "xatu-testutil"
+version = "0.1.0"
+dependencies = [
+ "tokio",
 ]
 
 [[package]]

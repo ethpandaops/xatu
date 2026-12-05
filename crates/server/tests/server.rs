@@ -312,10 +312,6 @@ async fn concurrent_copies_of_a_block_are_stored_once_through_redis() {
     assert_eq!(sink_state("concurrent-copies").received.load(Ordering::SeqCst), 1);
 }
 
-fn free_port() -> std::io::Result<u16> {
-    Ok(std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port())
-}
-
 struct Server {
     shutdown: CancellationToken,
     task: tokio::task::JoinHandle<Result<()>>,
@@ -325,7 +321,7 @@ struct Server {
 
 async fn server(sink: &str) -> Result<Server> {
     register_test_sink();
-    let (grpc, http) = (free_port()?, free_port()?);
+    let [grpc, http] = xatu_testutil::free_ports()?;
     let config = serde_yaml::from_str(&format!(
         "addr: 127.0.0.1:{grpc}\nntpServer: 127.0.0.1:1\nhttpIngester:\n  enabled: true\n  addr: 127.0.0.1:{http}\n\
          services:\n  eventIngester:\n    outputs:\n      - name: {sink}\n        type: test\n"
@@ -474,7 +470,7 @@ async fn the_clock_drift_sync_stops_with_the_server() {
     let ntp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let config = serde_yaml::from_str(&format!(
         "addr: 127.0.0.1:{}\nntpServer: {}\nservices:\n  eventIngester:\n    outputs:\n      - name: clock-drift\n        type: test\n",
-        free_port().unwrap(),
+        xatu_testutil::free_ports::<1>().unwrap()[0],
         ntp.local_addr().unwrap()
     ))
     .unwrap();

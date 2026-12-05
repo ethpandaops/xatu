@@ -37,3 +37,6 @@ xatu-discovery = { workspace = true, optional = true }
 xatu-relay-monitor = { workspace = true, optional = true }
 xatu-consumoor = { workspace = true, optional = true }
 xatu-cl-mimicry = { workspace = true, optional = true }
+
+[dev-dependencies]
+xatu-testutil.workspace = true

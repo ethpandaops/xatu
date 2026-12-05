@@ -4,7 +4,7 @@ use anyhow::Result;
 use pprof::protos::Message;
 
 async fn start() -> Result<String> {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+    let [port] = xatu_testutil::free_ports()?;
     let addr = format!("127.0.0.1:{port}");
     xatu_common::pprof::serve(&addr).await?;
     Ok(format!("http://{addr}"))

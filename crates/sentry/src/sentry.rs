@@ -110,9 +110,8 @@ mod tests {
 
     #[tokio::test]
     async fn beacon_request_errors_leave_out_the_address() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let refused = closed.local_addr().unwrap().port();
-        drop(closed);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let refused = closed.port();
         let unauthorized = serve(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n").await;
         for port in [refused, unauthorized] {
             let config = Config {

@@ -30,22 +30,6 @@ struct TestBlock {
     envelope: Option<Vec<u8>>,
 }
 
-#[tokio::test]
-async fn a_flight_nobody_awaited_is_not_reused() {
-    let group = Arc::new(Group::new());
-    let (done, finished) = tokio::sync::oneshot::channel();
-    drop(group.run("era", 0, || async move {
-        let _ = done.send(());
-        1
-    }));
-    finished.await.unwrap();
-
-    let next = group.run("era", 0, || async { 2 });
-
-    assert_eq!(next.await, 2);
-    assert!(group.inflight.lock().unwrap().is_empty());
-}
-
 fn signature(slot: u64) -> Signature {
     let mut bytes = [0u8; 96];
     bytes[0] = 0xc0;
@@ -290,7 +274,8 @@ async fn fetch_errors_leave_out_the_archive_credentials() {
         let listing = archive.refresh("net").await.unwrap_err();
         let deadline = Instant::now() + Duration::from_secs(5);
         let tail = archive
-            .get_tail(&archive.file_url("net-00001-0123abcd.era"), 8, deadline)
+            .remote
+            .get_tail(&archive.remote.file_url("net-00001-0123abcd.era"), 8, deadline)
             .await
             .unwrap_err()
             .to_string();

@@ -5,7 +5,7 @@ use futures::future::BoxFuture;
 use tokio::time::timeout_at;
 use types::Hash256;
 
-use super::FetchError;
+use super::fetch::FetchError;
 use crate::beacon::Block;
 
 #[derive(Clone, PartialEq, Eq)]

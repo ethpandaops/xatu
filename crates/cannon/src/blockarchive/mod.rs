@@ -1,5 +1,6 @@
 mod decode;
 mod e2store;
+mod fetch;
 mod listing;
 mod metrics;
 #[cfg(test)]
@@ -8,17 +9,12 @@ mod verify;
 
 use std::{
     collections::{HashMap, HashSet},
-    fmt,
-    future::Future,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use anyhow::Result;
-use futures::{
-    FutureExt, StreamExt,
-    future::{BoxFuture, Shared},
-};
+use futures::StreamExt;
 use moka::{Expiry, future::Cache, policy::EvictionPolicy};
 use tokio::{sync::Semaphore, time::timeout_at};
 use types::ChainSpec;
@@ -27,9 +23,10 @@ pub(crate) use self::verify::{BlockId, CanonicalBlock};
 use self::{
     decode::{decode_blocks, decode_envelopes},
     e2store::{
-        FileIndex, TYPE_COMPRESSED_ENVELOPE, TYPE_COMPRESSED_SIGNED_BEACON_BLOCK, era_tail_size,
-        indexed_entries, parse_envelope_tail, parse_era_tail, plan_window, slot_index_size,
+        TYPE_COMPRESSED_ENVELOPE, TYPE_COMPRESSED_SIGNED_BEACON_BLOCK, era_tail_size, parse_envelope_tail,
+        parse_era_tail, plan_window, slot_index_size,
     },
+    fetch::{FetchError, Group, Remote},
     listing::{EraFile, Listing, next_page},
     metrics::Metrics,
     verify::{canonical_block, check_anchor, check_links},
@@ -43,7 +40,6 @@ const MODULE: &str = "cannon/ethereum/blockarchive";
 const LISTING_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_LISTING_SIZE: usize = 64 << 20;
 const MAX_LISTING_PAGES: usize = 1000;
-const INDEX_CACHE_SIZE: u64 = 16;
 const WINDOW_MEMO_SIZE: u64 = 64;
 const SKIPPED_CACHE_SIZE: u64 = 1024;
 const BEACON_RETRY_AFTER: Duration = Duration::from_secs(10);
@@ -91,46 +87,6 @@ impl Chain {
     }
 }
 
-#[derive(Clone, Debug)]
-pub(super) enum FetchError {
-    Corrupt(String),
-    Missing(String),
-    Unreachable(String),
-    NotCanonical(String),
-    Beacon(String),
-    BeaconMissing(u64),
-    Other(String),
-}
-
-impl fmt::Display for FetchError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Corrupt(e) => write!(f, "corrupt archive file: {e}"),
-            Self::Missing(e) => write!(f, "archive file not found: {e}"),
-            Self::Unreachable(e) => write!(f, "archive unreachable: {e}"),
-            Self::NotCanonical(e) => write!(f, "era window is not the beacon node's canonical chain: {e}"),
-            Self::Beacon(e) => write!(f, "beacon node lookup failed: {e}"),
-            Self::BeaconMissing(slot) => write!(f, "beacon node has no block at slot {slot}"),
-            Self::Other(e) => f.write_str(e),
-        }
-    }
-}
-
-impl FetchError {
-    fn context(self, prefix: &str) -> Self {
-        let wrap = |e: String| format!("{prefix}: {e}");
-        match self {
-            Self::Corrupt(e) => Self::Corrupt(wrap(e)),
-            Self::Missing(e) => Self::Missing(wrap(e)),
-            Self::Unreachable(e) => Self::Unreachable(wrap(e)),
-            Self::NotCanonical(e) => Self::NotCanonical(wrap(e)),
-            Self::Beacon(e) => Self::Beacon(wrap(e)),
-            Self::Other(e) => Self::Other(wrap(e)),
-            missing @ Self::BeaconMissing(_) => missing,
-        }
-    }
-}
-
 type Expiring<V> = Cache<String, (V, Duration)>;
 
 struct PerEntryTtl;
@@ -159,51 +115,6 @@ fn expiring<V: Clone + Send + Sync + 'static>(capacity: u64) -> Expiring<V> {
         .build()
 }
 
-struct Group<T: Clone + Send + Sync + 'static> {
-    inflight: Mutex<HashMap<String, Shared<BoxFuture<'static, T>>>>,
-}
-
-impl<T: Clone + Send + Sync + 'static> Group<T> {
-    fn new() -> Self {
-        Self {
-            inflight: Mutex::new(HashMap::new()),
-        }
-    }
-
-    fn run<F>(
-        self: &Arc<Self>,
-        key: &str,
-        failed: T,
-        make: impl FnOnce() -> F,
-    ) -> Shared<BoxFuture<'static, T>>
-    where
-        F: Future<Output = T> + Send + 'static,
-    {
-        let mut inflight = self
-            .inflight
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(running) = inflight.get(key) {
-            return running.clone();
-        }
-        let group = Arc::clone(self);
-        let owned = key.to_string();
-        let flight = make();
-        let task = tokio::spawn(async move {
-            let out = flight.await;
-            group
-                .inflight
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .remove(&owned);
-            out
-        });
-        let shared = async move { task.await.unwrap_or(failed) }.boxed().shared();
-        inflight.insert(key.to_string(), shared.clone());
-        shared
-    }
-}
-
 struct WindowMemo {
     blocks: HashSet<u64>,
     envelopes: HashSet<u64>,
@@ -221,8 +132,7 @@ type FetchResult = std::result::Result<Arc<Slots>, FetchError>;
 
 pub(crate) struct Archive {
     cfg: BlockArchiveConfig,
-    client: reqwest::Client,
-    base: String,
+    remote: Remote,
     listing_url: String,
     canonical: CanonicalBlock,
     metrics: Metrics,
@@ -231,7 +141,6 @@ pub(crate) struct Archive {
     fetches: Arc<Group<FetchResult>>,
     listings: Arc<Group<std::result::Result<(), String>>>,
     skipped: Expiring<&'static str>,
-    indexes: Cache<String, Arc<FileIndex>>,
     windows: Expiring<Arc<WindowMemo>>,
 }
 
@@ -245,27 +154,15 @@ pub(crate) const fn max_fetch_slots(cfg: &BlockArchiveConfig) -> u64 {
 
 impl Archive {
     pub(crate) fn new(cfg: &BlockArchiveConfig, canonical: CanonicalBlock) -> Result<Arc<Self>> {
-        let base = cfg.url.trim_end_matches('/').to_string();
+        let remote = Remote::new(cfg)?;
         let listing_url = if cfg.listing_url.is_empty() {
-            format!("{base}/")
+            remote.file_url("")
         } else {
             cfg.listing_url.clone()
         };
-        let mut headers = reqwest::header::HeaderMap::new();
-        headers.insert(
-            reqwest::header::USER_AGENT,
-            reqwest::header::HeaderValue::from_static("xatu-cannon"),
-        );
-        for (k, v) in &cfg.headers {
-            headers.insert(
-                reqwest::header::HeaderName::from_bytes(k.as_bytes())?,
-                reqwest::header::HeaderValue::from_str(v)?,
-            );
-        }
         Ok(Arc::new(Self {
             cfg: cfg.clone(),
-            client: reqwest::Client::builder().default_headers(headers).build()?,
-            base,
+            remote,
             listing_url,
             canonical,
             metrics: Metrics::new(),
@@ -276,10 +173,6 @@ impl Archive {
             fetches: Arc::new(Group::new()),
             listings: Arc::new(Group::new()),
             skipped: expiring(SKIPPED_CACHE_SIZE),
-            indexes: Cache::builder()
-                .max_capacity(INDEX_CACHE_SIZE)
-                .eviction_policy(EvictionPolicy::lru())
-                .build(),
             windows: expiring(WINDOW_MEMO_SIZE),
         }))
     }
@@ -475,7 +368,7 @@ impl Archive {
         self.skipped
             .insert(name.to_string(), (SKIPPED_FILE, self.cfg.listing_ttl))
             .await;
-        self.indexes.invalidate(name).await;
+        self.remote.forget_index(name).await;
     }
 
     async fn lookup(self: &Arc<Self>, network: &str, era: u64) -> Result<Option<EraFile>> {
@@ -555,7 +448,7 @@ impl Archive {
     }
 
     async fn listing_page(&self, target: &str) -> std::result::Result<Vec<u8>, String> {
-        let rsp = self.get(target, None).await.map_err(|e| e.to_string())?;
+        let rsp = self.remote.get(target, None).await.map_err(|e| e.to_string())?;
         let origin = xatu_common::redact::origin(target);
         if rsp.status() != reqwest::StatusCode::OK {
             return Err(format!(
@@ -661,6 +554,7 @@ impl Archive {
     ) -> (std::result::Result<Slots, FetchError>, u64) {
         let spe = chain.slots_per_era;
         let idx = match self
+            .remote
             .index(&file.name, era_tail_size(spe), deadline, move |tail, size| {
                 parse_era_tail(tail, size, era, spe)
             })
@@ -677,6 +571,7 @@ impl Archive {
             Err(e) => return (Err(e), 0),
         };
         let (raw, mut size) = match self
+            .remote
             .entries(
                 &file.name,
                 &idx,
@@ -783,6 +678,7 @@ impl Archive {
         deadline: Instant,
     ) -> (std::result::Result<HashMap<u64, SharedEnvelope>, FetchError>, u64) {
         let idx = match self
+            .remote
             .index(
                 name,
                 slot_index_size(slots_per_era),
@@ -795,6 +691,7 @@ impl Archive {
             Err(e) => return (Err(e), 0),
         };
         let (raw, size) = match self
+            .remote
             .entries(name, &idx, TYPE_COMPRESSED_ENVELOPE, first, last, deadline)
             .await
         {
@@ -813,188 +710,8 @@ impl Archive {
             ),
         }
     }
-
-    async fn entries(
-        &self,
-        name: &str,
-        idx: &FileIndex,
-        typ: u16,
-        first: u64,
-        last: u64,
-        deadline: Instant,
-    ) -> (std::result::Result<HashMap<u64, Vec<u8>>, FetchError>, u64) {
-        let Some((lo, hi)) = idx.slots.span(first, last, idx.end) else {
-            return (Ok(HashMap::new()), 0);
-        };
-        let buf = match self.get_range(&self.file_url(name), lo, hi - 1, deadline).await {
-            Ok(buf) => buf,
-            Err(e) => return (Err(e), 0),
-        };
-        let size = buf.len() as u64;
-        let raw = indexed_entries(&idx.slots, typ, first, last, &buf, lo)
-            .map_err(|e| FetchError::Corrupt(format!("{name}: {e:#}")));
-        (raw, size)
-    }
-
-    async fn index(
-        &self,
-        name: &str,
-        tail_size: u64,
-        deadline: Instant,
-        parse: impl FnOnce(&[u8], u64) -> Result<FileIndex> + Send,
-    ) -> std::result::Result<Arc<FileIndex>, FetchError> {
-        self.indexes
-            .try_get_with(name.to_string(), async {
-                let (tail, size) = self.get_tail(&self.file_url(name), tail_size, deadline).await?;
-                parse(&tail, size)
-                    .map(Arc::new)
-                    .map_err(|e| FetchError::Corrupt(format!("{name}: {e:#}")))
-            })
-            .await
-            .map_err(|e| (*e).clone())
-    }
-
-    fn file_url(&self, name: &str) -> String {
-        format!("{}/{name}", self.base)
-    }
-
-    async fn get(
-        &self,
-        target: &str,
-        range: Option<String>,
-    ) -> std::result::Result<reqwest::Response, FetchError> {
-        let mut req = self.client.get(target);
-        if let Some(range) = range {
-            req = req.header(reqwest::header::RANGE, range);
-        }
-        req.send()
-            .await
-            .map_err(|e| FetchError::Unreachable(e.without_url().to_string()))
-    }
-
-    async fn get_tail(
-        &self,
-        target: &str,
-        n: u64,
-        deadline: Instant,
-    ) -> std::result::Result<(Vec<u8>, u64), FetchError> {
-        let read = async {
-            let rsp = self.get(target, Some(format!("bytes=-{n}"))).await?;
-            match rsp.status() {
-                reqwest::StatusCode::PARTIAL_CONTENT => {
-                    let header = content_range(&rsp);
-                    let parsed = parse_content_range(&header);
-                    let Some((first, last, size)) = parsed.filter(|(_, last, size)| *last + 1 == *size)
-                    else {
-                        return Err(FetchError::Unreachable(format!(
-                            "unexpected Content-Range {header:?} for the last {n} bytes"
-                        )));
-                    };
-                    if last - first + 1 != n {
-                        return Err(FetchError::Corrupt(format!(
-                            "file of {size} bytes is shorter than its {n} byte index"
-                        )));
-                    }
-                    let tail = read_body(rsp, 0, n)
-                        .await
-                        .map_err(|e| FetchError::Unreachable(format!("failed to read file tail: {e}")))?;
-                    Ok((tail, size))
-                }
-                reqwest::StatusCode::OK => {
-                    let size = rsp.content_length().unwrap_or(0);
-                    if size < n {
-                        return Err(FetchError::Corrupt(format!(
-                            "file of {size} bytes is shorter than its {n} byte index"
-                        )));
-                    }
-                    let tail = read_body(rsp, size - n, n)
-                        .await
-                        .map_err(|e| FetchError::Unreachable(format!("failed to read file tail: {e}")))?;
-                    Ok((tail, size))
-                }
-                status => Err(status_error(status, target)),
-            }
-        };
-        timeout_at(deadline.into(), read)
-            .await
-            .unwrap_or_else(|_| Err(FetchError::Unreachable("context deadline exceeded".into())))
-    }
-
-    async fn get_range(
-        &self,
-        target: &str,
-        first: u64,
-        last: u64,
-        deadline: Instant,
-    ) -> std::result::Result<Vec<u8>, FetchError> {
-        let read = async {
-            let rsp = self.get(target, Some(format!("bytes={first}-{last}"))).await?;
-            let skip = match rsp.status() {
-                reqwest::StatusCode::PARTIAL_CONTENT => {
-                    let header = content_range(&rsp);
-                    if !header.starts_with(&format!("bytes {first}-{last}/")) {
-                        return Err(FetchError::Unreachable(format!(
-                            "unexpected Content-Range {header:?} for bytes {first}-{last}"
-                        )));
-                    }
-                    0
-                }
-                reqwest::StatusCode::OK => first,
-                status => return Err(status_error(status, target)),
-            };
-            read_body(rsp, skip, last - first + 1)
-                .await
-                .map_err(|e| FetchError::Unreachable(format!("failed to read range: {e}")))
-        };
-        timeout_at(deadline.into(), read)
-            .await
-            .unwrap_or_else(|_| Err(FetchError::Unreachable("context deadline exceeded".into())))
-    }
 }
 
 fn window_key(name: &str, first: u64, last: u64) -> String {
     format!("{name}/{first}-{last}")
-}
-
-fn content_range(rsp: &reqwest::Response) -> String {
-    rsp.headers()
-        .get(reqwest::header::CONTENT_RANGE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default()
-        .to_string()
-}
-
-fn parse_content_range(header: &str) -> Option<(u64, u64, u64)> {
-    let (range, size) = header.strip_prefix("bytes ")?.split_once('/')?;
-    let (first, last) = range.split_once('-')?;
-    Some((first.parse().ok()?, last.parse().ok()?, size.parse().ok()?))
-}
-
-fn status_error(status: reqwest::StatusCode, target: &str) -> FetchError {
-    let name = target.rsplit_once('/').map_or("", |(_, name)| name);
-    let file = format!("{}/{name}", xatu_common::redact::origin(target));
-    if matches!(status, reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::GONE) {
-        return FetchError::Missing(file);
-    }
-    FetchError::Unreachable(format!("unexpected status {} for {file}", status.as_u16()))
-}
-
-async fn read_body(rsp: reqwest::Response, mut skip: u64, len: u64) -> std::result::Result<Vec<u8>, String> {
-    let mut out = Vec::with_capacity(usize::try_from(len).unwrap_or(0));
-    let mut stream = rsp.bytes_stream();
-    while (out.len() as u64) < len {
-        let Some(chunk) = stream.next().await else {
-            return Err("unexpected EOF".into());
-        };
-        let chunk = chunk.map_err(|e| e.to_string())?;
-        let mut data = chunk.as_ref();
-        if skip > 0 {
-            let n = skip.min(data.len() as u64);
-            skip -= n;
-            data = &data[n as usize..];
-        }
-        let want = (len - out.len() as u64).min(data.len() as u64) as usize;
-        out.extend_from_slice(&data[..want]);
-    }
-    Ok(out)
 }

@@ -40,11 +40,7 @@ impl Sentry {
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        collections::HashMap,
-        sync::atomic::Ordering,
-        time::{Duration, SystemTime},
-    };
+    use std::{collections::HashMap, sync::atomic::Ordering, time::Duration};
 
     use anyhow::{Result, anyhow};
     use parking_lot::Mutex;
@@ -143,13 +139,9 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn blocks_are_emitted_in_the_first_slots_after_genesis() {
-        let genesis_time = SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs()
-            - 1;
+        let (clock, genesis_time) = crate::beacon::tests::clock_after_genesis(Duration::from_secs(1));
         let config = Config {
             ethereum: EthereumConfig {
                 beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
@@ -158,7 +150,7 @@ mod tests {
             },
             ..Default::default()
         };
-        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        let (beacon, _) = BeaconNode::with_clock(&config.ethereum, false, false, clock).unwrap();
         beacon.bootstrap().await;
         beacon.spawn_pollers();
         beacon.start_services().await.unwrap();
@@ -179,13 +171,9 @@ mod tests {
         assert_eq!(blocks, [true]);
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn each_beacon_committee_is_emitted_once_per_epoch() {
-        let genesis_time = SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs()
-            - 1000;
+        let (clock, genesis_time) = crate::beacon::tests::clock_after_genesis(Duration::from_secs(1000));
         let config = Config {
             ethereum: EthereumConfig {
                 beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
@@ -196,7 +184,7 @@ mod tests {
             proposer_duty: EnabledConfig { enabled: false },
             ..Default::default()
         };
-        let (beacon, duties) = BeaconNode::new(&config.ethereum, true, false).unwrap();
+        let (beacon, duties) = BeaconNode::with_clock(&config.ethereum, true, false, clock).unwrap();
         beacon.bootstrap().await;
         beacon.spawn_pollers();
         beacon.start_services().await.unwrap();
@@ -210,7 +198,7 @@ mod tests {
             .await;
         let after_two_refetches = w
             .epoch_start(first + 2)
-            .duration_since(SystemTime::now())
+            .duration_since(w.now())
             .unwrap_or_default()
             + Duration::from_secs(1);
         tokio::time::sleep(after_two_refetches).await;
@@ -237,13 +225,9 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn blinded_proposals_are_skipped() {
-        let genesis_time = SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs()
-            - 1000;
+        let (clock, genesis_time) = crate::beacon::tests::clock_after_genesis(Duration::from_secs(1000));
         let config = Config {
             ethereum: EthereumConfig {
                 beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
@@ -252,7 +236,7 @@ mod tests {
             },
             ..Default::default()
         };
-        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        let (beacon, _) = BeaconNode::with_clock(&config.ethereum, false, false, clock).unwrap();
         beacon.bootstrap().await;
         beacon.spawn_pollers();
         beacon.start_services().await.unwrap();
@@ -269,13 +253,9 @@ mod tests {
         assert!(recorder.0.lock().is_empty());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn current_epoch_proposer_duties_are_emitted_once_at_startup() {
-        let genesis_time = SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs()
-            - 1000;
+        let (clock, genesis_time) = crate::beacon::tests::clock_after_genesis(Duration::from_secs(1000));
         let config = Config {
             ethereum: EthereumConfig {
                 beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
@@ -286,7 +266,7 @@ mod tests {
             proposer_duty: EnabledConfig { enabled: true },
             ..Default::default()
         };
-        let (beacon, duties) = BeaconNode::new(&config.ethereum, false, true).unwrap();
+        let (beacon, duties) = BeaconNode::with_clock(&config.ethereum, false, true, clock).unwrap();
         let recorder = Arc::new(Recorder::default());
         let sentry = Sentry::new(config, String::new(), beacon.clone(), vec![recorder.clone()]);
         let is_ready = Arc::new(std::sync::atomic::AtomicBool::new(false));

@@ -1,6 +1,6 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use slot_clock::{Slot, SlotClock, SystemTimeSlotClock};
+use slot_clock::{ManualSlotClock, Slot, SlotClock};
 use tokio::sync::broadcast;
 use xatu_proto::{
     Timestamp,
@@ -8,8 +8,38 @@ use xatu_proto::{
     xatu::{EpochV2, PropagationV2, SlotV2},
 };
 
+/// Where a [`Wallclock`] reads the current time.
+#[derive(Clone, Copy, Debug)]
+pub enum Clock {
+    System,
+    /// `start` at the tokio instant `anchor`, advancing with `tokio::time`, so
+    /// a paused tokio test clock also pauses this clock.
+    Tokio {
+        start: SystemTime,
+        anchor: tokio::time::Instant,
+    },
+}
+
+impl Clock {
+    /// A [`Clock::Tokio`] that reads `start` now.
+    pub fn tokio_from(start: SystemTime) -> Self {
+        Self::Tokio {
+            start,
+            anchor: tokio::time::Instant::now(),
+        }
+    }
+
+    pub fn now(&self) -> SystemTime {
+        match self {
+            Self::System => SystemTime::now(),
+            Self::Tokio { start, anchor } => *start + anchor.elapsed(),
+        }
+    }
+}
+
 pub struct Wallclock {
-    clock: SystemTimeSlotClock,
+    clock: ManualSlotClock,
+    now: Clock,
     genesis: Duration,
     slot_duration: Duration,
     slots_per_epoch: u64,
@@ -28,10 +58,16 @@ impl Wallclock {
     /// A `slots_per_epoch` of 0 counts as 1. A slot whose start the slot
     /// clock cannot represent starts at the Unix epoch.
     pub fn new(genesis_time: u64, slot_duration: Duration, slots_per_epoch: u64) -> Self {
+        Self::with_clock(genesis_time, slot_duration, slots_per_epoch, Clock::System)
+    }
+
+    /// A [`Wallclock::new`] that reads the current time from `now`.
+    pub fn with_clock(genesis_time: u64, slot_duration: Duration, slots_per_epoch: u64, now: Clock) -> Self {
         let genesis = Duration::from_secs(genesis_time);
         let (slot_tx, _) = broadcast::channel(64);
         Self {
-            clock: SystemTimeSlotClock::new(Slot::new(0), genesis, slot_duration),
+            clock: ManualSlotClock::new(Slot::new(0), genesis, slot_duration),
+            now,
             genesis,
             slot_duration,
             slots_per_epoch: slots_per_epoch.max(1),
@@ -65,8 +101,12 @@ impl Wallclock {
         self.clock.slot_of(since_unix).map_or(0, |s| s.as_u64())
     }
 
+    pub fn now(&self) -> SystemTime {
+        self.now.now()
+    }
+
     pub fn current_slot(&self) -> u64 {
-        self.slot_at(SystemTime::now())
+        self.slot_at(self.now())
     }
 
     pub fn epoch_at(&self, t: SystemTime) -> u64 {
@@ -120,8 +160,17 @@ impl Wallclock {
         self.slot_offset(epoch.saturating_mul(self.slots_per_epoch))
     }
 
+    fn since_unix_epoch(&self) -> Option<Duration> {
+        self.now().duration_since(UNIX_EPOCH).ok()
+    }
+
+    fn next_slot_in(&self) -> Option<Duration> {
+        self.since_unix_epoch()
+            .and_then(|now| self.clock.duration_to_next_slot_from(now))
+    }
+
     pub fn duration_to_next_slot(&self) -> Duration {
-        self.clock.duration_to_next_slot().unwrap_or(self.slot_duration)
+        self.next_slot_in().unwrap_or(self.slot_duration)
     }
 
     /// `None` when the slot clock cannot tell the time to the next epoch.
@@ -158,12 +207,9 @@ impl Wallclock {
     /// Sends each new slot number to the subscribers, forever.
     pub async fn run(&self) {
         loop {
-            let wait = self
-                .clock
-                .duration_to_next_slot()
-                .unwrap_or(Duration::from_secs(1));
+            let wait = self.next_slot_in().unwrap_or(Duration::from_secs(1));
             tokio::time::sleep(wait).await;
-            if let Some(slot) = self.clock.now() {
+            if let Some(slot) = self.since_unix_epoch().and_then(|now| self.clock.slot_of(now)) {
                 let _ = self.slot_tx.send(slot.as_u64());
             }
         }

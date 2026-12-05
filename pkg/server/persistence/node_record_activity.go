@@ -104,12 +104,22 @@ func (c *Client) ListAvailableExecutionNodeRecords(ctx context.Context, clientID
 		"nra.enr = nre.enr",
 	)
 
+	released := sqlbuilder.PostgreSQL.NewSelectBuilder()
+	released.Select("enr")
+	released.From("node_record_activity")
+	released.Where(
+		released.Equal("client_id", clientID),
+		released.Equal("connected", false),
+		released.GreaterThan("update_time", sqlbuilder.Raw("now() - interval '30 minutes'")),
+	)
+
 	where := []string{
 		sb.GreaterThan("nre.create_time", sqlbuilder.Raw("now() - interval '1 week'")),
 		sb.Or(
 			sb.LessThan("nra.active_clients", 2),
 			sb.IsNull("nra.active_clients"),
 		),
+		sb.NotIn("nre.enr", released),
 	}
 
 	if len(inr) > 0 {

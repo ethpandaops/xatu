@@ -2,6 +2,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use pbjson_types::{BoolValue, Int64Value, StringValue, UInt32Value, UInt64Value};
 use ruint::aliases::U256;
+use xatu_ethereum::client_version::split_semver;
 
 pub const BUILDER_INDEX_SELF_BUILT: u64 = u64::MAX;
 
@@ -78,13 +79,7 @@ pub fn parse_consensus_version(raw: &str) -> (&str, &str, &str, &str) {
     }
     let version = normalized.strip_prefix('v').unwrap_or(normalized);
     let version = version.strip_prefix('V').unwrap_or(version);
-    let mut parts = version.splitn(3, '.');
-    let major = parts.next().unwrap_or("");
-    let minor = parts.next().unwrap_or("");
-    let mut patch = parts.next().unwrap_or("");
-    if let Some(idx) = patch.find(['-', '+', ' ']) {
-        patch = &patch[..idx];
-    }
+    let (major, minor, patch) = split_semver(version);
     (normalized, major, minor, patch)
 }
 

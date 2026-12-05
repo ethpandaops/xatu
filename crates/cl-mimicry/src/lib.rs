@@ -19,11 +19,14 @@ use std::{
 };
 
 use anyhow::{Context, Result};
+use tokio_util::sync::{CancellationToken, DropGuard};
 use xatu_common::{
+    ntp,
     output::{Event, Sink},
     processor::ShippingMethod,
     version,
 };
+use xatu_ethereum::networks;
 use xatu_proto::xatu::{
     ClientMeta, DecoratedEvent, ModuleName,
     client_meta::{
@@ -60,13 +63,9 @@ pub struct Args {
 }
 
 fn known_network(name: &str) -> Option<(i64, u64)> {
-    match name {
-        "mainnet" => Some((1_606_824_023, 1)),
-        "sepolia" => Some((1_655_733_600, 11_155_111)),
-        "holesky" => Some((1_695_902_400, 17_000)),
-        "hoodi" => Some((1_742_213_400, 560_048)),
-        _ => None,
-    }
+    networks::by_name(name)
+        .filter(|n| n.name != "goerli")
+        .map(|n| (n.genesis_time as i64, n.chain_id))
 }
 
 struct Output {
@@ -148,10 +147,7 @@ async fn serve(addr: &str, what: &str, app: axum::Router) -> Result<()> {
 }
 
 async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
-    let mut client = rsntp::AsyncSntpClient::new();
-    client.set_timeout(Duration::from_secs(5));
-    let result = client.synchronize(server).await?;
-    let offset = result.clock_offset();
+    let offset = ntp::offset(server, Duration::from_secs(5)).await?;
     let abs = i64::try_from(offset.abs_as_std_duration()?.as_nanos()).unwrap_or(i64::MAX);
     let nanos = abs * i64::from(offset.signum());
     drift.store(nanos, Ordering::Relaxed);
@@ -159,16 +155,18 @@ async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
     Ok(())
 }
 
-fn start_clock_drift_sync(server: String, drift: Arc<AtomicI64>) {
+fn start_clock_drift_sync(server: String, drift: Arc<AtomicI64>) -> DropGuard {
+    let stop = CancellationToken::new();
+    let cancel = stop.clone();
     tokio::spawn(async move {
-        let mut ticker = tokio::time::interval(CLOCK_DRIFT_INTERVAL);
-        loop {
-            ticker.tick().await;
+        ntp::every(CLOCK_DRIFT_INTERVAL, &cancel, || async {
             if let Err(e) = sync_clock_drift(&server, &drift).await {
                 tracing::error!(module = MODULE, error = %e, "Failed to sync clock drift");
             }
-        }
+        })
+        .await;
     });
+    stop.drop_guard()
 }
 
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
@@ -228,7 +226,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     tracing::info!(module = MODULE, "{}", cfg.sharding.log_summary());
 
     let clock_drift = Arc::new(AtomicI64::new(0));
-    start_clock_drift_sync(cfg.ntp_server.clone(), clock_drift.clone());
+    let _clock_drift_sync = start_clock_drift_sync(cfg.ntp_server.clone(), clock_drift.clone());
 
     for sink in &sinks {
         sink.start().await?;

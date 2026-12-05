@@ -508,6 +508,9 @@ impl Client {
         let mut conds = vec![
             "nre.create_time > now() - interval '1 week'".to_string(),
             "(nra.active_clients < 2 OR nra.active_clients IS NULL)".to_string(),
+            "nre.enr NOT IN (SELECT enr FROM node_record_activity \
+               WHERE client_id = $1 AND NOT connected AND update_time > now() - interval '30 minutes')"
+                .to_string(),
         ];
         conds.extend(any(&mut params, "nre.enr", ignored.to_vec()).map(|c| format!("NOT ({c})")));
         conds.extend(any(

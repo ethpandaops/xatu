@@ -4,6 +4,7 @@ use alloy_consensus::{Transaction as _, TxEnvelope, transaction::SignerRecoverab
 use alloy_eips::{Typed2718, eip2718::Decodable2718};
 use anyhow::{Context, Result, anyhow, bail};
 use xatu_common::output::SinkErrorLimiter;
+use xatu_ethereum::beacon::{error, is_status};
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -18,7 +19,7 @@ use super::{
     payload_parts,
 };
 use crate::{
-    beacon::{Block, err, is_status},
+    beacon::Block,
     util::{count_consecutive_empty_bytes, hex0x, u32v, u64v},
 };
 
@@ -65,7 +66,7 @@ impl Deriver {
                 }) => ("short", returned, commitments),
                 Err(e) if is_status(&e, &[400, 404]) => ("not_found", 0, blob_commitments(block)),
                 Err(e) => {
-                    return Err(err(e))
+                    return Err(error(e))
                         .with_context(|| format!("failed to get beacon blobs for slot {slot}"));
                 }
             };
@@ -89,9 +90,9 @@ impl Deriver {
         let sidecars = match self.fetch_blob_sidecars(slot).await {
             Ok(Some(s)) => s,
             Ok(None) => return unavailable_if_pruned(anyhow!("blob sidecars not found")),
-            Err(e) if is_status(&e, &[400, 404]) => return unavailable_if_pruned(err(e)),
+            Err(e) if is_status(&e, &[400, 404]) => return unavailable_if_pruned(error(e)),
             Err(e) => {
-                return Err(err(e))
+                return Err(error(e))
                     .with_context(|| format!("failed to get beacon block blob sidecars for slot {slot}"));
             }
         };

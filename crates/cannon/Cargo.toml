@@ -11,7 +11,8 @@ workspace = true
 
 [dependencies]
 xatu-clickhouse.workspace = true
-xatu-common = { workspace = true, features = ["beacon-block"] }
+xatu-common.workspace = true
+xatu-ethereum = { workspace = true, features = ["beacon", "beacon-block", "wallclock"] }
 xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-eips = { workspace = true, features = ["k256"] }
@@ -32,12 +33,9 @@ prometheus.workspace = true
 regex.workspace = true
 reqwest.workspace = true
 tokio-util = { workspace = true, features = ["io-util", "rt"] }
-rsntp.workspace = true
-sensitive_url.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
-slot_clock.workspace = true
 snap.workspace = true
 state_processing.workspace = true
 tokio.workspace = true
@@ -49,4 +47,5 @@ uuid.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
+sensitive_url.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

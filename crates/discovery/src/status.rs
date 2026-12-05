@@ -10,7 +10,7 @@ use secp256k1::SecretKey;
 use tokio::sync::SetOnce;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
-use xatu_common::rpcbootstrap::Bootstrap;
+use xatu_ethereum::rpcbootstrap::Bootstrap;
 use xatu_proto::xatu::{ConsensusNodeStatus, ExecutionNodeStatus};
 
 use crate::{

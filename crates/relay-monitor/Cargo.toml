@@ -10,7 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-xatu-common = { workspace = true, features = ["wallclock"] }
+xatu-common.workspace = true
+xatu-ethereum = { workspace = true, features = ["beacon", "wallclock"] }
 xatu-proto.workspace = true
 anyhow.workspace = true
 axum.workspace = true
@@ -25,7 +26,6 @@ parking_lot.workspace = true
 prometheus.workspace = true
 rand.workspace = true
 reqwest.workspace = true
-rsntp.workspace = true
 sensitive_url.workspace = true
 serde.workspace = true
 serde_json.workspace = true

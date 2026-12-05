@@ -5,7 +5,8 @@ use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 use prometheus::GaugeVec;
 use tokio::time::MissedTickBehavior;
 use tracing::Instrument;
-use xatu_common::{metrics::gauge_vec, wallclock::Wallclock};
+use xatu_common::metrics::gauge_vec;
+use xatu_ethereum::wallclock::Wallclock;
 use xatu_proto::xatu::{
     RelayMonitorLocation, RelayMonitorLocationBidTrace, RelayMonitorLocationPayloadDelivered,
     RelayMonitorSlotMarker, RelayMonitorType, relay_monitor_location::Data,

@@ -467,3 +467,29 @@ async fn grpc_calls_that_end_after_the_drain_deadline_get_their_response() {
             .unwrap();
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn the_clock_drift_sync_stops_with_the_server() {
+    register_test_sink();
+    let ntp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let config = serde_yaml::from_str(&format!(
+        "addr: 127.0.0.1:{}\nntpServer: {}\nservices:\n  eventIngester:\n    outputs:\n      - name: clock-drift\n        type: test\n",
+        free_port().unwrap(),
+        ntp.local_addr().unwrap()
+    ))
+    .unwrap();
+    let shutdown = CancellationToken::new();
+    let (ready_tx, ready) = oneshot::channel();
+    let task = tokio::spawn(xatu_server::service("test", config, shutdown.clone(), ready_tx).unwrap());
+    ready.await.unwrap();
+
+    shutdown.cancel();
+    task.await.unwrap().unwrap();
+    tokio::time::sleep(Duration::from_mins(15)).await;
+
+    let mut requests = 0;
+    while ntp.try_recv_from(&mut [0; 48]).is_ok() {
+        requests += 1;
+    }
+    assert!(requests <= 1, "{requests} SNTP requests");
+}

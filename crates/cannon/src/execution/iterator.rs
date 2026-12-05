@@ -13,13 +13,14 @@ use xatu_proto::xatu::{
 };
 
 use crate::{
-    beacon::{BeaconNode, E, err},
+    beacon::{BeaconNode, E},
     config::BlockIteratorConfig,
     coordinator::Coordinator,
     gloas,
     iterator::Direction,
 };
 use xatu_common::duration;
+use xatu_ethereum::beacon::error;
 
 struct BlockMetrics {
     backfill_block: GaugeVec,
@@ -115,7 +116,7 @@ impl Ceiling {
             .client
             .get_beacon_blocks_ssz::<E>(id, &spec)
             .await
-            .map_err(err)?
+            .map_err(error)?
         else {
             return Ok(None);
         };

@@ -242,19 +242,6 @@ impl Visit for Fields {
     }
 }
 
-thread_local! {
-    static THREAD_FIELDS: RefCell<BTreeMap<String, Value>> = const { RefCell::new(BTreeMap::new()) };
-}
-
-/// Adds `key = value` to every line logged from the current thread, below the
-/// fields of the event and its spans. `xatu run` sets `service` on the threads
-/// of each service's runtime.
-pub fn set_thread_field(key: &str, value: &str) {
-    THREAD_FIELDS.with(|f| {
-        f.borrow_mut().insert(key.to_string(), Value::from(value));
-    });
-}
-
 const SERVICE_SPAN: &str = "service";
 
 struct OnClose {
@@ -377,11 +364,6 @@ where
         event: &Event<'_>,
     ) -> std::fmt::Result {
         let mut fields = Fields::default();
-        THREAD_FIELDS.with(|f| {
-            fields
-                .fields
-                .extend(f.borrow().iter().map(|(k, v)| (k.clone(), v.clone())));
-        });
         if let Some(scope) = ctx.event_scope() {
             for span in scope.from_root() {
                 if let Some(map) = span.extensions().get::<SpanFieldMap>() {

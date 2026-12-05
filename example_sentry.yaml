@@ -116,6 +116,7 @@ otlp:
   httpAddr: ":4318"
   # metricNamePrefixes:
   #   - eth.cl.gossip.
+  #   - eth.el.
 
 outputs:
 - name: http-sink

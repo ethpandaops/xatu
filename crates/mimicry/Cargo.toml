@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 xatu-common.workspace = true
-xatu-ethereum = { workspace = true, features = ["rpcbootstrap"] }
+xatu-ethereum = { workspace = true, features = ["devp2p", "rpcbootstrap"] }
 xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-genesis.workspace = true

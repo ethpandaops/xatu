@@ -31,6 +31,7 @@ ethereum_ssz = { workspace = true, optional = true }
 
 [features]
 beacon-block = ["dep:types", "dep:ethereum_ssz"]
+devp2p = ["rpcbootstrap", "dep:alloy-primitives", "dep:alloy-rlp", "dep:reth-eth-wire"]
 rpcbootstrap = [
     "dep:alloy-consensus",
     "dep:alloy-eips",

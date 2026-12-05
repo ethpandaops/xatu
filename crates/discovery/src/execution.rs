@@ -1,20 +1,21 @@
 use std::{net::SocketAddr, str::FromStr, time::Duration};
 
-use alloy_primitives::bytes::{BufMut, Bytes, BytesMut};
-use alloy_rlp::{Decodable, Encodable};
+use alloy_primitives::bytes::Bytes;
 use futures::{SinkExt, StreamExt};
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
-    EthVersion, HelloMessage, P2PStream, Status, StatusEth69, StatusMessage, UnauthedP2PStream,
-    errors::{P2PHandshakeError, P2PStreamError},
+    EthMessageID, EthVersion, HelloMessage, P2PStream, StatusMessage, UnauthedP2PStream,
+    errors::P2PStreamError,
 };
 use reth_network_peers::{AnyNode, NodeRecord, pk2id};
 use secp256k1::SecretKey;
 use tokio::{net::TcpStream, time::timeout};
-use xatu_ethereum::rpcbootstrap::{Bootstrap, disconnect_reason, hello};
-use xatu_proto::xatu::{ExecutionNodeStatus, execution_node_status};
+use xatu_ethereum::{
+    devp2p,
+    rpcbootstrap::{Bootstrap, hello},
+};
+use xatu_proto::xatu::ExecutionNodeStatus;
 
-const STATUS: u8 = 0x00;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 const CLIENT_NAME: &str = "xatu";
@@ -57,23 +58,12 @@ fn parse_record(record: &str) -> Result<NodeRecord, Failure> {
 }
 
 fn session_failure(e: &P2PStreamError) -> Failure {
-    match e {
-        P2PStreamError::Disconnected(reason)
-        | P2PStreamError::HandshakeError(P2PHandshakeError::Disconnected(reason)) => {
-            Failure::Disconnected(disconnect_reason(*reason).to_string())
-        }
-        other => {
-            tracing::debug!(error = %other, "error handling session");
-            Failure::Disconnected("unknown".to_string())
-        }
+    if let Some(reason) = devp2p::disconnect_reason(e) {
+        Failure::Disconnected(reason.to_string())
+    } else {
+        tracing::debug!(error = %e, "error handling session");
+        Failure::Disconnected("unknown".to_string())
     }
-}
-
-fn encode<T: Encodable>(id: u8, msg: &T) -> Bytes {
-    let mut buf = BytesMut::with_capacity(1 + msg.length());
-    buf.put_u8(id);
-    msg.encode(&mut buf);
-    buf.freeze()
 }
 
 pub(crate) async fn request_status(
@@ -118,7 +108,7 @@ async fn session(
             .status(version, None)
             .await
             .map_err(|e| provided_status_failure("failed to build initial provided Status", &e))?;
-        send(&mut stream, encode(STATUS, &status)).await;
+        send(&mut stream, devp2p::encode(EthMessageID::Status, &status)).await;
     }
     loop {
         let msg = match timeout(READ_TIMEOUT, stream.next()).await {
@@ -129,7 +119,7 @@ async fn session(
         let Some((&id, mut body)) = msg.split_first() else {
             continue;
         };
-        if id != STATUS {
+        if id != EthMessageID::Status.to_u8() {
             continue;
         }
         let (status, peer) = decode_status(record, &their_hello, version, &mut body)?;
@@ -140,7 +130,7 @@ async fn session(
                     .await
                     .map_err(|e| provided_status_failure("failed to build provided Status", &e))?;
             }
-            None => send(&mut stream, encode(STATUS, &peer)).await,
+            None => send(&mut stream, devp2p::encode(EthMessageID::Status, &peer)).await,
         }
         return Ok(status);
     }
@@ -163,35 +153,9 @@ fn decode_status(
     version: EthVersion,
     body: &mut &[u8],
 ) -> Result<(ExecutionNodeStatus, StatusMessage), Failure> {
-    let decode_err = |e: alloy_rlp::Error| {
+    let peer = devp2p::decode_status(version, body).map_err(|e| {
         tracing::debug!(error = %e, "error decoding status");
         Failure::Disconnected("unknown".to_string())
-    };
-    let peer = if version < EthVersion::Eth69 {
-        StatusMessage::Legacy(Status::decode(body).map_err(decode_err)?)
-    } else {
-        StatusMessage::Eth69(StatusEth69::decode(body).map_err(decode_err)?)
-    };
-    let status = ExecutionNodeStatus {
-        node_record: record.to_string(),
-        name: hello.client_version.clone(),
-        protocol_version: hello.protocol_version as u64,
-        capabilities: hello
-            .capabilities
-            .iter()
-            .map(|c| execution_node_status::Capability {
-                name: c.name.to_string(),
-                version: c.version as u32,
-            })
-            .collect(),
-        network_id: peer.chain().id(),
-        head: peer.blockhash().to_vec(),
-        genesis: peer.genesis().to_vec(),
-        fork_id: Some(execution_node_status::ForkId {
-            hash: peer.forkid().hash.0.to_vec(),
-            next: peer.forkid().next,
-        }),
-        ..Default::default()
-    };
-    Ok((status, peer))
+    })?;
+    Ok((devp2p::node_status(record, hello, &peer), peer))
 }

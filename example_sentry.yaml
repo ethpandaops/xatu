@@ -120,6 +120,9 @@ otlp:
   #   - eth.cl.waggle.messages
   #   - eth.cl.p2p.stream.io
   #   - eth.cl.p2p.rpc.io
+  #   - eth.cl.p2p.protocol.io
+  #   - eth.cl.p2p.protocol.topic.io
+  #   - eth.cl.p2p.protocol.remainder.io
 
 outputs:
 - name: http-sink

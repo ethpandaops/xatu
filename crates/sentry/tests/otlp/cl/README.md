@@ -14,3 +14,6 @@ checker accepts or rejects each of these records as indicated.
 from [d1dad19](https://github.com/ethDreamer/pq-measurement-spec/blob/d1dad191fcf5c50bc1eddf3e9942eafc94163f1f/tests/fixtures/bandwidth/examples.json).
 
 Wire 0.6 CL examples, conformance and lifecycle cases, CL readiness examples, and bandwidth examples and conformance cases are copied from the published [measurement spec](https://github.com/ethDreamer/pq-measurement-spec/tree/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/tests/fixtures).
+
+`bandwidth-protocol-06.json` is the protocol and object fixture from
+[registry 0.13.0](https://github.com/ethDreamer/pq-measurement-spec/blob/51beb1f1eec2b21ee5f71b7ff9007c5fa9963c07/tests/fixtures/bandwidth/protocol.json).

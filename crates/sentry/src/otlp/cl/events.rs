@@ -559,6 +559,7 @@ pub(super) fn traffic_context(o: &Object<'_>, r: &Record<'_>) -> (TrafficContext
         stream_io: None,
         rpc_io: None,
         waggle_io: None,
+        protocol_io: None,
     };
     let (values, _) = o.list("descriptors", true);
     if values.len() < 6 || values.len() > 16 {

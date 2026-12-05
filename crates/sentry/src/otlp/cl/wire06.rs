@@ -2,13 +2,14 @@ use xatu_proto::xatu::telemetry::cl::{TrafficContext, WaggleIo};
 
 use super::{
     bandwidth::{capability, check_hook_text},
-    wire05,
+    protocol_bandwidth, wire05,
 };
 use crate::otlp::{decode::Object, record::Record};
 
 pub(super) fn traffic_context(o: &Object<'_>, r: &Record<'_>) -> (TrafficContext, String) {
     let (mut c, error_type) = wire05::traffic_context(o, r);
     c.waggle_io = waggle_io(o);
+    c.protocol_io = protocol_bandwidth::coverage(o);
     (c, error_type)
 }
 

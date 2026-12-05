@@ -357,6 +357,7 @@ fn list_conv(c: &str, elem: &VK, e: &str) -> Result<String> {
         VK::Num(_) => format!("{c}.iter().map(|v| *v as {e}).collect::<Vec<_>>()"),
         VK::Bool if e == "bool" => c.to_string(),
         VK::Opt(k) if matches!(k.as_ref(), VK::Num(s) if e == format!("Option<{s}>")) => c.to_string(),
+        VK::Opt(k) if matches!(k.as_ref(), VK::Owned) && e == "Option<String>" => c.to_string(),
         VK::Owned if e == "String" || e.starts_with("FixedOwned") => c.to_string(),
         VK::Msg(d) => match wrapper(d) {
             Some("str") => format!("{c}.iter().map(|v| v.value.clone()).collect::<Vec<_>>()"),

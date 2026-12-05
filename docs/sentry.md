@@ -105,7 +105,7 @@ Only complete receipts provide the `attempt_process_id` and `attempt_id` for pro
 
 ### P2P bandwidth metrics
 
-Add the optional Waggle entry and component counters and the stream and Req/Resp byte counters to the Sentry's metric allowlist as needed. These instruments use the `OTEL_METRICS_SUM` event and the `otel_metrics_sum` table.
+Add the optional Waggle, stream, Req/Resp and selected protocol counters to the Sentry's metric allowlist as needed. These instruments use the `OTEL_METRICS_SUM` event and the `otel_metrics_sum` table.
 
 ```yaml
 otlp:
@@ -115,11 +115,24 @@ otlp:
     - eth.cl.waggle.messages
     - eth.cl.p2p.stream.io
     - eth.cl.p2p.rpc.io
+    - eth.cl.p2p.protocol.io
+    - eth.cl.p2p.protocol.topic.io
+    - eth.cl.p2p.protocol.remainder.io
 ```
 
 Read `value_int` for exact byte and message totals, including values above 2⁵³. `value` retains the Float64 representation. A point flagged as having no recorded value has a NULL `value_int` and is missing for interval calculations. The receiver can admit points before it has received their traffic context. Resolve coverage by source process in `otel_cl_traffic_context`. Nullable hook fields and empty method arrays represent undeclared coverage. Explicit `not_exposed` and `not_applicable` statuses are retained.
 
 Migration 045 adds stream and Req/Resp coverage. Migration 046 adds `waggle_io_*` columns for the optional Waggle aggregate coverage and hook placement. Apply both before enabling wire 0.6 producers. [Bandwidth profile](https://github.com/ethDreamer/pq-measurement-spec/blob/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/spec/bandwidth.md)
+
+### Optional protocol and native object bandwidth
+
+Registry 0.13.0 extends wire 0.6. Apply migration 047 and upgrade writers, event ingesters and Sentries before enabling the new context field, counters or object event. Update any metric or event output allowlist and verify a persisted canary. The earlier strict wire 0.6 Sentry rejects contexts carrying `protocol_io`. [Ingestion contract](https://github.com/ethDreamer/pq-measurement-spec/blob/51beb1f1eec2b21ee5f71b7ff9007c5fa9963c07/guides/ingestion.md#optional-bandwidth-profile)
+
+The selected protocol counters use the same `otel_metrics_sum` route. Query `value_int` and retain the direction, family and category or remainder labels. Resolve source capability from `otel_cl_traffic_context`. Its `protocol_direction_*`, `protocol_category_*` and `protocol_object_*` arrays each align by position within their own group. A producer may declare only total I/O or only native object coverage. An omitted or unavailable path has unknown coverage.
+
+`otel_cl_traffic_object_bytes` stores one source log per batch or seal. A batch has a `batch_index` and position-aligned `row_*` arrays in wire order. Use `arrayEnumerate(row_native_id)` minus one for the row position in `(process_id, event_seq, position)`. A seal has status and expected batch count. Its row arrays are empty. Nullable bytes and alias values preserve unavailable fields independently of explicit zero. The typed query protobuf includes companion NULL bitmaps for nullable array elements.
+
+Read with `FINAL` and group by `(process_id, event_seq)` to inspect source variants before joining. Identical retries collapse while conflicting payloads, reused batch indices and different seals remain visible. Join contexts by `(process_id, context_id)` and keep unsealed, incomplete and unresolved windows available for later resolution. `event_date_time` is the measured source time at nanosecond precision, which can precede the end of a clock-uncertain window. Use `clock_uncertain_since_unix_ns` to identify overlapping coverage affected by a clock discontinuity. [Object window and cohort rules](https://github.com/ethDreamer/pq-measurement-spec/blob/51beb1f1eec2b21ee5f71b7ff9007c5fa9963c07/spec/bandwidth.md#batches-seals-and-cohort-coverage)
 
 ### Output `xatu` configuration
 

@@ -196,9 +196,8 @@ mod tests {
 
     #[test]
     fn otlp_export_errors_leave_out_the_endpoint() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = closed.local_addr().unwrap().port();
-        drop(closed);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let port = closed.port();
         let request = Request::builder()
             .method("POST")
             .uri(format!(

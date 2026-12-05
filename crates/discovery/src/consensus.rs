@@ -676,14 +676,25 @@ pub(crate) mod tests {
 
     type Channel = ResponseChannel<(StreamProtocol, Vec<u8>)>;
 
-    async fn after(delay: Duration, rpc: Rpc, channel: Channel) -> (Rpc, Channel) {
-        sleep(delay).await;
-        (rpc, channel)
+    fn held(
+        requests: &mpsc::UnboundedSender<oneshot::Sender<()>>,
+        rpc: Rpc,
+        channel: Channel,
+    ) -> impl Future<Output = (Rpc, Channel)> {
+        let (release, released) = oneshot::channel();
+        let _ = requests.send(release);
+        async move {
+            let _ = released.await;
+            (rpc, channel)
+        }
     }
 
-    /// Serves a peer on the crawler's network that answers each status and
-    /// metadata request `delay` after receiving it, and returns its node record.
-    pub(crate) async fn slow_peer(crawler: &Crawler, delay: Duration) -> String {
+    /// Serves a peer on the crawler's network and returns its node record and a
+    /// receiver of one release per status or metadata request the peer
+    /// receives, in order. The peer answers a request once its release fires.
+    pub(crate) async fn held_peer(
+        crawler: &Crawler,
+    ) -> (String, mpsc::UnboundedReceiver<oneshot::Sender<()>>) {
         let keypair = identity::secp256k1::Keypair::generate();
         let enr_key = CombinedKey::secp256k1_from_bytes(&mut keypair.secret().to_bytes()).unwrap();
         let mut swarm = SwarmBuilder::with_existing_identity(keypair.into())
@@ -724,6 +735,7 @@ pub(crate) mod tests {
             ..ChainStatus::default()
         }
         .as_ssz_bytes();
+        let (requests, received) = mpsc::unbounded_channel();
         tokio::spawn(async move {
             let mut pending = FuturesUnordered::new();
             loop {
@@ -732,11 +744,11 @@ pub(crate) mod tests {
                         SwarmEvent::Behaviour(BehaviourEvent::Status(request_response::Event::Message {
                             message: request_response::Message::Request { channel, .. },
                             ..
-                        })) => pending.push(after(delay, Rpc::Status, channel)),
+                        })) => pending.push(held(&requests, Rpc::Status, channel)),
                         SwarmEvent::Behaviour(BehaviourEvent::Metadata(request_response::Event::Message {
                             message: request_response::Message::Request { channel, .. },
                             ..
-                        })) => pending.push(after(delay, Rpc::Metadata, channel)),
+                        })) => pending.push(held(&requests, Rpc::Metadata, channel)),
                         _ => {}
                     },
                     Some((rpc, channel)) = pending.next(), if !pending.is_empty() => {
@@ -751,6 +763,6 @@ pub(crate) mod tests {
                 }
             }
         });
-        enr.to_base64()
+        (enr.to_base64(), received)
     }
 }

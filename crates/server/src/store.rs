@@ -437,9 +437,8 @@ mod tests {
 
     #[tokio::test]
     async fn redis_cluster_connects_on_first_use() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        drop(listener);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let addr = format!("127.0.0.1:{}", closed.port());
         let config = Config {
             store_type: "redis-cluster".into(),
             config: Some(serde_yaml::from_str(&format!("address: redis://{addr}")).unwrap()),

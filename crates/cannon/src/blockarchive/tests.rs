@@ -253,9 +253,8 @@ async fn reply(raw: &'static [u8]) -> u16 {
 
 #[tokio::test]
 async fn fetch_errors_leave_out_the_archive_credentials() {
-    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let refused = closed.local_addr().unwrap().port();
-    drop(closed);
+    let closed = xatu_testutil::RefusedPort::bind().unwrap();
+    let refused = closed.port();
     let ports = [
         refused,
         reply(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n").await,

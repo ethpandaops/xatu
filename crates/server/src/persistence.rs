@@ -168,6 +168,8 @@ const NODE_RECORD_COLUMNS: &str = "enr, signature, seq, consecutive_dial_attempt
 
 const ROWS_PER_STATEMENT: usize = 1000;
 
+const CANDIDATES_PER_EXECUTION_RECORD: i64 = 10;
+
 const CONSENSUS_COLUMNS: &str = "consensus_id, enr, node_id, peer_id, create_time, name, fork_digest, next_fork_digest, finalized_root, finalized_epoch, head_root, head_slot, cgc, network_id";
 
 fn db_error(e: tokio_postgres::Error) -> anyhow::Error {
@@ -495,6 +497,9 @@ impl Client {
         Ok(())
     }
 
+    /// Returns up to `limit` execution node records, most recent Status first,
+    /// with at most one record per node and none for a node that a record in
+    /// `ignored` already belongs to.
     pub async fn list_available_execution_node_records(
         &self,
         client_id: &str,
@@ -505,14 +510,15 @@ impl Client {
         limit: i64,
     ) -> Result<Vec<String>> {
         let mut params: Vec<Param> = vec![Box::new(client_id.to_string())];
+        params.push(Box::new(ignored.to_vec()));
         let mut conds = vec![
             "nre.create_time > now() - interval '1 week'".to_string(),
             "(nra.active_clients < 2 OR nra.active_clients IS NULL)".to_string(),
             "nre.enr NOT IN (SELECT enr FROM node_record_activity \
                WHERE client_id = $1 AND NOT connected AND update_time > now() - interval '30 minutes')"
                 .to_string(),
+            "NOT (nre.enr = ANY($2))".to_string(),
         ];
-        conds.extend(any(&mut params, "nre.enr", ignored.to_vec()).map(|c| format!("NOT ({c})")));
         conds.extend(any(
             &mut params,
             "nre.network_id",
@@ -523,13 +529,23 @@ impl Client {
             params.push(Box::new(format!("%{cap}%")));
             conds.push(format!("nre.capabilities LIKE ${}", params.len()));
         }
+        params.push(Box::new(limit.saturating_mul(CANDIDATES_PER_EXECUTION_RECORD)));
+        let candidates = params.len();
         params.push(Box::new(limit));
         let sql = format!(
-            "SELECT nre.enr AS enr, count(*) AS execution_count, max(nre.create_time) AS last_connect_time \
-             FROM node_record_execution AS nre \
-             LEFT JOIN (SELECT enr, COUNT(*) AS active_clients, SUM(connected::int) AS connected_clients \
-               FROM node_record_activity WHERE update_time > now() - interval '1 hour' AND client_id <> $1 GROUP BY enr) AS nra \
-             ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY last_connect_time DESC LIMIT ${}",
+            "WITH candidates AS MATERIALIZED ( \
+               SELECT nre.enr AS enr, max(nre.create_time) AS last_connect_time \
+               FROM node_record_execution AS nre \
+               LEFT JOIN (SELECT enr, COUNT(*) AS active_clients \
+                 FROM node_record_activity WHERE update_time > now() - interval '1 hour' AND client_id <> $1 GROUP BY enr) AS nra \
+               ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY last_connect_time DESC LIMIT ${candidates}) \
+             SELECT enr FROM ( \
+               SELECT DISTINCT ON (COALESCE(nr.node_id, c.enr)) c.enr, c.last_connect_time \
+               FROM candidates AS c LEFT JOIN node_record AS nr ON nr.enr = c.enr \
+               WHERE nr.node_id IS NULL \
+                 OR nr.node_id NOT IN (SELECT node_id FROM node_record WHERE enr = ANY($2) AND node_id IS NOT NULL) \
+               ORDER BY COALESCE(nr.node_id, c.enr), c.last_connect_time DESC) AS d \
+             ORDER BY last_connect_time DESC LIMIT ${}",
             conds.join(" AND "),
             params.len()
         );

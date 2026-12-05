@@ -25,15 +25,14 @@ use xatu_proto::{
 };
 
 use crate::{
-    beacon::lh,
     block,
     events::{ChainReorg, Converted, Stamp, attestation_data, decorate},
     forkchoice::{Snapshot, reorg_converted},
     produce_block_v4,
     sentry::Sentry,
-    wallclock::millis_since,
 };
 use xatu_common::{bytes::hex0x, duration};
+use xatu_ethereum::{beacon::error, wallclock::millis_since};
 
 fn spawn_interval<F, Fut>(sentry: &Arc<Sentry>, every: Duration, what: &'static str, f: F)
 where
@@ -212,7 +211,7 @@ impl Sentry {
                 .await
                 .map_err(|e| {
                     tracing::error!(module = "sentry", error = %e, "Failed to get proposal");
-                    lh(e)
+                    error(e)
                 })?;
             let block = match rsp.data {
                 ProduceBlockV3Response::Full(FullBlockContents::BlockContents(c)) => c.block,

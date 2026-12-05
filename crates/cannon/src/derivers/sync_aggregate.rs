@@ -4,6 +4,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use eth2::types::{StateId, SyncCommitteeByValidatorIndices};
 use ssz::Encode;
 use types::{Epoch, Slot};
+use xatu_ethereum::beacon::error;
 use xatu_proto::xatu::{
     self as x, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -13,7 +14,7 @@ use xatu_proto::xatu::{
 
 use super::Deriver;
 use crate::{
-    beacon::{Block, err},
+    beacon::Block,
     convert::ssz_hex,
     util::{hex0x, u64v},
 };
@@ -43,7 +44,7 @@ impl Deriver {
                     .client
                     .get_beacon_states_sync_committees(StateId::Finalized, Some(Epoch::new(epoch)))
                     .await
-                    .map_err(err)
+                    .map_err(error)
                     .context("failed to get sync committee from beacon node")?
                     .data
             }

@@ -12,7 +12,7 @@ workspace = true
 [dependencies]
 xatu-clickhouse.workspace = true
 xatu-common.workspace = true
-xatu-ethereum = { workspace = true, features = ["devp2p", "rpcbootstrap"] }
+xatu-ethereum = { workspace = true, features = ["beacon", "devp2p", "rpcbootstrap"] }
 xatu-proto.workspace = true
 alloy-genesis.workspace = true
 alloy-primitives.workspace = true
@@ -40,7 +40,6 @@ reth-ecies.workspace = true
 reth-eth-wire.workspace = true
 reth-network-peers.workspace = true
 secp256k1.workspace = true
-sensitive_url.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true

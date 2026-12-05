@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use anyhow::{Context, Result};
 use eth2::types::{BlockId, ValidatorId};
 use types::{Epoch, Slot};
+use xatu_ethereum::beacon::error;
 use xatu_proto::xatu::{
     self as x, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -12,7 +13,7 @@ use xatu_proto::xatu::{
 
 use super::Deriver;
 use crate::{
-    beacon::{Block, err},
+    beacon::Block,
     events::Ctx,
     util::{i64v, u64v},
 };
@@ -25,7 +26,7 @@ impl Deriver {
             .client
             .get_beacon_rewards_blocks(BlockId::Slot(Slot::new(slot)))
             .await
-            .map_err(err)
+            .map_err(error)
             .with_context(|| format!("failed to get block rewards for slot {slot}"))?
             .data;
         Ok(vec![ctx.event(
@@ -55,7 +56,7 @@ impl Deriver {
             .client
             .post_beacon_rewards_sync_committee(BlockId::Root(block.root), &[])
             .await
-            .map_err(err)
+            .map_err(error)
             .context("failed to get sync committee rewards from beacon node")?
             .data;
         let mut summed: Vec<(u64, i64)> = Vec::with_capacity(rewards.len());
@@ -92,7 +93,7 @@ pub(super) async fn attestation_reward_events(ctx: &Ctx, epoch: u64) -> Result<V
         .client
         .post_beacon_rewards_attestations(Epoch::new(epoch), &Vec::<ValidatorId>::new())
         .await
-        .map_err(err)
+        .map_err(error)
         .context("failed to fetch attestation rewards")?
         .data;
     let extra = cm::AdditionalEthV1BeaconAttestationRewardData {

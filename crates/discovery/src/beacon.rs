@@ -1,20 +1,19 @@
 use std::{
     collections::HashMap,
-    str::FromStr,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::{
-    BeaconNodeHttpClient, Timeouts,
+    BeaconNodeHttpClient,
     types::{BlockId, StateId},
 };
 use parking_lot::RwLock;
-use sensitive_url::SensitiveUrl;
 use serde_json::Value;
 use ssz::Decode;
 use ssz_derive::{Decode, Encode};
 use types::{ChainSpec, Config, Epoch, EthSpecId, GnosisEthSpec, Hash256, MainnetEthSpec, MinimalEthSpec};
+use xatu_ethereum::beacon::{self as eth_beacon, spec_u64};
 
 use crate::config::EthereumConfig;
 
@@ -31,14 +30,6 @@ impl ChainStatus {
     // A status/2 response appends `earliest_available_slot`; only the status/1 fields are read.
     pub(crate) fn from_ssz(b: &[u8]) -> Option<Self> {
         Self::from_ssz_bytes(b.get(..<Self as Decode>::ssz_fixed_len())?).ok()
-    }
-}
-
-fn spec_u64(spec: &HashMap<String, Value>, key: &str) -> Option<u64> {
-    match spec.get(key)? {
-        Value::String(s) => s.parse().ok(),
-        Value::Number(n) => n.as_u64(),
-        _ => None,
     }
 }
 
@@ -115,18 +106,11 @@ pub(crate) struct Beacon {
 
 impl Beacon {
     pub(crate) async fn connect(cfg: &EthereumConfig) -> Result<Self> {
-        let mut headers = reqwest::header::HeaderMap::new();
-        for (k, v) in &cfg.beacon_node_headers {
-            headers.insert(
-                reqwest::header::HeaderName::from_str(k).context("invalid beacon node header name")?,
-                reqwest::header::HeaderValue::from_str(v).context("invalid beacon node header value")?,
-            );
-        }
-        let http = reqwest::Client::builder().default_headers(headers).build()?;
-        let url = SensitiveUrl::parse(&cfg.beacon_node_address)
-            .map_err(|e| anyhow!("invalid beacon node address: {e:?}"))?;
-        let client =
-            BeaconNodeHttpClient::from_components(url, http, Timeouts::set_all(Duration::from_secs(30)));
+        let http = reqwest::Client::builder()
+            .default_headers(eth_beacon::headers(&cfg.beacon_node_headers)?)
+            .build()?;
+        let url = eth_beacon::parse_address(&cfg.beacon_node_address)?;
+        let client = eth_beacon::client(url, http, Duration::from_secs(30));
         let genesis = client
             .get_beacon_genesis()
             .await

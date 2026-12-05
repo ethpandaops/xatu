@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, anyhow};
 use eth2::types::StateId;
 use types::Slot;
+use xatu_ethereum::beacon::error;
 use xatu_proto::xatu::{
     self as x, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -10,7 +11,6 @@ use xatu_proto::xatu::{
 };
 
 use crate::{
-    beacon::err,
     convert::{root, ssz_hex},
     events::Ctx,
     util::u64v,
@@ -28,7 +28,7 @@ pub(super) async fn randao_events(ctx: &Ctx, epoch: u64) -> Result<Vec<Decorated
         .client
         .get_beacon_states_randao(state, None)
         .await
-        .map_err(err)
+        .map_err(error)
         .context("failed to fetch randao")?
         .ok_or_else(|| anyhow!("no randao returned"))?
         .data
@@ -52,7 +52,7 @@ pub(super) async fn finality_checkpoint_events(ctx: &Ctx, epoch: u64) -> Result<
         .client
         .get_beacon_states_finality_checkpoints(state)
         .await
-        .map_err(err)
+        .map_err(error)
         .context("failed to fetch finality checkpoints")?
         .ok_or_else(|| anyhow!("finality checkpoints response is nil"))?
         .data;
@@ -83,7 +83,7 @@ pub(super) async fn pending_deposit_events(ctx: &Ctx, epoch: u64) -> Result<Vec<
         .client
         .get_beacon_states_pending_deposits(state)
         .await
-        .map_err(err)
+        .map_err(error)
         .context("failed to fetch pending deposits")?
         .ok_or_else(|| anyhow!("pending deposits response is nil"))?
         .into_data();
@@ -117,7 +117,7 @@ pub(super) async fn pending_partial_withdrawal_events(ctx: &Ctx, epoch: u64) -> 
         .client
         .get_beacon_states_pending_partial_withdrawals(state)
         .await
-        .map_err(err)
+        .map_err(error)
         .context("failed to fetch pending partial withdrawals")?
         .ok_or_else(|| anyhow!("pending partial withdrawals response is nil"))?
         .into_data();
@@ -151,7 +151,7 @@ pub(super) async fn pending_consolidation_events(ctx: &Ctx, epoch: u64) -> Resul
         .client
         .get_beacon_states_pending_consolidations(state)
         .await
-        .map_err(err)
+        .map_err(error)
         .context("failed to fetch pending consolidations")?
         .ok_or_else(|| anyhow!("pending consolidations response is nil"))?
         .into_data();

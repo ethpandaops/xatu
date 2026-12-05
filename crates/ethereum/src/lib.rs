@@ -1,3 +1,5 @@
+#[cfg(feature = "beacon")]
+pub mod beacon;
 #[cfg(feature = "beacon-block")]
 pub mod beacon_block;
 pub mod client_version;

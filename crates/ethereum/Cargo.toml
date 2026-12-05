@@ -23,13 +23,16 @@ alloy-consensus = { workspace = true, optional = true, features = ["serde"] }
 alloy-eips = { workspace = true, optional = true, features = ["serde"] }
 alloy-primitives = { workspace = true, optional = true, features = ["serde"] }
 alloy-rlp = { workspace = true, optional = true }
+eth2 = { workspace = true, optional = true }
 reth-chainspec = { workspace = true, optional = true }
 reth-eth-wire = { workspace = true, optional = true }
+sensitive_url = { workspace = true, optional = true }
 slot_clock = { workspace = true, optional = true }
 types = { workspace = true, optional = true }
 ethereum_ssz = { workspace = true, optional = true }
 
 [features]
+beacon = ["dep:eth2", "dep:sensitive_url"]
 beacon-block = ["dep:types", "dep:ethereum_ssz"]
 devp2p = ["rpcbootstrap", "dep:alloy-primitives", "dep:alloy-rlp", "dep:reth-eth-wire"]
 rpcbootstrap = [

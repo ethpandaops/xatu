@@ -141,10 +141,12 @@ impl Deriver {
             Err(e) => return Ok(Err(e)),
         };
         let commitments = commitments.to_vec();
-        tokio::task::spawn_blocking(move || blobs_by_commitment(&commitments, blobs))
-            .await
-            .context("blob commitment task failed")?
-            .map(Ok)
+        tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
+            blobs_by_commitment(&commitments, blobs)
+        }))
+        .await
+        .context("blob commitment task failed")?
+        .map(Ok)
     }
 
     async fn gloas_blob_sidecars(&self, block: &Block, slot: u64) -> Result<Vec<DecoratedEvent>> {

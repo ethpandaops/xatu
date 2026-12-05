@@ -465,12 +465,13 @@ impl BeaconNode {
         F: Future<Output = ()> + Send + 'static,
     {
         let stopping = self.stopping.clone();
-        self.tasks.spawn(async move {
-            tokio::select! {
-                () = stopping.cancelled() => {}
-                () = fut => {}
-            }
-        });
+        self.tasks
+            .spawn(xatu_common::logging::in_task_context(async move {
+                tokio::select! {
+                    () = stopping.cancelled() => {}
+                    () = fut => {}
+                }
+            }));
     }
 
     /// Stops the refresh loops and preload workers [`Self::start`] runs in the background, and waits
@@ -765,10 +766,13 @@ impl BeaconNode {
         let body = SyncIoBridge::new(StreamReader::new(
             response.bytes_stream().map_err(std::io::Error::other),
         ));
-        let decoded = tokio::task::spawn_blocking(move || {
-            serde_json::from_reader::<_, GenericResponse<Vec<ValidatorData>>>(std::io::BufReader::new(body))
-        })
-        .await?;
+        let decoded =
+            tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
+                serde_json::from_reader::<_, GenericResponse<Vec<ValidatorData>>>(std::io::BufReader::new(
+                    body,
+                ))
+            }))
+            .await?;
         Ok(decoded
             .with_context(|| format!("failed to decode validators for state {state}"))?
             .data)

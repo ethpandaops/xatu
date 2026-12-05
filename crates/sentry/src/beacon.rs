@@ -494,12 +494,13 @@ impl BeaconNode {
         F: Future<Output = ()> + Send + 'static,
     {
         let stopping = self.stopping.clone();
-        self.tasks.spawn(async move {
-            tokio::select! {
-                () = stopping.cancelled() => {}
-                () = fut => {}
-            }
-        });
+        self.tasks
+            .spawn(xatu_common::logging::in_task_context(async move {
+                tokio::select! {
+                    () = stopping.cancelled() => {}
+                    () = fut => {}
+                }
+            }));
     }
 
     /// Stops the pollers, watchers and fetches the node runs in the background, and waits for them.

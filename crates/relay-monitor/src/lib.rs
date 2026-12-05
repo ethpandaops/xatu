@@ -153,7 +153,9 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     let tasks = CancellationToken::new();
     let _stop_tasks = tasks.clone().drop_guard();
     let (reg_tx, reg_rx) = mpsc::channel::<RegistrationEvent>(10_000);
-    let registration_events = tokio::spawn(handle_registration_events(monitor.clone(), reg_rx));
+    let registration_events = tokio::spawn(xatu_common::logging::in_task_context(
+        handle_registration_events(monitor.clone(), reg_rx),
+    ));
 
     start_crons(&monitor, &config.ntp_server, &drift, &tasks);
 
@@ -231,7 +233,7 @@ fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>,
         let server = ntp_server.to_string();
         let drift = drift.clone();
         let cancel = cancel.clone();
-        tokio::spawn(async move {
+        tokio::spawn(xatu_common::logging::in_task_context(async move {
             let mut ticker = tokio::time::interval(CLOCK_DRIFT_INTERVAL);
             loop {
                 if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
@@ -241,7 +243,7 @@ fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>,
                     tracing::error!(error = format!("{e:#}"), "Failed to sync clock drift");
                 }
             }
-        });
+        }));
     }
     for offset in &monitor.config.schedule.at_slot_times {
         for relay in &monitor.relays {
@@ -256,7 +258,9 @@ fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>,
     if !monitor.config.fetch_proposer_payload_delivered() {
         tracing::warn!("Proposer payload delivered fetching is disabled");
     }
-    tokio::spawn(run_slot_schedule(monitor.clone()));
+    tokio::spawn(xatu_common::logging::in_task_context(run_slot_schedule(
+        monitor.clone(),
+    )));
 }
 
 async fn run_slot_schedule(monitor: Arc<Monitor>) {
@@ -276,7 +280,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
             for relay in &monitor.relays {
                 let monitor = monitor.clone();
                 let relay = relay.clone();
-                tokio::spawn(async move {
+                tokio::spawn(xatu_common::logging::in_task_context(async move {
                     tokio::select! {
                         () = tokio::time::sleep(offset) => {}
                         () = monitor.inflight.stopped() => return,
@@ -299,7 +303,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                             "Failed to fetch bid traces"
                         );
                     }
-                });
+                }));
             }
         }
         if monitor.config.fetch_proposer_payload_delivered() {
@@ -307,7 +311,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                 let monitor = monitor.clone();
                 let relay = relay.clone();
                 let end = wallclock.slot_end(slot);
-                tokio::spawn(async move {
+                tokio::spawn(xatu_common::logging::in_task_context(async move {
                     let wait = end.duration_since(SystemTime::now()).unwrap_or_default();
                     tokio::select! {
                         () = tokio::time::sleep(wait) => {}
@@ -327,7 +331,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                             "Failed to fetch proposer payload delivered"
                         );
                     }
-                });
+                }));
             }
         }
     }

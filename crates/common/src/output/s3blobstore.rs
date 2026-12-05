@@ -154,9 +154,11 @@ impl S3BlobStoreSink {
             );
         }
         let blob = blob.to_owned();
-        let body = tokio::task::spawn_blocking(move || super::http::gzip(blob.as_bytes()))
-            .await?
-            .map_err(|e| anyhow!("gzipping blob {versioned_hash}: {e}"))?;
+        let body = tokio::task::spawn_blocking(crate::logging::in_task_context_blocking(move || {
+            super::http::gzip(blob.as_bytes())
+        }))
+        .await?
+        .map_err(|e| anyhow!("gzipping blob {versioned_hash}: {e}"))?;
         let key = format!("{}{network}/{versioned_hash}{}", self.key_prefix, self.key_suffix);
         let attributes = Attributes::from_iter([
             (Attribute::ContentType, CONTENT_TYPE),

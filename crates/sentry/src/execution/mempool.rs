@@ -108,7 +108,7 @@ impl MempoolWatcher {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        self.tasks.spawn(fut);
+        self.tasks.spawn(xatu_common::logging::in_task_context(fut));
     }
 
     pub(crate) fn start(self: &Arc<Self>) -> Result<()> {
@@ -621,10 +621,10 @@ impl MempoolWatcher {
             };
             let me = self.clone();
             let records = without_data.clone();
-            running.spawn(async move {
+            running.spawn(xatu_common::logging::in_task_context(async move {
                 me.fetch_batch(index, batch, &records).await;
                 drop(permit);
-            });
+            }));
         }
         while running.join_next().await.is_some() {}
         self.metrics.observe_batch_duration(start.elapsed().as_secs_f64());

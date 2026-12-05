@@ -162,9 +162,10 @@ pub(crate) struct Tasks {
 impl Tasks {
     pub(crate) fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
         let cancel = self.cancel.clone();
-        self.tracker.spawn(async move {
-            cancel.run_until_cancelled(task).await;
-        });
+        self.tracker
+            .spawn(xatu_common::logging::in_task_context(async move {
+                cancel.run_until_cancelled(task).await;
+            }));
     }
 
     pub(crate) async fn stop(&self) {

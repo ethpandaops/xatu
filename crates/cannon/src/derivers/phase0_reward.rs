@@ -113,7 +113,10 @@ impl Deriver {
         let load = async {
             let mut state = self.ctx.beacon.phase0_state(&slot.to_string()).await?;
             let spec = Arc::clone(&self.ctx.beacon.meta()?.spec);
-            tokio::task::spawn_blocking(move || phase0::rewards_at(&mut state, slot, &spec)).await?
+            tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
+                phase0::rewards_at(&mut state, slot, &spec)
+            }))
+            .await?
         };
         load.await
             .map_err(|e| anyhow!("failed to compute rewards from the state at slot {slot}: {e:#}"))

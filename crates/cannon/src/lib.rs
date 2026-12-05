@@ -237,7 +237,7 @@ async fn run_derivers(
     let stop = CancellationToken::new();
     for (deriver, output) in derivers {
         let stop = stop.clone();
-        tasks.spawn(async move {
+        tasks.spawn(xatu_common::logging::in_task_context(async move {
             let name = deriver.cannon_type.as_str_name();
             if let Err(e) = deriver.run(output, stop).await {
                 tracing::error!(
@@ -248,12 +248,14 @@ async fn run_derivers(
                 return Err(e);
             }
             Ok(())
-        });
+        }));
     }
     for deriver in execution_derivers {
         let output = Arc::clone(&execution_output);
         let stop = stop.clone();
-        tasks.spawn(async move { deriver.run(output, stop).await });
+        tasks.spawn(xatu_common::logging::in_task_context(async move {
+            deriver.run(output, stop).await
+        }));
     }
 
     let _ = ready.send(());
@@ -302,7 +304,7 @@ async fn serve_metrics(addr: &str) -> Result<()> {
 fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
     let stop = CancellationToken::new();
     let running = stop.clone();
-    tokio::spawn(running.run_until_cancelled_owned(async move {
+    let ntp = running.run_until_cancelled_owned(async move {
         let client = rsntp::AsyncSntpClient::new();
         loop {
             match client.synchronize(server.as_str()).await {
@@ -316,7 +318,8 @@ fn spawn_ntp(server: String, drift: Arc<AtomicI64>) -> DropGuard {
             }
             tokio::time::sleep(Duration::from_secs(300)).await;
         }
-    }));
+    });
+    tokio::spawn(xatu_common::logging::in_task_context(ntp));
     stop.drop_guard()
 }
 

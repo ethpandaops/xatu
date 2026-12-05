@@ -119,7 +119,7 @@ impl Scraper {
             let events = events.clone();
             let rate_limited_till = rate_limited_till.clone();
             let cancel = cancel.clone();
-            tokio::spawn(async move {
+            tokio::spawn(xatu_common::logging::in_task_context(async move {
                 loop {
                     let next = async { rx.lock().await.recv().await };
                     let Some(Some(validator)) = cancel.run_until_cancelled(next).await else {
@@ -169,7 +169,7 @@ impl Scraper {
                         }
                     }
                 }
-            });
+            }));
         }
         Self {
             tx,
@@ -232,7 +232,7 @@ pub(crate) async fn start(
         let walker = walker.clone();
         let interval = config.active_validators_fetch_interval;
         let cancel = cancel.clone();
-        tokio::spawn(async move {
+        tokio::spawn(xatu_common::logging::in_task_context(async move {
             let mut ticker = tokio::time::interval(interval);
             loop {
                 if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
@@ -246,7 +246,7 @@ pub(crate) async fn start(
                     );
                 }
             }
-        });
+        }));
     }
     let (in_shard, shard, num_shards) = {
         let w = walker.lock();
@@ -264,7 +264,7 @@ pub(crate) async fn start(
         "Starting validator feeder"
     );
     let cancel = cancel.clone();
-    tokio::spawn(async move {
+    tokio::spawn(xatu_common::logging::in_task_context(async move {
         let mut ticker = tokio::time::interval(interval.max(Duration::from_nanos(1)));
         ticker.tick().await;
         loop {
@@ -286,7 +286,7 @@ pub(crate) async fn start(
                 ),
             }
         }
-    });
+    }));
     Ok(())
 }
 

@@ -27,9 +27,9 @@ pub async fn bind(addr: &str) -> anyhow::Result<TcpListener> {
 /// is dropped.
 pub fn serve(listener: TcpListener, app: Router) -> AbortOnDropHandle<()> {
     // axum's serve only resolves on shutdown and never with an error.
-    AbortOnDropHandle::new(tokio::spawn(async move {
+    AbortOnDropHandle::new(tokio::spawn(crate::logging::in_task_context(async move {
         let _ = axum::serve(listener, app).await;
-    }))
+    })))
 }
 
 /// Binds `addr` (`host:port`, or `:port` for every interface) in a background

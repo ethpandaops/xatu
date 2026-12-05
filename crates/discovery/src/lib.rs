@@ -138,12 +138,12 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         apply_network_config(x).await?;
     }
     let (found_tx, found_rx) = mpsc::channel::<Found>(4096);
-    let records = tokio::spawn(handle_node_records(
+    let records = tokio::spawn(xatu_common::logging::in_task_context(handle_node_records(
         found_rx,
         coordinator.clone(),
         seen,
         cancel.clone(),
-    ));
+    )));
     let v4 = Arc::new(DiscV4::new());
     let v5 = Arc::new(DiscV5::new());
     start_p2p(&kind, &v4, &v5, &found_tx, &cancel)?;
@@ -154,12 +154,12 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
         network_override: eth.network_override.clone(),
     });
     let crawler = Arc::new(SetOnce::new());
-    tokio::spawn(start_crawler(
+    tokio::spawn(xatu_common::logging::in_task_context(start_crawler(
         eth.clone(),
         kind.consensus().clone(),
         crawler.clone(),
         cancel.clone(),
-    ));
+    )));
 
     let suppressors: Arc<Vec<SinkErrorLimiter>> =
         Arc::new(sinks.iter().map(|_| SinkErrorLimiter::default()).collect());
@@ -346,7 +346,7 @@ fn start_coordinator_seeds(
         decode(&c.fork_digests),
     );
     let restart = c.restart;
-    tokio::spawn(async move {
+    tokio::spawn(xatu_common::logging::in_task_context(async move {
         loop {
             let records = [
                 rpc.discovery_execution_record(network_ids.clone(), fork_id_hashes.clone())
@@ -374,7 +374,7 @@ fn start_coordinator_seeds(
                 () = sleep(restart) => {}
             }
         }
-    });
+    }));
     Ok(())
 }
 
@@ -549,7 +549,7 @@ fn consensus_handler(
 
 fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &CancellationToken) {
     let (status, coordinator, cancel) = (status.clone(), coordinator.clone(), cancel.clone());
-    tokio::spawn(async move {
+    tokio::spawn(xatu_common::logging::in_task_context(async move {
         let mut tick = tokio::time::interval(STALE_INTERVAL);
         loop {
             tokio::select! {
@@ -557,23 +557,23 @@ fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &Cancell
                 _ = tick.tick() => {}
             }
             let (s, c) = (status.clone(), coordinator.clone());
-            tokio::spawn(async move {
+            tokio::spawn(xatu_common::logging::in_task_context(async move {
                 let list = c.list_stale_execution();
                 refill_stale("Execution", s.active_execution(), list, |r| {
                     s.add_execution_node_records(r);
                 })
                 .await;
-            });
+            }));
             let (s, c) = (status.clone(), coordinator.clone());
-            tokio::spawn(async move {
+            tokio::spawn(xatu_common::logging::in_task_context(async move {
                 let list = c.list_stale_consensus();
                 refill_stale("Consensus", s.active_consensus(), list, |r| {
                     s.add_consensus_node_records(r);
                 })
                 .await;
-            });
+            }));
         }
-    });
+    }));
 }
 
 async fn refill_stale(

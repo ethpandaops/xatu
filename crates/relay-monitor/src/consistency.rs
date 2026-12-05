@@ -307,7 +307,9 @@ pub(crate) fn start(monitor: &Arc<Monitor>, coordinator: &Coordinator) -> Result
             limiter: RateLimiter::direct(quota),
             network: monitor.config.ethereum.network.clone(),
         };
-        tokio::spawn(worker.run(coordinator.clone()));
+        tokio::spawn(xatu_common::logging::in_task_context(
+            worker.run(coordinator.clone()),
+        ));
     }
     Ok(())
 }

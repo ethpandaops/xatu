@@ -116,7 +116,9 @@ impl Drop for Claims {
         }
         let (cache, mut keys) = (self.cache.clone(), std::mem::take(&mut self.keys));
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move { release(&cache, &mut keys).await });
+            runtime.spawn(xatu_common::logging::in_task_context(async move {
+                release(&cache, &mut keys).await;
+            }));
         }
     }
 }

@@ -1057,7 +1057,7 @@ impl Sentry {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        let handle = tokio::spawn(fut).abort_handle();
+        let handle = tokio::spawn(xatu_common::logging::in_task_context(fut)).abort_handle();
         self.producers.lock().push(handle);
     }
 
@@ -1068,12 +1068,13 @@ impl Sentry {
         F: Future<Output = ()> + Send + 'static,
     {
         let abandon = self.abandon_tasks.clone();
-        self.tasks.spawn(async move {
-            tokio::select! {
-                () = abandon.cancelled() => {}
-                () = fut => {}
-            }
-        });
+        self.tasks
+            .spawn(xatu_common::logging::in_task_context(async move {
+                tokio::select! {
+                    () = abandon.cancelled() => {}
+                    () = fut => {}
+                }
+            }));
     }
 
     async fn stop_tasks(&self) {
@@ -1093,7 +1094,9 @@ impl Sentry {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        self.subscriptions.lock().push(tokio::spawn(fut));
+        self.subscriptions
+            .lock()
+            .push(tokio::spawn(xatu_common::logging::in_task_context(fut)));
     }
 
     async fn stop_subscriptions(&self) {

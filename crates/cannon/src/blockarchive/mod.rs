@@ -268,7 +268,7 @@ impl<T: Clone + Send + Sync + 'static> Group<T> {
         let group = Arc::clone(self);
         let owned = key.to_string();
         let flight = make();
-        let task = tokio::spawn(async move {
+        let task = tokio::spawn(xatu_common::logging::in_task_context(async move {
             let out = flight.await;
             group
                 .inflight
@@ -276,7 +276,7 @@ impl<T: Clone + Send + Sync + 'static> Group<T> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(&owned);
             out
-        });
+        }));
         let shared = async move { task.await.unwrap_or(failed) }.boxed().shared();
         inflight.insert(key.to_string(), shared.clone());
         shared
@@ -780,12 +780,13 @@ impl Archive {
             (Err(e), size) => return (Err(e), size),
         };
         let spec = Arc::clone(&chain.spec);
-        let decoded = tokio::task::spawn_blocking(move || {
-            let decoded = decode_blocks(&spec, &raw)?;
-            check_links(&decoded)?;
-            Ok::<_, anyhow::Error>(decoded)
-        })
-        .await;
+        let decoded =
+            tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
+                let decoded = decode_blocks(&spec, &raw)?;
+                check_links(&decoded)?;
+                Ok::<_, anyhow::Error>(decoded)
+            }))
+            .await;
         let decoded = match decoded {
             Ok(Ok(decoded)) => decoded,
             Ok(Err(e)) => return (Err(FetchError::Corrupt(format!("{}: {e:#}", file.name))), size),
@@ -913,7 +914,10 @@ impl Archive {
         };
         let blocks = blocks.clone();
         let decoded =
-            tokio::task::spawn_blocking(move || decode_envelopes(&blocks, &raw, next.as_ref())).await;
+            tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
+                decode_envelopes(&blocks, &raw, next.as_ref())
+            }))
+            .await;
         match decoded {
             Ok(Ok(envelopes)) => (Ok(envelopes), size),
             Ok(Err(e)) => (Err(FetchError::Corrupt(format!("{name}: {e:#}"))), size),

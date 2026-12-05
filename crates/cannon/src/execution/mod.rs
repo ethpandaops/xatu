@@ -117,7 +117,10 @@ impl ExecutionDeriver {
             .await
             .with_context(|| format!("failed to collect {} via cryo", dataset.collect_label()))?;
         let files = collection.files.clone();
-        let rows = tokio::task::spawn_blocking(move || dataset.read(&files)).await;
+        let rows = tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
+            dataset.read(&files)
+        }))
+        .await;
         if let Err(e) = collection.close() {
             tracing::warn!(
                 module = dataset.module(),

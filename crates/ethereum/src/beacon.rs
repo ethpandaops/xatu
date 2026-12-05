@@ -1,6 +1,6 @@
 use std::{collections::HashMap, hash::BuildHasher, str::FromStr, time::Duration};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, bail};
 use eth2::{BeaconNodeHttpClient, Timeouts, types::Hash256};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use sensitive_url::SensitiveUrl;
@@ -67,6 +67,9 @@ impl ChainConfig {
             .map(Duration::from_secs)
             .or_else(|| spec_u64(spec, "SLOT_DURATION_MS").map(Duration::from_millis))
             .ok_or_else(|| anyhow!("spec has no SECONDS_PER_SLOT"))?;
+        if slot_duration.is_zero() {
+            bail!("spec has a slot duration of 0");
+        }
         let slots_per_epoch =
             spec_u64(spec, "SLOTS_PER_EPOCH").ok_or_else(|| anyhow!("spec has no SLOTS_PER_EPOCH"))?;
         Ok(Self {
@@ -80,4 +83,30 @@ impl ChainConfig {
 /// The chain id and name of the known network with this genesis validators root.
 pub fn known_network(genesis_validators_root: Hash256) -> Option<(u64, &'static str)> {
     crate::networks::from_genesis_root(&format!("{genesis_validators_root:?}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spec(pairs: &[(&str, &str)]) -> HashMap<String, Value> {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), Value::String((*v).to_string())))
+            .collect()
+    }
+
+    #[test]
+    fn a_zero_slot_duration_is_a_spec_error() {
+        for zero in [
+            spec(&[("SECONDS_PER_SLOT", "0"), ("SLOTS_PER_EPOCH", "32")]),
+            spec(&[("SLOT_DURATION_MS", "0"), ("SLOTS_PER_EPOCH", "32")]),
+        ] {
+            let err = ChainConfig::from_spec(&zero).unwrap_err();
+            assert_eq!(err.to_string(), "spec has a slot duration of 0");
+        }
+        let one_ms =
+            ChainConfig::from_spec(&spec(&[("SLOT_DURATION_MS", "1"), ("SLOTS_PER_EPOCH", "32")])).unwrap();
+        assert_eq!(one_ms.slot_duration, Duration::from_millis(1));
+    }
 }

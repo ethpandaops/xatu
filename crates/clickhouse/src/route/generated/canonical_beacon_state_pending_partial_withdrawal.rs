@@ -96,12 +96,15 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV1BeaconStatePendingPartialWithdrawal) else {
+        let Some(Data::EthV1BeaconStatePendingPartialWithdrawal(p)) = &event.data else {
             return Err(invalid(
                 "nil eth_v1_beacon_state_pending_partial_withdrawal payload",
             ));
         };
-        let a = additional_data!(event, EthV1BeaconStatePendingPartialWithdrawal);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV1BeaconStatePendingPartialWithdrawal(a)) => Some(a),
+            _ => None,
+        };
         if p.amount.as_ref().is_none() {
             return Err(invalid("nil payload.amount"));
         }

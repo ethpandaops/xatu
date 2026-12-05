@@ -330,12 +330,15 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, BeaconSyntheticPayloadAttestationProcessed) else {
+        let Some(Data::BeaconSyntheticPayloadAttestationProcessed(p)) = &event.data else {
             return Err(invalid(
                 "nil beacon_synthetic_payload_attestation_processed payload",
             ));
         };
-        let a = additional_data!(event, BeaconSyntheticPayloadAttestationProcessed);
+        let a = match additional(event) {
+            Some(AdditionalData::BeaconSyntheticPayloadAttestationProcessed(a)) => Some(a),
+            _ => None,
+        };
         let now = now_secs();
         self.updated_date_time.push(now);
         self.event_date_time

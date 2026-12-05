@@ -77,7 +77,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalFourByteCounts) else {
+        let Some(Data::ExecutionCanonicalFourByteCounts(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_four_byte_counts payload"));
         };
         let now = now_secs();

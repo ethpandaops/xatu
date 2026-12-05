@@ -236,7 +236,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, MempoolBlobTransactionAnnouncement) else {
+        let Some(Data::MempoolBlobTransactionAnnouncement(p)) = &event.data else {
             return Err(invalid("nil mempool_blob_transaction_announcement payload"));
         };
         if p.hash.is_empty() {

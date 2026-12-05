@@ -309,10 +309,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV1EventsExecutionPayloadGossip) else {
+        let Some(Data::EthV1EventsExecutionPayloadGossip(p)) = &event.data else {
             return Err(invalid("nil eth_v1_events_execution_payload_gossip payload"));
         };
-        let a = additional_data!(event, EthV1EventsExecutionPayloadGossip);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV1EventsExecutionPayloadGossip(a)) => Some(a),
+            _ => None,
+        };
         let now = now_secs();
         self.updated_date_time.push(now);
         self.event_date_time

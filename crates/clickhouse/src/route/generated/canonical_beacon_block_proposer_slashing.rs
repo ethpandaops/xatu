@@ -188,10 +188,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockProposerSlashing) else {
+        let Some(Data::EthV2BeaconBlockProposerSlashing(p)) = &event.data else {
             return Err(invalid("nil eth_v2_beacon_block_proposer_slashing payload"));
         };
-        let a = additional_data!(event, EthV2BeaconBlockProposerSlashing);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockProposerSlashing(a)) => Some(a),
+            _ => None,
+        };
         if p.signed_header_1
             .as_ref()
             .and_then(|x| x.message.as_ref())

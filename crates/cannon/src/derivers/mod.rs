@@ -657,12 +657,19 @@ mod tests {
     use alloy_consensus::{SignableTransaction, TxEip4844, TxEnvelope, crypto::secp256k1::sign_message};
     use alloy_eips::eip2718::Encodable2718;
     use alloy_primitives::{Address, B256, U256};
-    use axum::{Json, Router, http::header, response::IntoResponse, routing::get};
+    use axum::{
+        Json, Router,
+        extract::Path,
+        http::{StatusCode, header},
+        response::IntoResponse,
+        routing::get,
+    };
     use bls::Signature;
     use serde_json::json;
     use ssz::Encode;
     use types::{
-        BeaconBlock, ChainSpec, ExecutionPayloadEnvelope, KzgCommitment, SignedExecutionPayloadEnvelope, Slot,
+        BeaconBlock, ChainSpec, ExecutionBlockHash, ExecutionPayloadEnvelope, KzgCommitment,
+        SignedExecutionPayloadEnvelope, Slot,
     };
     use xatu_proto::xatu::{ClientMeta, client_meta::AdditionalData, decorated_event::Data};
 
@@ -698,18 +705,28 @@ mod tests {
         TxEnvelope::from(tx.into_signed(signature)).encoded_2718()
     }
 
-    fn block_ssz(spec: &ChainSpec) -> Vec<u8> {
+    const PARENT_PAYLOAD: u8 = 1;
+    const PAYLOAD: u8 = 2;
+
+    fn block_ssz(spec: &ChainSpec, slot: u64, builds_on: u8, payload: u8) -> Vec<u8> {
         let mut block = BeaconBlock::<E>::empty(spec);
         let BeaconBlock::Gloas(gloas) = &mut block else {
             unreachable!("gloas genesis spec builds a gloas block");
         };
-        gloas.slot = Slot::new(SLOT);
-        gloas
-            .body
-            .signed_execution_payload_bid
-            .message
-            .blob_kzg_commitments = commitments().try_into().unwrap();
+        gloas.slot = Slot::new(slot);
+        let bid = &mut gloas.body.signed_execution_payload_bid.message;
+        bid.blob_kzg_commitments = commitments().try_into().unwrap();
+        bid.parent_block_hash = ExecutionBlockHash::repeat_byte(builds_on);
+        bid.block_hash = ExecutionBlockHash::repeat_byte(payload);
         SignedBeaconBlock::from_block(block, Signature::empty()).as_ssz_bytes()
+    }
+
+    fn chain(spec: &ChainSpec, next_builds_on: Option<u8>) -> HashMap<u64, Vec<u8>> {
+        let mut blocks = HashMap::from([(SLOT, block_ssz(spec, SLOT, PARENT_PAYLOAD, PAYLOAD))]);
+        if let Some(builds_on) = next_builds_on {
+            blocks.insert(SLOT + 1, block_ssz(spec, SLOT + 1, builds_on, PAYLOAD + 1));
+        }
+        blocks
     }
 
     fn envelope_ssz() -> Vec<u8> {
@@ -722,9 +739,15 @@ mod tests {
         .as_ssz_bytes()
     }
 
-    async fn gloas_node_without_blobs() -> Arc<crate::beacon::BeaconNode> {
-        let spec = ForkName::Gloas.make_genesis_spec(ChainSpec::mainnet());
-        let block = block_ssz(&spec);
+    fn gloas_spec() -> ChainSpec {
+        ForkName::Gloas.make_genesis_spec(ChainSpec::mainnet())
+    }
+
+    async fn gloas_node_without_blobs(
+        blocks: HashMap<u64, Vec<u8>>,
+        network: &str,
+    ) -> Arc<crate::beacon::BeaconNode> {
+        let blocks = Arc::new(blocks);
         let genesis_time = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -776,9 +799,12 @@ mod tests {
             )
             .route(
                 "/eth/v2/beacon/blocks/{block_id}",
-                get(move || {
-                    let block = block.clone();
-                    async move { ssz(block) }
+                get(move |Path(block_id): Path<String>| {
+                    let block = block_id
+                        .parse()
+                        .ok()
+                        .and_then(|slot: u64| blocks.get(&slot).cloned());
+                    async move { block.map_or_else(|| StatusCode::NOT_FOUND.into_response(), ssz) }
                 }),
             )
             .route(
@@ -802,7 +828,7 @@ mod tests {
                 ..BeaconConfig::default()
             },
             &BlockArchiveConfig::default(),
-            "mocknet",
+            network,
         )
         .unwrap();
         beacon.start().await.unwrap();
@@ -810,7 +836,16 @@ mod tests {
     }
 
     async fn deriver(kind: Kind, cannon_type: CannonType) -> Deriver {
-        let beacon = gloas_node_without_blobs().await;
+        deriver_on(kind, cannon_type, chain(&gloas_spec(), Some(PAYLOAD)), "mocknet").await
+    }
+
+    async fn deriver_on(
+        kind: Kind,
+        cannon_type: CannonType,
+        blocks: HashMap<u64, Vec<u8>>,
+        network: &str,
+    ) -> Deriver {
+        let beacon = gloas_node_without_blobs(blocks, network).await;
         let store = Store(Arc::new(std::sync::Mutex::new(None)));
         let iterator = BackfillingCheckpoint::new(
             cannon_type,
@@ -892,5 +927,50 @@ mod tests {
             format!("beacon node returned 0 blobs for 2 commitments at slot {SLOT}")
         );
         assert_eq!(unavailable(cannon_type, "short"), 1.0);
+    }
+
+    fn transactions_and_payload_present(events: &[DecoratedEvent]) -> (usize, Option<bool>) {
+        let transactions = events
+            .iter()
+            .filter(|e| matches!(e.data, Some(Data::EthV2BeaconBlockExecutionTransaction(_))))
+            .count();
+        let payload_present =
+            events.iter().find_map(
+                |e| match e.meta.as_ref()?.client.as_ref()?.additional_data.as_ref()? {
+                    AdditionalData::EthV2BeaconBlockV2(extra) => extra.payload_present.map(|v| v.value),
+                    _ => None,
+                },
+            );
+        (transactions, payload_present)
+    }
+
+    async fn derive_gloas_slot(next_builds_on: Option<u8>) -> Result<(usize, Option<bool>)> {
+        let mut events = Vec::new();
+        for (kind, cannon_type) in [
+            (
+                Kind::ExecutionTransaction,
+                CannonType::BeaconApiEthV2BeaconBlockExecutionTransaction,
+            ),
+            (Kind::BeaconBlock, CannonType::BeaconApiEthV2BeaconBlock),
+        ] {
+            let blocks = chain(&gloas_spec(), next_builds_on);
+            let deriver = deriver_on(kind, cannon_type, blocks, "orphannet").await;
+            events.extend(deriver.process_slot(SLOT).await?);
+        }
+        Ok(transactions_and_payload_present(&events))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_gloas_payload_is_canonical_only_when_the_next_bid_builds_on_it() {
+        assert_eq!(derive_gloas_slot(Some(PAYLOAD)).await.unwrap(), (1, Some(true)));
+        assert_eq!(
+            derive_gloas_slot(Some(PARENT_PAYLOAD)).await.unwrap(),
+            (0, Some(false))
+        );
+        let undecided = derive_gloas_slot(None).await.unwrap_err();
+        assert!(
+            format!("{undecided:#}").contains("whether the chain applied it is undetermined"),
+            "{undecided:#}"
+        );
     }
 }

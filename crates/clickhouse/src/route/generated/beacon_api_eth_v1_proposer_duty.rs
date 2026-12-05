@@ -273,7 +273,10 @@ impl crate::route::GeneratedBatch for Batch {
 use crate::route::prelude::*;
 
 fn predicate(event: &DecoratedEvent) -> bool {
-    let a = additional_data!(event, EthV1ProposerDuty);
+    let a = match additional(event) {
+        Some(AdditionalData::EthV1ProposerDuty(a)) => Some(a),
+        _ => None,
+    };
     has_client(event) && a.map_or("", |x| x.state_id.as_str()).eq_ignore_ascii_case("head")
 }
 
@@ -286,10 +289,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV1ProposerDuty) else {
+        let Some(Data::EthV1ProposerDuty(p)) = &event.data else {
             return Err(invalid("nil eth_v1_proposer_duty payload"));
         };
-        let a = additional_data!(event, EthV1ProposerDuty);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV1ProposerDuty(a)) => Some(a),
+            _ => None,
+        };
         if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }

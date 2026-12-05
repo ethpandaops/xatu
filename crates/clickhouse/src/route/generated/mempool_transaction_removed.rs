@@ -277,7 +277,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, MempoolTransactionRemoved) else {
+        let Some(Data::MempoolTransactionRemoved(p)) = &event.data else {
             return Err(invalid("nil mempool_transaction_removed payload"));
         };
         if p.from.is_empty() {

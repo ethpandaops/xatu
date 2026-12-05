@@ -310,7 +310,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionStateSize) else {
+        let Some(Data::ExecutionStateSize(p)) = &event.data else {
             return Err(invalid("nil execution_state_size payload"));
         };
         if p.account_bytes.is_empty() {

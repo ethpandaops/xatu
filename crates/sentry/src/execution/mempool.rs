@@ -261,6 +261,7 @@ impl MempoolWatcher {
                     anyhow!("subscription queue overflow")
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                    self.client.lost_connection();
                     anyhow!("websocket connection closed")
                 }
             };

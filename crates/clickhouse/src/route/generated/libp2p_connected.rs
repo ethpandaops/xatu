@@ -332,10 +332,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceConnected) else {
+        let Some(Data::Libp2pTraceConnected(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_connected payload"));
         };
-        let server = server_data!(event, Libp2pTraceConnected);
+        let server = match server_additional(event) {
+            Some(ServerAdditionalData::Libp2pTraceConnected(s)) => Some(s),
+            _ => None,
+        };
         let remote = parse_multiaddr(p.remote_maddrs.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
         let remote_agent =
             parse_agent_version(p.agent_version.as_ref().map(|v| v.value.as_str()).unwrap_or(""));

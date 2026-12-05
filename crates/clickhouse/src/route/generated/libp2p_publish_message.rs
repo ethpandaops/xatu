@@ -223,7 +223,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTracePublishMessage) else {
+        let Some(Data::Libp2pTracePublishMessage(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_publish_message payload"));
         };
         let topic = parse_topic(p.topic.as_ref().map(|v| v.value.as_str()).unwrap_or(""));

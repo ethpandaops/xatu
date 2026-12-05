@@ -299,25 +299,66 @@ impl Value for String {
     }
 }
 
-macro_rules! fixed_value {
-    ($($ty:ty),*) => {
-        $(
-            impl Value for $ty {
-                fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
-                    let (width, data) = column.fixed()?;
-                    if width != size_of::<$ty>() {
-                        return None;
-                    }
-                    data.chunks_exact(width)
-                        .map(|b| b.try_into().ok().map(<$ty>::from_le_bytes))
-                        .collect()
-                }
-            }
-        )*
-    };
+fn fixed_column<T, const N: usize>(
+    column: clickhouse_c::Column<'_>,
+    from_le_bytes: fn([u8; N]) -> T,
+) -> Option<Vec<T>> {
+    let (width, data) = column.fixed()?;
+    if width != N {
+        return None;
+    }
+    data.chunks_exact(width)
+        .map(|b| b.try_into().ok().map(from_le_bytes))
+        .collect()
 }
 
-fixed_value!(u8, u16, u32, u64, i8, i16, i32, i64);
+impl Value for u8 {
+    fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
+        fixed_column(*column, Self::from_le_bytes)
+    }
+}
+
+impl Value for u16 {
+    fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
+        fixed_column(*column, Self::from_le_bytes)
+    }
+}
+
+impl Value for u32 {
+    fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
+        fixed_column(*column, Self::from_le_bytes)
+    }
+}
+
+impl Value for u64 {
+    fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
+        fixed_column(*column, Self::from_le_bytes)
+    }
+}
+
+impl Value for i8 {
+    fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
+        fixed_column(*column, Self::from_le_bytes)
+    }
+}
+
+impl Value for i16 {
+    fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
+        fixed_column(*column, Self::from_le_bytes)
+    }
+}
+
+impl Value for i32 {
+    fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
+        fixed_column(*column, Self::from_le_bytes)
+    }
+}
+
+impl Value for i64 {
+    fn column(column: &clickhouse_c::Column<'_>) -> Option<Vec<Self>> {
+        fixed_column(*column, Self::from_le_bytes)
+    }
+}
 
 /// A row of a query result, read from the HTTP interface with the `clickhouse`
 /// crate or from native protocol blocks.

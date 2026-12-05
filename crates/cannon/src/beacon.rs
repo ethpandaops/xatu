@@ -770,7 +770,8 @@ impl BeaconNode {
         [self.network_name(), self.name.as_str()]
     }
 
-    // The beacon API 404s a withheld payload's envelope forever; a 404 for a revealed payload is an error.
+    // A Gloas payload is canonical only when the next canonical block's bid builds on it. The beacon API
+    // still serves an orphaned payload's envelope, and 404s a withheld payload's envelope forever.
     pub(crate) async fn execution_payload_envelope(&self, block_id: &str) -> Result<SharedEnvelope> {
         if let Some(e) = self.envelopes.get(block_id).await {
             return Ok(e);
@@ -853,8 +854,8 @@ impl BeaconNode {
         let response = match self.client.get_response(url, |b| b.accept(Accept::Ssz)).await {
             Ok(r) => r,
             Err(e) if is_status(&e, &[404]) => {
-                return match self.payload_withheld(block_id).await {
-                    Ok(true) => {
+                return match self.payload_applied(block_id).await {
+                    Ok(false) => {
                         tracing::info!(
                             module = BEACON_MODULE,
                             block_id,
@@ -862,7 +863,7 @@ impl BeaconNode {
                         );
                         Ok(None)
                     }
-                    Ok(false) => Err(error(e)),
+                    Ok(true) => Err(error(e)),
                     Err(w) => Err(anyhow!(
                         "envelope absent and reveal status undetermined ({w:#}): {e}"
                     )),
@@ -884,12 +885,22 @@ impl BeaconNode {
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
                 .data
         };
+        let applied = self
+            .payload_applied(block_id)
+            .await
+            .context("execution payload envelope served but whether the chain applied it is undetermined")?;
+        if !applied {
+            tracing::info!(
+                module = BEACON_MODULE,
+                block_id,
+                "Execution payload envelope orphaned: the next canonical block builds on its parent"
+            );
+            return Ok(None);
+        }
         Ok(Some(Arc::new(envelope)))
     }
 
-    // The next canonical block's bid builds on this block's promised block hash iff the payload was revealed,
-    // and on its parent hash iff it was withheld.
-    async fn payload_withheld(&self, block_id: &str) -> Result<bool> {
+    async fn payload_applied(&self, block_id: &str) -> Result<bool> {
         let slot = if let Ok(slot) = block_id.parse::<u64>() {
             slot
         } else {
@@ -924,10 +935,10 @@ impl BeaconNode {
             };
             let next_bid = gloas_bid(&next_block.block)?;
             if next_bid.parent_block_hash == bid.block_hash {
-                return Ok(false);
+                return Ok(true);
             }
             if next_bid.parent_block_hash == bid.parent_block_hash {
-                return Ok(true);
+                return Ok(false);
             }
             bail!(
                 "next bid parent block hash {:?} matches neither promised block hash {:?} nor parent {:?}",

@@ -368,7 +368,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionBlockMetrics) else {
+        let Some(Data::ExecutionBlockMetrics(p)) = &event.data else {
             return Err(invalid("nil execution_block_metrics payload"));
         };
         if p.block_number.as_ref().is_none() {

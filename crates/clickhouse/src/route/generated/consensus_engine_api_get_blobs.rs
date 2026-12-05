@@ -314,10 +314,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ConsensusEngineApiGetBlobs) else {
+        let Some(Data::ConsensusEngineApiGetBlobs(p)) = &event.data else {
             return Err(invalid("nil consensus_engine_api_get_blobs payload"));
         };
-        let a = additional_data!(event, ConsensusEngineApiGetBlobs);
+        let a = match additional(event) {
+            Some(AdditionalData::ConsensusEngineApiGetBlobs(a)) => Some(a),
+            _ => None,
+        };
         if p.duration_ms.as_ref().is_none() {
             return Err(invalid("nil payload.duration_ms"));
         }

@@ -44,13 +44,14 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockV2) else {
+        let Some(Data::EthV2BeaconBlockV2(p)) = &event.data else {
             return Err(invalid("nil eth_v2_beacon_block_v2 payload"));
         };
         let Some(block) = view(p.message.as_ref()) else {
             return Err(invalid("nil Message"));
         };
-        runtime!(self, event);
+        self.updated_date_time.push(now_secs());
+        self.event_date_time.push(event_ts(event));
         self.append_metadata(event);
         self.slot.push(u64v(block.slot) as u32);
         self.parent_root.push(block.parent_root);
@@ -112,7 +113,10 @@ impl Flatten for Batch {
                 }
             }
         }
-        let a = additional_data!(event, EthV2BeaconBlockV2);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockV2(a)) => Some(a),
+            _ => None,
+        };
         let epoch = a.and_then(|a| a.epoch.as_ref());
         self.epoch
             .push(u64v(epoch.and_then(|e| e.number.as_ref())) as u32);

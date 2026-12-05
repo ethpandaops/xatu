@@ -316,10 +316,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, NodeRecordExecution) else {
+        let Some(Data::NodeRecordExecution(p)) = &event.data else {
             return Err(invalid("nil node_record_execution payload"));
         };
-        let server = server_data!(event, NodeRecordExecution);
+        let server = match server_additional(event) {
+            Some(ServerAdditionalData::NodeRecordExecution(s)) => Some(s),
+            _ => None,
+        };
         let client = parse_execution_client(p.name.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
         let geo = server.and_then(|x| x.geo.as_ref());
         let now = now_secs();

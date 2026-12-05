@@ -383,7 +383,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionMptDepth) else {
+        let Some(Data::ExecutionMptDepth(p)) = &event.data else {
             return Err(invalid("nil execution_mpt_depth payload"));
         };
         if p.block_number.as_ref().is_none() {

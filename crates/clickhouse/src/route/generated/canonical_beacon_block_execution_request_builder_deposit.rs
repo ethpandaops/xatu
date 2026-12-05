@@ -124,12 +124,15 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockExecutionRequestBuilderDeposit) else {
+        let Some(Data::EthV2BeaconBlockExecutionRequestBuilderDeposit(p)) = &event.data else {
             return Err(invalid(
                 "nil eth_v2_beacon_block_execution_request_builder_deposit payload",
             ));
         };
-        let a = additional_data!(event, EthV2BeaconBlockExecutionRequestBuilderDeposit);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockExecutionRequestBuilderDeposit(a)) => Some(a),
+            _ => None,
+        };
         if p.amount.as_ref().is_none() {
             return Err(invalid("nil payload.amount"));
         }

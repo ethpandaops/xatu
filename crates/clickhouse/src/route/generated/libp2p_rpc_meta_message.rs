@@ -241,7 +241,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceRpcMetaMessage) else {
+        let Some(Data::Libp2pTraceRpcMetaMessage(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_rpc_meta_message payload"));
         };
         let topic = parse_topic(p.topic_id.as_ref().map(|v| v.value.as_str()).unwrap_or(""));

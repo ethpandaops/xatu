@@ -303,10 +303,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockGraffiti) else {
+        let Some(Data::EthV2BeaconBlockGraffiti(p)) = &event.data else {
             return Err(invalid("nil eth_v2_beacon_block_graffiti payload"));
         };
-        let a = additional_data!(event, EthV2BeaconBlockGraffiti);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockGraffiti(a)) => Some(a),
+            _ => None,
+        };
         if p.graffiti.is_empty() {
             return Err(invalid("nil payload.graffiti"));
         }

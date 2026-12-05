@@ -105,7 +105,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalBlock) else {
+        let Some(Data::ExecutionCanonicalBlock(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_block payload"));
         };
         let now = now_secs();

@@ -149,6 +149,7 @@ pub(crate) struct PoolTracker {
     txs: Option<HashMap<String, PoolTx>>,
     included: HashMap<String, u64>,
     last_block: u64,
+    unreachable_at_snapshot: u64,
 }
 
 impl PoolTracker {
@@ -158,6 +159,7 @@ impl PoolTracker {
             txs: None,
             included: HashMap::new(),
             last_block: 0,
+            unreachable_at_snapshot: 0,
         }
     }
 
@@ -166,6 +168,8 @@ impl PoolTracker {
         content: &Map<String, Value>,
         now: SystemTime,
     ) -> (Vec<RemovedTx>, Option<anyhow::Error>) {
+        let unreachable = self.client.unreachable();
+        let unreachable_since_snapshot = unreachable != self.unreachable_at_snapshot;
         let previous = self.txs.take();
         let current = parse_snapshot(content, previous.as_ref(), now);
         let latest = match self.latest_block().await {
@@ -187,6 +191,7 @@ impl PoolTracker {
                 "Execution client jumped too many blocks between txpool snapshots, skipping removed transactions"
             );
             self.txs = Some(current);
+            self.unreachable_at_snapshot = unreachable;
             self.last_block = latest;
             self.included.clear();
             return (Vec::new(), None);
@@ -197,6 +202,7 @@ impl PoolTracker {
         }
         let Some(previous) = previous else {
             self.txs = Some(current);
+            self.unreachable_at_snapshot = unreachable;
             return (Vec::new(), None);
         };
         if current.is_empty() && !previous.is_empty() {
@@ -207,6 +213,7 @@ impl PoolTracker {
                 "Execution client txpool emptied, skipping removed transactions"
             );
             self.txs = Some(current);
+            self.unreachable_at_snapshot = unreachable;
             return (Vec::new(), None);
         }
         let by_sender_nonce: HashMap<(Address, u64), &PoolTx> =
@@ -234,13 +241,14 @@ impl PoolTracker {
         }
         let previous_len = previous.len();
         self.txs = Some(current);
-        if needs_nonce.len() > previous_len / 2 && needs_nonce.len() > 100 {
+        self.unreachable_at_snapshot = unreachable;
+        if unreachable_since_snapshot && !needs_nonce.is_empty() {
             tracing::warn!(
                 module = "sentry",
                 component = COMPONENT,
                 previous_txs = previous_len,
                 gone_txs = needs_nonce.len(),
-                "Over half the txpool vanished unincluded, assuming a restart and skipping removed transactions"
+                "Execution client was unreachable since the previous txpool snapshot, assuming a restart and skipping removed transactions"
             );
             return (removed, None);
         }
@@ -362,7 +370,10 @@ impl PoolTracker {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use alloy_primitives::B256;
+    use axum::response::IntoResponse;
     use serde_json::json;
 
     use super::*;
@@ -397,11 +408,35 @@ mod tests {
         json!({"jsonrpc": "2.0", "id": req["id"], "result": result})
     }
 
-    async fn rpc(axum::Json(body): axum::Json<Value>) -> axum::Json<Value> {
+    async fn rpc(
+        axum::extract::State(down): axum::extract::State<Arc<AtomicBool>>,
+        axum::Json(body): axum::Json<Value>,
+    ) -> axum::response::Response {
+        if down.load(Ordering::SeqCst) {
+            return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
         axum::Json(match body {
             Value::Array(reqs) => Value::Array(reqs.iter().map(answer).collect()),
             req => answer(&req),
         })
+        .into_response()
+    }
+
+    async fn tracker(down: Arc<AtomicBool>) -> PoolTracker {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = axum::Router::new()
+            .route("/", axum::routing::post(rpc))
+            .with_state(down);
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let config = ExecutionConfig {
+            rpc_address: format!("http://{addr}"),
+            ..Default::default()
+        };
+        let client = Client::new(Arc::new(config), tokio_util::sync::CancellationToken::new())
+            .await
+            .unwrap();
+        PoolTracker::new(client)
     }
 
     fn hash(n: u8) -> String {
@@ -422,19 +457,7 @@ mod tests {
 
     #[tokio::test]
     async fn removed_transactions_are_classified() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move {
-            axum::serve(listener, axum::Router::new().route("/", axum::routing::post(rpc))).await
-        });
-        let config = ExecutionConfig {
-            rpc_address: format!("http://{addr}"),
-            ..Default::default()
-        };
-        let client = Client::new(Arc::new(config), tokio_util::sync::CancellationToken::new())
-            .await
-            .unwrap();
-        let mut tracker = PoolTracker::new(client);
+        let mut tracker = tracker(Arc::default()).await;
         let first = snapshot(&[
             ("pending", 1, 1, 1, "0x1"),
             ("pending", 2, 2, 5, "0x1"),
@@ -467,6 +490,46 @@ mod tests {
                 (hash(3), REASON_NONCE_CONSUMED, Some(3), None),
             ]
         );
+    }
+
+    fn pool(hashes: std::ops::Range<u8>) -> Map<String, Value> {
+        let txs: Vec<_> = hashes.map(|h| ("pending", h, h, 1, "0x1")).collect();
+        snapshot(&txs)
+    }
+
+    fn dropped(removed: &[RemovedTx]) -> usize {
+        removed.iter().filter(|r| r.reason == REASON_DROPPED).count()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn most_of_a_fast_turnover_pool_dropping_out_between_polls_is_reported() {
+        let mut tracker = tracker(Arc::default()).await;
+        let (removed, err) = tracker.update(&pool(10..130), SystemTime::now()).await;
+        assert!(removed.is_empty() && err.is_none());
+
+        let (removed, err) = tracker.update(&pool(120..240), SystemTime::now()).await;
+
+        assert!(err.is_none(), "{err:?}");
+        assert_eq!(dropped(&removed), 110);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn transactions_gone_after_the_client_was_unreachable_are_not_reported_dropped() {
+        let down = Arc::new(AtomicBool::new(false));
+        let mut tracker = tracker(down.clone()).await;
+        let (removed, err) = tracker.update(&pool(10..20), SystemTime::now()).await;
+        assert!(removed.is_empty() && err.is_none());
+
+        down.store(true, Ordering::SeqCst);
+        let (_, err) = tracker.update(&pool(10..20), SystemTime::now()).await;
+        assert!(err.is_some());
+        down.store(false, Ordering::SeqCst);
+        let (removed, err) = tracker.update(&pool(20..25), SystemTime::now()).await;
+        assert!(removed.is_empty() && err.is_none(), "{removed:?} {err:?}");
+
+        let (removed, err) = tracker.update(&pool(25..30), SystemTime::now()).await;
+        assert!(err.is_none(), "{err:?}");
+        assert_eq!(dropped(&removed), 5);
     }
 
     #[test]

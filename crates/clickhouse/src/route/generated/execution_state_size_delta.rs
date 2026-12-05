@@ -405,7 +405,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionStateSizeDelta) else {
+        let Some(Data::ExecutionStateSizeDelta(p)) = &event.data else {
             return Err(invalid("nil execution_state_size_delta payload"));
         };
         if p.block_number.as_ref().is_none() {

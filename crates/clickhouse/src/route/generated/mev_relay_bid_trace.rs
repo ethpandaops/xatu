@@ -325,12 +325,15 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, MevRelayBidTraceBuilderBlockSubmission) else {
+        let Some(Data::MevRelayBidTraceBuilderBlockSubmission(p)) = &event.data else {
             return Err(invalid(
                 "nil mev_relay_bid_trace_builder_block_submission payload",
             ));
         };
-        let a = additional_data!(event, MevRelayBidTraceBuilderBlockSubmission);
+        let a = match additional(event) {
+            Some(AdditionalData::MevRelayBidTraceBuilderBlockSubmission(a)) => Some(a),
+            _ => None,
+        };
         if a.and_then(|x| x.epoch.as_ref()).is_some()
             && a.and_then(|x| x.epoch.as_ref())
                 .and_then(|x| x.number.as_ref())

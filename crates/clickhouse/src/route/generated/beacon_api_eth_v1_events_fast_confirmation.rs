@@ -309,10 +309,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV1EventsFastConfirmation) else {
+        let Some(Data::EthV1EventsFastConfirmation(p)) = &event.data else {
             return Err(invalid("nil eth_v1_events_fast_confirmation payload"));
         };
-        let a = additional_data!(event, EthV1EventsFastConfirmation);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV1EventsFastConfirmation(a)) => Some(a),
+            _ => None,
+        };
         if p.slot.as_ref().is_none() {
             return Err(invalid("nil payload.slot"));
         }

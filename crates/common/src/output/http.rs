@@ -250,9 +250,8 @@ mod tests {
 
     #[tokio::test]
     async fn export_errors_leave_out_the_address() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let refused = closed.local_addr().unwrap().port();
-        drop(closed);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let refused = closed.port();
         let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{").await;
         for port in [refused, truncated] {
             let config = Config {

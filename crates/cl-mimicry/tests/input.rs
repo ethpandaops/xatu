@@ -4,9 +4,8 @@ use tokio::{io::AsyncWriteExt, net::TcpStream, sync::watch};
 use xatu_cl_mimicry::input::{InputConfig, Lines, MAX_LINE_BYTES, MAX_STREAMS, start};
 
 async fn tcp_input() -> anyhow::Result<(String, Lines, watch::Sender<bool>)> {
-    let address = std::net::TcpListener::bind("127.0.0.1:0")?
-        .local_addr()?
-        .to_string();
+    let [port] = xatu_testutil::free_ports()?;
+    let address = format!("127.0.0.1:{port}");
     let cfg = InputConfig {
         input_type: "tcp".into(),
         address: address.clone(),

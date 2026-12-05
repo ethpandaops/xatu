@@ -21,8 +21,9 @@ serde_json.workspace = true
 tokio.workspace = true
 alloy-consensus = { workspace = true, optional = true, features = ["serde"] }
 alloy-eips = { workspace = true, optional = true, features = ["serde"] }
+alloy-json-rpc = { workspace = true, optional = true }
 alloy-primitives = { workspace = true, optional = true, features = ["serde"] }
-alloy-rlp = { workspace = true, optional = true }
+alloy-rlp = { workspace = true, optional = true, features = ["derive"] }
 eth2 = { workspace = true, optional = true }
 reth-chainspec = { workspace = true, optional = true }
 reth-eth-wire = { workspace = true, optional = true }
@@ -38,6 +39,7 @@ devp2p = ["rpcbootstrap", "dep:alloy-primitives", "dep:alloy-rlp", "dep:reth-eth
 rpcbootstrap = [
     "dep:alloy-consensus",
     "dep:alloy-eips",
+    "dep:alloy-json-rpc",
     "dep:alloy-primitives",
     "dep:alloy-rlp",
     "dep:reth-chainspec",
@@ -46,5 +48,6 @@ rpcbootstrap = [
 wallclock = ["dep:slot_clock"]
 
 [dev-dependencies]
+xatu-testutil.workspace = true
 axum.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

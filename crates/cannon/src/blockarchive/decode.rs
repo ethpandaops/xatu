@@ -58,23 +58,6 @@ pub(super) fn decode_blocks(
     })
 }
 
-pub(super) fn check_links(blocks: &HashMap<u64, Arc<Block>>) -> Result<()> {
-    let mut slots: Vec<u64> = blocks.keys().copied().collect();
-    slots.sort_unstable();
-    for pair in slots.windows(2) {
-        let (prev, slot) = (&blocks[&pair[0]], pair[1]);
-        let parent = blocks[&slot].block.parent_root();
-        if parent != prev.root {
-            bail!(
-                "slot {slot} builds on {parent:?}, not on slot {} block {:?}",
-                pair[0],
-                prev.root
-            );
-        }
-    }
-    Ok(())
-}
-
 pub(super) fn has_envelopes(block: &SignedBeaconBlock<E>) -> bool {
     block.fork_name_unchecked().gloas_enabled()
 }

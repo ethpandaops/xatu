@@ -1,42 +1,52 @@
-use std::str::FromStr;
+use std::{
+    str::FromStr,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use alloy_primitives::B256;
 use anyhow::{Context as _, Result, anyhow};
 use reth_chainspec::ChainSpec;
 use reth_network_peers::NodeRecord;
-use xatu_ethereum::devnet::lines_with_prefix;
+use xatu_ethereum::{devnet::lines_with_prefix, rpcbootstrap::scheduled_fork_hashes};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Devnet {
     pub(crate) chain_id: u64,
     pub(crate) genesis_hash: B256,
+    pub(crate) fork_id_hashes: Vec<String>,
+    pub(crate) execution: ChainSpec,
     pub(crate) boot_nodes: usize,
     pub(crate) enodes: Vec<String>,
 }
 
-impl Devnet {
-    pub(crate) fn fork_id_hash_hex(&self) -> String {
-        format!("0x{:08x}", crc32fast::hash(self.genesis_hash.as_slice()))
-    }
-}
-
 pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
     let files = xatu_ethereum::devnet::fetch(url).await?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
     let mut devnet = parse(
         &files.genesis,
         &files.config,
         &files.genesis_validators_root,
         files.enodes.as_deref(),
+        now,
     )?;
     devnet.boot_nodes = lines_with_prefix(&files.boot_nodes, "enr:").len();
     Ok(devnet)
 }
 
-pub(crate) fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], enodes: Option<&[u8]>) -> Result<Devnet> {
+pub(crate) fn parse(
+    genesis: &[u8],
+    config: &[u8],
+    gvr: &[u8],
+    enodes: Option<&[u8]>,
+    now: u64,
+) -> Result<Devnet> {
     let genesis: alloy_genesis::Genesis =
         serde_json::from_slice(genesis).context("failed to parse genesis.json")?;
     let genesis_chain_id = genesis.config.chain_id;
-    let genesis_hash = ChainSpec::from_genesis(genesis).genesis_hash();
+    let execution = ChainSpec::from_genesis(genesis);
     let config = xatu_common::config::parse_yaml_wide_ints(config).context("failed to parse config.yaml")?;
     let chain_id = match config.get("DEPOSIT_CHAIN_ID") {
         Some(serde_yaml::Value::Number(n)) => n.as_u64().unwrap_or_default(),
@@ -59,7 +69,9 @@ pub(crate) fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], enodes: Option<&[
     });
     Ok(Devnet {
         chain_id,
-        genesis_hash,
+        genesis_hash: execution.genesis_hash(),
+        fork_id_hashes: scheduled_fork_hashes(&execution, now),
+        execution,
         boot_nodes: 0,
         enodes,
     })
@@ -84,9 +96,8 @@ mod tests {
 
     #[tokio::test]
     async fn fetch_errors_leave_out_the_url() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let refused = closed.local_addr().unwrap().port();
-        drop(closed);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let refused = closed.port();
         let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{").await;
         for port in [refused, truncated] {
             let url = format!("http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET/?token=QUERYSECRET");
@@ -102,26 +113,27 @@ mod tests {
     }
 
     #[test]
-    fn parses_metadata_and_derives_fork_id_from_genesis() {
-        let genesis = br#"{"config":{"chainId":7032118028},"nonce":"0x0","timestamp":"0x0","extraData":"0x","gasLimit":"0x1c9c380","difficulty":"0x1","alloc":{}}"#;
+    fn parses_metadata_and_derives_fork_ids_from_the_genesis_fork_schedule() {
+        let genesis = br#"{"config":{"chainId":7032118028,"shanghaiTime":0,"cancunTime":0,"pragueTime":0,"osakaTime":0,"bpo1Time":1000,"amsterdamTime":4000000000},"nonce":"0x0","timestamp":"0x10","extraData":"0x","gasLimit":"0x1c9c380","difficulty":"0x1","alloc":{}}"#;
         let gvr = format!("0x{}\n", "ab".repeat(32));
         let devnet = parse(
             genesis,
             b"DEPOSIT_CHAIN_ID: 7032118028\nDEPOSIT_CONTRACT_ADDRESS: 0x00000000219ab540356cBB839Cbe05303d7705Fa\n",
             gvr.as_bytes(),
             Some(b"enode://abc@1.2.3.4:30303\nenr:-skip\n"),
+            2000,
         )
         .unwrap_or_else(|e| unreachable!("{e}"));
         assert_eq!(devnet.chain_id, 7_032_118_028);
         assert_eq!(devnet.enodes, vec!["enode://abc@1.2.3.4:30303"]);
-        assert_eq!(devnet.fork_id_hash_hex().len(), 10);
+        assert_eq!(devnet.fork_id_hashes, ["0xc48586fe", "0x199271c9"]);
     }
 
     #[test]
     fn genesis_hash_matches_the_network_genesis_block() {
         let genesis = include_bytes!("../tests/fixtures/devnet-genesis.json");
         let gvr = "00".repeat(32);
-        let devnet = parse(genesis, b"{}", gvr.as_bytes(), None).unwrap_or_else(|e| unreachable!("{e}"));
+        let devnet = parse(genesis, b"{}", gvr.as_bytes(), None, 0).unwrap_or_else(|e| unreachable!("{e}"));
         assert_eq!(
             format!("{:#x}", devnet.genesis_hash),
             "0xe6cc1db0de9c429cfbf3ec5e7591e5fa079f717d01977668ef42327c167ac107"
@@ -141,6 +153,7 @@ mod tests {
             b"{}",
             "00".repeat(32).as_bytes(),
             Some(enodes.as_bytes()),
+            0,
         )
         .unwrap_or_else(|e| unreachable!("{e}"));
         assert_eq!(
@@ -156,6 +169,6 @@ mod tests {
     #[test]
     fn rejects_bad_validators_root() {
         let genesis = br#"{"config":{"chainId":1},"gasLimit":"0x1","difficulty":"0x1","alloc":{}}"#;
-        assert!(parse(genesis, b"{}", b"0x1234", None).is_err());
+        assert!(parse(genesis, b"{}", b"0x1234", None, 0).is_err());
     }
 }

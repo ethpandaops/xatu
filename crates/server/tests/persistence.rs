@@ -558,3 +558,68 @@ async fn coordinate_execution_withholds_a_released_record_from_its_client_for_a_
     assert_eq!(to_released_client.node_records, vec![fresh, held, expired, stale]);
     assert_eq!(to_other_client.node_records, vec![released]);
 }
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn coordinate_execution_hands_out_one_record_per_node_and_none_for_nodes_the_client_holds() {
+    let db = Database::new().await.unwrap();
+    let raw = db.connect().await.unwrap();
+    let client = db.client().unwrap();
+    let [held, held_reissued, newest, older, other] = ["held", "held-reissued", "newest", "older", "other"]
+        .map(|n| format!("enr:-coordinate-per-node-{n}"));
+    let records: Vec<NodeRecord> = [
+        (&held, "held-node"),
+        (&held_reissued, "held-node"),
+        (&newest, "node-a"),
+        (&older, "node-a"),
+        (&other, "node-b"),
+    ]
+    .iter()
+    .map(|(enr, node_id)| NodeRecord {
+        enr: (*enr).clone(),
+        id: Some("v4".into()),
+        node_id: Some((*node_id).into()),
+        ..NodeRecord::default()
+    })
+    .collect();
+    client.insert_node_records(&records).await.unwrap();
+    for (enr, age) in [
+        (&held_reissued, "0 minutes"),
+        (&newest, "1 minute"),
+        (&older, "2 minutes"),
+        (&other, "3 minutes"),
+    ] {
+        client
+            .insert_node_record_execution(&ExecutionStatus {
+                enr: enr.clone(),
+                network_id: "7703".into(),
+                ..ExecutionStatus::default()
+            })
+            .await
+            .unwrap();
+        raw.execute(
+            "UPDATE node_record_execution SET create_time = now() - $2::text::interval WHERE enr = $1",
+            &[enr, &age],
+        )
+        .await
+        .unwrap();
+    }
+    let service = CoordinatorService::new(coordinator::Config::default(), client, None).unwrap();
+
+    let res = service
+        .coordinate_execution_node_records(Request::new(CoordinateExecutionNodeRecordsRequest {
+            node_records: vec![CoordinatedNodeRecord {
+                node_record: held.clone(),
+                connected: true,
+                connection_attempts: 1,
+            }],
+            limit: 3,
+            network_ids: vec![7703],
+            client_id: "coordinate-per-node".into(),
+            ..CoordinateExecutionNodeRecordsRequest::default()
+        }))
+        .await
+        .unwrap();
+
+    assert_eq!(res.into_inner().node_records, vec![held, newest, other]);
+}

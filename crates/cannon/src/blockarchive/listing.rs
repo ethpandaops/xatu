@@ -1,11 +1,25 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::{Duration, Instant},
+};
 
 use anyhow::{Result, anyhow};
+use futures::StreamExt;
 use regex::bytes::Regex;
 use serde::Deserialize;
 
+use super::{
+    MODULE,
+    fetch::{Group, Remote},
+};
+use crate::config::BlockArchiveConfig;
+
 const ERA_SUFFIX: &str = ".era";
 const SIDECAR_SUFFIX: &str = ".envelopes.e2s";
+const LISTING_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_LISTING_SIZE: usize = 64 << 20;
+const MAX_LISTING_PAGES: usize = 1000;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct EraFile {
@@ -117,6 +131,121 @@ pub(super) fn next_page(target: &str, body: &[u8]) -> Result<Option<String>> {
     query.sort_by(|a, b| a.0.cmp(&b.0));
     url.query_pairs_mut().clear().extend_pairs(query);
     Ok(Some(url.to_string()))
+}
+
+#[derive(Default)]
+struct Listed {
+    eras: HashMap<u64, EraFile>,
+    at: Option<Instant>,
+}
+
+pub(super) struct Eras {
+    remote: Arc<Remote>,
+    url: String,
+    ttl: Duration,
+    listed: Mutex<Listed>,
+    refreshes: Arc<Group<std::result::Result<(), String>>>,
+}
+
+impl Eras {
+    pub(super) fn new(remote: Arc<Remote>, cfg: &BlockArchiveConfig) -> Self {
+        let url = if cfg.listing_url.is_empty() {
+            remote.file_url("")
+        } else {
+            cfg.listing_url.clone()
+        };
+        Self {
+            remote,
+            url,
+            ttl: cfg.listing_ttl,
+            listed: Mutex::default(),
+            refreshes: Arc::new(Group::new()),
+        }
+    }
+
+    fn listed(&self) -> MutexGuard<'_, Listed> {
+        self.listed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) async fn file(self: &Arc<Self>, network: &str, era: u64) -> Result<Option<EraFile>> {
+        let fresh = self.listed().at.is_some_and(|at| at.elapsed() < self.ttl);
+        if !fresh {
+            let refresh = self
+                .refreshes
+                .run("listing", Err("listing task failed".into()), || {
+                    let (me, network) = (Arc::clone(self), network.to_string());
+                    async move {
+                        match tokio::time::timeout(LISTING_TIMEOUT, me.refresh(&network)).await {
+                            Ok(r) => r,
+                            Err(_) => Err("era listing: deadline exceeded".to_string()),
+                        }
+                    }
+                });
+            refresh.await.map_err(|e| anyhow!(e))?;
+        }
+        Ok(self.listed().eras.get(&era).cloned())
+    }
+
+    pub(super) async fn refresh(&self, network: &str) -> std::result::Result<(), String> {
+        let mut found = Listing::new(network).map_err(|e| e.to_string())?;
+        let mut target = Some(self.url.clone());
+        let mut pages = 0;
+        while let Some(page) = target {
+            if pages == MAX_LISTING_PAGES {
+                return Err(format!("era listing: more than {MAX_LISTING_PAGES} pages"));
+            }
+            let body = self.page(&page).await.map_err(|e| format!("era listing: {e}"))?;
+            pages += 1;
+            found.add(&body);
+            target = next_page(&page, &body).map_err(|e| format!("era listing: {e}"))?;
+        }
+        let eras = found.files();
+        let count = eras.len();
+        {
+            let mut listed = self.listed();
+            listed.eras = eras;
+            listed.at = Some(Instant::now());
+        }
+        if count == 0 {
+            tracing::warn!(
+                module = MODULE,
+                network,
+                eras = count,
+                pages,
+                "Era listing names no era files for the network"
+            );
+        } else {
+            tracing::debug!(
+                module = MODULE,
+                network,
+                eras = count,
+                pages,
+                "Refreshed era listing"
+            );
+        }
+        Ok(())
+    }
+
+    async fn page(&self, target: &str) -> std::result::Result<Vec<u8>, String> {
+        let rsp = self.remote.get(target, None).await.map_err(|e| e.to_string())?;
+        let origin = xatu_common::redact::origin(target);
+        if rsp.status() != reqwest::StatusCode::OK {
+            return Err(format!(
+                "unexpected status {} from {origin}",
+                rsp.status().as_u16()
+            ));
+        }
+        let mut body = Vec::new();
+        let mut stream = rsp.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|e| format!("failed to read {origin}: {e}"))?;
+            body.extend_from_slice(&chunk);
+            if body.len() > MAX_LISTING_SIZE {
+                return Err(format!("{origin} is larger than {MAX_LISTING_SIZE} bytes"));
+            }
+        }
+        Ok(body)
+    }
 }
 
 #[cfg(test)]

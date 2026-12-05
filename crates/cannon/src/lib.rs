@@ -33,7 +33,7 @@ use uuid::Uuid;
 use xatu_common::{ntp, output as sinks, version};
 use xatu_proto::{
     pbjson_types::Int64Value,
-    xatu::{CannonType, ClientMeta, ModuleName, client_meta},
+    xatu::{ClientMeta, ModuleName, client_meta},
 };
 
 pub use config::Config;
@@ -42,7 +42,7 @@ use crate::{
     beacon::BeaconNode,
     config::{DeriverConfig, Overrides},
     coordinator::Coordinator,
-    derivers::{Deriver, Kind},
+    derivers::{DERIVERS, Deriver},
     events::Ctx,
     iterator::BackfillingCheckpoint,
     output::Output,
@@ -237,7 +237,7 @@ async fn run_derivers(
     for (deriver, output) in derivers {
         let stop = stop.clone();
         tasks.spawn(async move {
-            let name = deriver.cannon_type.as_str_name();
+            let name = deriver.spec.cannon_type.as_str_name();
             if let Err(e) = deriver.run(output, stop).await {
                 tracing::error!(
                     deriver = name,
@@ -340,300 +340,21 @@ fn build_derivers(
     coordinator: &Coordinator,
     beacon: &Arc<BeaconNode>,
 ) -> Vec<Arc<Deriver>> {
-    use CannonType as T;
-    use Kind as K;
     let configs: std::collections::HashMap<&str, DeriverConfig> =
         config.derivers.consensus.all().into_iter().collect();
-    let specs: Vec<(&'static str, K, T, &'static str, u64)> = vec![
-        (
-            "attesterSlashing",
-            K::AttesterSlashing,
-            T::BeaconApiEthV2BeaconBlockAttesterSlashing,
-            "phase0",
-            3,
-        ),
-        (
-            "proposerSlashing",
-            K::ProposerSlashing,
-            T::BeaconApiEthV2BeaconBlockProposerSlashing,
-            "phase0",
-            3,
-        ),
-        (
-            "voluntaryExit",
-            K::VoluntaryExit,
-            T::BeaconApiEthV2BeaconBlockVoluntaryExit,
-            "phase0",
-            3,
-        ),
-        (
-            "deposit",
-            K::Deposit,
-            T::BeaconApiEthV2BeaconBlockDeposit,
-            "phase0",
-            3,
-        ),
-        (
-            "blsToExecutionChange",
-            K::BlsToExecutionChange,
-            T::BeaconApiEthV2BeaconBlockBlsToExecutionChange,
-            "capella",
-            3,
-        ),
-        (
-            "executionTransaction",
-            K::ExecutionTransaction,
-            T::BeaconApiEthV2BeaconBlockExecutionTransaction,
-            "bellatrix",
-            3,
-        ),
-        (
-            "withdrawal",
-            K::Withdrawal,
-            T::BeaconApiEthV2BeaconBlockWithdrawal,
-            "capella",
-            3,
-        ),
-        (
-            "beaconBlock",
-            K::BeaconBlock,
-            T::BeaconApiEthV2BeaconBlock,
-            "phase0",
-            3,
-        ),
-        (
-            "beaconBlobSidecar",
-            K::BlobSidecar,
-            T::BeaconApiEthV1BeaconBlobSidecar,
-            "deneb",
-            3,
-        ),
-        (
-            "proposerDuty",
-            K::ProposerDuty,
-            T::BeaconApiEthV1ProposerDuty,
-            "phase0",
-            3,
-        ),
-        (
-            "elaboratedAttestation",
-            K::ElaboratedAttestation,
-            T::BeaconApiEthV2BeaconBlockElaboratedAttestation,
-            "phase0",
-            3,
-        ),
-        (
-            "beaconValidators",
-            K::BeaconValidators,
-            T::BeaconApiEthV1BeaconValidators,
-            "phase0",
-            2,
-        ),
-        (
-            "beaconCommittee",
-            K::BeaconCommittee,
-            T::BeaconApiEthV1BeaconCommittee,
-            "phase0",
-            2,
-        ),
-        (
-            "beaconSyncCommittee",
-            K::BeaconSyncCommittee,
-            T::BeaconApiEthV1BeaconSyncCommittee,
-            "altair",
-            3,
-        ),
-        (
-            "beaconBlockSyncAggregate",
-            K::SyncAggregate,
-            T::BeaconApiEthV2BeaconBlockSyncAggregate,
-            "altair",
-            3,
-        ),
-        (
-            "beaconBlockGraffiti",
-            K::Graffiti,
-            T::BeaconApiEthV2BeaconBlockGraffiti,
-            "phase0",
-            3,
-        ),
-        (
-            "executionRequestDeposit",
-            K::ExecutionRequestDeposit,
-            T::BeaconApiEthV2BeaconBlockExecutionRequestDeposit,
-            "electra",
-            3,
-        ),
-        (
-            "executionRequestWithdrawal",
-            K::ExecutionRequestWithdrawal,
-            T::BeaconApiEthV2BeaconBlockExecutionRequestWithdrawal,
-            "electra",
-            3,
-        ),
-        (
-            "executionRequestConsolidation",
-            K::ExecutionRequestConsolidation,
-            T::BeaconApiEthV2BeaconBlockExecutionRequestConsolidation,
-            "electra",
-            3,
-        ),
-        (
-            "blockReward",
-            K::BlockReward,
-            T::BeaconApiEthV1BeaconBlockReward,
-            "altair",
-            3,
-        ),
-        (
-            "attestationReward",
-            K::AttestationReward,
-            T::BeaconApiEthV1BeaconAttestationReward,
-            "altair",
-            2,
-        ),
-        (
-            "phase0Reward",
-            K::Phase0Reward,
-            T::BeaconApiEthV1BeaconPhase0Reward,
-            "phase0",
-            2,
-        ),
-        (
-            "syncCommitteeReward",
-            K::SyncCommitteeReward,
-            T::BeaconApiEthV1BeaconSyncCommitteeReward,
-            "altair",
-            2,
-        ),
-        (
-            "randao",
-            K::Randao,
-            T::BeaconApiEthV1BeaconStateRandao,
-            "phase0",
-            3,
-        ),
-        (
-            "finalityCheckpoint",
-            K::FinalityCheckpoint,
-            T::BeaconApiEthV1BeaconStateFinalityCheckpoint,
-            "phase0",
-            3,
-        ),
-        (
-            "beaconStatePendingDeposit",
-            K::PendingDeposit,
-            T::BeaconApiEthV1BeaconStatePendingDeposit,
-            "electra",
-            2,
-        ),
-        (
-            "beaconStatePendingPartialWithdrawal",
-            K::PendingPartialWithdrawal,
-            T::BeaconApiEthV1BeaconStatePendingPartialWithdrawal,
-            "electra",
-            2,
-        ),
-        (
-            "beaconStatePendingConsolidation",
-            K::PendingConsolidation,
-            T::BeaconApiEthV1BeaconStatePendingConsolidation,
-            "electra",
-            2,
-        ),
-        (
-            "beaconStatePtcMember",
-            K::PtcMember,
-            T::BeaconApiEthV1BeaconStatePtcMember,
-            "gloas",
-            2,
-        ),
-        (
-            "beaconStateBuilder",
-            K::StateBuilder,
-            T::BeaconApiEthV1BeaconStateBuilder,
-            "gloas",
-            2,
-        ),
-        (
-            "beaconStateBuilderPendingPayment",
-            K::BuilderPendingPayment,
-            T::BeaconApiEthV1BeaconStateBuilderPendingPayment,
-            "gloas",
-            2,
-        ),
-        (
-            "beaconStateBuilderPendingWithdrawal",
-            K::BuilderPendingWithdrawal,
-            T::BeaconApiEthV1BeaconStateBuilderPendingWithdrawal,
-            "gloas",
-            2,
-        ),
-        (
-            "beaconStateExecutionPayloadAvailability",
-            K::PayloadAvailability,
-            T::BeaconApiEthV1BeaconStateExecutionPayloadAvailability,
-            "gloas",
-            2,
-        ),
-        (
-            "blockAccessList",
-            K::BlockAccessList,
-            T::BeaconApiEthV2BeaconBlockAccessList,
-            "gloas",
-            3,
-        ),
-        (
-            "payloadAttestation",
-            K::PayloadAttestation,
-            T::BeaconApiEthV2BeaconBlockPayloadAttestation,
-            "gloas",
-            3,
-        ),
-        (
-            "executionPayloadBid",
-            K::ExecutionPayloadBid,
-            T::BeaconApiEthV2BeaconBlockExecutionPayloadBid,
-            "gloas",
-            3,
-        ),
-        (
-            "executionRequestBuilderDeposit",
-            K::BuilderDeposit,
-            T::BeaconApiEthV2BeaconBlockExecutionRequestBuilderDeposit,
-            "gloas",
-            3,
-        ),
-        (
-            "executionRequestBuilderExit",
-            K::BuilderExit,
-            T::BeaconApiEthV2BeaconBlockExecutionRequestBuilderExit,
-            "gloas",
-            3,
-        ),
-        (
-            "blockAccessListSummary",
-            K::BlockAccessListSummary,
-            T::BeaconApiEthV2BeaconBlockAccessListSummary,
-            "gloas",
-            3,
-        ),
-    ];
-    specs
-        .into_iter()
-        .filter_map(|(name, kind, typ, fork, look_ahead)| {
-            let cfg = configs.get(name)?;
+    DERIVERS
+        .iter()
+        .filter_map(|spec| {
+            let cfg = configs.get(spec.config_key)?;
             let iterator = BackfillingCheckpoint::new(
-                typ,
+                spec.cannon_type,
                 coordinator.clone(),
                 Arc::clone(beacon),
-                look_ahead,
+                spec.iterator_look_ahead,
                 cfg.iterator.clone(),
             );
             Some(Arc::new(Deriver::new(
-                kind,
-                typ,
-                fork,
+                spec,
                 cfg.clone(),
                 iterator,
                 Arc::clone(ctx),

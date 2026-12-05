@@ -90,6 +90,12 @@ impl Duplicates {
     }
 }
 
+impl Default for Duplicates {
+    fn default() -> Self {
+        Self::new(CONSENSUS_TTL)
+    }
+}
+
 pub(crate) fn hash_bytes(data: &[u8]) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     data.hash(&mut h);
@@ -98,7 +104,6 @@ pub(crate) fn hash_bytes(data: &[u8]) -> u64 {
 
 pub(crate) struct DuplicateCache {
     pub(crate) attestation: Duplicates,
-    pub(crate) beacon_committee: Duplicates,
     pub(crate) block: Duplicates,
     pub(crate) block_gossip: Duplicates,
     pub(crate) fast_confirmation: Duplicates,
@@ -108,10 +113,8 @@ pub(crate) struct DuplicateCache {
     pub(crate) head_v3: Duplicates,
     pub(crate) voluntary_exit: Duplicates,
     pub(crate) contribution_and_proof: Duplicates,
-    pub(crate) beacon_block: Duplicates,
     pub(crate) blob_sidecar: Duplicates,
     pub(crate) data_column_sidecar: Duplicates,
-    pub(crate) beacon_blob: Duplicates,
     pub(crate) execution_payload: Duplicates,
     pub(crate) execution_payload_gossip: Duplicates,
     pub(crate) execution_payload_available: Duplicates,
@@ -125,7 +128,6 @@ impl DuplicateCache {
         let d = || Duplicates::new(CONSENSUS_TTL);
         Self {
             attestation: d(),
-            beacon_committee: d(),
             block: d(),
             block_gossip: d(),
             fast_confirmation: d(),
@@ -135,10 +137,8 @@ impl DuplicateCache {
             head_v3: d(),
             voluntary_exit: d(),
             contribution_and_proof: d(),
-            beacon_block: d(),
             blob_sidecar: d(),
             data_column_sidecar: d(),
-            beacon_blob: d(),
             execution_payload: d(),
             execution_payload_gossip: d(),
             execution_payload_available: d(),

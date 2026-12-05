@@ -83,10 +83,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV1Validators) else {
+        let Some(Data::EthV1Validators(p)) = &event.data else {
             return Err(invalid("nil eth_v1_validators payload"));
         };
-        let a = additional_data!(event, EthV1Validators);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV1Validators(a)) => Some(a),
+            _ => None,
+        };
         if a.and_then(|x| x.epoch.as_ref())
             .and_then(|x| x.number.as_ref())
             .is_none()

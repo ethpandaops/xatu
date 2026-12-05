@@ -227,10 +227,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceJoin) else {
+        let Some(Data::Libp2pTraceJoin(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_join payload"));
         };
-        let a = additional_data!(event, Libp2pTraceJoin);
+        let a = match additional(event) {
+            Some(AdditionalData::Libp2pTraceJoin(a)) => Some(a),
+            _ => None,
+        };
         let topic = parse_topic(p.topic.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
         if a.map_or("", |x| x.local_peer_id.as_str()).is_empty() {
             return Err(invalid("nil additional.local_peer_id"));

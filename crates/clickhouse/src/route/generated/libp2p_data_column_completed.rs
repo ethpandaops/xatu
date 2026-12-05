@@ -308,10 +308,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceDataColumnCompleted) else {
+        let Some(Data::Libp2pTraceDataColumnCompleted(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_data_column_completed payload"));
         };
-        let a = additional_data!(event, Libp2pTraceDataColumnCompleted);
+        let a = match additional(event) {
+            Some(AdditionalData::Libp2pTraceDataColumnCompleted(a)) => Some(a),
+            _ => None,
+        };
         let topic = parse_topic(
             a.and_then(|x| x.topic.as_ref())
                 .map(|v| v.value.as_str())

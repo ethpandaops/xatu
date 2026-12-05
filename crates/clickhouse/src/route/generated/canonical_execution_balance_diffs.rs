@@ -81,7 +81,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalBalanceDiffs) else {
+        let Some(Data::ExecutionCanonicalBalanceDiffs(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_balance_diffs payload"));
         };
         let mut checked = Vec::new();

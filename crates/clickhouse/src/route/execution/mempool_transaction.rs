@@ -46,8 +46,11 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let v2 = additional_data!(event, MempoolTransactionV2);
-        let v1 = additional_data!(event, MempoolTransaction);
+        let (v2, v1) = match additional(event) {
+            Some(AdditionalData::MempoolTransactionV2(a)) => (Some(a), None),
+            Some(AdditionalData::MempoolTransaction(a)) => (None, Some(a)),
+            _ => (None, None),
+        };
         let (gas_price, value) = if let Some(v2) = v2 {
             (
                 parse_u128(&v2.gas_price).map_err(|e| payload_err(&format!("parsing gas_price: {e}")))?,
@@ -61,7 +64,8 @@ impl Flatten for Batch {
         } else {
             (0, 0)
         };
-        runtime!(self, event);
+        self.updated_date_time.push(now_secs());
+        self.event_date_time.push(event_ts(event));
         self.append_metadata(event);
         if let Some(v2) = v2 {
             self.hash.push(&v2.hash);

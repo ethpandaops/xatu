@@ -116,10 +116,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockVoluntaryExit) else {
+        let Some(Data::EthV2BeaconBlockVoluntaryExit(p)) = &event.data else {
             return Err(invalid("nil eth_v2_beacon_block_voluntary_exit payload"));
         };
-        let a = additional_data!(event, EthV2BeaconBlockVoluntaryExit);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockVoluntaryExit(a)) => Some(a),
+            _ => None,
+        };
         if p.signature.is_empty() {
             return Err(invalid("nil payload.signature"));
         }

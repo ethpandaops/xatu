@@ -320,10 +320,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockPayloadAttestation) else {
+        let Some(Data::EthV2BeaconBlockPayloadAttestation(p)) = &event.data else {
             return Err(invalid("nil eth_v2_beacon_block_payload_attestation payload"));
         };
-        let a = additional_data!(event, EthV2BeaconBlockPayloadAttestation);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockPayloadAttestation(a)) => Some(a),
+            _ => None,
+        };
         let now = now_secs();
         self.updated_date_time.push(now);
         self.slot.push(u64v(

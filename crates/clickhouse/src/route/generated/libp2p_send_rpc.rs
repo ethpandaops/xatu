@@ -208,7 +208,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceSendRpc) else {
+        let Some(Data::Libp2pTraceSendRpc(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_send_rpc payload"));
         };
         let now = now_secs();

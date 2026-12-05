@@ -131,10 +131,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockSyncAggregate) else {
+        let Some(Data::EthV2BeaconBlockSyncAggregate(p)) = &event.data else {
             return Err(invalid("nil eth_v2_beacon_block_sync_aggregate payload"));
         };
-        let a = additional_data!(event, EthV2BeaconBlockSyncAggregate);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockSyncAggregate(a)) => Some(a),
+            _ => None,
+        };
         if p.participation_count.as_ref().is_none() {
             return Err(invalid("nil payload.participation_count"));
         }

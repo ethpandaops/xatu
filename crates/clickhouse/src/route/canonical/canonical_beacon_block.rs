@@ -4,7 +4,10 @@ use crate::route::prelude::*;
 
 fn predicate(event: &DecoratedEvent) -> bool {
     has_client(event)
-        && additional_data!(event, EthV2BeaconBlockV2).is_some_and(|a| a.finalized_when_requested)
+        && match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockV2(a)) => a.finalized_when_requested,
+            _ => false,
+        }
 }
 
 pub(crate) fn route() -> Box<dyn Route> {
@@ -40,7 +43,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockV2) else {
+        let Some(Data::EthV2BeaconBlockV2(p)) = &event.data else {
             return Err(invalid("nil eth_v2_beacon_block_v2 payload"));
         };
         if p.message.is_none() {
@@ -52,22 +55,40 @@ impl Flatten for Batch {
         let Some(eth1) = block.eth1_data else {
             return Err(invalid("nil Eth1Data"));
         };
-        require!(
-            block.parent_root.is_empty() => "empty ParentRoot",
-            block.state_root.is_empty() => "empty StateRoot",
-            eth1.block_hash.is_empty() => "empty Eth1DataBlockHash",
-            eth1.deposit_root.is_empty() => "empty Eth1DataDepositRoot",
-        );
-        let Some(a) = additional_data!(event, EthV2BeaconBlockV2) else {
+        if block.parent_root.is_empty() {
+            return Err(invalid("empty ParentRoot"));
+        }
+        if block.state_root.is_empty() {
+            return Err(invalid("empty StateRoot"));
+        }
+        if eth1.block_hash.is_empty() {
+            return Err(invalid("empty Eth1DataBlockHash"));
+        }
+        if eth1.deposit_root.is_empty() {
+            return Err(invalid("empty Eth1DataDepositRoot"));
+        }
+        let Some(AdditionalData::EthV2BeaconBlockV2(a)) = additional(event) else {
             return Err(invalid("nil additional EthV2BeaconBlockV2 data"));
         };
-        require!(
-            a.version.is_empty() => "empty BlockVersion",
-            a.block_root.is_empty() => "empty BlockRoot",
-            a.slot.as_ref().and_then(|s| s.start_date_time.as_ref()).is_none() => "nil SlotStartDateTime",
-            a.epoch.as_ref().and_then(|s| s.start_date_time.as_ref()).is_none() => "nil EpochStartDateTime",
-            network_name(event).is_empty() => "empty meta_network_name",
-        );
+        if a.version.is_empty() {
+            return Err(invalid("empty BlockVersion"));
+        }
+        if a.block_root.is_empty() {
+            return Err(invalid("empty BlockRoot"));
+        }
+        if a.slot.as_ref().and_then(|s| s.start_date_time.as_ref()).is_none() {
+            return Err(invalid("nil SlotStartDateTime"));
+        }
+        if a.epoch
+            .as_ref()
+            .and_then(|s| s.start_date_time.as_ref())
+            .is_none()
+        {
+            return Err(invalid("nil EpochStartDateTime"));
+        }
+        if network_name(event).is_empty() {
+            return Err(invalid("empty meta_network_name"));
+        }
         self.updated_date_time.push(now_secs());
         self.append_metadata(event);
         self.slot.push(u64v(block.slot) as u32);

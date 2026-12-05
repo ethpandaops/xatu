@@ -307,10 +307,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceGossipsubDataColumnSidecar) else {
+        let Some(Data::Libp2pTraceGossipsubDataColumnSidecar(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_gossipsub_data_column_sidecar payload"));
         };
-        let a = additional_data!(event, Libp2pTraceGossipsubDataColumnSidecar);
+        let a = match additional(event) {
+            Some(AdditionalData::Libp2pTraceGossipsubDataColumnSidecar(a)) => Some(a),
+            _ => None,
+        };
         let topic = parse_topic(
             a.and_then(|x| x.topic.as_ref())
                 .map(|v| v.value.as_str())

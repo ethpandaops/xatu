@@ -24,13 +24,14 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV3ValidatorBlock) else {
+        let Some(Data::EthV3ValidatorBlock(p)) = &event.data else {
             return Err(invalid("nil eth_v3_validator_block payload"));
         };
         let Some(block) = view(p.message.as_ref()) else {
             return Err(invalid("nil Message"));
         };
-        runtime!(self, event);
+        self.updated_date_time.push(now_secs());
+        self.event_date_time.push(event_ts(event));
         self.append_metadata(event);
         self.slot.push(u64v(block.slot) as u32);
         match block.exec {
@@ -58,7 +59,10 @@ impl Flatten for Batch {
             Ok(v) => self.block_version.push(v.as_str_name().to_lowercase()),
             Err(_) => self.block_version.push(p.version.to_string()),
         }
-        let a = additional_data!(event, EthV3ValidatorBlock);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV3ValidatorBlock(a)) => Some(a),
+            _ => None,
+        };
         let epoch = a.and_then(|a| a.epoch.as_ref());
         self.epoch
             .push(u64v(epoch.and_then(|e| e.number.as_ref())) as u32);

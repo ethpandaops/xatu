@@ -244,10 +244,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceRejectMessage) else {
+        let Some(Data::Libp2pTraceRejectMessage(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_reject_message payload"));
         };
-        let a = additional_data!(event, Libp2pTraceRejectMessage);
+        let a = match additional(event) {
+            Some(AdditionalData::Libp2pTraceRejectMessage(a)) => Some(a),
+            _ => None,
+        };
         let topic = parse_topic(p.topic.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
         let now = now_secs();
         self.updated_date_time.push(now);

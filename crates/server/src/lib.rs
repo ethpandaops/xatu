@@ -22,7 +22,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow};
 use tokio::sync::{oneshot, watch};
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 use tonic::{codec::CompressionEncoding, server::NamedService};
 use tracing::Instrument;
 use xatu_proto::xatu::{coordinator_server::CoordinatorServer, event_ingester_server::EventIngesterServer};
@@ -84,8 +84,10 @@ impl Args {
     }
 }
 
-fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) {
-    tokio::spawn(async move {
+fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) -> DropGuard {
+    let stop = CancellationToken::new();
+    let cancel = stop.clone();
+    let sync = async move {
         let client = rsntp::AsyncSntpClient::new();
         let mut tick = tokio::time::interval(Duration::from_secs(300));
         loop {
@@ -99,7 +101,11 @@ fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) {
                 Err(e) => tracing::error!(component = "server", error = %e, "Failed to sync clock drift"),
             }
         }
-    });
+    };
+    tokio::spawn(xatu_common::logging::in_task_context(
+        cancel.run_until_cancelled_owned(sync),
+    ));
+    stop.drop_guard()
 }
 
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
@@ -201,7 +207,7 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     } else {
         None
     };
-    spawn_clock_drift(cfg.ntp_server.clone(), drift.clone());
+    let _clock_drift_sync = spawn_clock_drift(cfg.ntp_server.clone(), drift.clone());
     if !cfg.metrics_addr.is_empty() {
         tracing::info!(component = "server", addr = %cfg.metrics_addr, "Starting metrics server");
         xatu_common::metrics::spawn(&cfg.metrics_addr);

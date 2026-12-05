@@ -13,6 +13,7 @@ use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::Value;
+use xatu_ethereum::wallclock::{Wallclock, millis_since};
 use xatu_proto::{
     Timestamp,
     pbjson_types::{UInt32Value, UInt64Value},
@@ -28,7 +29,7 @@ use xatu_proto::{
     },
 };
 
-use crate::{events::Converted, wallclock::Wallclock};
+use crate::events::Converted;
 
 const V2_RETRY_INTERVAL: Duration = Duration::from_secs(3600);
 
@@ -48,7 +49,7 @@ impl Snapshot {
             request_epoch: Some(w.epoch_v2(self.request_epoch)),
             request_slot: Some(w.slot_v2(self.request_slot, true)),
             requested_at_slot_start_diff_ms: Some(UInt64Value {
-                value: crate::wallclock::millis_since(self.request_at, slot_start),
+                value: millis_since(self.request_at, slot_start),
             }),
             request_duration_ms: Some(UInt64Value {
                 value: self.request_duration.as_millis() as u64,

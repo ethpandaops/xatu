@@ -4,6 +4,7 @@ use alloy_primitives::B256;
 use anyhow::{Context as _, Result, anyhow};
 use reth_chainspec::ChainSpec;
 use reth_network_peers::NodeRecord;
+use xatu_ethereum::devnet::lines_with_prefix;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Devnet {
@@ -20,17 +21,14 @@ impl Devnet {
 }
 
 pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
-    let files = xatu_common::devnet::fetch(url).await?;
+    let files = xatu_ethereum::devnet::fetch(url).await?;
     let mut devnet = parse(
         &files.genesis,
         &files.config,
         &files.genesis_validators_root,
         files.enodes.as_deref(),
     )?;
-    devnet.boot_nodes = String::from_utf8_lossy(&files.boot_nodes)
-        .lines()
-        .filter(|l| l.trim().starts_with("enr:"))
-        .count();
+    devnet.boot_nodes = lines_with_prefix(&files.boot_nodes, "enr:").len();
     Ok(devnet)
 }
 
@@ -54,11 +52,9 @@ pub(crate) fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], enodes: Option<&[
     }
     hex::decode(gvr).context("failed to parse genesis_validators_root.txt")?;
     let enodes = enodes.map_or_else(Vec::new, |data| {
-        String::from_utf8_lossy(data)
-            .lines()
-            .map(str::trim)
-            .filter(|l| l.starts_with("enode://"))
-            .map(|l| NodeRecord::from_str(l).map_or_else(|_| l.to_string(), |r| r.to_string()))
+        lines_with_prefix(data, "enode://")
+            .into_iter()
+            .map(|l| NodeRecord::from_str(&l).map_or(l, |r| r.to_string()))
             .collect()
     });
     Ok(Devnet {

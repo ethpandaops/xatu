@@ -54,3 +54,13 @@ pub async fn fetch(url: &str) -> Result<Files> {
         enodes: enodes.ok(),
     })
 }
+
+/// The trimmed lines of a metadata file that start with `prefix`.
+pub fn lines_with_prefix(data: &[u8], prefix: &str) -> Vec<String> {
+    String::from_utf8_lossy(data)
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with(prefix))
+        .map(String::from)
+        .collect()
+}

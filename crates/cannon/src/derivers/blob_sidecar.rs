@@ -8,6 +8,7 @@ use eth2::{
 use reqwest::header::CONTENT_TYPE;
 use tree_hash::TreeHash;
 use types::Slot;
+use xatu_ethereum::beacon::{error, is_status};
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -18,7 +19,7 @@ use xatu_proto::xatu::{
 
 use super::Deriver;
 use crate::{
-    beacon::{Block, E, err, gloas_bid, is_status},
+    beacon::{Block, E, gloas_bid},
     convert::{root, ssz_hex},
     util::{count_consecutive_empty_bytes, hex0x, u64v},
 };
@@ -170,7 +171,7 @@ impl Deriver {
                 bail!("beacon node returned {returned} blobs for {commitments} commitments at slot {slot}");
             }
             Ok(Err(e)) if is_status(&e, &[404]) => {
-                let none = self.no_blob_sidecars(block, slot, err(e));
+                let none = self.no_blob_sidecars(block, slot, error(e));
                 if none.is_err() {
                     count_unavailable_blobs(self.type_name(), self.ctx.beacon.network_name(), "not_found");
                 }
@@ -178,7 +179,7 @@ impl Deriver {
             }
             Ok(Err(e)) if is_status(&e, &[503]) => bail!("beacon node is syncing"),
             Ok(Err(e)) => {
-                return Err(err(e))
+                return Err(error(e))
                     .with_context(|| format!("failed to get beacon blob sidecars for slot {slot}"));
             }
             Err(e) => {
@@ -222,10 +223,10 @@ impl Deriver {
         let sidecars = match self.fetch_blob_sidecars(slot).await {
             Ok(Some(s)) => s,
             Ok(None) => return self.no_blob_sidecars(block, slot, anyhow!("blob sidecars not found")),
-            Err(e) if is_status(&e, &[404]) => return self.no_blob_sidecars(block, slot, err(e)),
+            Err(e) if is_status(&e, &[404]) => return self.no_blob_sidecars(block, slot, error(e)),
             Err(e) if is_status(&e, &[503]) => bail!("beacon node is syncing"),
             Err(e) => {
-                return Err(err(e))
+                return Err(error(e))
                     .with_context(|| format!("failed to get beacon blob sidecars for slot {slot}"));
             }
         };

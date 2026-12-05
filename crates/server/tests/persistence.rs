@@ -479,3 +479,82 @@ async fn coordinate_execution_releases_failing_records_and_hands_out_the_freshes
 
     assert_eq!(res.into_inner().node_records, vec![connected, new, fresh]);
 }
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn coordinate_execution_withholds_a_released_record_from_its_client_for_a_cooldown() {
+    let db = Database::new().await.unwrap();
+    let raw = db.connect().await.unwrap();
+    let client = db.client().unwrap();
+    let [released, fresh, held, expired, stale] =
+        ["released", "fresh", "held", "expired", "stale"].map(|n| format!("enr:-coordinate-cooldown-{n}"));
+    let records: Vec<NodeRecord> = [&released, &fresh, &held, &expired, &stale]
+        .iter()
+        .map(|enr| NodeRecord {
+            enr: (*enr).clone(),
+            id: Some("v4".into()),
+            ..NodeRecord::default()
+        })
+        .collect();
+    client.insert_node_records(&records).await.unwrap();
+    for (enr, age) in [
+        (&released, "0 minutes"),
+        (&fresh, "1 minute"),
+        (&held, "1 hour"),
+        (&expired, "2 hours"),
+        (&stale, "3 days"),
+    ] {
+        client
+            .insert_node_record_execution(&ExecutionStatus {
+                enr: enr.clone(),
+                network_id: "7703".into(),
+                ..ExecutionStatus::default()
+            })
+            .await
+            .unwrap();
+        raw.execute(
+            "UPDATE node_record_execution SET create_time = now() - $2::text::interval WHERE enr = $1",
+            &[enr, &age],
+        )
+        .await
+        .unwrap();
+    }
+    let service = CoordinatorService::new(coordinator::Config::default(), client, None).unwrap();
+    let reported = |enr: &String, connected: bool, connection_attempts: u32| CoordinatedNodeRecord {
+        node_record: enr.clone(),
+        connected,
+        connection_attempts,
+    };
+    let coordinate = |client_id: &str, node_records: Vec<CoordinatedNodeRecord>, limit: u32| {
+        service.coordinate_execution_node_records(Request::new(CoordinateExecutionNodeRecordsRequest {
+            node_records,
+            limit,
+            network_ids: vec![7703],
+            client_id: client_id.into(),
+            ..CoordinateExecutionNodeRecordsRequest::default()
+        }))
+    };
+
+    coordinate(
+        "client-a",
+        vec![
+            reported(&held, true, 50),
+            reported(&released, false, 3),
+            reported(&expired, false, 3),
+        ],
+        1,
+    )
+    .await
+    .unwrap();
+    raw.execute(
+        "UPDATE node_record_activity SET update_time = now() - interval '45 minutes' WHERE enr = $1",
+        &[&expired],
+    )
+    .await
+    .unwrap();
+    let to_released_client = coordinate("client-a", vec![], 4).await.unwrap().into_inner();
+    let to_other_client = coordinate("client-b", vec![], 1).await.unwrap().into_inner();
+
+    assert_eq!(to_released_client.node_records, vec![fresh, held, expired, stale]);
+    assert_eq!(to_other_client.node_records, vec![released]);
+}

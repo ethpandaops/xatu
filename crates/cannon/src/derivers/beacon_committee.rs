@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::types::StateId;
 use types::Slot;
+use xatu_ethereum::beacon::error;
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -9,7 +10,7 @@ use xatu_proto::xatu::{
     event::Name,
 };
 
-use crate::{beacon::err, events::Ctx, util::u64v};
+use crate::{events::Ctx, util::u64v};
 
 pub(super) async fn beacon_committee_events(ctx: &Ctx, epoch: u64) -> Result<Vec<DecoratedEvent>> {
     let beacon = &ctx.beacon;
@@ -20,7 +21,7 @@ pub(super) async fn beacon_committee_events(ctx: &Ctx, epoch: u64) -> Result<Vec
         .client
         .get_beacon_states_committees(state, None, None, None)
         .await
-        .map_err(err)
+        .map_err(error)
         .context("failed to fetch beacon committees")?
         .ok_or_else(|| anyhow!("failed to fetch beacon committees: not found"))?
         .data;

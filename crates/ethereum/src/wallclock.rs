@@ -43,8 +43,15 @@ pub struct Wallclock {
     genesis: Duration,
     slot_duration: Duration,
     slots_per_epoch: u64,
-    wrap_overflowing_slots: bool,
+    slot_starts: SlotStarts,
     slot_tx: broadcast::Sender<u64>,
+}
+
+#[derive(Clone, Copy)]
+enum SlotStarts {
+    SlotClockOrUnixEpoch,
+    SlotClockOrWrapped,
+    SaturatingMillis,
 }
 
 impl Wallclock {
@@ -64,7 +71,7 @@ impl Wallclock {
             genesis,
             slot_duration,
             slots_per_epoch: slots_per_epoch.max(1),
-            wrap_overflowing_slots: false,
+            slot_starts: SlotStarts::SlotClockOrUnixEpoch,
             slot_tx,
         }
     }
@@ -73,7 +80,15 @@ impl Wallclock {
     /// `genesis + slot_duration * (slot as u32)` instead of the Unix epoch.
     #[must_use]
     pub fn wrap_overflowing_slots(mut self) -> Self {
-        self.wrap_overflowing_slots = true;
+        self.slot_starts = SlotStarts::SlotClockOrWrapped;
+        self
+    }
+
+    /// Slot starts count whole milliseconds since the Unix epoch and saturate
+    /// at `u64::MAX` milliseconds instead of following the slot clock.
+    #[must_use]
+    pub fn saturate_slot_starts(mut self) -> Self {
+        self.slot_starts = SlotStarts::SaturatingMillis;
         self
     }
 
@@ -107,14 +122,29 @@ impl Wallclock {
     }
 
     pub fn slot_start(&self, slot: u64) -> SystemTime {
-        let offset = self.clock.start_of(Slot::new(slot)).unwrap_or_else(|| {
-            if self.wrap_overflowing_slots {
-                self.genesis + self.slot_duration * slot as u32
-            } else {
-                Duration::ZERO
+        UNIX_EPOCH + self.slot_offset(slot)
+    }
+
+    /// The start of `slot` as the time since the Unix epoch.
+    pub fn slot_offset(&self, slot: u64) -> Duration {
+        match self.slot_starts {
+            SlotStarts::SlotClockOrUnixEpoch => {
+                self.clock.start_of(Slot::new(slot)).unwrap_or(Duration::ZERO)
             }
-        });
-        UNIX_EPOCH + offset
+            SlotStarts::SlotClockOrWrapped => self
+                .clock
+                .start_of(Slot::new(slot))
+                .unwrap_or_else(|| self.genesis + self.slot_duration * slot as u32),
+            SlotStarts::SaturatingMillis => {
+                let slot_ms = u64::try_from(self.slot_duration.as_millis()).unwrap_or(u64::MAX);
+                Duration::from_millis(
+                    self.genesis
+                        .as_secs()
+                        .saturating_mul(1000)
+                        .saturating_add(slot.saturating_mul(slot_ms)),
+                )
+            }
+        }
     }
 
     pub fn slot_end(&self, slot: u64) -> SystemTime {
@@ -122,7 +152,12 @@ impl Wallclock {
     }
 
     pub fn epoch_start(&self, epoch: u64) -> SystemTime {
-        self.slot_start(epoch.saturating_mul(self.slots_per_epoch))
+        UNIX_EPOCH + self.epoch_offset(epoch)
+    }
+
+    /// The start of `epoch` as the time since the Unix epoch.
+    pub fn epoch_offset(&self, epoch: u64) -> Duration {
+        self.slot_offset(epoch.saturating_mul(self.slots_per_epoch))
     }
 
     fn since_unix_epoch(&self) -> Option<Duration> {
@@ -136,6 +171,11 @@ impl Wallclock {
 
     pub fn duration_to_next_slot(&self) -> Duration {
         self.next_slot_in().unwrap_or(self.slot_duration)
+    }
+
+    /// `None` when the slot clock cannot tell the time to the next epoch.
+    pub fn duration_to_next_epoch(&self) -> Option<Duration> {
+        self.clock.duration_to_next_epoch(self.slots_per_epoch)
     }
 
     pub fn slot_v2(&self, slot: u64, with_number: bool) -> SlotV2 {
@@ -211,6 +251,15 @@ mod tests {
             UNIX_EPOCH + Duration::from_secs(1_000 + 12 * 64)
         );
         assert_eq!(w.slot_at(UNIX_EPOCH), 0);
+    }
+
+    #[test]
+    fn saturated_slot_starts_count_milliseconds() {
+        let w = Wallclock::new(1_000, Duration::from_millis(6_000), 32).saturate_slot_starts();
+        assert_eq!(w.slot_offset(3), Duration::from_secs(1_018));
+        assert_eq!(w.epoch_offset(1), Duration::from_secs(1_000 + 32 * 6));
+        assert_eq!(w.slot_offset(1 << 40), Duration::from_secs(1_000 + (1 << 40) * 6));
+        assert_eq!(w.epoch_offset(u64::MAX), Duration::from_millis(u64::MAX));
     }
 
     #[test]

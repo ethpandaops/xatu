@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use xatu_ethereum::client_version::parse_execution_client_version;
 use xatu_proto::xatu::{
     ConsensusEngineApiGetBlobs, ConsensusEngineApiNewPayload, DecoratedEvent, PropagationV2,
     client_meta::{
@@ -28,14 +29,13 @@ fn now_ns() -> i128 {
 }
 
 fn execution_meta(version: &str) -> Execution {
-    let (implementation, version, version_major, version_minor, version_patch) =
-        convert::parse_execution_client_version(version);
+    let parsed = parse_execution_client_version(version);
     Execution {
-        implementation,
-        version,
-        version_major,
-        version_minor,
-        version_patch,
+        implementation: parsed.implementation.to_string(),
+        version: parsed.version.to_string(),
+        version_major: parsed.major.to_string(),
+        version_minor: parsed.minor.to_string(),
+        version_patch: parsed.patch.to_string(),
         ..Default::default()
     }
 }

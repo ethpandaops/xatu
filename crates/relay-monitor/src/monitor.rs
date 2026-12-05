@@ -18,8 +18,8 @@ use xatu_common::{
     metrics::counter_vec,
     output::{Sink, SinkErrorLimiter, send_to_sinks},
     version,
-    wallclock::Wallclock,
 };
+use xatu_ethereum::wallclock::Wallclock;
 use xatu_proto::{
     pbjson_types::Int64Value,
     xatu::{

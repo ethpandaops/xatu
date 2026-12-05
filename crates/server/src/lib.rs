@@ -22,8 +22,9 @@ use std::{
 
 use anyhow::{Context, Result, anyhow};
 use tokio::sync::{oneshot, watch};
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 use tonic::{codec::CompressionEncoding, server::NamedService};
+use xatu_common::ntp;
 use xatu_proto::xatu::{coordinator_server::CoordinatorServer, event_ingester_server::EventIngesterServer};
 
 pub use config::Config;
@@ -83,22 +84,23 @@ impl Args {
     }
 }
 
-fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) {
+fn spawn_clock_drift(server: String, drift: ingest::ClockDrift) -> DropGuard {
+    let stop = CancellationToken::new();
+    let cancel = stop.clone();
     tokio::spawn(async move {
-        let client = rsntp::AsyncSntpClient::new();
-        let mut tick = tokio::time::interval(Duration::from_secs(300));
-        loop {
-            tick.tick().await;
-            match client.synchronize(server.as_str()).await {
-                Ok(r) => {
-                    let nanos = (r.clock_offset().as_secs_f64() * 1e9) as i64;
+        ntp::every(Duration::from_secs(300), &cancel, || async {
+            match ntp::offset(&server, ntp::DEFAULT_TIMEOUT).await {
+                Ok(offset) => {
+                    let nanos = (offset.as_secs_f64() * 1e9) as i64;
                     drift.store(nanos, Ordering::Relaxed);
                     tracing::info!(component = "server", drift = nanos, "Updated clock drift");
                 }
                 Err(e) => tracing::error!(component = "server", error = %e, "Failed to sync clock drift"),
             }
-        }
+        })
+        .await;
     });
+    stop.drop_guard()
 }
 
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
@@ -200,7 +202,7 @@ async fn start(cfg: Config, shutdown: CancellationToken, ready: oneshot::Sender<
     } else {
         None
     };
-    spawn_clock_drift(cfg.ntp_server.clone(), drift.clone());
+    let _clock_drift_sync = spawn_clock_drift(cfg.ntp_server.clone(), drift.clone());
     if !cfg.metrics_addr.is_empty() {
         tracing::info!(component = "server", addr = %cfg.metrics_addr, "Starting metrics server");
         xatu_common::metrics::spawn(&cfg.metrics_addr);

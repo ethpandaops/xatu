@@ -271,10 +271,7 @@ impl SessionHandler for PeerInner {
     async fn on_status(&self, hello: &HelloMessage, status: &StatusMessage) {
         let network_id = status.chain().id();
         let fork_id = status.forkid();
-        let mut node_status = devp2p::node_status(&self.node_record, hello, status);
-        for capability in &mut node_status.capabilities {
-            capability.version = u32::from(capability.version as u8);
-        }
+        let node_status = devp2p::node_status(&self.node_record, hello, status);
         if let Some(reporter) = &self.ctx.status_reporter
             && let Err(e) = reporter.report(&node_status).await
         {

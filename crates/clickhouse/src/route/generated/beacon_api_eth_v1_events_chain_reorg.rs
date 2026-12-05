@@ -302,10 +302,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV1EventsChainReorgV2) else {
+        let Some(Data::EthV1EventsChainReorgV2(p)) = &event.data else {
             return Err(invalid("nil eth_v1_events_chain_reorg_v2 payload"));
         };
-        let a = additional_data!(event, EthV1EventsChainReorgV2);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV1EventsChainReorgV2(a)) => Some(a),
+            _ => None,
+        };
         if p.depth.as_ref().is_none() {
             return Err(invalid("nil payload.depth"));
         }

@@ -388,43 +388,33 @@ pub trait SignedBlock: std::fmt::Debug + Send + Sync {
     fn summary(&self) -> (Hash256, u64, u64);
 }
 
-macro_rules! block {
-    ($block:ident, $signed:ident, $body:ty) => {
-        #[derive(Debug, Clone, Encode, Decode, TreeHash)]
-        pub struct $block {
-            pub slot: u64,
-            pub proposer_index: u64,
-            pub parent_root: Hash256,
-            pub state_root: Hash256,
-            pub body: $body,
-        }
-
-        #[derive(Debug, Clone, Encode, Decode, TreeHash)]
-        pub struct $signed {
-            pub message: $block,
-            pub signature: Sig,
-        }
-
-        impl SignedBlock for $signed {
-            fn summary(&self) -> (Hash256, u64, u64) {
-                (
-                    self.message.tree_hash_root(),
-                    self.message.slot,
-                    self.message.proposer_index,
-                )
-            }
-        }
-    };
+#[derive(Debug, Clone, Encode, Decode, TreeHash)]
+pub struct BeaconBlock<B: ssz::Encode + ssz::Decode + tree_hash::TreeHash> {
+    pub slot: u64,
+    pub proposer_index: u64,
+    pub parent_root: Hash256,
+    pub state_root: Hash256,
+    pub body: B,
 }
 
-block!(BeaconBlockPhase0, SignedBeaconBlockPhase0, BodyPhase0);
-block!(BeaconBlockAltair, SignedBeaconBlockAltair, BodyAltair);
-block!(BeaconBlockBellatrix, SignedBeaconBlockBellatrix, BodyBellatrix);
-block!(BeaconBlockCapella, SignedBeaconBlockCapella, BodyCapella);
-block!(BeaconBlockDeneb, SignedBeaconBlockDeneb, BodyDeneb);
-block!(BeaconBlockElectra, SignedBeaconBlockElectra, BodyElectra);
-block!(BeaconBlockFulu, SignedBeaconBlockFulu, BodyFulu);
-block!(BeaconBlockGloas, SignedBeaconBlockGloas, BodyGloas);
+#[derive(Debug, Clone, Encode, Decode, TreeHash)]
+pub struct SignedBeaconBlock<B: ssz::Encode + ssz::Decode + tree_hash::TreeHash> {
+    pub message: BeaconBlock<B>,
+    pub signature: Sig,
+}
+
+impl<B> SignedBlock for SignedBeaconBlock<B>
+where
+    B: ssz::Encode + ssz::Decode + tree_hash::TreeHash + std::fmt::Debug + Send + Sync,
+{
+    fn summary(&self) -> (Hash256, u64, u64) {
+        (
+            self.message.tree_hash_root(),
+            self.message.slot,
+            self.message.proposer_index,
+        )
+    }
+}
 
 #[derive(Debug, Clone, Encode, Decode, TreeHash)]
 pub struct AggregateAndProofBase {

@@ -257,7 +257,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceGoodbye) else {
+        let Some(Data::Libp2pTraceGoodbye(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_goodbye payload"));
         };
         let remote_agent =

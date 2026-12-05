@@ -345,11 +345,17 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, NodeRecordConsensus) else {
+        let Some(Data::NodeRecordConsensus(p)) = &event.data else {
             return Err(invalid("nil node_record_consensus payload"));
         };
-        let a = additional_data!(event, NodeRecordConsensus);
-        let server = server_data!(event, NodeRecordConsensus);
+        let a = match additional(event) {
+            Some(AdditionalData::NodeRecordConsensus(a)) => Some(a),
+            _ => None,
+        };
+        let server = match server_additional(event) {
+            Some(ServerAdditionalData::NodeRecordConsensus(s)) => Some(s),
+            _ => None,
+        };
         let client = parse_consensus_client(p.name.as_ref().map(|v| v.value.as_str()).unwrap_or(""));
         let geo = server.and_then(|x| x.geo.as_ref());
         if p.timestamp.as_ref().is_none() {

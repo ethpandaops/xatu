@@ -1,6 +1,7 @@
 pub(crate) use xatu_proto::Timestamp;
 pub(crate) use xatu_proto::xatu::{
     DecoratedEvent, client_meta::AdditionalData, decorated_event::Data, event::Name,
+    server_meta::AdditionalData as ServerAdditionalData,
 };
 
 pub(crate) use crate::route::column::{Column, Push};
@@ -33,41 +34,13 @@ pub(crate) fn now_secs() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-macro_rules! additional_data {
-    ($event:expr, $variant:ident) => {
-        match $crate::route::prelude::additional($event) {
-            Some($crate::route::prelude::AdditionalData::$variant(a)) => Some(a),
-            _ => None,
-        }
-    };
+pub(crate) fn server_additional(event: &DecoratedEvent) -> Option<&ServerAdditionalData> {
+    event
+        .meta
+        .as_ref()
+        .and_then(|m| m.server.as_ref())
+        .and_then(|s| s.additional_data.as_ref())
 }
-
-macro_rules! payload {
-    ($event:expr, $variant:ident) => {
-        match &$event.data {
-            Some($crate::route::prelude::Data::$variant(p)) => Some(p),
-            _ => None,
-        }
-    };
-}
-
-macro_rules! server_data {
-    ($event:expr, $variant:ident) => {
-        match $event
-            .meta
-            .as_ref()
-            .and_then(|m| m.server.as_ref())
-            .and_then(|s| s.additional_data.as_ref())
-        {
-            Some(::xatu_proto::xatu::server_meta::AdditionalData::$variant(a)) => Some(a),
-            _ => None,
-        }
-    };
-}
-
-pub(crate) use additional_data;
-pub(crate) use payload;
-pub(crate) use server_data;
 
 pub(crate) fn slot_v2(slot: Option<&xatu_proto::xatu::SlotV2>) -> (u64, i64) {
     slot.map_or((0, 0), |s| {
@@ -87,17 +60,6 @@ pub(crate) fn epoch_v2(epoch: Option<&xatu_proto::xatu::EpochV2>) -> (u64, i64) 
     })
 }
 
-macro_rules! runtime {
-    ($batch:expr, $event:expr) => {{
-        $batch.updated_date_time.push($crate::route::prelude::now_secs());
-        $batch
-            .event_date_time
-            .push($crate::route::prelude::event_ts($event));
-    }};
-}
-
-pub(crate) use runtime;
-
 pub(crate) fn network_name(event: &DecoratedEvent) -> &str {
     event
         .meta
@@ -107,15 +69,3 @@ pub(crate) fn network_name(event: &DecoratedEvent) -> &str {
         .and_then(|e| e.network.as_ref())
         .map_or("", |n| n.name.as_str())
 }
-
-macro_rules! require {
-    ($($cond:expr => $msg:expr),* $(,)?) => {
-        $(
-            if $cond {
-                return Err($crate::route::invalid($msg));
-            }
-        )*
-    };
-}
-
-pub(crate) use require;

@@ -208,7 +208,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, Libp2pTraceAddPeer) else {
+        let Some(Data::Libp2pTraceAddPeer(p)) = &event.data else {
             return Err(invalid("nil libp2p_trace_add_peer payload"));
         };
         if p.peer_id.as_ref().is_none() {

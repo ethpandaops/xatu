@@ -607,7 +607,10 @@ pub(crate) fn generate(
         if let Some(av) = &additional_variant
             && uses_ident(&cond, "a")
         {
-            let _ = writeln!(s, "    let a = additional_data!(event, {av});");
+            let _ = writeln!(
+                s,
+                "    let a = match additional(event) {{\n        Some(AdditionalData::{av}(a)) => Some(a),\n        _ => None,\n    }};"
+            );
         }
         let _ = writeln!(s, "    has_client(event) && {cond}\n}}\n");
         let _ = writeln!(
@@ -681,24 +684,27 @@ pub(crate) fn generate(
         if uses_ident(&body, "p") {
             let _ = writeln!(
                 s,
-                "        let Some(p) = payload!(event, {variant}) else {{\n            return Err(invalid(\"nil {field} payload\"));\n        }};"
+                "        let Some(Data::{variant}(p)) = &event.data else {{\n            return Err(invalid(\"nil {field} payload\"));\n        }};"
             );
         } else {
             let _ = writeln!(
                 s,
-                "        if payload!(event, {variant}).is_none() {{\n            return Err(invalid(\"nil {field} payload\"));\n        }}"
+                "        let Some(Data::{variant}(_)) = &event.data else {{\n            return Err(invalid(\"nil {field} payload\"));\n        }};"
             );
         }
     }
     if let Some(av) = &additional_variant
         && uses_ident(&body, "a")
     {
-        let _ = writeln!(s, "        let a = additional_data!(event, {av});");
+        let _ = writeln!(
+            s,
+            "        let a = match additional(event) {{\n            Some(AdditionalData::{av}(a)) => Some(a),\n            _ => None,\n        }};"
+        );
     }
     if ctx.server.is_some() && uses_ident(&body, "server") {
         let _ = writeln!(
             s,
-            "        let server = server_data!(event, {});",
+            "        let server = match server_additional(event) {{\n            Some(ServerAdditionalData::{}(s)) => Some(s),\n            _ => None,\n        }};",
             to_camel(&first.to_lowercase())
         );
     }

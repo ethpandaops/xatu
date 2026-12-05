@@ -297,7 +297,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionEngineGetBlobs) else {
+        let Some(Data::ExecutionEngineGetBlobs(p)) = &event.data else {
             return Err(invalid("nil execution_engine_get_blobs payload"));
         };
         if p.duration_ms.as_ref().is_none() {

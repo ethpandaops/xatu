@@ -126,6 +126,7 @@ pub(crate) struct Client {
     ws: tokio::sync::Mutex<Option<RpcClient>>,
     meta: RwLock<(String, ClientMetadata)>,
     chain_id: AtomicU64,
+    unreachable: AtomicU64,
     cancel: CancellationToken,
 }
 
@@ -182,6 +183,7 @@ impl Client {
             ws: tokio::sync::Mutex::new(ws),
             meta: RwLock::new((String::new(), ClientMetadata::default())),
             chain_id: AtomicU64::new(MAINNET_CHAIN_ID),
+            unreachable: AtomicU64::new(0),
             cancel,
         }))
     }
@@ -260,12 +262,31 @@ impl Client {
         self.meta.read().1.clone()
     }
 
+    pub(crate) fn unreachable(&self) -> u64 {
+        self.unreachable.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn lost_connection(&self) {
+        self.unreachable.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn checked(&self, e: TransportError) -> TransportError {
+        if e.is_transport_error() {
+            self.lost_connection();
+        }
+        without_url(e)
+    }
+
     pub(crate) async fn call<P, R>(&self, method: &'static str, params: P) -> Result<R>
     where
         P: alloy_json_rpc::RpcSend,
         R: alloy_json_rpc::RpcRecv,
     {
-        Ok(self.http.request(method, params).await.map_err(without_url)?)
+        Ok(self
+            .http
+            .request(method, params)
+            .await
+            .map_err(|e| self.checked(e))?)
     }
 
     pub(crate) async fn batch<P: alloy_json_rpc::RpcSend>(
@@ -284,7 +305,7 @@ impl Client {
         batch
             .send()
             .await
-            .map_err(|e| anyhow!("batch call failed: {}", without_url(e)))?;
+            .map_err(|e| anyhow!("batch call failed: {}", self.checked(e)))?;
         let mut out = Vec::with_capacity(waiters.len());
         for w in waiters {
             out.push(w.await.map_err(|e| without_url(e).into()));
@@ -304,7 +325,9 @@ impl Client {
             let client = if let Some(c) = ws.as_ref() {
                 c.clone()
             } else {
-                let c = Self::dial_ws(&self.config.ws_address).await?;
+                let c = Self::dial_ws(&self.config.ws_address)
+                    .await
+                    .inspect_err(|_| self.lost_connection())?;
                 *ws = Some(c.clone());
                 c
             };
@@ -315,6 +338,7 @@ impl Client {
                 }
                 Err(e) => {
                     if attempt == 0 && e.as_transport_err().is_some() {
+                        self.lost_connection();
                         *ws = None;
                         continue;
                     }

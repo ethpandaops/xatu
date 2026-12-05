@@ -77,7 +77,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalNonceReads) else {
+        let Some(Data::ExecutionCanonicalNonceReads(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_nonce_reads payload"));
         };
         let now = now_secs();

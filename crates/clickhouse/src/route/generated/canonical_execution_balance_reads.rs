@@ -77,7 +77,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalBalanceReads) else {
+        let Some(Data::ExecutionCanonicalBalanceReads(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_balance_reads payload"));
         };
         let mut checked = Vec::new();

@@ -523,39 +523,46 @@ impl Default for ExecutionDeriverConfig {
     }
 }
 
-macro_rules! execution_config {
-    ($($field:ident => $yaml:literal),* $(,)?) => {
-        #[derive(Debug, Clone, Default, Deserialize, Serialize)]
-        #[serde(default)]
-        pub struct ExecutionDeriversConfig {
-            $(#[serde(rename = $yaml)] pub $field: ExecutionDeriverConfig,)*
-        }
-
-        impl ExecutionDeriversConfig {
-            pub fn any_enabled(&self) -> bool {
-                false $(|| self.$field.enabled)*
-            }
-        }
-    };
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ExecutionDeriversConfig {
+    pub block: ExecutionDeriverConfig,
+    pub transaction: ExecutionDeriverConfig,
+    pub logs: ExecutionDeriverConfig,
+    pub traces: ExecutionDeriverConfig,
+    pub native_transfers: ExecutionDeriverConfig,
+    pub erc20_transfers: ExecutionDeriverConfig,
+    pub erc721_transfers: ExecutionDeriverConfig,
+    pub contracts: ExecutionDeriverConfig,
+    pub balance_diffs: ExecutionDeriverConfig,
+    pub storage_diffs: ExecutionDeriverConfig,
+    pub nonce_diffs: ExecutionDeriverConfig,
+    pub balance_reads: ExecutionDeriverConfig,
+    pub storage_reads: ExecutionDeriverConfig,
+    pub nonce_reads: ExecutionDeriverConfig,
+    pub four_byte_counts: ExecutionDeriverConfig,
+    pub address_appearances: ExecutionDeriverConfig,
 }
 
-execution_config! {
-    block => "block",
-    transaction => "transaction",
-    logs => "logs",
-    traces => "traces",
-    native_transfers => "nativeTransfers",
-    erc20_transfers => "erc20Transfers",
-    erc721_transfers => "erc721Transfers",
-    contracts => "contracts",
-    balance_diffs => "balanceDiffs",
-    storage_diffs => "storageDiffs",
-    nonce_diffs => "nonceDiffs",
-    balance_reads => "balanceReads",
-    storage_reads => "storageReads",
-    nonce_reads => "nonceReads",
-    four_byte_counts => "fourByteCounts",
-    address_appearances => "addressAppearances",
+impl ExecutionDeriversConfig {
+    pub fn any_enabled(&self) -> bool {
+        self.block.enabled
+            || self.transaction.enabled
+            || self.logs.enabled
+            || self.traces.enabled
+            || self.native_transfers.enabled
+            || self.erc20_transfers.enabled
+            || self.erc721_transfers.enabled
+            || self.contracts.enabled
+            || self.balance_diffs.enabled
+            || self.storage_diffs.enabled
+            || self.nonce_diffs.enabled
+            || self.balance_reads.enabled
+            || self.storage_reads.enabled
+            || self.nonce_reads.enabled
+            || self.four_byte_counts.enabled
+            || self.address_appearances.enabled
+    }
 }
 
 macro_rules! consensus_config {

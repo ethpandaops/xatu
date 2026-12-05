@@ -48,6 +48,7 @@ fn chain_spec(network_id: u64) -> Option<&'static ChainSpec> {
 struct EthConfig {
     current: EthForkConfig,
     next: Option<EthForkConfig>,
+    last: Option<EthForkConfig>,
 }
 
 #[derive(Deserialize)]
@@ -116,6 +117,32 @@ fn eth_config_fork(spec: &ChainSpec, head: Head, config: &EthConfig) -> Result<(
     );
     filter.set_current_fork_id(fork_id);
     Ok((fork_id, filter))
+}
+
+/// The EIP-2124 fork hashes of `spec` at `timestamp` and after each of its forks scheduled later, as
+/// `0x`-prefixed hex, current first. Every block-based fork counts as passed.
+pub fn scheduled_fork_hashes(spec: &ChainSpec, timestamp: u64) -> Vec<String> {
+    let at = |timestamp| {
+        spec.fork_id(&Head {
+            number: u64::MAX,
+            timestamp,
+            ..Head::default()
+        })
+        .hash
+    };
+    let scheduled = spec
+        .hardforks
+        .forks_iter()
+        .filter_map(|(_, condition)| condition.as_timestamp())
+        .filter(|time| *time > timestamp);
+    let mut hashes: Vec<String> = Vec::new();
+    for hash in std::iter::once(at(timestamp)).chain(scheduled.map(at)) {
+        let hash = format!("0x{}", hex::encode(hash.0));
+        if !hashes.contains(&hash) {
+            hashes.push(hash);
+        }
+    }
+    hashes
 }
 
 #[derive(Clone)]
@@ -259,6 +286,29 @@ impl Bootstrap {
         };
         *cache = Some(snapshot.clone());
         Ok(snapshot)
+    }
+
+    /// The fork hashes the node's `eth_config` reports for its current, next and last forks, as
+    /// `0x`-prefixed hex, current first, or `None` when the node does not serve `eth_config`.
+    pub async fn eth_config_fork_hashes(&self) -> Result<Option<Vec<String>>> {
+        let config: Option<EthConfig> = match self.call("eth_config", json!([]), STATUS_TIMEOUT).await {
+            Err(e) if e.is::<RpcError>() => return Ok(None),
+            config => config.map_err(|e| anyhow!("fetch eth_config: {e:#}"))?,
+        };
+        let Some(config) = config else {
+            return Ok(None);
+        };
+        let mut hashes: Vec<String> = Vec::new();
+        for fork in std::iter::once(&config.current)
+            .chain(&config.next)
+            .chain(&config.last)
+        {
+            let hash = format!("0x{}", hex::encode(fork_hash(fork)?.0));
+            if !hashes.contains(&hash) {
+                hashes.push(hash);
+            }
+        }
+        Ok(Some(hashes))
     }
 
     /// Builds our Status for `version` from the chain head, rejecting a peer

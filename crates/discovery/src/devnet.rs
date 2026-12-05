@@ -1,28 +1,68 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use anyhow::{Context as _, Result, anyhow};
 use types::{ChainSpec, Epoch, Hash256};
 use xatu_common::bytes::hex0x;
-use xatu_ethereum::devnet::lines_with_prefix;
+use xatu_ethereum::{
+    devnet::lines_with_prefix,
+    rpcbootstrap::{Bootstrap, scheduled_fork_hashes},
+};
 
 use crate::beacon::chain_spec;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Devnet {
     pub(crate) chain_id: u64,
-    pub(crate) fork_id_hash: String,
+    pub(crate) fork_id_hashes: Vec<String>,
     pub(crate) fork_digests: Vec<String>,
     pub(crate) boot_nodes: Vec<String>,
     pub(crate) enodes: Vec<String>,
 }
 
-pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
+pub(crate) async fn fetch(url: &str, bootstrap_rpc_url: &str) -> Result<Devnet> {
     let files = xatu_ethereum::devnet::fetch(url).await?;
-    parse(
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let mut devnet = parse(
         &files.genesis,
         &files.config,
         &files.genesis_validators_root,
         &files.boot_nodes,
         files.enodes.as_deref(),
-    )
+        now,
+    )?;
+    if let Some(hashes) = eth_config_fork_hashes(bootstrap_rpc_url).await {
+        devnet.fork_id_hashes = hashes;
+    }
+    Ok(devnet)
+}
+
+async fn eth_config_fork_hashes(bootstrap_rpc_url: &str) -> Option<Vec<String>> {
+    if bootstrap_rpc_url.is_empty() {
+        return None;
+    }
+    let hashes = match Bootstrap::shared(bootstrap_rpc_url) {
+        Ok(bootstrap) => bootstrap.eth_config_fork_hashes().await,
+        Err(e) => Err(e),
+    };
+    match hashes {
+        Ok(Some(hashes)) => Some(hashes),
+        Ok(None) => {
+            tracing::warn!(
+                "Execution bootstrap RPC does not serve eth_config, using the fork ID hashes of the devnet genesis"
+            );
+            None
+        }
+        Err(e) => {
+            tracing::warn!(
+                error = format!("{e:#}"),
+                "Failed to fetch eth_config from the execution bootstrap RPC, using the fork ID hashes of the devnet genesis"
+            );
+            None
+        }
+    }
 }
 
 fn fork_digests(spec: &ChainSpec, gvr: Hash256) -> Vec<String> {
@@ -36,12 +76,19 @@ fn fork_digests(spec: &ChainSpec, gvr: Hash256) -> Vec<String> {
     digests
 }
 
-fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], boot: &[u8], enodes: Option<&[u8]>) -> Result<Devnet> {
+fn parse(
+    genesis: &[u8],
+    config: &[u8],
+    gvr: &[u8],
+    boot: &[u8],
+    enodes: Option<&[u8]>,
+    now: u64,
+) -> Result<Devnet> {
     let genesis: alloy_genesis::Genesis = serde_json::from_slice(genesis)
         .context("failed to unmarshal genesis")
         .context("failed to parse genesis.json")?;
     let genesis_chain_id = genesis.config.chain_id;
-    let genesis_hash = reth_chainspec::ChainSpec::from_genesis(genesis).genesis_hash();
+    let execution = reth_chainspec::ChainSpec::from_genesis(genesis);
     let spec = serde_yaml::from_slice(config)
         .map_err(anyhow::Error::from)
         .and_then(chain_spec)
@@ -64,7 +111,7 @@ fn parse(genesis: &[u8], config: &[u8], gvr: &[u8], boot: &[u8], enodes: Option<
     );
     Ok(Devnet {
         chain_id,
-        fork_id_hash: format!("0x{:08x}", crc32fast::hash(genesis_hash.as_slice())),
+        fork_id_hashes: scheduled_fork_hashes(&execution, now),
         fork_digests: fork_digests(&spec, gvr),
         boot_nodes: lines_with_prefix(boot, "enr:"),
         enodes: enodes.map_or_else(Vec::new, |data| lines_with_prefix(data, "enode://")),
@@ -77,7 +124,7 @@ mod tests {
 
     use super::*;
 
-    const GENESIS: &str = r#"{"config":{"chainId":7032118028},"nonce":"0x0","timestamp":"0x0","extraData":"0x","gasLimit":"0x1c9c380","difficulty":"0x1","alloc":{}}"#;
+    const GENESIS: &str = r#"{"config":{"chainId":7032118028,"shanghaiTime":0,"cancunTime":0,"pragueTime":0,"osakaTime":0,"bpo1Time":1000,"amsterdamTime":4000000000},"nonce":"0x0","timestamp":"0x10","extraData":"0x","gasLimit":"0x1c9c380","difficulty":"0x1","alloc":{}}"#;
 
     const CONFIG: &str = "PRESET_BASE: mainnet
 MIN_GENESIS_ACTIVE_VALIDATOR_COUNT: 64
@@ -167,7 +214,7 @@ BLOB_SCHEDULE:
         let truncated = serve(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{").await;
         for port in [refused, truncated] {
             let url = format!("http://USERSECRET:PASSSECRET@127.0.0.1:{port}/PATHSECRET/?token=QUERYSECRET");
-            let err = format!("{:#}", fetch(&url).await.unwrap_err());
+            let err = format!("{:#}", fetch(&url, "").await.unwrap_err());
             assert!(
                 err.starts_with("failed to fetch metadata/genesis.json: "),
                 "{err}"
@@ -181,7 +228,7 @@ BLOB_SCHEDULE:
     #[tokio::test]
     async fn fork_digests_are_the_spec_digests_of_every_digest_epoch() {
         let gvr = format!("0x{}\n", "ab".repeat(32));
-        let devnet = fetch(&serve_devnet(devnet_files(&gvr)).await).await.unwrap();
+        let devnet = fetch(&serve_devnet(devnet_files(&gvr)).await, "").await.unwrap();
         assert_eq!(devnet.chain_id, 7_032_118_028);
         assert_eq!(devnet.boot_nodes, vec!["enr:-abc", "enr:-def"]);
         assert_eq!(devnet.enodes, vec!["enode://abc@1.2.3.4:30303"]);
@@ -191,9 +238,59 @@ BLOB_SCHEDULE:
         );
     }
 
+    async fn bootstrap_rpc(eth_config: Option<serde_json::Value>) -> String {
+        use axum::{Json, routing::post};
+        use serde_json::{Value, json};
+        let app = Router::new().route(
+            "/",
+            post(move |Json(req): Json<Value>| async move {
+                Json(match &eth_config {
+                    Some(config) => json!({"jsonrpc": "2.0", "id": req["id"], "result": config}),
+                    None => json!({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32601, "message": "method not found"}}),
+                })
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{address}")
+    }
+
+    async fn fork_id_hashes(bootstrap_rpc_url: &str) -> Vec<String> {
+        let gvr = format!("0x{}", "ab".repeat(32));
+        let devnet = serve_devnet(devnet_files(&gvr)).await;
+        fetch(&devnet, bootstrap_rpc_url).await.unwrap().fork_id_hashes
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn fork_id_hashes_follow_the_genesis_fork_schedule_without_a_bootstrap_rpc() {
+        let current_then_after_the_scheduled_fork = ["0xc48586fe", "0x199271c9"];
+        assert_eq!(fork_id_hashes("").await, current_then_after_the_scheduled_fork);
+        let no_eth_config = bootstrap_rpc(None).await;
+        assert_eq!(
+            fork_id_hashes(&no_eth_config).await,
+            current_then_after_the_scheduled_fork
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn fork_id_hashes_come_from_the_bootstrap_eth_config() {
+        let fork = |time: u64, id: &str| serde_json::json!({"activationTime": time, "forkId": id});
+        let rpc = bootstrap_rpc(Some(serde_json::json!({
+            "current": fork(1000, "0x05842a50"),
+            "next": fork(2000, "0x0a0b0c0d"),
+            "last": fork(3000, "0x01020304"),
+        })))
+        .await;
+        assert_eq!(
+            fork_id_hashes(&rpc).await,
+            ["0x05842a50", "0x0a0b0c0d", "0x01020304"]
+        );
+    }
+
     #[tokio::test]
     async fn rejects_bad_validators_root() {
-        let err = fetch(&serve_devnet(devnet_files("0x1234")).await)
+        let err = fetch(&serve_devnet(devnet_files("0x1234")).await, "")
             .await
             .unwrap_err();
         assert_eq!(

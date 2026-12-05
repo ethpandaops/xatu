@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeSet, HashMap},
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -162,6 +162,7 @@ pub struct Snapshot {
 pub struct Bootstrap {
     url: String,
     http: reqwest::Client,
+    chain: OnceLock<Arc<ChainSpec>>,
     status: tokio::sync::Mutex<Option<Snapshot>>,
 }
 
@@ -184,9 +185,19 @@ impl Bootstrap {
         let bootstrap = Arc::new(Self {
             url: url.to_string(),
             http: reqwest::Client::builder().build()?,
+            chain: OnceLock::new(),
             status: tokio::sync::Mutex::new(None),
         });
         shared.insert(url.to_string(), bootstrap.clone());
+        Ok(bootstrap)
+    }
+
+    /// Returns the bootstrap for `url`, as [`Bootstrap::shared`] does, serving `chain` whatever
+    /// network ID the node reports: a chain such as a devnet, which is not known by its network ID.
+    /// The first chain given for a URL is kept.
+    pub fn shared_with_chain(url: &str, chain: ChainSpec) -> Result<Arc<Self>> {
+        let bootstrap = Self::shared(url)?;
+        let _ = bootstrap.chain.set(Arc::new(chain));
         Ok(bootstrap)
     }
 
@@ -254,8 +265,11 @@ impl Bootstrap {
         let network_id: u64 = version
             .parse()
             .map_err(|_| anyhow!("fetch network id: invalid net_version result {version:?}"))?;
-        let spec = chain_spec(network_id)
-            .ok_or_else(|| anyhow!("unsupported bootstrap RPC network id: {network_id}"))?;
+        let spec = match self.chain.get() {
+            Some(chain) => chain.as_ref(),
+            None => chain_spec(network_id)
+                .ok_or_else(|| anyhow!("unsupported bootstrap RPC network id: {network_id}"))?,
+        };
         let head: Header = self
             .call("eth_getBlockByNumber", json!(["latest", false]), STATUS_TIMEOUT)
             .await

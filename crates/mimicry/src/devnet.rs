@@ -14,6 +14,7 @@ pub(crate) struct Devnet {
     pub(crate) chain_id: u64,
     pub(crate) genesis_hash: B256,
     pub(crate) fork_id_hashes: Vec<String>,
+    pub(crate) execution: ChainSpec,
     pub(crate) boot_nodes: usize,
     pub(crate) enodes: Vec<String>,
 }
@@ -70,6 +71,7 @@ pub(crate) fn parse(
         chain_id,
         genesis_hash: execution.genesis_hash(),
         fork_id_hashes: scheduled_fork_hashes(&execution, now),
+        execution,
         boot_nodes: 0,
         enodes,
     })

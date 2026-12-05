@@ -11,7 +11,8 @@ workspace = true
 
 [dependencies]
 xatu-clickhouse.workspace = true
-xatu-common = { workspace = true, features = ["rpcbootstrap"] }
+xatu-common.workspace = true
+xatu-ethereum = { workspace = true, features = ["rpcbootstrap"] }
 xatu-proto.workspace = true
 alloy-genesis.workspace = true
 alloy-primitives.workspace = true

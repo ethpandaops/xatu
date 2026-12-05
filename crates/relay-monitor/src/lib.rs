@@ -20,7 +20,8 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
-use xatu_common::{output, processor::ShippingMethod, version, wallclock::Wallclock};
+use xatu_common::{output, processor::ShippingMethod, version};
+use xatu_ethereum::wallclock::Wallclock;
 
 use crate::{
     config::{Config, Override},

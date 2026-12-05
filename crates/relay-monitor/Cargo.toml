@@ -10,7 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-xatu-common = { workspace = true, features = ["wallclock"] }
+xatu-common.workspace = true
+xatu-ethereum = { workspace = true, features = ["wallclock"] }
 xatu-proto.workspace = true
 anyhow.workspace = true
 axum.workspace = true

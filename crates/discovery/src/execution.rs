@@ -11,7 +11,7 @@ use reth_eth_wire::{
 use reth_network_peers::{AnyNode, NodeRecord, pk2id};
 use secp256k1::SecretKey;
 use tokio::{net::TcpStream, time::timeout};
-use xatu_common::rpcbootstrap::{Bootstrap, disconnect_reason, hello};
+use xatu_ethereum::rpcbootstrap::{Bootstrap, disconnect_reason, hello};
 use xatu_proto::xatu::{ExecutionNodeStatus, execution_node_status};
 
 const STATUS: u8 = 0x00;

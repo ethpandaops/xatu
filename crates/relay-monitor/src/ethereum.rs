@@ -12,7 +12,8 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use sensitive_url::SensitiveUrl;
 use serde::{Deserialize, Serialize};
 
-use xatu_common::{duration, wallclock::Wallclock};
+use xatu_common::duration;
+use xatu_ethereum::wallclock::Wallclock;
 
 use crate::config::EthereumConfig;
 

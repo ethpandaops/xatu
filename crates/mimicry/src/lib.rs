@@ -18,7 +18,8 @@ use anyhow::{Context as _, Result, anyhow};
 use axum::{Router, http::StatusCode};
 use tokio::sync::oneshot;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use xatu_common::{output, processor::ShippingMethod, rpcbootstrap as bootstrap, version};
+use xatu_common::{output, processor::ShippingMethod, version};
+use xatu_ethereum::rpcbootstrap as bootstrap;
 use xatu_proto::xatu::{ClientMeta, ModuleName};
 
 use crate::{config::Config, context::Context, coordinator::Coordinator};

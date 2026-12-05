@@ -402,7 +402,7 @@ impl BeaconNode {
         if self.network.get().is_none() {
             let root = util::hex0x(genesis.genesis_validators_root.as_slice());
             let name = if self.override_network_name.is_empty() {
-                xatu_common::networks::from_genesis_root(&root)
+                xatu_ethereum::networks::from_genesis_root(&root)
                     .map_or("unknown", |(_, name)| name)
                     .to_string()
             } else {

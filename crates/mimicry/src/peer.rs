@@ -317,7 +317,7 @@ impl SessionHandler for PeerInner {
             let mut state = self.state.lock();
             let override_name = &self.ctx.ethereum.override_network_name;
             state.network_name = if override_name.is_empty() {
-                xatu_common::networks::name(network_id)
+                xatu_ethereum::networks::name(network_id)
                     .unwrap_or("unknown")
                     .to_string()
             } else {

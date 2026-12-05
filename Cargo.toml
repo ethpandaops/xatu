@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 xatu-proto = { path = "crates/proto" }
 xatu-common = { path = "crates/common" }
+xatu-ethereum = { path = "crates/ethereum" }
 xatu-server = { path = "crates/server" }
 xatu-sentry = { path = "crates/sentry" }
 xatu-cannon = { path = "crates/cannon" }

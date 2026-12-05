@@ -1,1 +1,1 @@
-pub(crate) use xatu_common::wallclock::{Wallclock, millis_since};
+pub(crate) use xatu_ethereum::wallclock::{Wallclock, millis_since};

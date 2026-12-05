@@ -334,7 +334,8 @@ impl BeaconNode {
             .as_ref()
             .ok_or_else(|| anyhow!("genesis is not available"))?;
         let root = format!("{:?}", genesis.genesis_validators_root);
-        let (id, name) = xatu_common::networks::from_genesis_root(&root).unwrap_or((0, NETWORK_NAME_UNKNOWN));
+        let (id, name) =
+            xatu_ethereum::networks::from_genesis_root(&root).unwrap_or((0, NETWORK_NAME_UNKNOWN));
         let mut network = Network {
             name: name.to_string(),
             id,

@@ -10,7 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-xatu-common = { workspace = true, features = ["rpcbootstrap"] }
+xatu-common.workspace = true
+xatu-ethereum = { workspace = true, features = ["rpcbootstrap"] }
 xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-genesis.workspace = true

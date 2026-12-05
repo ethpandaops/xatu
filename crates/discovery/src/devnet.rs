@@ -14,7 +14,7 @@ pub(crate) struct Devnet {
 }
 
 pub(crate) async fn fetch(url: &str) -> Result<Devnet> {
-    let files = xatu_common::devnet::fetch(url).await?;
+    let files = xatu_ethereum::devnet::fetch(url).await?;
     parse(
         &files.genesis,
         &files.config,

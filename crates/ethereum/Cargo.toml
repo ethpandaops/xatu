@@ -22,7 +22,7 @@ alloy-consensus = { workspace = true, optional = true, features = ["serde"] }
 alloy-eips = { workspace = true, optional = true, features = ["serde"] }
 alloy-json-rpc = { workspace = true, optional = true }
 alloy-primitives = { workspace = true, optional = true, features = ["serde"] }
-alloy-rlp = { workspace = true, optional = true }
+alloy-rlp = { workspace = true, optional = true, features = ["derive"] }
 reth-chainspec = { workspace = true, optional = true }
 reth-eth-wire = { workspace = true, optional = true }
 slot_clock = { workspace = true, optional = true }

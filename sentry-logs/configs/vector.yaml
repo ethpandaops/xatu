@@ -133,17 +133,17 @@ transforms:
       block_number = to_string(log.block.number) ?? ""
       block_hash = string(log.block.hash) ?? ""
       gas_used = to_string(log.block.gas_used) ?? ""
-      tx_count = int(log.block.tx_count) ?? 0
+      tx_count = to_int(log.block.tx_count) ?? 0
 
       # Timing fields (guaranteed by routing condition)
-      execution_ms = float(log.timing.execution_ms) ?? 0.0
-      state_read_ms = float(log.timing.state_read_ms) ?? 0.0
-      state_hash_ms = float(log.timing.state_hash_ms) ?? 0.0
-      commit_ms = float(log.timing.commit_ms) ?? 0.0
-      total_ms = float(log.timing.total_ms) ?? 0.0
+      execution_ms = to_float(log.timing.execution_ms) ?? 0.0
+      state_read_ms = to_float(log.timing.state_read_ms) ?? 0.0
+      state_hash_ms = to_float(log.timing.state_hash_ms) ?? 0.0
+      commit_ms = to_float(log.timing.commit_ms) ?? 0.0
+      total_ms = to_float(log.timing.total_ms) ?? 0.0
 
       # Throughput (guaranteed by routing condition check for timing)
-      mgas_per_sec = float(log.throughput.mgas_per_sec) ?? 0.0
+      mgas_per_sec = to_float(log.throughput.mgas_per_sec) ?? 0.0
 
       # Optional state_reads fields
       sr_accounts = to_string(get(log, ["state_reads", "accounts"]) ?? 0) ?? "0"
@@ -162,15 +162,15 @@ transforms:
       # Optional cache fields
       ac_hits = to_string(get(log, ["cache", "account", "hits"]) ?? 0) ?? "0"
       ac_misses = to_string(get(log, ["cache", "account", "misses"]) ?? 0) ?? "0"
-      ac_hit_rate = float(get(log, ["cache", "account", "hit_rate"]) ?? 0) ?? 0.0
+      ac_hit_rate = to_float(get(log, ["cache", "account", "hit_rate"]) ?? 0) ?? 0.0
 
       stc_hits = to_string(get(log, ["cache", "storage", "hits"]) ?? 0) ?? "0"
       stc_misses = to_string(get(log, ["cache", "storage", "misses"]) ?? 0) ?? "0"
-      stc_hit_rate = float(get(log, ["cache", "storage", "hit_rate"]) ?? 0) ?? 0.0
+      stc_hit_rate = to_float(get(log, ["cache", "storage", "hit_rate"]) ?? 0) ?? 0.0
 
       cc_hits = to_string(get(log, ["cache", "code", "hits"]) ?? 0) ?? "0"
       cc_misses = to_string(get(log, ["cache", "code", "misses"]) ?? 0) ?? "0"
-      cc_hit_rate = float(get(log, ["cache", "code", "hit_rate"]) ?? 0) ?? 0.0
+      cc_hit_rate = to_float(get(log, ["cache", "code", "hit_rate"]) ?? 0) ?? 0.0
       cc_hit_bytes = to_string(get(log, ["cache", "code", "hit_bytes"]) ?? 0) ?? "0"
       cc_miss_bytes = to_string(get(log, ["cache", "code", "miss_bytes"]) ?? 0) ?? "0"
 

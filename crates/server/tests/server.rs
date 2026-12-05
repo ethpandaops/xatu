@@ -2,7 +2,7 @@ use std::{
     collections::{HashMap, HashSet},
     sync::{
         Arc, LazyLock, Mutex, PoisonError,
-        atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -319,28 +319,9 @@ struct Server {
     http: u16,
 }
 
-const PORTS_BELOW_THE_EPHEMERAL_RANGE: std::ops::Range<u32> = 20_000..32_000;
-
-fn two_free_ports() -> std::io::Result<(u16, u16)> {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let span = PORTS_BELOW_THE_EPHEMERAL_RANGE.end - PORTS_BELOW_THE_EPHEMERAL_RANGE.start;
-    let mut free = Vec::with_capacity(2);
-    for _ in 0..span {
-        let offset = (std::process::id().wrapping_mul(61) + NEXT.fetch_add(1, Ordering::Relaxed)) % span;
-        let port = u16::try_from(PORTS_BELOW_THE_EPHEMERAL_RANGE.start + offset).unwrap_or_default();
-        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
-            free.push(port);
-            if let [grpc, http] = free[..] {
-                return Ok((grpc, http));
-            }
-        }
-    }
-    Err(std::io::Error::from(std::io::ErrorKind::AddrInUse))
-}
-
 async fn server(sink: &str) -> Result<Server> {
     register_test_sink();
-    let (grpc, http) = two_free_ports()?;
+    let [grpc, http] = xatu_testutil::free_ports()?;
     let config = serde_yaml::from_str(&format!(
         "addr: 127.0.0.1:{grpc}\nntpServer: 127.0.0.1:1\nhttpIngester:\n  enabled: true\n  addr: 127.0.0.1:{http}\n\
          services:\n  eventIngester:\n    outputs:\n      - name: {sink}\n        type: test\n"
@@ -489,7 +470,7 @@ async fn the_clock_drift_sync_stops_with_the_server() {
     let ntp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let config = serde_yaml::from_str(&format!(
         "addr: 127.0.0.1:{}\nntpServer: {}\nservices:\n  eventIngester:\n    outputs:\n      - name: clock-drift\n        type: test\n",
-        two_free_ports().unwrap().0,
+        xatu_testutil::free_ports::<1>().unwrap()[0],
         ntp.local_addr().unwrap()
     ))
     .unwrap();

@@ -46,5 +46,6 @@ rpcbootstrap = [
 wallclock = ["dep:slot_clock"]
 
 [dev-dependencies]
+xatu-testutil.workspace = true
 axum.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

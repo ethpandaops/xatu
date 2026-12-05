@@ -1017,9 +1017,8 @@ mod tests {
 
     #[tokio::test]
     async fn rpc_errors_name_only_the_endpoint_origin() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let refused = closed.local_addr().unwrap().port();
-        drop(closed);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let refused = closed.port();
         assert_eq!(
             status_error(refused).await,
             format!(

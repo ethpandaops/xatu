@@ -51,5 +51,6 @@ types.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+xatu-testutil.workspace = true
 axum.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

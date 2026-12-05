@@ -482,9 +482,8 @@ mod tests {
 
     #[tokio::test]
     async fn request_errors_leave_out_the_relay_credentials() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let refused = closed.local_addr().unwrap().port();
-        drop(closed);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let refused = closed.port();
         let params = Params::from([("slot", "1".to_string())]);
         let err = client(refused)
             .get_proposer_payload_delivered(&params)

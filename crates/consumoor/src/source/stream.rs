@@ -577,9 +577,8 @@ mod tests {
         };
         let routes: Vec<Arc<dyn xatu_clickhouse::route::Route>> =
             vec![Arc::new(written.clone()), Arc::new(flaky.clone())];
-        let unused = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = unused.local_addr().unwrap().to_string();
-        drop(unused);
+        let unused = xatu_testutil::RefusedPort::bind().unwrap();
+        let address = format!("127.0.0.1:{}", unused.port());
         let clickhouse: xatu_clickhouse::config::ClickHouseConfig = serde_yaml::from_str(&format!(
             "dsn: clickhouse://default@{address}/default\nwriter: {{maxRetries: 0}}"
         ))

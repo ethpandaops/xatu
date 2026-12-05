@@ -433,9 +433,8 @@ mod tests {
         subsystem: &'static str,
         max_attempts: i64,
     ) -> (Output, watch::Sender<bool>) {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-        drop(listener);
+        let closed = xatu_testutil::RefusedPort::bind().unwrap();
+        let port = closed.port();
         let cfg: ClickHouseConfig = serde_yaml::from_str(&format!(
             "dsn: clickhouse://default@127.0.0.1:{port}/default\nwriter: {{maxRetries: 0, dialTimeout: 1s}}"
         ))

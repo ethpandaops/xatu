@@ -89,7 +89,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalErc721Transfers) else {
+        let Some(Data::ExecutionCanonicalErc721Transfers(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_erc721_transfers payload"));
         };
         let mut checked = Vec::new();

@@ -164,10 +164,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV2BeaconBlockElaboratedAttestation) else {
+        let Some(Data::EthV2BeaconBlockElaboratedAttestation(p)) = &event.data else {
             return Err(invalid("nil eth_v2_beacon_block_elaborated_attestation payload"));
         };
-        let a = additional_data!(event, EthV2BeaconBlockElaboratedAttestation);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV2BeaconBlockElaboratedAttestation(a)) => Some(a),
+            _ => None,
+        };
         if p.data
             .as_ref()
             .map_or("", |x| x.beacon_block_root.as_str())

@@ -73,7 +73,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalAddressAppearances) else {
+        let Some(Data::ExecutionCanonicalAddressAppearances(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_address_appearances payload"));
         };
         let now = now_secs();

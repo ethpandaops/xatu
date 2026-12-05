@@ -85,7 +85,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalStorageDiffs) else {
+        let Some(Data::ExecutionCanonicalStorageDiffs(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_storage_diffs payload"));
         };
         let now = now_secs();

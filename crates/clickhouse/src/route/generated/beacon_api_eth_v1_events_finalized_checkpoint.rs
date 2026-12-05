@@ -273,10 +273,13 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, EthV1EventsFinalizedCheckpointV2) else {
+        let Some(Data::EthV1EventsFinalizedCheckpointV2(p)) = &event.data else {
             return Err(invalid("nil eth_v1_events_finalized_checkpoint_v2 payload"));
         };
-        let a = additional_data!(event, EthV1EventsFinalizedCheckpointV2);
+        let a = match additional(event) {
+            Some(AdditionalData::EthV1EventsFinalizedCheckpointV2(a)) => Some(a),
+            _ => None,
+        };
         if p.epoch.as_ref().is_none() {
             return Err(invalid("nil payload.epoch"));
         }

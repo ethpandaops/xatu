@@ -85,7 +85,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionCanonicalNativeTransfers) else {
+        let Some(Data::ExecutionCanonicalNativeTransfers(p)) = &event.data else {
             return Err(invalid("nil execution_canonical_native_transfers payload"));
         };
         let mut checked = Vec::new();

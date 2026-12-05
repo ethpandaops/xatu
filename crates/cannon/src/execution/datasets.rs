@@ -17,44 +17,19 @@ use crate::{
     util::{strv, u64v},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Dataset {
-    Block,
-    Transaction,
-    Logs,
-    Traces,
-    NativeTransfers,
-    Erc20Transfers,
-    Erc721Transfers,
-    Contracts,
-    BalanceDiffs,
-    StorageDiffs,
-    NonceDiffs,
-    BalanceReads,
-    StorageReads,
-    NonceReads,
-    FourByteCounts,
-    AddressAppearances,
+pub(crate) struct Dataset {
+    pub(crate) cannon_type: CannonType,
+    pub(crate) event_name: Name,
+    pub(crate) config: fn(&ExecutionDeriversConfig) -> &ExecutionDeriverConfig,
+    pub(crate) cryo_name: &'static str,
+    pub(crate) module: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) collect_label: &'static str,
+    pub(crate) columns: &'static [&'static str],
+    fields: &'static [(&'static str, Kind)],
+    stamps_internal_index: bool,
+    payload: fn(&[Row<'_>], &[u32]) -> D,
 }
-
-pub(crate) const ALL: [Dataset; 16] = [
-    Dataset::Block,
-    Dataset::Transaction,
-    Dataset::Logs,
-    Dataset::Traces,
-    Dataset::NativeTransfers,
-    Dataset::Erc20Transfers,
-    Dataset::Erc721Transfers,
-    Dataset::Contracts,
-    Dataset::BalanceDiffs,
-    Dataset::StorageDiffs,
-    Dataset::NonceDiffs,
-    Dataset::BalanceReads,
-    Dataset::StorageReads,
-    Dataset::NonceReads,
-    Dataset::FourByteCounts,
-    Dataset::AddressAppearances,
-];
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -65,573 +40,373 @@ enum Kind {
 
 use Kind::{Bool, Int, Str};
 
-impl Dataset {
-    pub(crate) fn cannon_type(self) -> CannonType {
-        use CannonType as T;
-        match self {
-            Self::Block => T::ExecutionCanonicalBlock,
-            Self::Transaction => T::ExecutionCanonicalTransaction,
-            Self::Logs => T::ExecutionCanonicalLogs,
-            Self::Traces => T::ExecutionCanonicalTraces,
-            Self::NativeTransfers => T::ExecutionCanonicalNativeTransfers,
-            Self::Erc20Transfers => T::ExecutionCanonicalErc20Transfers,
-            Self::Erc721Transfers => T::ExecutionCanonicalErc721Transfers,
-            Self::Contracts => T::ExecutionCanonicalContracts,
-            Self::BalanceDiffs => T::ExecutionCanonicalBalanceDiffs,
-            Self::StorageDiffs => T::ExecutionCanonicalStorageDiffs,
-            Self::NonceDiffs => T::ExecutionCanonicalNonceDiffs,
-            Self::BalanceReads => T::ExecutionCanonicalBalanceReads,
-            Self::StorageReads => T::ExecutionCanonicalStorageReads,
-            Self::NonceReads => T::ExecutionCanonicalNonceReads,
-            Self::FourByteCounts => T::ExecutionCanonicalFourByteCounts,
-            Self::AddressAppearances => T::ExecutionCanonicalAddressAppearances,
-        }
-    }
-
-    pub(crate) fn event_name(self) -> Name {
-        use Name as N;
-        match self {
-            Self::Block => N::ExecutionCanonicalBlock,
-            Self::Transaction => N::ExecutionCanonicalTransaction,
-            Self::Logs => N::ExecutionCanonicalLogs,
-            Self::Traces => N::ExecutionCanonicalTraces,
-            Self::NativeTransfers => N::ExecutionCanonicalNativeTransfers,
-            Self::Erc20Transfers => N::ExecutionCanonicalErc20Transfers,
-            Self::Erc721Transfers => N::ExecutionCanonicalErc721Transfers,
-            Self::Contracts => N::ExecutionCanonicalContracts,
-            Self::BalanceDiffs => N::ExecutionCanonicalBalanceDiffs,
-            Self::StorageDiffs => N::ExecutionCanonicalStorageDiffs,
-            Self::NonceDiffs => N::ExecutionCanonicalNonceDiffs,
-            Self::BalanceReads => N::ExecutionCanonicalBalanceReads,
-            Self::StorageReads => N::ExecutionCanonicalStorageReads,
-            Self::NonceReads => N::ExecutionCanonicalNonceReads,
-            Self::FourByteCounts => N::ExecutionCanonicalFourByteCounts,
-            Self::AddressAppearances => N::ExecutionCanonicalAddressAppearances,
-        }
-    }
-
-    pub(crate) fn config(self, c: &ExecutionDeriversConfig) -> &ExecutionDeriverConfig {
-        match self {
-            Self::Block => &c.block,
-            Self::Transaction => &c.transaction,
-            Self::Logs => &c.logs,
-            Self::Traces => &c.traces,
-            Self::NativeTransfers => &c.native_transfers,
-            Self::Erc20Transfers => &c.erc20_transfers,
-            Self::Erc721Transfers => &c.erc721_transfers,
-            Self::Contracts => &c.contracts,
-            Self::BalanceDiffs => &c.balance_diffs,
-            Self::StorageDiffs => &c.storage_diffs,
-            Self::NonceDiffs => &c.nonce_diffs,
-            Self::BalanceReads => &c.balance_reads,
-            Self::StorageReads => &c.storage_reads,
-            Self::NonceReads => &c.nonce_reads,
-            Self::FourByteCounts => &c.four_byte_counts,
-            Self::AddressAppearances => &c.address_appearances,
-        }
-    }
-
-    pub(crate) fn cryo_dataset(self) -> &'static str {
-        match self {
-            Self::Block => "blocks",
-            Self::Transaction => "transactions",
-            Self::Logs => "logs",
-            Self::Traces => "traces",
-            Self::NativeTransfers => "native_transfers",
-            Self::Erc20Transfers => "erc20_transfers",
-            Self::Erc721Transfers => "erc721_transfers",
-            Self::Contracts => "contracts",
-            Self::BalanceDiffs => "balance_diffs",
-            Self::StorageDiffs => "storage_diffs",
-            Self::NonceDiffs => "nonce_diffs",
-            Self::BalanceReads => "balance_reads",
-            Self::StorageReads => "storage_reads",
-            Self::NonceReads => "nonce_reads",
-            Self::FourByteCounts => "four_byte_counts",
-            Self::AddressAppearances => "address_appearances",
-        }
-    }
-
-    pub(crate) fn module(self) -> &'static str {
-        match self {
-            Self::Block => "cannon/event/execution/block",
-            Self::Transaction => "cannon/event/execution/transaction",
-            Self::Logs => "cannon/event/execution/logs",
-            Self::Traces => "cannon/event/execution/traces",
-            Self::NativeTransfers => "cannon/event/execution/native_transfers",
-            Self::Erc20Transfers => "cannon/event/execution/erc20_transfers",
-            Self::Erc721Transfers => "cannon/event/execution/erc721_transfers",
-            Self::Contracts => "cannon/event/execution/contracts",
-            Self::BalanceDiffs => "cannon/event/execution/balance_diffs",
-            Self::StorageDiffs => "cannon/event/execution/storage_diffs",
-            Self::NonceDiffs => "cannon/event/execution/nonce_diffs",
-            Self::BalanceReads => "cannon/event/execution/balance_reads",
-            Self::StorageReads => "cannon/event/execution/storage_reads",
-            Self::NonceReads => "cannon/event/execution/nonce_reads",
-            Self::FourByteCounts => "cannon/event/execution/four_byte_counts",
-            Self::AddressAppearances => "cannon/event/execution/address_appearances",
-        }
-    }
-
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Self::Block => "block",
-            Self::Transaction => "transaction",
-            Self::Logs => "logs",
-            Self::Traces => "traces",
-            Self::NativeTransfers => "native transfers",
-            Self::Erc20Transfers => "erc20_transfers",
-            Self::Erc721Transfers => "erc721 transfers",
-            Self::Contracts => "contracts",
-            Self::BalanceDiffs => "balance diffs",
-            Self::StorageDiffs => "storage diffs",
-            Self::NonceDiffs => "nonce_diffs",
-            Self::BalanceReads => "balance reads",
-            Self::StorageReads => "storage reads",
-            Self::NonceReads => "nonce reads",
-            Self::FourByteCounts => "four_byte_counts",
-            Self::AddressAppearances => "address appearances",
-        }
-    }
-
-    pub(crate) fn collect_label(self) -> &'static str {
-        match self {
-            Self::Block => "blocks",
-            Self::Transaction => "transactions",
-            other => other.label(),
-        }
-    }
-
-    pub(crate) fn columns(self) -> &'static [&'static str] {
-        match self {
-            Self::Block => &[
-                "block_number",
-                "block_hash",
-                "author",
-                "gas_used",
-                "gas_limit",
-                "extra_data",
-                "timestamp",
-                "base_fee_per_gas",
-                "parent_hash",
-                "state_root",
-                "blob_gas_used",
-                "excess_blob_gas",
-            ],
-            Self::Transaction => &[
-                "block_number",
-                "transaction_index",
-                "transaction_hash",
-                "nonce",
-                "from_address",
-                "to_address",
-                "value",
-                "input",
-                "gas_limit",
-                "gas_used",
-                "gas_price",
-                "transaction_type",
-                "max_priority_fee_per_gas",
-                "max_fee_per_gas",
-                "success",
-                "n_input_bytes",
-                "n_input_zero_bytes",
-                "n_input_nonzero_bytes",
-            ],
-            Self::Logs => &[
-                "block_number",
-                "transaction_index",
-                "log_index",
-                "transaction_hash",
-                "address",
-                "topic0",
-                "topic1",
-                "topic2",
-                "topic3",
-                "data",
-            ],
-            Self::Traces => &[
-                "block_number",
-                "transaction_index",
-                "transaction_hash",
-                "action_from",
-                "action_to",
-                "action_value",
-                "action_gas",
-                "action_input",
-                "action_call_type",
-                "action_init",
-                "action_reward_type",
-                "action_type",
-                "result_gas_used",
-                "result_output",
-                "result_code",
-                "result_address",
-                "trace_address",
-                "subtraces",
-                "error",
-            ],
-            Self::NativeTransfers => &[
-                "block_number",
-                "transaction_index",
-                "transfer_index",
-                "transaction_hash",
-                "from_address",
-                "to_address",
-                "value",
-            ],
-            Self::Erc20Transfers => &[
-                "block_number",
-                "transaction_index",
-                "log_index",
-                "transaction_hash",
-                "erc20",
-                "from_address",
-                "to_address",
-                "value",
-            ],
-            Self::Erc721Transfers => &[
-                "block_number",
-                "transaction_index",
-                "log_index",
-                "transaction_hash",
-                "erc20",
-                "from_address",
-                "to_address",
-                "token_id",
-            ],
-            Self::Contracts => &[
-                "block_number",
-                "create_index",
-                "transaction_hash",
-                "contract_address",
-                "deployer",
-                "factory",
-                "init_code",
-                "code",
-                "init_code_hash",
-                "n_init_code_bytes",
-                "n_code_bytes",
-                "code_hash",
-            ],
-            Self::BalanceDiffs | Self::NonceDiffs => &[
-                "block_number",
-                "transaction_index",
-                "transaction_hash",
-                "address",
-                "from_value",
-                "to_value",
-            ],
-            Self::StorageDiffs => &[
-                "block_number",
-                "transaction_index",
-                "transaction_hash",
-                "address",
-                "slot",
-                "from_value",
-                "to_value",
-            ],
-            Self::BalanceReads => &[
-                "block_number",
-                "transaction_index",
-                "transaction_hash",
-                "address",
-                "balance",
-            ],
-            Self::StorageReads => &[
-                "block_number",
-                "transaction_index",
-                "transaction_hash",
-                "contract_address",
-                "slot",
-                "value",
-            ],
-            Self::NonceReads => &[
-                "block_number",
-                "transaction_index",
-                "transaction_hash",
-                "address",
-                "nonce",
-            ],
-            Self::FourByteCounts => &[
-                "block_number",
-                "transaction_index",
-                "transaction_hash",
-                "signature",
-                "size",
-                "count",
-            ],
-            Self::AddressAppearances => &["block_number", "transaction_hash", "address", "relationship"],
-        }
-    }
-
-    fn fields(self) -> &'static [(&'static str, Kind)] {
-        match self {
-            Self::Block => &[
-                ("block_number", Int),
-                ("block_hash", Str),
-                ("author", Str),
-                ("gas_used", Int),
-                ("gas_limit", Int),
-                ("extra_data", Str),
-                ("timestamp", Int),
-                ("base_fee_per_gas", Int),
-                ("parent_hash", Str),
-                ("state_root", Str),
-                ("blob_gas_used", Int),
-                ("excess_blob_gas", Int),
-            ],
-            Self::Transaction => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("nonce", Int),
-                ("from_address", Str),
-                ("to_address", Str),
-                ("value_string", Str),
-                ("input", Str),
-                ("gas_limit", Int),
-                ("gas_used", Int),
-                ("gas_price", Int),
-                ("transaction_type", Int),
-                ("max_priority_fee_per_gas", Int),
-                ("max_fee_per_gas", Int),
-                ("success", Bool),
-                ("n_input_bytes", Int),
-                ("n_input_zero_bytes", Int),
-                ("n_input_nonzero_bytes", Int),
-            ],
-            Self::Logs => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("log_index", Int),
-                ("transaction_hash", Str),
-                ("address", Str),
-                ("topic0", Str),
-                ("topic1", Str),
-                ("topic2", Str),
-                ("topic3", Str),
-                ("data", Str),
-            ],
-            Self::Traces => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("action_from", Str),
-                ("action_to", Str),
-                ("action_value", Str),
-                ("action_gas", Int),
-                ("action_input", Str),
-                ("action_call_type", Str),
-                ("action_init", Str),
-                ("action_reward_type", Str),
-                ("action_type", Str),
-                ("result_gas_used", Int),
-                ("result_output", Str),
-                ("result_code", Str),
-                ("result_address", Str),
-                ("trace_address", Str),
-                ("subtraces", Int),
-                ("error", Str),
-            ],
-            Self::NativeTransfers => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transfer_index", Int),
-                ("transaction_hash", Str),
-                ("from_address", Str),
-                ("to_address", Str),
-                ("value_string", Str),
-            ],
-            Self::Erc20Transfers => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("log_index", Int),
-                ("transaction_hash", Str),
-                ("erc20", Str),
-                ("from_address", Str),
-                ("to_address", Str),
-                ("value_string", Str),
-            ],
-            Self::Erc721Transfers => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("log_index", Int),
-                ("transaction_hash", Str),
-                ("erc20", Str),
-                ("from_address", Str),
-                ("to_address", Str),
-                ("token_id_string", Str),
-            ],
-            Self::Contracts => &[
-                ("block_number", Int),
-                ("create_index", Int),
-                ("transaction_hash", Str),
-                ("contract_address", Str),
-                ("deployer", Str),
-                ("factory", Str),
-                ("init_code", Str),
-                ("code", Str),
-                ("init_code_hash", Str),
-                ("n_init_code_bytes", Int),
-                ("n_code_bytes", Int),
-                ("code_hash", Str),
-            ],
-            Self::BalanceDiffs => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("address", Str),
-                ("from_value_string", Str),
-                ("to_value_string", Str),
-            ],
-            Self::StorageDiffs => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("address", Str),
-                ("slot", Str),
-                ("from_value", Str),
-                ("to_value", Str),
-            ],
-            Self::NonceDiffs => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("address", Str),
-                ("from_value", Int),
-                ("to_value", Int),
-            ],
-            Self::BalanceReads => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("address", Str),
-                ("balance_string", Str),
-            ],
-            Self::StorageReads => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("contract_address", Str),
-                ("slot", Str),
-                ("value", Str),
-            ],
-            Self::NonceReads => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("address", Str),
-                ("nonce", Int),
-            ],
-            Self::FourByteCounts => &[
-                ("block_number", Int),
-                ("transaction_index", Int),
-                ("transaction_hash", Str),
-                ("signature", Str),
-                ("size", Int),
-                ("count", Int),
-            ],
-            Self::AddressAppearances => &[
-                ("block_number", Int),
-                ("transaction_hash", Str),
-                ("address", Str),
-                ("relationship", Str),
-            ],
-        }
-    }
-
-    fn stamps_internal_index(self) -> bool {
-        !matches!(self, Self::Block | Self::Transaction | Self::FourByteCounts)
-    }
-
-    pub(crate) fn read(self, files: &[PathBuf]) -> Result<Rows> {
-        let mut batches = Vec::new();
-        for file in files {
-            batches.extend(
-                read_file(file, self.fields())
-                    .with_context(|| format!("failed to read parquet {}", file.display()))?,
-            );
-        }
-        Ok(Rows { batches })
-    }
-
-    pub(crate) fn payloads(self, rows: &Rows, size: usize) -> Vec<D> {
-        let all: Vec<Row<'_>> = rows.iter().collect();
-        let index = if self.stamps_internal_index() {
-            internal_index(&all)
-        } else {
-            vec![0; all.len()]
-        };
-        all.chunks(size)
-            .zip(index.chunks(size))
-            .map(|(rows, index)| self.payload(rows, index))
-            .collect()
-    }
-
-    fn payload(self, rows: &[Row<'_>], index: &[u32]) -> D {
-        fn map<T>(rows: &[Row<'_>], index: &[u32], f: fn(&Row<'_>, u32) -> T) -> Vec<T> {
-            rows.iter().zip(index).map(|(r, i)| f(r, *i)).collect()
-        }
-        match self {
-            Self::Block => D::ExecutionCanonicalBlock(x::ExecutionCanonicalBlock {
-                blocks: map(rows, index, block),
-            }),
-            Self::Transaction => D::ExecutionCanonicalTransaction(x::ExecutionCanonicalTransaction {
-                transactions: map(rows, index, transaction),
-            }),
-            Self::Logs => D::ExecutionCanonicalLogs(x::ExecutionCanonicalLogs {
-                logs: map(rows, index, log),
-            }),
-            Self::Traces => D::ExecutionCanonicalTraces(x::ExecutionCanonicalTraces {
-                traces: map(rows, index, trace),
-            }),
-            Self::NativeTransfers => {
-                D::ExecutionCanonicalNativeTransfers(x::ExecutionCanonicalNativeTransfers {
-                    native_transfers: map(rows, index, |r, i| x::ExecutionNativeTransfer {
-                        block_number: r.u("block_number"),
-                        transaction_index: r.u("transaction_index"),
-                        transaction_hash: r.s("transaction_hash"),
-                        internal_index: i,
-                        transfer_index: r.u("transfer_index"),
-                        from_address: r.s("from_address"),
-                        to_address: r.s("to_address"),
-                        value: r.s("value_string"),
-                    }),
-                })
-            }
-            Self::Erc20Transfers => {
-                D::ExecutionCanonicalErc20Transfers(x::ExecutionCanonicalErc20Transfers {
-                    erc20_transfers: map(rows, index, |r, i| x::ExecutionErc20Transfer {
-                        block_number: r.u("block_number"),
-                        transaction_index: r.u("transaction_index"),
-                        transaction_hash: r.s("transaction_hash"),
-                        internal_index: i,
-                        log_index: r.u("log_index"),
-                        erc20: r.s("erc20"),
-                        from_address: r.s("from_address"),
-                        to_address: r.s("to_address"),
-                        value: r.s("value_string"),
-                    }),
-                })
-            }
-            Self::Erc721Transfers => {
-                D::ExecutionCanonicalErc721Transfers(x::ExecutionCanonicalErc721Transfers {
-                    erc721_transfers: map(rows, index, |r, i| x::ExecutionErc721Transfer {
-                        block_number: r.u("block_number"),
-                        transaction_index: r.u("transaction_index"),
-                        transaction_hash: r.s("transaction_hash"),
-                        internal_index: i,
-                        log_index: r.u("log_index"),
-                        erc721: r.s("erc20"),
-                        from_address: r.s("from_address"),
-                        to_address: r.s("to_address"),
-                        token: r.s("token_id_string"),
-                    }),
-                })
-            }
-            Self::Contracts => D::ExecutionCanonicalContracts(x::ExecutionCanonicalContracts {
-                contracts: map(rows, index, |r, i| x::ExecutionContract {
+pub(crate) static ALL: [Dataset; 16] = [
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBlock,
+        event_name: Name::ExecutionCanonicalBlock,
+        config: |c| &c.block,
+        cryo_name: "blocks",
+        module: "cannon/event/execution/block",
+        label: "block",
+        collect_label: "blocks",
+        columns: &[
+            "block_number",
+            "block_hash",
+            "author",
+            "gas_used",
+            "gas_limit",
+            "extra_data",
+            "timestamp",
+            "base_fee_per_gas",
+            "parent_hash",
+            "state_root",
+            "blob_gas_used",
+            "excess_blob_gas",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("block_hash", Str),
+            ("author", Str),
+            ("gas_used", Int),
+            ("gas_limit", Int),
+            ("extra_data", Str),
+            ("timestamp", Int),
+            ("base_fee_per_gas", Int),
+            ("parent_hash", Str),
+            ("state_root", Str),
+            ("blob_gas_used", Int),
+            ("excess_blob_gas", Int),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBlock(x::ExecutionCanonicalBlock {
+                blocks: map_rows(rows, index, block),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalTransaction,
+        event_name: Name::ExecutionCanonicalTransaction,
+        config: |c| &c.transaction,
+        cryo_name: "transactions",
+        module: "cannon/event/execution/transaction",
+        label: "transaction",
+        collect_label: "transactions",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "nonce",
+            "from_address",
+            "to_address",
+            "value",
+            "input",
+            "gas_limit",
+            "gas_used",
+            "gas_price",
+            "transaction_type",
+            "max_priority_fee_per_gas",
+            "max_fee_per_gas",
+            "success",
+            "n_input_bytes",
+            "n_input_zero_bytes",
+            "n_input_nonzero_bytes",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("nonce", Int),
+            ("from_address", Str),
+            ("to_address", Str),
+            ("value_string", Str),
+            ("input", Str),
+            ("gas_limit", Int),
+            ("gas_used", Int),
+            ("gas_price", Int),
+            ("transaction_type", Int),
+            ("max_priority_fee_per_gas", Int),
+            ("max_fee_per_gas", Int),
+            ("success", Bool),
+            ("n_input_bytes", Int),
+            ("n_input_zero_bytes", Int),
+            ("n_input_nonzero_bytes", Int),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalTransaction(x::ExecutionCanonicalTransaction {
+                transactions: map_rows(rows, index, transaction),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalLogs,
+        event_name: Name::ExecutionCanonicalLogs,
+        config: |c| &c.logs,
+        cryo_name: "logs",
+        module: "cannon/event/execution/logs",
+        label: "logs",
+        collect_label: "logs",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "log_index",
+            "transaction_hash",
+            "address",
+            "topic0",
+            "topic1",
+            "topic2",
+            "topic3",
+            "data",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("log_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("topic0", Str),
+            ("topic1", Str),
+            ("topic2", Str),
+            ("topic3", Str),
+            ("data", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalLogs(x::ExecutionCanonicalLogs {
+                logs: map_rows(rows, index, log),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalTraces,
+        event_name: Name::ExecutionCanonicalTraces,
+        config: |c| &c.traces,
+        cryo_name: "traces",
+        module: "cannon/event/execution/traces",
+        label: "traces",
+        collect_label: "traces",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "action_from",
+            "action_to",
+            "action_value",
+            "action_gas",
+            "action_input",
+            "action_call_type",
+            "action_init",
+            "action_reward_type",
+            "action_type",
+            "result_gas_used",
+            "result_output",
+            "result_code",
+            "result_address",
+            "trace_address",
+            "subtraces",
+            "error",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("action_from", Str),
+            ("action_to", Str),
+            ("action_value", Str),
+            ("action_gas", Int),
+            ("action_input", Str),
+            ("action_call_type", Str),
+            ("action_init", Str),
+            ("action_reward_type", Str),
+            ("action_type", Str),
+            ("result_gas_used", Int),
+            ("result_output", Str),
+            ("result_code", Str),
+            ("result_address", Str),
+            ("trace_address", Str),
+            ("subtraces", Int),
+            ("error", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalTraces(x::ExecutionCanonicalTraces {
+                traces: map_rows(rows, index, trace),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalNativeTransfers,
+        event_name: Name::ExecutionCanonicalNativeTransfers,
+        config: |c| &c.native_transfers,
+        cryo_name: "native_transfers",
+        module: "cannon/event/execution/native_transfers",
+        label: "native transfers",
+        collect_label: "native transfers",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transfer_index",
+            "transaction_hash",
+            "from_address",
+            "to_address",
+            "value",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transfer_index", Int),
+            ("transaction_hash", Str),
+            ("from_address", Str),
+            ("to_address", Str),
+            ("value_string", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalNativeTransfers(x::ExecutionCanonicalNativeTransfers {
+                native_transfers: map_rows(rows, index, |r, i| x::ExecutionNativeTransfer {
+                    block_number: r.u("block_number"),
+                    transaction_index: r.u("transaction_index"),
+                    transaction_hash: r.s("transaction_hash"),
+                    internal_index: i,
+                    transfer_index: r.u("transfer_index"),
+                    from_address: r.s("from_address"),
+                    to_address: r.s("to_address"),
+                    value: r.s("value_string"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalErc20Transfers,
+        event_name: Name::ExecutionCanonicalErc20Transfers,
+        config: |c| &c.erc20_transfers,
+        cryo_name: "erc20_transfers",
+        module: "cannon/event/execution/erc20_transfers",
+        label: "erc20_transfers",
+        collect_label: "erc20_transfers",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "log_index",
+            "transaction_hash",
+            "erc20",
+            "from_address",
+            "to_address",
+            "value",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("log_index", Int),
+            ("transaction_hash", Str),
+            ("erc20", Str),
+            ("from_address", Str),
+            ("to_address", Str),
+            ("value_string", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalErc20Transfers(x::ExecutionCanonicalErc20Transfers {
+                erc20_transfers: map_rows(rows, index, |r, i| x::ExecutionErc20Transfer {
+                    block_number: r.u("block_number"),
+                    transaction_index: r.u("transaction_index"),
+                    transaction_hash: r.s("transaction_hash"),
+                    internal_index: i,
+                    log_index: r.u("log_index"),
+                    erc20: r.s("erc20"),
+                    from_address: r.s("from_address"),
+                    to_address: r.s("to_address"),
+                    value: r.s("value_string"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalErc721Transfers,
+        event_name: Name::ExecutionCanonicalErc721Transfers,
+        config: |c| &c.erc721_transfers,
+        cryo_name: "erc721_transfers",
+        module: "cannon/event/execution/erc721_transfers",
+        label: "erc721 transfers",
+        collect_label: "erc721 transfers",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "log_index",
+            "transaction_hash",
+            "erc20",
+            "from_address",
+            "to_address",
+            "token_id",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("log_index", Int),
+            ("transaction_hash", Str),
+            ("erc20", Str),
+            ("from_address", Str),
+            ("to_address", Str),
+            ("token_id_string", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalErc721Transfers(x::ExecutionCanonicalErc721Transfers {
+                erc721_transfers: map_rows(rows, index, |r, i| x::ExecutionErc721Transfer {
+                    block_number: r.u("block_number"),
+                    transaction_index: r.u("transaction_index"),
+                    transaction_hash: r.s("transaction_hash"),
+                    internal_index: i,
+                    log_index: r.u("log_index"),
+                    erc721: r.s("erc20"),
+                    from_address: r.s("from_address"),
+                    to_address: r.s("to_address"),
+                    token: r.s("token_id_string"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalContracts,
+        event_name: Name::ExecutionCanonicalContracts,
+        config: |c| &c.contracts,
+        cryo_name: "contracts",
+        module: "cannon/event/execution/contracts",
+        label: "contracts",
+        collect_label: "contracts",
+        columns: &[
+            "block_number",
+            "create_index",
+            "transaction_hash",
+            "contract_address",
+            "deployer",
+            "factory",
+            "init_code",
+            "code",
+            "init_code_hash",
+            "n_init_code_bytes",
+            "n_code_bytes",
+            "code_hash",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("create_index", Int),
+            ("transaction_hash", Str),
+            ("contract_address", Str),
+            ("deployer", Str),
+            ("factory", Str),
+            ("init_code", Str),
+            ("code", Str),
+            ("init_code_hash", Str),
+            ("n_init_code_bytes", Int),
+            ("n_code_bytes", Int),
+            ("code_hash", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalContracts(x::ExecutionCanonicalContracts {
+                contracts: map_rows(rows, index, |r, i| x::ExecutionContract {
                     block_number: r.u("block_number"),
                     transaction_hash: r.s("transaction_hash"),
                     internal_index: i,
@@ -646,9 +421,37 @@ impl Dataset {
                     n_code_bytes: r.u32("n_code_bytes"),
                     code_hash: r.s("code_hash"),
                 }),
-            }),
-            Self::BalanceDiffs => D::ExecutionCanonicalBalanceDiffs(x::ExecutionCanonicalBalanceDiffs {
-                balance_diffs: map(rows, index, |r, i| x::ExecutionBalanceDiff {
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBalanceDiffs,
+        event_name: Name::ExecutionCanonicalBalanceDiffs,
+        config: |c| &c.balance_diffs,
+        cryo_name: "balance_diffs",
+        module: "cannon/event/execution/balance_diffs",
+        label: "balance diffs",
+        collect_label: "balance diffs",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "from_value",
+            "to_value",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("from_value_string", Str),
+            ("to_value_string", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBalanceDiffs(x::ExecutionCanonicalBalanceDiffs {
+                balance_diffs: map_rows(rows, index, |r, i| x::ExecutionBalanceDiff {
                     block_number: r.u("block_number"),
                     transaction_index: r.u("transaction_index"),
                     transaction_hash: r.s("transaction_hash"),
@@ -657,9 +460,39 @@ impl Dataset {
                     from_value: r.s("from_value_string"),
                     to_value: r.s("to_value_string"),
                 }),
-            }),
-            Self::StorageDiffs => D::ExecutionCanonicalStorageDiffs(x::ExecutionCanonicalStorageDiffs {
-                storage_diffs: map(rows, index, |r, i| x::ExecutionStorageDiff {
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalStorageDiffs,
+        event_name: Name::ExecutionCanonicalStorageDiffs,
+        config: |c| &c.storage_diffs,
+        cryo_name: "storage_diffs",
+        module: "cannon/event/execution/storage_diffs",
+        label: "storage diffs",
+        collect_label: "storage diffs",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "slot",
+            "from_value",
+            "to_value",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("slot", Str),
+            ("from_value", Str),
+            ("to_value", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalStorageDiffs(x::ExecutionCanonicalStorageDiffs {
+                storage_diffs: map_rows(rows, index, |r, i| x::ExecutionStorageDiff {
                     block_number: r.u("block_number"),
                     transaction_index: r.u("transaction_index"),
                     transaction_hash: r.s("transaction_hash"),
@@ -669,9 +502,37 @@ impl Dataset {
                     from_value: r.s("from_value"),
                     to_value: r.s("to_value"),
                 }),
-            }),
-            Self::NonceDiffs => D::ExecutionCanonicalNonceDiffs(x::ExecutionCanonicalNonceDiffs {
-                nonce_diffs: map(rows, index, |r, i| x::ExecutionNonceDiff {
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalNonceDiffs,
+        event_name: Name::ExecutionCanonicalNonceDiffs,
+        config: |c| &c.nonce_diffs,
+        cryo_name: "nonce_diffs",
+        module: "cannon/event/execution/nonce_diffs",
+        label: "nonce_diffs",
+        collect_label: "nonce_diffs",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "from_value",
+            "to_value",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("from_value", Int),
+            ("to_value", Int),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalNonceDiffs(x::ExecutionCanonicalNonceDiffs {
+                nonce_diffs: map_rows(rows, index, |r, i| x::ExecutionNonceDiff {
                     block_number: r.u("block_number"),
                     transaction_index: r.u("transaction_index"),
                     transaction_hash: r.s("transaction_hash"),
@@ -680,9 +541,35 @@ impl Dataset {
                     from_value: r.u("from_value"),
                     to_value: r.u("to_value"),
                 }),
-            }),
-            Self::BalanceReads => D::ExecutionCanonicalBalanceReads(x::ExecutionCanonicalBalanceReads {
-                balance_reads: map(rows, index, |r, i| x::ExecutionBalanceRead {
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBalanceReads,
+        event_name: Name::ExecutionCanonicalBalanceReads,
+        config: |c| &c.balance_reads,
+        cryo_name: "balance_reads",
+        module: "cannon/event/execution/balance_reads",
+        label: "balance reads",
+        collect_label: "balance reads",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "balance",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("balance_string", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBalanceReads(x::ExecutionCanonicalBalanceReads {
+                balance_reads: map_rows(rows, index, |r, i| x::ExecutionBalanceRead {
                     block_number: r.u("block_number"),
                     transaction_index: r.u("transaction_index"),
                     transaction_hash: r.s("transaction_hash"),
@@ -690,9 +577,37 @@ impl Dataset {
                     address: r.s("address"),
                     balance: r.s("balance_string"),
                 }),
-            }),
-            Self::StorageReads => D::ExecutionCanonicalStorageReads(x::ExecutionCanonicalStorageReads {
-                storage_reads: map(rows, index, |r, i| x::ExecutionStorageRead {
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalStorageReads,
+        event_name: Name::ExecutionCanonicalStorageReads,
+        config: |c| &c.storage_reads,
+        cryo_name: "storage_reads",
+        module: "cannon/event/execution/storage_reads",
+        label: "storage reads",
+        collect_label: "storage reads",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "contract_address",
+            "slot",
+            "value",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("contract_address", Str),
+            ("slot", Str),
+            ("value", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalStorageReads(x::ExecutionCanonicalStorageReads {
+                storage_reads: map_rows(rows, index, |r, i| x::ExecutionStorageRead {
                     block_number: r.u("block_number"),
                     transaction_index: r.u("transaction_index"),
                     transaction_hash: r.s("transaction_hash"),
@@ -701,9 +616,35 @@ impl Dataset {
                     slot: r.s("slot"),
                     value: r.s("value"),
                 }),
-            }),
-            Self::NonceReads => D::ExecutionCanonicalNonceReads(x::ExecutionCanonicalNonceReads {
-                nonce_reads: map(rows, index, |r, i| x::ExecutionNonceRead {
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalNonceReads,
+        event_name: Name::ExecutionCanonicalNonceReads,
+        config: |c| &c.nonce_reads,
+        cryo_name: "nonce_reads",
+        module: "cannon/event/execution/nonce_reads",
+        label: "nonce reads",
+        collect_label: "nonce reads",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "nonce",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("nonce", Int),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalNonceReads(x::ExecutionCanonicalNonceReads {
+                nonce_reads: map_rows(rows, index, |r, i| x::ExecutionNonceRead {
                     block_number: r.u("block_number"),
                     transaction_index: r.u("transaction_index"),
                     transaction_hash: r.s("transaction_hash"),
@@ -711,32 +652,105 @@ impl Dataset {
                     address: r.s("address"),
                     nonce: r.u("nonce"),
                 }),
-            }),
-            Self::FourByteCounts => {
-                D::ExecutionCanonicalFourByteCounts(x::ExecutionCanonicalFourByteCounts {
-                    four_byte_counts: map(rows, index, |r, _| x::ExecutionFourByteCount {
-                        block_number: r.u("block_number"),
-                        transaction_index: r.u("transaction_index"),
-                        transaction_hash: r.s("transaction_hash"),
-                        signature: r.s("signature"),
-                        size: r.u("size"),
-                        count: r.u("count"),
-                    }),
-                })
-            }
-            Self::AddressAppearances => {
-                D::ExecutionCanonicalAddressAppearances(x::ExecutionCanonicalAddressAppearances {
-                    address_appearances: map(rows, index, |r, i| x::ExecutionAddressAppearance {
-                        block_number: r.u("block_number"),
-                        transaction_hash: r.s("transaction_hash"),
-                        internal_index: i,
-                        address: r.s("address"),
-                        relationship: r.s("relationship"),
-                    }),
-                })
-            }
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalFourByteCounts,
+        event_name: Name::ExecutionCanonicalFourByteCounts,
+        config: |c| &c.four_byte_counts,
+        cryo_name: "four_byte_counts",
+        module: "cannon/event/execution/four_byte_counts",
+        label: "four_byte_counts",
+        collect_label: "four_byte_counts",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "signature",
+            "size",
+            "count",
+        ],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("signature", Str),
+            ("size", Int),
+            ("count", Int),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalFourByteCounts(x::ExecutionCanonicalFourByteCounts {
+                four_byte_counts: map_rows(rows, index, |r, _| x::ExecutionFourByteCount {
+                    block_number: r.u("block_number"),
+                    transaction_index: r.u("transaction_index"),
+                    transaction_hash: r.s("transaction_hash"),
+                    signature: r.s("signature"),
+                    size: r.u("size"),
+                    count: r.u("count"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalAddressAppearances,
+        event_name: Name::ExecutionCanonicalAddressAppearances,
+        config: |c| &c.address_appearances,
+        cryo_name: "address_appearances",
+        module: "cannon/event/execution/address_appearances",
+        label: "address appearances",
+        collect_label: "address appearances",
+        columns: &["block_number", "transaction_hash", "address", "relationship"],
+        fields: &[
+            ("block_number", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("relationship", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalAddressAppearances(x::ExecutionCanonicalAddressAppearances {
+                address_appearances: map_rows(rows, index, |r, i| x::ExecutionAddressAppearance {
+                    block_number: r.u("block_number"),
+                    transaction_hash: r.s("transaction_hash"),
+                    internal_index: i,
+                    address: r.s("address"),
+                    relationship: r.s("relationship"),
+                }),
+            })
+        },
+    },
+];
+
+impl Dataset {
+    pub(crate) fn read(&self, files: &[PathBuf]) -> Result<Rows> {
+        let mut batches = Vec::new();
+        for file in files {
+            batches.extend(
+                read_file(file, self.fields)
+                    .with_context(|| format!("failed to read parquet {}", file.display()))?,
+            );
         }
+        Ok(Rows { batches })
     }
+
+    pub(crate) fn payloads(&self, rows: &Rows, size: usize) -> Vec<D> {
+        let all: Vec<Row<'_>> = rows.iter().collect();
+        let index = if self.stamps_internal_index {
+            internal_index(&all)
+        } else {
+            vec![0; all.len()]
+        };
+        all.chunks(size)
+            .zip(index.chunks(size))
+            .map(|(rows, index)| (self.payload)(rows, index))
+            .collect()
+    }
+}
+
+fn map_rows<T>(rows: &[Row<'_>], index: &[u32], f: fn(&Row<'_>, u32) -> T) -> Vec<T> {
+    rows.iter().zip(index).map(|(r, i)| f(r, *i)).collect()
 }
 
 fn block(r: &Row<'_>, _: u32) -> x::ExecutionBlock {
@@ -1015,6 +1029,10 @@ mod tests {
         Arc::new(LargeStringArray::from(v.to_vec()))
     }
 
+    fn dataset(cryo_name: &str) -> &'static Dataset {
+        ALL.iter().find(|d| d.cryo_name == cryo_name).unwrap()
+    }
+
     fn temp_dir() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("xatu-el-datasets-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1050,8 +1068,8 @@ mod tests {
                 ),
             ],
         );
-        let rows = Dataset::Block.read(&[file]).unwrap();
-        let payloads = Dataset::Block.payloads(&rows, 2);
+        let rows = dataset("blocks").read(&[file]).unwrap();
+        let payloads = dataset("blocks").payloads(&rows, 2);
         std::fs::remove_dir_all(&dir).unwrap();
         let blocks: Vec<x::ExecutionBlock> = payloads
             .into_iter()
@@ -1103,8 +1121,8 @@ mod tests {
                 ("transaction_hash", strs(&[Some("0x1"), Some("0x1")])),
             ],
         );
-        let rows = Dataset::Logs.read(&[a, b]).unwrap();
-        let payloads = Dataset::Logs.payloads(&rows, 100);
+        let rows = dataset("logs").read(&[a, b]).unwrap();
+        let payloads = dataset("logs").payloads(&rows, 100);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(payloads.len(), 1);
         let Some(D::ExecutionCanonicalLogs(logs)) = payloads.into_iter().next() else {
@@ -1142,8 +1160,8 @@ mod tests {
                 ("transaction_type", Arc::new(UInt32Array::from(vec![2, 0, 3]))),
             ],
         );
-        let rows = Dataset::Transaction.read(&[file]).unwrap();
-        let payloads = Dataset::Transaction.payloads(&rows, 2);
+        let rows = dataset("transactions").read(&[file]).unwrap();
+        let payloads = dataset("transactions").payloads(&rows, 2);
         std::fs::remove_dir_all(&dir).unwrap();
         let txs: Vec<Vec<x::ExecutionTransaction>> = payloads
             .into_iter()
@@ -1163,7 +1181,7 @@ mod tests {
     fn rejects_columns_of_the_wrong_type() {
         let dir = temp_dir();
         let file = write(&dir, "bad.parquet", vec![("block_number", strs(&[Some("1")]))]);
-        let err = Dataset::Block.read(&[file]).err().map(|e| format!("{e:#}"));
+        let err = dataset("blocks").read(&[file]).err().map(|e| format!("{e:#}"));
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(
             err.unwrap_or_default()

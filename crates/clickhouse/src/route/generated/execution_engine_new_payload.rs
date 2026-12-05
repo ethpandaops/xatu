@@ -310,7 +310,7 @@ impl Flatten for Batch {
         if event.event.is_none() {
             return Ok(());
         }
-        let Some(p) = payload!(event, ExecutionEngineNewPayload) else {
+        let Some(Data::ExecutionEngineNewPayload(p)) = &event.data else {
             return Err(invalid("nil execution_engine_new_payload payload"));
         };
         if p.blob_count.as_ref().is_none() {

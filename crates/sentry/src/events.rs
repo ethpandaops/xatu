@@ -11,6 +11,7 @@ use types::{
     SignedExecutionPayloadBidGloas, SignedProposerPreferences, SignedVoluntaryExit,
 };
 use xatu_common::bytes::hex0x;
+use xatu_ethereum::wallclock::Wallclock;
 use xatu_proto::{
     pbjson_types::UInt32Value,
     wrappers::u64v,
@@ -40,7 +41,6 @@ use crate::{
     beacon::{BeaconNode, Spec},
     block,
     hexfmt::{prefixed_or_empty, trimmed},
-    wallclock::Wallclock,
 };
 
 /// When an event was observed, already shifted by the NTP correction, and that

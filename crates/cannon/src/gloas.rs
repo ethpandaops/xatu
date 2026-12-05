@@ -9,7 +9,7 @@ use types::{
     BeaconState, BeaconStateError, Builder, BuilderPendingPayment, BuilderPendingWithdrawal,
     ExecutionBlockHash, PayloadAttestation, SignedBeaconBlock, SignedExecutionPayloadEnvelope,
 };
-use xatu_common::beacon_block::{builder_deposit, builder_exit, payload_attestation_data, signed_bid};
+use xatu_ethereum::beacon_block::{builder_deposit, builder_exit, payload_attestation_data, signed_bid};
 use xatu_proto::xatu::{
     self as x, BlockIdentifier, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},

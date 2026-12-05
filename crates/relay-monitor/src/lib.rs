@@ -20,7 +20,8 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
-use xatu_common::{output, processor::ShippingMethod, version, wallclock::Wallclock};
+use xatu_common::{ntp, output, processor::ShippingMethod, version};
+use xatu_ethereum::wallclock::Wallclock;
 
 use crate::{
     config::{Config, Override},
@@ -216,11 +217,8 @@ async fn cancel_on_signal(started: oneshot::Receiver<()>, shutdown: Cancellation
 }
 
 async fn sync_clock_drift(server: &str, drift: &AtomicI64) -> Result<()> {
-    let mut client = rsntp::AsyncSntpClient::new();
-    client.set_timeout(Duration::from_secs(5));
-    let result = client.synchronize(server).await?;
-    let offset = result.clock_offset();
-    let nanos = (offset.as_secs_f64() * 1000.0).round() as i64 * 1_000_000;
+    let offset = ntp::offset(server, Duration::from_secs(5)).await?;
+    let nanos = ntp::round_millis(offset) * 1_000_000;
     drift.store(nanos, Ordering::Relaxed);
     tracing::info!(drift = nanos, "Updated clock drift");
     Ok(())
@@ -232,15 +230,12 @@ fn start_crons(monitor: &Arc<Monitor>, ntp_server: &str, drift: &Arc<AtomicI64>,
         let drift = drift.clone();
         let cancel = cancel.clone();
         tokio::spawn(async move {
-            let mut ticker = tokio::time::interval(CLOCK_DRIFT_INTERVAL);
-            loop {
-                if cancel.run_until_cancelled(ticker.tick()).await.is_none() {
-                    return;
-                }
+            ntp::every(CLOCK_DRIFT_INTERVAL, &cancel, || async {
                 if let Err(e) = sync_clock_drift(&server, &drift).await {
                     tracing::error!(error = format!("{e:#}"), "Failed to sync clock drift");
                 }
-            }
+            })
+            .await;
         });
     }
     for offset in &monitor.config.schedule.at_slot_times {

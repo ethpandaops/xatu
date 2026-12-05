@@ -97,6 +97,8 @@ sources:
       - /var/log/geth/*.log
 ```
 
+The file source keeps its read position in Vector's `data_dir` (`/var/lib/vector`). Mount a persistent volume there, or every restart re-reads the logs from the start. Re-read lines keep the event time from their log timestamp, so ClickHouse merges them into the existing rows, but they are still re-sent.
+
 #### Docker Logs Source
 
 ```yaml
@@ -131,6 +133,8 @@ Sentry Logs automatically detects and parses the following log formats:
 | Logfmt (`--log.format logfmt`) | `t=2026-01-28T... lvl=warn msg="{\"level\":\"warn\",...}"` |
 
 No specific `--log.format` flag is required. All geth log formats are supported.
+
+The event's `date_time` comes from the log line's own timestamp: `t` for slog JSON and logfmt, and the bracketed time for the terminal format. The terminal time has no year or zone, so it is read as UTC in the current year, or in the previous year if that would put it more than a day in the future. Raw JSON lines have no timestamp, so they use the source's event timestamp. For the file source, that is the time the line was read.
 
 ## Execution Client Configuration
 

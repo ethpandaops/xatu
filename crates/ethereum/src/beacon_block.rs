@@ -18,7 +18,7 @@ use xatu_proto::{
     },
 };
 
-use crate::bytes::hex0x;
+use xatu_common::bytes::hex0x;
 
 fn root(h: &Hash256) -> String {
     hex0x(h.as_slice())

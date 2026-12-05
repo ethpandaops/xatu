@@ -21,7 +21,6 @@ mod produce_block_v4;
 mod schedules;
 mod sentry;
 mod sse;
-mod wallclock;
 
 #[derive(Debug, Clone, clap::Args)]
 pub struct Args {
@@ -184,13 +183,12 @@ async fn start(
 
     let ntp = s.clone();
     s.spawn_producer(async move {
-        let mut t = tokio::time::interval(Duration::from_secs(300));
-        loop {
-            t.tick().await;
+        xatu_common::ntp::every(Duration::from_secs(300), &CancellationToken::new(), || async {
             if let Err(e) = ntp.sync_clock_drift().await {
                 tracing::error!(module = "sentry", error = %e, "Failed to sync clock drift");
             }
-        }
+        })
+        .await;
     });
 
     for sink in &sinks {

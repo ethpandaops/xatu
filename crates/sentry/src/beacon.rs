@@ -10,19 +10,22 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::{
-    BeaconNodeHttpClient, Timeouts,
+    BeaconNodeHttpClient,
     types::{CommitteeData, GenesisData, ProposerData, StateId},
 };
 use parking_lot::RwLock;
-use sensitive_url::SensitiveUrl;
 use serde::de::DeserializeOwned;
 use sha2::Digest;
 use tokio::sync::{Mutex, Notify, mpsc};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use types::Epoch;
 
-use crate::{config::EthereumConfig, wallclock::Wallclock};
+use crate::config::EthereumConfig;
 use xatu_common::duration;
+use xatu_ethereum::{
+    beacon::{self as eth_beacon, ChainConfig, error, spec_u64},
+    wallclock::Wallclock,
+};
 
 pub(crate) type Spec = types::MainnetEthSpec;
 
@@ -50,29 +53,18 @@ pub(crate) struct ChainSpec {
 
 impl ChainSpec {
     fn parse(raw: &HashMap<String, serde_json::Value>) -> Result<Self> {
-        let num = |k: &str| -> Option<u64> {
-            match raw.get(k)? {
-                serde_json::Value::String(s) => s.parse().ok(),
-                serde_json::Value::Number(n) => n.as_u64(),
-                _ => None,
-            }
-        };
-        let seconds_per_slot = num("SECONDS_PER_SLOT")
-            .map(Duration::from_secs)
-            .or_else(|| num("SLOT_DURATION_MS").map(Duration::from_millis))
-            .ok_or_else(|| anyhow!("spec has no SECONDS_PER_SLOT"))?;
-        let slots_per_epoch = num("SLOTS_PER_EPOCH").ok_or_else(|| anyhow!("spec has no SLOTS_PER_EPOCH"))?;
+        let config = ChainConfig::from_spec(raw)?;
         let fork_epochs = raw
             .keys()
             .filter_map(|k| {
                 let name = k.strip_suffix("_FORK_EPOCH")?;
-                Some((name.to_lowercase(), num(k)?))
+                Some((name.to_lowercase(), spec_u64(raw, k)?))
             })
             .collect();
         Ok(Self {
-            seconds_per_slot,
-            slots_per_epoch,
-            deposit_chain_id: num("DEPOSIT_CHAIN_ID").unwrap_or_default(),
+            seconds_per_slot: config.slot_duration,
+            slots_per_epoch: config.slots_per_epoch,
+            deposit_chain_id: config.deposit_chain_id,
             fork_epochs,
         })
     }
@@ -171,24 +163,12 @@ impl BeaconNode {
         committees_enabled: bool,
         proposers_enabled: bool,
     ) -> Result<(Arc<Self>, mpsc::UnboundedReceiver<DutyUpdate>)> {
-        let mut headers = reqwest::header::HeaderMap::new();
-        for (k, v) in &config.beacon_node_headers {
-            headers.insert(
-                reqwest::header::HeaderName::from_str(k).context("invalid beacon node header name")?,
-                reqwest::header::HeaderValue::from_str(v).context("invalid beacon node header value")?,
-            );
-        }
         let http = reqwest::Client::builder()
-            .default_headers(headers)
+            .default_headers(eth_beacon::headers(&config.beacon_node_headers)?)
             .build()
             .context("building beacon node http client")?;
-        let url = SensitiveUrl::parse(&config.beacon_node_address)
-            .map_err(|e| anyhow!("invalid beacon node address: {e:?}"))?;
-        let client = BeaconNodeHttpClient::from_components(
-            url,
-            http.clone(),
-            Timeouts::set_all(Duration::from_secs(600)),
-        );
+        let url = eth_beacon::parse_address(&config.beacon_node_address)?;
+        let client = eth_beacon::client(url, http.clone(), Duration::from_secs(600));
         let (duty_tx, duty_rx) = mpsc::unbounded_channel();
         Ok((
             Arc::new(Self {
@@ -245,7 +225,7 @@ impl BeaconNode {
             .client
             .get_response(self.url(path), |b| b.header("Accept", "application/json"))
             .await
-            .map_err(lh)?;
+            .map_err(error)?;
         Ok(rsp.json().await?)
     }
 
@@ -286,20 +266,20 @@ impl BeaconNode {
             .client
             .get_config_spec::<HashMap<String, serde_json::Value>>()
             .await
-            .map_err(lh)?;
+            .map_err(error)?;
         let spec = ChainSpec::parse(&raw.data)?;
         self.meta_mut().spec = Some(spec);
         Ok(())
     }
 
     async fn fetch_genesis(&self) -> Result<()> {
-        let g = self.client.get_beacon_genesis().await.map_err(lh)?.data;
+        let g = self.client.get_beacon_genesis().await.map_err(error)?.data;
         self.meta_mut().genesis = Some(g);
         Ok(())
     }
 
     pub(crate) async fn fetch_node_version(&self) -> Result<()> {
-        let v = self.client.get_node_version().await.map_err(lh)?.data.version;
+        let v = self.client.get_node_version().await.map_err(error)?.data.version;
         self.meta_mut().node_version = v;
         Ok(())
     }
@@ -333,8 +313,8 @@ impl BeaconNode {
             .genesis
             .as_ref()
             .ok_or_else(|| anyhow!("genesis is not available"))?;
-        let root = format!("{:?}", genesis.genesis_validators_root);
-        let (id, name) = xatu_common::networks::from_genesis_root(&root).unwrap_or((0, NETWORK_NAME_UNKNOWN));
+        let (id, name) =
+            eth_beacon::known_network(genesis.genesis_validators_root).unwrap_or((0, NETWORK_NAME_UNKNOWN));
         let mut network = Network {
             name: name.to_string(),
             id,
@@ -904,14 +884,6 @@ impl BeaconNode {
             .max()
             .ok_or_else(|| anyhow!("no committees found for slot {slot}"))
     }
-}
-
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "a map_err adapter for eth2::Error, which is not std::error::Error"
-)]
-pub(crate) fn lh(e: eth2::Error) -> anyhow::Error {
-    anyhow!("{e}")
 }
 
 const DUTY_RETRY_MAX: Duration = Duration::from_secs(10);

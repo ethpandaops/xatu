@@ -31,7 +31,7 @@ use crate::{
     cache::{Duplicates, hash_bytes},
     events::{Converted, Stamp, root},
 };
-use xatu_common::bytes::hex0x;
+use xatu_common::{bytes::hex0x, ntp};
 
 const BLOCK_FETCH_ATTEMPTS: u32 = 3;
 
@@ -312,10 +312,8 @@ impl Sentry {
     }
 
     pub(crate) async fn sync_clock_drift(&self) -> Result<()> {
-        let client = rsntp::AsyncSntpClient::new();
-        let result = client.synchronize(self.config.ntp_server.as_str()).await?;
-        let offset = result.clock_offset();
-        let ms = (offset.as_secs_f64() * 1000.0).round() as i64;
+        let offset = ntp::offset(&self.config.ntp_server, ntp::DEFAULT_TIMEOUT).await?;
+        let ms = ntp::round_millis(offset);
         let drift = ms * 1_000_000;
         self.fetchers.clock_drift_ms.store(ms, Ordering::Relaxed);
         tracing::debug!(module = "sentry", drift, "Updated clock drift");

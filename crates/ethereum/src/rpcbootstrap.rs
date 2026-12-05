@@ -416,7 +416,7 @@ impl std::fmt::Display for RpcError {
 impl std::error::Error for RpcError {}
 
 fn post_error(url: &str, e: reqwest::Error) -> String {
-    let url = crate::redact::origin(url);
+    let url = xatu_common::redact::origin(url);
     if e.is_timeout() {
         return format!("Post \"{url}\": context deadline exceeded");
     }

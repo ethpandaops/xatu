@@ -1,10 +1,7 @@
 use std::{collections::HashMap, future::poll_fn, net::SocketAddr, sync::Arc, time::Duration};
 
-use alloy_primitives::{
-    B256,
-    bytes::{BufMut, Bytes, BytesMut},
-};
-use alloy_rlp::{Decodable, Encodable, Header};
+use alloy_primitives::{B256, bytes::Bytes};
+use alloy_rlp::{Decodable, Header};
 use anyhow::{Result, anyhow, bail};
 use futures::{SinkExt, StreamExt};
 use parking_lot::Mutex;
@@ -12,9 +9,8 @@ use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
     BlockBodies, BlockHeaders, EthMessageID, EthVersion, GetBlockBodies, GetBlockHeaders,
     GetPooledTransactions, GetReceipts, GetReceipts70, HelloMessage, HelloMessageWithProtocols,
-    NewPooledTransactionHashes68, P2PStream, PooledTransactions, Receipts69, Receipts70, Status, StatusEth69,
-    StatusMessage, Transactions, UnauthedP2PStream, errors::P2PHandshakeError, errors::P2PStreamError,
-    message::RequestPair,
+    NewPooledTransactionHashes68, P2PStream, PooledTransactions, Receipts69, Receipts70, StatusMessage,
+    Transactions, UnauthedP2PStream, errors::P2PStreamError, message::RequestPair,
 };
 use reth_network_peers::NodeRecord;
 use secp256k1::SecretKey;
@@ -23,9 +19,10 @@ use tokio::{
     sync::{mpsc, oneshot},
     time::{Instant, sleep_until, timeout},
 };
+use xatu_ethereum::devp2p::{self, encode};
 
 use crate::{
-    bootstrap::{Bootstrap, WireReceipt, disconnect_reason},
+    bootstrap::{Bootstrap, WireReceipt},
     events::{BroadcastTransaction, PooledTransaction},
 };
 
@@ -39,7 +36,7 @@ type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<PooledResult>>>>;
 
 pub(crate) trait SessionHandler: Send + Sync {
     fn on_hello(&self, hello: &HelloMessage);
-    fn on_status(&self, status: &StatusMessage) -> impl Future<Output = ()> + Send;
+    fn on_status(&self, hello: &HelloMessage, status: &StatusMessage) -> impl Future<Output = ()> + Send;
     fn on_announcement(&self, hashes: NewPooledTransactionHashes68) -> impl Future<Output = ()> + Send;
     fn on_transactions(&self, txs: Vec<BroadcastTransaction>) -> impl Future<Output = ()> + Send;
 }
@@ -126,20 +123,6 @@ pub(crate) async fn dial(node: &NodeRecord, key: &SecretKey) -> Result<(Connecti
     ))
 }
 
-fn encode<T: Encodable>(id: EthMessageID, msg: &T) -> Bytes {
-    let mut buf = BytesMut::with_capacity(1 + msg.length());
-    buf.put_u8(id.to_u8());
-    msg.encode(&mut buf);
-    buf.freeze()
-}
-
-fn encode_status(status: &StatusMessage) -> Bytes {
-    match status {
-        StatusMessage::Legacy(s) => encode(EthMessageID::Status, s),
-        StatusMessage::Eth69(s) => encode(EthMessageID::Status, s),
-    }
-}
-
 enum Ended {
     Disconnected(String),
     Error(anyhow::Error),
@@ -153,12 +136,9 @@ impl From<anyhow::Error> for Ended {
 
 impl From<P2PStreamError> for Ended {
     fn from(e: P2PStreamError) -> Self {
-        match e {
-            P2PStreamError::Disconnected(reason)
-            | P2PStreamError::HandshakeError(P2PHandshakeError::Disconnected(reason)) => {
-                Self::Disconnected(disconnect_reason(reason).to_string())
-            }
-            other => Self::Error(other.into()),
+        match devp2p::disconnect_reason(&e) {
+            Some(reason) => Self::Disconnected(reason.to_string()),
+            None => Self::Error(e.into()),
         }
     }
 }
@@ -198,6 +178,7 @@ impl Connection {
         let version = stream.shared_capabilities().eth_version()?;
         handler.on_hello(&their_hello);
         let mut session = Session {
+            hello: their_hello,
             version,
             status_sent: false,
             status_received: false,
@@ -209,7 +190,7 @@ impl Connection {
                 .status(version, None)
                 .await
                 .map_err(|e| anyhow!("failed to build initial provided Status: {e:#}"))?;
-            stream.send(encode_status(&status)).await?;
+            stream.send(encode(EthMessageID::Status, &status)).await?;
             session.status_sent = true;
         }
         let status_deadline = Instant::now() + STATUS_TIMEOUT;
@@ -244,6 +225,7 @@ async fn drive(stream: &mut Stream) -> std::result::Result<(), P2PStreamError> {
 }
 
 struct Session {
+    hello: HelloMessage,
     version: EthVersion,
     status_sent: bool,
     status_received: bool,
@@ -265,15 +247,8 @@ impl Session {
         let buf = &mut body;
         match id {
             EthMessageID::Status => {
-                let status = if self.version < EthVersion::Eth69 {
-                    StatusMessage::Legacy(
-                        Status::decode(buf).map_err(|e| anyhow!("error decoding status: {e}"))?,
-                    )
-                } else {
-                    StatusMessage::Eth69(
-                        StatusEth69::decode(buf).map_err(|e| anyhow!("error decoding status: {e}"))?,
-                    )
-                };
+                let status = devp2p::decode_status(self.version, buf)
+                    .map_err(|e| anyhow!("error decoding status: {e}"))?;
                 let response = match &self.bootstrap {
                     Some(bootstrap) => bootstrap
                         .status(self.version, Some(&status))
@@ -282,9 +257,9 @@ impl Session {
                     None => status,
                 };
                 self.status_received = true;
-                handler.on_status(&status).await;
+                handler.on_status(&self.hello, &status).await;
                 if !self.status_sent {
-                    stream.send(encode_status(&response)).await?;
+                    stream.send(encode(EthMessageID::Status, &response)).await?;
                     self.status_sent = true;
                 }
             }

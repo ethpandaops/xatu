@@ -1,7 +1,4 @@
-use std::{
-    sync::LazyLock,
-    time::{Duration, SystemTime},
-};
+use std::time::{Duration, SystemTime};
 
 use alloy_consensus::{
     EthereumTxEnvelope, Transaction, TxEip4844, TxEip4844WithSidecar, transaction::SignerRecoverable,
@@ -13,8 +10,8 @@ use alloy_eips::{
 };
 use alloy_primitives::B256;
 use anyhow::{Result, anyhow, bail};
-use regex::Regex;
 use xatu_common::bytes::hex0x;
+use xatu_ethereum::client_version::find_semver;
 use xatu_proto::{
     Timestamp,
     pbjson_types::{Int64Value, StringValue, UInt32Value, UInt64Value},
@@ -183,15 +180,6 @@ pub(crate) fn node_record_event(status: &ExecutionNodeStatus, mut meta: ClientMe
     )
 }
 
-static SEMVER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\d+\.\d+\.\d+").ok());
-
-pub(crate) fn peer_semver(version: &str) -> String {
-    SEMVER
-        .as_ref()
-        .and_then(|re| re.find(version))
-        .map_or_else(String::new, |m| m.as_str().to_string())
-}
-
 pub(crate) struct BlobAnnouncement<'a> {
     pub(crate) hash: B256,
     pub(crate) size: Option<u32>,
@@ -209,7 +197,7 @@ pub(crate) fn blob_announcement_event(
         hash: format!("{:#x}", a.hash),
         size: a.size.map(|value| UInt32Value { value }),
         peer_implementation: a.implementation.to_string(),
-        peer_version: peer_semver(a.version),
+        peer_version: find_semver(a.version).to_string(),
     };
     DecoratedEvent::new(
         Name::MempoolBlobTransactionAnnouncement,
@@ -222,12 +210,6 @@ pub(crate) fn blob_announcement_event(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn semver_keeps_release_only() {
-        assert_eq!(peer_semver("v1.16.0-stable-abc123/linux-amd64/go1.24"), "1.16.0");
-        assert_eq!(peer_semver("nothing"), "");
-    }
 
     #[test]
     fn blob_announcement_applies_signed_clock_drift() {

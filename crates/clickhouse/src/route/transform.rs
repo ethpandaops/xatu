@@ -1,5 +1,6 @@
 use pbjson_types::UInt64Value;
 use ruint::aliases::U256;
+use xatu_ethereum::client_version::split_semver;
 
 use crate::route::convert::{parse_ipv6, parse_u64_strict, parse_u256, seahash_i64};
 
@@ -90,34 +91,23 @@ pub(crate) struct Agent {
     pub(crate) platform: String,
 }
 
-fn split_semver(version: &str) -> (String, String, String) {
-    if version.is_empty() {
-        return (String::new(), String::new(), String::new());
-    }
-    let mut v = version.strip_prefix('v').unwrap_or(version);
-    if let Some(i) = v.find(['-', '+', ' ']) {
-        v = &v[..i];
-    }
-    let parts: Vec<&str> = v.split('.').collect();
-    let get = |i: usize| parts.get(i).copied().unwrap_or("").to_string();
-    (get(0), get(1), get(2))
-}
-
 pub(crate) fn parse_agent_version(raw: &str) -> Agent {
     if raw.is_empty() {
         return Agent::default();
     }
     let raw = raw.replacen("teku/teku", "teku", 1);
     let parts: Vec<&str> = raw.split('/').collect();
-    let version = parts.get(1).copied().unwrap_or("").to_string();
-    let (version_major, version_minor, version_patch) = split_semver(&version);
+    let version = parts.get(1).copied().unwrap_or("");
+    let release = version.strip_prefix('v').unwrap_or(version);
+    let release = release.find(['-', '+', ' ']).map_or(release, |i| &release[..i]);
+    let (major, minor, patch) = split_semver(release);
     Agent {
         implementation: parts[0].to_lowercase(),
         platform: parts.get(2).copied().unwrap_or("").to_string(),
-        version,
-        version_major,
-        version_minor,
-        version_patch,
+        version: version.to_string(),
+        version_major: major.to_string(),
+        version_minor: minor.to_string(),
+        version_patch: patch.split('.').next().unwrap_or("").to_string(),
     }
 }
 
@@ -215,15 +205,12 @@ fn client(name: &str, skip_one: fn(&[&str], &str) -> bool) -> Client<'_> {
     } else {
         parts[1]
     };
-    let mut numbers = version.splitn(3, '.');
-    let major = numbers.next().unwrap_or("");
-    let minor = numbers.next().unwrap_or("");
-    let patch = numbers.next().unwrap_or("");
+    let (major, minor, patch) = split_semver(version.strip_prefix('v').unwrap_or(version));
     Client {
         implementation,
         version,
-        version_major: major.strip_prefix('v').unwrap_or(major),
+        version_major: major,
         version_minor: minor,
-        version_patch: patch.find(['-', '+', ' ']).map_or(patch, |i| &patch[..i]),
+        version_patch: patch,
     }
 }

@@ -10366,6 +10366,7 @@ dependencies = [
  "xatu-common",
  "xatu-ethereum",
  "xatu-proto",
+ "xatu-testutil",
 ]
 
 [[package]]

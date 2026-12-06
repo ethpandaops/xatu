@@ -4,7 +4,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use axum::Router;
 use xatu_common::output::{Event, Sink};
-use xatu_proto::xatu::event::Name;
+use xatu_proto::xatu::{decorated_event::Data, event::Name};
 
 use crate::{config::RelayConfig, relay::RelayClient};
 
@@ -18,6 +18,18 @@ impl Recorder {
             .unwrap()
             .iter()
             .filter_map(|e| e.event.as_ref().and_then(|e| Name::try_from(e.name).ok()))
+            .collect()
+    }
+
+    pub(crate) fn payload_slots(&self) -> Vec<u64> {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match &e.data {
+                Some(Data::MevRelayPayloadDelivered(p)) => p.slot.map(|s| s.value),
+                _ => None,
+            })
             .collect()
     }
 }

@@ -360,6 +360,7 @@ impl Monitor {
         relay: &RelayClient,
         params: &Params,
         fixed_slot: Option<u64>,
+        newer_than: Option<u64>,
     ) -> Result<Option<FetchSummary>> {
         let requested_at = SystemTime::now();
         let Some(payloads) = self
@@ -380,18 +381,16 @@ impl Monitor {
             let payload_slot = payload.slot.map_or(0, |s| s.value);
             summary.highest_slot = summary.highest_slot.max(payload_slot);
             summary.lowest_slot = summary.lowest_slot.min(payload_slot);
-            let slot = if let Some(slot) = fixed_slot {
-                slot
-            } else {
-                let block_hash = payload.block_hash.as_ref().map_or("", |h| h.value.as_str());
-                if !Self::is_new(&self.seen_payloads, relay.name(), payload_slot, block_hash) {
-                    continue;
-                }
-                payload_slot
-            };
+            if newer_than.is_some_and(|after| payload_slot <= after) {
+                continue;
+            }
+            let block_hash = payload.block_hash.as_ref().map_or("", |h| h.value.as_str());
+            if !Self::is_new(&self.seen_payloads, relay.name(), payload_slot, block_hash) {
+                continue;
+            }
             events.push(Arc::new(self.payload_event(
                 relay,
-                slot,
+                fixed_slot.unwrap_or(payload_slot),
                 payload,
                 requested_at,
                 response_at,
@@ -555,7 +554,7 @@ mod tests {
         let params = Params::from([("slot", "5".to_string())]);
 
         m.fetch_bid_traces(&relay, &params, None).await.unwrap();
-        m.fetch_proposer_payload_delivered(&relay, &params, None)
+        m.fetch_proposer_payload_delivered(&relay, &params, None, None)
             .await
             .unwrap();
 
@@ -566,6 +565,45 @@ mod tests {
                 Name::MevRelayProposerPayloadDelivered
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn a_payload_fetched_live_is_not_published_again_by_forward_fill() {
+        use axum::{Json, Router, routing::get};
+
+        use crate::testutil::{Recorder, bid, relay, serve};
+
+        let body = Json(serde_json::json!([bid(5, &format!("0x{}", "cd".repeat(32)))]));
+        let url = serve(Router::new().route(
+            "/relay/v1/data/bidtraces/proposer_payload_delivered",
+            get(move || async move { body }),
+        ))
+        .await;
+        let relay = relay(&url);
+        let recorder = Arc::new(Recorder::default());
+        let m = Monitor::new(
+            Config::default(),
+            "test".into(),
+            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32)),
+            vec![relay.clone()],
+            vec![recorder.clone()],
+            Arc::new(AtomicI64::new(0)),
+        );
+        let live = Params::from([("slot", "5".to_string())]);
+        let forward_fill = Params::from([
+            ("cursor", "6".to_string()),
+            ("limit", "10".to_string()),
+            ("order", "desc".to_string()),
+        ]);
+
+        m.fetch_proposer_payload_delivered(&relay, &live, Some(5), None)
+            .await
+            .unwrap();
+        m.fetch_proposer_payload_delivered(&relay, &forward_fill, None, Some(4))
+            .await
+            .unwrap();
+
+        assert_eq!(recorder.names(), [Name::MevRelayProposerPayloadDelivered]);
     }
 
     #[tokio::test(start_paused = true)]

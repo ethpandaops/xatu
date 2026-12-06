@@ -318,7 +318,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                     };
                     let params = Params::from([("slot", slot.to_string())]);
                     if let Err(e) = monitor
-                        .fetch_proposer_payload_delivered(&relay, &params, Some(slot))
+                        .fetch_proposer_payload_delivered(&relay, &params, Some(slot), None)
                         .await
                         .context("failed to get proposer payload delivered")
                     {

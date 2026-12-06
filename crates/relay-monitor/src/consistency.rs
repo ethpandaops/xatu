@@ -464,6 +464,7 @@ impl Worker {
         &self,
         iter: &FillIterator,
         params: &Params,
+        newer_than: Option<u64>,
     ) -> Result<Option<crate::monitor::FetchSummary>> {
         tokio::select! {
             () = self.limiter.until_ready() => {}
@@ -480,7 +481,7 @@ impl Worker {
                 .map_err(|e| anyhow!("failed to get bids batch: {e:#}")),
             RelayMonitorType::RelayMonitorPayloadDelivered => self
                 .monitor
-                .fetch_proposer_payload_delivered(&self.relay, params, None)
+                .fetch_proposer_payload_delivered(&self.relay, params, None, newer_than)
                 .await
                 .map_err(|e| anyhow!("failed to get proposer payload delivered batch: {e:#}")),
         }
@@ -502,7 +503,7 @@ impl Worker {
     async fn fetch_slot(&self, iter: &FillIterator, slot: u64) {
         tracing::debug!("Processing slot");
         let params = Params::from([("slot", slot.to_string())]);
-        match self.fetch(iter, &params).await {
+        match self.fetch(iter, &params, None).await {
             Ok(Some(_)) => {}
             Ok(None) => return,
             Err(e) => {
@@ -584,7 +585,8 @@ impl Worker {
             ("limit", batch.batch_size.to_string()),
             ("order", "desc".to_string()),
         ]);
-        match self.fetch(iter, &params).await {
+        let newer_than = (iter.process == Process::ForwardFill).then_some(batch.current_slot);
+        match self.fetch(iter, &params, newer_than).await {
             Ok(Some(summary)) => {
                 tracing::debug!(
                     payloads_fetched = summary.count,
@@ -702,17 +704,21 @@ mod tests {
         .unwrap()
     }
 
-    async fn relay_with_bids(slots: Vec<(u64, usize)>) -> String {
-        let bids: Vec<(u64, String)> = slots
+    const BIDS: &str = "/relay/v1/data/bidtraces/builder_blocks_received";
+    const PAYLOADS: &str = "/relay/v1/data/bidtraces/proposer_payload_delivered";
+
+    async fn relay_with(path: &str, slots: Vec<(u64, usize)>) -> String {
+        let entries: Vec<(u64, String)> = slots
             .into_iter()
             .flat_map(|(slot, count)| (0..count).map(move |i| (slot, format!("0x{slot:060x}{i:04x}"))))
             .collect();
         serve(Router::new().route(
-            "/relay/v1/data/bidtraces/builder_blocks_received",
+            path,
             get(move |Query(q): Query<HashMap<String, String>>| {
                 let cursor: u64 = q.get("cursor").and_then(|c| c.parse().ok()).unwrap_or(u64::MAX);
                 let limit: usize = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(usize::MAX);
-                let mut page: Vec<&(u64, String)> = bids.iter().filter(|(slot, _)| *slot <= cursor).collect();
+                let mut page: Vec<&(u64, String)> =
+                    entries.iter().filter(|(slot, _)| *slot <= cursor).collect();
                 page.sort_by_key(|(slot, _)| std::cmp::Reverse(*slot));
                 let page: Vec<serde_json::Value> = page
                     .into_iter()
@@ -734,21 +740,25 @@ mod tests {
     const START: u64 = 900;
     const TRAIL: u64 = 4;
 
-    async fn forward_fill(relay_url: &str) -> ForwardFill {
+    async fn forward_fill(relay_url: &str, typ: RelayMonitorType) -> ForwardFill {
         let head = 1_000;
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
         let genesis = now - head * 12 - 6;
         let locations = Locations::default();
+        let slot_marker = Some(RelayMonitorSlotMarker { current_slot: START });
+        let payloads = typ == RelayMonitorType::RelayMonitorPayloadDelivered;
         *locations.0.lock().unwrap() = Some(RelayMonitorLocation {
-            r#type: RelayMonitorType::RelayMonitorBidTrace as i32,
-            data: Some(Data::BidTrace(RelayMonitorLocationBidTrace {
-                slot_marker: Some(RelayMonitorSlotMarker { current_slot: START }),
-            })),
+            r#type: typ as i32,
+            data: Some(if payloads {
+                Data::PayloadDelivered(RelayMonitorLocationPayloadDelivered { slot_marker })
+            } else {
+                Data::BidTrace(RelayMonitorLocationBidTrace { slot_marker })
+            }),
             ..RelayMonitorLocation::default()
         });
         let mut config = Config {
             name: "test".into(),
-            fetch_proposer_payload_delivered: Some(false),
+            fetch_proposer_payload_delivered: Some(payloads),
             consistency: Some(ConsistencyConfig {
                 check_every_duration: Duration::from_secs(1),
                 rate_limit_per_relay: 1e9,
@@ -781,8 +791,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn forward_fill_pages_down_to_its_location_before_moving_it() {
-        let url = relay_with_bids((START - 5..=1_000).map(|slot| (slot, 3)).collect()).await;
-        let fill = forward_fill(&url).await;
+        let url = relay_with(BIDS, (START - 5..=1_000).map(|slot| (slot, 3)).collect()).await;
+        let fill = forward_fill(&url, RelayMonitorType::RelayMonitorBidTrace).await;
 
         for _ in 0..60 {
             tokio::time::sleep(Duration::from_secs(1)).await;
@@ -814,7 +824,7 @@ mod tests {
             }),
         ))
         .await;
-        let fill = forward_fill(&url).await;
+        let fill = forward_fill(&url, RelayMonitorType::RelayMonitorBidTrace).await;
 
         for _ in 0..60 {
             tokio::time::sleep(Duration::from_secs(1)).await;
@@ -827,9 +837,27 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn forward_fill_after_a_restart_publishes_only_payloads_above_its_location() {
+        let url = relay_with(PAYLOADS, (START - 30..=1_000).map(|slot| (slot, 1)).collect()).await;
+        let fill = forward_fill(&url, RelayMonitorType::RelayMonitorPayloadDelivered).await;
+
+        for _ in 0..60 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if fill.locations.slot() == Some(fill.target) {
+                break;
+            }
+        }
+
+        assert_eq!(fill.locations.slot(), Some(fill.target));
+        let mut published = fill.recorder.payload_slots();
+        published.sort_unstable();
+        assert_eq!(published, (START + 1..=fill.target).collect::<Vec<_>>());
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn forward_fill_moves_on_when_only_older_slots_have_bids() {
-        let url = relay_with_bids(vec![(START - 50, 1)]).await;
-        let fill = forward_fill(&url).await;
+        let url = relay_with(BIDS, vec![(START - 50, 1)]).await;
+        let fill = forward_fill(&url, RelayMonitorType::RelayMonitorBidTrace).await;
 
         for _ in 0..60 {
             tokio::time::sleep(Duration::from_secs(1)).await;

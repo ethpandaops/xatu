@@ -32,6 +32,9 @@ const CATEGORIES: &[&str] = &[
 ];
 pub(super) fn coverage(o: &Object<'_>) -> Option<ProtocolIo> {
     let map = o.object("protocol_io", false)?;
+    if map.keys().is_empty() {
+        map.fail("", format_args!("want at least one protocol"));
+    }
     let mut result = ProtocolIo::default();
     for protocol in PROTOCOLS {
         let Some(p) = map.object(protocol, false) else {

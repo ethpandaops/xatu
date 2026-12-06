@@ -134,6 +134,8 @@ The selected protocol counters use the same `otel_metrics_sum` route. Query `val
 
 Read with `FINAL` and group by `(process_id, event_seq)` to inspect source variants before joining. Identical retries collapse while conflicting payloads, reused batch indices and different seals remain visible. Join contexts by `(process_id, context_id)` and keep unsealed, incomplete and unresolved windows available for later resolution. `event_date_time` is the measured source time at nanosecond precision, which can precede the end of a clock-uncertain window. Use `clock_uncertain_since_unix_ns` to identify overlapping coverage affected by a clock discontinuity. [Object window and cohort rules](https://github.com/ethDreamer/pq-measurement-spec/blob/51beb1f1eec2b21ee5f71b7ff9007c5fa9963c07/spec/bandwidth.md#batches-seals-and-cohort-coverage)
 
+The current object-row contract covers aggregates, PTC votes, attestations, blocks, envelopes and full or partial data columns. Proposer preferences are accepted as a topic category and a coverage declaration, but the published object-row enum does not yet include them. Do not enable proposer-preference object rows until the producer and receiver share a contract that includes that kind.
+
 ### Output `xatu` configuration
 
 Output configuration to send sentry events to a [Xatu server](./server.md).

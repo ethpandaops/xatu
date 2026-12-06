@@ -1760,9 +1760,19 @@ async fn protocol_bandwidth_rejects_malformed_records_independently() {
     bad_context["data"]["protocol_io"]["waggle"]["negotiated_ids"] = json!(["/meshsub/1.3.0"]);
     append_log(&mut request, &bad_context);
 
-    // The positive batch has no seal or traffic context in this request.
+    for protocols in [
+        json!({}),
+        json!({"gossipsub": {"negotiated_ids": ["/meshsub/1.3.0"], "rx": {}}}),
+        json!({"gossipsub": {"negotiated_ids": ["/meshsub/1.3.0"], "rx": {
+            "objects": {"kinds": {}}
+        }}}),
+    ] {
+        bad_context["data"]["protocol_io"] = protocols;
+        append_log(&mut request, &bad_context);
+    }
+
     let response = h.logs().await.export(request).await.unwrap().into_inner();
-    assert_eq!(response.partial_success.unwrap().rejected_log_records, 15);
+    assert_eq!(response.partial_success.unwrap().rejected_log_records, 18);
     assert_eq!(h.take_events().len(), 1);
 }
 

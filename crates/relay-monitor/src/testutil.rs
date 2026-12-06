@@ -91,3 +91,26 @@ pub(crate) fn bid(slot: u64, block_hash: &str) -> serde_json::Value {
         "timestamp_ms": "1000",
     })
 }
+
+pub(crate) fn active_validators(count: u64) -> serde_json::Value {
+    let validators: Vec<serde_json::Value> = (0..count)
+        .map(|index| {
+            serde_json::json!({
+                "index": index.to_string(),
+                "balance": "32000000000",
+                "status": "active_ongoing",
+                "validator": {
+                    "pubkey": format!("0x{index:096x}"),
+                    "withdrawal_credentials": format!("0x{}", "00".repeat(32)),
+                    "effective_balance": "32000000000",
+                    "slashed": false,
+                    "activation_eligibility_epoch": "0",
+                    "activation_epoch": "0",
+                    "exit_epoch": "18446744073709551615",
+                    "withdrawable_epoch": "18446744073709551615",
+                },
+            })
+        })
+        .collect();
+    serde_json::json!({ "data": validators })
+}

@@ -153,10 +153,129 @@ message OtelClTrafficContext {
   google.protobuf.StringValue waggle_io_tx_dispatch_before_hook = 81;
   // Digest of a wire 0.6 source record, empty for legacy records
   string record_digest = 82;
+  // Protocol I/O capabilities are present
+  bool protocol_io_present = 83;
+  // Selected GossipSub protocol IDs
+  repeated string protocol_gossipsub_negotiated_ids = 84;
+  // Selected Waggle protocol IDs
+  repeated string protocol_waggle_negotiated_ids = 85;
+  // Protocol direction protocol
+  repeated string protocol_direction_protocol = 86;
+  // Protocol direction direction
+  repeated string protocol_direction_direction = 87;
+  // Directional total coverage status
+  repeated string protocol_direction_total_status = 88;
+  // Directional total source hook
+  repeated string protocol_direction_total_hook = 89;
+  // Directional total dispatch before source hook
+  repeated string protocol_direction_total_dispatch_before_hook = 90;
+  // Directional partition coverage status
+  repeated string protocol_direction_partition_status = 91;
+  // Directional partition source hook
+  repeated string protocol_direction_partition_hook = 92;
+  // Directional partition dispatch before source hook
+  repeated string protocol_direction_partition_dispatch_before_hook = 93;
+  // Topic resolver entry bound
+  repeated uint32 protocol_direction_id_topic_resolution_max_entries = 94;
+  // Topic resolver age bound in nanoseconds
+  repeated uint64 protocol_direction_id_topic_resolution_max_age_ns = 95;
+  // Local topic resolver evidence rule
+  repeated string protocol_direction_id_topic_resolution_evidence = 96;
+  // Native object accounting source hook
+  repeated string protocol_direction_objects_hook_hook = 97;
+  // Native object accounting dispatch before the source hook
+  repeated string protocol_direction_objects_hook_dispatch_before_hook = 98;
+  // Native object accounting follow-up in nanoseconds
+  repeated uint64 protocol_direction_objects_followup_ns = 99;
+  // Native object accounting maximum window length in nanoseconds
+  repeated uint64 protocol_direction_objects_max_window_ns = 100;
+  // Native object accounting maximum rows per window
+  repeated uint32 protocol_direction_objects_max_rows_per_window = 101;
+  // Native object accounting maximum pending windows
+  repeated uint32 protocol_direction_objects_max_pending_windows = 102;
+  // Topic category protocol family
+  repeated string protocol_category_protocol = 103;
+  // Topic category direction
+  repeated string protocol_category_direction = 104;
+  // Registered topic category
+  repeated string protocol_category_category = 105;
+  // Directional topic category coverage status
+  repeated string protocol_category_status = 106;
+  // Native object kind protocol family
+  repeated string protocol_object_protocol = 107;
+  // Native object kind direction
+  repeated string protocol_object_direction = 108;
+  // Registered native object kind
+  repeated string protocol_object_kind = 109;
+  // Owned frame coverage status
+  repeated string protocol_object_owned_frames = 110;
+  // Standalone reference control coverage status
+  repeated string protocol_object_reference_control = 111;
+  // Native identity rule
+  repeated string protocol_object_id_rule = 112;
+  // Native identity scope
+  repeated string protocol_object_id_scope = 113;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; genesis_date_time retains its legacy microsecond units.
   optional int64 genesis_date_time_unix_nano = 200012;
+  // Element-aligned NULL bitmap for protocol_direction_total_status: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_total_status_nulls = 100078;
+  // Element-aligned NULL bitmap for protocol_direction_total_hook: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_total_hook_nulls = 100079;
+  // Element-aligned NULL bitmap for protocol_direction_total_dispatch_before_hook: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_total_dispatch_before_hook_nulls = 100080;
+  // Element-aligned NULL bitmap for protocol_direction_partition_status: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_partition_status_nulls = 100081;
+  // Element-aligned NULL bitmap for protocol_direction_partition_hook: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_partition_hook_nulls = 100082;
+  // Element-aligned NULL bitmap for protocol_direction_partition_dispatch_before_hook: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_partition_dispatch_before_hook_nulls = 100083;
+  // Element-aligned NULL bitmap for protocol_direction_id_topic_resolution_max_entries: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_id_topic_resolution_max_entries_nulls = 100084;
+  // Element-aligned NULL bitmap for protocol_direction_id_topic_resolution_max_age_ns: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_id_topic_resolution_max_age_ns_nulls = 100085;
+  // Element-aligned NULL bitmap for protocol_direction_id_topic_resolution_evidence: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_id_topic_resolution_evidence_nulls = 100086;
+  // Element-aligned NULL bitmap for protocol_direction_objects_hook_hook: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_objects_hook_hook_nulls = 100087;
+  // Element-aligned NULL bitmap for protocol_direction_objects_hook_dispatch_before_hook: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_objects_hook_dispatch_before_hook_nulls = 100088;
+  // Element-aligned NULL bitmap for protocol_direction_objects_followup_ns: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_objects_followup_ns_nulls = 100089;
+  // Element-aligned NULL bitmap for protocol_direction_objects_max_window_ns: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_objects_max_window_ns_nulls = 100090;
+  // Element-aligned NULL bitmap for protocol_direction_objects_max_rows_per_window: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_objects_max_rows_per_window_nulls = 100091;
+  // Element-aligned NULL bitmap for protocol_direction_objects_max_pending_windows: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_direction_objects_max_pending_windows_nulls = 100092;
+  // Element-aligned NULL bitmap for protocol_object_owned_frames: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_object_owned_frames_nulls = 100100;
+  // Element-aligned NULL bitmap for protocol_object_reference_control: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_object_reference_control_nulls = 100101;
+  // Element-aligned NULL bitmap for protocol_object_id_rule: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_object_id_rule_nulls = 100102;
+  // Element-aligned NULL bitmap for protocol_object_id_scope: true means NULL, not a measured zero.
+  // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
+  repeated bool protocol_object_id_scope_nulls = 100103;
 }
 
 // Request for listing otel_cl_traffic_context records
@@ -312,6 +431,68 @@ message ListOtelClTrafficContextRequest {
   NullableStringFilter waggle_io_tx_hook = 71;
   // Filter by waggle_io_tx_dispatch_before_hook - Waggle TX dispatch or buffering before the hook, NULL when undeclared (optional)
   NullableStringFilter waggle_io_tx_dispatch_before_hook = 72;
+  // Filter by protocol_io_present - Protocol I/O capabilities are present (optional)
+  BoolFilter protocol_io_present = 104;
+  // Filter by protocol_gossipsub_negotiated_ids - Selected GossipSub protocol IDs (optional)
+  ArrayStringFilter protocol_gossipsub_negotiated_ids = 74;
+  // Filter by protocol_waggle_negotiated_ids - Selected Waggle protocol IDs (optional)
+  ArrayStringFilter protocol_waggle_negotiated_ids = 75;
+  // Filter by protocol_direction_protocol - Protocol direction protocol (optional)
+  ArrayStringFilter protocol_direction_protocol = 76;
+  // Filter by protocol_direction_direction - Protocol direction direction (optional)
+  ArrayStringFilter protocol_direction_direction = 77;
+  // Filter by protocol_direction_total_status - Directional total coverage status (optional)
+  ArrayStringFilter protocol_direction_total_status = 78;
+  // Filter by protocol_direction_total_hook - Directional total source hook (optional)
+  ArrayStringFilter protocol_direction_total_hook = 79;
+  // Filter by protocol_direction_total_dispatch_before_hook - Directional total dispatch before source hook (optional)
+  ArrayStringFilter protocol_direction_total_dispatch_before_hook = 80;
+  // Filter by protocol_direction_partition_status - Directional partition coverage status (optional)
+  ArrayStringFilter protocol_direction_partition_status = 81;
+  // Filter by protocol_direction_partition_hook - Directional partition source hook (optional)
+  ArrayStringFilter protocol_direction_partition_hook = 82;
+  // Filter by protocol_direction_partition_dispatch_before_hook - Directional partition dispatch before source hook (optional)
+  ArrayStringFilter protocol_direction_partition_dispatch_before_hook = 83;
+  // Filter by protocol_direction_id_topic_resolution_max_entries - Topic resolver entry bound (optional)
+  ArrayUInt32Filter protocol_direction_id_topic_resolution_max_entries = 84;
+  // Filter by protocol_direction_id_topic_resolution_max_age_ns - Topic resolver age bound in nanoseconds (optional)
+  ArrayUInt64Filter protocol_direction_id_topic_resolution_max_age_ns = 85;
+  // Filter by protocol_direction_id_topic_resolution_evidence - Local topic resolver evidence rule (optional)
+  ArrayStringFilter protocol_direction_id_topic_resolution_evidence = 86;
+  // Filter by protocol_direction_objects_hook_hook - Native object accounting source hook (optional)
+  ArrayStringFilter protocol_direction_objects_hook_hook = 87;
+  // Filter by protocol_direction_objects_hook_dispatch_before_hook - Native object accounting dispatch before the source hook (optional)
+  ArrayStringFilter protocol_direction_objects_hook_dispatch_before_hook = 88;
+  // Filter by protocol_direction_objects_followup_ns - Native object accounting follow-up in nanoseconds (optional)
+  ArrayUInt64Filter protocol_direction_objects_followup_ns = 89;
+  // Filter by protocol_direction_objects_max_window_ns - Native object accounting maximum window length in nanoseconds (optional)
+  ArrayUInt64Filter protocol_direction_objects_max_window_ns = 90;
+  // Filter by protocol_direction_objects_max_rows_per_window - Native object accounting maximum rows per window (optional)
+  ArrayUInt32Filter protocol_direction_objects_max_rows_per_window = 91;
+  // Filter by protocol_direction_objects_max_pending_windows - Native object accounting maximum pending windows (optional)
+  ArrayUInt32Filter protocol_direction_objects_max_pending_windows = 92;
+  // Filter by protocol_category_protocol - Topic category protocol family (optional)
+  ArrayStringFilter protocol_category_protocol = 93;
+  // Filter by protocol_category_direction - Topic category direction (optional)
+  ArrayStringFilter protocol_category_direction = 94;
+  // Filter by protocol_category_category - Registered topic category (optional)
+  ArrayStringFilter protocol_category_category = 95;
+  // Filter by protocol_category_status - Directional topic category coverage status (optional)
+  ArrayStringFilter protocol_category_status = 96;
+  // Filter by protocol_object_protocol - Native object kind protocol family (optional)
+  ArrayStringFilter protocol_object_protocol = 97;
+  // Filter by protocol_object_direction - Native object kind direction (optional)
+  ArrayStringFilter protocol_object_direction = 98;
+  // Filter by protocol_object_kind - Registered native object kind (optional)
+  ArrayStringFilter protocol_object_kind = 99;
+  // Filter by protocol_object_owned_frames - Owned frame coverage status (optional)
+  ArrayStringFilter protocol_object_owned_frames = 100;
+  // Filter by protocol_object_reference_control - Standalone reference control coverage status (optional)
+  ArrayStringFilter protocol_object_reference_control = 101;
+  // Filter by protocol_object_id_rule - Native identity rule (optional)
+  ArrayStringFilter protocol_object_id_rule = 102;
+  // Filter by protocol_object_id_scope - Native identity scope (optional)
+  ArrayStringFilter protocol_object_id_scope = 103;
 
   // The maximum number of otel_cl_traffic_context to return.
   // If unspecified, at most 100 items will be returned.

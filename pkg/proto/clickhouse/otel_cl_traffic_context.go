@@ -2264,6 +2264,978 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 		}
 	}
 
+	// Add filter for column: protocol_io_present
+	if req.ProtocolIoPresent != nil {
+		switch filter := req.ProtocolIoPresent.Filter.(type) {
+		case *BoolFilter_Eq:
+			qb.AddCondition("protocol_io_present", "=", filter.Eq)
+		case *BoolFilter_Ne:
+			qb.AddCondition("protocol_io_present", "!=", filter.Ne)
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_gossipsub_negotiated_ids
+	if req.ProtocolGossipsubNegotiatedIds != nil {
+		switch filter := req.ProtocolGossipsubNegotiatedIds.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_gossipsub_negotiated_ids", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_gossipsub_negotiated_ids", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_gossipsub_negotiated_ids", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_gossipsub_negotiated_ids", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_gossipsub_negotiated_ids", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_gossipsub_negotiated_ids", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_gossipsub_negotiated_ids", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_gossipsub_negotiated_ids", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_gossipsub_negotiated_ids")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_gossipsub_negotiated_ids")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_waggle_negotiated_ids
+	if req.ProtocolWaggleNegotiatedIds != nil {
+		switch filter := req.ProtocolWaggleNegotiatedIds.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_waggle_negotiated_ids", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_waggle_negotiated_ids", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_waggle_negotiated_ids", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_waggle_negotiated_ids", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_waggle_negotiated_ids", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_waggle_negotiated_ids", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_waggle_negotiated_ids", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_waggle_negotiated_ids", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_waggle_negotiated_ids")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_waggle_negotiated_ids")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_protocol
+	if req.ProtocolDirectionProtocol != nil {
+		switch filter := req.ProtocolDirectionProtocol.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_direction_protocol", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_direction_protocol", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_direction_protocol", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_direction_protocol", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_direction_protocol", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_direction_protocol", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_direction_protocol", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_direction_protocol", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_direction_protocol")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_direction_protocol")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_direction
+	if req.ProtocolDirectionDirection != nil {
+		switch filter := req.ProtocolDirectionDirection.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_direction_direction", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_direction_direction", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_direction_direction", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_direction_direction", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_direction_direction", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_direction_direction", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_direction_direction", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_direction_direction", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_direction_direction")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_direction_direction")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_total_status
+	if req.ProtocolDirectionTotalStatus != nil {
+		switch filter := req.ProtocolDirectionTotalStatus.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_total_status", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_total_status", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_total_status", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_status", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_status", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_status", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_status", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_status", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_total_status")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_total_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_total_hook
+	if req.ProtocolDirectionTotalHook != nil {
+		switch filter := req.ProtocolDirectionTotalHook.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_total_hook", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_total_hook", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_total_hook", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_hook", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_hook", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_hook", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_hook", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_hook", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_total_hook")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_total_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_total_dispatch_before_hook
+	if req.ProtocolDirectionTotalDispatchBeforeHook != nil {
+		switch filter := req.ProtocolDirectionTotalDispatchBeforeHook.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_total_dispatch_before_hook", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_total_dispatch_before_hook", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_total_dispatch_before_hook", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_dispatch_before_hook", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_dispatch_before_hook", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_dispatch_before_hook", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_dispatch_before_hook", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_total_dispatch_before_hook", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_total_dispatch_before_hook")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_total_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_partition_status
+	if req.ProtocolDirectionPartitionStatus != nil {
+		switch filter := req.ProtocolDirectionPartitionStatus.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_partition_status", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_partition_status", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_partition_status", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_status", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_status", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_status", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_status", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_status", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_partition_status")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_partition_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_partition_hook
+	if req.ProtocolDirectionPartitionHook != nil {
+		switch filter := req.ProtocolDirectionPartitionHook.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_partition_hook", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_partition_hook", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_partition_hook", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_hook", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_hook", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_hook", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_hook", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_hook", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_partition_hook")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_partition_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_partition_dispatch_before_hook
+	if req.ProtocolDirectionPartitionDispatchBeforeHook != nil {
+		switch filter := req.ProtocolDirectionPartitionDispatchBeforeHook.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_partition_dispatch_before_hook", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_partition_dispatch_before_hook", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_partition_dispatch_before_hook", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_dispatch_before_hook", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_dispatch_before_hook", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_dispatch_before_hook", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_dispatch_before_hook", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_partition_dispatch_before_hook", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_partition_dispatch_before_hook")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_partition_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_id_topic_resolution_max_entries
+	if req.ProtocolDirectionIdTopicResolutionMaxEntries != nil {
+		switch filter := req.ProtocolDirectionIdTopicResolutionMaxEntries.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_id_topic_resolution_max_entries", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_id_topic_resolution_max_entries", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_id_topic_resolution_max_entries", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_entries", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_entries", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_entries", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_entries", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_entries", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_id_topic_resolution_max_entries")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_id_topic_resolution_max_entries")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_id_topic_resolution_max_age_ns
+	if req.ProtocolDirectionIdTopicResolutionMaxAgeNs != nil {
+		switch filter := req.ProtocolDirectionIdTopicResolutionMaxAgeNs.Filter.(type) {
+		case *ArrayUInt64Filter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_id_topic_resolution_max_age_ns", filter.Has)
+		case *ArrayUInt64Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_id_topic_resolution_max_age_ns", UInt64SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt64Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_id_topic_resolution_max_age_ns", UInt64SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt64Filter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_age_ns", "=", filter.LengthEq)
+		case *ArrayUInt64Filter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_age_ns", ">", filter.LengthGt)
+		case *ArrayUInt64Filter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_age_ns", ">=", filter.LengthGte)
+		case *ArrayUInt64Filter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_age_ns", "<", filter.LengthLt)
+		case *ArrayUInt64Filter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_max_age_ns", "<=", filter.LengthLte)
+		case *ArrayUInt64Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_id_topic_resolution_max_age_ns")
+		case *ArrayUInt64Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_id_topic_resolution_max_age_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_id_topic_resolution_evidence
+	if req.ProtocolDirectionIdTopicResolutionEvidence != nil {
+		switch filter := req.ProtocolDirectionIdTopicResolutionEvidence.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_id_topic_resolution_evidence", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_id_topic_resolution_evidence", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_id_topic_resolution_evidence", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_evidence", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_evidence", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_evidence", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_evidence", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_id_topic_resolution_evidence", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_id_topic_resolution_evidence")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_id_topic_resolution_evidence")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_objects_hook_hook
+	if req.ProtocolDirectionObjectsHookHook != nil {
+		switch filter := req.ProtocolDirectionObjectsHookHook.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_objects_hook_hook", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_objects_hook_hook", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_objects_hook_hook", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_hook", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_hook", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_hook", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_hook", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_hook", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_objects_hook_hook")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_objects_hook_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_objects_hook_dispatch_before_hook
+	if req.ProtocolDirectionObjectsHookDispatchBeforeHook != nil {
+		switch filter := req.ProtocolDirectionObjectsHookDispatchBeforeHook.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_objects_hook_dispatch_before_hook", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_objects_hook_dispatch_before_hook", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_objects_hook_dispatch_before_hook", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_dispatch_before_hook", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_dispatch_before_hook", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_dispatch_before_hook", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_dispatch_before_hook", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_hook_dispatch_before_hook", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_objects_hook_dispatch_before_hook")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_objects_hook_dispatch_before_hook")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_objects_followup_ns
+	if req.ProtocolDirectionObjectsFollowupNs != nil {
+		switch filter := req.ProtocolDirectionObjectsFollowupNs.Filter.(type) {
+		case *ArrayUInt64Filter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_objects_followup_ns", filter.Has)
+		case *ArrayUInt64Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_objects_followup_ns", UInt64SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt64Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_objects_followup_ns", UInt64SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt64Filter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_followup_ns", "=", filter.LengthEq)
+		case *ArrayUInt64Filter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_followup_ns", ">", filter.LengthGt)
+		case *ArrayUInt64Filter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_followup_ns", ">=", filter.LengthGte)
+		case *ArrayUInt64Filter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_followup_ns", "<", filter.LengthLt)
+		case *ArrayUInt64Filter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_followup_ns", "<=", filter.LengthLte)
+		case *ArrayUInt64Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_objects_followup_ns")
+		case *ArrayUInt64Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_objects_followup_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_objects_max_window_ns
+	if req.ProtocolDirectionObjectsMaxWindowNs != nil {
+		switch filter := req.ProtocolDirectionObjectsMaxWindowNs.Filter.(type) {
+		case *ArrayUInt64Filter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_objects_max_window_ns", filter.Has)
+		case *ArrayUInt64Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_objects_max_window_ns", UInt64SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt64Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_objects_max_window_ns", UInt64SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt64Filter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_window_ns", "=", filter.LengthEq)
+		case *ArrayUInt64Filter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_window_ns", ">", filter.LengthGt)
+		case *ArrayUInt64Filter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_window_ns", ">=", filter.LengthGte)
+		case *ArrayUInt64Filter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_window_ns", "<", filter.LengthLt)
+		case *ArrayUInt64Filter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_window_ns", "<=", filter.LengthLte)
+		case *ArrayUInt64Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_objects_max_window_ns")
+		case *ArrayUInt64Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_objects_max_window_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_objects_max_rows_per_window
+	if req.ProtocolDirectionObjectsMaxRowsPerWindow != nil {
+		switch filter := req.ProtocolDirectionObjectsMaxRowsPerWindow.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_objects_max_rows_per_window", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_objects_max_rows_per_window", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_objects_max_rows_per_window", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_rows_per_window", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_rows_per_window", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_rows_per_window", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_rows_per_window", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_rows_per_window", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_objects_max_rows_per_window")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_objects_max_rows_per_window")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_direction_objects_max_pending_windows
+	if req.ProtocolDirectionObjectsMaxPendingWindows != nil {
+		switch filter := req.ProtocolDirectionObjectsMaxPendingWindows.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("_t.protocol_direction_objects_max_pending_windows", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_direction_objects_max_pending_windows", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_direction_objects_max_pending_windows", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_pending_windows", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_pending_windows", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_pending_windows", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_pending_windows", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_direction_objects_max_pending_windows", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_direction_objects_max_pending_windows")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_direction_objects_max_pending_windows")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_category_protocol
+	if req.ProtocolCategoryProtocol != nil {
+		switch filter := req.ProtocolCategoryProtocol.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_category_protocol", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_category_protocol", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_category_protocol", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_category_protocol", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_category_protocol", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_category_protocol", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_category_protocol", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_category_protocol", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_category_protocol")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_category_protocol")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_category_direction
+	if req.ProtocolCategoryDirection != nil {
+		switch filter := req.ProtocolCategoryDirection.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_category_direction", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_category_direction", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_category_direction", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_category_direction", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_category_direction", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_category_direction", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_category_direction", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_category_direction", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_category_direction")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_category_direction")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_category_category
+	if req.ProtocolCategoryCategory != nil {
+		switch filter := req.ProtocolCategoryCategory.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_category_category", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_category_category", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_category_category", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_category_category", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_category_category", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_category_category", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_category_category", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_category_category", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_category_category")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_category_category")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_category_status
+	if req.ProtocolCategoryStatus != nil {
+		switch filter := req.ProtocolCategoryStatus.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_category_status", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_category_status", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_category_status", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_category_status", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_category_status", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_category_status", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_category_status", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_category_status", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_category_status")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_category_status")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_object_protocol
+	if req.ProtocolObjectProtocol != nil {
+		switch filter := req.ProtocolObjectProtocol.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_object_protocol", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_object_protocol", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_object_protocol", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_object_protocol", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_object_protocol", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_object_protocol", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_object_protocol", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_object_protocol", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_object_protocol")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_object_protocol")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_object_direction
+	if req.ProtocolObjectDirection != nil {
+		switch filter := req.ProtocolObjectDirection.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_object_direction", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_object_direction", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_object_direction", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_object_direction", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_object_direction", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_object_direction", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_object_direction", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_object_direction", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_object_direction")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_object_direction")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_object_kind
+	if req.ProtocolObjectKind != nil {
+		switch filter := req.ProtocolObjectKind.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("protocol_object_kind", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("protocol_object_kind", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("protocol_object_kind", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("protocol_object_kind", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("protocol_object_kind", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("protocol_object_kind", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("protocol_object_kind", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("protocol_object_kind", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("protocol_object_kind")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("protocol_object_kind")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_object_owned_frames
+	if req.ProtocolObjectOwnedFrames != nil {
+		switch filter := req.ProtocolObjectOwnedFrames.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_object_owned_frames", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_object_owned_frames", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_object_owned_frames", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_object_owned_frames", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_object_owned_frames", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_object_owned_frames", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_object_owned_frames", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_object_owned_frames", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_object_owned_frames")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_object_owned_frames")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_object_reference_control
+	if req.ProtocolObjectReferenceControl != nil {
+		switch filter := req.ProtocolObjectReferenceControl.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_object_reference_control", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_object_reference_control", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_object_reference_control", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_object_reference_control", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_object_reference_control", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_object_reference_control", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_object_reference_control", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_object_reference_control", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_object_reference_control")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_object_reference_control")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_object_id_rule
+	if req.ProtocolObjectIdRule != nil {
+		switch filter := req.ProtocolObjectIdRule.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_object_id_rule", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_object_id_rule", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_object_id_rule", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_rule", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_rule", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_rule", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_rule", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_rule", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_object_id_rule")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_object_id_rule")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: protocol_object_id_scope
+	if req.ProtocolObjectIdScope != nil {
+		switch filter := req.ProtocolObjectIdScope.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("_t.protocol_object_id_scope", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("_t.protocol_object_id_scope", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("_t.protocol_object_id_scope", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_scope", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_scope", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_scope", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_scope", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("_t.protocol_object_id_scope", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("_t.protocol_object_id_scope")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("_t.protocol_object_id_scope")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2361,7 +3333,7 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_validators_root", "genesis_date_time", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "descriptor_id", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_validators_root", "genesis_date_time", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "descriptor_id", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest", "protocol_io_present", "protocol_gossipsub_negotiated_ids", "protocol_waggle_negotiated_ids", "protocol_direction_protocol", "protocol_direction_direction", "protocol_direction_total_status", "protocol_direction_total_hook", "protocol_direction_total_dispatch_before_hook", "protocol_direction_partition_status", "protocol_direction_partition_hook", "protocol_direction_partition_dispatch_before_hook", "protocol_direction_id_topic_resolution_max_entries", "protocol_direction_id_topic_resolution_max_age_ns", "protocol_direction_id_topic_resolution_evidence", "protocol_direction_objects_hook_hook", "protocol_direction_objects_hook_dispatch_before_hook", "protocol_direction_objects_followup_ns", "protocol_direction_objects_max_window_ns", "protocol_direction_objects_max_rows_per_window", "protocol_direction_objects_max_pending_windows", "protocol_category_protocol", "protocol_category_direction", "protocol_category_category", "protocol_category_status", "protocol_object_protocol", "protocol_object_direction", "protocol_object_kind", "protocol_object_owned_frames", "protocol_object_reference_control", "protocol_object_id_rule", "protocol_object_id_scope"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2375,7 +3347,7 @@ func BuildListOtelClTrafficContextQuery(req *ListOtelClTrafficContextRequest, op
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest", "protocol_io_present", "protocol_gossipsub_negotiated_ids", "protocol_waggle_negotiated_ids", "protocol_direction_protocol", "protocol_direction_direction", "arrayMap(x -> coalesce(x, ''), `protocol_direction_total_status`) AS `protocol_direction_total_status`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_total_status`) AS `protocol_direction_total_status_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_total_hook`) AS `protocol_direction_total_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_total_hook`) AS `protocol_direction_total_hook_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_total_dispatch_before_hook`) AS `protocol_direction_total_dispatch_before_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_total_dispatch_before_hook`) AS `protocol_direction_total_dispatch_before_hook_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_partition_status`) AS `protocol_direction_partition_status`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_partition_status`) AS `protocol_direction_partition_status_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_partition_hook`) AS `protocol_direction_partition_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_partition_hook`) AS `protocol_direction_partition_hook_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_partition_dispatch_before_hook`) AS `protocol_direction_partition_dispatch_before_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_partition_dispatch_before_hook`) AS `protocol_direction_partition_dispatch_before_hook_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_id_topic_resolution_max_entries`) AS `protocol_direction_id_topic_resolution_max_entries`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_id_topic_resolution_max_entries`) AS `protocol_direction_id_topic_resolution_max_entries_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_id_topic_resolution_max_age_ns`) AS `protocol_direction_id_topic_resolution_max_age_ns`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_id_topic_resolution_max_age_ns`) AS `protocol_direction_id_topic_resolution_max_age_ns_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_id_topic_resolution_evidence`) AS `protocol_direction_id_topic_resolution_evidence`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_id_topic_resolution_evidence`) AS `protocol_direction_id_topic_resolution_evidence_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_objects_hook_hook`) AS `protocol_direction_objects_hook_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_hook_hook`) AS `protocol_direction_objects_hook_hook_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_objects_hook_dispatch_before_hook`) AS `protocol_direction_objects_hook_dispatch_before_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_hook_dispatch_before_hook`) AS `protocol_direction_objects_hook_dispatch_before_hook_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_objects_followup_ns`) AS `protocol_direction_objects_followup_ns`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_followup_ns`) AS `protocol_direction_objects_followup_ns_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_objects_max_window_ns`) AS `protocol_direction_objects_max_window_ns`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_max_window_ns`) AS `protocol_direction_objects_max_window_ns_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_objects_max_rows_per_window`) AS `protocol_direction_objects_max_rows_per_window`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_max_rows_per_window`) AS `protocol_direction_objects_max_rows_per_window_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_objects_max_pending_windows`) AS `protocol_direction_objects_max_pending_windows`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_max_pending_windows`) AS `protocol_direction_objects_max_pending_windows_nulls`", "protocol_category_protocol", "protocol_category_direction", "protocol_category_category", "protocol_category_status", "protocol_object_protocol", "protocol_object_direction", "protocol_object_kind", "arrayMap(x -> coalesce(x, ''), `protocol_object_owned_frames`) AS `protocol_object_owned_frames`", "arrayMap(x -> isNull(x), `_t`.`protocol_object_owned_frames`) AS `protocol_object_owned_frames_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_object_reference_control`) AS `protocol_object_reference_control`", "arrayMap(x -> isNull(x), `_t`.`protocol_object_reference_control`) AS `protocol_object_reference_control_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_object_id_rule`) AS `protocol_object_id_rule`", "arrayMap(x -> isNull(x), `_t`.`protocol_object_id_rule`) AS `protocol_object_id_rule_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_object_id_scope`) AS `protocol_object_id_scope`", "arrayMap(x -> isNull(x), `_t`.`protocol_object_id_scope`) AS `protocol_object_id_scope_nulls`"}
 
 	return BuildParameterizedQuery("otel_cl_traffic_context", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2395,7 +3367,7 @@ func BuildGetOtelClTrafficContextQuery(req *GetOtelClTrafficContextRequest, opti
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_duration_ns", "client_version", "network_library_revision", "instrumentation_revision", "deployment_ref", "subscription_config_ref", "arrayMap(x -> toUInt32(x), `descriptor_id`) AS `descriptor_id`", "descriptor_category", "descriptor_protocol", "descriptor_representation", "descriptor_encoding", "descriptor_rx_status", "descriptor_rx_hook", "descriptor_rx_dispatch_before_hook", "descriptor_tx_status", "descriptor_tx_hook", "descriptor_tx_dispatch_before_hook", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "stream_io_rx_status", "stream_io_rx_hook", "stream_io_rx_dispatch_before_hook", "stream_io_tx_status", "stream_io_tx_hook", "stream_io_tx_dispatch_before_hook", "rpc_io_rx_hook", "rpc_io_rx_dispatch_before_hook", "rpc_io_tx_hook", "rpc_io_tx_dispatch_before_hook", "rpc_io_method", "rpc_io_rx_status", "rpc_io_tx_status", "waggle_io_category", "waggle_io_protocol", "waggle_io_network_library_revision", "waggle_io_rx_status", "waggle_io_rx_hook", "waggle_io_rx_dispatch_before_hook", "waggle_io_tx_status", "waggle_io_tx_hook", "waggle_io_tx_dispatch_before_hook", "record_digest", "protocol_io_present", "protocol_gossipsub_negotiated_ids", "protocol_waggle_negotiated_ids", "protocol_direction_protocol", "protocol_direction_direction", "arrayMap(x -> coalesce(x, ''), `protocol_direction_total_status`) AS `protocol_direction_total_status`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_total_status`) AS `protocol_direction_total_status_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_total_hook`) AS `protocol_direction_total_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_total_hook`) AS `protocol_direction_total_hook_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_total_dispatch_before_hook`) AS `protocol_direction_total_dispatch_before_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_total_dispatch_before_hook`) AS `protocol_direction_total_dispatch_before_hook_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_partition_status`) AS `protocol_direction_partition_status`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_partition_status`) AS `protocol_direction_partition_status_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_partition_hook`) AS `protocol_direction_partition_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_partition_hook`) AS `protocol_direction_partition_hook_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_partition_dispatch_before_hook`) AS `protocol_direction_partition_dispatch_before_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_partition_dispatch_before_hook`) AS `protocol_direction_partition_dispatch_before_hook_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_id_topic_resolution_max_entries`) AS `protocol_direction_id_topic_resolution_max_entries`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_id_topic_resolution_max_entries`) AS `protocol_direction_id_topic_resolution_max_entries_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_id_topic_resolution_max_age_ns`) AS `protocol_direction_id_topic_resolution_max_age_ns`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_id_topic_resolution_max_age_ns`) AS `protocol_direction_id_topic_resolution_max_age_ns_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_id_topic_resolution_evidence`) AS `protocol_direction_id_topic_resolution_evidence`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_id_topic_resolution_evidence`) AS `protocol_direction_id_topic_resolution_evidence_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_objects_hook_hook`) AS `protocol_direction_objects_hook_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_hook_hook`) AS `protocol_direction_objects_hook_hook_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_direction_objects_hook_dispatch_before_hook`) AS `protocol_direction_objects_hook_dispatch_before_hook`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_hook_dispatch_before_hook`) AS `protocol_direction_objects_hook_dispatch_before_hook_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_objects_followup_ns`) AS `protocol_direction_objects_followup_ns`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_followup_ns`) AS `protocol_direction_objects_followup_ns_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_objects_max_window_ns`) AS `protocol_direction_objects_max_window_ns`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_max_window_ns`) AS `protocol_direction_objects_max_window_ns_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_objects_max_rows_per_window`) AS `protocol_direction_objects_max_rows_per_window`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_max_rows_per_window`) AS `protocol_direction_objects_max_rows_per_window_nulls`", "arrayMap(x -> coalesce(x, 0), `protocol_direction_objects_max_pending_windows`) AS `protocol_direction_objects_max_pending_windows`", "arrayMap(x -> isNull(x), `_t`.`protocol_direction_objects_max_pending_windows`) AS `protocol_direction_objects_max_pending_windows_nulls`", "protocol_category_protocol", "protocol_category_direction", "protocol_category_category", "protocol_category_status", "protocol_object_protocol", "protocol_object_direction", "protocol_object_kind", "arrayMap(x -> coalesce(x, ''), `protocol_object_owned_frames`) AS `protocol_object_owned_frames`", "arrayMap(x -> isNull(x), `_t`.`protocol_object_owned_frames`) AS `protocol_object_owned_frames_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_object_reference_control`) AS `protocol_object_reference_control`", "arrayMap(x -> isNull(x), `_t`.`protocol_object_reference_control`) AS `protocol_object_reference_control_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_object_id_rule`) AS `protocol_object_id_rule`", "arrayMap(x -> isNull(x), `_t`.`protocol_object_id_rule`) AS `protocol_object_id_rule_nulls`", "arrayMap(x -> coalesce(x, ''), `protocol_object_id_scope`) AS `protocol_object_id_scope`", "arrayMap(x -> isNull(x), `_t`.`protocol_object_id_scope`) AS `protocol_object_id_scope_nulls`"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_cl_traffic_context", columns, qb, orderByClause, 1, 0, options...)

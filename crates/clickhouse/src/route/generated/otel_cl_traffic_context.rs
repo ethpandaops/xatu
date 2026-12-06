@@ -84,6 +84,37 @@ pub(crate) struct Batch {
     pub(crate) waggle_io_tx_hook: Nullable<StrCol>,
     pub(crate) waggle_io_tx_dispatch_before_hook: Nullable<StrCol>,
     pub(crate) record_digest: StrCol,
+    pub(crate) protocol_io_present: Col<bool>,
+    pub(crate) protocol_gossipsub_negotiated_ids: Arr<String>,
+    pub(crate) protocol_waggle_negotiated_ids: Arr<String>,
+    pub(crate) protocol_direction_protocol: Arr<String>,
+    pub(crate) protocol_direction_direction: Arr<String>,
+    pub(crate) protocol_direction_total_status: Arr<Option<String>>,
+    pub(crate) protocol_direction_total_hook: Arr<Option<String>>,
+    pub(crate) protocol_direction_total_dispatch_before_hook: Arr<Option<String>>,
+    pub(crate) protocol_direction_partition_status: Arr<Option<String>>,
+    pub(crate) protocol_direction_partition_hook: Arr<Option<String>>,
+    pub(crate) protocol_direction_partition_dispatch_before_hook: Arr<Option<String>>,
+    pub(crate) protocol_direction_id_topic_resolution_max_entries: Arr<Option<u32>>,
+    pub(crate) protocol_direction_id_topic_resolution_max_age_ns: Arr<Option<u64>>,
+    pub(crate) protocol_direction_id_topic_resolution_evidence: Arr<Option<String>>,
+    pub(crate) protocol_direction_objects_hook_hook: Arr<Option<String>>,
+    pub(crate) protocol_direction_objects_hook_dispatch_before_hook: Arr<Option<String>>,
+    pub(crate) protocol_direction_objects_followup_ns: Arr<Option<u64>>,
+    pub(crate) protocol_direction_objects_max_window_ns: Arr<Option<u64>>,
+    pub(crate) protocol_direction_objects_max_rows_per_window: Arr<Option<u32>>,
+    pub(crate) protocol_direction_objects_max_pending_windows: Arr<Option<u32>>,
+    pub(crate) protocol_category_protocol: Arr<String>,
+    pub(crate) protocol_category_direction: Arr<String>,
+    pub(crate) protocol_category_category: Arr<String>,
+    pub(crate) protocol_category_status: Arr<String>,
+    pub(crate) protocol_object_protocol: Arr<String>,
+    pub(crate) protocol_object_direction: Arr<String>,
+    pub(crate) protocol_object_kind: Arr<String>,
+    pub(crate) protocol_object_owned_frames: Arr<Option<String>>,
+    pub(crate) protocol_object_reference_control: Arr<Option<String>>,
+    pub(crate) protocol_object_id_rule: Arr<Option<String>>,
+    pub(crate) protocol_object_id_scope: Arr<Option<String>>,
     pub(crate) rows: usize,
 }
 
@@ -216,6 +247,37 @@ impl crate::route::GeneratedBatch for Batch {
         "waggle_io_tx_hook",
         "waggle_io_tx_dispatch_before_hook",
         "record_digest",
+        "protocol_io_present",
+        "protocol_gossipsub_negotiated_ids",
+        "protocol_waggle_negotiated_ids",
+        "protocol_direction_protocol",
+        "protocol_direction_direction",
+        "protocol_direction_total_status",
+        "protocol_direction_total_hook",
+        "protocol_direction_total_dispatch_before_hook",
+        "protocol_direction_partition_status",
+        "protocol_direction_partition_hook",
+        "protocol_direction_partition_dispatch_before_hook",
+        "protocol_direction_id_topic_resolution_max_entries",
+        "protocol_direction_id_topic_resolution_max_age_ns",
+        "protocol_direction_id_topic_resolution_evidence",
+        "protocol_direction_objects_hook_hook",
+        "protocol_direction_objects_hook_dispatch_before_hook",
+        "protocol_direction_objects_followup_ns",
+        "protocol_direction_objects_max_window_ns",
+        "protocol_direction_objects_max_rows_per_window",
+        "protocol_direction_objects_max_pending_windows",
+        "protocol_category_protocol",
+        "protocol_category_direction",
+        "protocol_category_category",
+        "protocol_category_status",
+        "protocol_object_protocol",
+        "protocol_object_direction",
+        "protocol_object_kind",
+        "protocol_object_owned_frames",
+        "protocol_object_reference_control",
+        "protocol_object_id_rule",
+        "protocol_object_id_scope",
     ];
 
     fn rows(&self) -> usize {
@@ -338,6 +400,68 @@ impl crate::route::GeneratedBatch for Batch {
         self.waggle_io_tx_dispatch_before_hook
             .encode_into(&mut b, "waggle_io_tx_dispatch_before_hook")?;
         self.record_digest.encode_into(&mut b, "record_digest")?;
+        self.protocol_io_present
+            .encode_into(&mut b, "protocol_io_present")?;
+        self.protocol_gossipsub_negotiated_ids
+            .encode_into(&mut b, "protocol_gossipsub_negotiated_ids")?;
+        self.protocol_waggle_negotiated_ids
+            .encode_into(&mut b, "protocol_waggle_negotiated_ids")?;
+        self.protocol_direction_protocol
+            .encode_into(&mut b, "protocol_direction_protocol")?;
+        self.protocol_direction_direction
+            .encode_into(&mut b, "protocol_direction_direction")?;
+        self.protocol_direction_total_status
+            .encode_into(&mut b, "protocol_direction_total_status")?;
+        self.protocol_direction_total_hook
+            .encode_into(&mut b, "protocol_direction_total_hook")?;
+        self.protocol_direction_total_dispatch_before_hook
+            .encode_into(&mut b, "protocol_direction_total_dispatch_before_hook")?;
+        self.protocol_direction_partition_status
+            .encode_into(&mut b, "protocol_direction_partition_status")?;
+        self.protocol_direction_partition_hook
+            .encode_into(&mut b, "protocol_direction_partition_hook")?;
+        self.protocol_direction_partition_dispatch_before_hook
+            .encode_into(&mut b, "protocol_direction_partition_dispatch_before_hook")?;
+        self.protocol_direction_id_topic_resolution_max_entries
+            .encode_into(&mut b, "protocol_direction_id_topic_resolution_max_entries")?;
+        self.protocol_direction_id_topic_resolution_max_age_ns
+            .encode_into(&mut b, "protocol_direction_id_topic_resolution_max_age_ns")?;
+        self.protocol_direction_id_topic_resolution_evidence
+            .encode_into(&mut b, "protocol_direction_id_topic_resolution_evidence")?;
+        self.protocol_direction_objects_hook_hook
+            .encode_into(&mut b, "protocol_direction_objects_hook_hook")?;
+        self.protocol_direction_objects_hook_dispatch_before_hook
+            .encode_into(&mut b, "protocol_direction_objects_hook_dispatch_before_hook")?;
+        self.protocol_direction_objects_followup_ns
+            .encode_into(&mut b, "protocol_direction_objects_followup_ns")?;
+        self.protocol_direction_objects_max_window_ns
+            .encode_into(&mut b, "protocol_direction_objects_max_window_ns")?;
+        self.protocol_direction_objects_max_rows_per_window
+            .encode_into(&mut b, "protocol_direction_objects_max_rows_per_window")?;
+        self.protocol_direction_objects_max_pending_windows
+            .encode_into(&mut b, "protocol_direction_objects_max_pending_windows")?;
+        self.protocol_category_protocol
+            .encode_into(&mut b, "protocol_category_protocol")?;
+        self.protocol_category_direction
+            .encode_into(&mut b, "protocol_category_direction")?;
+        self.protocol_category_category
+            .encode_into(&mut b, "protocol_category_category")?;
+        self.protocol_category_status
+            .encode_into(&mut b, "protocol_category_status")?;
+        self.protocol_object_protocol
+            .encode_into(&mut b, "protocol_object_protocol")?;
+        self.protocol_object_direction
+            .encode_into(&mut b, "protocol_object_direction")?;
+        self.protocol_object_kind
+            .encode_into(&mut b, "protocol_object_kind")?;
+        self.protocol_object_owned_frames
+            .encode_into(&mut b, "protocol_object_owned_frames")?;
+        self.protocol_object_reference_control
+            .encode_into(&mut b, "protocol_object_reference_control")?;
+        self.protocol_object_id_rule
+            .encode_into(&mut b, "protocol_object_id_rule")?;
+        self.protocol_object_id_scope
+            .encode_into(&mut b, "protocol_object_id_scope")?;
         Ok(b)
     }
 
@@ -503,6 +627,124 @@ impl crate::route::GeneratedBatch for Batch {
                     self.waggle_io_tx_dispatch_before_hook.snap(i),
                 );
                 r.insert("record_digest".into(), self.record_digest.snap(i));
+                r.insert("protocol_io_present".into(), self.protocol_io_present.snap(i));
+                r.insert(
+                    "protocol_gossipsub_negotiated_ids".into(),
+                    self.protocol_gossipsub_negotiated_ids.snap(i),
+                );
+                r.insert(
+                    "protocol_waggle_negotiated_ids".into(),
+                    self.protocol_waggle_negotiated_ids.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_protocol".into(),
+                    self.protocol_direction_protocol.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_direction".into(),
+                    self.protocol_direction_direction.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_total_status".into(),
+                    self.protocol_direction_total_status.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_total_hook".into(),
+                    self.protocol_direction_total_hook.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_total_dispatch_before_hook".into(),
+                    self.protocol_direction_total_dispatch_before_hook.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_partition_status".into(),
+                    self.protocol_direction_partition_status.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_partition_hook".into(),
+                    self.protocol_direction_partition_hook.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_partition_dispatch_before_hook".into(),
+                    self.protocol_direction_partition_dispatch_before_hook.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_id_topic_resolution_max_entries".into(),
+                    self.protocol_direction_id_topic_resolution_max_entries.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_id_topic_resolution_max_age_ns".into(),
+                    self.protocol_direction_id_topic_resolution_max_age_ns.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_id_topic_resolution_evidence".into(),
+                    self.protocol_direction_id_topic_resolution_evidence.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_objects_hook_hook".into(),
+                    self.protocol_direction_objects_hook_hook.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_objects_hook_dispatch_before_hook".into(),
+                    self.protocol_direction_objects_hook_dispatch_before_hook.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_objects_followup_ns".into(),
+                    self.protocol_direction_objects_followup_ns.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_objects_max_window_ns".into(),
+                    self.protocol_direction_objects_max_window_ns.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_objects_max_rows_per_window".into(),
+                    self.protocol_direction_objects_max_rows_per_window.snap(i),
+                );
+                r.insert(
+                    "protocol_direction_objects_max_pending_windows".into(),
+                    self.protocol_direction_objects_max_pending_windows.snap(i),
+                );
+                r.insert(
+                    "protocol_category_protocol".into(),
+                    self.protocol_category_protocol.snap(i),
+                );
+                r.insert(
+                    "protocol_category_direction".into(),
+                    self.protocol_category_direction.snap(i),
+                );
+                r.insert(
+                    "protocol_category_category".into(),
+                    self.protocol_category_category.snap(i),
+                );
+                r.insert(
+                    "protocol_category_status".into(),
+                    self.protocol_category_status.snap(i),
+                );
+                r.insert(
+                    "protocol_object_protocol".into(),
+                    self.protocol_object_protocol.snap(i),
+                );
+                r.insert(
+                    "protocol_object_direction".into(),
+                    self.protocol_object_direction.snap(i),
+                );
+                r.insert("protocol_object_kind".into(), self.protocol_object_kind.snap(i));
+                r.insert(
+                    "protocol_object_owned_frames".into(),
+                    self.protocol_object_owned_frames.snap(i),
+                );
+                r.insert(
+                    "protocol_object_reference_control".into(),
+                    self.protocol_object_reference_control.snap(i),
+                );
+                r.insert(
+                    "protocol_object_id_rule".into(),
+                    self.protocol_object_id_rule.snap(i),
+                );
+                r.insert(
+                    "protocol_object_id_scope".into(),
+                    self.protocol_object_id_scope.snap(i),
+                );
                 r
             })
             .collect()
@@ -805,6 +1047,300 @@ impl Flatten for Batch {
         ));
         self.record_digest
             .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
+        self.protocol_io_present.push(p.protocol_io.as_ref().is_some());
+        self.protocol_gossipsub_negotiated_ids.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.gossipsub_negotiated_ids.as_slice()),
+        );
+        self.protocol_waggle_negotiated_ids.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.waggle_negotiated_ids.as_slice()),
+        );
+        self.protocol_direction_protocol.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| x.protocol.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_direction.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| x.direction.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_total_status.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| nonempty(x.total.as_ref().map_or("", |x| x.status.as_str())).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_total_hook.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| nonempty(x.total.as_ref().map_or("", |x| x.hook.as_str())).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_total_dispatch_before_hook.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    nonempty(x.total.as_ref().map_or("", |x| x.dispatch_before_hook.as_str()))
+                        .map(str::to_owned)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_partition_status.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| nonempty(x.partition.as_ref().map_or("", |x| x.status.as_str())).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_partition_hook.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| nonempty(x.partition.as_ref().map_or("", |x| x.hook.as_str())).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_partition_dispatch_before_hook.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    nonempty(
+                        x.partition
+                            .as_ref()
+                            .map_or("", |x| x.dispatch_before_hook.as_str()),
+                    )
+                    .map(str::to_owned)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_id_topic_resolution_max_entries.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    x.id_topic_resolution
+                        .as_ref()
+                        .and_then(|x| x.max_entries.as_ref())
+                        .map(|v| v.value)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_id_topic_resolution_max_age_ns.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    x.id_topic_resolution
+                        .as_ref()
+                        .and_then(|x| x.max_age_ns.as_ref())
+                        .map(|v| v.value)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_id_topic_resolution_evidence.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    nonempty(x.id_topic_resolution.as_ref().map_or("", |x| x.evidence.as_str()))
+                        .map(str::to_owned)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_objects_hook_hook.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    nonempty(
+                        x.objects
+                            .as_ref()
+                            .and_then(|x| x.hook.as_ref())
+                            .map_or("", |x| x.hook.as_str()),
+                    )
+                    .map(str::to_owned)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_objects_hook_dispatch_before_hook.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    nonempty(
+                        x.objects
+                            .as_ref()
+                            .and_then(|x| x.hook.as_ref())
+                            .map_or("", |x| x.dispatch_before_hook.as_str()),
+                    )
+                    .map(str::to_owned)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_objects_followup_ns.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    x.objects
+                        .as_ref()
+                        .and_then(|x| x.followup_ns.as_ref())
+                        .map(|v| v.value)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_objects_max_window_ns.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    x.objects
+                        .as_ref()
+                        .and_then(|x| x.max_window_ns.as_ref())
+                        .map(|v| v.value)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_objects_max_rows_per_window.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    x.objects
+                        .as_ref()
+                        .and_then(|x| x.max_rows_per_window.as_ref())
+                        .map(|v| v.value)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_direction_objects_max_pending_windows.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.directions.as_slice())
+                .iter()
+                .map(|x| {
+                    x.objects
+                        .as_ref()
+                        .and_then(|x| x.max_pending_windows.as_ref())
+                        .map(|v| v.value)
+                })
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_category_protocol.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.categories.as_slice())
+                .iter()
+                .map(|x| x.protocol.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_category_direction.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.categories.as_slice())
+                .iter()
+                .map(|x| x.direction.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_category_category.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.categories.as_slice())
+                .iter()
+                .map(|x| x.category.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_category_status.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.categories.as_slice())
+                .iter()
+                .map(|x| x.status.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_object_protocol.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.object_kinds.as_slice())
+                .iter()
+                .map(|x| x.protocol.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_object_direction.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.object_kinds.as_slice())
+                .iter()
+                .map(|x| x.direction.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_object_kind.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.object_kinds.as_slice())
+                .iter()
+                .map(|x| x.kind.as_str().to_string())
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_object_owned_frames.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.object_kinds.as_slice())
+                .iter()
+                .map(|x| nonempty(x.owned_frames.as_str()).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_object_reference_control.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.object_kinds.as_slice())
+                .iter()
+                .map(|x| nonempty(x.reference_control.as_str()).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_object_id_rule.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.object_kinds.as_slice())
+                .iter()
+                .map(|x| nonempty(x.id_rule.as_str()).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        );
+        self.protocol_object_id_scope.push(
+            p.protocol_io
+                .as_ref()
+                .map_or(&[][..], |x| x.object_kinds.as_slice())
+                .iter()
+                .map(|x| nonempty(x.id_scope.as_str()).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        );
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

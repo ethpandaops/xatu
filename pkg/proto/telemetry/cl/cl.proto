@@ -291,4 +291,102 @@ message TrafficContext {
   StreamIo stream_io = 12 [ json_name = "stream_io" ];
   RpcIo rpc_io = 13 [ json_name = "rpc_io" ];
   WaggleIo waggle_io = 14 [ json_name = "waggle_io" ];
+  ProtocolIo protocol_io = 15 [ json_name = "protocol_io" ];
+}
+
+// ProtocolIo is the optional directional capability at selected substream boundaries.
+message ProtocolIo {
+  repeated string gossipsub_negotiated_ids = 1 [ json_name = "gossipsub_negotiated_ids" ];
+  repeated string waggle_negotiated_ids = 2 [ json_name = "waggle_negotiated_ids" ];
+  repeated ProtocolIoDirection directions = 3 [ json_name = "directions" ];
+  repeated ProtocolIoCategory categories = 4 [ json_name = "categories" ];
+  repeated ProtocolIoObjectKind object_kinds = 5 [ json_name = "object_kinds" ];
+}
+
+message ProtocolIoDirection {
+  string protocol = 1 [ json_name = "protocol" ];
+  string direction = 2 [ json_name = "direction" ];
+  TrafficCapability total = 3 [ json_name = "total" ];
+  TrafficCapability partition = 4 [ json_name = "partition" ];
+  ProtocolIoTopicResolution id_topic_resolution = 5 [ json_name = "id_topic_resolution" ];
+  ProtocolIoObjectBounds objects = 6 [ json_name = "objects" ];
+}
+
+message ProtocolIoTopicResolution {
+  google.protobuf.UInt32Value max_entries = 1 [ json_name = "max_entries" ];
+  google.protobuf.UInt64Value max_age_ns = 2 [ json_name = "max_age_ns" ];
+  string evidence = 3 [ json_name = "evidence" ];
+}
+
+message ProtocolIoObjectBounds {
+  RpcIoHook hook = 1 [ json_name = "hook" ];
+  google.protobuf.UInt64Value followup_ns = 2 [ json_name = "followup_ns" ];
+  google.protobuf.UInt64Value max_window_ns = 3 [ json_name = "max_window_ns" ];
+  google.protobuf.UInt32Value max_rows_per_window = 4 [ json_name = "max_rows_per_window" ];
+  google.protobuf.UInt32Value max_pending_windows = 5 [ json_name = "max_pending_windows" ];
+}
+
+message ProtocolIoCategory {
+  string protocol = 1 [ json_name = "protocol" ];
+  string direction = 2 [ json_name = "direction" ];
+  string category = 3 [ json_name = "category" ];
+  string status = 4 [ json_name = "status" ];
+}
+
+message ProtocolIoObjectKind {
+  string protocol = 1 [ json_name = "protocol" ];
+  string direction = 2 [ json_name = "direction" ];
+  string kind = 3 [ json_name = "kind" ];
+  string owned_frames = 4 [ json_name = "owned_frames" ];
+  string reference_control = 5 [ json_name = "reference_control" ];
+  string id_rule = 6 [ json_name = "id_rule" ];
+  string id_scope = 7 [ json_name = "id_scope" ];
+}
+
+// TrafficObjectBytes carries one indexed batch or coverage seal.
+message TrafficObjectBytes {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  string protocol = 2 [ json_name = "protocol" ];
+  string direction = 3 [ json_name = "direction" ];
+  google.protobuf.UInt64Value window_start_unix_ns = 4 [ json_name = "window_start_unix_ns" ];
+  google.protobuf.UInt64Value window_end_unix_ns = 5 [ json_name = "window_end_unix_ns" ];
+  google.protobuf.UInt64Value clock_uncertain_since_unix_ns = 6 [ json_name = "clock_uncertain_since_unix_ns" ];
+  TrafficObjectBatch batch = 7 [ json_name = "batch" ];
+  TrafficObjectSeal seal = 8 [ json_name = "seal" ];
+}
+
+message TrafficObjectBatch {
+  google.protobuf.UInt32Value index = 1 [ json_name = "index" ];
+  repeated TrafficObjectRow rows = 2 [ json_name = "rows" ];
+}
+
+message TrafficObjectRow {
+  string kind = 1 [ json_name = "kind" ];
+  string topic = 2 [ json_name = "topic" ];
+  string native_id = 3 [ json_name = "native_id" ];
+  TrafficObjectAmounts bytes = 4 [ json_name = "bytes" ];
+  TrafficObjectAlias alias = 5 [ json_name = "alias" ];
+}
+
+message TrafficObjectAmounts {
+  google.protobuf.Int64Value data_bytes = 1 [ json_name = "data_bytes" ];
+  google.protobuf.Int64Value control_bytes = 2 [ json_name = "control_bytes" ];
+  google.protobuf.Int64Value framing_bytes = 3 [ json_name = "framing_bytes" ];
+  google.protobuf.Int64Value reference_bytes = 4 [ json_name = "reference_bytes" ];
+}
+
+message TrafficObjectAlias {
+  string rule = 1 [ json_name = "rule" ];
+  string commitment = 2 [ json_name = "commitment" ];
+  google.protobuf.UInt64Value slot = 3 [ json_name = "slot" ];
+  google.protobuf.UInt64Value column_index = 4 [ json_name = "column_index" ];
+  string provenance = 5 [ json_name = "provenance" ];
+  string evidence = 6 [ json_name = "evidence" ];
+}
+
+message TrafficObjectSeal {
+  google.protobuf.UInt32Value batch_count = 1 [ json_name = "batch_count" ];
+  string status = 2 [ json_name = "status" ];
+  google.protobuf.Int64Value unresolved_bytes = 3 [ json_name = "unresolved_bytes" ];
+  google.protobuf.Int64Value capture_lost_bytes = 4 [ json_name = "capture_lost_bytes" ];
 }

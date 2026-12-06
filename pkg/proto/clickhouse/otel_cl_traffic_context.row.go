@@ -90,6 +90,56 @@ type OtelClTrafficContextRow struct {
 	WaggleIoTxHook *string `ch:"waggle_io_tx_hook" json:"waggle_io_tx_hook"`
 	WaggleIoTxDispatchBeforeHook *string `ch:"waggle_io_tx_dispatch_before_hook" json:"waggle_io_tx_dispatch_before_hook"`
 	RecordDigest string `ch:"record_digest" json:"record_digest"`
+	ProtocolIoPresent bool `ch:"protocol_io_present" json:"protocol_io_present"`
+	ProtocolGossipsubNegotiatedIds []string `ch:"protocol_gossipsub_negotiated_ids" json:"protocol_gossipsub_negotiated_ids"`
+	ProtocolWaggleNegotiatedIds []string `ch:"protocol_waggle_negotiated_ids" json:"protocol_waggle_negotiated_ids"`
+	ProtocolDirectionProtocol []string `ch:"protocol_direction_protocol" json:"protocol_direction_protocol"`
+	ProtocolDirectionDirection []string `ch:"protocol_direction_direction" json:"protocol_direction_direction"`
+	ProtocolDirectionTotalStatus []string `ch:"protocol_direction_total_status" json:"protocol_direction_total_status"`
+	ProtocolDirectionTotalStatusNulls []uint8 `ch:"protocol_direction_total_status_nulls" json:"protocol_direction_total_status_nulls"`
+	ProtocolDirectionTotalHook []string `ch:"protocol_direction_total_hook" json:"protocol_direction_total_hook"`
+	ProtocolDirectionTotalHookNulls []uint8 `ch:"protocol_direction_total_hook_nulls" json:"protocol_direction_total_hook_nulls"`
+	ProtocolDirectionTotalDispatchBeforeHook []string `ch:"protocol_direction_total_dispatch_before_hook" json:"protocol_direction_total_dispatch_before_hook"`
+	ProtocolDirectionTotalDispatchBeforeHookNulls []uint8 `ch:"protocol_direction_total_dispatch_before_hook_nulls" json:"protocol_direction_total_dispatch_before_hook_nulls"`
+	ProtocolDirectionPartitionStatus []string `ch:"protocol_direction_partition_status" json:"protocol_direction_partition_status"`
+	ProtocolDirectionPartitionStatusNulls []uint8 `ch:"protocol_direction_partition_status_nulls" json:"protocol_direction_partition_status_nulls"`
+	ProtocolDirectionPartitionHook []string `ch:"protocol_direction_partition_hook" json:"protocol_direction_partition_hook"`
+	ProtocolDirectionPartitionHookNulls []uint8 `ch:"protocol_direction_partition_hook_nulls" json:"protocol_direction_partition_hook_nulls"`
+	ProtocolDirectionPartitionDispatchBeforeHook []string `ch:"protocol_direction_partition_dispatch_before_hook" json:"protocol_direction_partition_dispatch_before_hook"`
+	ProtocolDirectionPartitionDispatchBeforeHookNulls []uint8 `ch:"protocol_direction_partition_dispatch_before_hook_nulls" json:"protocol_direction_partition_dispatch_before_hook_nulls"`
+	ProtocolDirectionIdTopicResolutionMaxEntries []uint32 `ch:"protocol_direction_id_topic_resolution_max_entries" json:"protocol_direction_id_topic_resolution_max_entries"`
+	ProtocolDirectionIdTopicResolutionMaxEntriesNulls []uint8 `ch:"protocol_direction_id_topic_resolution_max_entries_nulls" json:"protocol_direction_id_topic_resolution_max_entries_nulls"`
+	ProtocolDirectionIdTopicResolutionMaxAgeNs []uint64 `ch:"protocol_direction_id_topic_resolution_max_age_ns" json:"protocol_direction_id_topic_resolution_max_age_ns"`
+	ProtocolDirectionIdTopicResolutionMaxAgeNsNulls []uint8 `ch:"protocol_direction_id_topic_resolution_max_age_ns_nulls" json:"protocol_direction_id_topic_resolution_max_age_ns_nulls"`
+	ProtocolDirectionIdTopicResolutionEvidence []string `ch:"protocol_direction_id_topic_resolution_evidence" json:"protocol_direction_id_topic_resolution_evidence"`
+	ProtocolDirectionIdTopicResolutionEvidenceNulls []uint8 `ch:"protocol_direction_id_topic_resolution_evidence_nulls" json:"protocol_direction_id_topic_resolution_evidence_nulls"`
+	ProtocolDirectionObjectsHookHook []string `ch:"protocol_direction_objects_hook_hook" json:"protocol_direction_objects_hook_hook"`
+	ProtocolDirectionObjectsHookHookNulls []uint8 `ch:"protocol_direction_objects_hook_hook_nulls" json:"protocol_direction_objects_hook_hook_nulls"`
+	ProtocolDirectionObjectsHookDispatchBeforeHook []string `ch:"protocol_direction_objects_hook_dispatch_before_hook" json:"protocol_direction_objects_hook_dispatch_before_hook"`
+	ProtocolDirectionObjectsHookDispatchBeforeHookNulls []uint8 `ch:"protocol_direction_objects_hook_dispatch_before_hook_nulls" json:"protocol_direction_objects_hook_dispatch_before_hook_nulls"`
+	ProtocolDirectionObjectsFollowupNs []uint64 `ch:"protocol_direction_objects_followup_ns" json:"protocol_direction_objects_followup_ns"`
+	ProtocolDirectionObjectsFollowupNsNulls []uint8 `ch:"protocol_direction_objects_followup_ns_nulls" json:"protocol_direction_objects_followup_ns_nulls"`
+	ProtocolDirectionObjectsMaxWindowNs []uint64 `ch:"protocol_direction_objects_max_window_ns" json:"protocol_direction_objects_max_window_ns"`
+	ProtocolDirectionObjectsMaxWindowNsNulls []uint8 `ch:"protocol_direction_objects_max_window_ns_nulls" json:"protocol_direction_objects_max_window_ns_nulls"`
+	ProtocolDirectionObjectsMaxRowsPerWindow []uint32 `ch:"protocol_direction_objects_max_rows_per_window" json:"protocol_direction_objects_max_rows_per_window"`
+	ProtocolDirectionObjectsMaxRowsPerWindowNulls []uint8 `ch:"protocol_direction_objects_max_rows_per_window_nulls" json:"protocol_direction_objects_max_rows_per_window_nulls"`
+	ProtocolDirectionObjectsMaxPendingWindows []uint32 `ch:"protocol_direction_objects_max_pending_windows" json:"protocol_direction_objects_max_pending_windows"`
+	ProtocolDirectionObjectsMaxPendingWindowsNulls []uint8 `ch:"protocol_direction_objects_max_pending_windows_nulls" json:"protocol_direction_objects_max_pending_windows_nulls"`
+	ProtocolCategoryProtocol []string `ch:"protocol_category_protocol" json:"protocol_category_protocol"`
+	ProtocolCategoryDirection []string `ch:"protocol_category_direction" json:"protocol_category_direction"`
+	ProtocolCategoryCategory []string `ch:"protocol_category_category" json:"protocol_category_category"`
+	ProtocolCategoryStatus []string `ch:"protocol_category_status" json:"protocol_category_status"`
+	ProtocolObjectProtocol []string `ch:"protocol_object_protocol" json:"protocol_object_protocol"`
+	ProtocolObjectDirection []string `ch:"protocol_object_direction" json:"protocol_object_direction"`
+	ProtocolObjectKind []string `ch:"protocol_object_kind" json:"protocol_object_kind"`
+	ProtocolObjectOwnedFrames []string `ch:"protocol_object_owned_frames" json:"protocol_object_owned_frames"`
+	ProtocolObjectOwnedFramesNulls []uint8 `ch:"protocol_object_owned_frames_nulls" json:"protocol_object_owned_frames_nulls"`
+	ProtocolObjectReferenceControl []string `ch:"protocol_object_reference_control" json:"protocol_object_reference_control"`
+	ProtocolObjectReferenceControlNulls []uint8 `ch:"protocol_object_reference_control_nulls" json:"protocol_object_reference_control_nulls"`
+	ProtocolObjectIdRule []string `ch:"protocol_object_id_rule" json:"protocol_object_id_rule"`
+	ProtocolObjectIdRuleNulls []uint8 `ch:"protocol_object_id_rule_nulls" json:"protocol_object_id_rule_nulls"`
+	ProtocolObjectIdScope []string `ch:"protocol_object_id_scope" json:"protocol_object_id_scope"`
+	ProtocolObjectIdScopeNulls []uint8 `ch:"protocol_object_id_scope_nulls" json:"protocol_object_id_scope_nulls"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -227,5 +277,74 @@ func (r *OtelClTrafficContextRow) ToProto() *OtelClTrafficContext {
 		p.WaggleIoTxDispatchBeforeHook = wrapperspb.String(*r.WaggleIoTxDispatchBeforeHook)
 	}
 	p.RecordDigest = r.RecordDigest
+	p.ProtocolIoPresent = r.ProtocolIoPresent
+	p.ProtocolGossipsubNegotiatedIds = r.ProtocolGossipsubNegotiatedIds
+	p.ProtocolWaggleNegotiatedIds = r.ProtocolWaggleNegotiatedIds
+	p.ProtocolDirectionProtocol = r.ProtocolDirectionProtocol
+	p.ProtocolDirectionDirection = r.ProtocolDirectionDirection
+	p.ProtocolDirectionTotalStatus = r.ProtocolDirectionTotalStatus
+	p.ProtocolDirectionTotalStatusNulls = make([]bool, len(r.ProtocolDirectionTotalStatusNulls))
+	for i, value := range r.ProtocolDirectionTotalStatusNulls { p.ProtocolDirectionTotalStatusNulls[i] = value != 0 }
+	p.ProtocolDirectionTotalHook = r.ProtocolDirectionTotalHook
+	p.ProtocolDirectionTotalHookNulls = make([]bool, len(r.ProtocolDirectionTotalHookNulls))
+	for i, value := range r.ProtocolDirectionTotalHookNulls { p.ProtocolDirectionTotalHookNulls[i] = value != 0 }
+	p.ProtocolDirectionTotalDispatchBeforeHook = r.ProtocolDirectionTotalDispatchBeforeHook
+	p.ProtocolDirectionTotalDispatchBeforeHookNulls = make([]bool, len(r.ProtocolDirectionTotalDispatchBeforeHookNulls))
+	for i, value := range r.ProtocolDirectionTotalDispatchBeforeHookNulls { p.ProtocolDirectionTotalDispatchBeforeHookNulls[i] = value != 0 }
+	p.ProtocolDirectionPartitionStatus = r.ProtocolDirectionPartitionStatus
+	p.ProtocolDirectionPartitionStatusNulls = make([]bool, len(r.ProtocolDirectionPartitionStatusNulls))
+	for i, value := range r.ProtocolDirectionPartitionStatusNulls { p.ProtocolDirectionPartitionStatusNulls[i] = value != 0 }
+	p.ProtocolDirectionPartitionHook = r.ProtocolDirectionPartitionHook
+	p.ProtocolDirectionPartitionHookNulls = make([]bool, len(r.ProtocolDirectionPartitionHookNulls))
+	for i, value := range r.ProtocolDirectionPartitionHookNulls { p.ProtocolDirectionPartitionHookNulls[i] = value != 0 }
+	p.ProtocolDirectionPartitionDispatchBeforeHook = r.ProtocolDirectionPartitionDispatchBeforeHook
+	p.ProtocolDirectionPartitionDispatchBeforeHookNulls = make([]bool, len(r.ProtocolDirectionPartitionDispatchBeforeHookNulls))
+	for i, value := range r.ProtocolDirectionPartitionDispatchBeforeHookNulls { p.ProtocolDirectionPartitionDispatchBeforeHookNulls[i] = value != 0 }
+	p.ProtocolDirectionIdTopicResolutionMaxEntries = r.ProtocolDirectionIdTopicResolutionMaxEntries
+	p.ProtocolDirectionIdTopicResolutionMaxEntriesNulls = make([]bool, len(r.ProtocolDirectionIdTopicResolutionMaxEntriesNulls))
+	for i, value := range r.ProtocolDirectionIdTopicResolutionMaxEntriesNulls { p.ProtocolDirectionIdTopicResolutionMaxEntriesNulls[i] = value != 0 }
+	p.ProtocolDirectionIdTopicResolutionMaxAgeNs = r.ProtocolDirectionIdTopicResolutionMaxAgeNs
+	p.ProtocolDirectionIdTopicResolutionMaxAgeNsNulls = make([]bool, len(r.ProtocolDirectionIdTopicResolutionMaxAgeNsNulls))
+	for i, value := range r.ProtocolDirectionIdTopicResolutionMaxAgeNsNulls { p.ProtocolDirectionIdTopicResolutionMaxAgeNsNulls[i] = value != 0 }
+	p.ProtocolDirectionIdTopicResolutionEvidence = r.ProtocolDirectionIdTopicResolutionEvidence
+	p.ProtocolDirectionIdTopicResolutionEvidenceNulls = make([]bool, len(r.ProtocolDirectionIdTopicResolutionEvidenceNulls))
+	for i, value := range r.ProtocolDirectionIdTopicResolutionEvidenceNulls { p.ProtocolDirectionIdTopicResolutionEvidenceNulls[i] = value != 0 }
+	p.ProtocolDirectionObjectsHookHook = r.ProtocolDirectionObjectsHookHook
+	p.ProtocolDirectionObjectsHookHookNulls = make([]bool, len(r.ProtocolDirectionObjectsHookHookNulls))
+	for i, value := range r.ProtocolDirectionObjectsHookHookNulls { p.ProtocolDirectionObjectsHookHookNulls[i] = value != 0 }
+	p.ProtocolDirectionObjectsHookDispatchBeforeHook = r.ProtocolDirectionObjectsHookDispatchBeforeHook
+	p.ProtocolDirectionObjectsHookDispatchBeforeHookNulls = make([]bool, len(r.ProtocolDirectionObjectsHookDispatchBeforeHookNulls))
+	for i, value := range r.ProtocolDirectionObjectsHookDispatchBeforeHookNulls { p.ProtocolDirectionObjectsHookDispatchBeforeHookNulls[i] = value != 0 }
+	p.ProtocolDirectionObjectsFollowupNs = r.ProtocolDirectionObjectsFollowupNs
+	p.ProtocolDirectionObjectsFollowupNsNulls = make([]bool, len(r.ProtocolDirectionObjectsFollowupNsNulls))
+	for i, value := range r.ProtocolDirectionObjectsFollowupNsNulls { p.ProtocolDirectionObjectsFollowupNsNulls[i] = value != 0 }
+	p.ProtocolDirectionObjectsMaxWindowNs = r.ProtocolDirectionObjectsMaxWindowNs
+	p.ProtocolDirectionObjectsMaxWindowNsNulls = make([]bool, len(r.ProtocolDirectionObjectsMaxWindowNsNulls))
+	for i, value := range r.ProtocolDirectionObjectsMaxWindowNsNulls { p.ProtocolDirectionObjectsMaxWindowNsNulls[i] = value != 0 }
+	p.ProtocolDirectionObjectsMaxRowsPerWindow = r.ProtocolDirectionObjectsMaxRowsPerWindow
+	p.ProtocolDirectionObjectsMaxRowsPerWindowNulls = make([]bool, len(r.ProtocolDirectionObjectsMaxRowsPerWindowNulls))
+	for i, value := range r.ProtocolDirectionObjectsMaxRowsPerWindowNulls { p.ProtocolDirectionObjectsMaxRowsPerWindowNulls[i] = value != 0 }
+	p.ProtocolDirectionObjectsMaxPendingWindows = r.ProtocolDirectionObjectsMaxPendingWindows
+	p.ProtocolDirectionObjectsMaxPendingWindowsNulls = make([]bool, len(r.ProtocolDirectionObjectsMaxPendingWindowsNulls))
+	for i, value := range r.ProtocolDirectionObjectsMaxPendingWindowsNulls { p.ProtocolDirectionObjectsMaxPendingWindowsNulls[i] = value != 0 }
+	p.ProtocolCategoryProtocol = r.ProtocolCategoryProtocol
+	p.ProtocolCategoryDirection = r.ProtocolCategoryDirection
+	p.ProtocolCategoryCategory = r.ProtocolCategoryCategory
+	p.ProtocolCategoryStatus = r.ProtocolCategoryStatus
+	p.ProtocolObjectProtocol = r.ProtocolObjectProtocol
+	p.ProtocolObjectDirection = r.ProtocolObjectDirection
+	p.ProtocolObjectKind = r.ProtocolObjectKind
+	p.ProtocolObjectOwnedFrames = r.ProtocolObjectOwnedFrames
+	p.ProtocolObjectOwnedFramesNulls = make([]bool, len(r.ProtocolObjectOwnedFramesNulls))
+	for i, value := range r.ProtocolObjectOwnedFramesNulls { p.ProtocolObjectOwnedFramesNulls[i] = value != 0 }
+	p.ProtocolObjectReferenceControl = r.ProtocolObjectReferenceControl
+	p.ProtocolObjectReferenceControlNulls = make([]bool, len(r.ProtocolObjectReferenceControlNulls))
+	for i, value := range r.ProtocolObjectReferenceControlNulls { p.ProtocolObjectReferenceControlNulls[i] = value != 0 }
+	p.ProtocolObjectIdRule = r.ProtocolObjectIdRule
+	p.ProtocolObjectIdRuleNulls = make([]bool, len(r.ProtocolObjectIdRuleNulls))
+	for i, value := range r.ProtocolObjectIdRuleNulls { p.ProtocolObjectIdRuleNulls[i] = value != 0 }
+	p.ProtocolObjectIdScope = r.ProtocolObjectIdScope
+	p.ProtocolObjectIdScopeNulls = make([]bool, len(r.ProtocolObjectIdScopeNulls))
+	for i, value := range r.ProtocolObjectIdScopeNulls { p.ProtocolObjectIdScopeNulls[i] = value != 0 }
 	return p
 }

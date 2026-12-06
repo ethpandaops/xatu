@@ -128,6 +128,10 @@ impl Ctx<'_> {
                 };
                 let item = Self::follow(Val::new("x", (**elem).clone()), field)?;
                 let (code, kind) = match &item.kind {
+                    VK::Str if name == "pluck_opt" => (
+                        format!("nonempty({}).map(str::to_owned)", item.code),
+                        VK::Opt(Box::new(VK::Owned)),
+                    ),
                     VK::Str => (format!("{}.to_string()", item.code), VK::Owned),
                     VK::Opt(k) if name == "pluck" && matches!(k.as_ref(), VK::Num(_)) => {
                         (format!("{}.unwrap_or_default()", item.code), (**k).clone())

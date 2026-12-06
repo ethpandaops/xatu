@@ -6,6 +6,7 @@ import (
 	chproto "github.com/ClickHouse/ch-go/proto"
 
 	"github.com/ethpandaops/xatu/pkg/clickhouse/route"
+	"github.com/ethpandaops/xatu/pkg/proto/telemetry/cl"
 	"github.com/ethpandaops/xatu/pkg/proto/xatu"
 )
 
@@ -98,6 +99,8 @@ func (b *otelClTrafficContextBatch) FlattenTo(event *xatu.DecoratedEvent) error 
 	b.WaggleIoTxHook.Append(trafficText(waggle.GetTx().GetHook()))
 	b.WaggleIoTxDispatchBeforeHook.Append(trafficText(waggle.GetTx().GetDispatchBeforeHook()))
 
+	b.appendProtocolCoverage(p.GetProtocolIo())
+
 	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++
@@ -111,4 +114,88 @@ func trafficText(value string) chproto.Nullable[string] {
 	}
 
 	return chproto.NewNullable(value)
+}
+
+func (b *otelClTrafficContextBatch) appendProtocolCoverage(coverage *cl.ProtocolIo) {
+	b.ProtocolIoPresent.Append(coverage != nil)
+	b.ProtocolGossipsubNegotiatedIds.Append(append([]string{}, coverage.GetGossipsubNegotiatedIds()...))
+	b.ProtocolWaggleNegotiatedIds.Append(append([]string{}, coverage.GetWaggleNegotiatedIds()...))
+	b.appendProtocolDirections(coverage.GetDirections())
+	b.appendProtocolCategories(coverage.GetCategories())
+	b.appendProtocolObjectKinds(coverage.GetObjectKinds())
+}
+
+func (b *otelClTrafficContextBatch) appendProtocolDirections(directions []*cl.ProtocolIoDirection) {
+	b.ProtocolDirectionProtocol.Append(pluckColumn(directions, (*cl.ProtocolIoDirection).GetProtocol))
+	b.ProtocolDirectionDirection.Append(pluckColumn(directions, (*cl.ProtocolIoDirection).GetDirection))
+	b.ProtocolDirectionTotalStatus.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetTotal().GetStatus())
+	}))
+	b.ProtocolDirectionTotalHook.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetTotal().GetHook())
+	}))
+	b.ProtocolDirectionTotalDispatchBeforeHook.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetTotal().GetDispatchBeforeHook())
+	}))
+	b.ProtocolDirectionPartitionStatus.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetPartition().GetStatus())
+	}))
+	b.ProtocolDirectionPartitionHook.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetPartition().GetHook())
+	}))
+	b.ProtocolDirectionPartitionDispatchBeforeHook.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetPartition().GetDispatchBeforeHook())
+	}))
+	b.ProtocolDirectionIDTopicResolutionMaxEntries.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[uint32] {
+		return nullUInt32(d.GetIdTopicResolution().GetMaxEntries())
+	}))
+	b.ProtocolDirectionIDTopicResolutionMaxAgeNs.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[uint64] {
+		return nullUInt(d.GetIdTopicResolution().GetMaxAgeNs())
+	}))
+	b.ProtocolDirectionIDTopicResolutionEvidence.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetIdTopicResolution().GetEvidence())
+	}))
+	b.ProtocolDirectionObjectsHookHook.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetObjects().GetHook().GetHook())
+	}))
+	b.ProtocolDirectionObjectsHookDispatchBeforeHook.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[string] {
+		return nullString(d.GetObjects().GetHook().GetDispatchBeforeHook())
+	}))
+	b.ProtocolDirectionObjectsFollowupNs.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[uint64] {
+		return nullUInt(d.GetObjects().GetFollowupNs())
+	}))
+	b.ProtocolDirectionObjectsMaxWindowNs.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[uint64] {
+		return nullUInt(d.GetObjects().GetMaxWindowNs())
+	}))
+	b.ProtocolDirectionObjectsMaxRowsPerWindow.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[uint32] {
+		return nullUInt32(d.GetObjects().GetMaxRowsPerWindow())
+	}))
+	b.ProtocolDirectionObjectsMaxPendingWindows.Append(pluckColumn(directions, func(d *cl.ProtocolIoDirection) chproto.Nullable[uint32] {
+		return nullUInt32(d.GetObjects().GetMaxPendingWindows())
+	}))
+}
+
+func (b *otelClTrafficContextBatch) appendProtocolCategories(categories []*cl.ProtocolIoCategory) {
+	b.ProtocolCategoryProtocol.Append(pluckColumn(categories, (*cl.ProtocolIoCategory).GetProtocol))
+	b.ProtocolCategoryDirection.Append(pluckColumn(categories, (*cl.ProtocolIoCategory).GetDirection))
+	b.ProtocolCategoryCategory.Append(pluckColumn(categories, (*cl.ProtocolIoCategory).GetCategory))
+	b.ProtocolCategoryStatus.Append(pluckColumn(categories, (*cl.ProtocolIoCategory).GetStatus))
+}
+
+func (b *otelClTrafficContextBatch) appendProtocolObjectKinds(kinds []*cl.ProtocolIoObjectKind) {
+	b.ProtocolObjectProtocol.Append(pluckColumn(kinds, (*cl.ProtocolIoObjectKind).GetProtocol))
+	b.ProtocolObjectDirection.Append(pluckColumn(kinds, (*cl.ProtocolIoObjectKind).GetDirection))
+	b.ProtocolObjectKind.Append(pluckColumn(kinds, (*cl.ProtocolIoObjectKind).GetKind))
+	b.ProtocolObjectOwnedFrames.Append(pluckColumn(kinds, func(k *cl.ProtocolIoObjectKind) chproto.Nullable[string] {
+		return nullString(k.GetOwnedFrames())
+	}))
+	b.ProtocolObjectReferenceControl.Append(pluckColumn(kinds, func(k *cl.ProtocolIoObjectKind) chproto.Nullable[string] {
+		return nullString(k.GetReferenceControl())
+	}))
+	b.ProtocolObjectIDRule.Append(pluckColumn(kinds, func(k *cl.ProtocolIoObjectKind) chproto.Nullable[string] {
+		return nullString(k.GetIdRule())
+	}))
+	b.ProtocolObjectIDScope.Append(pluckColumn(kinds, func(k *cl.ProtocolIoObjectKind) chproto.Nullable[string] {
+		return nullString(k.GetIdScope())
+	}))
 }

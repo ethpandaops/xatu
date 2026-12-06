@@ -223,7 +223,7 @@ fn error_type(record: &Json) -> Option<String> {
 fn log_record(record: &Json) -> LogRecord {
     let name = record["event_name"].as_str().unwrap();
     let prefix = match name {
-        "eth.cl.traffic_context" => "eth.cl.traffic.",
+        "eth.cl.traffic_context" | "eth.cl.traffic_object_bytes" => "eth.cl.traffic.",
         n if n.starts_with("eth.cl.") => "eth.cl.",
         _ => "pq.",
     };
@@ -328,7 +328,7 @@ fn converted(name: &str, version: &str) -> bool {
         "pq.aggregate_publication" | "eth.cl.object_publication" => {
             &["eth.telemetry/0.5", "eth.telemetry/0.6"]
         }
-        "pq.aggregate_receive_incomplete" => &["eth.telemetry/0.6"],
+        "pq.aggregate_receive_incomplete" | "eth.cl.traffic_object_bytes" => &["eth.telemetry/0.6"],
         n if n.starts_with("pq.") || n.starts_with("eth.cl.") && n != "eth.cl.packet_sent" => {
             &["eth.telemetry/0.4", "eth.telemetry/0.5", "eth.telemetry/0.6"]
         }
@@ -389,7 +389,7 @@ async fn spec_fixtures_are_accepted_or_rejected_as_the_spec_says() {
             accepted += 1;
         }
     }
-    assert_eq!((accepted, rejected), (839, 204));
+    assert_eq!((accepted, rejected), (849, 204));
 }
 
 #[tokio::test]
@@ -1444,4 +1444,473 @@ async fn wire06_rejects_valueless_attributes_but_keeps_explicit_zero() {
     };
     assert_eq!(receipt.envelope.unwrap().event_seq.unwrap().value, 0);
     assert_eq!(receipt.message.unwrap().slot.unwrap().value, 0);
+}
+
+fn protocol_bandwidth_fixture() -> Json {
+    serde_json::from_str(include_str!("otlp/cl/bandwidth-protocol-06.json")).unwrap()
+}
+
+fn append_log(request: &mut ExportLogsServiceRequest, record: &Json) {
+    request.resource_logs.extend(logs_request(record).resource_logs);
+}
+
+#[tokio::test]
+async fn protocol_bandwidth_context_and_object_windows_keep_sparse_coverage() {
+    let h = Harness::start().await;
+    let f = protocol_bandwidth_fixture();
+    let legacy = wire06_fixture("eth.cl.traffic_context", |data| data.get("waggle_io").is_some());
+    let mut context = legacy.clone();
+    let records = f["object_records"].as_array().unwrap();
+    for field in ["process_id", "context_id", "node_id", "service_name", "mode"] {
+        context[field] = records[0][field].clone();
+    }
+    context["event_seq"] = json!(24);
+    context["data"]["protocol_io"] = f["protocol_io"].clone();
+
+    let mut backward = records[7].clone();
+    backward["event_seq"] = json!(22);
+    backward["timestamp_unix_ns"] = json!("1800000117000000123");
+    backward["data"]["clock_uncertain_since_unix_ns"] = json!("0");
+    backward["data"]["seal"]
+        .as_object_mut()
+        .unwrap()
+        .remove("capture_lost_bytes");
+    let mut max = records[0].clone();
+    max["event_seq"] = json!(23);
+    let rows = max["data"]["batch"]["rows"].as_array_mut().unwrap();
+    rows.truncate(1);
+    rows[0]["bytes"] = json!({"data_bytes": i64::MAX, "control_bytes": 0, "framing_bytes": 0});
+
+    let mut conflict = records[0].clone();
+    conflict["data"]["batch"]["rows"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    let mut retry = log_record(&records[0]);
+    retry.attributes.reverse();
+
+    let mut request = ExportLogsServiceRequest::default();
+    for record in records.iter().rev() {
+        append_log(&mut request, record);
+    }
+    append_log(&mut request, &backward);
+    append_log(&mut request, &max);
+    append_log(&mut request, &conflict);
+    let mut retry_request = logs_request(&records[0]);
+    retry_request.resource_logs[0].scope_logs[0].log_records[0] = retry;
+    request.resource_logs.extend(retry_request.resource_logs);
+    append_log(&mut request, &legacy);
+    append_log(&mut request, &context);
+
+    let response = h.logs().await.export(request).await.unwrap().into_inner();
+    assert!(
+        response.partial_success.is_none(),
+        "{:?}",
+        response.partial_success
+    );
+    let events = h.take_events();
+    let data: Vec<_> = events.into_iter().map(|e| e.data.unwrap()).collect();
+    let EventData::OtelClTrafficContext(legacy) = &data[14] else {
+        panic!("expected original wire 0.6 context");
+    };
+    assert!(legacy.protocol_io.is_none());
+    let EventData::OtelClTrafficContext(context) = &data[15] else {
+        panic!("expected extended wire 0.6 context");
+    };
+    let protocol = context.protocol_io.as_ref().unwrap();
+    assert_eq!(
+        protocol.gossipsub_negotiated_ids,
+        ["/meshsub/1.3.0", "/meshsub/1.2.0"]
+    );
+    assert_eq!(protocol.waggle_negotiated_ids, ["/waggle/1.0"]);
+    assert!(
+        protocol
+            .categories
+            .iter()
+            .any(|c| c.category == "ptc" && c.status == "observed")
+    );
+    let waggle_tx = protocol
+        .directions
+        .iter()
+        .find(|d| d.protocol == "waggle" && d.direction == "transmit")
+        .unwrap();
+    assert!(waggle_tx.partition.is_none());
+    assert!(waggle_tx.id_topic_resolution.is_none());
+    assert_eq!(
+        waggle_tx
+            .objects
+            .as_ref()
+            .unwrap()
+            .max_rows_per_window
+            .as_ref()
+            .unwrap()
+            .value,
+        128
+    );
+    assert!(protocol.object_kinds.iter().any(|k| {
+        k.protocol == "waggle"
+            && k.direction == "transmit"
+            && k.kind == "aggregate"
+            && k.owned_frames == "observed"
+            && k.reference_control == "not_applicable"
+    }));
+
+    let object = |index: usize| {
+        let EventData::OtelClTrafficObjectBytes(record) = &data[index] else {
+            panic!("expected native object-byte event");
+        };
+        record
+    };
+    let source = object(9);
+    let batch = source.batch.as_ref().unwrap();
+    assert_eq!(batch.index.as_ref().unwrap().value, 0);
+    assert_eq!(batch.rows.len(), 3);
+    assert!(batch.rows[0].alias.is_none());
+    assert_eq!(
+        batch.rows[0]
+            .bytes
+            .as_ref()
+            .unwrap()
+            .data_bytes
+            .as_ref()
+            .unwrap()
+            .value,
+        (1 << 53) + 1
+    );
+    assert_eq!(
+        object(11).batch.as_ref().unwrap().rows[0]
+            .bytes
+            .as_ref()
+            .unwrap()
+            .data_bytes
+            .as_ref()
+            .unwrap()
+            .value,
+        i64::MAX
+    );
+    let source_digest = &source.envelope.as_ref().unwrap().record_digest;
+    assert_eq!(
+        &object(13).envelope.as_ref().unwrap().record_digest,
+        source_digest
+    );
+    assert_ne!(
+        &object(12).envelope.as_ref().unwrap().record_digest,
+        source_digest
+    );
+    assert_eq!(
+        object(12).batch.as_ref().unwrap().rows[2].native_id,
+        batch.rows[0].native_id
+    );
+    let alias_only = &object(7).batch.as_ref().unwrap().rows[0];
+    assert!(alias_only.bytes.is_none());
+    assert!(alias_only.alias.is_some());
+    assert_eq!(
+        object(10).clock_uncertain_since_unix_ns.as_ref().unwrap().value,
+        0
+    );
+    assert!(object(10).seal.as_ref().unwrap().capture_lost_bytes.is_none());
+}
+
+#[tokio::test]
+async fn protocol_bandwidth_accepts_independent_caps_and_a_full_batch() {
+    let h = Harness::start().await;
+    let f = protocol_bandwidth_fixture();
+    let context = wire06_fixture("eth.cl.traffic_context", |data| data.get("waggle_io").is_some());
+    let gossip = &f["protocol_io"]["gossipsub"];
+    let mut totals_only = context.clone();
+    totals_only["event_seq"] = json!(60);
+    totals_only["context_id"] = json!("protocol-totals-only");
+    totals_only["data"]["protocol_io"] = json!({
+        "gossipsub": {
+            "negotiated_ids": gossip["negotiated_ids"],
+            "tx": {"total": gossip["tx"]["total"]},
+        },
+    });
+
+    let mut objects_only = context;
+    objects_only["event_seq"] = json!(61);
+    objects_only["context_id"] = json!("protocol-objects-only");
+    let mut objects = gossip["tx"]["objects"].clone();
+    objects["kinds"]["aggregate"]["reference_control"] = json!("observed");
+    objects_only["data"]["protocol_io"] = json!({
+        "gossipsub": {
+            "negotiated_ids": gossip["negotiated_ids"],
+            "tx": {
+                "objects": objects,
+                "id_topic_resolution": {"max_entries": 100, "max_age_ns": "10000000", "evidence": "explicit topic frame"},
+            },
+        },
+    });
+
+    let mut full_batch = f["object_records"][0].clone();
+    let row = full_batch["data"]["batch"]["rows"][0].clone();
+    full_batch["data"]["batch"]["index"] = json!(65535);
+    full_batch["data"]["batch"]["rows"] = json!(
+        (0..64)
+            .map(|i| {
+                let mut sample = row.clone();
+                sample["native_id"] = json!(format!("0x{i:02x}"));
+                sample
+            })
+            .collect::<Vec<_>>()
+    );
+
+    let mut request = ExportLogsServiceRequest::default();
+    append_log(&mut request, &totals_only);
+    append_log(&mut request, &objects_only);
+    append_log(&mut request, &full_batch);
+    let response = h.logs().await.export(request).await.unwrap().into_inner();
+    assert!(
+        response.partial_success.is_none(),
+        "{:?}",
+        response.partial_success
+    );
+    let mut events = h.take_events().into_iter().map(|e| e.data);
+    let [
+        Some(EventData::OtelClTrafficContext(totals)),
+        Some(EventData::OtelClTrafficContext(objects)),
+        Some(EventData::OtelClTrafficObjectBytes(full)),
+    ] = std::array::from_fn(|_| events.next().flatten())
+    else {
+        panic!("expected two traffic contexts and a full object batch");
+    };
+    assert!(events.next().is_none());
+    let totals = totals.protocol_io.unwrap();
+    assert!(totals.directions[0].total.is_some());
+    assert!(totals.directions[0].partition.is_none());
+    assert_eq!(totals.object_kinds, []);
+    let objects = objects.protocol_io.unwrap();
+    assert!(objects.directions[0].total.is_none());
+    assert!(objects.directions[0].partition.is_none());
+    assert!(objects.directions[0].id_topic_resolution.is_some());
+    assert!(
+        objects
+            .object_kinds
+            .iter()
+            .any(|k| k.kind == "aggregate" && k.reference_control == "observed")
+    );
+    let full = full.batch.unwrap();
+    assert_eq!(full.index.unwrap().value, 65535);
+    assert_eq!(full.rows.len(), 64);
+    assert_eq!(full.rows[63].native_id, "0x3f");
+}
+
+#[tokio::test]
+async fn protocol_bandwidth_rejects_malformed_records_independently() {
+    let h = Harness::start().await;
+    let f = protocol_bandwidth_fixture();
+    let source = &f["object_records"][0];
+    let mut request = logs_request(source);
+    let mut append_bad = |changed: Json| {
+        request.resource_logs[0].scope_logs[0]
+            .log_records
+            .push(log_record(&changed));
+    };
+    for value in [json!(-1), json!("9223372036854775807"), Json::Null] {
+        let mut bad = source.clone();
+        bad["data"]["batch"]["rows"][0]["bytes"]["data_bytes"] = value;
+        append_bad(bad);
+    }
+    let mut bad = source.clone();
+    bad["data"]["batch"]["rows"][0]["bytes"]["data_bytes"] = json!(i64::MAX);
+    append_bad(bad);
+    let mut bad = source.clone();
+    bad["data"]["batch"]["rows"] = json!([]);
+    append_bad(bad);
+    let mut bad = source.clone();
+    bad["data"]["batch"]["rows"] = json!(vec![source["data"]["batch"]["rows"][0].clone(); 65]);
+    append_bad(bad);
+    let mut bad = source.clone();
+    bad["data"]["seal"] = f["object_records"][1]["data"]["seal"].clone();
+    append_bad(bad);
+    let mut bad = source.clone();
+    bad["data"]["window_end_unix_ns"] = json!("1800000030000000001");
+    append_bad(bad);
+    let mut bad = f["object_records"][1].clone();
+    bad["data"]["clock_uncertain_since_unix_ns"] = json!("0");
+    append_bad(bad);
+    let mut bad = f["object_records"][7].clone();
+    bad["data"]["clock_uncertain_since_unix_ns"] = json!("1800000120000000001");
+    append_bad(bad);
+    let mut bad = f["object_records"][1].clone();
+    bad["data"]["seal"]
+        .as_object_mut()
+        .unwrap()
+        .remove("capture_lost_bytes");
+    append_bad(bad);
+    let mut bad = source.clone();
+    bad["schema_version"] = json!("eth.telemetry/0.5");
+    append_bad(bad);
+    let mut bad = source.clone();
+    bad["data"]["batch"]["rows"][1]["alias"]
+        .as_object_mut()
+        .unwrap()
+        .remove("column_index");
+    append_bad(bad);
+
+    let mut bad_context = wire06_fixture("eth.cl.traffic_context", |data| data.get("waggle_io").is_some());
+    bad_context["data"]["protocol_io"] = f["protocol_io"].clone();
+    bad_context["data"]["protocol_io"]["gossipsub"]["tx"]["objects"]["kinds"]["aggregate"]["reference_control"] =
+        json!("observed");
+    append_log(&mut request, &bad_context);
+    bad_context["data"]["protocol_io"] = f["protocol_io"].clone();
+    bad_context["data"]["protocol_io"]["gossipsub"]["rx"]["total"]["status"] = json!("not_exposed");
+    append_log(&mut request, &bad_context);
+    bad_context["data"]["protocol_io"] = f["protocol_io"].clone();
+    bad_context["data"]["protocol_io"]["waggle"]["negotiated_ids"] = json!(["/meshsub/1.3.0"]);
+    append_log(&mut request, &bad_context);
+
+    for protocols in [
+        json!({}),
+        json!({"gossipsub": {"negotiated_ids": ["/meshsub/1.3.0"], "rx": {}}}),
+        json!({"gossipsub": {"negotiated_ids": ["/meshsub/1.3.0"], "rx": {
+            "objects": {"kinds": {}}
+        }}}),
+    ] {
+        bad_context["data"]["protocol_io"] = protocols;
+        append_log(&mut request, &bad_context);
+    }
+
+    let response = h.logs().await.export(request).await.unwrap().into_inner();
+    assert_eq!(response.partial_success.unwrap().rejected_log_records, 18);
+    assert_eq!(h.take_events().len(), 1);
+}
+
+#[tokio::test]
+async fn protocol_bandwidth_metrics_accept_the_fifty_closed_series() {
+    const TOTAL: &str = "eth.cl.p2p.protocol.io";
+    const TOPIC: &str = "eth.cl.p2p.protocol.topic.io";
+    const REMAINDER: &str = "eth.cl.p2p.protocol.remainder.io";
+    const START: u64 = 1_800_000_000_000_000_009;
+    const END: u64 = START + 100_000_011;
+    let h = Harness::with_metric_prefixes(&[TOTAL, TOPIC, REMAINDER]).await;
+    let mut totals = Vec::new();
+    let mut topics = Vec::new();
+    let mut remainders = Vec::new();
+    for protocol in ["gossipsub", "waggle"] {
+        for direction in ["receive", "transmit"] {
+            let mut point = NumberDataPoint {
+                attributes: vec![
+                    string("eth.cl.p2p.protocol.family", protocol),
+                    string("network.io.direction", direction),
+                ],
+                start_time_unix_nano: START,
+                time_unix_nano: END,
+                value: Some(number_data_point::Value::AsInt((1 << 53) + 1)),
+                ..Default::default()
+            };
+            totals.push(point.clone());
+            point.value = Some(number_data_point::Value::AsInt(i64::MAX));
+            for category in [
+                "aggregate",
+                "ptc",
+                "proposer_preferences",
+                "attestation",
+                "beacon_block",
+                "execution_payload_envelope",
+                "data_availability",
+                "other_cl_gossip",
+            ]
+            .into_iter()
+            .take(if protocol == "waggle" { 1 } else { 8 })
+            {
+                let mut topical = point.clone();
+                topical
+                    .attributes
+                    .push(string("eth.cl.p2p.protocol.category", category));
+                topics.push(topical);
+            }
+            for reason in [
+                "shared_framing",
+                "unresolved_topic",
+                "uncovered_topic",
+                "protocol_control",
+                "unknown_field",
+                "unclassified_io",
+                "capture_loss",
+            ] {
+                let mut remainder = point.clone();
+                remainder
+                    .attributes
+                    .push(string("eth.cl.p2p.protocol.remainder", reason));
+                remainders.push(remainder);
+            }
+        }
+    }
+    let mut missing = totals[0].clone();
+    missing.value = None;
+    missing.flags = DataPointFlags::NoRecordedValueMask as u32;
+    totals.push(missing);
+    let sum = |name: &str, points| Metric {
+        name: name.into(),
+        unit: "By".into(),
+        data: Some(Data::Sum(Sum {
+            data_points: points,
+            aggregation_temporality: AggregationTemporality::Cumulative as i32,
+            is_monotonic: true,
+        })),
+        ..Default::default()
+    };
+    let request = ExportMetricsServiceRequest {
+        resource_metrics: vec![ResourceMetrics {
+            resource: Some(Resource {
+                attributes: vec![
+                    string("service.instance.id", PROCESS_ID),
+                    string("service.name", "lighthouse-bn"),
+                    string("eth.node.id", "emitter"),
+                ],
+                ..Default::default()
+            }),
+            scope_metrics: vec![ScopeMetrics {
+                scope: Some(InstrumentationScope {
+                    name: "lighthouse.eth.telemetry".into(),
+                    ..Default::default()
+                }),
+                metrics: vec![sum(TOTAL, totals), sum(TOPIC, topics), sum(REMAINDER, remainders)],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }],
+    };
+    let (code, body) = h
+        .post(
+            "/v1/metrics",
+            "application/x-protobuf",
+            None,
+            request.encode_to_vec(),
+        )
+        .await;
+    assert_eq!(code, 200);
+    let response = ExportMetricsServiceResponse::decode(body.as_slice()).unwrap();
+    assert!(
+        response.partial_success.is_none(),
+        "{:?}",
+        response.partial_success
+    );
+    let mut counts = std::collections::BTreeMap::new();
+    for event in h.take_events() {
+        let EventData::OtelMetricsSum(point) = event.data.unwrap() else {
+            panic!("expected generic Sum event");
+        };
+        let metric = point.metric.unwrap();
+        assert_eq!(metric.start_time_unix_ns.unwrap().value, START);
+        assert_eq!(metric.time_unix_ns.unwrap().value, END);
+        if metric.flags != 0 {
+            assert!(point.value.is_none());
+            continue;
+        }
+        *counts.entry(metric.name.clone()).or_insert(0) += 1;
+        assert_eq!(
+            point.value,
+            Some(sum::Value::AsInt(if metric.name == TOTAL {
+                (1 << 53) + 1
+            } else {
+                i64::MAX
+            })),
+        );
+    }
+    assert_eq!(
+        counts,
+        [(TOTAL.into(), 4), (TOPIC.into(), 18), (REMAINDER.into(), 28)].into()
+    );
 }

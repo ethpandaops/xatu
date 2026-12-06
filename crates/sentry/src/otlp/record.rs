@@ -105,7 +105,7 @@ pub(crate) fn new_record<'a>(
 
 fn record_digest(record: &LogRecord) -> String {
     let prefix = match record.event_name.as_str() {
-        "eth.cl.traffic_context" => "eth.cl.traffic.",
+        "eth.cl.traffic_context" | "eth.cl.traffic_object_bytes" => "eth.cl.traffic.",
         event if event.starts_with("eth.cl.") => "eth.cl.",
         _ => "pq.",
     };

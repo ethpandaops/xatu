@@ -3,6 +3,8 @@
 
 mod bandwidth;
 mod events;
+mod object_bandwidth;
+mod protocol_bandwidth;
 mod wire05;
 mod wire06;
 
@@ -79,6 +81,11 @@ pub(super) fn converters() -> Vec<Converter> {
             events::traffic_context => [SCHEMA_VERSION_04],
             wire05::traffic_context => [SCHEMA_VERSION_05],
             wire06::traffic_context => [SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "eth.cl.traffic_object_bytes",
+            TRAFFIC_PREFIX, OtelClTrafficObjectBytes,
+            object_bandwidth::convert => [SCHEMA_VERSION_06],
         ),
     ];
     by_event

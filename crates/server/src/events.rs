@@ -240,6 +240,7 @@ telemetry! {
         "OTEL_CL_OBJECT_PROCESSED" => OtelClObjectProcessed,
         "OTEL_CL_OBJECT_STAGE" => OtelClObjectStage,
         "OTEL_CL_TRAFFIC_CONTEXT" => OtelClTrafficContext,
+        "OTEL_CL_TRAFFIC_OBJECT_BYTES" => OtelClTrafficObjectBytes,
         "OTEL_PQ_AGGREGATE_PUBLICATION" => OtelPqAggregatePublication,
         "OTEL_CL_OBJECT_PUBLICATION" => OtelClObjectPublication,
     }
@@ -594,7 +595,7 @@ mod tests {
     #[test]
     fn telemetry_events_need_their_payload_and_identity() {
         use pbjson_types::UInt64Value;
-        use xatu_proto::xatu::telemetry::{Envelope, metrics, pq};
+        use xatu_proto::xatu::telemetry::{Envelope, cl, metrics, pq};
 
         let event = |data| DecoratedEvent {
             event: Some(Event::default()),
@@ -627,6 +628,13 @@ mod tests {
             Err("OTEL_PQ_CONTEXT event failed validation: OTEL_PQ_CONTEXT telemetry envelope is missing process_id or event_seq".into())
         );
         assert!(validate("OTEL_PQ_CONTEXT", &DecoratedEvent::default()).is_err());
+
+        let object_bytes = event(Data::OtelClTrafficObjectBytes(cl::TrafficObjectBytes {
+            envelope: Some(envelope.clone()),
+            ..Default::default()
+        }));
+        assert!(validate("OTEL_CL_TRAFFIC_OBJECT_BYTES", &object_bytes).is_ok());
+        assert!(validate("OTEL_CL_TRAFFIC_CONTEXT", &object_bytes).is_err());
 
         let metric = metrics::Metric {
             process_id: envelope.process_id,

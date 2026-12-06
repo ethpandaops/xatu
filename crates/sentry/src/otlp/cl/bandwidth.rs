@@ -4,7 +4,7 @@ use xatu_proto::xatu::telemetry::cl::{RpcIo, RpcIoHook, RpcMethodCoverage, Strea
 
 use crate::otlp::decode::Object;
 
-const STATUSES: &[&str] = &["observed", "not_exposed", "not_applicable"];
+pub(super) const STATUSES: &[&str] = &["observed", "not_exposed", "not_applicable"];
 
 // https://github.com/ethDreamer/pq-measurement-spec/blob/d1dad191fcf5c50bc1eddf3e9942eafc94163f1f/registry/bandwidth_metrics.yaml
 const RPC_METHODS: &[&str] = &[
@@ -29,13 +29,17 @@ const RPC_METHODS: &[&str] = &[
 
 pub(super) fn capability(o: &Object<'_>, key: &str) -> Option<TrafficCapability> {
     let c = o.object(key, true)?;
-    let result = TrafficCapability {
+    let result = capability_fields(&c);
+    c.done();
+    Some(result)
+}
+
+pub(super) fn capability_fields(c: &Object<'_>) -> TrafficCapability {
+    TrafficCapability {
         status: c.enumeration("status", true, STATUSES),
         hook: c.string("hook", true),
         dispatch_before_hook: c.string("dispatch_before_hook", true),
-    };
-    c.done();
-    Some(result)
+    }
 }
 
 pub(super) fn stream_io(o: &Object<'_>) -> Option<StreamIo> {
@@ -87,7 +91,7 @@ pub(super) fn rpc_io(o: &Object<'_>) -> Option<RpcIo> {
     Some(result)
 }
 
-fn rpc_hook(o: &Object<'_>, key: &str) -> Option<RpcIoHook> {
+pub(super) fn rpc_hook(o: &Object<'_>, key: &str) -> Option<RpcIoHook> {
     let h = o.object(key, true)?;
     let hook = h.string("hook", true);
     let dispatch_before_hook = h.string("dispatch_before_hook", true);

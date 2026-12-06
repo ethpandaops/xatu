@@ -1274,6 +1274,61 @@ tables:
       rpc_io_method: pluck(payload.rpc_io.methods, method)
       rpc_io_rx_status: pluck(payload.rpc_io.methods, rx)
       rpc_io_tx_status: pluck(payload.rpc_io.methods, tx)
+      protocol_io_present: is_set(payload.protocol_io)
+      protocol_gossipsub_negotiated_ids: payload.protocol_io.gossipsub_negotiated_ids
+      protocol_waggle_negotiated_ids: payload.protocol_io.waggle_negotiated_ids
+      protocol_direction_protocol: pluck(payload.protocol_io.directions, protocol)
+      protocol_direction_direction: pluck(payload.protocol_io.directions, direction)
+      protocol_direction_total_status: pluck_opt(payload.protocol_io.directions, total.status)
+      protocol_direction_total_hook: pluck_opt(payload.protocol_io.directions, total.hook)
+      protocol_direction_total_dispatch_before_hook: pluck_opt(payload.protocol_io.directions, total.dispatch_before_hook)
+      protocol_direction_partition_status: pluck_opt(payload.protocol_io.directions, partition.status)
+      protocol_direction_partition_hook: pluck_opt(payload.protocol_io.directions, partition.hook)
+      protocol_direction_partition_dispatch_before_hook: pluck_opt(payload.protocol_io.directions, partition.dispatch_before_hook)
+      protocol_direction_id_topic_resolution_max_entries: pluck_opt(payload.protocol_io.directions, id_topic_resolution.max_entries)
+      protocol_direction_id_topic_resolution_max_age_ns: pluck_opt(payload.protocol_io.directions, id_topic_resolution.max_age_ns)
+      protocol_direction_id_topic_resolution_evidence: pluck_opt(payload.protocol_io.directions, id_topic_resolution.evidence)
+      protocol_direction_objects_hook_hook: pluck_opt(payload.protocol_io.directions, objects.hook.hook)
+      protocol_direction_objects_hook_dispatch_before_hook: pluck_opt(payload.protocol_io.directions, objects.hook.dispatch_before_hook)
+      protocol_direction_objects_followup_ns: pluck_opt(payload.protocol_io.directions, objects.followup_ns)
+      protocol_direction_objects_max_window_ns: pluck_opt(payload.protocol_io.directions, objects.max_window_ns)
+      protocol_direction_objects_max_rows_per_window: pluck_opt(payload.protocol_io.directions, objects.max_rows_per_window)
+      protocol_direction_objects_max_pending_windows: pluck_opt(payload.protocol_io.directions, objects.max_pending_windows)
+      protocol_category_protocol: pluck(payload.protocol_io.categories, protocol)
+      protocol_category_direction: pluck(payload.protocol_io.categories, direction)
+      protocol_category_category: pluck(payload.protocol_io.categories, category)
+      protocol_category_status: pluck(payload.protocol_io.categories, status)
+      protocol_object_protocol: pluck(payload.protocol_io.object_kinds, protocol)
+      protocol_object_direction: pluck(payload.protocol_io.object_kinds, direction)
+      protocol_object_kind: pluck(payload.protocol_io.object_kinds, kind)
+      protocol_object_owned_frames: pluck_opt(payload.protocol_io.object_kinds, owned_frames)
+      protocol_object_reference_control: pluck_opt(payload.protocol_io.object_kinds, reference_control)
+      protocol_object_id_rule: pluck_opt(payload.protocol_io.object_kinds, id_rule)
+      protocol_object_id_scope: pluck_opt(payload.protocol_io.object_kinds, id_scope)
+  otel_cl_traffic_object_bytes:
+    events: [OTEL_CL_TRAFFIC_OBJECT_BYTES]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      batch_index: payload.batch.index
+      seal_batch_count: payload.seal.batch_count
+      seal_status: payload.seal.status
+      seal_unresolved_bytes: payload.seal.unresolved_bytes
+      seal_capture_lost_bytes: payload.seal.capture_lost_bytes
+      row_kind: pluck(payload.batch.rows, kind)
+      row_topic: pluck(payload.batch.rows, topic)
+      row_native_id: pluck(payload.batch.rows, native_id)
+      row_data_bytes: pluck_opt(payload.batch.rows, bytes.data_bytes)
+      row_control_bytes: pluck_opt(payload.batch.rows, bytes.control_bytes)
+      row_framing_bytes: pluck_opt(payload.batch.rows, bytes.framing_bytes)
+      row_reference_bytes: pluck_opt(payload.batch.rows, bytes.reference_bytes)
+      row_alias_rule: pluck_opt(payload.batch.rows, alias.rule)
+      row_alias_commitment: pluck_opt(payload.batch.rows, alias.commitment)
+      row_alias_slot: pluck_opt(payload.batch.rows, alias.slot)
+      row_alias_column_index: pluck_opt(payload.batch.rows, alias.column_index)
+      row_alias_provenance: pluck_opt(payload.batch.rows, alias.provenance)
+      row_alias_evidence: pluck_opt(payload.batch.rows, alias.evidence)
   otel_metrics_gauge:
     events: [OTEL_METRICS_GAUGE]
     telemetry: true

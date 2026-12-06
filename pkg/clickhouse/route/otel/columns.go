@@ -62,3 +62,12 @@ func nullUInt32(v *wrapperspb.UInt32Value) chproto.Nullable[uint32] {
 
 	return chproto.NewNullable(v.GetValue())
 }
+
+func pluckColumn[T, C any](items []T, field func(T) C) []C {
+	values := make([]C, len(items))
+	for i, item := range items {
+		values[i] = field(item)
+	}
+
+	return values
+}

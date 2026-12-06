@@ -121,9 +121,9 @@ CREATE TABLE IF NOT EXISTS otel_cl_traffic_object_bytes_local ON CLUSTER '{clust
     `record_digest` String COMMENT 'Digest of the wire 0.6 source record to retain conflicting payloads' CODEC(ZSTD(1))
 )
 ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}', updated_date_time)
-PARTITION BY toYYYYMM(event_date_time)
-PRIMARY KEY (process_id, event_date_time, event_seq, node_id, service_name)
-ORDER BY (process_id, event_date_time, event_seq, node_id, service_name, record_digest)
+PARTITION BY (meta_network_name, toYYYYMM(event_date_time))
+PRIMARY KEY (meta_network_name, event_date_time, node_id, service_name, process_id, event_seq)
+ORDER BY (meta_network_name, event_date_time, node_id, service_name, process_id, event_seq, record_digest)
 COMMENT 'Each row is one eth.cl.traffic_object_bytes batch or seal. All row arrays have the same order and are empty for seals.';
 
 CREATE TABLE IF NOT EXISTS otel_cl_traffic_object_bytes ON CLUSTER '{cluster}'

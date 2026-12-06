@@ -11,36 +11,36 @@ import (
 func BuildListOtelClTrafficObjectBytesQuery(req *ListOtelClTrafficObjectBytesRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.ProcessId == nil {
-		return SQLQuery{}, fmt.Errorf("primary key field process_id is required")
+	if req.MetaNetworkName == nil {
+		return SQLQuery{}, fmt.Errorf("primary key field meta_network_name is required")
 	}
 
 	// Build query using QueryBuilder
 	qb := NewQueryBuilder()
 
 	// Add primary key filter
-	switch filter := req.ProcessId.Filter.(type) {
+	switch filter := req.MetaNetworkName.Filter.(type) {
 	case *StringFilter_Eq:
-		qb.AddCondition("process_id", "=", filter.Eq)
+		qb.AddCondition("meta_network_name", "=", filter.Eq)
 	case *StringFilter_Ne:
-		qb.AddCondition("process_id", "!=", filter.Ne)
+		qb.AddCondition("meta_network_name", "!=", filter.Ne)
 	case *StringFilter_Contains:
-		qb.AddLikeCondition("process_id", "%" + filter.Contains + "%")
+		qb.AddLikeCondition("meta_network_name", "%" + filter.Contains + "%")
 	case *StringFilter_StartsWith:
-		qb.AddLikeCondition("process_id", filter.StartsWith + "%")
+		qb.AddLikeCondition("meta_network_name", filter.StartsWith + "%")
 	case *StringFilter_EndsWith:
-		qb.AddLikeCondition("process_id", "%" + filter.EndsWith)
+		qb.AddLikeCondition("meta_network_name", "%" + filter.EndsWith)
 	case *StringFilter_Like:
-		qb.AddLikeCondition("process_id", filter.Like)
+		qb.AddLikeCondition("meta_network_name", filter.Like)
 	case *StringFilter_NotLike:
-		qb.AddNotLikeCondition("process_id", filter.NotLike)
+		qb.AddNotLikeCondition("meta_network_name", filter.NotLike)
 	case *StringFilter_In:
 		if len(filter.In.Values) > 0 {
-			qb.AddInCondition("process_id", StringSliceToInterface(filter.In.Values))
+			qb.AddInCondition("meta_network_name", StringSliceToInterface(filter.In.Values))
 		}
 	case *StringFilter_NotIn:
 		if len(filter.NotIn.Values) > 0 {
-			qb.AddNotInCondition("process_id", StringSliceToInterface(filter.NotIn.Values))
+			qb.AddNotInCondition("meta_network_name", StringSliceToInterface(filter.NotIn.Values))
 		}
 	default:
 		// Unsupported filter type
@@ -176,6 +176,36 @@ func BuildListOtelClTrafficObjectBytesQuery(req *ListOtelClTrafficObjectBytesReq
 		case *StringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("service_name", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: process_id
+	if req.ProcessId != nil {
+		switch filter := req.ProcessId.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("process_id", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("process_id", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("process_id", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("process_id", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("process_id", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("process_id", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("process_id", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("process_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("process_id", StringSliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -1384,36 +1414,6 @@ func BuildListOtelClTrafficObjectBytesQuery(req *ListOtelClTrafficObjectBytesReq
 		}
 	}
 
-	// Add filter for column: meta_network_name
-	if req.MetaNetworkName != nil {
-		switch filter := req.MetaNetworkName.Filter.(type) {
-		case *StringFilter_Eq:
-			qb.AddCondition("meta_network_name", "=", filter.Eq)
-		case *StringFilter_Ne:
-			qb.AddCondition("meta_network_name", "!=", filter.Ne)
-		case *StringFilter_Contains:
-			qb.AddLikeCondition("meta_network_name", "%" + filter.Contains + "%")
-		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("meta_network_name", filter.StartsWith + "%")
-		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("meta_network_name", "%" + filter.EndsWith)
-		case *StringFilter_Like:
-			qb.AddLikeCondition("meta_network_name", filter.Like)
-		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("meta_network_name", filter.NotLike)
-		case *StringFilter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("meta_network_name", StringSliceToInterface(filter.In.Values))
-			}
-		case *StringFilter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("meta_network_name", StringSliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
 	// Add filter for column: meta_consensus_version
 	if req.MetaConsensusVersion != nil {
 		switch filter := req.MetaConsensusVersion.Filter.(type) {
@@ -1698,7 +1698,7 @@ func BuildListOtelClTrafficObjectBytesQuery(req *ListOtelClTrafficObjectBytesReq
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY process_id" + ", _t.event_date_time" + ", event_seq" + ", node_id" + ", service_name" + ", record_digest"
+		orderByClause = " ORDER BY meta_network_name" + ", _t.event_date_time" + ", node_id" + ", service_name" + ", process_id" + ", event_seq" + ", record_digest"
 	}
 
 	// Build column list
@@ -1710,16 +1710,16 @@ func BuildListOtelClTrafficObjectBytesQuery(req *ListOtelClTrafficObjectBytesReq
 // BuildGetOtelClTrafficObjectBytesQuery constructs a parameterized SQL query from a GetOtelClTrafficObjectBytesRequest
 func BuildGetOtelClTrafficObjectBytesQuery(req *GetOtelClTrafficObjectBytesRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate primary key is provided
-	if req.ProcessId == "" {
-		return SQLQuery{}, fmt.Errorf("primary key field process_id is required")
+	if req.MetaNetworkName == "" {
+		return SQLQuery{}, fmt.Errorf("primary key field meta_network_name is required")
 	}
 
 	// Build query with primary key condition
 	qb := NewQueryBuilder()
-	qb.AddCondition("process_id", "=", req.ProcessId)
+	qb.AddCondition("meta_network_name", "=", req.MetaNetworkName)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY process_id, _t.event_date_time, event_seq, node_id, service_name, record_digest"
+	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
 	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "protocol", "direction", "window_start_unix_ns", "window_end_unix_ns", "clock_uncertain_since_unix_ns", "batch_index", "seal_batch_count", "seal_status", "seal_unresolved_bytes", "seal_capture_lost_bytes", "row_kind", "row_topic", "row_native_id", "arrayMap(x -> coalesce(x, 0), `row_data_bytes`) AS `row_data_bytes`", "arrayMap(x -> isNull(x), `_t`.`row_data_bytes`) AS `row_data_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `row_control_bytes`) AS `row_control_bytes`", "arrayMap(x -> isNull(x), `_t`.`row_control_bytes`) AS `row_control_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `row_framing_bytes`) AS `row_framing_bytes`", "arrayMap(x -> isNull(x), `_t`.`row_framing_bytes`) AS `row_framing_bytes_nulls`", "arrayMap(x -> coalesce(x, 0), `row_reference_bytes`) AS `row_reference_bytes`", "arrayMap(x -> isNull(x), `_t`.`row_reference_bytes`) AS `row_reference_bytes_nulls`", "arrayMap(x -> coalesce(x, ''), `row_alias_rule`) AS `row_alias_rule`", "arrayMap(x -> isNull(x), `_t`.`row_alias_rule`) AS `row_alias_rule_nulls`", "arrayMap(x -> coalesce(x, ''), `row_alias_commitment`) AS `row_alias_commitment`", "arrayMap(x -> isNull(x), `_t`.`row_alias_commitment`) AS `row_alias_commitment_nulls`", "arrayMap(x -> coalesce(x, 0), `row_alias_slot`) AS `row_alias_slot`", "arrayMap(x -> isNull(x), `_t`.`row_alias_slot`) AS `row_alias_slot_nulls`", "arrayMap(x -> coalesce(x, 0), `row_alias_column_index`) AS `row_alias_column_index`", "arrayMap(x -> isNull(x), `_t`.`row_alias_column_index`) AS `row_alias_column_index_nulls`", "arrayMap(x -> coalesce(x, ''), `row_alias_provenance`) AS `row_alias_provenance`", "arrayMap(x -> isNull(x), `_t`.`row_alias_provenance`) AS `row_alias_provenance_nulls`", "arrayMap(x -> coalesce(x, ''), `row_alias_evidence`) AS `row_alias_evidence`", "arrayMap(x -> isNull(x), `_t`.`row_alias_evidence`) AS `row_alias_evidence_nulls`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}

@@ -138,7 +138,7 @@ impl ProducerConfig {
         c.set("bootstrap.servers", &self.brokers)
             .set(
                 "linger.ms",
-                self.flush_frequency.as_millis().min(900_000).to_string(),
+                self.flush_frequency.min(LINGER).as_millis().to_string(),
             )
             .set("batch.size", self.flush_bytes.to_string())
             .set("batch.num.messages", max_export_batch_size.max(1).to_string())
@@ -374,12 +374,18 @@ impl ItemExporter<DecoratedEvent> for Exporter {
     }
 }
 
+// librdkafka lingers and caps batches per partition, where sarama's flush triggers counted every
+// partition of a broker together, so a partition that receives few messages would wait out the whole
+// `flushFrequency`. The batch processor already batches by count and timeout, so the producer lingers
+// only long enough to group the messages of one export.
+const LINGER: Duration = Duration::from_millis(5);
+
 // librdkafka keeps an undelivered message queued until `message.timeout.ms` (5 minutes by default) and
 // delivers it once a broker is back, so a batch the processor had already failed at its export timeout
 // would still land in Kafka next to the caller's retry. librdkafka only has that one timeout, counted
 // from enqueueing, so a batch stops enqueueing (waiting for queue room or retrying a topic that is not
 // ready) once less than the delivery timeout is left before the export timeout, keeping every reported
-// failure definitive. The time left after the linger is split evenly between the two.
+// failure definitive. The export timeout is split evenly between the two.
 // The same bound empties a batch out of librdkafka's queue before its worker exports another one, so
 // the queue holds at most `workers` batches and is sized for that, never below librdkafka's defaults.
 const DELIVERY_TIMEOUT_MARGIN: Duration = Duration::from_secs(5);
@@ -403,12 +409,9 @@ pub fn new(
     if !config.topic.is_empty() && !config.topic_pattern.is_empty() {
         bail!("topic and topicPattern are mutually exclusive");
     }
-    let linger = config.producer.flush_frequency.min(Duration::from_mins(15));
-    let export_timeout = Options::default()
-        .export_timeout
-        .max(linger * 2 + DELIVERY_TIMEOUT_MARGIN);
+    let export_timeout = Options::default().export_timeout;
     let budget = export_timeout.saturating_sub(DELIVERY_TIMEOUT_MARGIN);
-    let queue_wait = budget.saturating_sub(linger) / 2;
+    let queue_wait = budget / 2;
     let delivery_timeout = budget.saturating_sub(queue_wait);
     let in_flight = config.workers.saturating_mul(config.max_export_batch_size);
     let in_flight_kbytes = in_flight.saturating_mul(config.producer.max_message_bytes) / 1024;

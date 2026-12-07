@@ -1,6 +1,8 @@
 module github.com/ethpandaops/xatu/v2
 
-go 1.26.11
+go 1.26.1
+
+toolchain go1.26.11
 
 require (
 	github.com/OffchainLabs/go-bitfield v0.0.0-20260504143531-5cbb6d0f5f2e

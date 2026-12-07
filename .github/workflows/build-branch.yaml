@@ -1,7 +1,8 @@
 name: Build branch image
 
-# Publishes ghcr.io/ethpandaops/xatu (mirrored to docker.io/ethpandaops/xatu)
-# images for a branch, with only GITHUB_TOKEN:
+# Publishes ghcr.io/ethpandaops/xatu (mirrored to docker.io/ethpandaops/xatu,
+# except names the mirror refuses for branch builds: master-*, main-* and
+# anything with latest) images for a branch, with only GITHUB_TOKEN:
 #
 #   <name>, <name>-<sha7>                distroless, amd64 + arm64
 #   <name>-debian, <name>-<sha7>-debian  debian, amd64 + arm64
@@ -58,6 +59,7 @@ jobs:
       sha: ${{ steps.info.outputs.sha }}
       sha7: ${{ steps.info.outputs.sha7 }}
       release: ${{ steps.info.outputs.release }}
+      mirror: ${{ steps.info.outputs.mirror }}
     steps:
       - name: Work out the image name and whether to build
         id: info
@@ -161,13 +163,20 @@ jobs:
             exit 1
           fi
 
-          echo "event=${EVENT} release=${release} name=${name} sha=${sha} build=${build}"
+          mirror=true
+          if [[ $build == true && ( $name =~ ^(master|main)- || $name == *latest* ) ]]; then
+            echo "::notice::Not mirroring ${name} to Docker Hub, which refuses master-*, main-* and *latest* branch images. The images are on GHCR."
+            mirror=false
+          fi
+
+          echo "event=${EVENT} release=${release} name=${name} sha=${sha} build=${build} mirror=${mirror}"
           {
             echo "build=${build}"
             echo "name=${name}"
             echo "sha=${sha}"
             echo "sha7=${sha7}"
             echo "release=${release}"
+            echo "mirror=${mirror}"
           } >> "$GITHUB_OUTPUT"
 
   build:
@@ -320,7 +329,8 @@ jobs:
   # rebuilds the images.
   mirror:
     name: Mirror to Docker Hub
-    needs: [attest, cryo]
+    needs: [prinfo, attest, cryo]
+    if: needs.prinfo.outputs.mirror == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

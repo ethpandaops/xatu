@@ -1,18 +1,17 @@
 //! Decodes [EIP-8141] frame transactions (EIP-2718 type `0x06`), which alloy's transaction
 //! envelopes leave out.
 //!
-//! [`decode`] reads every encoding the devnets running frame transactions have used. The payload
-//! is `[chain_id, nonce_keys?, nonce_seq, sender, frames, signatures?, fees, blob_versioned_hashes]`:
+//! [`decode`] reads two encodings:
 //!
-//! - `nonce_keys` ([EIP-8250] keyed nonces) is present when the second field is a list, and left
-//!   out by encodings that use the account nonce without it;
-//! - `signatures` is present in the signature-list encoding, whose hash is
-//!   `keccak256(0x06 || payload)`, and absent in the proof-frame encoding, which carries signatures
-//!   and other proofs in PROOF frames and is identified by a hash binding the signature hash to the
-//!   proofs ([EIPs pull request 12714] at [`75fa26cc`]).
-//!
-//! PROOF is mode 3, and only in the proof-frame encoding. In the signature-list encoding, mode 3 is
-//! [EIP-7906]'s ASSERT and its data is priced like any other frame's.
+//! - the proof-frame encoding of [EIP-8141] at [`7188434f`],
+//!   `[chain_id, nonce, sender, frames, fees, blob_versioned_hashes]`, which carries signatures
+//!   and other proofs in PROOF (mode 3) frames and is identified by a hash binding the signature
+//!   hash to the proofs;
+//! - the earlier signature-list encoding,
+//!   `[chain_id, nonce_keys?, nonce_seq, sender, frames, signatures, fees, blob_versioned_hashes]`,
+//!   whose hash is `keccak256(0x06 || payload)`. `nonce_keys` ([EIP-8250] keyed nonces) is present
+//!   when the second field is a list. Mode 3 is [EIP-7906]'s ASSERT there, and its data is priced
+//!   like any other frame's.
 //!
 //! A transaction may also arrive in the [EIP-7594] network wrapper
 //! `[payload, wrapper_version, blobs, commitments, cell_proofs]`.
@@ -20,8 +19,7 @@
 //! [EIP-8141]: https://eips.ethereum.org/EIPS/eip-8141
 //! [EIP-8250]: https://eips.ethereum.org/EIPS/eip-8250
 //! [EIP-7594]: https://eips.ethereum.org/EIPS/eip-7594
-//! [EIPs pull request 12714]: https://github.com/ethereum/EIPs/pull/12714
-//! [`75fa26cc`]: https://github.com/lightclient/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md
+//! [`7188434f`]: https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md
 //! [EIP-7906]: https://eips.ethereum.org/EIPS/eip-7906
 
 use alloy_consensus::TxEip8141;
@@ -31,7 +29,6 @@ use alloy_eips::{
         FRAME_TX_DATA_TOKEN_STANDARD_COST, FRAME_TX_INTRINSIC_COST, FRAME_TX_PER_FRAME_COST,
         FRAME_TX_TOTAL_COST_FLOOR_PER_TOKEN, FRAME_TX_TYPE, TX_VALUE_COST,
     },
-    eip8250::{KEYED_NONCE_ACCESS_COST, nonce_calldata},
 };
 use alloy_primitives::{Address, B256, Bytes, U256, keccak256};
 use alloy_rlp::{Decodable, Encodable, Header, RlpDecodable, RlpEncodable};
@@ -73,8 +70,10 @@ pub enum Error {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameTransaction {
     pub chain_id: U256,
-    /// The keyed nonce domains, `None` when the encoding leaves the field out.
+    /// The keyed nonce domains of the signature-list encoding, `None` when the encoding leaves the
+    /// field out.
     pub nonce_keys: Option<Vec<U256>>,
+    /// The sender's nonce, the sequence number under `nonce_keys` when they are present.
     pub nonce_seq: u64,
     pub sender: Address,
     pub frames: Vec<Frame>,
@@ -159,10 +158,9 @@ fn decode_payload(payload: &[u8]) -> Result<FrameTransaction, Error> {
     } else {
         None
     };
-    let fixed = 6 + usize::from(nonce_keys.is_some());
-    let has_signatures = match count.checked_sub(fixed) {
-        Some(0) => false,
-        Some(1) => true,
+    let has_signatures = match (nonce_keys.is_some(), count) {
+        (false, 6) => false,
+        (false, 7) | (true, 8) => true,
         _ => return Err(Error::FieldCount(count)),
     };
     let nonce_seq = u64::decode(&mut fields).map_err(field("nonce_seq"))?;
@@ -282,11 +280,9 @@ impl FrameTransaction {
     }
 
     fn proof_frame_max_gas(&self, frame_limits: u64) -> Result<u64, Error> {
-        let nonce_data = nonce_calldata(self.nonce_keys.as_deref().unwrap_or_default(), self.nonce_seq);
-        let keys = self.nonce_keys.as_ref().map_or(0, Vec::len) as u64;
-        let mut base = FRAME_TX_INTRINSIC_COST + keys * KEYED_NONCE_ACCESS_COST;
-        let mut tokens = tokens_in_calldata(&nonce_data);
-        let mut floor_bytes = nonce_data.len() as u64;
+        let mut base = FRAME_TX_INTRINSIC_COST;
+        let mut tokens = 0u64;
+        let mut floor_bytes = 0u64;
         let mut state = 0u64;
         for frame in &self.frames {
             base += FRAME_TX_PER_FRAME_COST;

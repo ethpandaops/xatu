@@ -5,10 +5,9 @@ use eth2::{
     mixin::{RequestAccept, ResponseOptional},
     types::{Accept, BlockId},
 };
-use reqwest::header::CONTENT_TYPE;
 use tree_hash::TreeHash;
 use types::Slot;
-use xatu_ethereum::beacon::{error, is_status};
+use xatu_ethereum::beacon::{error, is_ssz, is_status};
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -321,11 +320,7 @@ async fn fetch_blob_sidecars(
             None => return Ok(None),
         },
     };
-    if let Some(response) = ssz.filter(|r| {
-        r.headers()
-            .get(CONTENT_TYPE)
-            .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"))
-    }) {
+    if let Some(response) = ssz.filter(is_ssz) {
         let max = spec.max_blobs_per_block_within_fork(spec.fork_name_at_slot::<E>(Slot::new(slot)));
         let bytes = response.bytes().await?;
         if let Ok(sidecars) = types::BlobSidecarList::<E>::from_ssz_bytes(&bytes, max as usize) {

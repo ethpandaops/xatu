@@ -1,0 +1,192 @@
+use std::sync::Arc;
+
+use anyhow::{Context, Result, anyhow, bail};
+use eth2::types::BlockId;
+use types::{EthSpec, Hash256, SignedBeaconBlock, SignedBlindedBeaconBlock, Slot, Transactions};
+use xatu_ethereum::beacon::error;
+
+use super::{BeaconNode, Block, E, SharedBlock};
+
+impl BeaconNode {
+    pub(crate) async fn lazy_load_block(&self, slot: u64) {
+        if self.blocks.contains_key(&slot) {
+            return;
+        }
+        let _ = self.preload_tx.send(slot).await;
+    }
+
+    pub(crate) async fn get_block(&self, slot: u64, preload: bool) -> Result<SharedBlock> {
+        let labels = [self.network_name(), self.name.as_str()];
+        self.metrics.fetched.with_label_values(&labels).inc();
+        if let Some(b) = self.blocks.get(&slot).await {
+            if preload {
+                self.metrics.hit.with_label_values(&labels).inc();
+            }
+            return Ok(b);
+        }
+        if preload {
+            self.metrics.miss.with_label_values(&labels).inc();
+        }
+        let res = self
+            .blocks
+            .try_get_with(slot, async {
+                if let Some(content) = self.archive_slot(slot).await {
+                    return Ok(content.block);
+                }
+                let _permit = self.fetch_sem.acquire().await?;
+                let block = self.fetch_block(slot).await?;
+                if block.is_none() {
+                    self.confirm_missed_slot(slot).await?;
+                }
+                Ok::<_, anyhow::Error>(block)
+            })
+            .await;
+        match res {
+            Ok(b) => Ok(b),
+            Err(e) => {
+                if preload {
+                    self.metrics.errors.with_label_values(&labels).inc();
+                }
+                Err(anyhow!("{e:#}"))
+            }
+        }
+    }
+
+    async fn fetch_block(&self, slot: u64) -> Result<SharedBlock> {
+        let spec = Arc::clone(&self.meta()?.spec);
+        let block = self
+            .client
+            .get_beacon_blocks_ssz::<E>(BlockId::Slot(Slot::new(slot)), &spec)
+            .await
+            .map_err(|e| match e.status().map(|s| s.as_u16()) {
+                Some(503) => anyhow!("beacon node is syncing"),
+                _ => error(e),
+            })?;
+        Ok(block.map(|mut block| {
+            let root = block_root(&mut block);
+            Arc::new(Block { block, root })
+        }))
+    }
+
+    async fn confirm_missed_slot(&self, slot: u64) -> Result<()> {
+        let lookahead = 2 * self.meta()?.slots_per_epoch;
+        for next in slot + 1..=slot + lookahead {
+            let Some(block) = self.fetch_block(next).await.with_context(|| {
+                format!("failed to get block at slot {next} to confirm slot {slot} is empty")
+            })?
+            else {
+                continue;
+            };
+            let parent_root = block.block.parent_root();
+            self.blocks.insert(next, Some(block)).await;
+            let parent = self
+                .client
+                .get_beacon_headers_block_id(BlockId::Root(parent_root))
+                .await
+                .map_err(error)
+                .with_context(|| format!("failed to fetch block header {parent_root:?}"))?;
+            let Some(parent) = parent else {
+                bail!(
+                    "beacon node has no block at slot {slot} nor the parent of the block at slot {next}: its block history does not reach slot {slot}"
+                );
+            };
+            let parent_slot = parent.data.header.message.slot.as_u64();
+            if parent_slot >= slot {
+                bail!(
+                    "beacon node has no block at slot {slot}, but the block at slot {next} builds on a block at slot {parent_slot}"
+                );
+            }
+            return Ok(());
+        }
+        bail!(
+            "beacon node has no block at slot {slot} nor in the {lookahead} slots after it to confirm the slot is empty"
+        )
+    }
+}
+
+// `ssz_types` hashes byte lists one byte at a time, so the transactions root is computed from whole
+// transactions and spliced into the blinded block, whose root equals the full block's.
+pub(crate) fn block_root(block: &mut SignedBeaconBlock<E>) -> Hash256 {
+    let Some(transactions) = transactions_mut(block).map(std::mem::take) else {
+        return block.canonical_root();
+    };
+    let mut blinded = block.clone_as_blinded();
+    if let Some(root) = transactions_root_mut(&mut blinded) {
+        *root = transactions_root(&transactions);
+    }
+    if let Some(slot) = transactions_mut(block) {
+        *slot = transactions;
+    }
+    blinded.canonical_root()
+}
+
+pub(super) fn transactions_mut(block: &mut SignedBeaconBlock<E>) -> Option<&mut Transactions<E>> {
+    Some(match block {
+        SignedBeaconBlock::Bellatrix(b) => {
+            &mut b.message.body.execution_payload.execution_payload.transactions
+        }
+        SignedBeaconBlock::Capella(b) => &mut b.message.body.execution_payload.execution_payload.transactions,
+        SignedBeaconBlock::Deneb(b) => &mut b.message.body.execution_payload.execution_payload.transactions,
+        SignedBeaconBlock::Electra(b) => &mut b.message.body.execution_payload.execution_payload.transactions,
+        SignedBeaconBlock::Fulu(b) => &mut b.message.body.execution_payload.execution_payload.transactions,
+        _ => return None,
+    })
+}
+
+fn transactions_root_mut(block: &mut SignedBlindedBeaconBlock<E>) -> Option<&mut Hash256> {
+    Some(match block {
+        SignedBlindedBeaconBlock::Bellatrix(b) => {
+            &mut b
+                .message
+                .body
+                .execution_payload
+                .execution_payload_header
+                .transactions_root
+        }
+        SignedBlindedBeaconBlock::Capella(b) => {
+            &mut b
+                .message
+                .body
+                .execution_payload
+                .execution_payload_header
+                .transactions_root
+        }
+        SignedBlindedBeaconBlock::Deneb(b) => {
+            &mut b
+                .message
+                .body
+                .execution_payload
+                .execution_payload_header
+                .transactions_root
+        }
+        SignedBlindedBeaconBlock::Electra(b) => {
+            &mut b
+                .message
+                .body
+                .execution_payload
+                .execution_payload_header
+                .transactions_root
+        }
+        SignedBlindedBeaconBlock::Fulu(b) => {
+            &mut b
+                .message
+                .body
+                .execution_payload
+                .execution_payload_header
+                .transactions_root
+        }
+        _ => return None,
+    })
+}
+
+fn transactions_root(transactions: &Transactions<E>) -> Hash256 {
+    let leaves = E::max_bytes_per_transaction().div_ceil(32);
+    let roots: Vec<u8> = transactions
+        .iter()
+        .flat_map(|tx| tree_hash::mix_in_length(&tree_hash::merkle_root(tx, leaves), tx.len()).0)
+        .collect();
+    tree_hash::mix_in_length(
+        &tree_hash::merkle_root(&roots, E::max_transactions_per_payload()),
+        transactions.len(),
+    )
+}

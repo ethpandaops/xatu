@@ -41,6 +41,32 @@ pub fn is_status(e: &eth2::Error, codes: &[u16]) -> bool {
     e.status().is_some_and(|s| codes.contains(&s.as_u16()))
 }
 
+/// The URL of the beacon API endpoint at the `path` segments under the client's base URL, or `None`
+/// when the base URL cannot take path segments.
+pub fn endpoint(client: &BeaconNodeHttpClient, path: &[&str]) -> Option<reqwest::Url> {
+    let mut url = client.server().expose_full().clone();
+    url.path_segments_mut().ok()?.pop_if_empty().extend(path);
+    Some(url)
+}
+
+/// The `Eth-Consensus-Version` header of a beacon API response, or an empty string without one.
+pub fn consensus_version(response: &reqwest::Response) -> String {
+    response
+        .headers()
+        .get("Eth-Consensus-Version")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Whether a beacon API response body is SSZ rather than JSON.
+pub fn is_ssz(response: &reqwest::Response) -> bool {
+    response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"application/octet-stream"))
+}
+
 /// The value of `key` in a `/eth/v1/config/spec` response, given as a decimal
 /// string or a JSON number.
 pub fn spec_u64<S: BuildHasher>(spec: &HashMap<String, Value, S>, key: &str) -> Option<u64> {

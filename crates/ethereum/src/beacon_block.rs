@@ -3,12 +3,13 @@
 use anyhow::{Result, bail};
 use ssz::Encode;
 use types::{
-    Address, BeaconBlockBodyAltair, BeaconBlockBodyBase, BeaconBlockBodyBellatrix, BeaconBlockBodyCapella,
-    BeaconBlockBodyDeneb, BeaconBlockBodyElectra, BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockRef,
-    BuilderDepositRequest, BuilderExitRequest, Deposit, Eth1Data, EthSpec, ExecutionRequestsElectra,
-    ExecutionRequestsGloas, Hash256, KzgCommitment, PayloadAttestationData, SignedBeaconBlock,
-    SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas, SignedVoluntaryExit, SyncAggregate,
-    Withdrawal,
+    Address, AttestationRef, AttesterSlashingRef, BeaconBlockBodyAltair, BeaconBlockBodyBase,
+    BeaconBlockBodyBellatrix, BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyElectra,
+    BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockRef, BuilderDepositRequest, BuilderExitRequest,
+    ConsolidationRequest, Deposit, DepositRequest, Eth1Data, EthSpec, ExecutionRequestsElectra,
+    ExecutionRequestsGloas, Hash256, IndexedAttestationRef, KzgCommitment, PayloadAttestationData,
+    SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas, SignedVoluntaryExit,
+    SyncAggregate, Withdrawal, WithdrawalRequest,
 };
 use xatu_proto::{
     wrappers::{sv, u64v},
@@ -54,39 +55,43 @@ fn att_data(d: &types::AttestationData) -> Option<ev1::AttestationData> {
     })
 }
 
-macro_rules! indexed {
-    ($a:expr) => {
-        Some(ev1::IndexedAttestation {
-            attesting_indices: $a.attesting_indices.iter().copied().collect(),
-            data: att_data(&$a.data),
-            signature: hex0x(&$a.signature.serialize()),
+fn indexed<E: EthSpec>(a: IndexedAttestationRef<'_, E>) -> ev1::IndexedAttestation {
+    ev1::IndexedAttestation {
+        attesting_indices: a.attesting_indices_iter().copied().collect(),
+        data: att_data(a.data()),
+        signature: hex0x(&a.signature().serialize()),
+    }
+}
+
+fn attester_slashings<'a, E: EthSpec>(
+    list: impl Iterator<Item = impl Into<AttesterSlashingRef<'a, E>>>,
+) -> Vec<ev1::AttesterSlashing> {
+    list.map(Into::into)
+        .map(|s| ev1::AttesterSlashing {
+            attestation_1: Some(indexed(s.attestation_1())),
+            attestation_2: Some(indexed(s.attestation_2())),
         })
-    };
+        .collect()
 }
 
-macro_rules! attester_slashings {
-    ($list:expr) => {
-        $list
-            .iter()
-            .map(|s| ev1::AttesterSlashing {
-                attestation_1: indexed!(s.attestation_1),
-                attestation_2: indexed!(s.attestation_2),
-            })
-            .collect()
-    };
+fn aggregation_bits<E: EthSpec>(a: AttestationRef<'_, E>) -> Vec<u8> {
+    match a {
+        AttestationRef::Base(a) => a.aggregation_bits.as_ssz_bytes(),
+        AttestationRef::Electra(a) => a.aggregation_bits.as_ssz_bytes(),
+        AttestationRef::Gloas(a) => a.aggregation_bits.as_ssz_bytes(),
+    }
 }
 
-macro_rules! attestations {
-    ($list:expr) => {
-        $list
-            .iter()
-            .map(|a| ev1::Attestation {
-                aggregation_bits: hex0x(&a.aggregation_bits.as_ssz_bytes()),
-                signature: hex0x(&a.signature.serialize()),
-                data: att_data(&a.data),
-            })
-            .collect()
-    };
+fn attestations<'a, E: EthSpec>(
+    list: impl Iterator<Item = impl Into<AttestationRef<'a, E>>>,
+) -> Vec<ev1::Attestation> {
+    list.map(Into::into)
+        .map(|a| ev1::Attestation {
+            aggregation_bits: hex0x(&aggregation_bits(a)),
+            signature: hex0x(&a.signature().serialize()),
+            data: att_data(a.data()),
+        })
+        .collect()
 }
 
 fn deposits(d: &[Deposit]) -> Vec<ev1::Deposit> {
@@ -153,57 +158,62 @@ fn commitments(c: &[KzgCommitment]) -> Vec<String> {
     c.iter().map(|c| hex0x(&c.0)).collect()
 }
 
-macro_rules! execution_requests {
-    ($r:ident, { $($extra:tt)* }) => {
-        ev1::ElectraExecutionRequests {
-            consolidations: $r
-                .consolidations
-                .iter()
-                .map(|c| ev1::ElectraExecutionRequestConsolidation {
-                    source_address: sv(checksum(&c.source_address)),
-                    source_pubkey: sv(hex0x(&c.source_pubkey.serialize())),
-                    target_pubkey: sv(hex0x(&c.target_pubkey.serialize())),
-                })
-                .collect(),
-            deposits: $r
-                .deposits
-                .iter()
-                .map(|d| ev1::ElectraExecutionRequestDeposit {
-                    pubkey: sv(hex0x(&d.pubkey.serialize())),
-                    withdrawal_credentials: sv(root(&d.withdrawal_credentials)),
-                    amount: u64v(d.amount),
-                    signature: sv(hex0x(&d.signature.serialize())),
-                    index: u64v(d.index),
-                })
-                .collect(),
-            withdrawals: $r
-                .withdrawals
-                .iter()
-                .map(|w| ev1::ElectraExecutionRequestWithdrawal {
-                    source_address: sv(checksum(&w.source_address)),
-                    validator_pubkey: sv(hex0x(&w.validator_pubkey.serialize())),
-                    amount: u64v(w.amount),
-                })
-                .collect(),
-            $($extra)*
-        }
-    };
+fn requests<'a>(
+    deposits: impl Iterator<Item = &'a DepositRequest>,
+    withdrawals: impl Iterator<Item = &'a WithdrawalRequest>,
+    consolidations: impl Iterator<Item = &'a ConsolidationRequest>,
+    builder_deposits: Vec<ev1::GloasBuilderDepositRequest>,
+    builder_exits: Vec<ev1::GloasBuilderExitRequest>,
+) -> ev1::ElectraExecutionRequests {
+    ev1::ElectraExecutionRequests {
+        consolidations: consolidations
+            .map(|c| ev1::ElectraExecutionRequestConsolidation {
+                source_address: sv(checksum(&c.source_address)),
+                source_pubkey: sv(hex0x(&c.source_pubkey.serialize())),
+                target_pubkey: sv(hex0x(&c.target_pubkey.serialize())),
+            })
+            .collect(),
+        deposits: deposits
+            .map(|d| ev1::ElectraExecutionRequestDeposit {
+                pubkey: sv(hex0x(&d.pubkey.serialize())),
+                withdrawal_credentials: sv(root(&d.withdrawal_credentials)),
+                amount: u64v(d.amount),
+                signature: sv(hex0x(&d.signature.serialize())),
+                index: u64v(d.index),
+            })
+            .collect(),
+        withdrawals: withdrawals
+            .map(|w| ev1::ElectraExecutionRequestWithdrawal {
+                source_address: sv(checksum(&w.source_address)),
+                validator_pubkey: sv(hex0x(&w.validator_pubkey.serialize())),
+                amount: u64v(w.amount),
+            })
+            .collect(),
+        builder_deposits,
+        builder_exits,
+    }
 }
 
 /// Electra and Fulu execution requests, with no builder requests.
 pub fn execution_requests<E: EthSpec>(r: &ExecutionRequestsElectra<E>) -> ev1::ElectraExecutionRequests {
-    execution_requests!(r, {
-        builder_deposits: Vec::new(),
-        builder_exits: Vec::new(),
-    })
+    requests(
+        r.deposits.iter(),
+        r.withdrawals.iter(),
+        r.consolidations.iter(),
+        Vec::new(),
+        Vec::new(),
+    )
 }
 
 /// Gloas execution requests, including the builder deposits and exits.
 pub fn gloas_execution_requests<E: EthSpec>(r: &ExecutionRequestsGloas<E>) -> ev1::ElectraExecutionRequests {
-    execution_requests!(r, {
-        builder_deposits: r.builder_deposits.iter().map(builder_deposit).collect(),
-        builder_exits: r.builder_exits.iter().map(builder_exit).collect(),
-    })
+    requests(
+        r.deposits.iter(),
+        r.withdrawals.iter(),
+        r.consolidations.iter(),
+        r.builder_deposits.iter().map(builder_deposit).collect(),
+        r.builder_exits.iter().map(builder_exit).collect(),
+    )
 }
 
 /// A Gloas builder deposit request.
@@ -286,8 +296,8 @@ macro_rules! body {
             eth1_data: eth1(&$b.eth1_data),
             graffiti: hex0x(&$b.graffiti.0),
             proposer_slashings: Vec::new(),
-            attester_slashings: attester_slashings!($b.attester_slashings),
-            attestations: attestations!($b.attestations),
+            attester_slashings: attester_slashings($b.attester_slashings.iter()),
+            attestations: attestations($b.attestations.iter()),
             deposits: deposits(&$b.deposits),
             voluntary_exits: exits(&$b.voluntary_exits),
             $($extra)*

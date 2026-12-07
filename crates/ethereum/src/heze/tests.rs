@@ -280,7 +280,10 @@ fn lodestar_heze_block_and_envelope_decode_from_ssz_and_json_at_the_node_root() 
     let root = String::from_utf8(file("block_root.txt")).unwrap();
 
     let block = heze::SignedBeaconBlock::<E>::from_ssz_bytes(&file("signed_beacon_block.ssz")).unwrap();
-    assert_eq!(api_data::<heze::SignedBeaconBlock<E>>("lodestar/signed_beacon_block"), block);
+    assert_eq!(
+        api_data::<heze::SignedBeaconBlock<E>>("lodestar/signed_beacon_block"),
+        block
+    );
     assert_eq!(block.as_ssz_bytes(), file("signed_beacon_block.ssz"));
     assert_eq!(root_hex(&block.message), root);
     let event = event_block_v2(&SignedBlock::Heze(block)).unwrap();

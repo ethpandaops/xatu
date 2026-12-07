@@ -47,26 +47,18 @@ message CanonicalExecutionBlock {
   google.protobuf.StringValue block_access_list_hash = 28;
   // The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam
   google.protobuf.UInt64Value slot_number = 29;
-  // The hash of the block's uncle list (sha3Uncles). The empty-list hash on every post-merge block
-  google.protobuf.StringValue uncles_hash = 30;
   // The root of the block's transaction trie
-  google.protobuf.StringValue transactions_root = 31;
+  google.protobuf.StringValue transactions_root = 30;
   // The root of the block's receipt trie
-  google.protobuf.StringValue receipts_root = 32;
+  google.protobuf.StringValue receipts_root = 31;
   // The bloom filter over the logs of the block, in hex
-  google.protobuf.StringValue logs_bloom = 33;
+  google.protobuf.StringValue logs_bloom = 32;
   // The header's mixHash. After the merge it carries prevRandao, the beacon chain's randomness for the slot, and before it the proof-of-work mix hash
-  google.protobuf.StringValue mix_hash = 34;
-  // The header nonce, in hex. Zero on every post-merge block
-  google.protobuf.StringValue nonce = 35;
+  google.protobuf.StringValue mix_hash = 33;
   // The root of the block's withdrawal trie (EIP-4895). Null before Shanghai
-  google.protobuf.StringValue withdrawals_root = 36;
+  google.protobuf.StringValue withdrawals_root = 34;
   // The size of the block in bytes, as the node reports it
-  google.protobuf.UInt64Value size = 37;
-  // The block difficulty. Zero on every post-merge block
-  google.protobuf.UInt64Value difficulty = 38;
-  // The chain's total difficulty at this block. Null when the node does not serve it, which geth stopped doing after the merge
-  google.protobuf.StringValue total_difficulty = 39;
+  google.protobuf.UInt64Value size = 35;
 }
 
 // Request for listing canonical_execution_block records
@@ -111,26 +103,18 @@ message ListCanonicalExecutionBlockRequest {
   NullableStringFilter block_access_list_hash = 18;
   // Filter by slot_number - The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam (optional)
   NullableUInt64Filter slot_number = 19;
-  // Filter by uncles_hash - The hash of the block's uncle list (sha3Uncles). The empty-list hash on every post-merge block (optional)
-  NullableStringFilter uncles_hash = 20;
   // Filter by transactions_root - The root of the block's transaction trie (optional)
-  NullableStringFilter transactions_root = 21;
+  NullableStringFilter transactions_root = 20;
   // Filter by receipts_root - The root of the block's receipt trie (optional)
-  NullableStringFilter receipts_root = 22;
+  NullableStringFilter receipts_root = 21;
   // Filter by logs_bloom - The bloom filter over the logs of the block, in hex (optional)
-  NullableStringFilter logs_bloom = 23;
+  NullableStringFilter logs_bloom = 22;
   // Filter by mix_hash - The header's mixHash. After the merge it carries prevRandao, the beacon chain's randomness for the slot, and before it the proof-of-work mix hash (optional)
-  NullableStringFilter mix_hash = 24;
-  // Filter by nonce - The header nonce, in hex. Zero on every post-merge block (optional)
-  NullableStringFilter nonce = 25;
+  NullableStringFilter mix_hash = 23;
   // Filter by withdrawals_root - The root of the block's withdrawal trie (EIP-4895). Null before Shanghai (optional)
-  NullableStringFilter withdrawals_root = 26;
+  NullableStringFilter withdrawals_root = 24;
   // Filter by size - The size of the block in bytes, as the node reports it (optional)
-  NullableUInt64Filter size = 27;
-  // Filter by difficulty - The block difficulty. Zero on every post-merge block (optional)
-  NullableUInt64Filter difficulty = 28;
-  // Filter by total_difficulty - The chain's total difficulty at this block. Null when the node does not serve it, which geth stopped doing after the merge (optional)
-  NullableStringFilter total_difficulty = 29;
+  NullableUInt64Filter size = 25;
 
   // The maximum number of canonical_execution_block to return.
   // If unspecified, at most 100 items will be returned.

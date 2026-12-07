@@ -3216,7 +3216,6 @@ message ExecutionBlock {
   google.protobuf.StringValue block_access_list_hash = 16
       [ json_name = "block_access_list_hash" ];
   google.protobuf.UInt64Value slot_number = 17 [ json_name = "slot_number" ];
-  google.protobuf.StringValue uncles_hash = 18 [ json_name = "uncles_hash" ];
   google.protobuf.StringValue transactions_root = 19
       [ json_name = "transactions_root" ];
   google.protobuf.StringValue receipts_root = 20
@@ -3225,13 +3224,9 @@ message ExecutionBlock {
   // The header's mixHash. After the merge it carries prevRandao, the beacon
   // chain's randomness for the slot; before it, the proof-of-work mix hash.
   google.protobuf.StringValue mix_hash = 22 [ json_name = "mix_hash" ];
-  google.protobuf.StringValue nonce = 23 [ json_name = "nonce" ];
   google.protobuf.StringValue withdrawals_root = 24
       [ json_name = "withdrawals_root" ];
   google.protobuf.UInt64Value size = 25 [ json_name = "size" ];
-  google.protobuf.UInt64Value difficulty = 26 [ json_name = "difficulty" ];
-  google.protobuf.StringValue total_difficulty = 27
-      [ json_name = "total_difficulty" ];
 }
 
 // ExecutionCanonicalTransaction is a batch (chunk) of canonical execution-layer

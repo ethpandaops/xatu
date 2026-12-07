@@ -33,16 +33,12 @@ type CanonicalExecutionBlockRow struct {
 	RequestsHash *string `ch:"requests_hash" json:"requests_hash"`
 	BlockAccessListHash *string `ch:"block_access_list_hash" json:"block_access_list_hash"`
 	SlotNumber *uint64 `ch:"slot_number" json:"slot_number"`
-	UnclesHash *string `ch:"uncles_hash" json:"uncles_hash"`
 	TransactionsRoot *string `ch:"transactions_root" json:"transactions_root"`
 	ReceiptsRoot *string `ch:"receipts_root" json:"receipts_root"`
 	LogsBloom *string `ch:"logs_bloom" json:"logs_bloom"`
 	MixHash *string `ch:"mix_hash" json:"mix_hash"`
-	Nonce *string `ch:"nonce" json:"nonce"`
 	WithdrawalsRoot *string `ch:"withdrawals_root" json:"withdrawals_root"`
 	Size *uint64 `ch:"size" json:"size"`
-	Difficulty *uint64 `ch:"difficulty" json:"difficulty"`
-	TotalDifficulty *string `ch:"total_difficulty" json:"total_difficulty"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -101,9 +97,6 @@ func (r *CanonicalExecutionBlockRow) ToProto() *CanonicalExecutionBlock {
 	if r.SlotNumber != nil {
 		p.SlotNumber = wrapperspb.UInt64(*r.SlotNumber)
 	}
-	if r.UnclesHash != nil {
-		p.UnclesHash = wrapperspb.String(*r.UnclesHash)
-	}
 	if r.TransactionsRoot != nil {
 		p.TransactionsRoot = wrapperspb.String(*r.TransactionsRoot)
 	}
@@ -116,20 +109,11 @@ func (r *CanonicalExecutionBlockRow) ToProto() *CanonicalExecutionBlock {
 	if r.MixHash != nil {
 		p.MixHash = wrapperspb.String(*r.MixHash)
 	}
-	if r.Nonce != nil {
-		p.Nonce = wrapperspb.String(*r.Nonce)
-	}
 	if r.WithdrawalsRoot != nil {
 		p.WithdrawalsRoot = wrapperspb.String(*r.WithdrawalsRoot)
 	}
 	if r.Size != nil {
 		p.Size = wrapperspb.UInt64(*r.Size)
-	}
-	if r.Difficulty != nil {
-		p.Difficulty = wrapperspb.UInt64(*r.Difficulty)
-	}
-	if r.TotalDifficulty != nil {
-		p.TotalDifficulty = wrapperspb.String(*r.TotalDifficulty)
 	}
 	return p
 }

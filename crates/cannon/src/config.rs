@@ -531,6 +531,8 @@ pub struct ExecutionDeriversConfig {
     pub storage_diffs: ExecutionDeriverConfig,
     pub nonce_diffs: ExecutionDeriverConfig,
     pub code_diffs: ExecutionDeriverConfig,
+    pub receipts: ExecutionDeriverConfig,
+    pub withdrawals: ExecutionDeriverConfig,
     pub balance_reads: ExecutionDeriverConfig,
     pub storage_reads: ExecutionDeriverConfig,
     pub nonce_reads: ExecutionDeriverConfig,
@@ -558,6 +560,8 @@ impl ExecutionDeriversConfig {
             || self.storage_diffs.enabled
             || self.nonce_diffs.enabled
             || self.code_diffs.enabled
+            || self.receipts.enabled
+            || self.withdrawals.enabled
             || self.balance_reads.enabled
             || self.storage_reads.enabled
             || self.nonce_reads.enabled

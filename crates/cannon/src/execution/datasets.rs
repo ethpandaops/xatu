@@ -5,7 +5,7 @@ use xatu_proto::xatu::{self as x, CannonType, decorated_event::Data as D, event:
 
 use crate::{
     config::{ExecutionDeriverConfig, ExecutionDeriversConfig},
-    util::{strv, u64v},
+    util::{boolv, strv, u32v, u64v},
 };
 
 use super::{
@@ -23,9 +23,12 @@ pub(crate) struct Dataset {
     pub(crate) collect_label: &'static str,
     pub(crate) columns: &'static [&'static str],
     pub(crate) collect: Collect,
-    fields: &'static [(&'static str, Kind)],
+    pub(super) fields: &'static [(&'static str, Kind)],
     stamps_internal_index: bool,
     payload: fn(&[Row<'_>], &[u32]) -> D,
+    /// What the rows have to satisfy before they are mapped, for a dataset whose columns can
+    /// disagree with each other. `None` is nothing to check.
+    check: Option<fn(&Rows<'_>) -> Result<()>>,
 }
 
 /// How a dataset is collected. A block access list dataset is one of several that cryo fills from
@@ -38,7 +41,7 @@ pub(crate) enum Collect {
 
 use Kind::{Bool, Int, Str};
 
-pub(crate) static ALL: [Dataset; 23] = [
+pub(crate) static ALL: [Dataset; 25] = [
     Dataset {
         cannon_type: CannonType::ExecutionCanonicalBlock,
         event_name: Name::ExecutionCanonicalBlock,
@@ -104,6 +107,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("total_difficulty_string", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: false,
         payload: |rows, index| {
             D::ExecutionCanonicalBlock(x::ExecutionCanonicalBlock {
@@ -138,6 +142,17 @@ pub(crate) static ALL: [Dataset; 23] = [
             "n_input_bytes",
             "n_input_zero_bytes",
             "n_input_nonzero_bytes",
+            "max_fee_per_blob_gas",
+            "blob_versioned_hashes",
+            "n_authorizations",
+            "authorization_chain_ids",
+            "authorization_addresses",
+            "authorization_nonces",
+            "authorization_authorities",
+            "n_access_list_addresses",
+            "access_list_addresses",
+            "access_list_storage_key_counts",
+            "access_list_storage_keys",
         ],
         fields: &[
             ("block_number", Int),
@@ -158,8 +173,20 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("n_input_bytes", Int),
             ("n_input_zero_bytes", Int),
             ("n_input_nonzero_bytes", Int),
+            ("max_fee_per_blob_gas", Int),
+            ("blob_versioned_hashes", Str),
+            ("n_authorizations", Int),
+            ("authorization_chain_ids", Str),
+            ("authorization_addresses", Str),
+            ("authorization_nonces", Str),
+            ("authorization_authorities", Str),
+            ("n_access_list_addresses", Int),
+            ("access_list_addresses", Str),
+            ("access_list_storage_key_counts", Str),
+            ("access_list_storage_keys", Str),
         ],
         collect: Collect::Scalar,
+        check: Some(transaction_lists),
         stamps_internal_index: false,
         payload: |rows, index| {
             D::ExecutionCanonicalTransaction(x::ExecutionCanonicalTransaction {
@@ -200,6 +227,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("data", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalLogs(x::ExecutionCanonicalLogs {
@@ -258,6 +286,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("error", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalTraces(x::ExecutionCanonicalTraces {
@@ -292,6 +321,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("value_string", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalNativeTransfers(x::ExecutionCanonicalNativeTransfers {
@@ -337,6 +367,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("value_string", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalErc20Transfers(x::ExecutionCanonicalErc20Transfers {
@@ -383,6 +414,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("token_id_string", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalErc721Transfers(x::ExecutionCanonicalErc721Transfers {
@@ -437,6 +469,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("code_hash", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalContracts(x::ExecutionCanonicalContracts {
@@ -483,6 +516,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("to_value_string", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalBalanceDiffs(x::ExecutionCanonicalBalanceDiffs {
@@ -525,6 +559,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("to_value", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalStorageDiffs(x::ExecutionCanonicalStorageDiffs {
@@ -566,6 +601,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("to_value", Int),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalNonceDiffs(x::ExecutionCanonicalNonceDiffs {
@@ -577,6 +613,101 @@ pub(crate) static ALL: [Dataset; 23] = [
                     address: r.s("address"),
                     from_value: r.u("from_value"),
                     to_value: r.u("to_value"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalReceipts,
+        event_name: Name::ExecutionCanonicalReceipts,
+        config: |c| &c.receipts,
+        cryo_name: "receipts",
+        module: "cannon/event/execution/receipts",
+        label: "receipts",
+        collect_label: "receipts",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "contract_address",
+            "cumulative_gas_used",
+            "gas_used",
+            "effective_gas_price",
+            "blob_gas_used",
+            "blob_gas_price",
+            "logs_bloom",
+            "status",
+            "transaction_type",
+        ],
+        collect: Collect::Scalar,
+        check: None,
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("contract_address", Str),
+            ("cumulative_gas_used", Int),
+            ("gas_used", Int),
+            ("effective_gas_price", Int),
+            ("blob_gas_used", Int),
+            ("blob_gas_price", Int),
+            ("logs_bloom", Str),
+            ("status", Bool),
+            ("transaction_type", Int),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalReceipts(x::ExecutionCanonicalReceipts {
+                receipts: map_rows(rows, index, |r, _| x::ExecutionReceipt {
+                    block_number: r.u("block_number"),
+                    transaction_index: r.u("transaction_index"),
+                    transaction_hash: r.s("transaction_hash"),
+                    contract_address: r.opt_s("contract_address"),
+                    cumulative_gas_used: r.u("cumulative_gas_used"),
+                    gas_used: r.u("gas_used"),
+                    effective_gas_price: r.opt_u("effective_gas_price").and_then(u64v),
+                    blob_gas_used: r.opt_u("blob_gas_used").and_then(u64v),
+                    blob_gas_price: r.opt_u("blob_gas_price").and_then(u64v),
+                    logs_bloom: r.s("logs_bloom"),
+                    status: r.opt_b("status").and_then(boolv),
+                    transaction_type: r.u32("transaction_type"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalWithdrawals,
+        event_name: Name::ExecutionCanonicalWithdrawals,
+        config: |c| &c.withdrawals,
+        cryo_name: "withdrawals",
+        module: "cannon/event/execution/withdrawals",
+        label: "withdrawals",
+        collect_label: "withdrawals",
+        columns: &[
+            "block_number",
+            "withdrawal_index",
+            "validator_index",
+            "address",
+            "amount",
+        ],
+        collect: Collect::Scalar,
+        check: None,
+        fields: &[
+            ("block_number", Int),
+            ("withdrawal_index", Int),
+            ("validator_index", Int),
+            ("address", Str),
+            ("amount", Int),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalWithdrawals(x::ExecutionCanonicalWithdrawals {
+                withdrawals: map_rows(rows, index, |r, _| x::ExecutionWithdrawal {
+                    block_number: r.u("block_number"),
+                    withdrawal_index: r.u("withdrawal_index"),
+                    validator_index: r.u("validator_index"),
+                    address: r.s("address"),
+                    amount: r.u("amount"),
                 }),
             })
         },
@@ -598,6 +729,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             "to_value",
         ],
         collect: Collect::Scalar,
+        check: None,
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -644,6 +776,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("balance_string", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalBalanceReads(x::ExecutionCanonicalBalanceReads {
@@ -683,6 +816,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("value", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalStorageReads(x::ExecutionCanonicalStorageReads {
@@ -721,6 +855,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("nonce", Int),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalNonceReads(x::ExecutionCanonicalNonceReads {
@@ -760,6 +895,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("count", Int),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: false,
         payload: |rows, index| {
             D::ExecutionCanonicalFourByteCounts(x::ExecutionCanonicalFourByteCounts {
@@ -790,6 +926,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             ("relationship", Str),
         ],
         collect: Collect::Scalar,
+        check: None,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalAddressAppearances(x::ExecutionCanonicalAddressAppearances {
@@ -821,6 +958,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             "n_code_changes",
         ],
         collect: Collect::BlockAccessList,
+        check: None,
         fields: &[
             ("block_number", Int),
             ("address", Str),
@@ -863,6 +1001,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             "new_value",
         ],
         collect: Collect::BlockAccessList,
+        check: None,
         fields: &[
             ("block_number", Int),
             ("block_access_index", Int),
@@ -897,6 +1036,7 @@ pub(crate) static ALL: [Dataset; 23] = [
         collect_label: "block access list storage reads",
         columns: &["block_number", "address", "slot"],
         collect: Collect::BlockAccessList,
+        check: None,
         fields: &[("block_number", Int), ("address", Str), ("slot", Str)],
         stamps_internal_index: false,
         payload: |rows, index| {
@@ -926,6 +1066,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             "new_balance",
         ],
         collect: Collect::BlockAccessList,
+        check: None,
         fields: &[
             ("block_number", Int),
             ("block_access_index", Int),
@@ -965,6 +1106,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             "new_nonce",
         ],
         collect: Collect::BlockAccessList,
+        check: None,
         fields: &[
             ("block_number", Int),
             ("block_access_index", Int),
@@ -1004,6 +1146,7 @@ pub(crate) static ALL: [Dataset; 23] = [
             "new_code",
         ],
         collect: Collect::BlockAccessList,
+        check: None,
         fields: &[
             ("block_number", Int),
             ("block_access_index", Int),
@@ -1030,7 +1173,11 @@ pub(crate) static ALL: [Dataset; 23] = [
 
 impl Dataset {
     pub(crate) fn read<'a>(&self, frame: &'a Frame) -> Result<Rows<'a>> {
-        rows::read(frame, self.fields)
+        let rows = rows::read(frame, self.fields)?;
+        if let Some(check) = self.check {
+            check(&rows)?;
+        }
+        Ok(rows)
     }
 
     pub(crate) fn payloads<'a>(&self, rows: &'a Rows<'a>, size: usize) -> Vec<D> {
@@ -1126,7 +1273,132 @@ fn transaction(r: &Row<'_>, _: u32) -> x::ExecutionTransaction {
         n_input_bytes: r.u32("n_input_bytes"),
         n_input_zero_bytes: r.u32("n_input_zero_bytes"),
         n_input_nonzero_bytes: r.u32("n_input_nonzero_bytes"),
+        max_fee_per_blob_gas: r.opt_u("max_fee_per_blob_gas").and_then(u64v),
+        blob_versioned_hashes: hex_entries(r.str_ref("blob_versioned_hashes"), 32),
+        authorization_list: authorizations(r),
+        n_access_list_addresses: r.opt_u("n_access_list_addresses").and_then(|n| u32v(n as u32)),
+        access_list_addresses: hex_entries(r.str_ref("access_list_addresses"), 20),
+        access_list_storage_key_counts: hex_entries(r.str_ref("access_list_storage_key_counts"), 4)
+            .iter()
+            .map(|count| u32_from_hex(count))
+            .collect(),
+        access_list_storage_keys: hex_entries(r.str_ref("access_list_storage_keys"), 32),
     }
+}
+
+fn u32_from_hex(hex: &str) -> u32 {
+    u32::from_str_radix(hex.trim_start_matches("0x"), 16).unwrap_or_default()
+}
+
+/// cryo concatenates the entries of a transaction's lists into one value each, so a short or long
+/// one would split into entries that do not line up: a chain ID list one byte short loses a whole
+/// authorisation, and an address list short by one entry leaves an authorisation with no address.
+/// The counts cryo also collects say how many entries to expect, so a range whose lists disagree
+/// with them fails rather than writing rows that quietly lost or gained an entry.
+fn transaction_lists(rows: &Rows<'_>) -> Result<()> {
+    for r in rows.iter() {
+        let hash = r.s("transaction_hash");
+        let authorizations = r.opt_u("n_authorizations").unwrap_or(0) as usize;
+        for (name, width) in [
+            ("authorization_chain_ids", 32),
+            ("authorization_addresses", 20),
+            ("authorization_nonces", 8),
+            ("authorization_authorities", 20),
+        ] {
+            check_entries(&hash, name, r.str_ref(name), width, authorizations)?;
+        }
+
+        let addresses = r.opt_u("n_access_list_addresses").unwrap_or(0) as usize;
+        check_entries(
+            &hash,
+            "access_list_addresses",
+            r.str_ref("access_list_addresses"),
+            20,
+            addresses,
+        )?;
+        check_entries(
+            &hash,
+            "access_list_storage_key_counts",
+            r.str_ref("access_list_storage_key_counts"),
+            4,
+            addresses,
+        )?;
+        let keys: usize = hex_entries(r.str_ref("access_list_storage_key_counts"), 4)
+            .iter()
+            .map(|count| u32_from_hex(count) as usize)
+            .sum();
+        check_entries(
+            &hash,
+            "access_list_storage_keys",
+            r.str_ref("access_list_storage_keys"),
+            32,
+            keys,
+        )?;
+    }
+    Ok(())
+}
+
+fn check_entries(hash: &str, name: &str, hex: &str, width: usize, expected: usize) -> Result<()> {
+    let digits = hex.strip_prefix("0x").unwrap_or(hex).len();
+    if digits != expected * width * 2 {
+        anyhow::bail!(
+            "transaction {hash} has {digits} hex digits of {name}, not the {} of {expected} entries \
+             of {width} bytes",
+            expected * width * 2
+        );
+    }
+    Ok(())
+}
+
+/// cryo returns a list of fixed-width values as one hex string, so an entry is a slice of it.
+fn hex_entries(hex: &str, width: usize) -> Vec<String> {
+    let digits = hex.strip_prefix("0x").unwrap_or(hex);
+    digits
+        .as_bytes()
+        .chunks_exact(width * 2)
+        .map(|entry| format!("0x{}", String::from_utf8_lossy(entry)))
+        .collect()
+}
+
+fn authorizations(r: &Row<'_>) -> Vec<x::ExecutionSetCodeAuthorization> {
+    let chain_ids = hex_entries(r.str_ref("authorization_chain_ids"), 32);
+    let addresses = hex_entries(r.str_ref("authorization_addresses"), 20);
+    let nonces = hex_entries(r.str_ref("authorization_nonces"), 8);
+    let authorities = hex_entries(r.str_ref("authorization_authorities"), 20);
+    chain_ids
+        .iter()
+        .enumerate()
+        .map(|(i, chain_id)| x::ExecutionSetCodeAuthorization {
+            chain_id: decimal(chain_id),
+            address: addresses.get(i).cloned().unwrap_or_default(),
+            nonce: alloy_primitives::U256::from_str_radix(
+                nonces.get(i).map_or("", |n| n.trim_start_matches("0x")),
+                16,
+            )
+            .map_or(0, |n| n.saturating_to()),
+            authority: authorities
+                .get(i)
+                .filter(|authority| !is_zero_address(authority))
+                .cloned()
+                .unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// cryo writes the zero address for an authorisation whose signature does not recover, because its
+/// column is a fixed-width concatenation and an empty value has no width. The event carries the
+/// empty string for it instead, as the consensus-layer table does, since the zero address is a
+/// real account.
+fn is_zero_address(address: &str) -> bool {
+    address
+        .trim_start_matches("0x")
+        .bytes()
+        .all(|digit| digit == b'0')
+}
+
+fn decimal(hex: &str) -> String {
+    alloy_primitives::U256::from_str_radix(hex.trim_start_matches("0x"), 16)
+        .map_or_else(|_| String::new(), |value| value.to_string())
 }
 
 fn log(r: &Row<'_>, i: u32) -> x::ExecutionLog {
@@ -1502,6 +1774,182 @@ mod tests {
         assert_eq!(dynamic.max_priority_fee_per_gas_value.map(|v| v.value), Some(0));
         assert_eq!(dynamic.max_fee_per_gas_value.map(|v| v.value), Some(7));
         assert_eq!((legacy.max_fee_per_gas, dynamic.max_fee_per_gas), (0, 7));
+    }
+
+    // cryo hands a list back as one hex string of fixed-width entries, so a transaction with two
+    // authorisations has to split into two, each field lining up with the others by position.
+    #[test]
+    fn a_transaction_splits_its_authorisation_list_by_width() {
+        let rows = rows(vec![
+            (
+                "authorization_chain_ids",
+                strs(&[Some(
+                    "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000aa36a7",
+                )]),
+            ),
+            (
+                "authorization_addresses",
+                strs(&[Some(
+                    "0x11111111111111111111111111111111111111112222222222222222222222222222222222222222",
+                )]),
+            ),
+            (
+                "authorization_nonces",
+                strs(&[Some("0x0000000000000005000000000000000c")]),
+            ),
+            (
+                "authorization_authorities",
+                strs(&[Some(
+                    "0x33333333333333333333333333333333333333330000000000000000000000000000000000000000",
+                )]),
+            ),
+        ]);
+
+        let payloads = dataset("transactions").payloads(&rows, 100);
+
+        let [D::ExecutionCanonicalTransaction(payload)] = payloads.as_slice() else {
+            unreachable!("transactions payload");
+        };
+        let [first, second] = payload.transactions[0].authorization_list.as_slice() else {
+            unreachable!("two authorisations");
+        };
+        assert_eq!(first.chain_id, "1");
+        assert_eq!(first.address, "0x1111111111111111111111111111111111111111");
+        assert_eq!(first.nonce, 5);
+        assert_eq!(first.authority, "0x3333333333333333333333333333333333333333");
+        // Sepolia, and an entry whose signature did not recover: cryo writes the zero address
+        // for it because its column has a fixed width, and the event carries nothing.
+        assert_eq!(second.chain_id, "11155111");
+        assert_eq!(second.nonce, 12);
+        assert_eq!(second.authority, "");
+    }
+
+    // A transaction's access list is three lists: the addresses, how many keys each claims, and
+    // the keys of all of them concatenated, so the keys only mean anything split by the counts.
+    #[test]
+    fn a_transaction_splits_its_access_list_keys_by_address() {
+        let keys = format!("0x{}{}{}", "a".repeat(64), "b".repeat(64), "c".repeat(64));
+        let rows = rows(vec![
+            ("n_access_list_addresses", ints(&[Some(2)])),
+            (
+                "access_list_addresses",
+                strs(&[Some(
+                    "0x11111111111111111111111111111111111111112222222222222222222222222222222222222222",
+                )]),
+            ),
+            (
+                "access_list_storage_key_counts",
+                strs(&[Some("0x0000000200000001")]),
+            ),
+            ("access_list_storage_keys", strs(&[Some(&keys)])),
+        ]);
+
+        let payloads = dataset("transactions").payloads(&rows, 100);
+
+        let [D::ExecutionCanonicalTransaction(payload)] = payloads.as_slice() else {
+            unreachable!("transactions payload");
+        };
+        let transaction = &payload.transactions[0];
+        assert_eq!(transaction.n_access_list_addresses.map(|v| v.value), Some(2));
+        assert_eq!(
+            transaction.access_list_addresses,
+            vec![
+                "0x1111111111111111111111111111111111111111",
+                "0x2222222222222222222222222222222222222222"
+            ]
+        );
+        assert_eq!(transaction.access_list_storage_key_counts, vec![2, 1]);
+        assert_eq!(
+            transaction.access_list_storage_keys,
+            vec![
+                format!("0x{}", "a".repeat(64)),
+                format!("0x{}", "b".repeat(64)),
+                format!("0x{}", "c".repeat(64)),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_transaction_without_authorisations_or_an_access_list_has_neither() {
+        let rows = rows(vec![("block_number", ints(&[Some(1)]))]);
+
+        let payloads = dataset("transactions").payloads(&rows, 100);
+
+        let [D::ExecutionCanonicalTransaction(payload)] = payloads.as_slice() else {
+            unreachable!("transactions payload");
+        };
+        let transaction = &payload.transactions[0];
+        assert_eq!(transaction.authorization_list.len(), 0);
+        assert_eq!(transaction.blob_versioned_hashes.len(), 0);
+        assert!(transaction.n_access_list_addresses.is_none());
+        assert_eq!(transaction.access_list_storage_keys.len(), 0);
+    }
+
+    // A list that does not hold the number of entries cryo counted would split into entries that
+    // do not line up with each other, and every value in them would read as a real one.
+    #[test]
+    fn a_transaction_list_that_disagrees_with_its_count_fails_the_range() {
+        let chain_ids = format!("0x{}", "0".repeat(128));
+        let authorities = format!("0x{}", "3".repeat(80));
+        let short = rows(vec![
+            ("transaction_hash", strs(&[Some("0xdead")])),
+            ("n_authorizations", ints(&[Some(2)])),
+            ("authorization_chain_ids", strs(&[Some(&chain_ids)])),
+            (
+                "authorization_addresses",
+                strs(&[Some("0x1111111111111111111111111111111111111111")]),
+            ),
+            (
+                "authorization_nonces",
+                strs(&[Some("0x00000000000000050000000000000006")]),
+            ),
+            ("authorization_authorities", strs(&[Some(&authorities)])),
+        ]);
+
+        let err = transaction_lists(&short).unwrap_err().to_string();
+        assert!(
+            err.contains("transaction 0xdead has 40 hex digits of authorization_addresses"),
+            "{err}"
+        );
+
+        let one_key = format!("0x{}", "a".repeat(64));
+        let keys_short = rows(vec![
+            ("transaction_hash", strs(&[Some("0xbeef")])),
+            ("n_access_list_addresses", ints(&[Some(1)])),
+            (
+                "access_list_addresses",
+                strs(&[Some("0x1111111111111111111111111111111111111111")]),
+            ),
+            ("access_list_storage_key_counts", strs(&[Some("0x00000002")])),
+            ("access_list_storage_keys", strs(&[Some(&one_key)])),
+        ]);
+
+        let err = transaction_lists(&keys_short).unwrap_err().to_string();
+        assert!(
+            err.contains("transaction 0xbeef has 64 hex digits of access_list_storage_keys"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_transaction_whose_lists_match_their_counts_is_accepted() {
+        let chain_id = format!("0x{}", "0".repeat(64));
+        let rows = rows(vec![
+            ("n_authorizations", ints(&[Some(1)])),
+            ("authorization_chain_ids", strs(&[Some(&chain_id)])),
+            (
+                "authorization_addresses",
+                strs(&[Some("0x1111111111111111111111111111111111111111")]),
+            ),
+            ("authorization_nonces", strs(&[Some("0x0000000000000005")])),
+            (
+                "authorization_authorities",
+                strs(&[Some("0x3333333333333333333333333333333333333333")]),
+            ),
+            ("n_access_list_addresses", ints(&[Some(0)])),
+        ]);
+
+        transaction_lists(&rows).unwrap();
     }
 
     #[test]

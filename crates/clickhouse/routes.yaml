@@ -713,6 +713,12 @@ tables:
     each: payload.nonce_reads
     convert:
     columns:
+  canonical_execution_receipt:
+    events: [EXECUTION_CANONICAL_RECEIPTS]
+    each: payload.receipts
+    convert:
+      contract_address: nonempty_opt
+    columns:
   canonical_execution_storage_diffs:
     events: [EXECUTION_CANONICAL_STORAGE_DIFFS]
     additional: eth_v1_events_attestation
@@ -740,6 +746,11 @@ tables:
       error: hex_null
     columns:
       action_value: 'u256_invalid(item.action_value)'
+  canonical_execution_withdrawal:
+    events: [EXECUTION_CANONICAL_WITHDRAWALS]
+    each: payload.withdrawals
+    convert:
+    columns:
   canonical_execution_transaction:
     events: [EXECUTION_CANONICAL_TRANSACTION]
     additional: libp2p_trace_gossipsub_partial_data_column_outcome
@@ -751,6 +762,10 @@ tables:
       value: 'u256_invalid(item.value)'
       max_priority_fee_per_gas: 'fee_cap(item.max_priority_fee_per_gas_value, item.max_priority_fee_per_gas, item.transaction_type)'
       max_fee_per_gas: 'fee_cap(item.max_fee_per_gas_value, item.max_fee_per_gas, item.transaction_type)'
+      authorization_chain_ids: 'u256_list(pluck(item.authorization_list, chain_id))'
+      authorization_addresses: 'pluck(item.authorization_list, address)'
+      authorization_nonces: 'pluck(item.authorization_list, nonce)'
+      authorization_authorities: 'pluck(item.authorization_list, authority)'
   consensus_engine_api_get_blobs:
     events: [CONSENSUS_ENGINE_API_GET_BLOBS]
     require:

@@ -434,6 +434,7 @@ mod tests {
 
     use super::*;
     use crate::execution::datasets::ALL;
+    use xatu_proto::xatu as x;
 
     fn spawn<T: Send + 'static>(task: impl Future<Output = T> + Send + 'static) -> AbortOnDropHandle<T> {
         AbortOnDropHandle::new(tokio::spawn(task))
@@ -460,6 +461,26 @@ mod tests {
         for dataset in &ALL {
             query(dataset.cryo_name, dataset.columns, 5, 6)
                 .unwrap_or_else(|e| panic!("{}: {e:#}", dataset.cryo_name));
+        }
+    }
+
+    // `every_dataset_asks_cryo_for_columns_it_has` checks that nothing in `columns` is a name
+    // cryo does not have. This checks the other direction, which is the one that bites: a column
+    // a dataset maps but never asked for is `Col::Missing` in `rows::read`, which reads as an
+    // empty value rather than an error, so the rows are written with that field empty and every
+    // other test still passes. That is how six transaction columns shipped empty.
+    #[test]
+    fn every_dataset_asks_cryo_for_every_column_it_maps() {
+        for dataset in &ALL {
+            let datatype = datatype_of(dataset.cryo_name).unwrap();
+            let schema = schema(datatype, dataset.cryo_name, dataset.columns).unwrap();
+            let columns = schema.columns();
+            let has = |name: &str| columns.contains(&name);
+            for (field, _) in dataset.fields {
+                // A u256 column asked for as a string arrives as `<name>_string`.
+                let asked = has(field) || field.strip_suffix("_string").is_some_and(has);
+                assert!(asked, "{} maps {field} without asking for it", dataset.cryo_name);
+            }
         }
     }
 
@@ -574,6 +595,122 @@ mod tests {
             assert!(block.block_hash.starts_with("0x"), "{}", block.block_hash);
             assert!(block.block_date_time.is_some_and(|t| t.seconds > 0));
             assert!(block.gas_limit.is_some_and(|v| v.value > 0));
+        }
+    }
+
+    // The columns of a typed transaction are only filled when the dataset asks cryo for them, and
+    // a column it maps but never asks for reads as empty rather than failing, so this collects a
+    // mainnet block that carries blobs, EIP-7702 authorisations and EIP-2930 access lists and
+    // checks they arrived. XATU_EL_MAINNET_TEST_RPC because the block number is a mainnet one.
+    #[tokio::test]
+    #[ignore = "needs a mainnet execution node at XATU_EL_MAINNET_TEST_RPC"]
+    async fn collects_the_typed_fields_of_real_transactions() {
+        use xatu_proto::xatu::decorated_event::Data as D;
+
+        let rpc = std::env::var("XATU_EL_MAINNET_TEST_RPC").unwrap();
+        let runner = Runner::new(CryoConfig::default(), rpc, ALL.iter().collect()).unwrap();
+        let transactions = dataset("transactions");
+
+        let frames = runner
+            .collect(transactions, 26_577_800, 26_577_800)
+            .await
+            .unwrap();
+        let rows = transactions.read(frames.get("transactions").unwrap()).unwrap();
+        let collected: Vec<x::ExecutionTransaction> = transactions
+            .payloads(&rows, 10_000)
+            .into_iter()
+            .flat_map(|payload| match payload {
+                D::ExecutionCanonicalTransaction(payload) => payload.transactions,
+                _ => Vec::new(),
+            })
+            .collect();
+
+        let blobs: Vec<&x::ExecutionTransaction> =
+            collected.iter().filter(|t| t.transaction_type == 3).collect();
+        assert!(!blobs.is_empty(), "no type 3 transaction in the block");
+        for transaction in blobs {
+            assert!(transaction.max_fee_per_blob_gas.is_some());
+            assert_ne!(transaction.blob_versioned_hashes.len(), 0);
+            assert!(
+                transaction
+                    .blob_versioned_hashes
+                    .iter()
+                    .all(|hash| hash.len() == 66)
+            );
+        }
+
+        let authorised: Vec<&x::ExecutionTransaction> =
+            collected.iter().filter(|t| t.transaction_type == 4).collect();
+        assert!(!authorised.is_empty(), "no type 4 transaction in the block");
+        for transaction in authorised {
+            assert_ne!(transaction.authorization_list.len(), 0);
+            for entry in &transaction.authorization_list {
+                assert_eq!(entry.address.len(), 42);
+                assert_ne!(entry.chain_id, "");
+            }
+        }
+
+        let with_access_list: Vec<&x::ExecutionTransaction> = collected
+            .iter()
+            .filter(|t| t.n_access_list_addresses.is_some_and(|n| n.value > 0))
+            .collect();
+        assert!(!with_access_list.is_empty(), "no access list in the block");
+        for transaction in with_access_list {
+            let addresses = transaction.access_list_addresses.len();
+            assert_eq!(
+                transaction.n_access_list_addresses.map(|n| n.value as usize),
+                Some(addresses)
+            );
+            assert_eq!(transaction.access_list_storage_key_counts.len(), addresses);
+            let keys: u32 = transaction.access_list_storage_key_counts.iter().sum();
+            assert_eq!(transaction.access_list_storage_keys.len(), keys as usize);
+        }
+        // A transaction type that signs no access list leaves the count unset, which is not the
+        // same as a typed transaction that signs an empty one.
+        assert!(
+            collected
+                .iter()
+                .any(|t| t.transaction_type == 0 && t.n_access_list_addresses.is_none())
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "needs an execution node at XATU_EL_TEST_RPC"]
+    async fn collects_real_receipts_and_withdrawals_into_events() {
+        use xatu_proto::xatu::decorated_event::Data as D;
+
+        let rpc = std::env::var("XATU_EL_TEST_RPC").unwrap();
+        let block = head_block(&rpc).await - 64;
+        let runner = Runner::new(CryoConfig::default(), rpc, ALL.iter().collect()).unwrap();
+
+        let receipts = dataset("receipts");
+        let frames = runner.collect(receipts, block, block).await.unwrap();
+        let rows = receipts.read(frames.get("receipts").unwrap()).unwrap();
+        let payloads = receipts.payloads(&rows, 10_000);
+        let [D::ExecutionCanonicalReceipts(payload)] = payloads.as_slice() else {
+            unreachable!("receipts payload");
+        };
+        assert!(!payload.receipts.is_empty(), "block {block} has no receipts");
+        // cumulative_gas_used accumulates across the block, which is the field the transaction
+        // table cannot give, so it rises with the transaction index and ends at the block's gas.
+        let cumulative: Vec<u64> = payload.receipts.iter().map(|r| r.cumulative_gas_used).collect();
+        assert!(
+            cumulative.windows(2).all(|pair| pair[0] <= pair[1]),
+            "cumulative gas does not rise with the transaction index: {cumulative:?}"
+        );
+        let gas: u64 = payload.receipts.iter().map(|r| r.gas_used).sum();
+        assert_eq!(cumulative.last().copied(), Some(gas));
+        assert!(payload.receipts.iter().all(|r| r.logs_bloom.len() == 514));
+
+        let withdrawals = dataset("withdrawals");
+        let frames = runner.collect(withdrawals, block, block).await.unwrap();
+        let rows = withdrawals.read(frames.get("withdrawals").unwrap()).unwrap();
+        for payload in withdrawals.payloads(&rows, 10_000) {
+            let D::ExecutionCanonicalWithdrawals(payload) = payload else {
+                unreachable!("withdrawals payload");
+            };
+            assert!(payload.withdrawals.iter().all(|w| w.block_number == block));
+            assert!(payload.withdrawals.iter().all(|w| w.address.len() == 42));
         }
     }
 

@@ -87,6 +87,13 @@ impl<'a> Row<'a> {
         self.u(name) as u32
     }
 
+    pub(super) fn opt_b(&self, name: &str) -> Option<bool> {
+        match self.col(name) {
+            Col::Bool(values) => values.get(self.i).copied().flatten(),
+            _ => None,
+        }
+    }
+
     pub(super) fn b(&self, name: &str) -> bool {
         match self.col(name) {
             Col::Bool(values) => values.get(self.i).copied().flatten().unwrap_or(false),

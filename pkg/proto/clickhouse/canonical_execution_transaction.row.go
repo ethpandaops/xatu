@@ -34,6 +34,16 @@ type CanonicalExecutionTransactionRow struct {
 	NInputZeroBytes uint32 `ch:"n_input_zero_bytes" json:"n_input_zero_bytes"`
 	NInputNonzeroBytes uint32 `ch:"n_input_nonzero_bytes" json:"n_input_nonzero_bytes"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	MaxFeePerBlobGas *uint64 `ch:"max_fee_per_blob_gas" json:"max_fee_per_blob_gas"`
+	BlobVersionedHashes []string `ch:"blob_versioned_hashes" json:"blob_versioned_hashes"`
+	AuthorizationChainIds []string `ch:"authorization_chain_ids" json:"authorization_chain_ids"`
+	AuthorizationAddresses []string `ch:"authorization_addresses" json:"authorization_addresses"`
+	AuthorizationNonces []uint64 `ch:"authorization_nonces" json:"authorization_nonces"`
+	AuthorizationAuthorities []string `ch:"authorization_authorities" json:"authorization_authorities"`
+	NAccessListAddresses *uint32 `ch:"n_access_list_addresses" json:"n_access_list_addresses"`
+	AccessListAddresses []string `ch:"access_list_addresses" json:"access_list_addresses"`
+	AccessListStorageKeyCounts []uint32 `ch:"access_list_storage_key_counts" json:"access_list_storage_key_counts"`
+	AccessListStorageKeys []string `ch:"access_list_storage_keys" json:"access_list_storage_keys"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -75,5 +85,19 @@ func (r *CanonicalExecutionTransactionRow) ToProto() *CanonicalExecutionTransact
 	p.NInputZeroBytes = r.NInputZeroBytes
 	p.NInputNonzeroBytes = r.NInputNonzeroBytes
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.MaxFeePerBlobGas != nil {
+		p.MaxFeePerBlobGas = wrapperspb.UInt64(*r.MaxFeePerBlobGas)
+	}
+	p.BlobVersionedHashes = r.BlobVersionedHashes
+	p.AuthorizationChainIds = r.AuthorizationChainIds
+	p.AuthorizationAddresses = r.AuthorizationAddresses
+	p.AuthorizationNonces = r.AuthorizationNonces
+	p.AuthorizationAuthorities = r.AuthorizationAuthorities
+	if r.NAccessListAddresses != nil {
+		p.NAccessListAddresses = wrapperspb.UInt32(*r.NAccessListAddresses)
+	}
+	p.AccessListAddresses = r.AccessListAddresses
+	p.AccessListStorageKeyCounts = r.AccessListStorageKeyCounts
+	p.AccessListStorageKeys = r.AccessListStorageKeys
 	return p
 }

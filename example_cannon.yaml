@@ -211,6 +211,21 @@ derivers:
     # code diffs are where an EIP-7702 delegation shows up: the authorisation a
     # transaction signed is on the consensus side, the code it wrote is here
     codeDiffs:       { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
+    # one eth_getBlockReceipts / eth_getBlockByNumber per block, no tracing
+    #
+    # A receipt row per transaction, so on mainnet about 325 rows a block: 2.3M
+    # rows a day per network, 170-210 MB a day and 60-75 GB a year per replica
+    # at 75-90 bytes a row compressed. A full mainnet backfill is about 3 billion
+    # rows and 200-270 GB, which is why the backfill is off here: turn it on
+    # deliberately, and set toBlock to where you want it to stop.
+    receipts:        { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: false, toBlock: 0 } } }
+    # 16 withdrawals a block and no request beyond the block cryo already
+    # fetches, so about 3 MB a day. A full backfill is about 153M rows and 4 GB
+    # for all of post-Shanghai history, and it still costs one
+    # eth_getBlockByNumber per block for the 17M blocks before Shanghai, which
+    # have no withdrawals: set toBlock to the Shanghai block of your network to
+    # skip them (17034870 on mainnet).
+    withdrawals:     { enabled: true, iterator: { maxRangeSize: 500, backfill: { enabled: true, toBlock: 0 } } }
     # high cardinality / node-bound (trace_) → small range bounds the flush
     traces:             { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
     nativeTransfers:    { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }

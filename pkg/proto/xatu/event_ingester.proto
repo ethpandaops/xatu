@@ -2928,6 +2928,8 @@ message Event {
     EXECUTION_CANONICAL_BAL_CODE_CHANGES = 158;
     EXECUTION_CANONICAL_BAL_ACCOUNTS = 159;
     EXECUTION_CANONICAL_CODE_DIFFS = 160;
+    EXECUTION_CANONICAL_RECEIPTS = 161;
+    EXECUTION_CANONICAL_WITHDRAWALS = 162;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3270,6 +3272,83 @@ message ExecutionTransaction {
       [ json_name = "max_priority_fee_per_gas_value" ];
   google.protobuf.UInt64Value max_fee_per_gas_value = 20
       [ json_name = "max_fee_per_gas_value" ];
+  // Unset before EIP-4844 and on a transaction type that carries no blobs.
+  google.protobuf.UInt64Value max_fee_per_blob_gas = 21
+      [ json_name = "max_fee_per_blob_gas" ];
+  repeated string blob_versioned_hashes = 22
+      [ json_name = "blob_versioned_hashes" ];
+  // The EIP-7702 authorizations the transaction carried, in order. The same
+  // fields as the consensus-layer
+  // canonical_beacon_block_execution_transaction carries for them.
+  repeated ExecutionSetCodeAuthorization authorization_list = 23
+      [ json_name = "authorization_list" ];
+  // The EIP-2930 access list the transaction signed, as the number of
+  // addresses in it, the addresses, how many storage keys each one claims, and
+  // the keys themselves. The keys belong to the addresses in order: the first
+  // count of them to the first address, and so on.
+  //
+  // n_access_list_addresses is unset on a transaction type that signs no
+  // access list, which is type 0, and zero on a typed transaction that signs
+  // an empty one.
+  google.protobuf.UInt32Value n_access_list_addresses = 24
+      [ json_name = "n_access_list_addresses" ];
+  repeated string access_list_addresses = 25
+      [ json_name = "access_list_addresses" ];
+  repeated uint32 access_list_storage_key_counts = 26
+      [ json_name = "access_list_storage_key_counts" ];
+  repeated string access_list_storage_keys = 27
+      [ json_name = "access_list_storage_keys" ];
+}
+
+// One EIP-7702 authorization list entry of an execution-layer transaction.
+message ExecutionSetCodeAuthorization {
+  // chain_id is a base-10 decimal string (UInt256).
+  string chain_id = 1 [ json_name = "chain_id" ];
+  string address = 2 [ json_name = "address" ];
+  uint64 nonce = 3 [ json_name = "nonce" ];
+  // The account that signed the authorization, recovered from its signature.
+  // Empty when the signature does not recover, which the protocol ignores
+  // rather than rejecting the transaction for; the zero address is a real
+  // account and is not used to mean that.
+  string authority = 4 [ json_name = "authority" ];
+}
+
+message ExecutionCanonicalReceipts { repeated ExecutionReceipt receipts = 1 [ json_name = "receipts" ]; }
+message ExecutionReceipt {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  uint64 transaction_index = 2 [ json_name = "transaction_index" ];
+  string transaction_hash = 3 [ json_name = "transaction_hash" ];
+  // The address the transaction created, set even when the creation reverted,
+  // which is what the node reports. Unset on a transaction that created none.
+  google.protobuf.StringValue contract_address = 4
+      [ json_name = "contract_address" ];
+  uint64 cumulative_gas_used = 5 [ json_name = "cumulative_gas_used" ];
+  uint64 gas_used = 6 [ json_name = "gas_used" ];
+  google.protobuf.UInt64Value effective_gas_price = 7
+      [ json_name = "effective_gas_price" ];
+  google.protobuf.UInt64Value blob_gas_used = 8 [ json_name = "blob_gas_used" ];
+  google.protobuf.UInt64Value blob_gas_price = 9
+      [ json_name = "blob_gas_price" ];
+  string logs_bloom = 10 [ json_name = "logs_bloom" ];
+  // Whether the transaction succeeded. Unset when the node serves no status,
+  // which is what a receipt from before EIP-658 commits a post-state root
+  // instead of; whether a node reports one for such a receipt anyway is up to
+  // the node, so this is not a fork boundary.
+  google.protobuf.BoolValue status = 11 [ json_name = "status" ];
+  uint32 transaction_type = 12 [ json_name = "transaction_type" ];
+}
+
+// Withdrawals are credited outside transaction execution, so they appear in no
+// state diff and in no trace. This is the execution-layer view of them, keyed
+// by block number rather than by slot.
+message ExecutionCanonicalWithdrawals { repeated ExecutionWithdrawal withdrawals = 1 [ json_name = "withdrawals" ]; }
+message ExecutionWithdrawal {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  uint64 withdrawal_index = 2 [ json_name = "withdrawal_index" ];
+  uint64 validator_index = 3 [ json_name = "validator_index" ];
+  string address = 4 [ json_name = "address" ];
+  // The credited amount in gwei, as the execution layer reports it.
+  uint64 amount = 5 [ json_name = "amount" ];
 }
 
 // EL cannon canonical execution datasets (cryo). Each ExecutionCanonical<X> is
@@ -3914,6 +3993,10 @@ message DecoratedEvent {
         [ json_name = "EXECUTION_CANONICAL_BAL_ACCOUNTS" ];
     ExecutionCanonicalCodeDiffs execution_canonical_code_diffs = 281
         [ json_name = "EXECUTION_CANONICAL_CODE_DIFFS" ];
+    ExecutionCanonicalReceipts execution_canonical_receipts = 282
+        [ json_name = "EXECUTION_CANONICAL_RECEIPTS" ];
+    ExecutionCanonicalWithdrawals execution_canonical_withdrawals = 283
+        [ json_name = "EXECUTION_CANONICAL_WITHDRAWALS" ];
   };
 }
 

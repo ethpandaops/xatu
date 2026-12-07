@@ -319,7 +319,9 @@ fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
         | N::ExecutionCanonicalBalNonceChanges
         | N::ExecutionCanonicalBalCodeChanges
         | N::ExecutionCanonicalBalAccounts
-        | N::ExecutionCanonicalCodeDiffs => return None,
+        | N::ExecutionCanonicalCodeDiffs
+        | N::ExecutionCanonicalReceipts
+        | N::ExecutionCanonicalWithdrawals => return None,
     })
 }
 

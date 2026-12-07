@@ -2647,7 +2647,7 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 [[package]]
 name = "cryo_freeze"
 version = "0.3.2"
-source = "git+https://github.com/Savid/cryo?rev=6638be0cf0d5b95b9f9aa10ff1b32d2a6806ba53#6638be0cf0d5b95b9f9aa10ff1b32d2a6806ba53"
+source = "git+https://github.com/Savid/cryo?rev=d87cf80e6c1918642b53e552fb20fdf06356720e#d87cf80e6c1918642b53e552fb20fdf06356720e"
 dependencies = [
  "alloy",
  "async-trait",
@@ -2674,7 +2674,7 @@ dependencies = [
 [[package]]
 name = "cryo_to_df"
 version = "0.3.2"
-source = "git+https://github.com/Savid/cryo?rev=6638be0cf0d5b95b9f9aa10ff1b32d2a6806ba53#6638be0cf0d5b95b9f9aa10ff1b32d2a6806ba53"
+source = "git+https://github.com/Savid/cryo?rev=d87cf80e6c1918642b53e552fb20fdf06356720e#d87cf80e6c1918642b53e552fb20fdf06356720e"
 dependencies = [
  "proc-macro2",
  "quote",

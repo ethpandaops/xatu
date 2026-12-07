@@ -622,6 +622,330 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 		}
 	}
 
+	// Add filter for column: max_fee_per_blob_gas
+	if req.MaxFeePerBlobGas != nil {
+		switch filter := req.MaxFeePerBlobGas.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("max_fee_per_blob_gas", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("max_fee_per_blob_gas", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("max_fee_per_blob_gas", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("max_fee_per_blob_gas", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("max_fee_per_blob_gas", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("max_fee_per_blob_gas", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("max_fee_per_blob_gas", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("max_fee_per_blob_gas", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("max_fee_per_blob_gas", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("max_fee_per_blob_gas")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("max_fee_per_blob_gas")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: blob_versioned_hashes
+	if req.BlobVersionedHashes != nil {
+		switch filter := req.BlobVersionedHashes.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("blob_versioned_hashes", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("blob_versioned_hashes", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("blob_versioned_hashes", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("blob_versioned_hashes", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("blob_versioned_hashes", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("blob_versioned_hashes", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("blob_versioned_hashes", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("blob_versioned_hashes", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("blob_versioned_hashes")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("blob_versioned_hashes")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: authorization_chain_ids
+	if req.AuthorizationChainIds != nil {
+		switch filter := req.AuthorizationChainIds.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("authorization_chain_ids", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("authorization_chain_ids", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("authorization_chain_ids", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("authorization_chain_ids", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("authorization_chain_ids", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("authorization_chain_ids", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("authorization_chain_ids", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("authorization_chain_ids", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("authorization_chain_ids")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("authorization_chain_ids")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: authorization_addresses
+	if req.AuthorizationAddresses != nil {
+		switch filter := req.AuthorizationAddresses.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("authorization_addresses", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("authorization_addresses", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("authorization_addresses", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("authorization_addresses", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("authorization_addresses", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("authorization_addresses", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("authorization_addresses", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("authorization_addresses", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("authorization_addresses")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("authorization_addresses")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: authorization_nonces
+	if req.AuthorizationNonces != nil {
+		switch filter := req.AuthorizationNonces.Filter.(type) {
+		case *ArrayUInt64Filter_Has:
+			qb.AddArrayHasCondition("authorization_nonces", filter.Has)
+		case *ArrayUInt64Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("authorization_nonces", UInt64SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt64Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("authorization_nonces", UInt64SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt64Filter_LengthEq:
+			qb.AddArrayLengthCondition("authorization_nonces", "=", filter.LengthEq)
+		case *ArrayUInt64Filter_LengthGt:
+			qb.AddArrayLengthCondition("authorization_nonces", ">", filter.LengthGt)
+		case *ArrayUInt64Filter_LengthGte:
+			qb.AddArrayLengthCondition("authorization_nonces", ">=", filter.LengthGte)
+		case *ArrayUInt64Filter_LengthLt:
+			qb.AddArrayLengthCondition("authorization_nonces", "<", filter.LengthLt)
+		case *ArrayUInt64Filter_LengthLte:
+			qb.AddArrayLengthCondition("authorization_nonces", "<=", filter.LengthLte)
+		case *ArrayUInt64Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("authorization_nonces")
+		case *ArrayUInt64Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("authorization_nonces")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: authorization_authorities
+	if req.AuthorizationAuthorities != nil {
+		switch filter := req.AuthorizationAuthorities.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("authorization_authorities", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("authorization_authorities", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("authorization_authorities", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("authorization_authorities", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("authorization_authorities", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("authorization_authorities", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("authorization_authorities", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("authorization_authorities", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("authorization_authorities")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("authorization_authorities")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: n_access_list_addresses
+	if req.NAccessListAddresses != nil {
+		switch filter := req.NAccessListAddresses.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("n_access_list_addresses", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("n_access_list_addresses", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("n_access_list_addresses", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("n_access_list_addresses", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("n_access_list_addresses", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("n_access_list_addresses", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("n_access_list_addresses", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("n_access_list_addresses", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("n_access_list_addresses", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("n_access_list_addresses")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("n_access_list_addresses")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: access_list_addresses
+	if req.AccessListAddresses != nil {
+		switch filter := req.AccessListAddresses.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("access_list_addresses", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("access_list_addresses", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("access_list_addresses", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("access_list_addresses", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("access_list_addresses", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("access_list_addresses", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("access_list_addresses", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("access_list_addresses", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("access_list_addresses")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("access_list_addresses")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: access_list_storage_key_counts
+	if req.AccessListStorageKeyCounts != nil {
+		switch filter := req.AccessListStorageKeyCounts.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("access_list_storage_key_counts", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("access_list_storage_key_counts", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("access_list_storage_key_counts", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("access_list_storage_key_counts", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("access_list_storage_key_counts", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("access_list_storage_key_counts", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("access_list_storage_key_counts", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("access_list_storage_key_counts", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("access_list_storage_key_counts")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("access_list_storage_key_counts")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: access_list_storage_keys
+	if req.AccessListStorageKeys != nil {
+		switch filter := req.AccessListStorageKeys.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("access_list_storage_keys", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("access_list_storage_keys", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("access_list_storage_keys", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("access_list_storage_keys", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("access_list_storage_keys", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("access_list_storage_keys", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("access_list_storage_keys", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("access_list_storage_keys", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("access_list_storage_keys")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("access_list_storage_keys")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -647,7 +971,7 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "transaction_index", "transaction_hash", "nonce", "from_address", "to_address", "value", "input", "gas_limit", "gas_used", "gas_price", "transaction_type", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name"}
+		validFields := []string{"updated_date_time", "block_number", "transaction_index", "transaction_hash", "nonce", "from_address", "to_address", "value", "input", "gas_limit", "gas_used", "gas_price", "transaction_type", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_fee_per_blob_gas", "blob_versioned_hashes", "authorization_chain_ids", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -659,7 +983,7 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "nonce", "from_address", "to_address", "toString(`value`) AS `value`", "input", "gas_limit", "gas_used", "toString(`gas_price`) AS `gas_price`", "toUInt32(`transaction_type`) AS `transaction_type`", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "nonce", "from_address", "to_address", "toString(`value`) AS `value`", "input", "gas_limit", "gas_used", "toString(`gas_price`) AS `gas_price`", "toUInt32(`transaction_type`) AS `transaction_type`", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_fee_per_blob_gas", "blob_versioned_hashes", "arrayMap(x -> toString(x), `authorization_chain_ids`) AS `authorization_chain_ids`", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
 
 	return BuildParameterizedQuery("canonical_execution_transaction", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -679,7 +1003,7 @@ func BuildGetCanonicalExecutionTransactionQuery(req *GetCanonicalExecutionTransa
 	orderByClause := " ORDER BY meta_network_name, block_number, transaction_hash"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "nonce", "from_address", "to_address", "toString(`value`) AS `value`", "input", "gas_limit", "gas_used", "toString(`gas_price`) AS `gas_price`", "toUInt32(`transaction_type`) AS `transaction_type`", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "nonce", "from_address", "to_address", "toString(`value`) AS `value`", "input", "gas_limit", "gas_used", "toString(`gas_price`) AS `gas_price`", "toUInt32(`transaction_type`) AS `transaction_type`", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_fee_per_blob_gas", "blob_versioned_hashes", "arrayMap(x -> toString(x), `authorization_chain_ids`) AS `authorization_chain_ids`", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_execution_transaction", columns, qb, orderByClause, 1, 0, options...)

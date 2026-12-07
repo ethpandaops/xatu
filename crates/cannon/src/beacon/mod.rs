@@ -21,10 +21,14 @@ use eth2::{
 };
 use moka::{future::Cache, policy::EvictionPolicy};
 use prometheus::{CounterVec, GaugeVec, HistogramVec};
+use serde::Deserialize as _;
 use serde_json::Value;
 use tokio::sync::{Mutex, Semaphore, mpsc};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use types::{ChainSpec, Epoch, Hash256, MainnetEthSpec, SignedBeaconBlock, SignedExecutionPayloadEnvelope};
+use types::{
+    BlobSchedule, ChainSpec, Epoch, Hash256, MainnetEthSpec, SignedBeaconBlock,
+    SignedExecutionPayloadEnvelope,
+};
 use xatu_common::metrics;
 use xatu_ethereum::{
     beacon::{self as eth_beacon, ChainConfig, error, spec_u64},
@@ -73,6 +77,21 @@ impl Metadata {
             return Some(0);
         }
         self.spec_u64(&format!("{}_FORK_EPOCH", fork.to_uppercase()))
+    }
+
+    pub(crate) fn max_blobs_per_block(&self, epoch: Epoch) -> Option<u64> {
+        let active = |fork: Option<Epoch>| fork.is_some_and(|f| epoch >= f);
+        let scheduled = self
+            .raw
+            .get("BLOB_SCHEDULE")
+            .and_then(|s| BlobSchedule::deserialize(s).ok())
+            .and_then(|s| s.max_blobs_for_epoch(epoch));
+        match scheduled {
+            Some(max) if active(self.spec.fulu_fork_epoch) => Some(max),
+            _ if active(self.spec.electra_fork_epoch) => self.spec_u64("MAX_BLOBS_PER_BLOCK_ELECTRA"),
+            _ if active(self.spec.deneb_fork_epoch) => self.spec_u64("MAX_BLOBS_PER_BLOCK"),
+            _ => None,
+        }
     }
 }
 

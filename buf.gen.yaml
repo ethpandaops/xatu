@@ -1,12 +1,16 @@
+# The plugins are local binaries, installed by `make .proto-tools` at the
+# versions pinned there, rather than buf.build remote plugins. Remote plugins
+# are rate limited, and a throttled run of `make .proto-clickhouse` leaves the
+# tree without its generated Go.
 version: v2
 plugins:
-  - remote: buf.build/protocolbuffers/go:v1.34.2
+  - local: protoc-gen-go
     out: .
     opt: paths=source_relative
-  - remote: buf.build/grpc/go:v1.5.1
+  - local: protoc-gen-go-grpc
     out: .
     opt: paths=source_relative
-  - remote: buf.build/community/planetscale-vtprotobuf:v0.6.0
+  - local: protoc-gen-go-vtproto
     out: .
     opt:
       - paths=source_relative

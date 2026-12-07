@@ -266,11 +266,12 @@ impl Exporter {
         for (i, e) in items.iter().enumerate() {
             let payload = self.config.producer.marshal_event(e, capacity)?;
             capacity = payload.len();
-            let key = e.event.as_ref().map_or_default(|e| e.id.clone());
+            let id = e.event.as_ref().map_or("", |e| e.id.as_str());
+            let key = (!id.is_empty()).then(|| id.to_string());
             let trace_headers = contexts.get(i).map_or_default(observability::injected);
             let header_bytes: usize = trace_headers.iter().map(|(k, v)| k.len() + v.len() + 10).sum();
-            if payload.len() + key.len() + header_bytes > self.config.producer.max_message_bytes {
-                tracing::warn!(event_id = %key, msg_size = payload.len(), "Message exceeds max_message_bytes, dropping");
+            if payload.len() + id.len() + header_bytes > self.config.producer.max_message_bytes {
+                tracing::warn!(event_id = %id, msg_size = payload.len(), "Message exceeds max_message_bytes, dropping");
                 continue;
             }
             let topic = if self.config.topic_pattern.is_empty() {
@@ -297,9 +298,10 @@ impl Exporter {
             let queue_timeout = deadline.saturating_duration_since(start);
             let mut deliveries = Vec::with_capacity(msgs.len());
             for (topic, key, payload, headers) in &msgs {
-                let mut record = FutureRecord::to(topic)
-                    .key(key.as_bytes())
-                    .payload(payload.as_slice());
+                let mut record = FutureRecord::<[u8], [u8]>::to(topic).payload(payload.as_slice());
+                if let Some(key) = key {
+                    record = record.key(key.as_bytes());
+                }
                 if let Some(h) = headers {
                     record = record.headers(h.clone());
                 }

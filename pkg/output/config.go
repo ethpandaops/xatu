@@ -6,10 +6,7 @@ import (
 
 	"github.com/ethpandaops/xatu/pkg/internal/configdecode"
 	"github.com/ethpandaops/xatu/pkg/observability"
-	chSink "github.com/ethpandaops/xatu/pkg/output/clickhouse"
 	"github.com/ethpandaops/xatu/pkg/output/http"
-	"github.com/ethpandaops/xatu/pkg/output/kafka"
-	"github.com/ethpandaops/xatu/pkg/output/s3blobstore"
 	"github.com/ethpandaops/xatu/pkg/output/stdout"
 	"github.com/ethpandaops/xatu/pkg/output/xatu"
 	"github.com/ethpandaops/xatu/pkg/processor"
@@ -65,30 +62,6 @@ func NewSink(name string, sinkType SinkType, config *RawMessage, log observabili
 		}
 
 		return xatu.New(name, conf, log, filterConfig, shippingMethod)
-	case SinkTypeKafka:
-		conf := &kafka.Config{}
-
-		if err := configdecode.Decode(config, conf); err != nil {
-			return nil, err
-		}
-
-		return kafka.New(name, conf, log, filterConfig, shippingMethod)
-	case SinkTypeClickhouse:
-		conf := &chSink.Config{}
-
-		if err := configdecode.Decode(config, conf); err != nil {
-			return nil, err
-		}
-
-		return chSink.New(name, conf, log, filterConfig, shippingMethod)
-	case SinkTypeS3BlobStore:
-		conf := &s3blobstore.Config{}
-
-		if err := configdecode.Decode(config, conf); err != nil {
-			return nil, err
-		}
-
-		return s3blobstore.New(name, conf, log, filterConfig, shippingMethod)
 	default:
 		return nil, fmt.Errorf("sink type %s is unknown", sinkType)
 	}

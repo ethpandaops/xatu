@@ -11,7 +11,7 @@ Every Xatu component, in Rust. Components read YAML configs, speak gRPC and HTTP
 - `crates/<component>`: one library crate per component exposing `Args` (clap) and `run(args, log_flags)`, plus `service(..)` for `xatu run`.
 - `crates/run`: `xatu run`, several components in one process writing to one `ClickHouse` database. `xatu migrate clickhouse` lives in `crates/clickhouse` (`migration`).
 - `crates/xatu`: the single `xatu` binary. Each component is a cargo feature, so `cargo build -p xatu --no-default-features --features sentry` builds one component.
-- `pkg/`: the Go library other projects import (`pkg/proto` and `pkg/clmimicry`, with the packages they depend on), the Go module `github.com/ethpandaops/xatu` at the repository root.
+- `pkg/`: the Go client library other projects import (`pkg/proto`, and the `pkg/output` sinks with `pkg/processor` and `pkg/observability`), the Go module `github.com/ethpandaops/xatu` at the repository root.
 
 ## Rules
 

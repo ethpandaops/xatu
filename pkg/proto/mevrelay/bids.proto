@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package xatu.mevrelay;
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/mevrelay";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/mevrelay";
 
 import "google/protobuf/wrappers.proto";
 

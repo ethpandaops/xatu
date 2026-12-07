@@ -5,7 +5,7 @@ package clickhouse.v1;
 import "common.proto";
 import "google/protobuf/wrappers.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Execution payload envelope gossip propagation from libp2p.
 message Libp2pGossipsubExecutionPayloadEnvelope {

@@ -70,7 +70,7 @@ AdditionalEth{ApiVersion}Events{EventName}Data eth_{api_version}_events_{event_n
 buf generate
 ```
 
-This regenerates the Go bindings (`*.pb.go`), which `pkg/clmimicry`, `pkg/output` and `pkg/clickhouse` still compile against. The Rust bindings need no command: `crates/proto/build.rs` compiles every `.proto` in `pkg/proto/{eth/v1,eth/v2,libp2p,libp2p/gossipsub,mevrelay,noderecord,xatu}` with prost, tonic and pbjson on the next `cargo build`. Only a new proto directory needs adding to that list and to the modules in `crates/proto/src/lib.rs`.
+This regenerates the Go bindings (`*.pb.go`) of the Go module. The Rust bindings need no command: `crates/proto/build.rs` compiles every `.proto` in `pkg/proto/{eth/v1,eth/v2,libp2p,libp2p/gossipsub,mevrelay,noderecord,xatu}` with prost, tonic and pbjson on the next `cargo build`. Only a new proto directory needs adding to that list and to the modules in `crates/proto/src/lib.rs`.
 
 The generated Rust names used below are:
 
@@ -312,14 +312,12 @@ cargo run -p xatu-clickhouse-rowgen -- --url http://localhost:8123 --password "$
 ```
 This writes `crates/clickhouse/src/route/generated/beacon_api_eth_{api_version}_events_{event_name}.rs` (the columnar `Batch`, its `Flatten` impl and `route()`, compare `beacon_api_eth_v1_events_voluntary_exit.rs`) and registers it in `generated/mod.rs`. Never edit the generated files by hand; change `routes.yaml` and regenerate.
 
-**Go `pkg/clickhouse/route`**: still built for the Go `pkg/output/clickhouse` sink, and two of its tests (`TestRegistryCoversAllKnownEvents` in `routes_test.go`, `TestCompletenessEveryEventNameHasRoute` in `completeness_test.go`) fail for any `Event_Name` without a Go route or a documented exclusion. No remaining Go component emits sentry events, so add the new name with a reason to `intentionallyUnsupportedEvents` in `pkg/clickhouse/route/unsupported_events.go` and to `eventNamesWithoutRoute` in `pkg/clickhouse/route/completeness_test.go`. Mirror the Go route instead (`make clickhouse-routes`, then a hand-written file like `pkg/clickhouse/route/beacon/beacon_api_eth_v1_events_voluntary_exit.go`) only if the Go output must write this table.
 
 ## Testing Checklist
 
 - [ ] Sentry unit tests in the `tests` module of `crates/sentry/src/events.rs`: decode a sample SSE payload, convert it and assert the `Data` fields and additional data (slot, epoch, propagation); assert equal payloads give one `dedup_key`
 - [ ] Server: extend `known_names_validate_their_payload_type` in `crates/server/src/events.rs` (right payload validates, wrong payload is `RouteError::Invalid`) and test any extra `validate` rule
 - [ ] ClickHouse route: flatten a sample `DecoratedEvent` through `xatu_clickhouse::route::all()` and check the row count and values; a nil payload or missing `require` path must be rejected
-- [ ] Go route tests pass: `go test ./pkg/clickhouse/...`
 - [ ] ClickHouse migration up/down applies cleanly and `deploy/migrations/clickhouse/lint.sh` passes
 - [ ] `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` (no `unwrap`/`expect` outside tests)
 - [ ] `cargo nextest run --workspace` (or `cargo test --workspace`)
@@ -334,10 +332,9 @@ This writes `crates/clickhouse/src/route/generated/beacon_api_eth_{api_version}_
 4. **Duplicate Cache**: Add the field to `DuplicateCache` in `cache.rs`; pick a dedup key that identical events from one beacon node share
 5. **Server Routes**: An event name missing from `routes!` in `crates/server/src/events.rs` fails the whole batch it arrives in
 6. **ClickHouse Route**: Without a `routes.yaml` entry and regenerated route, consumoor nacks the event; the table name in `routes.yaml` must match the migration exactly
-7. **Go Route Tests**: Every new `Event_Name` needs a Go route or an entry in both Go allowlists, or `go test ./pkg/clickhouse/...` fails
-8. **ClickHouse Types**: Use appropriate ClickHouse types for your data and include `meta_client_clock_drift`
-9. **Migration Numbers**: Use the number after the highest existing migration and regenerate `pkg/proto/clickhouse`
-10. **Kafka Topics**: The server's topic is derived from the event name: `xatu-protobuf-beacon-api-eth-{version}-events-{name}`
+7. **ClickHouse Types**: Use appropriate ClickHouse types for your data and include `meta_client_clock_drift`
+8. **Migration Numbers**: Use the number after the highest existing migration and regenerate `pkg/proto/clickhouse`
+9. **Kafka Topics**: The server's topic is derived from the event name: `xatu-protobuf-beacon-api-eth-{version}-events-{name}`
 
 ## File Checklist
 
@@ -352,7 +349,6 @@ This writes `crates/clickhouse/src/route/generated/beacon_api_eth_{api_version}_
 - [ ] `pkg/proto/clickhouse/` - Regenerated with `make .proto-clickhouse`
 - [ ] `crates/clickhouse/routes.yaml` - Table mapping
 - [ ] `crates/clickhouse/src/route/generated/` - Regenerated route and `mod.rs`
-- [ ] `pkg/clickhouse/route/unsupported_events.go` and `pkg/clickhouse/route/completeness_test.go` - Go allowlists (or a Go route)
 
 ## Final Steps
 

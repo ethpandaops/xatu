@@ -4,7 +4,7 @@ package clickhouse.v1;
 
 import "common.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Contains the proposer reward breakdown for a canonical phase0 beacon block, computed from beacon states.
 message CanonicalBeaconPhase0BlockReward {

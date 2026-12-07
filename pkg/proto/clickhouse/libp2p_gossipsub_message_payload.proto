@@ -5,7 +5,7 @@ package clickhouse.v1;
 import "common.proto";
 import "google/protobuf/wrappers.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Contains raw gossipsub message payloads keyed by message ID. The sharding key is content-derived so duplicates from multiple capture clients land on the same shard and deduplicate.
 message Libp2pGossipsubMessagePayload {

@@ -5,7 +5,7 @@ package clickhouse.v1;
 import "common.proto";
 import "google/protobuf/wrappers.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Contains beacon API blob metadata derived from block blob_kzg_commitments from each sentry client attached to a beacon node.
 message BeaconApiEthV1BeaconBlob {

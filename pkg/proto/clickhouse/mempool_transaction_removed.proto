@@ -5,7 +5,7 @@ package clickhouse.v1;
 import "common.proto";
 import "google/protobuf/wrappers.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Each row is a transaction that left a sentry execution client transaction pool without being included in a block, found by diffing successive txpool_content snapshots. Included transactions are not recorded.
 message MempoolTransactionRemoved {

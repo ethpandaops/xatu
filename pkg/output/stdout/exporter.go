@@ -7,8 +7,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/ethpandaops/xatu/pkg/observability"
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/observability"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 )
 
 type ItemExporter struct {

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package xatu.libp2p;
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/libp2p";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/libp2p";
 
 import "google/protobuf/wrappers.proto";
 

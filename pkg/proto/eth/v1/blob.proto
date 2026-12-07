@@ -4,7 +4,7 @@ package xatu.eth.v1;
 
 import "google/protobuf/wrappers.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/eth/v1";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/eth/v1";
 
 message BlobSidecar {
   string blob = 1;

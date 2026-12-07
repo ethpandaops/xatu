@@ -19,6 +19,8 @@ lint:
 breaking:
   use:
     - PACKAGE
+  except:
+    - FILE_SAME_GO_PACKAGE
 deps:
   - buf.build/googleapis/googleapis
   - buf.build/grpc/grpc

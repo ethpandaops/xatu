@@ -4,7 +4,7 @@ package clickhouse.v1;
 
 import "common.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Contains canonical beacon block sync aggregate data with expanded validator participation.
 message CanonicalBeaconBlockSyncAggregate {

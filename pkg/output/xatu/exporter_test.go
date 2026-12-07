@@ -23,8 +23,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/ethpandaops/xatu/pkg/processor"
-	pb "github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/processor"
+	pb "github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 )
 
 type recordedCreateEventsCall struct {

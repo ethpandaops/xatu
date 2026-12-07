@@ -6,15 +6,15 @@ plugins:
   - remote: buf.build/grpc/go:v1.5.1
     out: .
     opt: paths=source_relative
-  - remote: buf.build/community/planetscale-vtprotobuf
+  - remote: buf.build/community/planetscale-vtprotobuf:v0.6.0
     out: .
     opt:
       - paths=source_relative
       - features=marshal+unmarshal+size+pool
-      - pool=github.com/ethpandaops/xatu/pkg/proto/xatu.*
-      - pool=github.com/ethpandaops/xatu/pkg/proto/eth/v1.*
-      - pool=github.com/ethpandaops/xatu/pkg/proto/eth/v2.*
-      - pool=github.com/ethpandaops/xatu/pkg/proto/libp2p.*
-      - pool=github.com/ethpandaops/xatu/pkg/proto/libp2p/gossipsub.*
-      - pool=github.com/ethpandaops/xatu/pkg/proto/mevrelay.*
-      - pool=github.com/ethpandaops/xatu/pkg/proto/noderecord.*
+      - pool=github.com/ethpandaops/xatu/v2/pkg/proto/xatu.*
+      - pool=github.com/ethpandaops/xatu/v2/pkg/proto/eth/v1.*
+      - pool=github.com/ethpandaops/xatu/v2/pkg/proto/eth/v2.*
+      - pool=github.com/ethpandaops/xatu/v2/pkg/proto/libp2p.*
+      - pool=github.com/ethpandaops/xatu/v2/pkg/proto/libp2p/gossipsub.*
+      - pool=github.com/ethpandaops/xatu/v2/pkg/proto/mevrelay.*
+      - pool=github.com/ethpandaops/xatu/v2/pkg/proto/noderecord.*

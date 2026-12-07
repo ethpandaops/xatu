@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package xatu.noderecord;
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/noderecord";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/noderecord";
 
 import "google/protobuf/wrappers.proto";
 import "google/protobuf/timestamp.proto";

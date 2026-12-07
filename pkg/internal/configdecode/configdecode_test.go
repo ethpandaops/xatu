@@ -13,13 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/ethpandaops/xatu/pkg/internal/configdecode"
-	chSink "github.com/ethpandaops/xatu/pkg/output/clickhouse"
-	"github.com/ethpandaops/xatu/pkg/output/http"
-	"github.com/ethpandaops/xatu/pkg/output/kafka"
-	"github.com/ethpandaops/xatu/pkg/output/s3blobstore"
-	"github.com/ethpandaops/xatu/pkg/output/stdout"
-	outputXatu "github.com/ethpandaops/xatu/pkg/output/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/internal/configdecode"
+	"github.com/ethpandaops/xatu/v2/pkg/output/http"
+	"github.com/ethpandaops/xatu/v2/pkg/output/stdout"
+	outputXatu "github.com/ethpandaops/xatu/v2/pkg/output/xatu"
 )
 
 type yamlDoc []byte
@@ -62,12 +59,9 @@ func TestDecodeNilRawKeepsDefaults(t *testing.T) {
 // Yaml-then-defaults is the oracle: a field the YAML omits gets its default, even inside a sub-config the YAML creates.
 func TestConfigsDefaultTheFieldsYAMLOmits(t *testing.T) {
 	types := map[string]decodeOrders{
-		"output/clickhouse":  ordersFor[chSink.Config](),
-		"output/http":        ordersFor[http.Config](),
-		"output/kafka":       ordersFor[kafka.Config](),
-		"output/s3blobstore": ordersFor[s3blobstore.Config](),
-		"output/stdout":      ordersFor[stdout.Config](),
-		"output/xatu":        ordersFor[outputXatu.Config](),
+		"output/http":   ordersFor[http.Config](),
+		"output/stdout": ordersFor[stdout.Config](),
+		"output/xatu":   ordersFor[outputXatu.Config](),
 	}
 
 	for name, orders := range types {

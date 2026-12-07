@@ -6,7 +6,7 @@ package v2
 
 import (
 	fmt "fmt"
-	v1 "github.com/ethpandaops/xatu/pkg/proto/eth/v1"
+	v1 "github.com/ethpandaops/xatu/v2/pkg/proto/eth/v1"
 	protohelpers "github.com/planetscale/vtprotobuf/protohelpers"
 	wrapperspb "github.com/planetscale/vtprotobuf/types/known/wrapperspb"
 	proto "google.golang.org/protobuf/proto"

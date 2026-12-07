@@ -6,7 +6,7 @@ import (
 	"github.com/pkg/errors"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	v1 "github.com/ethpandaops/xatu/pkg/proto/eth/v1"
+	v1 "github.com/ethpandaops/xatu/v2/pkg/proto/eth/v1"
 )
 
 func (b *EventBlock) UnmarshalJSON(data []byte) error {

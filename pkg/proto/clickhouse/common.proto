@@ -4,7 +4,7 @@ package clickhouse.v1;
 
 import "google/protobuf/wrappers.proto";
 import "google/protobuf/empty.proto";
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Common types used across all generated services
 

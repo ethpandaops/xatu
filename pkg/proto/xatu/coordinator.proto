@@ -270,6 +270,12 @@ message BackfillingCheckpointMarker {
 message BackfillingBlockMarker {
   uint64 finalized_block = 1;
   int64 backfill_block = 2;
+  // Set when the node has nothing below backfill_block: the blocks are before
+  // the fork that introduced the data, or outside the history it keeps. The
+  // backfill stops there rather than asking for them again, until the deriver
+  // next starts, which clears the flag once to see whether the node has gained
+  // history.
+  bool backfill_complete = 3;
 }
 
 message CannonLocationEthV2BeaconBlockVoluntaryExit {

@@ -184,6 +184,17 @@ derivers:
   # so high-cardinality datasets use a smaller range to bound per-flush memory
   # (memory ~= maxRangeSize * rows_per_block). chunkSize (rows per event)
   # defaults to 100. toBlock 0 = backfill to genesis.
+  #
+  # Every deriver here reads from one execution node, and a node serves some of
+  # these datasets for recent blocks only: a state read or a block access list
+  # below what it keeps, or below the fork that introduced the data, is a range
+  # it will never serve. Such a range is skipped at the head, and parks the
+  # backfill where it is, since every block below it is as unavailable; the
+  # backfill is tried once more each time cannon starts, in case the node has
+  # been re-synced with deeper history. A range that merely failed is retried as
+  # before. The parked range is lost: a range that straddles the oldest block
+  # the node keeps takes up to maxRangeSize - 1 blocks it would have served down
+  # with it, so set toBlock to where the node's history starts when you know it.
   execution:
     # low cardinality → larger range
     block:           { enabled: true, iterator: { maxRangeSize: 500, backfill: { enabled: true, toBlock: 0 } } }
@@ -217,14 +228,14 @@ derivers:
     # a collection only while they are on the same range, so give them the same
     # maxRangeSize.
     #
-    # A node serves a block access list for a window of recent blocks only (on
-    # Sepolia today, roughly the last 10,000), and asks outside that window, or
-    # before the fork, fail. A range the node says it will never serve is
-    # skipped with a warning and leaves a gap, since retrying it would hold the
-    # deriver on it forever; a range that merely failed is retried. Not every
-    # node distinguishes the two — reth reports a pruned block as an ordinary
-    # internal error — so leave backfill off and let these run at the head, or
-    # set toBlock inside the window your node keeps.
+    # How far back a block access list can be asked for depends on the node: an
+    # archive node, or one configured to retain them, serves the full post-fork
+    # range, while a pruned one serves a window of recent blocks and fails
+    # outside it. Not every node says which failure it is — reth reports a state
+    # history too shallow to re-execute from as an ordinary internal error, which
+    # is retried rather than parking the backfill — so turn backfill on when the
+    # node keeps the history, and set toBlock to where it starts when it does
+    # not.
     balAccounts:       { enabled: false, iterator: { maxRangeSize: 100 } }
     balStorageChanges: { enabled: false, iterator: { maxRangeSize: 100 } }
     balStorageReads:   { enabled: false, iterator: { maxRangeSize: 100 } }

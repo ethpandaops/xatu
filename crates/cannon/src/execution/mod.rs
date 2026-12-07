@@ -3,7 +3,7 @@ mod datasets;
 pub(crate) mod iterator;
 mod rows;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 use tokio_util::sync::CancellationToken;
@@ -11,7 +11,7 @@ use xatu_proto::xatu::{CannonType, DecoratedEvent};
 
 use crate::{
     beacon::BeaconNode, config::Config, config::ExecutionDeriverConfig, coordinator::Coordinator,
-    events::Ctx, output::Output, steps,
+    events::Ctx, iterator::Direction, output::Output, steps,
 };
 
 use datasets::Dataset;
@@ -23,6 +23,7 @@ pub(crate) struct ExecutionDeriver {
     iterator: BackfillingBlock,
     cryo: Arc<cryo::Runner>,
     ctx: Arc<Ctx>,
+    unavailable: Unavailable,
 }
 
 pub(crate) fn build(
@@ -57,9 +58,30 @@ pub(crate) fn build(
                 cfg,
                 cryo: Arc::clone(&runner),
                 ctx: Arc::clone(ctx),
+                unavailable: Unavailable::default(),
             })
         })
         .collect())
+}
+
+/// The range the node last reported it cannot serve, so a repeated report can be told from a
+/// first one. See `step` for why only a repeat is acted on.
+#[derive(Default)]
+struct Unavailable(Mutex<Option<Position>>);
+
+impl Unavailable {
+    fn reported_twice(&self, position: Position) -> bool {
+        let mut last = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if last.replace(position) == Some(position) {
+            *last = None;
+            return true;
+        }
+        false
+    }
+
+    fn forget(&self) {
+        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
 }
 
 impl ExecutionDeriver {
@@ -96,11 +118,40 @@ impl ExecutionDeriver {
 
     async fn step(&self, output: &Output, position: Position) -> Result<()> {
         let events = match self.process_range(position).await {
-            Ok(events) => events,
+            Ok(events) => {
+                self.unavailable.forget();
+                events
+            }
             // A range the node will never serve, such as one before the fork that introduced the
             // data or one it has pruned. Retrying it would hold the deriver on it forever, so it
             // is skipped and said so, loudly: the blocks in it are a gap.
+            //
+            // Both answers to it, skipping a range at the head and parking the backfill, lose
+            // blocks, and a node restarting or reloading its history can report a range it
+            // normally serves as unavailable once. So the first report is retried as an ordinary
+            // failure and only the second one for the same range is acted on.
+            Err(e)
+                if e.downcast_ref::<cryo::Unavailable>().is_some()
+                    && !self.unavailable.reported_twice(position) =>
+            {
+                tracing::warn!(
+                    module = self.dataset.module,
+                    r#type = self.cannon_type().as_str_name(),
+                    from = position.from,
+                    to = position.to,
+                    error = format!("{e:#}"),
+                    "The node reports it cannot serve this block range, retrying it once"
+                );
+                return Err(e);
+            }
             Err(e) if e.downcast_ref::<cryo::Unavailable>().is_some() => {
+                // Backfilling into blocks the node never had or has pruned goes nowhere: every
+                // block below this one is as unavailable, so the backfill stops here rather than
+                // walking down to genesis a range at a time. At the head the range is skipped and
+                // the deriver carries on, because the blocks above it are the ones that matter.
+                if position.direction == Direction::Backfill {
+                    return self.iterator.stop_backfill(position, &format!("{e:#}")).await;
+                }
                 tracing::warn!(
                     module = self.dataset.module,
                     r#type = self.cannon_type().as_str_name(),
@@ -152,5 +203,40 @@ impl ExecutionDeriver {
             .into_iter()
             .map(|data| self.ctx.decorate(name, data, None))
             .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn position(from: u64, to: u64) -> Position {
+        Position {
+            from,
+            to,
+            direction: Direction::Backfill,
+        }
+    }
+
+    // Acting on an unavailable range loses blocks, so one report is not enough: a node that is
+    // restarting can report a range it normally serves as unavailable once.
+    #[test]
+    fn a_range_has_to_be_reported_unavailable_twice_in_a_row() {
+        let unavailable = Unavailable::default();
+
+        assert!(!unavailable.reported_twice(position(10, 19)));
+        assert!(unavailable.reported_twice(position(10, 19)));
+        // Acted on, so the next report of it starts over.
+        assert!(!unavailable.reported_twice(position(10, 19)));
+
+        // Another range in between is a different range, not a repeat.
+        assert!(!unavailable.reported_twice(position(20, 29)));
+        assert!(!unavailable.reported_twice(position(10, 19)));
+        assert!(unavailable.reported_twice(position(10, 19)));
+
+        // A range the node did serve says nothing about the next one that fails.
+        assert!(!unavailable.reported_twice(position(30, 39)));
+        unavailable.forget();
+        assert!(!unavailable.reported_twice(position(30, 39)));
     }
 }

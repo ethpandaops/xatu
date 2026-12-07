@@ -455,28 +455,32 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 	// Add filter for column: max_priority_fee_per_gas
 	if req.MaxPriorityFeePerGas != nil {
 		switch filter := req.MaxPriorityFeePerGas.Filter.(type) {
-		case *UInt64Filter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("max_priority_fee_per_gas", "=", filter.Eq)
-		case *UInt64Filter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("max_priority_fee_per_gas", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
+		case *NullableUInt64Filter_Lt:
 			qb.AddCondition("max_priority_fee_per_gas", "<", filter.Lt)
-		case *UInt64Filter_Lte:
+		case *NullableUInt64Filter_Lte:
 			qb.AddCondition("max_priority_fee_per_gas", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
+		case *NullableUInt64Filter_Gt:
 			qb.AddCondition("max_priority_fee_per_gas", ">", filter.Gt)
-		case *UInt64Filter_Gte:
+		case *NullableUInt64Filter_Gte:
 			qb.AddCondition("max_priority_fee_per_gas", ">=", filter.Gte)
-		case *UInt64Filter_Between:
+		case *NullableUInt64Filter_Between:
 			qb.AddBetweenCondition("max_priority_fee_per_gas", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("max_priority_fee_per_gas", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *UInt64Filter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("max_priority_fee_per_gas", UInt64SliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("max_priority_fee_per_gas")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("max_priority_fee_per_gas")
 		default:
 			// Unsupported filter type
 		}
@@ -485,28 +489,32 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 	// Add filter for column: max_fee_per_gas
 	if req.MaxFeePerGas != nil {
 		switch filter := req.MaxFeePerGas.Filter.(type) {
-		case *UInt64Filter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("max_fee_per_gas", "=", filter.Eq)
-		case *UInt64Filter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("max_fee_per_gas", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
+		case *NullableUInt64Filter_Lt:
 			qb.AddCondition("max_fee_per_gas", "<", filter.Lt)
-		case *UInt64Filter_Lte:
+		case *NullableUInt64Filter_Lte:
 			qb.AddCondition("max_fee_per_gas", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
+		case *NullableUInt64Filter_Gt:
 			qb.AddCondition("max_fee_per_gas", ">", filter.Gt)
-		case *UInt64Filter_Gte:
+		case *NullableUInt64Filter_Gte:
 			qb.AddCondition("max_fee_per_gas", ">=", filter.Gte)
-		case *UInt64Filter_Between:
+		case *NullableUInt64Filter_Between:
 			qb.AddBetweenCondition("max_fee_per_gas", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("max_fee_per_gas", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *UInt64Filter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("max_fee_per_gas", UInt64SliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("max_fee_per_gas")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("max_fee_per_gas")
 		default:
 			// Unsupported filter type
 		}

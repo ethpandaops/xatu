@@ -35,10 +35,10 @@ message CanonicalExecutionTransaction {
   string gas_price = 22;
   // The transaction type
   uint32 transaction_type = 23;
-  // The transaction max priority fee per gas
-  uint64 max_priority_fee_per_gas = 24;
-  // The transaction max fee per gas
-  uint64 max_fee_per_gas = 25;
+  // The transaction max priority fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1
+  google.protobuf.UInt64Value max_priority_fee_per_gas = 24;
+  // The transaction max fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1
+  google.protobuf.UInt64Value max_fee_per_gas = 25;
   // The transaction success
   bool success = 26;
   // The transaction input bytes
@@ -84,10 +84,10 @@ message ListCanonicalExecutionTransactionRequest {
   StringFilter gas_price = 13;
   // Filter by transaction_type - The transaction type (optional)
   UInt32Filter transaction_type = 14;
-  // Filter by max_priority_fee_per_gas - The transaction max priority fee per gas (optional)
-  UInt64Filter max_priority_fee_per_gas = 15;
-  // Filter by max_fee_per_gas - The transaction max fee per gas (optional)
-  UInt64Filter max_fee_per_gas = 16;
+  // Filter by max_priority_fee_per_gas - The transaction max priority fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1 (optional)
+  NullableUInt64Filter max_priority_fee_per_gas = 15;
+  // Filter by max_fee_per_gas - The transaction max fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1 (optional)
+  NullableUInt64Filter max_fee_per_gas = 16;
   // Filter by success - The transaction success (optional)
   BoolFilter success = 17;
   // Filter by n_input_bytes - The transaction input bytes (optional)

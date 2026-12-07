@@ -1100,6 +1100,10 @@ fn decode_hex_utf8(s: &str) -> Option<String> {
     String::from_utf8(raw).ok()
 }
 
+#[expect(
+    deprecated,
+    reason = "the superseded fee fields are still written so a reader that predates the wrappers keeps seeing what it always saw"
+)]
 fn transaction(r: &Row<'_>, _: u32) -> x::ExecutionTransaction {
     x::ExecutionTransaction {
         block_number: r.u("block_number"),
@@ -1116,6 +1120,8 @@ fn transaction(r: &Row<'_>, _: u32) -> x::ExecutionTransaction {
         transaction_type: r.u32("transaction_type"),
         max_priority_fee_per_gas: r.u("max_priority_fee_per_gas"),
         max_fee_per_gas: r.u("max_fee_per_gas"),
+        max_priority_fee_per_gas_value: r.opt_u("max_priority_fee_per_gas").and_then(u64v),
+        max_fee_per_gas_value: r.opt_u("max_fee_per_gas").and_then(u64v),
         success: r.b("success"),
         n_input_bytes: r.u32("n_input_bytes"),
         n_input_zero_bytes: r.u32("n_input_zero_bytes"),
@@ -1467,6 +1473,35 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    // A transaction type that signs a gas price has no fee cap, and a type 2 transaction may cap
+    // its tip at zero. Both used to be 0.
+    #[test]
+    #[expect(
+        deprecated,
+        reason = "the superseded fee fields are still written, zero where the value is absent"
+    )]
+    fn a_transaction_without_a_fee_cap_is_not_one_that_caps_at_zero() {
+        let rows = rows(vec![
+            ("transaction_type", ints(&[Some(0), Some(2)])),
+            ("max_priority_fee_per_gas", ints(&[None, Some(0)])),
+            ("max_fee_per_gas", ints(&[None, Some(7)])),
+        ]);
+
+        let payloads = dataset("transactions").payloads(&rows, 100);
+
+        let [D::ExecutionCanonicalTransaction(payload)] = payloads.as_slice() else {
+            unreachable!("transactions payload");
+        };
+        let [legacy, dynamic] = payload.transactions.as_slice() else {
+            unreachable!("two transactions");
+        };
+        assert_eq!(legacy.max_priority_fee_per_gas_value, None);
+        assert_eq!(legacy.max_fee_per_gas_value, None);
+        assert_eq!(dynamic.max_priority_fee_per_gas_value.map(|v| v.value), Some(0));
+        assert_eq!(dynamic.max_fee_per_gas_value.map(|v| v.value), Some(7));
+        assert_eq!((legacy.max_fee_per_gas, dynamic.max_fee_per_gas), (0, 7));
     }
 
     #[test]

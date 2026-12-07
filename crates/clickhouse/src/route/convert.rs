@@ -56,6 +56,13 @@ pub fn parse_uuid(raw: &str) -> uuid::Uuid {
     uuid::Uuid::parse_str(raw).unwrap_or_default()
 }
 
+/// A transaction's fee cap, taken from the nullable value and falling back to the deprecated
+/// non-nullable field for an event written before it existed. Types 0 and 1 sign a gas price
+/// rather than a cap, so a zero from the old field is absent rather than a cap of zero.
+pub fn fee_cap(value: Option<u64>, deprecated: u64, transaction_type: u32) -> Option<u64> {
+    value.or_else(|| (!matches!(transaction_type, 0 | 1)).then_some(deprecated))
+}
+
 pub fn nullable_builder_index(raw: u64) -> Option<u64> {
     (raw != BUILDER_INDEX_SELF_BUILT).then_some(raw)
 }

@@ -143,6 +143,12 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
         ),
         "u32s" => f(&[P::Any], raw, false, "wrapped_u32s({0})"),
         "builder_index" => f(&[P::Any], opt_u64, false, "{0}.and_then(nullable_builder_index)"),
+        "fee_cap" => f(
+            &[P::Any, P::Any, P::Any],
+            opt_u64,
+            false,
+            "fee_cap({0}, {1}, {2})",
+        ),
         "seahash" => f(&[P::Str], i64_, false, "seahash_i64({0})"),
         "peer_key" => f(&[P::Str, P::Str], i64_, false, "peer_key({0}, {1})"),
         "network_name" => f(&[], str_, false, "network_name(event)"),

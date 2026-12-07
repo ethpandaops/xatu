@@ -3251,12 +3251,25 @@ message ExecutionTransaction {
   uint64 gas_used = 10 [ json_name = "gas_used" ];
   uint64 gas_price = 11 [ json_name = "gas_price" ];
   uint32 transaction_type = 12 [ json_name = "transaction_type" ];
-  uint64 max_priority_fee_per_gas = 13 [ json_name = "max_priority_fee_per_gas" ];
-  uint64 max_fee_per_gas = 14 [ json_name = "max_fee_per_gas" ];
+  // Superseded by max_priority_fee_per_gas_value and max_fee_per_gas_value,
+  // which can be absent: a plain uint64 could not tell a transaction that caps
+  // its fee at zero from one that has no fee cap at all. Still written, zero
+  // where the value is absent, so a reader that predates the wrappers keeps
+  // seeing what it always saw.
+  uint64 max_priority_fee_per_gas = 13
+      [ json_name = "max_priority_fee_per_gas", deprecated = true ];
+  uint64 max_fee_per_gas = 14 [ json_name = "max_fee_per_gas", deprecated = true ];
   bool success = 15 [ json_name = "success" ];
   uint32 n_input_bytes = 16 [ json_name = "n_input_bytes" ];
   uint32 n_input_zero_bytes = 17 [ json_name = "n_input_zero_bytes" ];
   uint32 n_input_nonzero_bytes = 18 [ json_name = "n_input_nonzero_bytes" ];
+  // Unset on a transaction type that signs a gas price rather than a fee cap,
+  // which is types 0 and 1. Zero is a real value: a type 2 transaction may tip
+  // nothing.
+  google.protobuf.UInt64Value max_priority_fee_per_gas_value = 19
+      [ json_name = "max_priority_fee_per_gas_value" ];
+  google.protobuf.UInt64Value max_fee_per_gas_value = 20
+      [ json_name = "max_fee_per_gas_value" ];
 }
 
 // EL cannon canonical execution datasets (cryo). Each ExecutionCanonical<X> is

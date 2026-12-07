@@ -19,8 +19,8 @@ pub(crate) struct Batch {
     pub(crate) gas_used: Col<u64>,
     pub(crate) gas_price: Col<u128>,
     pub(crate) transaction_type: Col<u8>,
-    pub(crate) max_priority_fee_per_gas: Col<u64>,
-    pub(crate) max_fee_per_gas: Col<u64>,
+    pub(crate) max_priority_fee_per_gas: Nullable<Col<u64>>,
+    pub(crate) max_fee_per_gas: Nullable<Col<u64>>,
     pub(crate) success: Col<bool>,
     pub(crate) n_input_bytes: Col<u32>,
     pub(crate) n_input_zero_bytes: Col<u32>,
@@ -161,8 +161,16 @@ impl Flatten for Batch {
             self.gas_used.push(x.gas_used);
             self.gas_price.push(x.gas_price as u128);
             self.transaction_type.push(x.transaction_type as u8);
-            self.max_priority_fee_per_gas.push(x.max_priority_fee_per_gas);
-            self.max_fee_per_gas.push(x.max_fee_per_gas);
+            self.max_priority_fee_per_gas.push(fee_cap(
+                x.max_priority_fee_per_gas_value.as_ref().map(|v| v.value),
+                x.max_priority_fee_per_gas,
+                x.transaction_type,
+            ));
+            self.max_fee_per_gas.push(fee_cap(
+                x.max_fee_per_gas_value.as_ref().map(|v| v.value),
+                x.max_fee_per_gas,
+                x.transaction_type,
+            ));
             self.success.push(x.success);
             self.n_input_bytes.push(x.n_input_bytes);
             self.n_input_zero_bytes.push(x.n_input_zero_bytes);

@@ -27,8 +27,8 @@ type CanonicalExecutionTransactionRow struct {
 	GasUsed uint64 `ch:"gas_used" json:"gas_used"`
 	GasPrice string `ch:"gas_price" json:"gas_price"`
 	TransactionType uint32 `ch:"transaction_type" json:"transaction_type"`
-	MaxPriorityFeePerGas uint64 `ch:"max_priority_fee_per_gas" json:"max_priority_fee_per_gas"`
-	MaxFeePerGas uint64 `ch:"max_fee_per_gas" json:"max_fee_per_gas"`
+	MaxPriorityFeePerGas *uint64 `ch:"max_priority_fee_per_gas" json:"max_priority_fee_per_gas"`
+	MaxFeePerGas *uint64 `ch:"max_fee_per_gas" json:"max_fee_per_gas"`
 	Success bool `ch:"success" json:"success"`
 	NInputBytes uint32 `ch:"n_input_bytes" json:"n_input_bytes"`
 	NInputZeroBytes uint32 `ch:"n_input_zero_bytes" json:"n_input_zero_bytes"`
@@ -64,8 +64,12 @@ func (r *CanonicalExecutionTransactionRow) ToProto() *CanonicalExecutionTransact
 	p.GasUsed = r.GasUsed
 	p.GasPrice = r.GasPrice
 	p.TransactionType = r.TransactionType
-	p.MaxPriorityFeePerGas = r.MaxPriorityFeePerGas
-	p.MaxFeePerGas = r.MaxFeePerGas
+	if r.MaxPriorityFeePerGas != nil {
+		p.MaxPriorityFeePerGas = wrapperspb.UInt64(*r.MaxPriorityFeePerGas)
+	}
+	if r.MaxFeePerGas != nil {
+		p.MaxFeePerGas = wrapperspb.UInt64(*r.MaxFeePerGas)
+	}
 	p.Success = r.Success
 	p.NInputBytes = r.NInputBytes
 	p.NInputZeroBytes = r.NInputZeroBytes

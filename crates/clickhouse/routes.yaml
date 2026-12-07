@@ -749,6 +749,8 @@ tables:
       input: hex_null
     columns:
       value: 'u256_invalid(item.value)'
+      max_priority_fee_per_gas: 'fee_cap(item.max_priority_fee_per_gas_value, item.max_priority_fee_per_gas, item.transaction_type)'
+      max_fee_per_gas: 'fee_cap(item.max_fee_per_gas_value, item.max_fee_per_gas, item.transaction_type)'
   consensus_engine_api_get_blobs:
     events: [CONSENSUS_ENGINE_API_GET_BLOBS]
     require:

@@ -1,3 +1,7 @@
+mod duties;
+#[cfg(test)]
+pub(crate) mod tests;
+
 use std::{
     collections::HashMap,
     str::FromStr,
@@ -11,14 +15,13 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::{
     BeaconNodeHttpClient,
-    types::{CommitteeData, GenesisData, ProposerData, StateId},
+    types::{GenesisData, ProposerData},
 };
 use parking_lot::RwLock;
 use serde::de::DeserializeOwned;
 use sha2::Digest;
 use tokio::sync::{Mutex, Notify, mpsc};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use types::Epoch;
 
 use crate::config::EthereumConfig;
 use xatu_common::duration;
@@ -27,9 +30,10 @@ use xatu_ethereum::{
     wallclock::{Clock, Wallclock},
 };
 
-pub(crate) type Spec = types::MainnetEthSpec;
+use self::duties::{Duties, duties};
+pub(crate) use self::duties::{DutyUpdate, EpochCommittees};
 
-const DUTIES_TTL: Duration = Duration::from_hours(1);
+pub(crate) type Spec = types::MainnetEthSpec;
 
 const FORK_ORDER: &[&str] = &[
     "phase0",
@@ -99,38 +103,6 @@ struct Metadata {
     node_version: String,
     node_id_hash: String,
     identity: bool,
-}
-
-pub(crate) struct EpochCommittees {
-    pub(crate) list: Vec<CommitteeData>,
-    by_slot_index: HashMap<(u64, u64), usize>,
-}
-
-impl EpochCommittees {
-    fn new(list: Vec<CommitteeData>) -> Self {
-        let by_slot_index = list
-            .iter()
-            .enumerate()
-            .map(|(i, c)| ((c.slot.as_u64(), c.index), i))
-            .collect();
-        Self { list, by_slot_index }
-    }
-
-    pub(crate) fn validator_index(&self, slot: u64, index: u64, position: u64) -> Option<u64> {
-        let c = &self.list[*self.by_slot_index.get(&(slot, index))?];
-        c.validators.get(position as usize).copied()
-    }
-}
-
-pub(crate) enum DutyUpdate {
-    Committees(u64, Arc<EpochCommittees>),
-    Proposers(Arc<Vec<ProposerData>>),
-}
-
-type Duties<V> = moka::sync::Cache<u64, Arc<V>>;
-
-fn duties<V: Send + Sync + 'static>() -> Duties<V> {
-    moka::sync::Cache::builder().time_to_live(DUTIES_TTL).build()
 }
 
 pub(crate) struct BeaconNode {
@@ -395,17 +367,6 @@ impl BeaconNode {
         Ok(())
     }
 
-    pub(crate) fn duties_ready(&self) -> Result<()> {
-        if !self.committees_enabled {
-            return Ok(());
-        }
-        let epoch = self.wallclock().map_or(0, |w| w.current_epoch());
-        if self.committees.get(&epoch).is_none() {
-            bail!("duties for epoch {epoch} are not ready");
-        }
-        Ok(())
-    }
-
     pub(crate) fn synced(&self) -> Result<()> {
         if self.wallclock.get().is_none() {
             bail!("missing wallclock");
@@ -643,263 +604,7 @@ impl BeaconNode {
         tracing::info!(module = "sentry/ethereum/beacon", "All services are ready");
         Ok(())
     }
-
-    fn spawn_epoch_watchers(self: &Arc<Self>) {
-        let Some(w) = self.wallclock().cloned() else {
-            return;
-        };
-        let started = w.current_epoch();
-        if self.committees_enabled {
-            self.prefetch_next_epoch_committees(&w, started, false);
-        }
-        let me = self.clone();
-        self.spawn(async move {
-            let mut rx = w.subscribe();
-            let mut last_epoch = None;
-            loop {
-                let slot = match rx.recv().await {
-                    Ok(s) => s,
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-                };
-                let epoch = w.epoch_of_slot(slot);
-                let new_epoch = last_epoch.map_or(
-                    epoch > started || slot % w.slots_per_epoch() == 0,
-                    |last| epoch > last,
-                );
-                if new_epoch || last_epoch.is_none() {
-                    last_epoch = Some(epoch);
-                }
-                if !new_epoch {
-                    continue;
-                }
-                if me.committees_enabled {
-                    let m = me.clone();
-                    let wc = w.clone();
-                    me.spawn(async move {
-                        tokio::time::sleep(Duration::from_millis(500)).await;
-                        let mut backoff = Backoff::up_to(DUTY_RETRY_MAX);
-                        while let Err(e) = m.fetch_required_epoch_duties(true).await {
-                            tracing::warn!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch required epoch duties after an epoch change");
-                            if wc.current_epoch() != epoch || m.duties_ready().is_ok() {
-                                break;
-                            }
-                            tokio::time::sleep(backoff.next()).await;
-                        }
-                        tokio::time::sleep(Duration::from_secs(15)).await;
-                        m.fetch_nice_to_have_epoch_duties().await;
-                    });
-                    me.prefetch_next_epoch_committees(&w, epoch, true);
-                }
-                if me.proposers_enabled {
-                    let m = me.clone();
-                    let wc = w.clone();
-                    me.spawn(async move {
-                        tokio::time::sleep(Duration::from_millis(100)).await;
-                        let mut backoff = Backoff::up_to(DUTY_RETRY_MAX);
-                        loop {
-                            if m.duties_ready().is_ok() {
-                                match m.fetch_proposer_duties(epoch, true).await {
-                                    Ok(()) => break,
-                                    Err(e) => {
-                                        tracing::warn!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch proposer duties");
-                                    }
-                                }
-                            }
-                            if wc.current_epoch() != epoch {
-                                break;
-                            }
-                            tokio::time::sleep(backoff.next()).await;
-                        }
-                    });
-                }
-            }
-        });
-    }
-
-    fn prefetch_next_epoch_committees(self: &Arc<Self>, w: &Arc<Wallclock>, epoch: u64, announce: bool) {
-        let m = self.clone();
-        let w = w.clone();
-        self.spawn(async move {
-            let ends_in = w
-                .epoch_start(epoch + 1)
-                .duration_since(w.now())
-                .unwrap_or_default();
-            tokio::time::sleep(ends_in.saturating_sub(Duration::from_secs(2))).await;
-            tracing::debug!(
-                module = "sentry/ethereum/duties",
-                current_epoch = epoch,
-                next_epoch = epoch + 1,
-                "Fetching beacon committees for next epoch"
-            );
-            let fetched = if announce {
-                m.fetch_beacon_committee(epoch + 1, false).await
-            } else {
-                m.load_beacon_committee(epoch + 1).await
-            };
-            if let Err(e) = fetched {
-                tracing::warn!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch required epoch duties in anticipation of an epoch change");
-            }
-            m.fetch_nice_to_have_epoch_duties().await;
-        });
-    }
-
-    pub(crate) async fn on_chain_reorg(&self) {
-        if !self.committees_enabled {
-            return;
-        }
-        tracing::info!(
-            module = "sentry/ethereum/duties",
-            "Chain reorg detected - refetching beacon committees"
-        );
-        if let Err(e) = self.fetch_required_epoch_duties(true).await {
-            tracing::warn!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch required epoch duties");
-        }
-    }
-
-    async fn fetch_required_epoch_duties(&self, override_cache: bool) -> Result<()> {
-        if !self.committees_enabled {
-            return Ok(());
-        }
-        let w = self
-            .wallclock()
-            .ok_or_else(|| anyhow!("metadata service is not ready"))?;
-        let epoch = w.current_epoch();
-        if self.committees.get(&epoch).is_none() || override_cache {
-            self.fetch_beacon_committee(epoch, false).await?;
-        }
-        Ok(())
-    }
-
-    async fn fetch_nice_to_have_epoch_duties(&self) {
-        if !self.committees_enabled {
-            return;
-        }
-        let Some(epoch) = self.wallclock().and_then(|w| w.current_epoch().checked_sub(1)) else {
-            return;
-        };
-        if self.committees.get(&epoch).is_none()
-            && let Err(e) = self.fetch_beacon_committee(epoch, false).await
-        {
-            tracing::debug!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch beacon committee for epoch {epoch}");
-        }
-    }
-
-    pub(crate) async fn fetch_beacon_committee(
-        &self,
-        epoch: u64,
-        check_cache: bool,
-    ) -> Result<Arc<EpochCommittees>> {
-        if !self.committees_enabled {
-            bail!("beacon committees are not enabled");
-        }
-        if check_cache && let Some(c) = self.committees.get(&epoch) {
-            return Ok(c);
-        }
-        let committees = self.load_beacon_committee(epoch).await?;
-        let _ = self
-            .duty_tx
-            .send(DutyUpdate::Committees(epoch, committees.clone()));
-        Ok(committees)
-    }
-
-    async fn load_beacon_committee(&self, epoch: u64) -> Result<Arc<EpochCommittees>> {
-        let _guard = self.committee_lock.lock().await;
-        tracing::debug!(
-            module = "sentry/ethereum/duties",
-            epoch,
-            "Fetching beacon committee"
-        );
-        let rsp = self
-            .client
-            .get_beacon_states_committees(StateId::Head, None, None, Some(Epoch::new(epoch)))
-            .await
-            .map_err(|e| {
-                tracing::error!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch beacon committees");
-                anyhow!(e)
-            })?
-            .ok_or_else(|| anyhow!("beacon committees not found"))?;
-        let committees = Arc::new(EpochCommittees::new(rsp.data));
-        self.committees.insert(epoch, committees.clone());
-        Ok(committees)
-    }
-
-    async fn fetch_current_proposer_duties(&self) {
-        if !self.proposers_enabled {
-            return;
-        }
-        let Some(w) = self.wallclock() else {
-            return;
-        };
-        if let Err(e) = self.fetch_proposer_duties(w.current_epoch(), false).await {
-            tracing::warn!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch proposer duties at startup, continuing without them");
-        }
-    }
-
-    async fn fetch_proposer_duties(&self, epoch: u64, announce: bool) -> Result<()> {
-        if self.proposers.get(&epoch).is_some() {
-            return Ok(());
-        }
-        let _guard = self.proposer_lock.lock().await;
-        tracing::debug!(
-            module = "sentry/ethereum/duties",
-            epoch,
-            "Fetching proposer duties"
-        );
-        let rsp = self
-            .client
-            .get_validator_duties_proposer(Epoch::new(epoch))
-            .await
-            .map_err(|e| {
-                tracing::error!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch proposer duties");
-                anyhow!(e)
-            })?;
-        let duties = Arc::new(rsp.data);
-        self.proposers.insert(epoch, duties.clone());
-        if announce {
-            let _ = self.duty_tx.send(DutyUpdate::Proposers(duties));
-        }
-        Ok(())
-    }
-
-    pub(crate) fn attestation_duties(&self, epoch: u64) -> Result<Arc<EpochCommittees>> {
-        self.committees
-            .get(&epoch)
-            .ok_or_else(|| anyhow!("duties for epoch {epoch} are not known"))
-    }
-
-    pub(crate) fn proposer_duties(&self, epoch: u64) -> Result<Arc<Vec<ProposerData>>> {
-        self.proposers
-            .get(&epoch)
-            .ok_or_else(|| anyhow!("duties for epoch {epoch} are not known"))
-    }
-
-    pub(crate) fn validator_index(&self, epoch: u64, slot: u64, index: u64, position: u64) -> Option<u64> {
-        self.committees
-            .get(&epoch)?
-            .validator_index(slot, index, position)
-    }
-
-    pub(crate) async fn last_committee_index(&self, slot: u64) -> Result<u64> {
-        let w = self
-            .wallclock()
-            .ok_or_else(|| anyhow!("wallclock is not available"))?;
-        let epoch = w.epoch_of_slot(slot);
-        let committees = self
-            .fetch_beacon_committee(epoch, false)
-            .await
-            .map_err(|e| anyhow!("error fetching beacon committee for epoch {epoch}: {e}"))?;
-        committees
-            .list
-            .iter()
-            .filter(|c| c.slot.as_u64() == slot)
-            .map(|c| c.index)
-            .max()
-            .ok_or_else(|| anyhow!("no committees found for slot {slot}"))
-    }
 }
-
-const DUTY_RETRY_MAX: Duration = Duration::from_secs(10);
 
 struct Backoff {
     next: Duration,
@@ -922,210 +627,5 @@ impl Backoff {
         let d = self.next;
         self.next = (self.next.mul_f64(1.5)).min(self.max);
         d
-    }
-}
-
-#[cfg(test)]
-pub(crate) mod tests {
-    use axum::{
-        Json, Router,
-        extract::{Path, Query},
-        routing::get,
-    };
-    use serde_json::json;
-
-    use super::*;
-
-    const SLOTS_PER_EPOCH: u64 = 16;
-    const SLOT_MS: u64 = 250;
-
-    pub(crate) fn clock_after_genesis(since_genesis: Duration) -> (Clock, u64) {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap();
-        let genesis_time = now.as_secs() - since_genesis.as_secs();
-        let start = std::time::UNIX_EPOCH + Duration::from_secs(genesis_time) + since_genesis;
-        (Clock::tokio_from(start), genesis_time)
-    }
-
-    pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
-        let enr = enr::Enr::builder()
-            .build(&enr::k256::ecdsa::SigningKey::from_slice(&[7; 32]).unwrap())
-            .unwrap()
-            .to_base64();
-        let committees = |Query(q): Query<HashMap<String, String>>| async move {
-            let epoch: u64 = q["epoch"].parse().unwrap();
-            let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
-                .map(|slot| json!({"index": "0", "slot": slot.to_string(), "validators": [slot.to_string()]}))
-                .collect();
-            Json(json!({"execution_optimistic": false, "finalized": false, "data": data}))
-        };
-        let app = Router::new()
-            .route(
-                "/eth/v1/config/spec",
-                get(|| async {
-                    Json(json!({"data": {
-                        "SLOT_DURATION_MS": SLOT_MS.to_string(),
-                        "SLOTS_PER_EPOCH": SLOTS_PER_EPOCH.to_string(),
-                        "DEPOSIT_CHAIN_ID": "1",
-                        "FULU_FORK_EPOCH": "0"
-                    }}))
-                }),
-            )
-            .route(
-                "/eth/v1/beacon/genesis",
-                get(move || async move {
-                    Json(json!({"data": {
-                        "genesis_time": genesis_time.to_string(),
-                        "genesis_validators_root": format!("0x{}", "11".repeat(32)),
-                        "genesis_fork_version": "0x00000000"
-                    }}))
-                }),
-            )
-            .route(
-                "/eth/v1/node/version",
-                get(|| async { Json(json!({"data": {"version": "mock"}})) }),
-            )
-            .route(
-                "/eth/v1/node/syncing",
-                get(|| async {
-                    Json(json!({"data": {
-                        "is_syncing": false, "is_optimistic": false, "el_offline": false,
-                        "head_slot": "1", "sync_distance": "0"
-                    }}))
-                }),
-            )
-            .route(
-                "/eth/v1/node/identity",
-                get(move || async move { Json(json!({"data": {"enr": enr}})) }),
-            )
-            .route("/eth/v1/beacon/states/head/committees", get(committees))
-            .route(
-                "/eth/v3/validator/blocks/{slot}",
-                get(|| async {
-                    let spec = types::ForkName::Fulu.make_genesis_spec(types::ChainSpec::mainnet());
-                    let block = types::BeaconBlock::<Spec, types::BlindedPayload<Spec>>::empty(&spec);
-                    (
-                        [
-                            ("Eth-Consensus-Version", "fulu"),
-                            ("Eth-Execution-Payload-Blinded", "true"),
-                            ("Eth-Execution-Payload-Value", "1"),
-                            ("Eth-Consensus-Block-Value", "1"),
-                        ],
-                        Json(json!({"version": "fulu", "execution_payload_blinded": true, "execution_payload_value": "1", "consensus_block_value": "1", "data": block})),
-                    )
-                }),
-            )
-            .route(
-                "/eth/v1/validator/duties/proposer/{epoch}",
-                get(|Path(epoch): Path<u64>| async move {
-                    let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
-                        .map(|slot| json!({"pubkey": format!("0x{}", "aa".repeat(48)), "validator_index": slot.to_string(), "slot": slot.to_string()}))
-                        .collect();
-                    Json(json!({"dependent_root": format!("0x{}", "22".repeat(32)), "execution_optimistic": false, "data": data}))
-                }),
-            )
-            .route(
-                "/eth/v2/beacon/blocks/{block_id}",
-                get(|| async {
-                    let block = types::SignedBeaconBlock::<Spec>::from_block(
-                        types::BeaconBlock::empty(&types::ChainSpec::mainnet()),
-                        bls::Signature::empty(),
-                    );
-                    Json(json!({"version": "phase0", "execution_optimistic": false, "finalized": false, "data": block}))
-                }),
-            );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(listener, app).await });
-        format!("http://{addr}")
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn next_epoch_committees_are_announced_once_after_startup() {
-        let (clock, genesis_time) = clock_after_genesis(Duration::from_secs(1000));
-        let config = EthereumConfig {
-            beacon_node_address: mock_beacon(genesis_time).await,
-            override_network_name: "mocknet".to_string(),
-            ..Default::default()
-        };
-        let (beacon, mut duties) = BeaconNode::with_clock(&config, true, false, clock).unwrap();
-        beacon.bootstrap().await;
-        beacon.spawn_pollers();
-        beacon.start_services().await.unwrap();
-        let w = beacon.wallclock().unwrap().clone();
-        let next = w.current_epoch() + 1;
-        let before_next_prefetch =
-            w.epoch_start(next).duration_since(w.now()).unwrap_or_default() + Duration::from_millis(1500);
-        tokio::time::sleep(before_next_prefetch).await;
-        let mut announced = Vec::new();
-        while let Ok(update) = duties.try_recv() {
-            if let DutyUpdate::Committees(epoch, committees) = update {
-                assert_eq!(committees.list.len() as u64, SLOTS_PER_EPOCH);
-                announced.push(epoch);
-            }
-        }
-        assert_eq!(
-            announced.iter().filter(|e| **e == next).count(),
-            1,
-            "announced epochs {announced:?}"
-        );
-        assert!(beacon.attestation_duties(next).is_ok());
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn an_epoch_reached_during_a_stall_still_fetches_its_duties() {
-        let (clock, genesis_time) = clock_after_genesis(Duration::from_secs(1000));
-        let config = EthereumConfig {
-            beacon_node_address: mock_beacon(genesis_time).await,
-            override_network_name: "mocknet".to_string(),
-            ..Default::default()
-        };
-        let (beacon, mut duties) = BeaconNode::with_clock(&config, false, true, clock).unwrap();
-        beacon.bootstrap().await;
-        beacon.spawn_pollers();
-        beacon.start_services().await.unwrap();
-        let w = beacon.wallclock().unwrap().clone();
-        let until = |t: std::time::SystemTime| t.duration_since(w.now()).unwrap_or_default();
-        let epoch = w.epoch_at(w.now() + Duration::from_secs(1)) + 1;
-
-        tokio::time::sleep(until(w.epoch_start(epoch)).saturating_sub(Duration::from_millis(100))).await;
-        tokio::time::advance(
-            until(w.slot_start(epoch * SLOTS_PER_EPOCH + 1)) + Duration::from_millis(SLOT_MS / 2),
-        )
-        .await;
-        let fetched = tokio::time::timeout(Duration::from_secs(2), async {
-            while let Some(update) = duties.recv().await {
-                if let DutyUpdate::Proposers(d) = update
-                    && d.first()
-                        .is_some_and(|d| w.epoch_of_slot(d.slot.as_u64()) == epoch)
-                {
-                    return true;
-                }
-            }
-            false
-        })
-        .await;
-
-        assert_eq!(
-            fetched,
-            Ok(true),
-            "proposer duties of epoch {epoch}, first seen at its second slot"
-        );
-    }
-
-    #[test]
-    fn spec_parses_beacon_api_strings() {
-        let raw: HashMap<String, serde_json::Value> = serde_json::from_str(
-            r#"{"SECONDS_PER_SLOT":"12","SLOTS_PER_EPOCH":"32","DEPOSIT_CHAIN_ID":"1","GLOAS_FORK_EPOCH":"18446744073709551615","ELECTRA_FORK_EPOCH":"364032"}"#,
-        )
-        .unwrap();
-        let s = ChainSpec::parse(&raw).unwrap();
-        assert_eq!(s.seconds_per_slot, Duration::from_secs(12));
-        assert_eq!(s.slots_per_epoch, 32);
-        assert_eq!(s.deposit_chain_id, 1);
-        assert_eq!(s.fork_epochs.get("electra"), Some(&364_032));
-        assert!(!s.gloas_active_at(400_000).unwrap());
-        assert_eq!(s.gloas_active_at(1).unwrap_err().to_string(), "no active fork");
     }
 }

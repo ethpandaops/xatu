@@ -223,6 +223,20 @@ mod tests {
         assert_eq!(seahash64("to be or not to be"), 1_988_685_042_348_123_509);
     }
 
+    // A cannon that predates the wrappers writes only the deprecated uint64 fields, where a zero
+    // on a type that signs a gas price means "no cap" and a zero on any other type is a real cap.
+    #[test]
+    fn a_fee_cap_falls_back_to_the_deprecated_field_by_transaction_type() {
+        assert_eq!(fee_cap(Some(7), 0, 2), Some(7));
+        assert_eq!(fee_cap(Some(0), 9, 2), Some(0));
+        assert_eq!(fee_cap(None, 9, 2), Some(9));
+        assert_eq!(fee_cap(None, 0, 2), Some(0));
+        assert_eq!(fee_cap(None, 0, 0), None);
+        assert_eq!(fee_cap(None, 0, 1), None);
+        // A type that signs a cap keeps it even when the writer also sent the wrapper as absent.
+        assert_eq!(fee_cap(None, 3, 4), Some(3));
+    }
+
     #[test]
     fn uint256_parsing() {
         assert_eq!(parse_u256("10").ok(), Some(U256::from(10u64)));

@@ -23,6 +23,10 @@ on:
         description: Also publish -amd64, -arm64v8 and -arm64 tags for every image name
         type: boolean
         default: false
+      alias-tags:
+        description: Space-separated extra names for the debian image, published without a -debian form
+        type: string
+        default: ''
       push:
         description: Push the images; false only checks that they build
         type: boolean
@@ -183,6 +187,7 @@ jobs:
         env:
           TAGS: ${{ inputs.tags }}
           ARCH_TAGS: ${{ inputs.arch-tags }}
+          ALIAS_TAGS: ${{ inputs.alias-tags }}
         run: |
           set -euo pipefail
           pairs=()
@@ -210,5 +215,14 @@ jobs:
                 tag "${name}-arm64" "$arm64"
               fi
             done
+          done
+          # Alias names for the debian image, the same digest under another tag. The -cryo names
+          # are here: EL cannon no longer needs a separate image, and they are published for a
+          # couple of releases so deployments pinned to them keep resolving. They alias debian,
+          # not distroless, because the image they replace was debian-based and deployments run
+          # the binary through a shell. Remove the alias-tags inputs, and this loop with them,
+          # once nothing pins a -cryo tag.
+          for name in $ALIAS_TAGS; do
+            tag "$name" "${IMAGE}@$(cat digests/debian-amd64)" "${IMAGE}@$(cat digests/debian-arm64)"
           done
           echo "pairs=${pairs[*]}" >> "$GITHUB_OUTPUT"

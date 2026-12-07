@@ -30,13 +30,13 @@ pub(crate) fn build(
     ctx: &Arc<Ctx>,
     coordinator: &Coordinator,
     beacon: &Arc<BeaconNode>,
-) -> Vec<Arc<ExecutionDeriver>> {
+) -> Result<Vec<Arc<ExecutionDeriver>>> {
     let runner = Arc::new(cryo::Runner::new(
         config.cryo.clone(),
         config.ethereum.execution.address.clone(),
-    ));
+    )?);
     let ceiling = Arc::new(Ceiling::new(Arc::clone(beacon)));
-    datasets::ALL
+    Ok(datasets::ALL
         .iter()
         .map(|dataset| {
             let cfg = (dataset.config)(&config.derivers.execution).clone();
@@ -54,7 +54,7 @@ pub(crate) fn build(
                 ctx: Arc::clone(ctx),
             })
         })
-        .collect()
+        .collect())
 }
 
 impl ExecutionDeriver {
@@ -107,30 +107,23 @@ impl ExecutionDeriver {
 
     async fn process_range(&self, position: Position) -> Result<Vec<DecoratedEvent>> {
         let dataset = self.dataset;
-        let collection = self
+        let frame = self
             .cryo
             .collect(dataset.cryo_name, position.from, position.to, dataset.columns)
             .await
             .with_context(|| format!("failed to collect {} via cryo", dataset.collect_label))?;
-        let files = collection.files.clone();
-        let rows = tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
-            dataset.read(&files)
-        }))
-        .await;
-        if let Err(e) = collection.close() {
-            tracing::warn!(
-                module = dataset.module,
-                r#type = self.cannon_type().as_str_name(),
-                error = %e,
-                "Failed to clean up cryo output"
-            );
-        }
-        let rows = rows
-            .context("parquet reader task failed")?
-            .with_context(|| format!("failed to read cryo {} parquet", dataset.label))?;
+        let rows_per_event = self.cfg.rows_per_event();
+        let payloads =
+            tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
+                dataset
+                    .read(&frame)
+                    .map(|rows| dataset.payloads(&rows, rows_per_event))
+            }))
+            .await
+            .context("row mapping task failed")?
+            .with_context(|| format!("failed to read the cryo {} columns", dataset.label))?;
         let name = dataset.event_name;
-        Ok(dataset
-            .payloads(&rows, self.cfg.rows_per_event())
+        Ok(payloads
             .into_iter()
             .map(|data| self.ctx.decorate(name, data, None))
             .collect())

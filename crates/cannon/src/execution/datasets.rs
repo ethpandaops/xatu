@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::collections::HashMap;
 
 use anyhow::Result;
 use xatu_proto::xatu::{self as x, CannonType, decorated_event::Data as D, event::Name};
@@ -8,7 +8,10 @@ use crate::{
     util::{strv, u64v},
 };
 
-use super::rows::{self, Kind, Row, Rows};
+use super::{
+    cryo::Frame,
+    rows::{self, Kind, Row, Rows},
+};
 
 pub(crate) struct Dataset {
     pub(crate) cannon_type: CannonType,
@@ -710,11 +713,11 @@ pub(crate) static ALL: [Dataset; 16] = [
 ];
 
 impl Dataset {
-    pub(crate) fn read(&self, files: &[PathBuf]) -> Result<Rows> {
-        rows::read(files, self.fields)
+    pub(crate) fn read<'a>(&self, frame: &'a Frame) -> Result<Rows<'a>> {
+        rows::read(frame, self.fields)
     }
 
-    pub(crate) fn payloads(&self, rows: &Rows, size: usize) -> Vec<D> {
+    pub(crate) fn payloads<'a>(&self, rows: &'a Rows<'a>, size: usize) -> Vec<D> {
         let all: Vec<Row<'_>> = rows.iter().collect();
         let index = if self.stamps_internal_index {
             internal_index(&all)
@@ -850,78 +853,49 @@ fn internal_index(rows: &[Row<'_>]) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs::File, sync::Arc};
+    use super::{super::rows::Col, *};
 
-    use arrow::{
-        array::{ArrayRef, BooleanArray, LargeStringArray, RecordBatch, UInt32Array, UInt64Array},
-        datatypes::{Field, Schema},
-    };
-    use parquet::arrow::ArrowWriter;
-
-    use super::*;
-
-    fn write(dir: &std::path::Path, name: &str, columns: Vec<(&str, ArrayRef)>) -> PathBuf {
-        let schema = Arc::new(Schema::new(
-            columns
-                .iter()
-                .map(|(n, a)| Field::new(*n, a.data_type().clone(), true))
-                .collect::<Vec<_>>(),
-        ));
-        let batch =
-            RecordBatch::try_new(Arc::clone(&schema), columns.into_iter().map(|(_, a)| a).collect()).unwrap();
-        let path = dir.join(name);
-        let mut writer = ArrowWriter::try_new(File::create(&path).unwrap(), schema, None).unwrap();
-        writer.write(&batch).unwrap();
-        writer.close().unwrap();
-        path
+    fn rows<'a>(columns: Vec<(&'static str, Col<'a>)>) -> Rows<'a> {
+        let len = columns
+            .iter()
+            .map(|(_, col)| match col {
+                Col::Str(v) => v.len(),
+                Col::Int(v) => v.len(),
+                Col::Bool(v) => v.len(),
+                Col::Missing => 0,
+            })
+            .max()
+            .unwrap_or(0);
+        Rows::new(len, columns.into_iter().collect())
     }
 
-    fn strs(v: &[Option<&str>]) -> ArrayRef {
-        Arc::new(LargeStringArray::from(v.to_vec()))
+    fn strs<'a>(values: &[Option<&'a str>]) -> Col<'a> {
+        Col::Str(values.to_vec())
+    }
+
+    fn ints(values: &[Option<u64>]) -> Col<'static> {
+        Col::Int(values.to_vec())
     }
 
     fn dataset(cryo_name: &str) -> &'static Dataset {
         ALL.iter().find(|d| d.cryo_name == cryo_name).unwrap()
     }
 
-    fn temp_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("xatu-el-datasets-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
     #[test]
     fn blocks_map_to_events() {
-        let dir = temp_dir();
-        let file = write(
-            &dir,
-            "blocks.parquet",
-            vec![
-                (
-                    "block_number",
-                    Arc::new(UInt32Array::from(vec![Some(7), Some(8), None])),
-                ),
-                ("block_hash", strs(&[Some("0xaa"), Some("0xbb"), Some("0xcc")])),
-                ("author", strs(&[Some("0x01"), None, Some("0x03")])),
-                ("gas_used", Arc::new(UInt64Array::from(vec![1, 2, 3]))),
-                ("extra_data", strs(&[Some("0x"), Some("0x6869"), Some("0xff00")])),
-                (
-                    "timestamp",
-                    Arc::new(UInt32Array::from(vec![1_700_000_000, 0, 5])),
-                ),
-                (
-                    "base_fee_per_gas",
-                    Arc::new(UInt64Array::from(vec![Some(9), None, None])),
-                ),
-                (
-                    "blob_gas_used",
-                    Arc::new(UInt64Array::from(vec![Some(0), None, Some(4)])),
-                ),
-            ],
-        );
-        let rows = dataset("blocks").read(&[file]).unwrap();
+        let rows = rows(vec![
+            ("block_number", ints(&[Some(7), Some(8), None])),
+            ("block_hash", strs(&[Some("0xaa"), Some("0xbb"), Some("0xcc")])),
+            ("author", strs(&[Some("0x01"), None, Some("0x03")])),
+            ("gas_used", ints(&[Some(1), Some(2), Some(3)])),
+            ("extra_data", strs(&[Some("0x"), Some("0x6869"), Some("0xff00")])),
+            ("timestamp", ints(&[Some(1_700_000_000), Some(0), Some(5)])),
+            ("base_fee_per_gas", ints(&[Some(9), None, None])),
+            ("blob_gas_used", ints(&[Some(0), None, Some(4)])),
+        ]);
+
         let payloads = dataset("blocks").payloads(&rows, 2);
-        std::fs::remove_dir_all(&dir).unwrap();
+
         let blocks: Vec<x::ExecutionBlock> = payloads
             .into_iter()
             .flat_map(|p| match p {
@@ -951,30 +925,26 @@ mod tests {
 
     #[test]
     fn logs_stamp_internal_index_per_block_and_transaction() {
-        let dir = temp_dir();
-        let a = write(
-            &dir,
-            "a.parquet",
-            vec![
-                ("block_number", Arc::new(UInt32Array::from(vec![5, 5, 5]))),
-                ("transaction_hash", strs(&[Some("0x1"), Some("0x1"), Some("0x2")])),
-                ("log_index", Arc::new(UInt32Array::from(vec![0, 1, 2]))),
-                ("topic0", strs(&[None, Some("0xdd"), Some("0xdd")])),
-                ("topic1", strs(&[None, Some("0x11"), None])),
-                ("data", strs(&[Some("0x"), Some("0x00"), None])),
-            ],
-        );
-        let b = write(
-            &dir,
-            "b.parquet",
-            vec![
-                ("block_number", Arc::new(UInt32Array::from(vec![5, 6]))),
-                ("transaction_hash", strs(&[Some("0x1"), Some("0x1")])),
-            ],
-        );
-        let rows = dataset("logs").read(&[a, b]).unwrap();
+        let rows = rows(vec![
+            (
+                "block_number",
+                ints(&[Some(5), Some(5), Some(5), Some(5), Some(6)]),
+            ),
+            (
+                "transaction_hash",
+                strs(&[Some("0x1"), Some("0x1"), Some("0x2"), Some("0x1"), Some("0x1")]),
+            ),
+            ("log_index", ints(&[Some(0), Some(1), Some(2), Some(3), Some(0)])),
+            (
+                "topic0",
+                strs(&[None, Some("0xdd"), Some("0xdd"), Some("0xdd"), Some("0xdd")]),
+            ),
+            ("topic1", strs(&[None, Some("0x11"), None, None, None])),
+            ("data", strs(&[Some("0x"), Some("0x00"), None, None, None])),
+        ]);
+
         let payloads = dataset("logs").payloads(&rows, 100);
-        std::fs::remove_dir_all(&dir).unwrap();
+
         assert_eq!(payloads.len(), 1);
         let Some(D::ExecutionCanonicalLogs(logs)) = payloads.into_iter().next() else {
             unreachable!("logs payload");
@@ -992,28 +962,20 @@ mod tests {
 
     #[test]
     fn transactions_chunk_and_read_bools() {
-        let dir = temp_dir();
-        let file = write(
-            &dir,
-            "tx.parquet",
-            vec![
-                ("block_number", Arc::new(UInt32Array::from(vec![1, 1, 2]))),
-                ("transaction_index", Arc::new(UInt64Array::from(vec![0, 1, 0]))),
-                ("to_address", strs(&[None, Some("0xto"), Some("0xto")])),
-                (
-                    "value_string",
-                    strs(&[Some("1000000000000000000000"), Some("0"), None]),
-                ),
-                (
-                    "success",
-                    Arc::new(BooleanArray::from(vec![Some(true), Some(false), None])),
-                ),
-                ("transaction_type", Arc::new(UInt32Array::from(vec![2, 0, 3]))),
-            ],
-        );
-        let rows = dataset("transactions").read(&[file]).unwrap();
+        let rows = rows(vec![
+            ("block_number", ints(&[Some(1), Some(1), Some(2)])),
+            ("transaction_index", ints(&[Some(0), Some(1), Some(0)])),
+            ("to_address", strs(&[None, Some("0xto"), Some("0xto")])),
+            (
+                "value_string",
+                strs(&[Some("1000000000000000000000"), Some("0"), None]),
+            ),
+            ("success", Col::Bool(vec![Some(true), Some(false), None])),
+            ("transaction_type", ints(&[Some(2), Some(0), Some(3)])),
+        ]);
+
         let payloads = dataset("transactions").payloads(&rows, 2);
-        std::fs::remove_dir_all(&dir).unwrap();
+
         let txs: Vec<Vec<x::ExecutionTransaction>> = payloads
             .into_iter()
             .map(|p| match p {
@@ -1029,14 +991,31 @@ mod tests {
     }
 
     #[test]
-    fn rejects_columns_of_the_wrong_type() {
-        let dir = temp_dir();
-        let file = write(&dir, "bad.parquet", vec![("block_number", strs(&[Some("1")]))]);
-        let err = dataset("blocks").read(&[file]).err().map(|e| format!("{e:#}"));
-        std::fs::remove_dir_all(&dir).unwrap();
-        assert!(
-            err.unwrap_or_default()
-                .ends_with("column block_number has unexpected type LargeUtf8")
-        );
+    fn an_empty_collection_produces_no_payloads() {
+        assert_eq!(dataset("blocks").payloads(&rows(Vec::new()), 100).len(), 0);
+    }
+
+    #[test]
+    fn every_dataset_maps_a_row_of_nulls() {
+        for dataset in &ALL {
+            let rows = rows(
+                dataset
+                    .fields
+                    .iter()
+                    .map(|(name, kind)| {
+                        let col = match kind {
+                            Str => Col::Str(vec![None]),
+                            Int => Col::Int(vec![None]),
+                            Bool => Col::Bool(vec![None]),
+                        };
+                        (*name, col)
+                    })
+                    .collect(),
+            );
+
+            let payloads = dataset.payloads(&rows, 100);
+
+            assert_eq!(payloads.len(), 1, "{}", dataset.cryo_name);
+        }
     }
 }

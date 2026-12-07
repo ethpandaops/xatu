@@ -85,14 +85,9 @@ jobs:
         context: .
         load: true
         tags: ethpandaops/xatu:local
-        # Pull the cryo-builder layer from the registry buildcache (written by
-        # releases and build-cache.yaml) so a PR reuses the prebuilt cryo
-        # instead of recompiling it (~10 min). Read-only and anonymous, so fork
-        # PRs get it too (the GHCR package is public). No gha layer cache:
-        # its exporter hung these jobs past their timeouts (ignoring its own
-        # timeout=), and with cryo from the registry and Rust from the cache
+        # No gha layer cache: its exporter hung these jobs past their
+        # timeouts (ignoring its own timeout=), and with Rust from the cache
         # mounts above it saved almost nothing.
-        cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo
     - name: Fetch finalized epoch from beacon node
       id: beacon
       env:
@@ -291,8 +286,8 @@ jobs:
 
         # Derivers are grouped by layer (consensus/execution). Consensus
         # derivers default to enabled:true, so every deriver this test does NOT
-        # assert must be explicitly disabled. Execution (cryo) derivers default
-        # to enabled:false and are omitted entirely — this test is consensus-only,
+        # assert must be explicitly disabled. Execution derivers default to
+        # enabled:false and are omitted entirely — this test is consensus-only,
         # so no ethereum.execution / EL RPC is required.
         derivers:
           consensus:

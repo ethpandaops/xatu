@@ -1,60 +1,80 @@
-use std::{
-    path::{Path, PathBuf},
-    process::{ExitStatus, Stdio},
-};
+use std::{collections::HashMap, future::Future, str::FromStr, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result, anyhow, bail};
-use tokio::{process::Command, sync::Semaphore};
+use cryo_freeze::{
+    BlockChunk, ColumnEncoding, Datatype, Dim, MetaDatatype, Partition, Query, QueryLabels, Source,
+    SourceOptions, TimeDimension, U256Type, polars::prelude::DataFrame,
+};
+use tokio::sync::{OnceCell, Semaphore};
+use tokio_util::task::AbortOnDropHandle;
 
 use crate::config::CryoConfig;
 
 pub(crate) struct Runner {
     cfg: CryoConfig,
     rpc: String,
+    source: OnceCell<Arc<Source>>,
     runs: Option<Semaphore>,
+    runtime: Runtime,
 }
 
-pub(crate) struct Collection {
-    dir: OutputDir,
-    pub(crate) files: Vec<PathBuf>,
-}
+/// cryo's own runtime. A collection fetches a block range and then builds and sorts a dataframe
+/// out of it, and keeping that off the runtime the derivers share leaves the beacon client and
+/// the coordinator responsive while a large range of traces or logs is being collected.
+struct Runtime(Option<tokio::runtime::Runtime>);
 
-impl Collection {
-    pub(crate) fn close(mut self) -> std::io::Result<()> {
-        std::fs::remove_dir_all(std::mem::take(&mut self.dir.0))
+impl Runtime {
+    fn new() -> Result<Self> {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .thread_name("cryo")
+            .build()
+            .map(|runtime| Self(Some(runtime)))
+            .context("failed to start the cryo runtime")
+    }
+
+    fn spawn<T: Send + 'static>(
+        &self,
+        task: impl Future<Output = T> + Send + 'static,
+    ) -> AbortOnDropHandle<T> {
+        #[expect(
+            clippy::expect_used,
+            reason = "only taken in Drop, which is the end of the runtime's life"
+        )]
+        let runtime = self.0.as_ref().expect("runtime outlives every spawn");
+        AbortOnDropHandle::new(runtime.spawn(task))
     }
 }
 
-#[derive(Debug)]
-struct ExitError {
-    status: ExitStatus,
-    output: String,
-}
-
-impl std::fmt::Display for ExitError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.output.is_empty() {
-            write!(f, "{}", self.status)
-        } else {
-            write!(f, "{}: {}", self.status, self.output)
-        }
-    }
-}
-
-impl std::error::Error for ExitError {}
-
-struct OutputDir(PathBuf);
-
-impl Drop for OutputDir {
+impl Drop for Runtime {
+    // Dropping a runtime blocks on its threads, which panics when a deriver's own runtime is
+    // shutting xatu down and drops the last Runner.
     fn drop(&mut self) {
-        if !self.0.as_os_str().is_empty() {
-            let _ = std::fs::remove_dir_all(&self.0);
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_background();
         }
+    }
+}
+
+/// What one collection returned, as cryo's dataframe. [`super::rows`] reads the columns a
+/// dataset asked for out of it.
+pub(crate) struct Frame {
+    frame: DataFrame,
+}
+
+impl Frame {
+    #[cfg(test)]
+    pub(super) fn new(frame: DataFrame) -> Self {
+        Self { frame }
+    }
+
+    pub(super) fn dataframe(&self) -> &DataFrame {
+        &self.frame
     }
 }
 
 impl Runner {
-    pub(crate) fn new(cfg: CryoConfig, rpc: String) -> Self {
+    pub(crate) fn new(cfg: CryoConfig, rpc: String) -> Result<Self> {
         let runs = (cfg.max_concurrent_runs > 0).then(|| {
             Semaphore::new(
                 usize::try_from(cfg.max_concurrent_runs)
@@ -62,16 +82,16 @@ impl Runner {
                     .min(Semaphore::MAX_PERMITS),
             )
         });
-        Self { cfg, rpc, runs }
+        Ok(Self {
+            cfg,
+            rpc,
+            source: OnceCell::new(),
+            runs,
+            runtime: Runtime::new()?,
+        })
     }
 
-    pub(crate) async fn collect(
-        &self,
-        dataset: &str,
-        from: u64,
-        to: u64,
-        columns: &[&str],
-    ) -> Result<Collection> {
+    pub(crate) async fn collect(&self, dataset: &str, from: u64, to: u64, columns: &[&str]) -> Result<Frame> {
         if to < from {
             bail!("invalid range: to ({to}) < from ({from})");
         }
@@ -79,129 +99,127 @@ impl Runner {
             Some(runs) => Some(runs.acquire().await?),
             None => None,
         };
-        create_output_dir(Path::new(&self.cfg.output_dir)).context("failed to create cryo output dir")?;
-        let dir = OutputDir(
-            temp_dir(
-                Path::new(&self.cfg.output_dir),
-                &format!("{dataset}-{from}-{to}-"),
-            )
-            .context("failed to create cryo temp dir")?,
-        );
+        let source = self.source().await?;
+        let query = query(dataset, from, to, columns)?;
 
-        let mut args: Vec<String> = vec![
-            dataset.to_string(),
-            "--blocks".into(),
-            format!("{from}:{}", to + 1),
-            "--output-dir".into(),
-            dir.0.to_string_lossy().into_owned(),
-            "--no-report".into(),
-            "--overwrite".into(),
-            "--hex".into(),
-        ];
-        let compression: Vec<&str> = self.cfg.compression.split_whitespace().collect();
-        if !compression.is_empty() {
-            args.push("--compression".into());
-            args.extend(compression.iter().map(|s| (*s).to_string()));
-        }
-        for (flag, value) in [
-            ("--requests-per-second", self.cfg.requests_per_second),
-            ("--max-concurrent-chunks", self.cfg.max_concurrent_chunks),
-            ("--max-concurrent-requests", self.cfg.max_concurrent_requests),
-        ] {
-            if value > 0 {
-                args.push(flag.into());
-                args.push(value.to_string());
-            }
-        }
-        if !columns.is_empty() {
-            args.push("--columns".into());
-            args.extend(columns.iter().map(|c| (*c).to_string()));
-        }
+        tracing::debug!(module = "cryo", dataset, from, to, "Collecting block range");
+        let label = format!("cryo {dataset} [{from}:{to}]");
+        let collect = cryo_freeze::collect(Arc::new(query), Arc::clone(source));
+        let frame = guarded(&label, self.cfg.timeout, self.runtime.spawn(collect))
+            .await?
+            .map_err(|e| anyhow!("{}", redact_rpc(&format!("{e}"), &self.rpc)))
+            .with_context(|| format!("{label} failed"))?;
+        Ok(Frame { frame })
+    }
 
-        tracing::debug!(module = "cryo", dataset, from, to, "Running cryo");
-        let run = Command::new(&self.cfg.binary_path)
-            .args(&args)
-            .env("ETH_RPC_URL", &self.rpc)
-            .env("MESC_MODE", "DISABLED")
-            .stdin(Stdio::null())
-            .kill_on_drop(true)
-            .output();
-        let output = tokio::time::timeout(self.cfg.timeout, run)
+    /// cryo's source holds the RPC connection, the chain id it reports and the concurrency and
+    /// rate limits every collection shares, so it is built once and reused. The first collection
+    /// after a failed connection tries again.
+    async fn source(&self) -> Result<&Arc<Source>> {
+        self.source
+            .get_or_try_init(|| async {
+                let defaults = SourceOptions::default();
+                let options = SourceOptions {
+                    rpc_url: self.rpc.clone(),
+                    // One block per log request, as the cryo CLI asks for; cryo's own default of
+                    // 100 would widen every eth_getLogs range.
+                    inner_request_size: 1,
+                    requests_per_second: nonzero(self.cfg.requests_per_second)
+                        .map(|rate| u32::try_from(rate).unwrap_or(u32::MAX)),
+                    // None is unlimited, so a configured 0 keeps cryo's own limit.
+                    max_concurrent_requests: nonzero(self.cfg.max_concurrent_requests)
+                        .or(defaults.max_concurrent_requests),
+                    ..defaults
+                };
+                let label = format!(
+                    "connecting to the execution node at {}",
+                    xatu_common::redact::origin(&self.rpc)
+                );
+                // The connection asks the node for its chain id, which can hang on a node that
+                // accepts the connection and then stalls, with every deriver waiting behind it.
+                guarded(
+                    &label,
+                    self.cfg.timeout,
+                    self.runtime.spawn(Source::connect(options)),
+                )
+                .await?
+                .map(Arc::new)
+                .map_err(|e| anyhow!("{}", redact_rpc(&format!("{e}"), &self.rpc)))
+                .with_context(|| format!("{label} failed"))
+            })
             .await
-            .map_err(|_| {
-                anyhow!(
-                    "cryo {dataset} [{from}:{to}] did not finish within {}",
-                    xatu_common::duration::format(self.cfg.timeout)
-                )
-            })?
-            .with_context(|| {
-                format!(
-                    "failed to start cryo {} for {dataset} [{from}:{to}]",
-                    self.cfg.binary_path
-                )
-            })?;
-        if !output.status.success() {
-            let error = ExitError {
-                status: output.status,
-                output: redact_rpc(&combined_output(&output.stdout, &output.stderr), &self.rpc),
-            };
-            return Err(anyhow::Error::new(error).context(format!("cryo {dataset} [{from}:{to}] failed")));
-        }
-
-        let files = parquet_files(&dir.0)?;
-        Ok(Collection { dir, files })
     }
 }
 
-fn create_output_dir(dir: &Path) -> std::io::Result<()> {
-    let mut builder = std::fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o750);
-    builder.create(dir)
+/// Awaits one piece of cryo's work, so that work which hangs or panics fails the range that asked
+/// for it and leaves the deriver to retry. Dropping the returned future cancels the work with it.
+async fn guarded<T>(label: &str, timeout: Duration, task: AbortOnDropHandle<T>) -> Result<T> {
+    tokio::time::timeout(timeout, task)
+        .await
+        .map_err(|_| {
+            anyhow!(
+                "{label} did not finish within {}",
+                xatu_common::duration::format(timeout)
+            )
+        })?
+        .map_err(|e| match e.try_into_panic() {
+            Ok(payload) => anyhow!("{label} panicked: {}", panicked(&*payload)),
+            Err(e) => anyhow!("{label} was cancelled: {e}"),
+        })
 }
 
-fn temp_dir(parent: &Path, prefix: &str) -> std::io::Result<PathBuf> {
-    loop {
-        let suffix = uuid::Uuid::new_v4().as_u128() % 10_000_000_000;
-        let dir = parent.join(format!("{prefix}{suffix}"));
-        let mut builder = std::fs::DirBuilder::new();
-        #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-        match builder.create(&dir) {
-            Ok(()) => return Ok(dir),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(e),
-        }
-    }
+/// One block range of one dataset, with the columns the dataset maps. Binary columns come back
+/// hex-encoded and u256 columns as their decimal string, which is what the events carry.
+///
+/// The datatype's own sort columns are what the cryo CLI passed, and without them `collect` hands
+/// back the blocks of a range in the order their requests finished. `internal_index` counts the
+/// rows of one block and transaction, so arrival order would decide which row got which index and
+/// re-deriving a range could stamp a different one.
+fn query(dataset: &str, from: u64, to: u64, columns: &[&str]) -> Result<Query> {
+    let datatype = Datatype::from_str(dataset).map_err(|e| anyhow!("unknown cryo dataset {dataset}: {e}"))?;
+    let schema = datatype
+        .table_schema(
+            &[U256Type::String],
+            &ColumnEncoding::Hex,
+            &None,
+            &None,
+            &Some(columns.iter().map(|c| (*c).to_string()).collect()),
+            Some(datatype.default_sort()),
+            None,
+        )
+        .map_err(|e| anyhow!("cryo dataset {dataset} rejected its columns: {e}"))?;
+    Ok(Query {
+        datatypes: vec![MetaDatatype::Scalar(datatype)],
+        schemas: HashMap::from([(datatype, schema)]),
+        time_dimension: TimeDimension::Blocks,
+        partitions: vec![Partition {
+            block_numbers: Some(vec![BlockChunk::Range(from, to)]),
+            ..Partition::default()
+        }],
+        partitioned_by: vec![Dim::BlockNumber],
+        exclude_failed: false,
+        js_tracer: None,
+        labels: QueryLabels {
+            align: false,
+            reorg_buffer: 0,
+        },
+    })
 }
 
-fn parquet_files(dir: &Path) -> Result<Vec<PathBuf>> {
-    let mut files = Vec::new();
-    for entry in std::fs::read_dir(dir).map_err(|e| anyhow!("failed to glob cryo output: {e}"))? {
-        let path = entry
-            .map_err(|e| anyhow!("failed to glob cryo output: {e}"))?
-            .path();
-        if path.extension().is_some_and(|ext| ext == "parquet") {
-            files.push(path);
-        }
-    }
-    files.sort();
-    Ok(files)
+fn nonzero(value: u64) -> Option<u64> {
+    (value > 0).then_some(value)
 }
 
-// cryo reports failures on stdout, so stdout comes first.
-fn combined_output(stdout: &[u8], stderr: &[u8]) -> String {
-    let out = String::from_utf8_lossy(stdout).trim().to_string();
-    let err = String::from_utf8_lossy(stderr).trim().to_string();
-    match (out.is_empty(), err.is_empty()) {
-        (false, false) => format!("{out}; stderr: {err}"),
-        (_, false) => err,
-        _ => out,
-    }
+fn panicked(payload: &(dyn std::any::Any + Send)) -> &str {
+    payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("no message")
 }
 
-// cryo echoes its RPC URL, credentials, path and query included.
+// The RPC address can carry credentials in its userinfo, path or query, and the transport errors
+// cryo passes through quote the URL they failed on.
 fn redact_rpc(s: &str, rpc: &str) -> String {
     let mut out = s.replace(rpc, &xatu_common::redact::origin(rpc));
     if let Ok(url) = reqwest::Url::parse(rpc) {
@@ -240,176 +258,158 @@ fn percent_decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::execution::datasets::ALL;
 
-    #[tokio::test(start_paused = true)]
-    async fn a_run_past_the_timeout_fails() {
-        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let cryo = dir.join("cryo");
-        std::fs::write(&cryo, "#!/bin/sh\nsleep 5\n").unwrap();
-        std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        let runner = Runner::new(
-            CryoConfig {
-                binary_path: cryo.to_string_lossy().into_owned(),
-                output_dir: dir.join("out").to_string_lossy().into_owned(),
-                timeout: std::time::Duration::from_secs(1),
-                ..CryoConfig::default()
-            },
-            "http://127.0.0.1:1".into(),
-        );
-
-        let err = runner
-            .collect("blocks", 5, 6, &[])
-            .await
-            .err()
-            .map(|e| e.to_string());
-
-        assert_eq!(err.as_deref(), Some("cryo blocks [5:6] did not finish within 1s"));
-        std::fs::remove_dir_all(&dir).unwrap();
+    fn spawn<T: Send + 'static>(task: impl Future<Output = T> + Send + 'static) -> AbortOnDropHandle<T> {
+        AbortOnDropHandle::new(tokio::spawn(task))
     }
 
-    #[tokio::test]
-    async fn failures_leave_out_the_rpc_credentials() {
-        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let cryo = dir.join("cryo");
-        std::fs::write(
-            &cryo,
-            "#!/bin/sh\necho \"- source: $ETH_RPC_URL\"\necho 'GET https://rpc.example.com/v3/PATHSECRET?key=QUERYSECRET: auth P4SS!SECRET for USERSECRET' >&2\nexit 1\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        let runner = Runner::new(
-            CryoConfig {
-                binary_path: cryo.to_string_lossy().into_owned(),
-                output_dir: dir.join("out").to_string_lossy().into_owned(),
-                ..CryoConfig::default()
-            },
-            "https://USERSECRET:P4SS%21SECRET@rpc.example.com/v3/PATHSECRET?key=QUERYSECRET".into(),
-        );
-        let err = runner.collect("blocks", 5, 6, &[]).await.err().unwrap();
-        assert_eq!(err.to_string(), "cryo blocks [5:6] failed");
-        assert_eq!(
-            err.downcast_ref::<ExitError>().unwrap().output,
-            "- source: https://rpc.example.com; stderr: GET https://rpc.example.com/xxxxx?xxxxx: auth xxxxx for xxxxx"
-        );
-        std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(redact_rpc("plain", "http://127.0.0.1:8545"), "plain");
+    fn scopeguard(on_drop: impl FnOnce()) -> impl Drop {
+        struct Guard<F: FnOnce()>(Option<F>);
+        impl<F: FnOnce()> Drop for Guard<F> {
+            fn drop(&mut self) {
+                if let Some(f) = self.0.take() {
+                    f();
+                }
+            }
+        }
+        Guard(Some(on_drop))
+    }
+
+    fn dataset(cryo_name: &str) -> &'static crate::execution::datasets::Dataset {
+        ALL.iter().find(|d| d.cryo_name == cryo_name).unwrap()
     }
 
     #[test]
-    fn combines_stdout_then_stderr() {
-        assert_eq!(combined_output(b" out \n", b""), "out");
-        assert_eq!(combined_output(b"", b" err "), "err");
-        assert_eq!(combined_output(b"out", b"err"), "out; stderr: err");
-    }
-
-    struct Fixture {
-        dir: PathBuf,
-        runner: Runner,
-    }
-
-    impl Fixture {
-        fn new(script: Option<&str>) -> Self {
-            let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
-            std::fs::create_dir_all(&dir).unwrap();
-            let cryo = dir.join("cryo");
-            if let Some(script) = script {
-                std::fs::write(&cryo, format!("#!/bin/sh\n{script}\n")).unwrap();
-                std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-            }
-            let runner = Runner::new(
-                CryoConfig {
-                    binary_path: cryo.to_string_lossy().into_owned(),
-                    output_dir: dir.join("out").to_string_lossy().into_owned(),
-                    ..CryoConfig::default()
-                },
-                "http://127.0.0.1:1".into(),
-            );
-            Self { dir, runner }
-        }
-
-        async fn fail(&self) -> anyhow::Error {
-            let err = self
-                .runner
-                .collect("blocks", 5, 6, &["block_number"])
-                .await
-                .err()
-                .unwrap();
-            assert!(err.to_string().contains("blocks [5:6]"), "{err:#}");
-            assert_eq!(std::fs::read_dir(self.dir.join("out")).unwrap().count(), 0);
-            err
+    fn every_dataset_asks_cryo_for_columns_it_has() {
+        for dataset in &ALL {
+            query(dataset.cryo_name, 5, 6, dataset.columns)
+                .unwrap_or_else(|e| panic!("{}: {e:#}", dataset.cryo_name));
         }
     }
 
-    impl Drop for Fixture {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.dir);
-        }
+    #[test]
+    fn an_unknown_dataset_is_rejected() {
+        let err = query("not_a_dataset", 5, 6, &[]).err().unwrap();
+        assert!(err.to_string().starts_with("unknown cryo dataset not_a_dataset"));
     }
 
-    #[tokio::test]
-    async fn missing_binary_is_an_io_error() {
-        let fixture = Fixture::new(None);
-        let err = fixture.fail().await;
-        let io = err.downcast_ref::<std::io::Error>().unwrap();
-        assert_eq!(io.kind(), std::io::ErrorKind::NotFound);
+    #[test]
+    fn a_column_cryo_does_not_have_is_rejected() {
+        let err = query("blocks", 5, 6, &["block_number", "nope"]).err().unwrap();
+        assert!(
+            err.to_string()
+                .starts_with("cryo dataset blocks rejected its columns")
+        );
     }
 
-    #[tokio::test]
-    async fn non_zero_exit_keeps_status_and_output() {
-        let fixture = Fixture::new(Some("echo boom; echo detail >&2; exit 3"));
-        let err = fixture.fail().await;
-        let exit = err.downcast_ref::<ExitError>().unwrap();
-        assert_eq!(exit.status.code(), Some(3));
-        assert_eq!(exit.output, "boom; stderr: detail");
-    }
-
-    #[tokio::test]
-    async fn killed_process_reports_the_signal() {
-        let fixture = Fixture::new(Some("kill -9 $$"));
-        let err = fixture.fail().await;
-        let exit = err.downcast_ref::<ExitError>().unwrap();
+    #[test]
+    fn leaves_out_the_rpc_credentials() {
+        let rpc = "https://USERSECRET:P4SS%21SECRET@rpc.example.com/v3/PATHSECRET?key=QUERYSECRET";
         assert_eq!(
-            std::os::unix::process::ExitStatusExt::signal(&exit.status),
-            Some(9)
+            redact_rpc(
+                "error sending request for url (https://USERSECRET:P4SS%21SECRET@rpc.example.com/v3/PATHSECRET?key=QUERYSECRET): auth P4SS!SECRET for USERSECRET",
+                rpc,
+            ),
+            "error sending request for url (https://rpc.example.com): auth xxxxx for xxxxx"
         );
+        assert_eq!(redact_rpc("plain", "http://127.0.0.1:8545"), "plain");
     }
 
     #[tokio::test]
-    async fn rejects_inverted_range() {
-        let fixture = Fixture::new(None);
-        let err = fixture.runner.collect("blocks", 6, 5, &[]).await.err().unwrap();
-        assert_eq!(err.to_string(), "invalid range: to (5) < from (6)");
+    async fn a_panic_inside_cryo_fails_only_that_range() {
+        let err = guarded(
+            "cryo blocks [5:6]",
+            Duration::from_secs(30),
+            spawn(async { panic!("index out of bounds") }),
+        )
+        .await
+        .err()
+        .unwrap();
+
+        assert_eq!(err.to_string(), "cryo blocks [5:6] panicked: index out of bounds");
     }
 
     #[tokio::test]
-    async fn cancelled_collection_removes_its_output() {
-        let dir = std::env::temp_dir().join(format!("xatu-cryo-test-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let cryo = dir.join("cryo");
-        std::fs::write(&cryo, "#!/bin/sh\nexec sleep 30\n").unwrap();
-        std::fs::set_permissions(&cryo, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        let out = dir.join("out");
-        let runner = Runner::new(
-            CryoConfig {
-                binary_path: cryo.to_string_lossy().into_owned(),
-                output_dir: out.to_string_lossy().into_owned(),
-                ..CryoConfig::default()
-            },
-            "http://127.0.0.1:1".into(),
-        );
-        let task = tokio::spawn(async move { runner.collect("blocks", 5, 6, &[]).await.map(|_| ()) });
-        tokio::time::timeout(std::time::Duration::from_secs(10), async {
-            while std::fs::read_dir(&out).map_or(0, Iterator::count) == 0 {
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    async fn a_cancelled_collection_drops_the_work_behind_it() {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+
+        let collecting = Arc::new(AtomicBool::new(false));
+        let dropped = Arc::new(AtomicBool::new(false));
+        let (started, ended) = (Arc::clone(&collecting), Arc::clone(&dropped));
+        let step = tokio::spawn(async move {
+            let collection = spawn(async move {
+                let _work = scopeguard(move || ended.store(true, SeqCst));
+                started.store(true, SeqCst);
+                std::future::pending::<()>().await;
+            });
+            guarded("cryo blocks [5:6]", Duration::from_secs(3600), collection).await
+        });
+        while !collecting.load(SeqCst) {
+            tokio::task::yield_now().await;
+        }
+
+        step.abort();
+        assert!(step.await.unwrap_err().is_cancelled());
+
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !dropped.load(SeqCst) {
+                tokio::task::yield_now().await;
             }
         })
         .await
+        .expect("the collection outlived the step that asked for it");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_collection_past_the_timeout_fails_its_range() {
+        let err = guarded(
+            "cryo blocks [5:6]",
+            Duration::from_secs(1),
+            spawn(tokio::time::sleep(Duration::from_secs(5))),
+        )
+        .await
+        .err()
         .unwrap();
-        task.abort();
-        assert!(task.await.unwrap_err().is_cancelled());
-        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 0);
-        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(err.to_string(), "cryo blocks [5:6] did not finish within 1s");
+    }
+
+    #[tokio::test]
+    #[ignore = "needs an execution node at XATU_EL_TEST_RPC"]
+    async fn collects_a_real_block_range_into_events() {
+        let rpc = std::env::var("XATU_EL_TEST_RPC").unwrap();
+        let runner = Runner::new(CryoConfig::default(), rpc).unwrap();
+        let blocks = dataset("blocks");
+
+        let frame = runner
+            .collect(blocks.cryo_name, 1_000_000, 1_000_001, blocks.columns)
+            .await
+            .unwrap();
+
+        let rows = blocks.read(&frame).unwrap();
+        let payloads = blocks.payloads(&rows, 100);
+        let [xatu_proto::xatu::decorated_event::Data::ExecutionCanonicalBlock(collected)] =
+            payloads.as_slice()
+        else {
+            unreachable!("blocks payload");
+        };
+        let numbers: Vec<u64> = collected.blocks.iter().map(|b| b.block_number).collect();
+        assert_eq!(numbers, vec![1_000_000, 1_000_001]);
+        for block in &collected.blocks {
+            assert_eq!(block.block_hash.len(), 66, "{}", block.block_hash);
+            assert!(block.block_hash.starts_with("0x"), "{}", block.block_hash);
+            assert!(block.block_date_time.is_some_and(|t| t.seconds > 0));
+            assert!(block.gas_limit.is_some_and(|v| v.value > 0));
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_an_inverted_range() {
+        let runner = Runner::new(CryoConfig::default(), "http://127.0.0.1:1".into()).unwrap();
+
+        let err = runner.collect("blocks", 6, 5, &[]).await.err().unwrap();
+
+        assert_eq!(err.to_string(), "invalid range: to (5) < from (6)");
     }
 }

@@ -7,9 +7,7 @@ clickhouse-routes:
 	cargo run --locked -p xatu-clickhouse-rowgen
 
 .PHONY: docker
-# Build the local all-in-one image (xatu + cryo, for EL cannon). The cryo git
-# ref is pinned in the Dockerfile (ARG CRYO_GIT_REF); override with
-# --build-arg CRYO_GIT_REF=<ref> to test a different cryo build.
+# Build the local xatu image.
 docker:
 	docker build -t ethpandaops/xatu:local .
 

@@ -158,16 +158,14 @@ impl BlockArchiveConfig {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CryoConfig {
-    pub binary_path: String,
-    pub output_dir: String,
     pub max_range_size: u64,
-    pub compression: String,
+    /// Requests per second and in-flight requests across every execution deriver, which share one
+    /// connection to the execution node; 0 means cryo's own default.
     pub requests_per_second: u64,
-    pub max_concurrent_chunks: u64,
     pub max_concurrent_requests: u64,
-    /// How many cryo processes all execution derivers run at once; 0 means no limit.
+    /// How many collections all execution derivers run at once; 0 means no limit.
     pub max_concurrent_runs: u64,
-    /// How long one cryo run may take before it is killed and its range retried.
+    /// How long one collection may take before it is abandoned and its range retried.
     #[serde(with = "xatu_common::duration")]
     pub timeout: Duration,
 }
@@ -175,12 +173,8 @@ pub struct CryoConfig {
 impl Default for CryoConfig {
     fn default() -> Self {
         Self {
-            binary_path: "cryo".into(),
-            output_dir: "/tmp/xatu-cannon-cryo".into(),
             max_range_size: 50,
-            compression: "zstd 1".into(),
             requests_per_second: 0,
-            max_concurrent_chunks: 0,
             max_concurrent_requests: 0,
             max_concurrent_runs: 0,
             timeout: Duration::from_mins(30),
@@ -190,9 +184,6 @@ impl Default for CryoConfig {
 
 impl CryoConfig {
     fn validate(&self) -> Result<()> {
-        if self.binary_path.is_empty() {
-            bail!("cryo binaryPath is required");
-        }
         if self.max_range_size == 0 {
             bail!("cryo maxRangeSize must be greater than 0");
         }

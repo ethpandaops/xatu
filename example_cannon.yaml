@@ -67,21 +67,18 @@ ethereum:
   #   maxConcurrentFetches: 2
   #   rangeSlots: 256
   execution:
-    address: http://localhost:8545   # EL archive node; passed to cryo as ETH_RPC_URL (creds may be embedded: https://user:pass@host)
+    address: http://localhost:8545   # EL archive node; cryo extracts from it (creds may be embedded: https://user:pass@host)
 
-# cryo runner — the binary + extraction settings shared by all execution
-# derivers. maxConcurrentChunks showed no benefit in benchmarking; leave at 0.
+# cryo — the extraction settings shared by all execution derivers. Every deriver
+# collects through one connection, so requestsPerSecond and maxConcurrentRequests
+# are limits across the process, not per deriver.
 # requestsPerSecond 0 = unlimited (cap only to be polite on a shared RPC node;
 # the trace/read datasets are node-compute-bound, not rate-bound).
 cryo:
-  binaryPath: cryo
-  outputDir: /tmp/xatu-cannon-cryo
-  compression: "zstd 1"
   requestsPerSecond: 0
-  maxConcurrentChunks: 0
-  maxConcurrentRequests: 0       # in-flight RPC requests per cryo process (0 = cryo's 100)
-  maxConcurrentRuns: 0           # cryo processes all execution derivers run at once (0 = no limit)
-  timeout: 30m                   # a cryo run still going after this is killed and its range retried
+  maxConcurrentRequests: 0       # in-flight RPC requests (0 = cryo's 100)
+  maxConcurrentRuns: 0           # collections all execution derivers run at once (0 = no limit)
+  timeout: 30m                   # a collection still going after this is abandoned and its range retried
 
 # Derivers are grouped by layer.
 derivers:

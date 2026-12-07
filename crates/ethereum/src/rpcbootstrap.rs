@@ -158,6 +158,16 @@ pub struct Snapshot {
     expires_at: Instant,
 }
 
+impl Snapshot {
+    pub const fn network_id(&self) -> u64 {
+        self.network_id
+    }
+
+    pub const fn fork_id(&self) -> ForkId {
+        self.fork_id
+    }
+}
+
 /// Serves devp2p Status, headers, bodies and receipts to an eth peer from an
 /// execution JSON-RPC endpoint.
 pub struct Bootstrap {

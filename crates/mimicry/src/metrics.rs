@@ -9,6 +9,8 @@ pub(crate) struct Metrics {
     pub(crate) connected_peers: GaugeVec,
     pub(crate) connected_peer_start_time: GaugeVec,
     pub(crate) disconnects: CounterVec,
+    pub(crate) inbound_peers: GaugeVec,
+    pub(crate) inbound_connections: CounterVec,
 }
 
 pub(crate) static METRICS: LazyLock<Metrics> = LazyLock::new(|| Metrics {
@@ -31,6 +33,16 @@ pub(crate) static METRICS: LazyLock<Metrics> = LazyLock::new(|| Metrics {
         "xatu_mimicry_execution_disconnects_total",
         "Execution P2P peer disconnects by implementation and reason",
         &["implementation", "reason"],
+    ),
+    inbound_peers: gauge_vec(
+        "xatu_mimicry_execution_inbound_peers",
+        "Current execution P2P peers that dialed this node, by implementation and network",
+        &["implementation", "network_id"],
+    ),
+    inbound_connections: counter_vec(
+        "xatu_mimicry_execution_inbound_connections_total",
+        "Execution P2P connections peers dialed to this node, by result",
+        &["result"],
     ),
 });
 

@@ -29,6 +29,7 @@ parking_lot.workspace = true
 prometheus.workspace = true
 rand.workspace = true
 reth-chainspec.workspace = true
+reth-discv4.workspace = true
 reth-ecies.workspace = true
 reth-eth-wire.workspace = true
 reth-network-peers.workspace = true

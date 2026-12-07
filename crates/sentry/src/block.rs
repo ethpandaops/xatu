@@ -1,6 +1,6 @@
 use anyhow::Result;
 use ssz::Encode;
-use types::{BeaconBlock, BeaconBlockRef, SignedBeaconBlock};
+use types::{BeaconBlock, BeaconBlockRef, ExecPayload, ForkName, SignedBeaconBlock};
 use xatu_ethereum::beacon_block::{event_block_v2, message};
 pub(crate) use xatu_ethereum::beacon_block::{payload_attestation_data, signed_bid};
 use xatu_proto::xatu::eth::v2 as ev2;
@@ -15,48 +15,41 @@ pub(crate) fn snappy_len(b: &[u8]) -> u64 {
 
 pub(crate) struct BlockData {
     pub(crate) event: ev2::EventBlockV2,
-    pub(crate) version: &'static str,
+    pub(crate) version: ForkName,
     pub(crate) slot: u64,
     pub(crate) message_ssz: Vec<u8>,
     pub(crate) body_ssz: Vec<u8>,
     pub(crate) transactions: Vec<Vec<u8>>,
 }
 
-macro_rules! parts {
-    ($name:literal, $m:ident) => {
-        ($name, $m.as_ssz_bytes(), $m.body.as_ssz_bytes(), Vec::new())
-    };
-    ($name:literal, $m:ident, payload) => {
-        (
-            $name,
-            $m.as_ssz_bytes(),
-            $m.body.as_ssz_bytes(),
-            $m.body
-                .execution_payload
-                .execution_payload
-                .transactions
-                .iter()
-                .map(|t| t.to_vec())
-                .collect(),
-        )
-    };
+fn ssz(message: &impl Encode, body: &impl Encode) -> (Vec<u8>, Vec<u8>) {
+    (message.as_ssz_bytes(), body.as_ssz_bytes())
 }
 
 fn block_data(block: BeaconBlockRef<'_, Spec>, event: ev2::EventBlockV2) -> BlockData {
-    let (version, message_ssz, body_ssz, transactions) = match block {
-        BeaconBlockRef::Base(m) => parts!("phase0", m),
-        BeaconBlockRef::Altair(m) => parts!("altair", m),
-        BeaconBlockRef::Bellatrix(m) => parts!("bellatrix", m, payload),
-        BeaconBlockRef::Capella(m) => parts!("capella", m, payload),
-        BeaconBlockRef::Deneb(m) => parts!("deneb", m, payload),
-        BeaconBlockRef::Electra(m) => parts!("electra", m, payload),
-        BeaconBlockRef::Fulu(m) => parts!("fulu", m, payload),
-        BeaconBlockRef::Gloas(m) => parts!("gloas", m),
-        BeaconBlockRef::Heze(m) => parts!("heze", m),
+    let (message_ssz, body_ssz) = match block {
+        BeaconBlockRef::Base(m) => ssz(m, &m.body),
+        BeaconBlockRef::Altair(m) => ssz(m, &m.body),
+        BeaconBlockRef::Bellatrix(m) => ssz(m, &m.body),
+        BeaconBlockRef::Capella(m) => ssz(m, &m.body),
+        BeaconBlockRef::Deneb(m) => ssz(m, &m.body),
+        BeaconBlockRef::Electra(m) => ssz(m, &m.body),
+        BeaconBlockRef::Fulu(m) => ssz(m, &m.body),
+        BeaconBlockRef::Gloas(m) => ssz(m, &m.body),
+        BeaconBlockRef::Heze(m) => ssz(m, &m.body),
     };
+    let transactions = block
+        .body()
+        .execution_payload()
+        .ok()
+        .and_then(|p| {
+            p.transactions()
+                .map(|txs| txs.iter().map(|t| t.to_vec()).collect())
+        })
+        .unwrap_or_default();
     BlockData {
         event,
-        version,
+        version: block.fork_name_unchecked(),
         slot: block.slot().as_u64(),
         message_ssz,
         body_ssz,

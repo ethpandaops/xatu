@@ -10,7 +10,7 @@ use std::{
 use anyhow::Result;
 use eth2::types::BlockId;
 use tokio::sync::mpsc;
-use types::{Hash256, SignedBeaconBlock};
+use types::{ForkName, Hash256, SignedBeaconBlock};
 use xatu_proto::{
     pbjson_types::UInt64Value,
     xatu::{
@@ -94,7 +94,7 @@ impl Sentry {
         if data.slot < w.current_slot().saturating_sub(16) {
             return;
         }
-        if matches!(data.version, "phase0" | "altair") {
+        if matches!(data.version, ForkName::Base | ForkName::Altair) {
             tracing::warn!(
                 module = "sentry",
                 event = "BEACON_API_ETH_V2_BEACON_BLOCK_V2",

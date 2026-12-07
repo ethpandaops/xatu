@@ -87,7 +87,7 @@ impl Default for ProducerConfig {
             tls: false,
             tls_client_config: None,
             sasl_config: None,
-            flush_frequency: Duration::from_secs(10),
+            flush_frequency: LINGER,
             flush_bytes: 1_000_000,
             max_message_bytes: 1_000_000,
             max_retries: 3,
@@ -408,6 +408,14 @@ pub fn new(
     }
     if !config.topic.is_empty() && !config.topic_pattern.is_empty() {
         bail!("topic and topicPattern are mutually exclusive");
+    }
+    if config.producer.flush_frequency > LINGER {
+        tracing::warn!(
+            output_name = name,
+            output_type = SINK_TYPE,
+            flush_frequency = crate::duration::format(config.producer.flush_frequency),
+            "flushFrequency no longer delays sends; batching is done by maxExportBatchSize and batchTimeout"
+        );
     }
     let export_timeout = Options::default().export_timeout;
     let budget = export_timeout.saturating_sub(DELIVERY_TIMEOUT_MARGIN);

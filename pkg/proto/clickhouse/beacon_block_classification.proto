@@ -5,7 +5,7 @@ package clickhouse.v1;
 import "common.proto";
 import "google/protobuf/wrappers.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Contains beacon block classification for a given slot. This is a best guess based on the client probabilities of the proposer. This is not guaranteed to be correct.
 message BeaconBlockClassification {

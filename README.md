@@ -79,7 +79,7 @@ Each mode is a cargo feature, so `cargo build --release -p xatu --no-default-fea
 
 ### Go packages
 
-The repository root is the Go module `github.com/ethpandaops/xatu`, a client library for other projects: [`pkg/proto`](./pkg/proto) holds the protobuf definitions and their generated Go bindings (including the typed ClickHouse read package [`pkg/proto/clickhouse`](./pkg/proto/clickhouse)), and [`pkg/output`](./pkg/output) the `xatu`, `http` and `stdout` sinks that ship events to a xatu server, with [`pkg/processor`](./pkg/processor) and [`pkg/observability`](./pkg/observability). The Go implementations of the `xatu` binary, the consensus layer mimicry event processor and the `kafka`, `clickhouse` and `s3blobstore` sinks have been removed; earlier releases of the `github.com/ethpandaops/xatu` module still contain them.
+The repository root is the Go module `github.com/ethpandaops/xatu/v2`, a client library for other projects: [`pkg/proto`](./pkg/proto) holds the protobuf definitions and their generated Go bindings (including the typed ClickHouse read package [`pkg/proto/clickhouse`](./pkg/proto/clickhouse)), and [`pkg/output`](./pkg/output) the `xatu`, `http` and `stdout` sinks that ship events to a xatu server, with [`pkg/processor`](./pkg/processor) and [`pkg/observability`](./pkg/observability). The Go implementations of the `xatu` binary, the consensus layer mimicry event processor and the `kafka`, `clickhouse` and `s3blobstore` sinks have been removed; earlier releases of the `github.com/ethpandaops/xatu` module still contain them.
 
 ### Environment variables in config files
 

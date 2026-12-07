@@ -1,4 +1,4 @@
-module github.com/ethpandaops/xatu
+module github.com/ethpandaops/xatu/v2
 
 go 1.26.11
 

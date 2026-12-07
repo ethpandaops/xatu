@@ -10,5 +10,5 @@ exclude_tables:
   - "*_local"
 output_dir: ./pkg/proto/clickhouse
 package: xatu.clickhouse
-go_package: github.com/ethpandaops/xatu/pkg/proto/clickhouse
+go_package: github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse
 include_comments: true

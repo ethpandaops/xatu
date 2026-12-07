@@ -16,8 +16,8 @@ import (
 	"github.com/ethpandaops/go-eth2-client/spec/phase0"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	v1 "github.com/ethpandaops/xatu/pkg/proto/eth/v1"
-	v2 "github.com/ethpandaops/xatu/pkg/proto/eth/v2"
+	v1 "github.com/ethpandaops/xatu/v2/pkg/proto/eth/v1"
+	v2 "github.com/ethpandaops/xatu/v2/pkg/proto/eth/v2"
 )
 
 // baseFeePerGasFromLE converts the fork's little-endian 32-byte base fee

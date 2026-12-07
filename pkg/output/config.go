@@ -4,13 +4,13 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ethpandaops/xatu/pkg/internal/configdecode"
-	"github.com/ethpandaops/xatu/pkg/observability"
-	"github.com/ethpandaops/xatu/pkg/output/http"
-	"github.com/ethpandaops/xatu/pkg/output/stdout"
-	"github.com/ethpandaops/xatu/pkg/output/xatu"
-	"github.com/ethpandaops/xatu/pkg/processor"
-	pxatu "github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/internal/configdecode"
+	"github.com/ethpandaops/xatu/v2/pkg/observability"
+	"github.com/ethpandaops/xatu/v2/pkg/output/http"
+	"github.com/ethpandaops/xatu/v2/pkg/output/stdout"
+	"github.com/ethpandaops/xatu/v2/pkg/output/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/processor"
+	pxatu "github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 )
 
 type Config struct {

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package xatu;
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/xatu";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/xatu";
 
 // ModuleName is the Xatu module.
 enum ModuleName {

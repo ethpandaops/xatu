@@ -3,10 +3,10 @@ package output
 import (
 	"context"
 
-	"github.com/ethpandaops/xatu/pkg/output/http"
-	"github.com/ethpandaops/xatu/pkg/output/stdout"
-	xatuSink "github.com/ethpandaops/xatu/pkg/output/xatu"
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/output/http"
+	"github.com/ethpandaops/xatu/v2/pkg/output/stdout"
+	xatuSink "github.com/ethpandaops/xatu/v2/pkg/output/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 )
 
 type SinkType string

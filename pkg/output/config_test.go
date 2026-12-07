@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/ethpandaops/xatu/pkg/internal/configdecode"
-	"github.com/ethpandaops/xatu/pkg/output/http"
-	"github.com/ethpandaops/xatu/pkg/output/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/internal/configdecode"
+	"github.com/ethpandaops/xatu/v2/pkg/output/http"
+	"github.com/ethpandaops/xatu/v2/pkg/output/xatu"
 )
 
 func rawSinkConfig(t *testing.T, in string) *RawMessage {

@@ -5,7 +5,7 @@ package clickhouse.v1;
 import "common.proto";
 import "google/protobuf/wrappers.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Xatu Sentry subscribes to a beacon node's Beacon API event-stream and captures head_v2 events. Each row represents a `head_v2` event from the Beacon API `/eth/v1/events?topics=head_v2` (gloas), indicating the chain's canonical head has been updated. The event fires again for the same head when its payload_status transitions from empty to full, so a head can occupy two rows per client. Sentry adds client metadata and propagation timing. Partition: monthly by `slot_start_date_time`.
 message BeaconApiEthV1EventsHeadV2 {

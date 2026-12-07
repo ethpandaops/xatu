@@ -4,7 +4,7 @@ package clickhouse.v1;
 
 import "common.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Contains the Gloas execution payload availability bit of each slot, as recorded by the canonical beacon state.
 message CanonicalBeaconStateExecutionPayloadAvailability {

@@ -22,8 +22,8 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/ethpandaops/xatu/pkg/processor"
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/processor"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 )
 
 type recordedHTTPRequest struct {

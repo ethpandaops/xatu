@@ -13,7 +13,7 @@ import (
 	"go.opentelemetry.io/otel/baggage"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/ethpandaops/xatu/pkg/observability"
+	"github.com/ethpandaops/xatu/v2/pkg/observability"
 )
 
 var (

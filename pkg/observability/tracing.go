@@ -13,7 +13,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.34.0"
 	otrace "go.opentelemetry.io/otel/trace"
 
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 )
 
 func Tracer() otrace.Tracer {

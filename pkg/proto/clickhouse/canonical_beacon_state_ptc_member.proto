@@ -4,7 +4,7 @@ package clickhouse.v1;
 
 import "common.proto";
 
-option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
 // Contains the ordered payload timeliness committee of each Gloas slot, one row per committee position.
 message CanonicalBeaconStatePtcMember {

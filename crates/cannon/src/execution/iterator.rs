@@ -462,6 +462,9 @@ fn marker(location: &CannonLocation) -> Result<BackfillingBlockMarker> {
         (T::ExecutionCanonicalAddressAppearances, Some(Data::ExecutionCanonicalAddressAppearances(d))) => {
             d.backfilling_block_marker
         }
+        (T::ExecutionCanonicalCodeDiffs, Some(Data::ExecutionCanonicalCodeDiffs(d))) => {
+            d.backfilling_block_marker
+        }
         (T::ExecutionCanonicalBalAccounts, Some(Data::ExecutionCanonicalBalAccounts(d))) => {
             d.backfilling_block_marker
         }
@@ -502,7 +505,8 @@ fn marker(location: &CannonLocation) -> Result<BackfillingBlockMarker> {
             | T::ExecutionCanonicalBalStorageReads
             | T::ExecutionCanonicalBalBalanceChanges
             | T::ExecutionCanonicalBalNonceChanges
-            | T::ExecutionCanonicalBalCodeChanges,
+            | T::ExecutionCanonicalBalCodeChanges
+            | T::ExecutionCanonicalCodeDiffs,
             _,
         ) => None,
         (other, _) => bail!("unknown cannon type {}", other.as_str_name()),
@@ -598,6 +602,11 @@ fn new_location(typ: CannonType, network_id: &str, finalized: u64, backfill: i64
                 backfilling_block_marker,
             },
         ),
+        T::ExecutionCanonicalCodeDiffs => {
+            Data::ExecutionCanonicalCodeDiffs(x::CannonLocationExecutionCanonicalCodeDiffs {
+                backfilling_block_marker,
+            })
+        }
         T::ExecutionCanonicalBalAccounts => {
             Data::ExecutionCanonicalBalAccounts(x::CannonLocationExecutionCanonicalBalAccounts {
                 backfilling_block_marker,

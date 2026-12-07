@@ -38,7 +38,7 @@ pub(crate) enum Collect {
 
 use Kind::{Bool, Int, Str};
 
-pub(crate) static ALL: [Dataset; 22] = [
+pub(crate) static ALL: [Dataset; 23] = [
     Dataset {
         cannon_type: CannonType::ExecutionCanonicalBlock,
         event_name: Name::ExecutionCanonicalBlock,
@@ -557,6 +557,46 @@ pub(crate) static ALL: [Dataset; 22] = [
                     address: r.s("address"),
                     from_value: r.u("from_value"),
                     to_value: r.u("to_value"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalCodeDiffs,
+        event_name: Name::ExecutionCanonicalCodeDiffs,
+        config: |c| &c.code_diffs,
+        cryo_name: "code_diffs",
+        module: "cannon/event/execution/code_diffs",
+        label: "code diffs",
+        collect_label: "code diffs",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "from_value",
+            "to_value",
+        ],
+        collect: Collect::Scalar,
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("from_value", Str),
+            ("to_value", Str),
+        ],
+        stamps_internal_index: true,
+        payload: |rows, index| {
+            D::ExecutionCanonicalCodeDiffs(x::ExecutionCanonicalCodeDiffs {
+                code_diffs: map_rows(rows, index, |r, i| x::ExecutionCodeDiff {
+                    block_number: r.u("block_number"),
+                    transaction_index: r.u("transaction_index"),
+                    transaction_hash: r.s("transaction_hash"),
+                    internal_index: i,
+                    address: r.s("address"),
+                    from_value: r.s("from_value"),
+                    to_value: r.s("to_value"),
                 }),
             })
         },
@@ -1248,6 +1288,155 @@ mod tests {
         assert_eq!(txs[0][0].value, "1000000000000000000000");
         assert!(!txs[0][1].success && !txs[1][0].success);
         assert_eq!((txs[1][0].transaction_type, txs[1][0].value.as_str()), (3, ""));
+    }
+
+    // The four state diff datasets share a shape: an account, the value it held before and the
+    // value it holds after, stamped with an index within the block. They read different columns
+    // for it, so each is exercised with the columns cryo gives that dataset: balance_diffs the
+    // u256 columns rendered as decimal strings, nonce_diffs integers, the other two raw hex.
+    #[test]
+    fn the_state_diff_datasets_map_an_account_and_both_values() {
+        fn diffs(payload: &D) -> Vec<String> {
+            fn row(
+                block_number: u64,
+                transaction_index: u64,
+                transaction_hash: &str,
+                internal_index: u32,
+                address: &str,
+                from_value: &str,
+                to_value: &str,
+            ) -> String {
+                format!(
+                    "{block_number} {transaction_index} {transaction_hash} {internal_index} \
+                     {address} {from_value}->{to_value}"
+                )
+            }
+
+            match payload {
+                D::ExecutionCanonicalBalanceDiffs(p) => p
+                    .balance_diffs
+                    .iter()
+                    .map(|d| {
+                        row(
+                            d.block_number,
+                            d.transaction_index,
+                            &d.transaction_hash,
+                            d.internal_index,
+                            &d.address,
+                            &d.from_value,
+                            &d.to_value,
+                        )
+                    })
+                    .collect(),
+                D::ExecutionCanonicalStorageDiffs(p) => p
+                    .storage_diffs
+                    .iter()
+                    .map(|d| {
+                        row(
+                            d.block_number,
+                            d.transaction_index,
+                            &d.transaction_hash,
+                            d.internal_index,
+                            &d.address,
+                            &d.from_value,
+                            &d.to_value,
+                        )
+                    })
+                    .collect(),
+                D::ExecutionCanonicalNonceDiffs(p) => p
+                    .nonce_diffs
+                    .iter()
+                    .map(|d| {
+                        row(
+                            d.block_number,
+                            d.transaction_index,
+                            &d.transaction_hash,
+                            d.internal_index,
+                            &d.address,
+                            &d.from_value.to_string(),
+                            &d.to_value.to_string(),
+                        )
+                    })
+                    .collect(),
+                D::ExecutionCanonicalCodeDiffs(p) => p
+                    .code_diffs
+                    .iter()
+                    .map(|d| {
+                        row(
+                            d.block_number,
+                            d.transaction_index,
+                            &d.transaction_hash,
+                            d.internal_index,
+                            &d.address,
+                            &d.from_value,
+                            &d.to_value,
+                        )
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            }
+        }
+
+        let cases = [
+            (
+                "balance_diffs",
+                "from_value_string",
+                "to_value_string",
+                strs(&[Some("1000000000000000000"), Some("0")]),
+                strs(&[Some("0"), Some("2000000000000000000")]),
+                ["1000000000000000000", "0", "0", "2000000000000000000"],
+            ),
+            (
+                "storage_diffs",
+                "from_value",
+                "to_value",
+                strs(&[Some("0x00"), Some("0x01")]),
+                strs(&[Some("0x01"), Some("0x00")]),
+                ["0x00", "0x01", "0x01", "0x00"],
+            ),
+            (
+                "nonce_diffs",
+                "from_value",
+                "to_value",
+                ints(&[Some(0), Some(41)]),
+                ints(&[Some(1), Some(42)]),
+                ["0", "1", "41", "42"],
+            ),
+            (
+                "code_diffs",
+                "from_value",
+                "to_value",
+                strs(&[Some("0x"), Some("0xef0100dead")]),
+                strs(&[Some("0xef0100beef"), Some("0x")]),
+                ["0x", "0xef0100beef", "0xef0100dead", "0x"],
+            ),
+        ];
+
+        for (name, from_column, to_column, from_values, to_values, expected) in cases {
+            let rows = rows(vec![
+                ("block_number", ints(&[Some(9), Some(9)])),
+                ("transaction_index", ints(&[Some(0), Some(1)])),
+                ("transaction_hash", strs(&[Some("0x1"), Some("0x2")])),
+                ("address", strs(&[Some("0xaa"), Some("0xbb")])),
+                (from_column, from_values),
+                (to_column, to_values),
+            ]);
+
+            let payloads = dataset(name).payloads(&rows, 100);
+
+            let [payload] = payloads.as_slice() else {
+                unreachable!("{name} payload");
+            };
+            let [first, second, third, fourth] = expected;
+            assert_eq!(
+                diffs(payload),
+                vec![
+                    format!("9 0 0x1 1 0xaa {first}->{second}"),
+                    format!("9 1 0x2 1 0xbb {third}->{fourth}"),
+                ],
+                "{name}"
+            );
+        }
     }
 
     #[test]

@@ -699,6 +699,50 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "needs a tracing archive node at XATU_EL_TRACE_TEST_RPC"]
+    async fn collects_real_code_diffs_into_events() {
+        use xatu_proto::xatu::decorated_event::Data as D;
+
+        let rpc = std::env::var("XATU_EL_TRACE_TEST_RPC").unwrap();
+        let head = head_block(&rpc).await;
+        let runner = Runner::new(CryoConfig::default(), rpc, ALL.iter().collect()).unwrap();
+        let dataset = dataset("code_diffs");
+
+        // Not every block changes an account's code, so walk back until one does.
+        let mut diffs = Vec::new();
+        for block in (head.saturating_sub(24)..=head.saturating_sub(16)).rev() {
+            let frames = runner.collect(dataset, block, block).await.unwrap();
+            let frame = frames.get(dataset.cryo_name).unwrap();
+            let rows = dataset.read(frame).unwrap();
+            for payload in dataset.payloads(&rows, 1000) {
+                let D::ExecutionCanonicalCodeDiffs(payload) = payload else {
+                    unreachable!("code diffs payload");
+                };
+                assert!(payload.code_diffs.iter().all(|d| d.block_number == block));
+                diffs.extend(payload.code_diffs);
+            }
+            if !diffs.is_empty() {
+                break;
+            }
+        }
+
+        assert!(!diffs.is_empty(), "no block near {head} changed any code");
+        for diff in &diffs {
+            assert!(diff.to_value.starts_with("0x"), "{:?}", diff.to_value);
+            assert!(diff.from_value.starts_with("0x"), "{:?}", diff.from_value);
+            assert_eq!(diff.transaction_hash.len(), 66);
+            assert!(diff.internal_index > 0);
+        }
+        // The index counts the code changes of one transaction, from 1.
+        let mut seen: HashMap<&str, u32> = HashMap::new();
+        for diff in &diffs {
+            let n = seen.entry(diff.transaction_hash.as_str()).or_default();
+            *n += 1;
+            assert_eq!(diff.internal_index, *n);
+        }
+    }
+
+    #[tokio::test]
     async fn rejects_an_inverted_range() {
         let runner = Runner::new(
             CryoConfig::default(),

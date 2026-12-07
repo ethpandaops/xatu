@@ -93,6 +93,7 @@ pub(crate) mod canonical_execution_bal_storage_reads;
 pub(crate) mod canonical_execution_balance_diffs;
 pub(crate) mod canonical_execution_balance_reads;
 pub(crate) mod canonical_execution_block;
+pub(crate) mod canonical_execution_code_diffs;
 pub(crate) mod canonical_execution_contracts;
 pub(crate) mod canonical_execution_erc20_transfers;
 pub(crate) mod canonical_execution_erc721_transfers;
@@ -242,6 +243,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_execution_balance_diffs::route(),
         canonical_execution_balance_reads::route(),
         canonical_execution_block::route(),
+        canonical_execution_code_diffs::route(),
         canonical_execution_contracts::route(),
         canonical_execution_erc20_transfers::route(),
         canonical_execution_erc721_transfers::route(),

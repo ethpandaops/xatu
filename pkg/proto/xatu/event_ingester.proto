@@ -2927,6 +2927,7 @@ message Event {
     EXECUTION_CANONICAL_BAL_NONCE_CHANGES = 157;
     EXECUTION_CANONICAL_BAL_CODE_CHANGES = 158;
     EXECUTION_CANONICAL_BAL_ACCOUNTS = 159;
+    EXECUTION_CANONICAL_CODE_DIFFS = 160;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3374,6 +3375,21 @@ message ExecutionNonceDiff {
   string address = 5 [ json_name = "address" ];
   uint64 from_value = 6 [ json_name = "from_value" ];
   uint64 to_value = 7 [ json_name = "to_value" ];
+}
+
+// A code change is how an EIP-7702 delegation shows up in state: setting one writes
+// 0xef0100 followed by the delegate address as the account's code, and clearing one writes empty
+// code. canonical_beacon_block_execution_transaction carries the authorisation a transaction
+// signed, which is the intent; this is the effect.
+message ExecutionCanonicalCodeDiffs { repeated ExecutionCodeDiff code_diffs = 1 [ json_name = "code_diffs" ]; }
+message ExecutionCodeDiff {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  uint64 transaction_index = 2 [ json_name = "transaction_index" ];
+  string transaction_hash = 3 [ json_name = "transaction_hash" ];
+  uint32 internal_index = 4 [ json_name = "internal_index" ];
+  string address = 5 [ json_name = "address" ];
+  string from_value = 6 [ json_name = "from_value" ];
+  string to_value = 7 [ json_name = "to_value" ];
 }
 
 message ExecutionCanonicalBalanceReads { repeated ExecutionBalanceRead balance_reads = 1 [ json_name = "balance_reads" ]; }
@@ -3867,6 +3883,8 @@ message DecoratedEvent {
         [ json_name = "EXECUTION_CANONICAL_BAL_CODE_CHANGES" ];
     ExecutionCanonicalBalAccounts execution_canonical_bal_accounts = 280
         [ json_name = "EXECUTION_CANONICAL_BAL_ACCOUNTS" ];
+    ExecutionCanonicalCodeDiffs execution_canonical_code_diffs = 281
+        [ json_name = "EXECUTION_CANONICAL_CODE_DIFFS" ];
   };
 }
 

@@ -644,6 +644,11 @@ tables:
       requests_hash: nonempty_opt
       block_access_list_hash: nonempty_opt
     columns:
+  canonical_execution_code_diffs:
+    events: [EXECUTION_CANONICAL_CODE_DIFFS]
+    each: payload.code_diffs
+    convert:
+    columns:
   canonical_execution_contracts:
     events: [EXECUTION_CANONICAL_CONTRACTS]
     additional: eth_v1_debug_fork_choice

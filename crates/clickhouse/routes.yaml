@@ -643,7 +643,15 @@ tables:
       parent_beacon_block_root: nonempty_opt
       requests_hash: nonempty_opt
       block_access_list_hash: nonempty_opt
+      uncles_hash: nonempty_opt
+      transactions_root: nonempty_opt
+      receipts_root: nonempty_opt
+      logs_bloom: nonempty_opt
+      mix_hash: nonempty_opt
+      nonce: nonempty_opt
+      withdrawals_root: nonempty_opt
     columns:
+      total_difficulty: 'u256_or_null(item.total_difficulty)'
   canonical_execution_code_diffs:
     events: [EXECUTION_CANONICAL_CODE_DIFFS]
     each: payload.code_diffs

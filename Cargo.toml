@@ -141,7 +141,7 @@ sensitive_url = "0.1"
 object_store = { version = "0.14.2", default-features = false, features = ["aws"] }
 # cryo extracts the execution-layer datasets. The fork carries the patches xatu needs and the
 # dependency versions that match this workspace; bump the rev here to upgrade it.
-cryo_freeze = { git = "https://github.com/Savid/cryo", rev = "989f65e3527fe4fa697bab8232c4d2d26342a86d" }
+cryo_freeze = { git = "https://github.com/Savid/cryo", rev = "6638be0cf0d5b95b9f9aa10ff1b32d2a6806ba53" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -124,6 +124,12 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
             "nonempty({0}).and_then(|s| parse_u128(s).ok())",
         ),
         "u256" => f(&[P::Str], raw, true, "parse_u256({0})"),
+        "u256_or_null" => f(
+            &[P::Any],
+            raw,
+            false,
+            "{0}.filter(|v| !v.is_empty()).and_then(|s| parse_u256(s).ok())",
+        ),
         "u256_invalid" => invalid(&[P::Str], raw, "parse_u256({0})"),
         "hex_null" => f(&[P::Any], opt_str, false, "{0}.filter(|v| *v != \"0x\")"),
         "nonempty_opt" => f(&[P::Any], opt_str, false, "{0}.filter(|v| !v.is_empty())"),

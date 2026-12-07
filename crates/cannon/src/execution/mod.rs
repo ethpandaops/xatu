@@ -1,6 +1,7 @@
 mod cryo;
 mod datasets;
 pub(crate) mod iterator;
+mod rows;
 
 use std::sync::Arc;
 

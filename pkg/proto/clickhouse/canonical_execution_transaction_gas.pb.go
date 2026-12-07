@@ -35,16 +35,16 @@ type CanonicalExecutionTransactionGas struct {
 	TransactionIndex uint64 `protobuf:"varint,13,opt,name=transaction_index,json=transactionIndex,proto3" json:"transaction_index,omitempty"`
 	// The transaction hash
 	TransactionHash string `protobuf:"bytes,14,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`
-	// The gas the receipt charges, which is the total of both dimensions
-	GasUsed string `protobuf:"bytes,15,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
-	// What the transaction contributed to the block's execution dimension, before the refund and including the calldata floor, so not a share of gas_used (EIP-8037). Null when the node reports no split, which is every block before the fork
-	ExecutionGasUsed *wrapperspb.StringValue `protobuf:"bytes,16,opt,name=execution_gas_used,json=executionGasUsed,proto3" json:"execution_gas_used,omitempty"`
-	// What the transaction contributed to the block's state dimension (EIP-8037). Null when the node reports no split, which is every block before the fork
-	StateGasUsed *wrapperspb.StringValue `protobuf:"bytes,17,opt,name=state_gas_used,json=stateGasUsed,proto3" json:"state_gas_used,omitempty"`
-	// The transaction's execution gas refund (EIP-8037). Null when the node reports no split, which is every block before the fork
-	GasRefund *wrapperspb.StringValue `protobuf:"bytes,18,opt,name=gas_refund,json=gasRefund,proto3" json:"gas_refund,omitempty"`
-	// The transaction's state gas refund (EIP-8037). Null when the node reports no split, which is every block before the fork
-	StateGasRefund *wrapperspb.StringValue `protobuf:"bytes,19,opt,name=state_gas_refund,json=stateGasRefund,proto3" json:"state_gas_refund,omitempty"`
+	// The gas the receipt charges for the transaction
+	GasUsed uint64 `protobuf:"varint,15,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
+	// What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it and including the EIP-7623 calldata floor, so not a share of gas_used. Null when the node reports no split, which is every block before the fork
+	ExecutionGasUsed *wrapperspb.UInt64Value `protobuf:"bytes,16,opt,name=execution_gas_used,json=executionGasUsed,proto3" json:"execution_gas_used,omitempty"`
+	// What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork
+	StateGasUsed *wrapperspb.UInt64Value `protobuf:"bytes,17,opt,name=state_gas_used,json=stateGasUsed,proto3" json:"state_gas_used,omitempty"`
+	// The transaction's execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node reports no split, which is every block before the fork
+	GasRefund *wrapperspb.UInt64Value `protobuf:"bytes,18,opt,name=gas_refund,json=gasRefund,proto3" json:"gas_refund,omitempty"`
+	// The transaction's state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. Null when the node reports no split, which is every block before the fork
+	StateGasRefund *wrapperspb.UInt64Value `protobuf:"bytes,19,opt,name=state_gas_refund,json=stateGasRefund,proto3" json:"state_gas_refund,omitempty"`
 	// Ethereum network name
 	MetaNetworkName string `protobuf:"bytes,20,opt,name=meta_network_name,json=metaNetworkName,proto3" json:"meta_network_name,omitempty"`
 }
@@ -109,35 +109,35 @@ func (x *CanonicalExecutionTransactionGas) GetTransactionHash() string {
 	return ""
 }
 
-func (x *CanonicalExecutionTransactionGas) GetGasUsed() string {
+func (x *CanonicalExecutionTransactionGas) GetGasUsed() uint64 {
 	if x != nil {
 		return x.GasUsed
 	}
-	return ""
+	return 0
 }
 
-func (x *CanonicalExecutionTransactionGas) GetExecutionGasUsed() *wrapperspb.StringValue {
+func (x *CanonicalExecutionTransactionGas) GetExecutionGasUsed() *wrapperspb.UInt64Value {
 	if x != nil {
 		return x.ExecutionGasUsed
 	}
 	return nil
 }
 
-func (x *CanonicalExecutionTransactionGas) GetStateGasUsed() *wrapperspb.StringValue {
+func (x *CanonicalExecutionTransactionGas) GetStateGasUsed() *wrapperspb.UInt64Value {
 	if x != nil {
 		return x.StateGasUsed
 	}
 	return nil
 }
 
-func (x *CanonicalExecutionTransactionGas) GetGasRefund() *wrapperspb.StringValue {
+func (x *CanonicalExecutionTransactionGas) GetGasRefund() *wrapperspb.UInt64Value {
 	if x != nil {
 		return x.GasRefund
 	}
 	return nil
 }
 
-func (x *CanonicalExecutionTransactionGas) GetStateGasRefund() *wrapperspb.StringValue {
+func (x *CanonicalExecutionTransactionGas) GetStateGasRefund() *wrapperspb.UInt64Value {
 	if x != nil {
 		return x.StateGasRefund
 	}
@@ -167,16 +167,16 @@ type ListCanonicalExecutionTransactionGasRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,4,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by transaction_index - The transaction index (optional)
 	TransactionIndex *UInt64Filter `protobuf:"bytes,5,opt,name=transaction_index,json=transactionIndex,proto3" json:"transaction_index,omitempty"`
-	// Filter by gas_used - The gas the receipt charges, which is the total of both dimensions (optional)
-	GasUsed *StringFilter `protobuf:"bytes,6,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
-	// Filter by execution_gas_used - What the transaction contributed to the block's execution dimension, before the refund and including the calldata floor, so not a share of gas_used (EIP-8037). Null when the node reports no split, which is every block before the fork (optional)
-	ExecutionGasUsed *NullableStringFilter `protobuf:"bytes,7,opt,name=execution_gas_used,json=executionGasUsed,proto3" json:"execution_gas_used,omitempty"`
-	// Filter by state_gas_used - What the transaction contributed to the block's state dimension (EIP-8037). Null when the node reports no split, which is every block before the fork (optional)
-	StateGasUsed *NullableStringFilter `protobuf:"bytes,8,opt,name=state_gas_used,json=stateGasUsed,proto3" json:"state_gas_used,omitempty"`
-	// Filter by gas_refund - The transaction's execution gas refund (EIP-8037). Null when the node reports no split, which is every block before the fork (optional)
-	GasRefund *NullableStringFilter `protobuf:"bytes,9,opt,name=gas_refund,json=gasRefund,proto3" json:"gas_refund,omitempty"`
-	// Filter by state_gas_refund - The transaction's state gas refund (EIP-8037). Null when the node reports no split, which is every block before the fork (optional)
-	StateGasRefund *NullableStringFilter `protobuf:"bytes,10,opt,name=state_gas_refund,json=stateGasRefund,proto3" json:"state_gas_refund,omitempty"`
+	// Filter by gas_used - The gas the receipt charges for the transaction (optional)
+	GasUsed *UInt64Filter `protobuf:"bytes,6,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
+	// Filter by execution_gas_used - What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it and including the EIP-7623 calldata floor, so not a share of gas_used. Null when the node reports no split, which is every block before the fork (optional)
+	ExecutionGasUsed *NullableUInt64Filter `protobuf:"bytes,7,opt,name=execution_gas_used,json=executionGasUsed,proto3" json:"execution_gas_used,omitempty"`
+	// Filter by state_gas_used - What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork (optional)
+	StateGasUsed *NullableUInt64Filter `protobuf:"bytes,8,opt,name=state_gas_used,json=stateGasUsed,proto3" json:"state_gas_used,omitempty"`
+	// Filter by gas_refund - The transaction's execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node reports no split, which is every block before the fork (optional)
+	GasRefund *NullableUInt64Filter `protobuf:"bytes,9,opt,name=gas_refund,json=gasRefund,proto3" json:"gas_refund,omitempty"`
+	// Filter by state_gas_refund - The transaction's state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. Null when the node reports no split, which is every block before the fork (optional)
+	StateGasRefund *NullableUInt64Filter `protobuf:"bytes,10,opt,name=state_gas_refund,json=stateGasRefund,proto3" json:"state_gas_refund,omitempty"`
 	// The maximum number of canonical_execution_transaction_gas to return.
 	// If unspecified, at most 100 items will be returned.
 	// The maximum value is 10000; values above 10000 will be coerced to 10000.
@@ -257,35 +257,35 @@ func (x *ListCanonicalExecutionTransactionGasRequest) GetTransactionIndex() *UIn
 	return nil
 }
 
-func (x *ListCanonicalExecutionTransactionGasRequest) GetGasUsed() *StringFilter {
+func (x *ListCanonicalExecutionTransactionGasRequest) GetGasUsed() *UInt64Filter {
 	if x != nil {
 		return x.GasUsed
 	}
 	return nil
 }
 
-func (x *ListCanonicalExecutionTransactionGasRequest) GetExecutionGasUsed() *NullableStringFilter {
+func (x *ListCanonicalExecutionTransactionGasRequest) GetExecutionGasUsed() *NullableUInt64Filter {
 	if x != nil {
 		return x.ExecutionGasUsed
 	}
 	return nil
 }
 
-func (x *ListCanonicalExecutionTransactionGasRequest) GetStateGasUsed() *NullableStringFilter {
+func (x *ListCanonicalExecutionTransactionGasRequest) GetStateGasUsed() *NullableUInt64Filter {
 	if x != nil {
 		return x.StateGasUsed
 	}
 	return nil
 }
 
-func (x *ListCanonicalExecutionTransactionGasRequest) GetGasRefund() *NullableStringFilter {
+func (x *ListCanonicalExecutionTransactionGasRequest) GetGasRefund() *NullableUInt64Filter {
 	if x != nil {
 		return x.GasRefund
 	}
 	return nil
 }
 
-func (x *ListCanonicalExecutionTransactionGasRequest) GetStateGasRefund() *NullableStringFilter {
+func (x *ListCanonicalExecutionTransactionGasRequest) GetStateGasRefund() *NullableUInt64Filter {
 	if x != nil {
 		return x.StateGasRefund
 	}
@@ -492,23 +492,23 @@ var file_canonical_execution_transaction_gas_proto_rawDesc = []byte{
 	0x6e, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x5f, 0x68, 0x61, 0x73, 0x68, 0x18, 0x0e, 0x20,
 	0x01, 0x28, 0x09, 0x52, 0x0f, 0x74, 0x72, 0x61, 0x6e, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6f, 0x6e,
 	0x48, 0x61, 0x73, 0x68, 0x12, 0x19, 0x0a, 0x08, 0x67, 0x61, 0x73, 0x5f, 0x75, 0x73, 0x65, 0x64,
-	0x18, 0x0f, 0x20, 0x01, 0x28, 0x09, 0x52, 0x07, 0x67, 0x61, 0x73, 0x55, 0x73, 0x65, 0x64, 0x12,
+	0x18, 0x0f, 0x20, 0x01, 0x28, 0x04, 0x52, 0x07, 0x67, 0x61, 0x73, 0x55, 0x73, 0x65, 0x64, 0x12,
 	0x4a, 0x0a, 0x12, 0x65, 0x78, 0x65, 0x63, 0x75, 0x74, 0x69, 0x6f, 0x6e, 0x5f, 0x67, 0x61, 0x73,
 	0x5f, 0x75, 0x73, 0x65, 0x64, 0x18, 0x10, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f,
-	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74,
-	0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x10, 0x65, 0x78, 0x65, 0x63, 0x75,
+	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49,
+	0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x52, 0x10, 0x65, 0x78, 0x65, 0x63, 0x75,
 	0x74, 0x69, 0x6f, 0x6e, 0x47, 0x61, 0x73, 0x55, 0x73, 0x65, 0x64, 0x12, 0x42, 0x0a, 0x0e, 0x73,
 	0x74, 0x61, 0x74, 0x65, 0x5f, 0x67, 0x61, 0x73, 0x5f, 0x75, 0x73, 0x65, 0x64, 0x18, 0x11, 0x20,
 	0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f,
-	0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75,
+	0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75,
 	0x65, 0x52, 0x0c, 0x73, 0x74, 0x61, 0x74, 0x65, 0x47, 0x61, 0x73, 0x55, 0x73, 0x65, 0x64, 0x12,
 	0x3b, 0x0a, 0x0a, 0x67, 0x61, 0x73, 0x5f, 0x72, 0x65, 0x66, 0x75, 0x6e, 0x64, 0x18, 0x12, 0x20,
 	0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f,
-	0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61, 0x6c, 0x75,
+	0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61, 0x6c, 0x75,
 	0x65, 0x52, 0x09, 0x67, 0x61, 0x73, 0x52, 0x65, 0x66, 0x75, 0x6e, 0x64, 0x12, 0x46, 0x0a, 0x10,
 	0x73, 0x74, 0x61, 0x74, 0x65, 0x5f, 0x67, 0x61, 0x73, 0x5f, 0x72, 0x65, 0x66, 0x75, 0x6e, 0x64,
 	0x18, 0x13, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e,
-	0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56,
+	0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56,
 	0x61, 0x6c, 0x75, 0x65, 0x52, 0x0e, 0x73, 0x74, 0x61, 0x74, 0x65, 0x47, 0x61, 0x73, 0x52, 0x65,
 	0x66, 0x75, 0x6e, 0x64, 0x12, 0x2a, 0x0a, 0x11, 0x6d, 0x65, 0x74, 0x61, 0x5f, 0x6e, 0x65, 0x74,
 	0x77, 0x6f, 0x72, 0x6b, 0x5f, 0x6e, 0x61, 0x6d, 0x65, 0x18, 0x14, 0x20, 0x01, 0x28, 0x09, 0x52,
@@ -540,26 +540,26 @@ var file_canonical_execution_transaction_gas_proto_rawDesc = []byte{
 	0x65, 0x72, 0x52, 0x10, 0x74, 0x72, 0x61, 0x6e, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x49,
 	0x6e, 0x64, 0x65, 0x78, 0x12, 0x36, 0x0a, 0x08, 0x67, 0x61, 0x73, 0x5f, 0x75, 0x73, 0x65, 0x64,
 	0x18, 0x06, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1b, 0x2e, 0x63, 0x6c, 0x69, 0x63, 0x6b, 0x68, 0x6f,
-	0x75, 0x73, 0x65, 0x2e, 0x76, 0x31, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x46, 0x69, 0x6c,
+	0x75, 0x73, 0x65, 0x2e, 0x76, 0x31, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x46, 0x69, 0x6c,
 	0x74, 0x65, 0x72, 0x52, 0x07, 0x67, 0x61, 0x73, 0x55, 0x73, 0x65, 0x64, 0x12, 0x51, 0x0a, 0x12,
 	0x65, 0x78, 0x65, 0x63, 0x75, 0x74, 0x69, 0x6f, 0x6e, 0x5f, 0x67, 0x61, 0x73, 0x5f, 0x75, 0x73,
 	0x65, 0x64, 0x18, 0x07, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x23, 0x2e, 0x63, 0x6c, 0x69, 0x63, 0x6b,
 	0x68, 0x6f, 0x75, 0x73, 0x65, 0x2e, 0x76, 0x31, 0x2e, 0x4e, 0x75, 0x6c, 0x6c, 0x61, 0x62, 0x6c,
-	0x65, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x10, 0x65,
+	0x65, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x10, 0x65,
 	0x78, 0x65, 0x63, 0x75, 0x74, 0x69, 0x6f, 0x6e, 0x47, 0x61, 0x73, 0x55, 0x73, 0x65, 0x64, 0x12,
 	0x49, 0x0a, 0x0e, 0x73, 0x74, 0x61, 0x74, 0x65, 0x5f, 0x67, 0x61, 0x73, 0x5f, 0x75, 0x73, 0x65,
 	0x64, 0x18, 0x08, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x23, 0x2e, 0x63, 0x6c, 0x69, 0x63, 0x6b, 0x68,
 	0x6f, 0x75, 0x73, 0x65, 0x2e, 0x76, 0x31, 0x2e, 0x4e, 0x75, 0x6c, 0x6c, 0x61, 0x62, 0x6c, 0x65,
-	0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x0c, 0x73, 0x74,
+	0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x0c, 0x73, 0x74,
 	0x61, 0x74, 0x65, 0x47, 0x61, 0x73, 0x55, 0x73, 0x65, 0x64, 0x12, 0x42, 0x0a, 0x0a, 0x67, 0x61,
 	0x73, 0x5f, 0x72, 0x65, 0x66, 0x75, 0x6e, 0x64, 0x18, 0x09, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x23,
 	0x2e, 0x63, 0x6c, 0x69, 0x63, 0x6b, 0x68, 0x6f, 0x75, 0x73, 0x65, 0x2e, 0x76, 0x31, 0x2e, 0x4e,
-	0x75, 0x6c, 0x6c, 0x61, 0x62, 0x6c, 0x65, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x46, 0x69, 0x6c,
+	0x75, 0x6c, 0x6c, 0x61, 0x62, 0x6c, 0x65, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x46, 0x69, 0x6c,
 	0x74, 0x65, 0x72, 0x52, 0x09, 0x67, 0x61, 0x73, 0x52, 0x65, 0x66, 0x75, 0x6e, 0x64, 0x12, 0x4d,
 	0x0a, 0x10, 0x73, 0x74, 0x61, 0x74, 0x65, 0x5f, 0x67, 0x61, 0x73, 0x5f, 0x72, 0x65, 0x66, 0x75,
 	0x6e, 0x64, 0x18, 0x0a, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x23, 0x2e, 0x63, 0x6c, 0x69, 0x63, 0x6b,
 	0x68, 0x6f, 0x75, 0x73, 0x65, 0x2e, 0x76, 0x31, 0x2e, 0x4e, 0x75, 0x6c, 0x6c, 0x61, 0x62, 0x6c,
-	0x65, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x0e, 0x73,
+	0x65, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x0e, 0x73,
 	0x74, 0x61, 0x74, 0x65, 0x47, 0x61, 0x73, 0x52, 0x65, 0x66, 0x75, 0x6e, 0x64, 0x12, 0x1d, 0x0a,
 	0x09, 0x70, 0x61, 0x67, 0x65, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x18, 0xe1, 0xa7, 0x12, 0x20, 0x01,
 	0x28, 0x05, 0x52, 0x08, 0x70, 0x61, 0x67, 0x65, 0x53, 0x69, 0x7a, 0x65, 0x12, 0x1f, 0x0a, 0x0a,
@@ -637,27 +637,27 @@ var file_canonical_execution_transaction_gas_proto_goTypes = []any{
 	(*ListCanonicalExecutionTransactionGasResponse)(nil), // 2: clickhouse.v1.ListCanonicalExecutionTransactionGasResponse
 	(*GetCanonicalExecutionTransactionGasRequest)(nil),   // 3: clickhouse.v1.GetCanonicalExecutionTransactionGasRequest
 	(*GetCanonicalExecutionTransactionGasResponse)(nil),  // 4: clickhouse.v1.GetCanonicalExecutionTransactionGasResponse
-	(*wrapperspb.StringValue)(nil),                       // 5: google.protobuf.StringValue
+	(*wrapperspb.UInt64Value)(nil),                       // 5: google.protobuf.UInt64Value
 	(*StringFilter)(nil),                                 // 6: clickhouse.v1.StringFilter
 	(*UInt64Filter)(nil),                                 // 7: clickhouse.v1.UInt64Filter
 	(*UInt32Filter)(nil),                                 // 8: clickhouse.v1.UInt32Filter
-	(*NullableStringFilter)(nil),                         // 9: clickhouse.v1.NullableStringFilter
+	(*NullableUInt64Filter)(nil),                         // 9: clickhouse.v1.NullableUInt64Filter
 }
 var file_canonical_execution_transaction_gas_proto_depIdxs = []int32{
-	5,  // 0: clickhouse.v1.CanonicalExecutionTransactionGas.execution_gas_used:type_name -> google.protobuf.StringValue
-	5,  // 1: clickhouse.v1.CanonicalExecutionTransactionGas.state_gas_used:type_name -> google.protobuf.StringValue
-	5,  // 2: clickhouse.v1.CanonicalExecutionTransactionGas.gas_refund:type_name -> google.protobuf.StringValue
-	5,  // 3: clickhouse.v1.CanonicalExecutionTransactionGas.state_gas_refund:type_name -> google.protobuf.StringValue
+	5,  // 0: clickhouse.v1.CanonicalExecutionTransactionGas.execution_gas_used:type_name -> google.protobuf.UInt64Value
+	5,  // 1: clickhouse.v1.CanonicalExecutionTransactionGas.state_gas_used:type_name -> google.protobuf.UInt64Value
+	5,  // 2: clickhouse.v1.CanonicalExecutionTransactionGas.gas_refund:type_name -> google.protobuf.UInt64Value
+	5,  // 3: clickhouse.v1.CanonicalExecutionTransactionGas.state_gas_refund:type_name -> google.protobuf.UInt64Value
 	6,  // 4: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.meta_network_name:type_name -> clickhouse.v1.StringFilter
 	7,  // 5: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.block_number:type_name -> clickhouse.v1.UInt64Filter
 	6,  // 6: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.transaction_hash:type_name -> clickhouse.v1.StringFilter
 	8,  // 7: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.updated_date_time:type_name -> clickhouse.v1.UInt32Filter
 	7,  // 8: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.transaction_index:type_name -> clickhouse.v1.UInt64Filter
-	6,  // 9: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.gas_used:type_name -> clickhouse.v1.StringFilter
-	9,  // 10: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.execution_gas_used:type_name -> clickhouse.v1.NullableStringFilter
-	9,  // 11: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.state_gas_used:type_name -> clickhouse.v1.NullableStringFilter
-	9,  // 12: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.gas_refund:type_name -> clickhouse.v1.NullableStringFilter
-	9,  // 13: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.state_gas_refund:type_name -> clickhouse.v1.NullableStringFilter
+	7,  // 9: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.gas_used:type_name -> clickhouse.v1.UInt64Filter
+	9,  // 10: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.execution_gas_used:type_name -> clickhouse.v1.NullableUInt64Filter
+	9,  // 11: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.state_gas_used:type_name -> clickhouse.v1.NullableUInt64Filter
+	9,  // 12: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.gas_refund:type_name -> clickhouse.v1.NullableUInt64Filter
+	9,  // 13: clickhouse.v1.ListCanonicalExecutionTransactionGasRequest.state_gas_refund:type_name -> clickhouse.v1.NullableUInt64Filter
 	0,  // 14: clickhouse.v1.ListCanonicalExecutionTransactionGasResponse.canonical_execution_transaction_gas:type_name -> clickhouse.v1.CanonicalExecutionTransactionGas
 	0,  // 15: clickhouse.v1.GetCanonicalExecutionTransactionGasResponse.item:type_name -> clickhouse.v1.CanonicalExecutionTransactionGas
 	1,  // 16: clickhouse.v1.CanonicalExecutionTransactionGasService.List:input_type -> clickhouse.v1.ListCanonicalExecutionTransactionGasRequest

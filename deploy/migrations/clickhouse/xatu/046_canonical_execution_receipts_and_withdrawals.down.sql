@@ -1,7 +1,7 @@
-DROP TABLE IF EXISTS canonical_execution_withdrawal ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS canonical_execution_receipt ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS canonical_execution_withdrawal_local ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS canonical_execution_receipt_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS canonical_execution_withdrawal ON CLUSTER '{cluster}' SYNC;
+DROP TABLE IF EXISTS canonical_execution_receipt ON CLUSTER '{cluster}' SYNC;
+DROP TABLE IF EXISTS canonical_execution_withdrawal_local ON CLUSTER '{cluster}' SYNC;
+DROP TABLE IF EXISTS canonical_execution_receipt_local ON CLUSTER '{cluster}' SYNC;
 
 ALTER TABLE canonical_execution_transaction ON CLUSTER '{cluster}'
     DROP COLUMN IF EXISTS access_list_storage_keys,

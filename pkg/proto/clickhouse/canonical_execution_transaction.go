@@ -455,32 +455,28 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 	// Add filter for column: max_priority_fee_per_gas
 	if req.MaxPriorityFeePerGas != nil {
 		switch filter := req.MaxPriorityFeePerGas.Filter.(type) {
-		case *NullableUInt64Filter_Eq:
+		case *UInt64Filter_Eq:
 			qb.AddCondition("max_priority_fee_per_gas", "=", filter.Eq)
-		case *NullableUInt64Filter_Ne:
+		case *UInt64Filter_Ne:
 			qb.AddCondition("max_priority_fee_per_gas", "!=", filter.Ne)
-		case *NullableUInt64Filter_Lt:
+		case *UInt64Filter_Lt:
 			qb.AddCondition("max_priority_fee_per_gas", "<", filter.Lt)
-		case *NullableUInt64Filter_Lte:
+		case *UInt64Filter_Lte:
 			qb.AddCondition("max_priority_fee_per_gas", "<=", filter.Lte)
-		case *NullableUInt64Filter_Gt:
+		case *UInt64Filter_Gt:
 			qb.AddCondition("max_priority_fee_per_gas", ">", filter.Gt)
-		case *NullableUInt64Filter_Gte:
+		case *UInt64Filter_Gte:
 			qb.AddCondition("max_priority_fee_per_gas", ">=", filter.Gte)
-		case *NullableUInt64Filter_Between:
+		case *UInt64Filter_Between:
 			qb.AddBetweenCondition("max_priority_fee_per_gas", filter.Between.Min, filter.Between.Max.GetValue())
-		case *NullableUInt64Filter_In:
+		case *UInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("max_priority_fee_per_gas", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *NullableUInt64Filter_NotIn:
+		case *UInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("max_priority_fee_per_gas", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableUInt64Filter_IsNull:
-			qb.AddIsNullCondition("max_priority_fee_per_gas")
-		case *NullableUInt64Filter_IsNotNull:
-			qb.AddIsNotNullCondition("max_priority_fee_per_gas")
 		default:
 			// Unsupported filter type
 		}
@@ -489,32 +485,28 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 	// Add filter for column: max_fee_per_gas
 	if req.MaxFeePerGas != nil {
 		switch filter := req.MaxFeePerGas.Filter.(type) {
-		case *NullableUInt64Filter_Eq:
+		case *UInt64Filter_Eq:
 			qb.AddCondition("max_fee_per_gas", "=", filter.Eq)
-		case *NullableUInt64Filter_Ne:
+		case *UInt64Filter_Ne:
 			qb.AddCondition("max_fee_per_gas", "!=", filter.Ne)
-		case *NullableUInt64Filter_Lt:
+		case *UInt64Filter_Lt:
 			qb.AddCondition("max_fee_per_gas", "<", filter.Lt)
-		case *NullableUInt64Filter_Lte:
+		case *UInt64Filter_Lte:
 			qb.AddCondition("max_fee_per_gas", "<=", filter.Lte)
-		case *NullableUInt64Filter_Gt:
+		case *UInt64Filter_Gt:
 			qb.AddCondition("max_fee_per_gas", ">", filter.Gt)
-		case *NullableUInt64Filter_Gte:
+		case *UInt64Filter_Gte:
 			qb.AddCondition("max_fee_per_gas", ">=", filter.Gte)
-		case *NullableUInt64Filter_Between:
+		case *UInt64Filter_Between:
 			qb.AddBetweenCondition("max_fee_per_gas", filter.Between.Min, filter.Between.Max.GetValue())
-		case *NullableUInt64Filter_In:
+		case *UInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("max_fee_per_gas", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *NullableUInt64Filter_NotIn:
+		case *UInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("max_fee_per_gas", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableUInt64Filter_IsNull:
-			qb.AddIsNullCondition("max_fee_per_gas")
-		case *NullableUInt64Filter_IsNotNull:
-			qb.AddIsNotNullCondition("max_fee_per_gas")
 		default:
 			// Unsupported filter type
 		}
@@ -617,6 +609,74 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("n_input_nonzero_bytes", UInt32SliceToInterface(filter.NotIn.Values))
 			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: max_priority_fee_per_gas_value
+	if req.MaxPriorityFeePerGasValue != nil {
+		switch filter := req.MaxPriorityFeePerGasValue.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("max_priority_fee_per_gas_value", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("max_priority_fee_per_gas_value", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("max_priority_fee_per_gas_value", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("max_priority_fee_per_gas_value", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("max_priority_fee_per_gas_value", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("max_priority_fee_per_gas_value", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("max_priority_fee_per_gas_value", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("max_priority_fee_per_gas_value", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("max_priority_fee_per_gas_value", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("max_priority_fee_per_gas_value")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("max_priority_fee_per_gas_value")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: max_fee_per_gas_value
+	if req.MaxFeePerGasValue != nil {
+		switch filter := req.MaxFeePerGasValue.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("max_fee_per_gas_value", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("max_fee_per_gas_value", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("max_fee_per_gas_value", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("max_fee_per_gas_value", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("max_fee_per_gas_value", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("max_fee_per_gas_value", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("max_fee_per_gas_value", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("max_fee_per_gas_value", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("max_fee_per_gas_value", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("max_fee_per_gas_value")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("max_fee_per_gas_value")
 		default:
 			// Unsupported filter type
 		}
@@ -971,7 +1031,7 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "transaction_index", "transaction_hash", "nonce", "from_address", "to_address", "value", "input", "gas_limit", "gas_used", "gas_price", "transaction_type", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_fee_per_blob_gas", "blob_versioned_hashes", "authorization_chain_ids", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
+		validFields := []string{"updated_date_time", "block_number", "transaction_index", "transaction_hash", "nonce", "from_address", "to_address", "value", "input", "gas_limit", "gas_used", "gas_price", "transaction_type", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_priority_fee_per_gas_value", "max_fee_per_gas_value", "max_fee_per_blob_gas", "blob_versioned_hashes", "authorization_chain_ids", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -983,7 +1043,7 @@ func BuildListCanonicalExecutionTransactionQuery(req *ListCanonicalExecutionTran
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "nonce", "from_address", "to_address", "toString(`value`) AS `value`", "input", "gas_limit", "gas_used", "toString(`gas_price`) AS `gas_price`", "toUInt32(`transaction_type`) AS `transaction_type`", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_fee_per_blob_gas", "blob_versioned_hashes", "arrayMap(x -> toString(x), `authorization_chain_ids`) AS `authorization_chain_ids`", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "nonce", "from_address", "to_address", "toString(`value`) AS `value`", "input", "gas_limit", "gas_used", "toString(`gas_price`) AS `gas_price`", "toUInt32(`transaction_type`) AS `transaction_type`", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_priority_fee_per_gas_value", "max_fee_per_gas_value", "max_fee_per_blob_gas", "blob_versioned_hashes", "arrayMap(x -> toString(x), `authorization_chain_ids`) AS `authorization_chain_ids`", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
 
 	return BuildParameterizedQuery("canonical_execution_transaction", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1003,7 +1063,7 @@ func BuildGetCanonicalExecutionTransactionQuery(req *GetCanonicalExecutionTransa
 	orderByClause := " ORDER BY meta_network_name, block_number, transaction_hash"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "nonce", "from_address", "to_address", "toString(`value`) AS `value`", "input", "gas_limit", "gas_used", "toString(`gas_price`) AS `gas_price`", "toUInt32(`transaction_type`) AS `transaction_type`", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_fee_per_blob_gas", "blob_versioned_hashes", "arrayMap(x -> toString(x), `authorization_chain_ids`) AS `authorization_chain_ids`", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "nonce", "from_address", "to_address", "toString(`value`) AS `value`", "input", "gas_limit", "gas_used", "toString(`gas_price`) AS `gas_price`", "toUInt32(`transaction_type`) AS `transaction_type`", "max_priority_fee_per_gas", "max_fee_per_gas", "success", "n_input_bytes", "n_input_zero_bytes", "n_input_nonzero_bytes", "meta_network_name", "max_priority_fee_per_gas_value", "max_fee_per_gas_value", "max_fee_per_blob_gas", "blob_versioned_hashes", "arrayMap(x -> toString(x), `authorization_chain_ids`) AS `authorization_chain_ids`", "authorization_addresses", "authorization_nonces", "authorization_authorities", "n_access_list_addresses", "access_list_addresses", "access_list_storage_key_counts", "access_list_storage_keys"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_execution_transaction", columns, qb, orderByClause, 1, 0, options...)

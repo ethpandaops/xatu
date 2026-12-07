@@ -177,27 +177,27 @@ func BuildListCanonicalExecutionTransactionGasQuery(req *ListCanonicalExecutionT
 	// Add filter for column: gas_used
 	if req.GasUsed != nil {
 		switch filter := req.GasUsed.Filter.(type) {
-		case *StringFilter_Eq:
+		case *UInt64Filter_Eq:
 			qb.AddCondition("gas_used", "=", filter.Eq)
-		case *StringFilter_Ne:
+		case *UInt64Filter_Ne:
 			qb.AddCondition("gas_used", "!=", filter.Ne)
-		case *StringFilter_Contains:
-			qb.AddLikeCondition("gas_used", "%" + filter.Contains + "%")
-		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("gas_used", filter.StartsWith + "%")
-		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("gas_used", "%" + filter.EndsWith)
-		case *StringFilter_Like:
-			qb.AddLikeCondition("gas_used", filter.Like)
-		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("gas_used", filter.NotLike)
-		case *StringFilter_In:
+		case *UInt64Filter_Lt:
+			qb.AddCondition("gas_used", "<", filter.Lt)
+		case *UInt64Filter_Lte:
+			qb.AddCondition("gas_used", "<=", filter.Lte)
+		case *UInt64Filter_Gt:
+			qb.AddCondition("gas_used", ">", filter.Gt)
+		case *UInt64Filter_Gte:
+			qb.AddCondition("gas_used", ">=", filter.Gte)
+		case *UInt64Filter_Between:
+			qb.AddBetweenCondition("gas_used", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt64Filter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("gas_used", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("gas_used", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *StringFilter_NotIn:
+		case *UInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("gas_used", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("gas_used", UInt64SliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -207,31 +207,31 @@ func BuildListCanonicalExecutionTransactionGasQuery(req *ListCanonicalExecutionT
 	// Add filter for column: execution_gas_used
 	if req.ExecutionGasUsed != nil {
 		switch filter := req.ExecutionGasUsed.Filter.(type) {
-		case *NullableStringFilter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("execution_gas_used", "=", filter.Eq)
-		case *NullableStringFilter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("execution_gas_used", "!=", filter.Ne)
-		case *NullableStringFilter_Contains:
-			qb.AddLikeCondition("execution_gas_used", "%" + filter.Contains + "%")
-		case *NullableStringFilter_StartsWith:
-			qb.AddLikeCondition("execution_gas_used", filter.StartsWith + "%")
-		case *NullableStringFilter_EndsWith:
-			qb.AddLikeCondition("execution_gas_used", "%" + filter.EndsWith)
-		case *NullableStringFilter_Like:
-			qb.AddLikeCondition("execution_gas_used", filter.Like)
-		case *NullableStringFilter_NotLike:
-			qb.AddNotLikeCondition("execution_gas_used", filter.NotLike)
-		case *NullableStringFilter_In:
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("execution_gas_used", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("execution_gas_used", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("execution_gas_used", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("execution_gas_used", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("execution_gas_used", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("execution_gas_used", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("execution_gas_used", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *NullableStringFilter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("execution_gas_used", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("execution_gas_used", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableStringFilter_IsNull:
+		case *NullableUInt64Filter_IsNull:
 			qb.AddIsNullCondition("execution_gas_used")
-		case *NullableStringFilter_IsNotNull:
+		case *NullableUInt64Filter_IsNotNull:
 			qb.AddIsNotNullCondition("execution_gas_used")
 		default:
 			// Unsupported filter type
@@ -241,31 +241,31 @@ func BuildListCanonicalExecutionTransactionGasQuery(req *ListCanonicalExecutionT
 	// Add filter for column: state_gas_used
 	if req.StateGasUsed != nil {
 		switch filter := req.StateGasUsed.Filter.(type) {
-		case *NullableStringFilter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("state_gas_used", "=", filter.Eq)
-		case *NullableStringFilter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("state_gas_used", "!=", filter.Ne)
-		case *NullableStringFilter_Contains:
-			qb.AddLikeCondition("state_gas_used", "%" + filter.Contains + "%")
-		case *NullableStringFilter_StartsWith:
-			qb.AddLikeCondition("state_gas_used", filter.StartsWith + "%")
-		case *NullableStringFilter_EndsWith:
-			qb.AddLikeCondition("state_gas_used", "%" + filter.EndsWith)
-		case *NullableStringFilter_Like:
-			qb.AddLikeCondition("state_gas_used", filter.Like)
-		case *NullableStringFilter_NotLike:
-			qb.AddNotLikeCondition("state_gas_used", filter.NotLike)
-		case *NullableStringFilter_In:
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("state_gas_used", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("state_gas_used", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("state_gas_used", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("state_gas_used", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("state_gas_used", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("state_gas_used", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("state_gas_used", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *NullableStringFilter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("state_gas_used", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("state_gas_used", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableStringFilter_IsNull:
+		case *NullableUInt64Filter_IsNull:
 			qb.AddIsNullCondition("state_gas_used")
-		case *NullableStringFilter_IsNotNull:
+		case *NullableUInt64Filter_IsNotNull:
 			qb.AddIsNotNullCondition("state_gas_used")
 		default:
 			// Unsupported filter type
@@ -275,31 +275,31 @@ func BuildListCanonicalExecutionTransactionGasQuery(req *ListCanonicalExecutionT
 	// Add filter for column: gas_refund
 	if req.GasRefund != nil {
 		switch filter := req.GasRefund.Filter.(type) {
-		case *NullableStringFilter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("gas_refund", "=", filter.Eq)
-		case *NullableStringFilter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("gas_refund", "!=", filter.Ne)
-		case *NullableStringFilter_Contains:
-			qb.AddLikeCondition("gas_refund", "%" + filter.Contains + "%")
-		case *NullableStringFilter_StartsWith:
-			qb.AddLikeCondition("gas_refund", filter.StartsWith + "%")
-		case *NullableStringFilter_EndsWith:
-			qb.AddLikeCondition("gas_refund", "%" + filter.EndsWith)
-		case *NullableStringFilter_Like:
-			qb.AddLikeCondition("gas_refund", filter.Like)
-		case *NullableStringFilter_NotLike:
-			qb.AddNotLikeCondition("gas_refund", filter.NotLike)
-		case *NullableStringFilter_In:
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("gas_refund", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("gas_refund", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("gas_refund", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("gas_refund", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("gas_refund", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("gas_refund", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("gas_refund", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *NullableStringFilter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("gas_refund", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("gas_refund", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableStringFilter_IsNull:
+		case *NullableUInt64Filter_IsNull:
 			qb.AddIsNullCondition("gas_refund")
-		case *NullableStringFilter_IsNotNull:
+		case *NullableUInt64Filter_IsNotNull:
 			qb.AddIsNotNullCondition("gas_refund")
 		default:
 			// Unsupported filter type
@@ -309,31 +309,31 @@ func BuildListCanonicalExecutionTransactionGasQuery(req *ListCanonicalExecutionT
 	// Add filter for column: state_gas_refund
 	if req.StateGasRefund != nil {
 		switch filter := req.StateGasRefund.Filter.(type) {
-		case *NullableStringFilter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("state_gas_refund", "=", filter.Eq)
-		case *NullableStringFilter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("state_gas_refund", "!=", filter.Ne)
-		case *NullableStringFilter_Contains:
-			qb.AddLikeCondition("state_gas_refund", "%" + filter.Contains + "%")
-		case *NullableStringFilter_StartsWith:
-			qb.AddLikeCondition("state_gas_refund", filter.StartsWith + "%")
-		case *NullableStringFilter_EndsWith:
-			qb.AddLikeCondition("state_gas_refund", "%" + filter.EndsWith)
-		case *NullableStringFilter_Like:
-			qb.AddLikeCondition("state_gas_refund", filter.Like)
-		case *NullableStringFilter_NotLike:
-			qb.AddNotLikeCondition("state_gas_refund", filter.NotLike)
-		case *NullableStringFilter_In:
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("state_gas_refund", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("state_gas_refund", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("state_gas_refund", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("state_gas_refund", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("state_gas_refund", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("state_gas_refund", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("state_gas_refund", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *NullableStringFilter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("state_gas_refund", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("state_gas_refund", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableStringFilter_IsNull:
+		case *NullableUInt64Filter_IsNull:
 			qb.AddIsNullCondition("state_gas_refund")
-		case *NullableStringFilter_IsNotNull:
+		case *NullableUInt64Filter_IsNotNull:
 			qb.AddIsNotNullCondition("state_gas_refund")
 		default:
 			// Unsupported filter type
@@ -377,7 +377,7 @@ func BuildListCanonicalExecutionTransactionGasQuery(req *ListCanonicalExecutionT
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "toString(`gas_used`) AS `gas_used`", "toString(`execution_gas_used`) AS `execution_gas_used`", "toString(`state_gas_used`) AS `state_gas_used`", "toString(`gas_refund`) AS `gas_refund`", "toString(`state_gas_refund`) AS `state_gas_refund`", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "gas_used", "execution_gas_used", "state_gas_used", "gas_refund", "state_gas_refund", "meta_network_name"}
 
 	return BuildParameterizedQuery("canonical_execution_transaction_gas", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -397,7 +397,7 @@ func BuildGetCanonicalExecutionTransactionGasQuery(req *GetCanonicalExecutionTra
 	orderByClause := " ORDER BY meta_network_name, block_number, transaction_hash"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "toString(`gas_used`) AS `gas_used`", "toString(`execution_gas_used`) AS `execution_gas_used`", "toString(`state_gas_used`) AS `state_gas_used`", "toString(`gas_refund`) AS `gas_refund`", "toString(`state_gas_refund`) AS `state_gas_refund`", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "gas_used", "execution_gas_used", "state_gas_used", "gas_refund", "state_gas_refund", "meta_network_name"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_execution_transaction_gas", columns, qb, orderByClause, 1, 0, options...)

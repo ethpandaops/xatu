@@ -654,6 +654,40 @@ func BuildListCanonicalExecutionBlockQuery(req *ListCanonicalExecutionBlockReque
 		}
 	}
 
+	// Add filter for column: uncles_hash
+	if req.UnclesHash != nil {
+		switch filter := req.UnclesHash.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("uncles_hash", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("uncles_hash", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("uncles_hash", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("uncles_hash", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("uncles_hash", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("uncles_hash", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("uncles_hash", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("uncles_hash", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("uncles_hash", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("uncles_hash")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("uncles_hash")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: transactions_root
 	if req.TransactionsRoot != nil {
 		switch filter := req.TransactionsRoot.Filter.(type) {
@@ -790,6 +824,40 @@ func BuildListCanonicalExecutionBlockQuery(req *ListCanonicalExecutionBlockReque
 		}
 	}
 
+	// Add filter for column: nonce
+	if req.Nonce != nil {
+		switch filter := req.Nonce.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("nonce", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("nonce", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("nonce", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("nonce", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("nonce", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("nonce", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("nonce", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("nonce", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("nonce", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("nonce")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("nonce")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: withdrawals_root
 	if req.WithdrawalsRoot != nil {
 		switch filter := req.WithdrawalsRoot.Filter.(type) {
@@ -858,6 +926,40 @@ func BuildListCanonicalExecutionBlockQuery(req *ListCanonicalExecutionBlockReque
 		}
 	}
 
+	// Add filter for column: difficulty
+	if req.Difficulty != nil {
+		switch filter := req.Difficulty.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("difficulty", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("difficulty", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("difficulty", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("difficulty", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("difficulty", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("difficulty", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("difficulty", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("difficulty", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("difficulty", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("difficulty")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("difficulty")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -883,7 +985,7 @@ func BuildListCanonicalExecutionBlockQuery(req *ListCanonicalExecutionBlockReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_date_time", "block_number", "block_hash", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "parent_hash", "state_root", "blob_gas_used", "excess_blob_gas", "parent_beacon_block_root", "requests_hash", "block_access_list_hash", "slot_number", "transactions_root", "receipts_root", "logs_bloom", "mix_hash", "withdrawals_root", "size"}
+		validFields := []string{"updated_date_time", "block_date_time", "block_number", "block_hash", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "parent_hash", "state_root", "blob_gas_used", "excess_blob_gas", "parent_beacon_block_root", "requests_hash", "block_access_list_hash", "slot_number", "uncles_hash", "transactions_root", "receipts_root", "logs_bloom", "mix_hash", "nonce", "withdrawals_root", "size", "difficulty"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -895,7 +997,7 @@ func BuildListCanonicalExecutionBlockQuery(req *ListCanonicalExecutionBlockReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "NULLIF(`parent_hash`, repeat('\x00', 66)) AS `parent_hash`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "blob_gas_used", "excess_blob_gas", "NULLIF(`parent_beacon_block_root`, repeat('\x00', 66)) AS `parent_beacon_block_root`", "NULLIF(`requests_hash`, repeat('\x00', 66)) AS `requests_hash`", "NULLIF(`block_access_list_hash`, repeat('\x00', 66)) AS `block_access_list_hash`", "slot_number", "NULLIF(`transactions_root`, repeat('\x00', 66)) AS `transactions_root`", "NULLIF(`receipts_root`, repeat('\x00', 66)) AS `receipts_root`", "logs_bloom", "NULLIF(`mix_hash`, repeat('\x00', 66)) AS `mix_hash`", "NULLIF(`withdrawals_root`, repeat('\x00', 66)) AS `withdrawals_root`", "size"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "NULLIF(`parent_hash`, repeat('\x00', 66)) AS `parent_hash`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "blob_gas_used", "excess_blob_gas", "NULLIF(`parent_beacon_block_root`, repeat('\x00', 66)) AS `parent_beacon_block_root`", "NULLIF(`requests_hash`, repeat('\x00', 66)) AS `requests_hash`", "NULLIF(`block_access_list_hash`, repeat('\x00', 66)) AS `block_access_list_hash`", "slot_number", "uncles_hash", "NULLIF(`transactions_root`, repeat('\x00', 66)) AS `transactions_root`", "NULLIF(`receipts_root`, repeat('\x00', 66)) AS `receipts_root`", "logs_bloom", "NULLIF(`mix_hash`, repeat('\x00', 66)) AS `mix_hash`", "NULLIF(`nonce`, repeat('\x00', 18)) AS `nonce`", "NULLIF(`withdrawals_root`, repeat('\x00', 66)) AS `withdrawals_root`", "size", "difficulty"}
 
 	return BuildParameterizedQuery("canonical_execution_block", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -915,7 +1017,7 @@ func BuildGetCanonicalExecutionBlockQuery(req *GetCanonicalExecutionBlockRequest
 	orderByClause := " ORDER BY meta_network_name, block_number"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "NULLIF(`parent_hash`, repeat('\x00', 66)) AS `parent_hash`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "blob_gas_used", "excess_blob_gas", "NULLIF(`parent_beacon_block_root`, repeat('\x00', 66)) AS `parent_beacon_block_root`", "NULLIF(`requests_hash`, repeat('\x00', 66)) AS `requests_hash`", "NULLIF(`block_access_list_hash`, repeat('\x00', 66)) AS `block_access_list_hash`", "slot_number", "NULLIF(`transactions_root`, repeat('\x00', 66)) AS `transactions_root`", "NULLIF(`receipts_root`, repeat('\x00', 66)) AS `receipts_root`", "logs_bloom", "NULLIF(`mix_hash`, repeat('\x00', 66)) AS `mix_hash`", "NULLIF(`withdrawals_root`, repeat('\x00', 66)) AS `withdrawals_root`", "size"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "NULLIF(`parent_hash`, repeat('\x00', 66)) AS `parent_hash`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "blob_gas_used", "excess_blob_gas", "NULLIF(`parent_beacon_block_root`, repeat('\x00', 66)) AS `parent_beacon_block_root`", "NULLIF(`requests_hash`, repeat('\x00', 66)) AS `requests_hash`", "NULLIF(`block_access_list_hash`, repeat('\x00', 66)) AS `block_access_list_hash`", "slot_number", "uncles_hash", "NULLIF(`transactions_root`, repeat('\x00', 66)) AS `transactions_root`", "NULLIF(`receipts_root`, repeat('\x00', 66)) AS `receipts_root`", "logs_bloom", "NULLIF(`mix_hash`, repeat('\x00', 66)) AS `mix_hash`", "NULLIF(`nonce`, repeat('\x00', 18)) AS `nonce`", "NULLIF(`withdrawals_root`, repeat('\x00', 66)) AS `withdrawals_root`", "size", "difficulty"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_execution_block", columns, qb, orderByClause, 1, 0, options...)

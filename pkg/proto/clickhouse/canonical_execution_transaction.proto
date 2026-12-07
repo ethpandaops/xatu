@@ -29,16 +29,16 @@ message CanonicalExecutionTransaction {
   google.protobuf.StringValue input = 19;
   // The transaction gas limit
   uint64 gas_limit = 20;
-  // The transaction gas used
+  // The transaction gas used, as the receipt charges it. After EIP-8037 the block's gas_used is max(execution gas, state gas) rather than the total of these, so the two no longer add up. canonical_execution_transaction_gas holds the split
   uint64 gas_used = 21;
   // The transaction gas price
   string gas_price = 22;
   // The transaction type
   uint32 transaction_type = 23;
-  // The transaction max priority fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1
-  google.protobuf.UInt64Value max_priority_fee_per_gas = 24;
-  // The transaction max fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1
-  google.protobuf.UInt64Value max_fee_per_gas = 25;
+  // The transaction max priority fee per gas
+  uint64 max_priority_fee_per_gas = 24;
+  // The transaction max fee per gas
+  uint64 max_fee_per_gas = 25;
   // The transaction success
   bool success = 26;
   // The transaction input bytes
@@ -49,26 +49,30 @@ message CanonicalExecutionTransaction {
   uint32 n_input_nonzero_bytes = 29;
   // Ethereum network name
   string meta_network_name = 30;
+  // The transaction max priority fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1. Supersedes max_priority_fee_per_gas, which cannot tell that from a tip of zero
+  google.protobuf.UInt64Value max_priority_fee_per_gas_value = 31;
+  // The transaction max fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1. Supersedes max_fee_per_gas, which cannot tell that from a cap of zero
+  google.protobuf.UInt64Value max_fee_per_gas_value = 32;
   // The transaction max fee per blob gas (EIP-4844). Null on a transaction that carries no blobs
-  google.protobuf.UInt64Value max_fee_per_blob_gas = 31;
+  google.protobuf.UInt64Value max_fee_per_blob_gas = 33;
   // The versioned hash of each blob the transaction carries (EIP-4844)
-  repeated string blob_versioned_hashes = 32;
+  repeated string blob_versioned_hashes = 34;
   // The chain ID of each EIP-7702 authorization in a set code transaction
-  repeated string authorization_chain_ids = 33;
+  repeated string authorization_chain_ids = 35;
   // The address each EIP-7702 authorization delegates its authority's code to
-  repeated string authorization_addresses = 34;
+  repeated string authorization_addresses = 36;
   // The authority nonce of each EIP-7702 authorization
-  repeated uint64 authorization_nonces = 35;
+  repeated uint64 authorization_nonces = 37;
   // The account that signed each EIP-7702 authorization, recovered from its signature. Empty when the signature does not recover, which the protocol ignores rather than rejecting the transaction for
-  repeated string authorization_authorities = 36;
+  repeated string authorization_authorities = 38;
   // The number of addresses in the transaction's EIP-2930 access list. Null on a transaction type that signs no access list, which is type 0, and zero on a typed transaction that signs an empty one
-  google.protobuf.UInt32Value n_access_list_addresses = 37;
+  google.protobuf.UInt32Value n_access_list_addresses = 39;
   // The addresses of the transaction's EIP-2930 access list, in order
-  repeated string access_list_addresses = 38;
+  repeated string access_list_addresses = 40;
   // How many storage keys each address of the access list claims, in the same order as access_list_addresses
-  repeated uint32 access_list_storage_key_counts = 39;
+  repeated uint32 access_list_storage_key_counts = 41;
   // The storage keys of the transaction's EIP-2930 access list, belonging to the addresses in order: the first access_list_storage_key_counts[1] of them to the first address, and so on
-  repeated string access_list_storage_keys = 40;
+  repeated string access_list_storage_keys = 42;
 }
 
 // Request for listing canonical_execution_transaction records
@@ -98,16 +102,16 @@ message ListCanonicalExecutionTransactionRequest {
   NullableStringFilter input = 10;
   // Filter by gas_limit - The transaction gas limit (optional)
   UInt64Filter gas_limit = 11;
-  // Filter by gas_used - The transaction gas used (optional)
+  // Filter by gas_used - The transaction gas used, as the receipt charges it. After EIP-8037 the block's gas_used is max(execution gas, state gas) rather than the total of these, so the two no longer add up. canonical_execution_transaction_gas holds the split (optional)
   UInt64Filter gas_used = 12;
   // Filter by gas_price - The transaction gas price (optional)
   StringFilter gas_price = 13;
   // Filter by transaction_type - The transaction type (optional)
   UInt32Filter transaction_type = 14;
-  // Filter by max_priority_fee_per_gas - The transaction max priority fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1 (optional)
-  NullableUInt64Filter max_priority_fee_per_gas = 15;
-  // Filter by max_fee_per_gas - The transaction max fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1 (optional)
-  NullableUInt64Filter max_fee_per_gas = 16;
+  // Filter by max_priority_fee_per_gas - The transaction max priority fee per gas (optional)
+  UInt64Filter max_priority_fee_per_gas = 15;
+  // Filter by max_fee_per_gas - The transaction max fee per gas (optional)
+  UInt64Filter max_fee_per_gas = 16;
   // Filter by success - The transaction success (optional)
   BoolFilter success = 17;
   // Filter by n_input_bytes - The transaction input bytes (optional)
@@ -116,26 +120,30 @@ message ListCanonicalExecutionTransactionRequest {
   UInt32Filter n_input_zero_bytes = 19;
   // Filter by n_input_nonzero_bytes - The transaction input nonzero bytes (optional)
   UInt32Filter n_input_nonzero_bytes = 20;
+  // Filter by max_priority_fee_per_gas_value - The transaction max priority fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1. Supersedes max_priority_fee_per_gas, which cannot tell that from a tip of zero (optional)
+  NullableUInt64Filter max_priority_fee_per_gas_value = 21;
+  // Filter by max_fee_per_gas_value - The transaction max fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1. Supersedes max_fee_per_gas, which cannot tell that from a cap of zero (optional)
+  NullableUInt64Filter max_fee_per_gas_value = 22;
   // Filter by max_fee_per_blob_gas - The transaction max fee per blob gas (EIP-4844). Null on a transaction that carries no blobs (optional)
-  NullableUInt64Filter max_fee_per_blob_gas = 21;
+  NullableUInt64Filter max_fee_per_blob_gas = 23;
   // Filter by blob_versioned_hashes - The versioned hash of each blob the transaction carries (EIP-4844) (optional)
-  ArrayStringFilter blob_versioned_hashes = 22;
+  ArrayStringFilter blob_versioned_hashes = 24;
   // Filter by authorization_chain_ids - The chain ID of each EIP-7702 authorization in a set code transaction (optional)
-  ArrayStringFilter authorization_chain_ids = 23;
+  ArrayStringFilter authorization_chain_ids = 25;
   // Filter by authorization_addresses - The address each EIP-7702 authorization delegates its authority's code to (optional)
-  ArrayStringFilter authorization_addresses = 24;
+  ArrayStringFilter authorization_addresses = 26;
   // Filter by authorization_nonces - The authority nonce of each EIP-7702 authorization (optional)
-  ArrayUInt64Filter authorization_nonces = 25;
+  ArrayUInt64Filter authorization_nonces = 27;
   // Filter by authorization_authorities - The account that signed each EIP-7702 authorization, recovered from its signature. Empty when the signature does not recover, which the protocol ignores rather than rejecting the transaction for (optional)
-  ArrayStringFilter authorization_authorities = 26;
+  ArrayStringFilter authorization_authorities = 28;
   // Filter by n_access_list_addresses - The number of addresses in the transaction's EIP-2930 access list. Null on a transaction type that signs no access list, which is type 0, and zero on a typed transaction that signs an empty one (optional)
-  NullableUInt32Filter n_access_list_addresses = 27;
+  NullableUInt32Filter n_access_list_addresses = 29;
   // Filter by access_list_addresses - The addresses of the transaction's EIP-2930 access list, in order (optional)
-  ArrayStringFilter access_list_addresses = 28;
+  ArrayStringFilter access_list_addresses = 30;
   // Filter by access_list_storage_key_counts - How many storage keys each address of the access list claims, in the same order as access_list_addresses (optional)
-  ArrayUInt32Filter access_list_storage_key_counts = 29;
+  ArrayUInt32Filter access_list_storage_key_counts = 31;
   // Filter by access_list_storage_keys - The storage keys of the transaction's EIP-2930 access list, belonging to the addresses in order: the first access_list_storage_key_counts[1] of them to the first address, and so on (optional)
-  ArrayStringFilter access_list_storage_keys = 30;
+  ArrayStringFilter access_list_storage_keys = 32;
 
   // The maximum number of canonical_execution_transaction to return.
   // If unspecified, at most 100 items will be returned.

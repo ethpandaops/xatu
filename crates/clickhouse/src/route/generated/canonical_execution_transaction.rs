@@ -21,13 +21,15 @@ pub(crate) struct Batch {
     pub(crate) gas_used: Col<u64>,
     pub(crate) gas_price: Col<u128>,
     pub(crate) transaction_type: Col<u8>,
-    pub(crate) max_priority_fee_per_gas: Nullable<Col<u64>>,
-    pub(crate) max_fee_per_gas: Nullable<Col<u64>>,
+    pub(crate) max_priority_fee_per_gas: Col<u64>,
+    pub(crate) max_fee_per_gas: Col<u64>,
     pub(crate) success: Col<bool>,
     pub(crate) n_input_bytes: Col<u32>,
     pub(crate) n_input_zero_bytes: Col<u32>,
     pub(crate) n_input_nonzero_bytes: Col<u32>,
     pub(crate) meta_network_name: StrCol,
+    pub(crate) max_priority_fee_per_gas_value: Nullable<Col<u64>>,
+    pub(crate) max_fee_per_gas_value: Nullable<Col<u64>>,
     pub(crate) max_fee_per_blob_gas: Nullable<Col<u64>>,
     pub(crate) blob_versioned_hashes: Arr<FixedOwned<66>>,
     pub(crate) authorization_chain_ids: Arr<U256Le>,
@@ -64,6 +66,8 @@ impl crate::route::GeneratedBatch for Batch {
         "n_input_zero_bytes",
         "n_input_nonzero_bytes",
         "meta_network_name",
+        "max_priority_fee_per_gas_value",
+        "max_fee_per_gas_value",
         "max_fee_per_blob_gas",
         "blob_versioned_hashes",
         "authorization_chain_ids",
@@ -104,6 +108,10 @@ impl crate::route::GeneratedBatch for Batch {
         self.n_input_nonzero_bytes
             .encode_into(&mut b, "n_input_nonzero_bytes")?;
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
+        self.max_priority_fee_per_gas_value
+            .encode_into(&mut b, "max_priority_fee_per_gas_value")?;
+        self.max_fee_per_gas_value
+            .encode_into(&mut b, "max_fee_per_gas_value")?;
         self.max_fee_per_blob_gas
             .encode_into(&mut b, "max_fee_per_blob_gas")?;
         self.blob_versioned_hashes
@@ -156,6 +164,11 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("n_input_zero_bytes".into(), self.n_input_zero_bytes.snap(i));
                 r.insert("n_input_nonzero_bytes".into(), self.n_input_nonzero_bytes.snap(i));
                 r.insert("meta_network_name".into(), self.meta_network_name.snap(i));
+                r.insert(
+                    "max_priority_fee_per_gas_value".into(),
+                    self.max_priority_fee_per_gas_value.snap(i),
+                );
+                r.insert("max_fee_per_gas_value".into(), self.max_fee_per_gas_value.snap(i));
                 r.insert("max_fee_per_blob_gas".into(), self.max_fee_per_blob_gas.snap(i));
                 r.insert("blob_versioned_hashes".into(), self.blob_versioned_hashes.snap(i));
                 r.insert(
@@ -239,21 +252,23 @@ impl Flatten for Batch {
             self.gas_used.push(x.gas_used);
             self.gas_price.push(x.gas_price as u128);
             self.transaction_type.push(x.transaction_type as u8);
-            self.max_priority_fee_per_gas.push(fee_cap(
-                x.max_priority_fee_per_gas_value.as_ref().map(|v| v.value),
-                x.max_priority_fee_per_gas,
-                x.transaction_type,
-            ));
-            self.max_fee_per_gas.push(fee_cap(
-                x.max_fee_per_gas_value.as_ref().map(|v| v.value),
-                x.max_fee_per_gas,
-                x.transaction_type,
-            ));
+            self.max_priority_fee_per_gas.push(x.max_priority_fee_per_gas);
+            self.max_fee_per_gas.push(x.max_fee_per_gas);
             self.success.push(x.success);
             self.n_input_bytes.push(x.n_input_bytes);
             self.n_input_zero_bytes.push(x.n_input_zero_bytes);
             self.n_input_nonzero_bytes.push(x.n_input_nonzero_bytes);
             self.meta_network_name.push(network_name(event));
+            self.max_priority_fee_per_gas_value.push(fee_cap(
+                x.max_priority_fee_per_gas_value.as_ref().map(|v| v.value),
+                x.max_priority_fee_per_gas,
+                x.transaction_type,
+            ));
+            self.max_fee_per_gas_value.push(fee_cap(
+                x.max_fee_per_gas_value.as_ref().map(|v| v.value),
+                x.max_fee_per_gas,
+                x.transaction_type,
+            ));
             self.max_fee_per_blob_gas
                 .push(x.max_fee_per_blob_gas.as_ref().map(|v| v.value));
             self.blob_versioned_hashes

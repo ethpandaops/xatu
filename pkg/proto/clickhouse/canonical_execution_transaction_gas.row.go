@@ -18,11 +18,11 @@ type CanonicalExecutionTransactionGasRow struct {
 	BlockNumber uint64 `ch:"block_number" json:"block_number"`
 	TransactionIndex uint64 `ch:"transaction_index" json:"transaction_index"`
 	TransactionHash *string `ch:"transaction_hash" json:"transaction_hash"`
-	GasUsed string `ch:"gas_used" json:"gas_used"`
-	ExecutionGasUsed *string `ch:"execution_gas_used" json:"execution_gas_used"`
-	StateGasUsed *string `ch:"state_gas_used" json:"state_gas_used"`
-	GasRefund *string `ch:"gas_refund" json:"gas_refund"`
-	StateGasRefund *string `ch:"state_gas_refund" json:"state_gas_refund"`
+	GasUsed uint64 `ch:"gas_used" json:"gas_used"`
+	ExecutionGasUsed *uint64 `ch:"execution_gas_used" json:"execution_gas_used"`
+	StateGasUsed *uint64 `ch:"state_gas_used" json:"state_gas_used"`
+	GasRefund *uint64 `ch:"gas_refund" json:"gas_refund"`
+	StateGasRefund *uint64 `ch:"state_gas_refund" json:"state_gas_refund"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 }
 
@@ -43,16 +43,16 @@ func (r *CanonicalExecutionTransactionGasRow) ToProto() *CanonicalExecutionTrans
 	}
 	p.GasUsed = r.GasUsed
 	if r.ExecutionGasUsed != nil {
-		p.ExecutionGasUsed = wrapperspb.String(*r.ExecutionGasUsed)
+		p.ExecutionGasUsed = wrapperspb.UInt64(*r.ExecutionGasUsed)
 	}
 	if r.StateGasUsed != nil {
-		p.StateGasUsed = wrapperspb.String(*r.StateGasUsed)
+		p.StateGasUsed = wrapperspb.UInt64(*r.StateGasUsed)
 	}
 	if r.GasRefund != nil {
-		p.GasRefund = wrapperspb.String(*r.GasRefund)
+		p.GasRefund = wrapperspb.UInt64(*r.GasRefund)
 	}
 	if r.StateGasRefund != nil {
-		p.StateGasRefund = wrapperspb.String(*r.StateGasRefund)
+		p.StateGasRefund = wrapperspb.UInt64(*r.StateGasRefund)
 	}
 	p.MetaNetworkName = r.MetaNetworkName
 	return p

@@ -17236,6 +17236,18 @@ func (m *ExecutionBlock) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if m.Difficulty != nil {
+		size, err := (*wrapperspb.UInt64Value)(m.Difficulty).MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xd2
+	}
 	if m.Size != nil {
 		size, err := (*wrapperspb.UInt64Value)(m.Size).MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -17259,6 +17271,18 @@ func (m *ExecutionBlock) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		dAtA[i] = 0x1
 		i--
 		dAtA[i] = 0xc2
+	}
+	if m.Nonce != nil {
+		size, err := (*wrapperspb.StringValue)(m.Nonce).MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xba
 	}
 	if m.MixHash != nil {
 		size, err := (*wrapperspb.StringValue)(m.MixHash).MarshalToSizedBufferVT(dAtA[:i])
@@ -17307,6 +17331,18 @@ func (m *ExecutionBlock) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		dAtA[i] = 0x1
 		i--
 		dAtA[i] = 0x9a
+	}
+	if m.UnclesHash != nil {
+		size, err := (*wrapperspb.StringValue)(m.UnclesHash).MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x92
 	}
 	if m.SlotNumber != nil {
 		size, err := (*wrapperspb.UInt64Value)(m.SlotNumber).MarshalToSizedBufferVT(dAtA[:i])
@@ -18196,7 +18232,7 @@ func (m *ExecutionTransactionGas) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 		copy(dAtA[i:], m.unknownFields)
 	}
 	if m.StateGasRefund != nil {
-		size, err := (*wrapperspb.StringValue)(m.StateGasRefund).MarshalToSizedBufferVT(dAtA[:i])
+		size, err := (*wrapperspb.UInt64Value)(m.StateGasRefund).MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
 			return 0, err
 		}
@@ -18206,7 +18242,7 @@ func (m *ExecutionTransactionGas) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 		dAtA[i] = 0x42
 	}
 	if m.GasRefund != nil {
-		size, err := (*wrapperspb.StringValue)(m.GasRefund).MarshalToSizedBufferVT(dAtA[:i])
+		size, err := (*wrapperspb.UInt64Value)(m.GasRefund).MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
 			return 0, err
 		}
@@ -18216,7 +18252,7 @@ func (m *ExecutionTransactionGas) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 		dAtA[i] = 0x3a
 	}
 	if m.StateGasUsed != nil {
-		size, err := (*wrapperspb.StringValue)(m.StateGasUsed).MarshalToSizedBufferVT(dAtA[:i])
+		size, err := (*wrapperspb.UInt64Value)(m.StateGasUsed).MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
 			return 0, err
 		}
@@ -18226,7 +18262,7 @@ func (m *ExecutionTransactionGas) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 		dAtA[i] = 0x32
 	}
 	if m.ExecutionGasUsed != nil {
-		size, err := (*wrapperspb.StringValue)(m.ExecutionGasUsed).MarshalToSizedBufferVT(dAtA[:i])
+		size, err := (*wrapperspb.UInt64Value)(m.ExecutionGasUsed).MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
 			return 0, err
 		}
@@ -18235,12 +18271,10 @@ func (m *ExecutionTransactionGas) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 		i--
 		dAtA[i] = 0x2a
 	}
-	if len(m.GasUsed) > 0 {
-		i -= len(m.GasUsed)
-		copy(dAtA[i:], m.GasUsed)
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.GasUsed)))
+	if m.GasUsed != 0 {
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.GasUsed))
 		i--
-		dAtA[i] = 0x22
+		dAtA[i] = 0x20
 	}
 	if len(m.TransactionHash) > 0 {
 		i -= len(m.TransactionHash)
@@ -39366,6 +39400,10 @@ func (m *ExecutionBlock) SizeVT() (n int) {
 		l = (*wrapperspb.UInt64Value)(m.SlotNumber).SizeVT()
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
+	if m.UnclesHash != nil {
+		l = (*wrapperspb.StringValue)(m.UnclesHash).SizeVT()
+		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
 	if m.TransactionsRoot != nil {
 		l = (*wrapperspb.StringValue)(m.TransactionsRoot).SizeVT()
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
@@ -39382,12 +39420,20 @@ func (m *ExecutionBlock) SizeVT() (n int) {
 		l = (*wrapperspb.StringValue)(m.MixHash).SizeVT()
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
+	if m.Nonce != nil {
+		l = (*wrapperspb.StringValue)(m.Nonce).SizeVT()
+		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
 	if m.WithdrawalsRoot != nil {
 		l = (*wrapperspb.StringValue)(m.WithdrawalsRoot).SizeVT()
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	if m.Size != nil {
 		l = (*wrapperspb.UInt64Value)(m.Size).SizeVT()
+		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.Difficulty != nil {
+		l = (*wrapperspb.UInt64Value)(m.Difficulty).SizeVT()
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	n += len(m.unknownFields)
@@ -39694,24 +39740,23 @@ func (m *ExecutionTransactionGas) SizeVT() (n int) {
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
-	l = len(m.GasUsed)
-	if l > 0 {
-		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	if m.GasUsed != 0 {
+		n += 1 + protohelpers.SizeOfVarint(uint64(m.GasUsed))
 	}
 	if m.ExecutionGasUsed != nil {
-		l = (*wrapperspb.StringValue)(m.ExecutionGasUsed).SizeVT()
+		l = (*wrapperspb.UInt64Value)(m.ExecutionGasUsed).SizeVT()
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	if m.StateGasUsed != nil {
-		l = (*wrapperspb.StringValue)(m.StateGasUsed).SizeVT()
+		l = (*wrapperspb.UInt64Value)(m.StateGasUsed).SizeVT()
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	if m.GasRefund != nil {
-		l = (*wrapperspb.StringValue)(m.GasRefund).SizeVT()
+		l = (*wrapperspb.UInt64Value)(m.GasRefund).SizeVT()
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	if m.StateGasRefund != nil {
-		l = (*wrapperspb.StringValue)(m.StateGasRefund).SizeVT()
+		l = (*wrapperspb.UInt64Value)(m.StateGasRefund).SizeVT()
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	n += len(m.unknownFields)
@@ -86934,6 +86979,42 @@ func (m *ExecutionBlock) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 18:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field UnclesHash", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.UnclesHash == nil {
+				m.UnclesHash = &wrapperspb1.StringValue{}
+			}
+			if err := (*wrapperspb.StringValue)(m.UnclesHash).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		case 19:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field TransactionsRoot", wireType)
@@ -87078,6 +87159,42 @@ func (m *ExecutionBlock) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 23:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Nonce", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Nonce == nil {
+				m.Nonce = &wrapperspb1.StringValue{}
+			}
+			if err := (*wrapperspb.StringValue)(m.Nonce).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		case 24:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field WithdrawalsRoot", wireType)
@@ -87147,6 +87264,42 @@ func (m *ExecutionBlock) UnmarshalVT(dAtA []byte) error {
 				m.Size = &wrapperspb1.UInt64Value{}
 			}
 			if err := (*wrapperspb.UInt64Value)(m.Size).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 26:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Difficulty", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Difficulty == nil {
+				m.Difficulty = &wrapperspb1.UInt64Value{}
+			}
+			if err := (*wrapperspb.UInt64Value)(m.Difficulty).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
@@ -89179,10 +89332,10 @@ func (m *ExecutionTransactionGas) UnmarshalVT(dAtA []byte) error {
 			m.TransactionHash = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		case 4:
-			if wireType != 2 {
+			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field GasUsed", wireType)
 			}
-			var stringLen uint64
+			m.GasUsed = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return protohelpers.ErrIntOverflow
@@ -89192,24 +89345,11 @@ func (m *ExecutionTransactionGas) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				stringLen |= uint64(b&0x7F) << shift
+				m.GasUsed |= uint64(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
-			intStringLen := int(stringLen)
-			if intStringLen < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			postIndex := iNdEx + intStringLen
-			if postIndex < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			m.GasUsed = string(dAtA[iNdEx:postIndex])
-			iNdEx = postIndex
 		case 5:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field ExecutionGasUsed", wireType)
@@ -89240,9 +89380,9 @@ func (m *ExecutionTransactionGas) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if m.ExecutionGasUsed == nil {
-				m.ExecutionGasUsed = &wrapperspb1.StringValue{}
+				m.ExecutionGasUsed = &wrapperspb1.UInt64Value{}
 			}
-			if err := (*wrapperspb.StringValue)(m.ExecutionGasUsed).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if err := (*wrapperspb.UInt64Value)(m.ExecutionGasUsed).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
@@ -89276,9 +89416,9 @@ func (m *ExecutionTransactionGas) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if m.StateGasUsed == nil {
-				m.StateGasUsed = &wrapperspb1.StringValue{}
+				m.StateGasUsed = &wrapperspb1.UInt64Value{}
 			}
-			if err := (*wrapperspb.StringValue)(m.StateGasUsed).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if err := (*wrapperspb.UInt64Value)(m.StateGasUsed).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
@@ -89312,9 +89452,9 @@ func (m *ExecutionTransactionGas) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if m.GasRefund == nil {
-				m.GasRefund = &wrapperspb1.StringValue{}
+				m.GasRefund = &wrapperspb1.UInt64Value{}
 			}
-			if err := (*wrapperspb.StringValue)(m.GasRefund).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if err := (*wrapperspb.UInt64Value)(m.GasRefund).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
@@ -89348,9 +89488,9 @@ func (m *ExecutionTransactionGas) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if m.StateGasRefund == nil {
-				m.StateGasRefund = &wrapperspb1.StringValue{}
+				m.StateGasRefund = &wrapperspb1.UInt64Value{}
 			}
-			if err := (*wrapperspb.StringValue)(m.StateGasRefund).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if err := (*wrapperspb.UInt64Value)(m.StateGasRefund).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex

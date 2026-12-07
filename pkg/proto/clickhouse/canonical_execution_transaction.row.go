@@ -27,13 +27,15 @@ type CanonicalExecutionTransactionRow struct {
 	GasUsed uint64 `ch:"gas_used" json:"gas_used"`
 	GasPrice string `ch:"gas_price" json:"gas_price"`
 	TransactionType uint32 `ch:"transaction_type" json:"transaction_type"`
-	MaxPriorityFeePerGas *uint64 `ch:"max_priority_fee_per_gas" json:"max_priority_fee_per_gas"`
-	MaxFeePerGas *uint64 `ch:"max_fee_per_gas" json:"max_fee_per_gas"`
+	MaxPriorityFeePerGas uint64 `ch:"max_priority_fee_per_gas" json:"max_priority_fee_per_gas"`
+	MaxFeePerGas uint64 `ch:"max_fee_per_gas" json:"max_fee_per_gas"`
 	Success bool `ch:"success" json:"success"`
 	NInputBytes uint32 `ch:"n_input_bytes" json:"n_input_bytes"`
 	NInputZeroBytes uint32 `ch:"n_input_zero_bytes" json:"n_input_zero_bytes"`
 	NInputNonzeroBytes uint32 `ch:"n_input_nonzero_bytes" json:"n_input_nonzero_bytes"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	MaxPriorityFeePerGasValue *uint64 `ch:"max_priority_fee_per_gas_value" json:"max_priority_fee_per_gas_value"`
+	MaxFeePerGasValue *uint64 `ch:"max_fee_per_gas_value" json:"max_fee_per_gas_value"`
 	MaxFeePerBlobGas *uint64 `ch:"max_fee_per_blob_gas" json:"max_fee_per_blob_gas"`
 	BlobVersionedHashes []string `ch:"blob_versioned_hashes" json:"blob_versioned_hashes"`
 	AuthorizationChainIds []string `ch:"authorization_chain_ids" json:"authorization_chain_ids"`
@@ -74,17 +76,19 @@ func (r *CanonicalExecutionTransactionRow) ToProto() *CanonicalExecutionTransact
 	p.GasUsed = r.GasUsed
 	p.GasPrice = r.GasPrice
 	p.TransactionType = r.TransactionType
-	if r.MaxPriorityFeePerGas != nil {
-		p.MaxPriorityFeePerGas = wrapperspb.UInt64(*r.MaxPriorityFeePerGas)
-	}
-	if r.MaxFeePerGas != nil {
-		p.MaxFeePerGas = wrapperspb.UInt64(*r.MaxFeePerGas)
-	}
+	p.MaxPriorityFeePerGas = r.MaxPriorityFeePerGas
+	p.MaxFeePerGas = r.MaxFeePerGas
 	p.Success = r.Success
 	p.NInputBytes = r.NInputBytes
 	p.NInputZeroBytes = r.NInputZeroBytes
 	p.NInputNonzeroBytes = r.NInputNonzeroBytes
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.MaxPriorityFeePerGasValue != nil {
+		p.MaxPriorityFeePerGasValue = wrapperspb.UInt64(*r.MaxPriorityFeePerGasValue)
+	}
+	if r.MaxFeePerGasValue != nil {
+		p.MaxFeePerGasValue = wrapperspb.UInt64(*r.MaxFeePerGasValue)
+	}
 	if r.MaxFeePerBlobGas != nil {
 		p.MaxFeePerBlobGas = wrapperspb.UInt64(*r.MaxFeePerBlobGas)
 	}

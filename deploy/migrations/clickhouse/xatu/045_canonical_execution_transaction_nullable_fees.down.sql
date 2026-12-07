@@ -1,34 +1,10 @@
--- Reverse of 045.
---
--- The NULLs are written back as zero before the type is narrowed, because
--- ClickHouse will not narrow a column that still holds a NULL. A transaction
--- with no fee cap becomes a transaction that caps at zero again, which is what
--- the column meant before 045.
---
--- mutations_sync = 2 because a mutation is asynchronous by default and the
--- narrowing below would race it.
-
----------------------------------------------------------------------
--- NULL back to zero
----------------------------------------------------------------------
-
-ALTER TABLE canonical_execution_transaction_local ON CLUSTER '{cluster}'
-    UPDATE `max_priority_fee_per_gas` = 0, `max_fee_per_gas` = 0
-        WHERE `max_priority_fee_per_gas` IS NULL OR `max_fee_per_gas` IS NULL
-        SETTINGS mutations_sync = 2;
-
----------------------------------------------------------------------
--- The fee columns back to UInt64
----------------------------------------------------------------------
-
-ALTER TABLE canonical_execution_transaction_local ON CLUSTER '{cluster}'
-    MODIFY COLUMN `max_priority_fee_per_gas` UInt64
-        COMMENT 'The transaction max priority fee per gas' CODEC(ZSTD(1)),
-    MODIFY COLUMN `max_fee_per_gas` UInt64
-        COMMENT 'The transaction max fee per gas' CODEC(ZSTD(1));
-
+-- Reverse of 045. Dropping the two added columns loses the distinction between
+-- a transaction with no fee cap and one that caps at zero, which is what the
+-- table could express before them.
 ALTER TABLE canonical_execution_transaction ON CLUSTER '{cluster}'
-    MODIFY COLUMN `max_priority_fee_per_gas` UInt64
-        COMMENT 'The transaction max priority fee per gas' CODEC(ZSTD(1)),
-    MODIFY COLUMN `max_fee_per_gas` UInt64
-        COMMENT 'The transaction max fee per gas' CODEC(ZSTD(1));
+    DROP COLUMN IF EXISTS max_fee_per_gas_value,
+    DROP COLUMN IF EXISTS max_priority_fee_per_gas_value;
+
+ALTER TABLE canonical_execution_transaction_local ON CLUSTER '{cluster}'
+    DROP COLUMN IF EXISTS max_fee_per_gas_value,
+    DROP COLUMN IF EXISTS max_priority_fee_per_gas_value;

@@ -169,6 +169,7 @@ const TWO_BLOCKS: &[u8] = br#"{"events":[{"event":{"name":"BEACON_API_ETH_V2_BEA
 struct FakeRedis {
     keys: Mutex<HashSet<String>>,
     delete_seen: Notify,
+    deleted: Notify,
 }
 
 /// Serves `SET .. NX` and `DEL` on one key set, holding each `DEL` until `deletes` is true.
@@ -214,6 +215,7 @@ async fn fake_redis(redis: Arc<FakeRedis>, deletes: watch::Receiver<bool>) -> st
                                 .lock()
                                 .unwrap_or_else(PoisonError::into_inner)
                                 .remove(&key);
+                            redis.deleted.notify_one();
                             b":1\r\n"
                         }
                         _ => b"+OK\r\n",
@@ -259,7 +261,7 @@ async fn a_failed_request_cancelled_while_releasing_its_blocks_still_releases_th
     deletes.send_replace(true);
     tokio::time::timeout(Duration::from_secs(10), async {
         while !redis.keys.lock().unwrap().is_empty() {
-            tokio::time::sleep(Duration::from_millis(10)).await;
+            redis.deleted.notified().await;
         }
     })
     .await

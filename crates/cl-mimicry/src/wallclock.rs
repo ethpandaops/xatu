@@ -98,4 +98,14 @@ mod tests {
             (1_606_824_023 + 96 * 12) * 1_000_000_000
         );
     }
+
+    #[test]
+    fn times_before_genesis_and_overflowing_numbers_wrap_as_int64_nanoseconds() {
+        let w = Wallclock::new(1_606_824_023, 12, 32);
+        let genesis: i128 = 1_606_824_023 * 1_000_000_000;
+        assert_eq!(w.slot_at(genesis - 13 * 1_000_000_000).number, u64::MAX);
+        assert_eq!(w.epoch_at(genesis - 400 * 1_000_000_000).number, u64::MAX);
+        assert_eq!(w.slot(u64::MAX).start_ns, genesis - 12 * 1_000_000_000);
+        assert_eq!(w.epoch(u64::MAX).start_ns, genesis - 384 * 1_000_000_000);
+    }
 }

@@ -119,6 +119,40 @@ fn with_endpoints(
     parsed
 }
 
+/// The compressed secp256k1 public key of an `enr:` record or `enode://` URL, which identifies its
+/// node across the records it re-signs. Unlike [`parse`] it does not verify the signature, so it is
+/// cheap enough to run over every candidate of a lease.
+pub fn node_key(record: &str) -> Option<Vec<u8>> {
+    if let Some(url) = record.strip_prefix("enode://") {
+        let pubkey = url.split_once('@').map_or(url, |(pubkey, _)| pubkey);
+        let key = hex::decode(pubkey).ok()?;
+        let (x, y) = key.split_at_checked(32)?;
+        let parity = y.last().filter(|_| y.len() == 32)? & 1;
+        return Some([&[0x02 | parity], x].concat());
+    }
+    let encoded = record.strip_prefix("enr:")?.trim_end_matches('=');
+    let rlp = base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, encoded).ok()?;
+    let mut list = &rlp[..];
+    let header = alloy_rlp::Header::decode(&mut list).ok()?;
+    if !header.list {
+        return None;
+    }
+    let mut fields = list.get(..header.payload_length)?;
+    let mut items = Vec::new();
+    while !fields.is_empty() {
+        let item = alloy_rlp::Header::decode(&mut fields).ok()?;
+        let (payload, rest) = fields.split_at_checked(item.payload_length)?;
+        items.push(payload);
+        fields = rest;
+    }
+    items
+        .get(2..)?
+        .chunks(2)
+        .find(|pair| pair.first() == Some(&&b"secp256k1"[..]))
+        .and_then(|pair| pair.get(1))
+        .map(|key| key.to_vec())
+}
+
 /// Parses a node record: a signed `enr:` record, or an `enode://<pubkey>@<host>:<tcp>[?discport=<udp>]`
 /// URL, which carries no signature, sequence number or identity scheme.
 pub fn parse(record: &str) -> Result<ParsedEnr> {
@@ -233,6 +267,34 @@ mod tests {
         assert_eq!(r.tcp4, None);
         assert!(r.peer_id.unwrap().starts_with("16Uiu2"));
         assert_eq!(r.node_id.len(), 64);
+    }
+
+    #[test]
+    fn a_node_has_one_key_across_its_records_and_url() {
+        let secret = SigningKey::from_slice(&[7; 32]).unwrap();
+        let point = secret.verifying_key().to_sec1_point(false);
+        let url = format!("enode://{}@10.3.58.6:30303", hex::encode(&point.as_bytes()[1..]));
+        let resigned: Vec<String> = [1, 2]
+            .map(|seq| {
+                Enr::builder()
+                    .seq(seq)
+                    .ip4(Ipv4Addr::new(10, 3, 58, 6))
+                    .build(&secret)
+                    .unwrap()
+                    .to_base64()
+            })
+            .to_vec();
+        let other = Enr::builder()
+            .build(&SigningKey::from_slice(&[8; 32]).unwrap())
+            .unwrap()
+            .to_base64();
+
+        let key = node_key(&url).unwrap();
+        assert_eq!(key, parse(&resigned[0]).unwrap().secp256k1.unwrap());
+        assert_eq!(node_key(&resigned[0]).as_ref(), Some(&key));
+        assert_eq!(node_key(&resigned[1]).as_ref(), Some(&key));
+        assert_ne!(node_key(&other).as_ref(), Some(&key));
+        assert_eq!(node_key("enr:-coordinate-test"), None);
     }
 
     #[test]

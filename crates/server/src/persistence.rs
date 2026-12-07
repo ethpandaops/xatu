@@ -168,7 +168,7 @@ const NODE_RECORD_COLUMNS: &str = "enr, signature, seq, consecutive_dial_attempt
 
 const ROWS_PER_STATEMENT: usize = 1000;
 
-const CANDIDATES_PER_EXECUTION_RECORD: i64 = 10;
+const CANDIDATES_PER_EXECUTION_RECORD: i64 = 20;
 
 const CONSENSUS_COLUMNS: &str = "consensus_id, enr, node_id, peer_id, create_time, name, fork_digest, next_fork_digest, finalized_root, finalized_epoch, head_root, head_slot, cgc, network_id";
 
@@ -529,27 +529,40 @@ impl Client {
             params.push(Box::new(format!("%{cap}%")));
             conds.push(format!("nre.capabilities LIKE ${}", params.len()));
         }
-        params.push(Box::new(limit.saturating_mul(CANDIDATES_PER_EXECUTION_RECORD)));
-        let candidates = params.len();
-        params.push(Box::new(limit));
+        let page = limit.saturating_mul(CANDIDATES_PER_EXECUTION_RECORD);
+        params.push(Box::new(page));
+        params.push(Box::new(0_i64));
+        let offset = params.len();
         let sql = format!(
-            "WITH candidates AS MATERIALIZED ( \
-               SELECT nre.enr AS enr, max(nre.create_time) AS last_connect_time \
-               FROM node_record_execution AS nre \
-               LEFT JOIN (SELECT enr, COUNT(*) AS active_clients \
-                 FROM node_record_activity WHERE update_time > now() - interval '1 hour' AND client_id <> $1 GROUP BY enr) AS nra \
-               ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY last_connect_time DESC LIMIT ${candidates}) \
-             SELECT enr FROM ( \
-               SELECT DISTINCT ON (COALESCE(nr.node_id, c.enr)) c.enr, c.last_connect_time \
-               FROM candidates AS c LEFT JOIN node_record AS nr ON nr.enr = c.enr \
-               WHERE nr.node_id IS NULL \
-                 OR nr.node_id NOT IN (SELECT node_id FROM node_record WHERE enr = ANY($2) AND node_id IS NOT NULL) \
-               ORDER BY COALESCE(nr.node_id, c.enr), c.last_connect_time DESC) AS d \
-             ORDER BY last_connect_time DESC LIMIT ${}",
+            "SELECT nre.enr FROM node_record_execution AS nre \
+             LEFT JOIN (SELECT enr, COUNT(*) AS active_clients \
+               FROM node_record_activity WHERE update_time > now() - interval '1 hour' AND client_id <> $1 GROUP BY enr) AS nra \
+             ON nra.enr = nre.enr WHERE {} GROUP BY nre.enr ORDER BY max(nre.create_time) DESC, nre.enr LIMIT ${} OFFSET ${offset}",
             conds.join(" AND "),
-            params.len()
+            offset - 1,
         );
-        self.query_strings(&sql, &params).await
+        let node =
+            |record: &String| crate::enr::node_key(record).unwrap_or_else(|| record.clone().into_bytes());
+        let mut held: HashSet<Vec<u8>> = ignored.iter().map(node).collect();
+        let wanted = usize::try_from(limit).unwrap_or_default();
+        let mut available = Vec::new();
+        let mut skip = 0_i64;
+        while available.len() < wanted {
+            params[offset - 1] = Box::new(skip);
+            let candidates = self.query_strings(&sql, &params).await?;
+            let fetched = candidates.len();
+            available.extend(
+                candidates
+                    .into_iter()
+                    .filter(|record| held.insert(node(record)))
+                    .take(wanted - available.len()),
+            );
+            if i64::try_from(fetched).unwrap_or(i64::MAX) < page {
+                break;
+            }
+            skip = skip.saturating_add(page);
+        }
+        Ok(available)
     }
 
     pub async fn list_available_consensus_node_records(

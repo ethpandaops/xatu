@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    net::SocketAddr,
     sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -8,8 +9,10 @@ use alloy_primitives::B256;
 use anyhow::{Result, anyhow};
 use async_trait::async_trait;
 use parking_lot::Mutex;
+use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{HelloMessage, NewPooledTransactionHashes68, StatusMessage};
 use reth_network_peers::{AnyNode, NodeRecord, pk2id};
+use tokio::net::TcpStream;
 use tracing::Instrument;
 use xatu_common::processor::{BatchItemProcessor, ItemExporter, Options, ShippingMethod};
 use xatu_ethereum::devp2p;
@@ -25,7 +28,7 @@ use crate::{
     bootstrap,
     cache::SharedCache,
     client::{self, ClientHandle, Connection, SessionHandler},
-    context::Context,
+    context::{Context, SessionClaim},
     events::{self, BlobAnnouncement, MempoolTransaction, PooledTransaction},
     metrics::{METRICS, hash_label, normalize_label},
 };
@@ -52,7 +55,8 @@ struct PeerState {
 struct PeerInner {
     ctx: Arc<Context>,
     cache: SharedCache,
-    node_record: String,
+    node_record: Mutex<String>,
+    dialed_in_by: Option<NodeRecord>,
     state: Mutex<PeerState>,
     proc: Mutex<Option<Arc<BatchItemProcessor<TxHashItem>>>>,
 }
@@ -67,27 +71,80 @@ pub(crate) struct ConnectedPeer {
     inner: Arc<PeerInner>,
     connection: Connection,
     proc: Arc<BatchItemProcessor<TxHashItem>>,
+    _claim: SessionClaim,
 }
 
-pub(crate) async fn connect(ctx: Arc<Context>, cache: SharedCache, record: &str) -> Result<ConnectedPeer> {
-    let node = parse_node_record(record)?;
+async fn check_bootstrap(ctx: &Context) -> Result<()> {
     if let Some(bootstrap) = &ctx.bootstrap {
         bootstrap
             .current_status()
             .await
             .map_err(|e| anyhow!("validate execution bootstrap RPC: {e:#}"))?;
     }
+    Ok(())
+}
+
+pub(crate) async fn connect(ctx: Arc<Context>, cache: SharedCache, record: &str) -> Result<ConnectedPeer> {
+    let node = parse_node_record(record)?;
+    let claim = ctx
+        .claim_session(node.id)
+        .ok_or_else(|| anyhow!("already connected"))?;
+    check_bootstrap(&ctx).await?;
     let (connection, handle) = client::dial(&node, &ctx.key).await?;
+    start(ctx, cache, record.to_string(), None, connection, handle, claim).await
+}
+
+pub(crate) async fn accept(
+    ctx: Arc<Context>,
+    cache: SharedCache,
+    stream: ECIESStream<TcpStream>,
+    remote: SocketAddr,
+) -> Result<ConnectedPeer> {
+    let id = stream.remote_id();
+    let claim = ctx
+        .claim_session(id)
+        .ok_or_else(|| anyhow!("already connected"))?;
+    check_bootstrap(&ctx).await?;
+    let node = NodeRecord {
+        address: remote.ip(),
+        tcp_port: 0,
+        udp_port: 0,
+        id,
+    };
+    let (connection, handle) = client::connection(stream);
+    start(
+        ctx,
+        cache,
+        node.to_string(),
+        Some(node),
+        connection,
+        handle,
+        claim,
+    )
+    .await
+}
+
+async fn start(
+    ctx: Arc<Context>,
+    cache: SharedCache,
+    record: String,
+    dialed_in_by: Option<NodeRecord>,
+    connection: Connection,
+    handle: ClientHandle,
+    claim: SessionClaim,
+) -> Result<ConnectedPeer> {
     let inner = Arc::new(PeerInner {
         ctx,
         cache,
-        node_record: record.to_string(),
+        node_record: Mutex::new(record.clone()),
+        dialed_in_by,
         state: Mutex::new(PeerState {
             network_name: "none".into(),
             ..PeerState::default()
         }),
         proc: Mutex::new(None),
     });
+    let record = record.as_str();
     let log = xatu_common::log_context!(node_record = %record);
     let proc = log.in_scope(|| {
         BatchItemProcessor::new(
@@ -116,6 +173,7 @@ pub(crate) async fn connect(ctx: Arc<Context>, cache: SharedCache, record: &str)
         inner,
         connection,
         proc,
+        _claim: claim,
     })
 }
 
@@ -133,14 +191,14 @@ impl ConnectedPeer {
         let bootstrap = self.inner.ctx.bootstrap.clone();
         let reason = Box::pin(self.connection.run(hello, self.inner.as_ref(), bootstrap)).await;
         let reason = reason.unwrap_or_else(|| "unknown".into());
-        tracing::debug!(node_record = %self.inner.node_record, reason = %reason, "disconnected from client");
+        tracing::debug!(node_record = %self.inner.node_record(), reason = %reason, "disconnected from client");
         let status_received = self.inner.state.lock().connected_labels.is_some();
         self.inner.mark_disconnected(&reason);
         self.inner.proc.lock().take();
         if let Err(e) = self
             .proc
             .shutdown()
-            .instrument(xatu_common::log_context!(node_record = %self.inner.node_record))
+            .instrument(xatu_common::log_context!(node_record = %self.inner.node_record()))
             .await
         {
             tracing::warn!(error = %e, "failed to stop peer");
@@ -153,6 +211,14 @@ impl ConnectedPeer {
 }
 
 impl PeerInner {
+    fn node_record(&self) -> String {
+        self.node_record.lock().clone()
+    }
+
+    fn dialable(&self) -> bool {
+        parse_node_record(&self.node_record()).is_ok_and(|node| node.tcp_port != 0)
+    }
+
     fn client_meta(&self) -> ClientMeta {
         let mut meta = self.ctx.client_meta();
         let state = self.state.lock();
@@ -193,7 +259,7 @@ impl PeerInner {
         m.connected_peers
             .with_label_values(&[implementation.as_str(), network_id.as_str()])
             .inc();
-        let record_hash = hash_label(&self.node_record);
+        let record_hash = hash_label(&self.node_record());
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -201,6 +267,11 @@ impl PeerInner {
         m.connected_peer_start_time
             .with_label_values(&[implementation.as_str(), network_id.as_str(), record_hash.as_str()])
             .set(now as f64);
+        if self.dialed_in_by.is_some() {
+            m.inbound_peers
+                .with_label_values(&[implementation.as_str(), network_id.as_str()])
+                .inc();
+        }
         state.connected_labels = Some([implementation, network_id, record_hash]);
     }
 
@@ -214,6 +285,11 @@ impl PeerInner {
             m.connected_peers
                 .with_label_values(&[implementation.as_str(), network_id.as_str()])
                 .dec();
+            if self.dialed_in_by.is_some() {
+                m.inbound_peers
+                    .with_label_values(&[implementation.as_str(), network_id.as_str()])
+                    .dec();
+            }
             let _ = m.connected_peer_start_time.remove_label_values(&[
                 implementation.as_str(),
                 network_id.as_str(),
@@ -226,7 +302,7 @@ impl PeerInner {
         let chain_id = self.state.lock().network_id;
         let (event, err) = events::transaction_event(tx, self.client_meta(), chain_id);
         if let Some(e) = err {
-            tracing::error!(error = %e, node_record = %self.node_record, "Failed to get extra transaction data");
+            tracing::error!(error = %e, node_record = %self.node_record(), "Failed to get extra transaction data");
         }
         self.ctx.handle_event(event).await;
     }
@@ -261,6 +337,16 @@ impl SessionHandler for PeerInner {
         let mut split = hello.client_version.splitn(2, '/');
         state.implementation = split.next().unwrap_or_default().to_lowercase();
         state.version = split.next().unwrap_or_default().to_string();
+        if let Some(node) = self.dialed_in_by
+            && hello.port != 0
+        {
+            *self.node_record.lock() = NodeRecord {
+                tcp_port: hello.port,
+                udp_port: hello.port,
+                ..node
+            }
+            .to_string();
+        }
         tracing::debug!(
             implementation = %state.implementation,
             version = %state.version,
@@ -271,11 +357,12 @@ impl SessionHandler for PeerInner {
     async fn on_status(&self, hello: &HelloMessage, status: &StatusMessage) {
         let network_id = status.chain().id();
         let fork_id = status.forkid();
-        let node_status = devp2p::node_status(&self.node_record, hello, status);
+        let node_status = devp2p::node_status(&self.node_record(), hello, status);
         if let Some(reporter) = &self.ctx.status_reporter
+            && self.dialable()
             && let Err(e) = reporter.report(&node_status).await
         {
-            tracing::error!(error = %e, node_record = %self.node_record, "failed to handle execution status");
+            tracing::error!(error = %e, node_record = %self.node_record(), "failed to handle execution status");
         }
         {
             let mut state = self.state.lock();
@@ -285,7 +372,7 @@ impl SessionHandler for PeerInner {
                     .unwrap_or("unknown")
                     .to_string()
             } else {
-                tracing::info!(network = %override_name, node_record = %self.node_record, "Using override network name");
+                tracing::info!(network = %override_name, node_record = %self.node_record(), "Using override network name");
                 override_name.clone()
             };
             state.network_id = network_id;
@@ -332,7 +419,7 @@ impl SessionHandler for PeerInner {
         if let Some(proc) = proc
             && let Err(e) = proc.write(items).await
         {
-            tracing::error!(error = %e, node_record = %self.node_record, "failed processing event");
+            tracing::error!(error = %e, node_record = %self.node_record(), "failed processing event");
         }
     }
 
@@ -392,7 +479,7 @@ impl Exporter {
                     } else {
                         "Failed to get pooled transactions"
                     };
-                    tracing::warn!(error = %e, node_record = %self.inner.node_record, "{message}");
+                    tracing::warn!(error = %e, node_record = %self.inner.node_record(), "{message}");
                     Vec::new()
                 }
             };
@@ -407,7 +494,7 @@ impl Exporter {
                 continue;
             }
             if !seen.contains_key(&hash) {
-                tracing::error!(hash = %hash, node_record = %self.inner.node_record, "Failed to find seen time for transaction");
+                tracing::error!(hash = %hash, node_record = %self.inner.node_record(), "Failed to find seen time for transaction");
             }
             self.inner.handle_transaction(tx).await;
         }

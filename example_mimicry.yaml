@@ -28,6 +28,15 @@ captureDelay: 3m
 #   transactionBatchSize: 10     # Number of other txns to request at a time (default: 10)
 #   blobAnnouncementsEnabled: false # Record every blob tx hash each peer announces (default: false)
 
+# Accept sessions that peers dial. Peers whose slots are all full refuse the
+# sessions mimicry dials but still dial out themselves.
+# p2p:
+#   listenAddr: 0.0.0.0:30303 # TCP, and UDP for discovery. Empty (the default) disables it.
+#   maxInboundPeers: 500
+#   discV4: false # Advertise this node over discovery v4. Needs ethereum.bootstrapRpcUrl.
+#   externalIp: 203.0.113.1 # IP peers reach listenAddr's port on. Unset, it is learned from public IP echo services.
+#   bootNodes: [] # enode URLs. Empty uses the bootstrap RPC network's boot nodes (mainnet, Sepolia, Hoodi).
+
 coordinator:
   type: static
   config:

@@ -83,16 +83,15 @@ impl Coordinator {
         }
     }
 
-    pub(crate) fn start(self, ctx: Arc<Context>, name: String, tasks: &Tasks) {
+    pub(crate) fn start(self, ctx: Arc<Context>, name: String, cache: SharedCache, tasks: &Tasks) {
         match self {
-            Self::Static(cfg) => start_static(&cfg, &ctx, tasks),
-            Self::Xatu(cfg, rpc) => start_xatu(cfg, rpc, ctx, name, tasks),
+            Self::Static(cfg) => start_static(&cfg, &ctx, &cache, tasks),
+            Self::Xatu(cfg, rpc) => start_xatu(cfg, rpc, ctx, name, cache, tasks),
         }
     }
 }
 
-fn start_static(cfg: &StaticConfig, ctx: &Arc<Context>, tasks: &Tasks) {
-    let cache = SharedCache::new();
+fn start_static(cfg: &StaticConfig, ctx: &Arc<Context>, cache: &SharedCache, tasks: &Tasks) {
     let slots = usize::try_from(cfg.max_concurrent_peers)
         .ok()
         .filter(|n| *n > 0)
@@ -253,9 +252,9 @@ fn start_xatu(
     rpc: Arc<CoordinatorRpc>,
     ctx: Arc<Context>,
     name: String,
+    cache: SharedCache,
     tasks: &Tasks,
 ) {
-    let cache = SharedCache::new();
     cache.spawn_metrics(tasks);
     let session = dial(ctx, cache);
     let peers: Arc<Mutex<HashMap<String, Arc<XatuPeer>>>> = Arc::default();
@@ -500,7 +499,7 @@ mod tests {
             None,
         ));
         let tasks = Tasks::default();
-        Coordinator::Static(config).start(ctx, "test".into(), &tasks);
+        Coordinator::Static(config).start(ctx, "test".into(), SharedCache::new(), &tasks);
         tokio::time::sleep(Duration::from_secs(10)).await;
 
         let stopped = tokio::time::timeout(Duration::from_secs(60), tasks.stop()).await;

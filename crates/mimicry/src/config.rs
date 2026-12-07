@@ -1,4 +1,4 @@
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, net::IpAddr, time::Duration};
 
 use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -15,6 +15,7 @@ pub struct Config {
     pub name: String,
     pub ethereum: EthereumConfig,
     pub coordinator: CoordinatorConfig,
+    pub p2p: P2pConfig,
     pub outputs: Vec<output::Config>,
     pub labels: HashMap<String, String>,
     pub ntp_server: String,
@@ -33,6 +34,7 @@ impl Default for Config {
             name: String::new(),
             ethereum: EthereumConfig::default(),
             coordinator: CoordinatorConfig::default(),
+            p2p: P2pConfig::default(),
             outputs: Vec::new(),
             labels: HashMap::new(),
             ntp_server: "time.google.com".into(),
@@ -49,6 +51,9 @@ impl Config {
         }
         self.ethereum.validate()?;
         self.coordinator.validate()?;
+        self.p2p
+            .validate(&self.ethereum)
+            .map_err(|e| anyhow!("invalid p2p config: {e}"))?;
         for out in &self.outputs {
             if out.sink_type == "unknown" {
                 bail!("output {}: sink type is required", out.name);
@@ -123,6 +128,60 @@ pub(crate) fn parse_private_key(key: &str) -> Result<secp256k1::SecretKey> {
         bail!("invalid private key, zero or negative");
     }
     secp256k1::SecretKey::from_secret_bytes(bytes).map_err(|_| anyhow!("invalid private key, >=N"))
+}
+
+/// Accepting sessions that peers dial, and advertising this node over discovery
+/// v4 so that peers find it.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct P2pConfig {
+    /// TCP and UDP address to listen on, such as `0.0.0.0:30303`. Empty
+    /// disables both listening and discovery.
+    pub listen_addr: String,
+    /// IP address peers reach the listen port on. Unset, discovery v4 learns
+    /// this node's public IP from public IP echo services.
+    pub external_ip: Option<IpAddr>,
+    pub max_inbound_peers: usize,
+    #[serde(rename = "discV4")]
+    pub disc_v4: bool,
+    /// Discovery v4 boot nodes as enode URLs. Empty uses the known boot nodes
+    /// of the bootstrap RPC's network.
+    pub boot_nodes: Vec<String>,
+}
+
+impl Default for P2pConfig {
+    fn default() -> Self {
+        Self {
+            listen_addr: String::new(),
+            external_ip: None,
+            max_inbound_peers: 500,
+            disc_v4: false,
+            boot_nodes: Vec::new(),
+        }
+    }
+}
+
+impl P2pConfig {
+    pub fn enabled(&self) -> bool {
+        !self.listen_addr.is_empty()
+    }
+
+    pub fn validate(&self, ethereum: &EthereumConfig) -> Result<()> {
+        if !self.enabled() {
+            return Ok(());
+        }
+        self.listen_addr
+            .parse::<std::net::SocketAddr>()
+            .map_err(|e| anyhow!("listenAddr {:?}: {e}", self.listen_addr))?;
+        if self.disc_v4 && ethereum.bootstrap_rpc_url.is_empty() {
+            bail!("ethereum.bootstrapRpcUrl is required with discV4");
+        }
+        for node in &self.boot_nodes {
+            node.parse::<reth_network_peers::NodeRecord>()
+                .map_err(|e| anyhow!("bootNodes {node:?}: {e}"))?;
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]

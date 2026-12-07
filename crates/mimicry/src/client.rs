@@ -111,16 +111,28 @@ pub(crate) async fn dial(node: &NodeRecord, key: &SecretKey) -> Result<(Connecti
         .map_err(|_| anyhow!("dial tcp {addr}: i/o timeout"))??;
     tcp.set_nodelay(true)?;
     let stream = ECIESStream::connect_with_timeout(tcp, *key, node.id, DIAL_TIMEOUT).await?;
+    Ok(connection(stream))
+}
+
+pub(crate) async fn accept(tcp: TcpStream, key: &SecretKey) -> Result<ECIESStream<TcpStream>> {
+    tcp.set_nodelay(true)?;
+    timeout(DIAL_TIMEOUT, ECIESStream::incoming(tcp, *key))
+        .await
+        .map_err(|_| anyhow!("ecies handshake: i/o timeout"))?
+        .map_err(Into::into)
+}
+
+pub(crate) fn connection(stream: ECIESStream<TcpStream>) -> (Connection, ClientHandle) {
     let (outbound, outbound_rx) = mpsc::channel(1024);
     let pending = Pending::default();
-    Ok((
+    (
         Connection {
             stream,
             outbound_rx,
             pending: pending.clone(),
         },
         ClientHandle { outbound, pending },
-    ))
+    )
 }
 
 enum Ended {

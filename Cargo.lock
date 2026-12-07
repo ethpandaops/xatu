@@ -11317,6 +11317,7 @@ dependencies = [
  "tikv-jemalloc-ctl",
  "tokio",
  "tonic 0.14.9",
+ "tonic-prost",
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",

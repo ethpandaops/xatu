@@ -7,16 +7,24 @@ use anyhow::{Result, bail};
 use async_trait::async_trait;
 use opentelemetry::Context;
 use prometheus::CounterVec;
+use prost::{
+    Message,
+    bytes::{Buf, BufMut},
+    encoding::{self, DecodeContext, WireType},
+};
 use serde::{Deserialize, Serialize};
+use tonic::codegen::http::uri::PathAndQuery;
 use tonic::{
     Code, Request, Status,
     codec::CompressionEncoding,
     metadata::{MetadataKey, MetadataValue},
     transport::{Channel, ClientTlsConfig, Endpoint},
 };
-use xatu_proto::xatu::{CreateEventsRequest, DecoratedEvent, event_ingester_client::EventIngesterClient};
+use xatu_proto::xatu::{
+    ClientMeta, CreateEventsResponse, Meta, client_meta::AdditionalData, decorated_event::Data,
+};
 
-use super::{BatchSink, Headers, opts};
+use super::{BatchSink, Headers, Queued, opts};
 use crate::{
     filter::EventFilterConfig,
     metrics,
@@ -120,13 +128,14 @@ struct Exporter {
         MetadataKey<tonic::metadata::Ascii>,
         MetadataValue<tonic::metadata::Ascii>,
     )>,
-    client: EventIngesterClient<Channel>,
+    channel: Channel,
     peer: tokio::sync::OnceCell<Option<(String, u16)>>,
 }
 
 const GRPC_SERVICE: &str = "xatu.EventIngester";
 const GRPC_METHOD: &str = "CreateEvents";
 const GRPC_FULL_METHOD: &str = "xatu.EventIngester/CreateEvents";
+const GRPC_PATH: &str = "/xatu.EventIngester/CreateEvents";
 
 struct ClientMetrics {
     started: CounterVec,
@@ -226,7 +235,7 @@ const RETRY_CODES: [Code; 5] = [
 ];
 
 impl Exporter {
-    async fn export_group(&self, items: &[Arc<DecoratedEvent>], propagation: Option<&Context>) -> Result<()> {
+    async fn export_group(&self, items: &[Arc<Queued>], propagation: Option<&Context>) -> Result<()> {
         let span = ExportSpan::start("XatuItemExporter.ExportItems", items.len());
         let mut call = CallCountedAsDeadlineExceededUnlessHandled::start();
         let res = self.send(items, propagation).await;
@@ -255,8 +264,8 @@ impl Exporter {
             .as_ref()
     }
 
-    async fn send(&self, items: &[Arc<DecoratedEvent>], propagation: Option<&Context>) -> Result<(), Status> {
-        let events: Vec<DecoratedEvent> = items.iter().map(|e| (**e).clone()).collect();
+    async fn send(&self, items: &[Arc<Queued>], propagation: Option<&Context>) -> Result<(), Status> {
+        let events = Events(items.to_vec());
         let max = if self.config.retry.enabled {
             self.config.retry.max_attempts.max(1)
         } else {
@@ -265,9 +274,7 @@ impl Exporter {
         let mut attempt = 0;
         loop {
             attempt += 1;
-            let mut req = Request::new(CreateEventsRequest {
-                events: events.clone(),
-            });
+            let mut req = Request::new(events.clone());
             for (k, v) in &self.headers {
                 req.metadata_mut().insert(k.clone(), v.clone());
             }
@@ -279,7 +286,7 @@ impl Exporter {
                     }
                 }
             }
-            let res = self.client.clone().create_events(req).await;
+            let res = self.create_events(req).await;
             if client_span.is_some() {
                 let (code, message) = res
                     .as_ref()
@@ -305,17 +312,122 @@ impl Exporter {
     }
 }
 
+impl Exporter {
+    async fn create_events(
+        &self,
+        req: Request<Events>,
+    ) -> Result<tonic::Response<CreateEventsResponse>, Status> {
+        let mut grpc = tonic::client::Grpc::new(self.channel.clone())
+            .send_compressed(CompressionEncoding::Gzip)
+            .accept_compressed(CompressionEncoding::Gzip)
+            .max_decoding_message_size(usize::MAX)
+            .max_encoding_message_size(usize::MAX);
+        grpc.ready()
+            .await
+            .map_err(|e| Status::unknown(format!("Service was not ready: {e}")))?;
+        let codec = tonic_prost::ProstCodec::<Events, CreateEventsResponse>::default();
+        grpc.unary(req, PathAndQuery::from_static(GRPC_PATH), codec).await
+    }
+}
+
+#[derive(Clone)]
+struct Events(Vec<Arc<Queued>>);
+
+impl Message for Events {
+    fn encode_raw(&self, buf: &mut impl BufMut) {
+        for q in &self.0 {
+            encode_delimited(1, event_len(q), buf);
+            encode_event(q, buf);
+        }
+    }
+
+    fn merge_field(
+        &mut self,
+        tag: u32,
+        wire_type: WireType,
+        buf: &mut impl Buf,
+        ctx: DecodeContext,
+    ) -> Result<(), prost::DecodeError> {
+        encoding::skip_field(wire_type, tag, buf, ctx)
+    }
+
+    fn encoded_len(&self) -> usize {
+        self.0.iter().map(|q| delimited_len(1, event_len(q))).sum()
+    }
+
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+}
+
+fn delimited_len(tag: u32, len: usize) -> usize {
+    encoding::key_len(tag) + encoding::encoded_len_varint(len as u64) + len
+}
+
+fn encode_delimited(tag: u32, len: usize, buf: &mut impl BufMut) {
+    encoding::encode_key(tag, WireType::LengthDelimited, buf);
+    encoding::encode_varint(len as u64, buf);
+}
+
+fn additional_data(own: Option<&Meta>) -> Option<&AdditionalData> {
+    own.and_then(|m| m.client.as_ref())
+        .and_then(|c| c.additional_data.as_ref())
+}
+
+fn client_len(client: &ClientMeta, own: Option<&Meta>) -> usize {
+    client.encoded_len() + additional_data(own).map_or(0, AdditionalData::encoded_len)
+}
+
+fn meta_len(client: &ClientMeta, own: Option<&Meta>) -> usize {
+    delimited_len(1, client_len(client, own))
+        + own
+            .and_then(|m| m.server.as_ref())
+            .map_or(0, |s| encoding::message::encoded_len(2, s))
+}
+
+fn event_len(q: &Queued) -> usize {
+    let e = &q.event;
+    let Some(client) = q.client.as_deref() else {
+        return e.encoded_len();
+    };
+    let own = e.meta.as_ref();
+    e.event
+        .as_ref()
+        .map_or(0, |h| encoding::message::encoded_len(1, h))
+        + delimited_len(2, meta_len(client, own))
+        + e.data.as_ref().map_or(0, Data::encoded_len)
+}
+
+fn encode_event(q: &Queued, buf: &mut impl BufMut) {
+    let e = &q.event;
+    let Some(client) = q.client.as_deref() else {
+        return e.encode_raw(buf);
+    };
+    let own = e.meta.as_ref();
+    if let Some(h) = &e.event {
+        encoding::message::encode(1, h, buf);
+    }
+    encode_delimited(2, meta_len(client, own), buf);
+    encode_delimited(1, client_len(client, own), buf);
+    client.encode_raw(buf);
+    if let Some(a) = additional_data(own) {
+        a.encode(buf);
+    }
+    if let Some(s) = own.and_then(|m| m.server.as_ref()) {
+        encoding::message::encode(2, s, buf);
+    }
+    if let Some(d) = &e.data {
+        d.encode(buf);
+    }
+}
+
 #[async_trait]
-impl ItemExporter<DecoratedEvent> for Exporter {
-    async fn export_items(&self, items: &[Arc<DecoratedEvent>]) -> Result<()> {
+impl ItemExporter<Queued> for Exporter {
+    async fn export_items(&self, items: &[Arc<Queued>]) -> Result<()> {
         self.export_group(items, None).await
     }
 
-    async fn export_traceable_items(
-        &self,
-        items: &[Arc<DecoratedEvent>],
-        contexts: &[Context],
-    ) -> Result<()> {
+    async fn export_traceable_items(&self, items: &[Arc<Queued>], contexts: &[Context]) -> Result<()> {
         if contexts.is_empty() {
             return self.export_group(items, None).await;
         }
@@ -339,11 +451,6 @@ pub fn new(
         bail!("address is required");
     }
     let channel = endpoint(&config.address, config.tls, &config.keep_alive)?.connect_lazy();
-    let client = EventIngesterClient::new(channel)
-        .send_compressed(CompressionEncoding::Gzip)
-        .accept_compressed(CompressionEncoding::Gzip)
-        .max_decoding_message_size(usize::MAX)
-        .max_encoding_message_size(usize::MAX);
     let mut headers = Vec::new();
     for (k, v) in &config.headers {
         headers.push((MetadataKey::from_bytes(k.to_lowercase().as_bytes())?, v.parse()?));
@@ -356,14 +463,14 @@ pub fn new(
         config.workers,
         shipping,
     );
-    BatchSink::new(
+    BatchSink::queued(
         name,
         SINK_TYPE,
         filter,
         Arc::new(Exporter {
             config,
             headers,
-            client,
+            channel,
             peer: tokio::sync::OnceCell::new(),
         }),
         o,

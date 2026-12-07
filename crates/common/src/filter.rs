@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
-use xatu_proto::xatu::{DecoratedEvent, ModuleName, event::Name as EventName};
+use xatu_proto::xatu::{ClientMeta, DecoratedEvent, ModuleName, event::Name as EventName};
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -84,6 +84,15 @@ impl EventFilter {
     }
 
     pub fn should_be_dropped(&self, event: &DecoratedEvent) -> Result<bool> {
+        self.should_be_dropped_with_client(event, event.meta.as_ref().and_then(|m| m.client.as_ref()))
+    }
+
+    /// Like `should_be_dropped` for an event whose client meta is `client`.
+    pub fn should_be_dropped_with_client(
+        &self,
+        event: &DecoratedEvent,
+        client: Option<&ClientMeta>,
+    ) -> Result<bool> {
         let Some(ev) = event.event.as_ref() else {
             bail!("event.event is nil");
         };
@@ -102,11 +111,7 @@ impl EventFilter {
             }
         }
         if !self.modules.is_empty() || !self.exclude_modules.is_empty() {
-            let module = event
-                .meta
-                .as_ref()
-                .and_then(|m| m.client.as_ref())
-                .map_or(0, |c| c.module_name);
+            let module = client.map_or(0, |c| c.module_name);
             if !self.modules.is_empty() {
                 return Ok(module == 0 || !self.modules.contains(&module));
             }

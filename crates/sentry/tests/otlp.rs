@@ -26,7 +26,8 @@ use opentelemetry_proto::tonic::{
 use prost::Message;
 use serde_json::{Value as Json, json};
 use xatu_proto::xatu::{
-    ClientMeta, DecoratedEvent, decorated_event::Data as EventData, event::Name, telemetry::metrics::sum,
+    ClientMeta, DecoratedEvent, Meta, decorated_event::Data as EventData, event::Name,
+    telemetry::metrics::sum,
 };
 use xatu_sentry::otlp::{Admission, Config, Receiver};
 
@@ -68,7 +69,11 @@ impl Harness {
                     ..Default::default()
                 }),
             }),
-            Arc::new(move |event, _| {
+            Arc::new(move |mut event: DecoratedEvent, client: Arc<ClientMeta>, _| {
+                event.meta = Some(Meta {
+                    client: Some((*client).clone()),
+                    server: None,
+                });
                 let mut o = emit.lock().unwrap();
                 let admission = o
                     .admissions

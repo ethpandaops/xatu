@@ -37,7 +37,7 @@ use tonic::codec::CompressionEncoding;
 use tracing::Instrument;
 use xatu_proto::{
     Timestamp,
-    xatu::{ClientMeta, DecoratedEvent, Event, Meta, telemetry::metrics},
+    xatu::{ClientMeta, DecoratedEvent, Event, telemetry::metrics},
 };
 
 use record::{new_record, schema_version};
@@ -108,10 +108,13 @@ pub enum Admission {
 /// Returns the client metadata of new events, or why it is not available yet.
 pub type MetaFn = Arc<dyn Fn() -> Result<ClientMeta> + Send + Sync>;
 
-/// Hands a converted event to the outputs and reports its admission. The token
-/// is cancelled once the request that carried the event is cancelled.
-pub type EmitFn =
-    Arc<dyn Fn(DecoratedEvent, CancellationToken) -> BoxFuture<'static, Admission> + Send + Sync>;
+/// Hands a converted event to the outputs with the client meta it shares with
+/// the other events of its request, and reports its admission. The event has
+/// no client meta of its own. The token is cancelled once the request that
+/// carried the event is cancelled.
+pub type EmitFn = Arc<
+    dyn Fn(DecoratedEvent, Arc<ClientMeta>, CancellationToken) -> BoxFuture<'static, Admission> + Send + Sync,
+>;
 
 /// Turns telemetry events of one event name and schema version into typed
 /// Xatu events.
@@ -215,7 +218,7 @@ impl Outcome {
     }
 }
 
-fn new_event(meta: &ClientMeta, time_ns: i64) -> DecoratedEvent {
+fn new_event(time_ns: i64) -> DecoratedEvent {
     DecoratedEvent {
         event: Some(Event {
             name: 0,
@@ -225,10 +228,7 @@ fn new_event(meta: &ClientMeta, time_ns: i64) -> DecoratedEvent {
             }),
             id: uuid::Uuid::new_v4().to_string(),
         }),
-        meta: Some(Meta {
-            client: Some(meta.clone()),
-            ..Default::default()
-        }),
+        meta: None,
         data: None,
     }
 }
@@ -496,7 +496,7 @@ impl Inner {
             return Ok((0, String::new()));
         }
         let meta = match (self.meta)() {
-            Ok(meta) => meta,
+            Ok(meta) => Arc::new(meta),
             Err(e) => {
                 for p in &pending {
                     count(p.label, RESULT_UNAVAILABLE);
@@ -515,14 +515,14 @@ impl Inner {
                 outcome.retryable = true;
                 break;
             }
-            match convert(&p.source, &meta) {
+            match convert(&p.source) {
                 Err(e) => {
                     count(p.label, RESULT_REJECTED);
                     let e: String = e.chars().take(256).collect();
                     outcome.reject(1, format!("{}: {e}", p.label));
                 }
                 Ok(event) => {
-                    let admission = (self.emit)(event, cancel.clone()).await;
+                    let admission = (self.emit)(event, meta.clone(), cancel.clone()).await;
                     record_admission(p.label, admission, &mut outcome, &count);
                 }
             }
@@ -568,7 +568,7 @@ fn record_admission(label: &str, result: Admission, outcome: &mut Outcome, count
     }
 }
 
-fn convert(source: &Source<'_>, meta: &ClientMeta) -> Result<DecoratedEvent, String> {
+fn convert(source: &Source<'_>) -> Result<DecoratedEvent, String> {
     match source {
         Source::Log {
             resource,
@@ -576,7 +576,7 @@ fn convert(source: &Source<'_>, meta: &ClientMeta) -> Result<DecoratedEvent, Str
             converter,
         } => {
             let record = new_record(*resource, record)?;
-            let mut event = new_event(meta, record.time_ns);
+            let mut event = new_event(record.time_ns);
             (converter.convert)(&record, &mut event)?;
             Ok(event)
         }
@@ -585,7 +585,7 @@ fn convert(source: &Source<'_>, meta: &ClientMeta) -> Result<DecoratedEvent, Str
             scope,
             metric,
             index,
-        } => datapoints::data_point_event(meta, resource, scope, metric, *index),
+        } => datapoints::data_point_event(resource, scope, metric, *index),
     }
 }
 

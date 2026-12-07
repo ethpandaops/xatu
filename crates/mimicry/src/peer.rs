@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    net::{IpAddr, SocketAddr},
+    net::SocketAddr,
     sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -56,7 +56,7 @@ struct PeerInner {
     ctx: Arc<Context>,
     cache: SharedCache,
     node_record: Mutex<String>,
-    inbound_from: Option<IpAddr>,
+    dialed_in_by: Option<NodeRecord>,
     state: Mutex<PeerState>,
     proc: Mutex<Option<Arc<BatchItemProcessor<TxHashItem>>>>,
 }
@@ -105,16 +105,30 @@ pub(crate) async fn accept(
         .claim_session(id)
         .ok_or_else(|| anyhow!("already connected"))?;
     check_bootstrap(&ctx).await?;
-    let record = NodeRecord::new(remote, id).to_string();
+    let node = NodeRecord {
+        address: remote.ip(),
+        tcp_port: 0,
+        udp_port: 0,
+        id,
+    };
     let (connection, handle) = client::connection(stream);
-    start(ctx, cache, record, Some(remote.ip()), connection, handle, claim).await
+    start(
+        ctx,
+        cache,
+        node.to_string(),
+        Some(node),
+        connection,
+        handle,
+        claim,
+    )
+    .await
 }
 
 async fn start(
     ctx: Arc<Context>,
     cache: SharedCache,
     record: String,
-    inbound_from: Option<IpAddr>,
+    dialed_in_by: Option<NodeRecord>,
     connection: Connection,
     handle: ClientHandle,
     claim: SessionClaim,
@@ -123,7 +137,7 @@ async fn start(
         ctx,
         cache,
         node_record: Mutex::new(record.clone()),
-        inbound_from,
+        dialed_in_by,
         state: Mutex::new(PeerState {
             network_name: "none".into(),
             ..PeerState::default()
@@ -201,6 +215,10 @@ impl PeerInner {
         self.node_record.lock().clone()
     }
 
+    fn dialable(&self) -> bool {
+        parse_node_record(&self.node_record()).is_ok_and(|node| node.tcp_port != 0)
+    }
+
     fn client_meta(&self) -> ClientMeta {
         let mut meta = self.ctx.client_meta();
         let state = self.state.lock();
@@ -249,7 +267,7 @@ impl PeerInner {
         m.connected_peer_start_time
             .with_label_values(&[implementation.as_str(), network_id.as_str(), record_hash.as_str()])
             .set(now as f64);
-        if self.inbound_from.is_some() {
+        if self.dialed_in_by.is_some() {
             m.inbound_peers
                 .with_label_values(&[implementation.as_str(), network_id.as_str()])
                 .inc();
@@ -267,7 +285,7 @@ impl PeerInner {
             m.connected_peers
                 .with_label_values(&[implementation.as_str(), network_id.as_str()])
                 .dec();
-            if self.inbound_from.is_some() {
+            if self.dialed_in_by.is_some() {
                 m.inbound_peers
                     .with_label_values(&[implementation.as_str(), network_id.as_str()])
                     .dec();
@@ -319,10 +337,15 @@ impl SessionHandler for PeerInner {
         let mut split = hello.client_version.splitn(2, '/');
         state.implementation = split.next().unwrap_or_default().to_lowercase();
         state.version = split.next().unwrap_or_default().to_string();
-        if let Some(ip) = self.inbound_from
+        if let Some(node) = self.dialed_in_by
             && hello.port != 0
         {
-            *self.node_record.lock() = NodeRecord::new(SocketAddr::new(ip, hello.port), hello.id).to_string();
+            *self.node_record.lock() = NodeRecord {
+                tcp_port: hello.port,
+                udp_port: hello.port,
+                ..node
+            }
+            .to_string();
         }
         tracing::debug!(
             implementation = %state.implementation,
@@ -336,6 +359,7 @@ impl SessionHandler for PeerInner {
         let fork_id = status.forkid();
         let node_status = devp2p::node_status(&self.node_record(), hello, status);
         if let Some(reporter) = &self.ctx.status_reporter
+            && self.dialable()
             && let Err(e) = reporter.report(&node_status).await
         {
             tracing::error!(error = %e, node_record = %self.node_record(), "failed to handle execution status");

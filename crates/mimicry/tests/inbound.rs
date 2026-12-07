@@ -1,15 +1,16 @@
-use std::{net::SocketAddr, time::Duration};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use alloy_primitives::B256;
 use alloy_rlp::Decodable;
 use anyhow::anyhow;
 use futures::{SinkExt, StreamExt};
+use parking_lot::Mutex;
 use reth_chainspec::{Chain, ForkHash, ForkId};
 use reth_discv4::{DiscoveryUpdate, Discv4, Discv4Config};
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
-    EthMessageID, GetPooledTransactions, NewPooledTransactionHashes68, P2PStream, StatusEth69, StatusMessage,
-    UnauthedP2PStream, message::RequestPair,
+    EthMessageID, EthVersion, GetPooledTransactions, HelloMessageWithProtocols, NewPooledTransactionHashes68,
+    P2PStream, StatusEth69, StatusMessage, UnauthedP2PStream, message::RequestPair, protocol::Protocol,
 };
 use reth_network_peers::{NodeRecord, PeerId, pk2id};
 use secp256k1::SecretKey;
@@ -45,12 +46,33 @@ async fn start(config: serde_yaml::Value) -> anyhow::Result<CancellationToken> {
 }
 
 async fn dial(port: u16, key: &SecretKey) -> anyhow::Result<P2PStream<ECIESStream<TcpStream>>> {
+    dial_with(port, key, hello(pk2id(&key.public_key()), "Nethermind/v1.36.0")).await
+}
+
+async fn dial_with(
+    port: u16,
+    key: &SecretKey,
+    hello: HelloMessageWithProtocols,
+) -> anyhow::Result<P2PStream<ECIESStream<TcpStream>>> {
     let tcp = TcpStream::connect(("127.0.0.1", port)).await?;
     let ecies = ECIESStream::connect(tcp, *key, mimicry_id()?).await?;
-    let (stream, _) = UnauthedP2PStream::new(ecies)
-        .handshake(hello(pk2id(&key.public_key()), "Nethermind/v1.36.0"))
-        .await?;
+    let (stream, _) = UnauthedP2PStream::new(ecies).handshake(hello).await?;
     Ok(stream)
+}
+
+fn mainnet_status(version: EthVersion) -> StatusMessage {
+    StatusMessage::Eth69(StatusEth69 {
+        version,
+        chain: Chain::mainnet(),
+        genesis: B256::repeat_byte(1),
+        forkid: ForkId {
+            hash: ForkHash([7, 0xc9, 0x46, 0x2e]),
+            next: 0,
+        },
+        earliest: 0,
+        latest: 1,
+        blockhash: B256::repeat_byte(2),
+    })
 }
 
 async fn next_message(
@@ -83,19 +105,7 @@ async fn a_peer_that_dials_in_gets_a_session_and_its_announced_transactions_are_
 
     let mut peer = dial(port, &key).await.unwrap();
     let version = peer.shared_capabilities().eth_version().unwrap();
-    let status = StatusMessage::Eth69(StatusEth69 {
-        version,
-        chain: Chain::mainnet(),
-        genesis: B256::repeat_byte(1),
-        forkid: ForkId {
-            hash: ForkHash([7, 0xc9, 0x46, 0x2e]),
-            next: 0,
-        },
-        earliest: 0,
-        latest: 1,
-        blockhash: B256::repeat_byte(2),
-    });
-    peer.send(devp2p::encode(EthMessageID::Status, &status))
+    peer.send(devp2p::encode(EthMessageID::Status, &mainnet_status(version)))
         .await
         .unwrap();
     next_message(&mut peer, EthMessageID::Status).await.unwrap();
@@ -193,5 +203,83 @@ async fn discovery_v4_advertises_the_node_with_the_bootstrap_chains_fork_id() {
             }
         )
     );
+    shutdown.cancel();
+}
+
+async fn collect_events() -> anyhow::Result<(String, Arc<Mutex<String>>)> {
+    use axum::{Router, routing::post};
+    let events = Arc::new(Mutex::new(String::new()));
+    let app = Router::new().route(
+        "/",
+        post({
+            let events = events.clone();
+            move |body: String| async move {
+                events.lock().push_str(&body);
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    Ok((format!("http://{addr}"), events))
+}
+
+#[tokio::test]
+async fn a_dialed_in_peer_is_recorded_under_its_handshake_key_and_announced_port_only() {
+    let [port] = xatu_testutil::free_ports::<1>().unwrap();
+    let (events_url, events) = collect_events().await.unwrap();
+    let mut config = config_with(&format!("{{listenAddr: '127.0.0.1:{port}'}}"), "").unwrap();
+    config["outputs"] = serde_yaml::from_str(&format!(
+        "[{{name: events, type: http, config: {{address: '{events_url}', batchTimeout: 100ms}}}}]"
+    ))
+    .unwrap();
+    let shutdown = start(config).await.unwrap();
+    let impostor = pk2id(&SecretKey::new(&mut rand::rng()).public_key());
+    let announcing = SecretKey::new(&mut rand::rng());
+    let silent = SecretKey::new(&mut rand::rng());
+    let claims_another_id = HelloMessageWithProtocols::builder(impostor)
+        .client_version("Nethermind/v1.36.0")
+        .protocols([Protocol::eth(EthVersion::Eth69)])
+        .port(30303)
+        .build();
+
+    let mut sessions = Vec::new();
+    for (key, hello) in [
+        (announcing, claims_another_id),
+        (silent, hello(pk2id(&silent.public_key()), "Geth/v1.17.5")),
+    ] {
+        let mut peer = dial_with(port, &key, hello).await.unwrap();
+        let version = peer.shared_capabilities().eth_version().unwrap();
+        peer.send(devp2p::encode(EthMessageID::Status, &mainnet_status(version)))
+            .await
+            .unwrap();
+        next_message(&mut peer, EthMessageID::Status).await.unwrap();
+        sessions.push(peer);
+    }
+    let recorded = timeout(WAIT, async {
+        loop {
+            let records: Vec<String> = events
+                .lock()
+                .lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .filter_map(|event| event["NODE_RECORD_EXECUTION"]["enr"].as_str().map(str::to_string))
+                .collect();
+            if records.len() == 2 {
+                return records;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    let node = |key: &SecretKey, port: u16| {
+        NodeRecord::new(SocketAddr::from(([127, 0, 0, 1], port)), pk2id(&key.public_key())).to_string()
+    };
+    let mut expected = vec![node(&announcing, 30303), node(&silent, 0)];
+    let mut recorded = recorded;
+    expected.sort();
+    recorded.sort();
+    assert_eq!(recorded, expected);
     shutdown.cancel();
 }

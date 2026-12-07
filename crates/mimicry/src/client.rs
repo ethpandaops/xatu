@@ -407,36 +407,22 @@ fn decode_transactions<T: Decodable>(buf: &mut &[u8]) -> alloy_rlp::Result<Vec<R
     let mut list = Header::decode_bytes(buf, true)?;
     let mut transactions = Vec::new();
     while !list.is_empty() {
-        let item = match next_item(&mut list) {
-            Ok(item) => item,
-            Err(e) => {
-                tracing::warn!(error = %e, "Failed to decode transaction list");
-                break;
-            }
-        };
-        let mut rest = item;
-        match T::decode(&mut rest) {
-            Ok(tx) if rest.is_empty() => transactions.push(Received::Transaction(tx)),
-            decoded => {
-                if let Some(frame) = frame_transaction(item) {
-                    transactions.push(frame);
-                } else {
-                    let e = decoded.err().unwrap_or(alloy_rlp::Error::UnexpectedLength);
-                    tracing::warn!(error = %e, "Failed to decode transaction");
+        let mut item = next_item(&mut &list[..])?;
+        let envelope = Header::decode_bytes(&mut item, false).ok();
+        transactions.push(match envelope {
+            Some(raw) if raw.first() == Some(&xatu_frametx::TX_TYPE) => {
+                next_item(&mut list)?;
+                let tx = xatu_frametx::decode(raw)
+                    .map_err(|_| alloy_rlp::Error::Custom("invalid frame transaction"))?;
+                Received::Frame {
+                    tx: Box::new(tx),
+                    raw: alloy_primitives::Bytes::copy_from_slice(raw),
                 }
             }
-        }
+            _ => Received::Transaction(T::decode(&mut list)?),
+        });
     }
     Ok(transactions)
-}
-
-fn frame_transaction<T>(mut item: &[u8]) -> Option<Received<T>> {
-    let envelope = Header::decode_bytes(&mut item, false).ok()?;
-    let tx = xatu_frametx::decode(envelope).ok()?;
-    Some(Received::Frame {
-        tx: Box::new(tx),
-        raw: alloy_primitives::Bytes::copy_from_slice(envelope),
-    })
 }
 
 fn next_item<'a>(buf: &mut &'a [u8]) -> alloy_rlp::Result<&'a [u8]> {
@@ -528,19 +514,21 @@ mod tests {
             rlp_list(&[alloy_rlp::encode(&[0u8; 48][..])]),
             rlp_list(&[]),
         ]));
-        let envelopes = [
-            hex(DYNAMIC_FEE_TX),
-            frame.clone(),
-            vec![0x7f, 0xc0],
-            wrapped.clone(),
-        ];
-        let list = rlp_list(
-            &envelopes
-                .iter()
-                .map(|e| alloy_rlp::encode(&e[..]))
-                .collect::<Vec<_>>(),
+        let body = |envelopes: &[Vec<u8>]| {
+            let list = rlp_list(
+                &envelopes
+                    .iter()
+                    .map(|e| alloy_rlp::encode(&e[..]))
+                    .collect::<Vec<_>>(),
+            );
+            rlp_list(&[alloy_rlp::encode(1u64), list])
+        };
+        let unknown_type = body(&[hex(DYNAMIC_FEE_TX), frame.clone(), vec![0x7f, 0xc0]]);
+        assert!(
+            RequestPair::decode_with(&mut &unknown_type[..], decode_transactions::<PooledTransaction>)
+                .is_err()
         );
-        let body = rlp_list(&[alloy_rlp::encode(1u64), list]);
+        let body = body(&[hex(DYNAMIC_FEE_TX), frame.clone(), wrapped.clone()]);
 
         let pair = RequestPair::decode_with(&mut &body[..], decode_transactions::<PooledTransaction>)
             .unwrap_or_else(|e| unreachable!("{e}"));

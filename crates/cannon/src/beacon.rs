@@ -18,6 +18,7 @@ use futures::TryStreamExt;
 use moka::{future::Cache, policy::EvictionPolicy};
 use prometheus::{CounterVec, GaugeVec, HistogramVec};
 use sensitive_url::SensitiveUrl;
+use serde::Deserialize as _;
 use serde_json::Value;
 use slot_clock::{SlotClock, SystemTimeSlotClock};
 use ssz::Decode;
@@ -28,7 +29,7 @@ use tokio_util::{
     task::TaskTracker,
 };
 use types::{
-    BeaconState, ChainSpec, Epoch, EthSpec, Hash256, MainnetEthSpec, SignedBeaconBlock,
+    BeaconState, BlobSchedule, ChainSpec, Epoch, EthSpec, Hash256, MainnetEthSpec, SignedBeaconBlock,
     SignedBlindedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Transactions,
 };
 use xatu_common::metrics;
@@ -74,6 +75,21 @@ impl Metadata {
             return Some(0);
         }
         self.spec_u64(&format!("{}_FORK_EPOCH", fork.to_uppercase()))
+    }
+
+    pub(crate) fn max_blobs_per_block(&self, epoch: Epoch) -> Option<u64> {
+        let active = |fork: Option<Epoch>| fork.is_some_and(|f| epoch >= f);
+        let scheduled = self
+            .raw
+            .get("BLOB_SCHEDULE")
+            .and_then(|s| BlobSchedule::deserialize(s).ok())
+            .and_then(|s| s.max_blobs_for_epoch(epoch));
+        match scheduled {
+            Some(max) if active(self.spec.fulu_fork_epoch) => Some(max),
+            _ if active(self.spec.electra_fork_epoch) => self.spec_u64("MAX_BLOBS_PER_BLOCK_ELECTRA"),
+            _ if active(self.spec.deneb_fork_epoch) => self.spec_u64("MAX_BLOBS_PER_BLOCK"),
+            _ => None,
+        }
     }
 }
 
@@ -1229,6 +1245,39 @@ mod tests {
     use types::{BeaconBlock, ForkName};
 
     use super::*;
+
+    #[test]
+    fn max_blobs_per_block_follows_the_forks_and_blob_schedule() {
+        let raw: HashMap<String, Value> = serde_json::from_value(serde_json::json!({
+            "DENEB_FORK_EPOCH": "1",
+            "ELECTRA_FORK_EPOCH": "10",
+            "FULU_FORK_EPOCH": "20",
+            "MAX_BLOBS_PER_BLOCK": "6",
+            "MAX_BLOBS_PER_BLOCK_ELECTRA": "9",
+            "BLOB_SCHEDULE": [
+                { "EPOCH": "30", "MAX_BLOBS_PER_BLOCK": "21" },
+                { "EPOCH": "25", "MAX_BLOBS_PER_BLOCK": "15" },
+            ],
+        }))
+        .unwrap_or_default();
+        let mut spec = ChainSpec::mainnet();
+        set_fork_epochs(&mut spec, &raw);
+        let meta = Metadata {
+            spec: Arc::new(spec),
+            raw,
+            genesis_time: 0,
+            slot_duration: Duration::from_secs(12),
+            slots_per_epoch: 32,
+            epochs_per_sync_committee_period: 256,
+            sync_committee_size: 512,
+            deposit_chain_id: 1,
+        };
+        let max = |epoch| meta.max_blobs_per_block(Epoch::new(epoch));
+        assert_eq!(
+            [max(0), max(1), max(10), max(20), max(25), max(29), max(30)],
+            [None, Some(6), Some(9), Some(9), Some(15), Some(15), Some(21)]
+        );
+    }
 
     fn syncing(is_syncing: bool, head_slot: u64, current_slot: u64) -> SyncingData {
         SyncingData {

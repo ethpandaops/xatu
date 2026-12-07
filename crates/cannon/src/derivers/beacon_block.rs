@@ -1,6 +1,7 @@
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::SignedBeaconBlock;
+use xatu_ethereum::beacon_block::SignedBlock;
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -68,7 +69,11 @@ fn beacon_block(ctx: &Ctx, block: &Block, payload_present: Option<bool>) -> Resu
 fn snappy_len(data: &[u8]) -> Result<u64> {
     Ok(snap::raw::Encoder::new().compress_vec(data)?.len() as u64)
 }
-fn message_ssz(b: &SignedBeaconBlock<E>) -> Result<Vec<u8>> {
+fn message_ssz(b: &SignedBlock<E>) -> Result<Vec<u8>> {
+    let b = match b {
+        SignedBlock::Lighthouse(b) => b,
+        SignedBlock::Heze(b) => return Ok(b.message.as_ssz_bytes()),
+    };
     Ok(match b {
         SignedBeaconBlock::Base(b) => b.message.as_ssz_bytes(),
         SignedBeaconBlock::Altair(b) => b.message.as_ssz_bytes(),

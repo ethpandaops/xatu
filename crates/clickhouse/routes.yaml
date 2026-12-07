@@ -263,6 +263,15 @@ tables:
       - additional.block_hash
       - additional.block_number
       - additional.position_in_block
+  canonical_beacon_block_execution_request_builder_pq_registration:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION]
+    require:
+      - payload.builder_pubkey
+      - payload.pq_data
+      - payload.source_address
+      - additional.block_hash
+      - additional.block_number
+      - additional.position_in_block
   canonical_beacon_block_execution_request_consolidation:
     events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_CONSOLIDATION]
     require:
@@ -280,6 +289,15 @@ tables:
       - payload.pubkey
       - payload.signature
       - payload.withdrawal_credentials
+      - additional.position_in_block
+  canonical_beacon_block_execution_request_validator_pq_registration:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION]
+    require:
+      - payload.pq_data
+      - payload.source_address
+      - payload.validator_pubkey
+      - additional.block_hash
+      - additional.block_number
       - additional.position_in_block
   canonical_beacon_block_execution_request_withdrawal:
     events: [BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_WITHDRAWAL]

@@ -60,7 +60,7 @@ impl Deriver {
 
     pub(super) async fn sync_aggregate(&self, block: &Block, slot: u64) -> Result<Vec<DecoratedEvent>> {
         let ctx = &*self.ctx;
-        let Ok(aggregate) = block.block.message().body().sync_aggregate() else {
+        let Some(aggregate) = block.block.sync_aggregate() else {
             return Ok(Vec::new());
         };
         let meta = ctx.beacon.meta()?;

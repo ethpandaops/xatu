@@ -1,8 +1,6 @@
 use ssz::Encode;
 use types::Withdrawal;
-pub(crate) use xatu_ethereum::beacon_block::{
-    event_block_v2, execution_requests, gloas_execution_requests, withdrawals,
-};
+pub(crate) use xatu_ethereum::beacon_block::{event_block_v2, execution_requests, withdrawals};
 use xatu_proto::xatu::eth::v1;
 
 use crate::util::hex0x;

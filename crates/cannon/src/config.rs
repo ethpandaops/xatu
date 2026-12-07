@@ -608,6 +608,8 @@ pub struct ConsensusConfig {
     pub execution_payload_bid: BlockDeriverConfig,
     pub execution_request_builder_deposit: BlockDeriverConfig,
     pub execution_request_builder_exit: BlockDeriverConfig,
+    pub execution_request_validator_pq_registration: BlockDeriverConfig,
+    pub execution_request_builder_pq_registration: BlockDeriverConfig,
     pub block_access_list_summary: BlockDeriverConfig,
 }
 
@@ -687,6 +689,14 @@ impl ConsensusConfig {
             (
                 "executionRequestBuilderExit",
                 self.execution_request_builder_exit.runtime(),
+            ),
+            (
+                "executionRequestValidatorPqRegistration",
+                self.execution_request_validator_pq_registration.runtime(),
+            ),
+            (
+                "executionRequestBuilderPqRegistration",
+                self.execution_request_builder_pq_registration.runtime(),
             ),
             ("blockAccessListSummary", self.block_access_list_summary.runtime()),
         ]

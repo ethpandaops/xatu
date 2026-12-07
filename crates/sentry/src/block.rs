@@ -1,8 +1,18 @@
 use anyhow::Result;
+use eth2::{
+    BeaconNodeHttpClient, ExecutionOptimisticFinalizedMetadata, ForkVersionedResponse,
+    mixin::{RequestAccept, ResponseOptional},
+    types::{Accept, BlockId},
+};
+use serde::Deserialize;
 use ssz::Encode;
-use types::{BeaconBlock, BeaconBlockRef, ExecPayload, ForkName, SignedBeaconBlock};
-use xatu_ethereum::beacon_block::{event_block_v2, message};
+use types::{BeaconBlock, BeaconBlockRef, ExecPayload, ForkName, Hash256, SignedBeaconBlock};
 pub(crate) use xatu_ethereum::beacon_block::{payload_attestation_data, signed_bid};
+use xatu_ethereum::{
+    beacon::consensus_version,
+    beacon_block::{SignedBlock, event_block_v2, heze_message, message},
+    heze,
+};
 use xatu_proto::xatu::eth::v2 as ev2;
 
 use crate::beacon::Spec;
@@ -57,8 +67,24 @@ fn block_data(block: BeaconBlockRef<'_, Spec>, event: ev2::EventBlockV2) -> Bloc
     }
 }
 
-pub(crate) fn convert(block: &SignedBeaconBlock<Spec>) -> Result<BlockData> {
-    Ok(block_data(block.message(), event_block_v2(block)?))
+fn heze_data(m: &heze::BeaconBlock<Spec>, event: ev2::EventBlockV2) -> BlockData {
+    let (message_ssz, body_ssz) = ssz(m, &m.body);
+    BlockData {
+        event,
+        version: ForkName::Heze,
+        slot: m.slot.as_u64(),
+        message_ssz,
+        body_ssz,
+        transactions: Vec::new(),
+    }
+}
+
+pub(crate) fn convert(block: &SignedBlock<Spec>) -> Result<BlockData> {
+    let event = event_block_v2(block)?;
+    Ok(match block {
+        SignedBlock::Lighthouse(b) => block_data(b.message(), event),
+        SignedBlock::Heze(b) => heze_data(&b.message, event),
+    })
 }
 
 fn unsigned(block: BeaconBlockRef<'_, Spec>) -> Result<BlockData> {
@@ -77,4 +103,59 @@ pub(crate) fn convert_proposal(block: &BeaconBlock<Spec>) -> Result<BlockData> {
 
 pub(crate) fn convert_gloas_proposal(block: &types::BeaconBlockGloas<Spec>) -> Result<BlockData> {
     unsigned(BeaconBlockRef::Gloas(block))
+}
+
+pub(crate) fn convert_heze_proposal(block: &heze::BeaconBlock<Spec>) -> BlockData {
+    let (version, message) = heze_message(block);
+    let event = ev2::EventBlockV2 {
+        signature: String::new(),
+        version: version as i32,
+        message: Some(message),
+    };
+    heze_data(block, event)
+}
+
+#[derive(Deserialize)]
+struct Data<T> {
+    data: T,
+}
+
+#[derive(Deserialize)]
+struct Version {
+    #[serde(default)]
+    version: String,
+}
+
+/// `GET beacon/blocks/{block_root}` as JSON, returning `None` on a 404. Lighthouse's
+/// [`BeaconNodeHttpClient::get_beacon_blocks`] decodes Heze blocks as an earlier draft of the fork,
+/// so they decode as [`heze::SignedBeaconBlock`] instead.
+pub(crate) async fn fetch(
+    client: &BeaconNodeHttpClient,
+    block_root: Hash256,
+) -> Result<Option<SignedBlock<Spec>>, eth2::Error> {
+    let path = client.get_beacon_blocks_path(BlockId::Root(block_root))?;
+    let Some(response) = client
+        .get_response(path, |b| b.accept(Accept::Json))
+        .await
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    let header = consensus_version(&response);
+    let bytes = response.bytes().await?;
+    let version = if header.is_empty() {
+        serde_json::from_slice::<Version>(&bytes).map_or(header, |v| v.version)
+    } else {
+        header
+    };
+    let block = if version == "heze" {
+        serde_json::from_slice::<Data<heze::SignedBeaconBlock<Spec>>>(&bytes)
+            .map(|d| SignedBlock::Heze(d.data))
+    } else {
+        serde_json::from_slice::<
+            ForkVersionedResponse<SignedBeaconBlock<Spec>, ExecutionOptimisticFinalizedMetadata>,
+        >(&bytes)
+        .map(|r| SignedBlock::Lighthouse(r.data))
+    };
+    block.map(Some).map_err(eth2::Error::InvalidJson)
 }

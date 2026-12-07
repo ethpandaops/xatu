@@ -25,13 +25,12 @@ use serde::Deserialize as _;
 use serde_json::Value;
 use tokio::sync::{Mutex, Semaphore, mpsc};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use types::{
-    BlobSchedule, ChainSpec, Epoch, Hash256, MainnetEthSpec, SignedBeaconBlock,
-    SignedExecutionPayloadEnvelope,
-};
+use tree_hash::TreeHash;
+use types::{BlobSchedule, ChainSpec, Epoch, Hash256, MainnetEthSpec};
 use xatu_common::metrics;
 use xatu_ethereum::{
     beacon::{self as eth_beacon, ChainConfig, error, spec_u64},
+    beacon_block::{SignedBlock, SignedEnvelope},
     wallclock::Wallclock,
 };
 
@@ -45,18 +44,39 @@ use self::{
     archive::canonical_block,
     validators::{COMMITTEE_CACHE_BYTES, committee_weight},
 };
-pub(crate) use self::{blocks::block_root, envelopes::gloas_bid};
+pub(crate) use self::{
+    blocks::{block_root, get_block_ssz},
+    envelopes::gloas_bid,
+};
 
 pub(crate) type E = MainnetEthSpec;
 
 pub(crate) struct Block {
-    pub(crate) block: SignedBeaconBlock<E>,
+    pub(crate) block: SignedBlock<E>,
     pub(crate) root: Hash256,
+}
+
+impl Block {
+    pub(crate) fn new(block: SignedBlock<E>) -> Self {
+        match block {
+            SignedBlock::Lighthouse(mut b) => {
+                let root = block_root(&mut b);
+                Self {
+                    block: SignedBlock::Lighthouse(b),
+                    root,
+                }
+            }
+            SignedBlock::Heze(b) => Self {
+                root: b.message.tree_hash_root(),
+                block: SignedBlock::Heze(b),
+            },
+        }
+    }
 }
 
 pub(crate) type SharedBlock = Option<Arc<Block>>;
 
-pub(crate) type SharedEnvelope = Option<Arc<SignedExecutionPayloadEnvelope<E>>>;
+pub(crate) type SharedEnvelope = Option<Arc<SignedEnvelope<E>>>;
 
 pub(crate) struct Metadata {
     pub(crate) spec: Arc<ChainSpec>,

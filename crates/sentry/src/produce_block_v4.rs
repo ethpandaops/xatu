@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use alloy_primitives::U256;
 use anyhow::{Result, anyhow, bail};
-use serde::Deserialize;
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
 use types::{BeaconBlockGloas, ExecutionPayloadEnvelope};
+use xatu_ethereum::heze;
 
 use crate::beacon::{BeaconNode, Spec};
 
@@ -15,9 +16,14 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 
 const MAX_BODY: usize = 64 << 20;
 
+pub(crate) enum ProposedBlock {
+    Gloas(BeaconBlockGloas<Spec>),
+    Heze(heze::BeaconBlock<Spec>),
+}
+
 pub(crate) struct Proposal {
-    pub(crate) block: BeaconBlockGloas<Spec>,
-    pub(crate) envelope: Option<ExecutionPayloadEnvelope<Spec>>,
+    pub(crate) block: ProposedBlock,
+    pub(crate) transactions: Vec<Vec<u8>>,
     pub(crate) consensus_value: U256,
     pub(crate) execution_value: U256,
 }
@@ -37,11 +43,26 @@ struct Response {
 }
 
 #[derive(Deserialize)]
-struct Contents {
+#[serde(bound = "B: DeserializeOwned, V: DeserializeOwned")]
+struct Contents<B, V> {
     #[serde(default)]
-    block: Option<BeaconBlockGloas<Spec>>,
+    block: Option<B>,
     #[serde(default)]
-    execution_payload_envelope: Option<ExecutionPayloadEnvelope<Spec>>,
+    execution_payload_envelope: Option<V>,
+}
+
+fn contents<B: DeserializeOwned, V: DeserializeOwned>(data: &str, included: bool) -> Result<(B, Option<V>)> {
+    let (block, envelope) = if included {
+        let contents: Contents<B, V> =
+            serde_json::from_str(data).map_err(|e| anyhow!("failed to decode beacon block contents: {e}"))?;
+        (contents.block, contents.execution_payload_envelope)
+    } else {
+        let block: Option<B> =
+            serde_json::from_str(data).map_err(|e| anyhow!("failed to decode beacon block: {e}"))?;
+        (block, None)
+    };
+    let block = block.ok_or_else(|| anyhow!("beacon block proposal v4 has no block"))?;
+    Ok((block, envelope))
 }
 
 fn wei(s: &str) -> Option<U256> {
@@ -54,7 +75,7 @@ fn wei(s: &str) -> Option<U256> {
 pub(crate) fn decode(body: &[u8]) -> Result<Proposal> {
     let rsp: Response = serde_json::from_slice(body)
         .map_err(|e| anyhow!("failed to decode beacon block proposal v4: {e}"))?;
-    if rsp.version != "gloas" {
+    if rsp.version != "gloas" && rsp.version != "heze" {
         bail!("unsupported beacon block proposal v4 version {:?}", rsp.version);
     }
     let consensus_value = wei(&rsp.consensus_block_value)
@@ -66,25 +87,38 @@ pub(crate) fn decode(body: &[u8]) -> Result<Proposal> {
         )
     })?;
     let data = rsp.data.as_deref().map_or("", RawValue::get);
-    let (block, envelope) = if rsp.execution_payload_included {
-        let contents: Contents =
-            serde_json::from_str(data).map_err(|e| anyhow!("failed to decode beacon block contents: {e}"))?;
-        (contents.block, contents.execution_payload_envelope)
+    let included = rsp.execution_payload_included;
+    let transactions =
+        |p: &types::ExecutionPayloadGloas<Spec>| p.transactions.iter().map(|t| t.to_vec()).collect();
+    let (block, transactions) = if rsp.version == "heze" {
+        let (block, envelope) =
+            contents::<heze::BeaconBlock<Spec>, heze::ExecutionPayloadEnvelope<Spec>>(data, included)?;
+        (
+            ProposedBlock::Heze(block),
+            envelope.map_or_else(Vec::new, |e| transactions(&e.payload)),
+        )
     } else {
-        let block: Option<BeaconBlockGloas<Spec>> =
-            serde_json::from_str(data).map_err(|e| anyhow!("failed to decode beacon block: {e}"))?;
-        (block, None)
+        let (block, envelope) =
+            contents::<BeaconBlockGloas<Spec>, ExecutionPayloadEnvelope<Spec>>(data, included)?;
+        (
+            ProposedBlock::Gloas(block),
+            envelope.map_or_else(Vec::new, |e| transactions(&e.payload)),
+        )
     };
-    let block = block.ok_or_else(|| anyhow!("beacon block proposal v4 has no block"))?;
     Ok(Proposal {
         block,
-        envelope,
+        transactions,
         consensus_value,
         execution_value,
     })
 }
 
-pub(crate) async fn produce(beacon: &BeaconNode, slot: u64, randao_reveal: &str) -> Result<Proposal> {
+pub(crate) async fn produce(
+    beacon: &BeaconNode,
+    slot: u64,
+    randao_reveal: &str,
+    fork: &str,
+) -> Result<Proposal> {
     let url = beacon.url(&format!("/eth/v4/validator/blocks/{slot}"));
     let rsp = beacon
         .http
@@ -96,7 +130,7 @@ pub(crate) async fn produce(beacon: &BeaconNode, slot: u64, randao_reveal: &str)
         ])
         .header("Content-Type", "application/json")
         .header("Accept", "application/json")
-        .header("Eth-Consensus-Version", "gloas")
+        .header("Eth-Consensus-Version", fork)
         .body(BODY)
         .timeout(TIMEOUT)
         .send()
@@ -157,7 +191,10 @@ mod tests {
         };
         let (beacon, _) = BeaconNode::new(&config, false, false).unwrap();
 
-        let err = produce(&beacon, 1, "0x00").await.err().map(|e| e.to_string());
+        let err = produce(&beacon, 1, "0x00", "gloas")
+            .await
+            .err()
+            .map(|e| e.to_string());
 
         assert_eq!(
             err,
@@ -185,6 +222,42 @@ mod tests {
             proposal.execution_value.to_string(),
             "340282366920938463463374607431768211456"
         );
+    }
+
+    fn heze_fixture(name: &str) -> serde_json::Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../ethereum/tests/fixtures/heze")
+            .join(format!("{name}.api.json"));
+        let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        doc["data"]["message"].clone()
+    }
+
+    #[test]
+    fn heze_proposals_decode_with_their_envelope_transactions() {
+        let block = heze_fixture("signed_beacon_block");
+        let envelope = heze_fixture("signed_execution_payload_envelope");
+        let body = serde_json::json!({
+            "version": "heze",
+            "consensus_block_value": "1",
+            "execution_payload_value": "2",
+            "execution_payload_included": true,
+            "data": {"block": block, "execution_payload_envelope": envelope},
+        });
+
+        let proposal = decode(body.to_string().as_bytes()).unwrap();
+
+        let ProposedBlock::Heze(decoded) = proposal.block else {
+            panic!("a heze proposal decodes as heze");
+        };
+        assert_eq!(decoded.slot.as_u64().to_string(), block["slot"].as_str().unwrap());
+        let want: Vec<Vec<u8>> = envelope["payload"]["transactions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| alloy_primitives::hex::decode(t.as_str().unwrap()).unwrap())
+            .collect();
+        assert_ne!(want.len(), 0);
+        assert_eq!(proposal.transactions, want);
     }
 
     #[test]

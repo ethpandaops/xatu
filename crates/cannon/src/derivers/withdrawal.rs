@@ -22,7 +22,7 @@ pub(super) async fn withdrawal_events(ctx: &Ctx, block: &Block, slot: u64) -> Re
             .await
             .with_context(|| format!("failed to fetch execution payload envelope for slot {slot}"))
             .context("failed to get withdrawals")?
-            .map_or_else(Vec::new, |e| gloas_withdrawals(&e.message.payload.withdrawals))
+            .map_or_else(Vec::new, |e| gloas_withdrawals(&e.payload().withdrawals))
     } else {
         withdrawals(
             payload_parts(b)

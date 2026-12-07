@@ -60,8 +60,6 @@ pub enum Error {
     GasOverflow,
     #[error("frame transaction has zero gas")]
     ZeroGas,
-    #[error("gas price of a blob-carrying frame transaction needs the blob base fee")]
-    BlobGasPrice,
     #[error("frame transaction max fee is below the required fee")]
     MaxFeeBelowRequired,
 }
@@ -309,17 +307,14 @@ impl FrameTransaction {
         Ok(standard.max(floor))
     }
 
-    /// The per-gas price the transaction pays at `base_fee`, the `GASPRICE` opcode value:
-    /// `base_fee + min(max_priority_fee_per_gas * max_gas, max_fee - max_gas * base_fee) / max_gas`.
+    /// The per-gas price the transaction pays at `base_fee` and `blob_base_fee`, the `GASPRICE`
+    /// opcode value: `base_fee + min(max_priority_fee_per_gas * max_gas, max_fee - required) /
+    /// max_gas`, where `required` is `max_gas * base_fee + blob_gas * blob_base_fee`.
     ///
     /// # Errors
     ///
-    /// When [`Self::max_gas`] fails, the transaction carries blobs (their price needs the blob base
-    /// fee), its gas is zero, or its `max_fee` cannot cover `max_gas` at `base_fee`.
-    pub fn gas_price(&self, base_fee: U256) -> Result<U256, Error> {
-        if !self.blob_versioned_hashes.is_empty() {
-            return Err(Error::BlobGasPrice);
-        }
+    /// When [`Self::max_gas`] fails, its gas is zero, or its `max_fee` cannot cover `required`.
+    pub fn gas_price(&self, base_fee: U256, blob_base_fee: U256) -> Result<U256, Error> {
         let gas = self.max_gas()?;
         if gas == 0 {
             return Err(Error::ZeroGas);
@@ -327,6 +322,11 @@ impl FrameTransaction {
         let gas = U256::from(gas);
         let budget = gas
             .checked_mul(base_fee)
+            .and_then(|execution| {
+                U256::from(self.blob_gas())
+                    .checked_mul(blob_base_fee)
+                    .and_then(|blobs| execution.checked_add(blobs))
+            })
             .and_then(|required| self.fees.max_fee.checked_sub(required))
             .ok_or(Error::MaxFeeBelowRequired)?;
         let priority = self.fees.max_priority_fee_per_gas.saturating_mul(gas).min(budget);

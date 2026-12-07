@@ -633,6 +633,7 @@ impl Deriver {
 struct PayloadParts<'a> {
     transactions: &'a [types::Transaction<<E as types::EthSpec>::MaxBytesPerTransaction>],
     base_fee: alloy_primitives::U256,
+    excess_blob_gas: Option<u64>,
     withdrawals: Option<&'a [types::Withdrawal]>,
 }
 
@@ -646,6 +647,7 @@ fn payload_parts(b: &SignedBeaconBlock<E>) -> Option<PayloadParts<'_>> {
     Some(PayloadParts {
         transactions: payload.transactions_bounded().ok()?,
         base_fee: payload.base_fee_per_gas(),
+        excess_blob_gas: payload.excess_blob_gas().ok(),
         withdrawals: payload.withdrawals().ok().map(ListRef::as_slice),
     })
 }

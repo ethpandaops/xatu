@@ -41,7 +41,7 @@ pub(crate) enum Collect {
 
 use Kind::{Bool, Int, Str};
 
-pub(crate) static ALL: [Dataset; 25] = [
+pub(crate) static ALL: [Dataset; 26] = [
     Dataset {
         cannon_type: CannonType::ExecutionCanonicalBlock,
         event_name: Name::ExecutionCanonicalBlock,
@@ -708,6 +708,52 @@ pub(crate) static ALL: [Dataset; 25] = [
                     validator_index: r.u("validator_index"),
                     address: r.s("address"),
                     amount: r.u("amount"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalTransactionGas,
+        event_name: Name::ExecutionCanonicalTransactionGas,
+        config: |c| &c.transaction_gas,
+        cryo_name: "gas_dimensions",
+        module: "cannon/event/execution/transaction_gas",
+        label: "transaction gas",
+        collect_label: "gas dimensions",
+        columns: &[
+            "block_number",
+            "transaction_index",
+            "transaction_hash",
+            "gas_used",
+            "execution_gas_used",
+            "state_gas_used",
+            "gas_refund",
+            "state_gas_refund",
+        ],
+        collect: Collect::Scalar,
+        check: None,
+        fields: &[
+            ("block_number", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("gas_used_string", Str),
+            ("execution_gas_used_string", Str),
+            ("state_gas_used_string", Str),
+            ("gas_refund_string", Str),
+            ("state_gas_refund_string", Str),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalTransactionGas(x::ExecutionCanonicalTransactionGas {
+                transaction_gas: map_rows(rows, index, |r, _| x::ExecutionTransactionGas {
+                    block_number: r.u("block_number"),
+                    transaction_index: r.u("transaction_index"),
+                    transaction_hash: r.s("transaction_hash"),
+                    gas_used: r.s("gas_used_string"),
+                    execution_gas_used: r.opt_s("execution_gas_used_string"),
+                    state_gas_used: r.opt_s("state_gas_used_string"),
+                    gas_refund: r.opt_s("gas_refund_string"),
+                    state_gas_refund: r.opt_s("state_gas_refund_string"),
                 }),
             })
         },
@@ -1950,6 +1996,53 @@ mod tests {
         ]);
 
         transaction_lists(&rows).unwrap();
+    }
+
+    // Every block before EIP-8037 reports no split, and 0 is a real value for all four
+    // dimensions, so an absent one has to come out absent rather than as zero.
+    #[test]
+    fn a_transaction_before_the_gas_split_has_the_receipt_figure_and_nothing_else() {
+        let rows = rows(vec![
+            ("block_number", ints(&[Some(9), Some(9)])),
+            ("transaction_index", ints(&[Some(0), Some(1)])),
+            ("transaction_hash", strs(&[Some("0x1"), Some("0x2")])),
+            ("gas_used_string", strs(&[Some("21000"), Some("54321")])),
+            ("execution_gas_used_string", strs(&[None, Some("0")])),
+            ("state_gas_used_string", strs(&[None, Some("54321")])),
+            ("gas_refund_string", strs(&[None, Some("0")])),
+            ("state_gas_refund_string", strs(&[None, Some("4800")])),
+        ]);
+
+        let payloads = dataset("gas_dimensions").payloads(&rows, 100);
+
+        let [D::ExecutionCanonicalTransactionGas(payload)] = payloads.as_slice() else {
+            unreachable!("transaction gas payload");
+        };
+        let [before, after] = payload.transaction_gas.as_slice() else {
+            unreachable!("two transactions");
+        };
+        assert_eq!((before.block_number, before.transaction_index), (9, 0));
+        assert_eq!(before.gas_used, "21000");
+        assert!(
+            before.execution_gas_used.is_none()
+                && before.state_gas_used.is_none()
+                && before.gas_refund.is_none()
+                && before.state_gas_refund.is_none()
+        );
+        assert_eq!(after.gas_used, "54321");
+        assert_eq!(
+            after.execution_gas_used.as_ref().map(|v| v.value.as_str()),
+            Some("0")
+        );
+        assert_eq!(
+            after.state_gas_used.as_ref().map(|v| v.value.as_str()),
+            Some("54321")
+        );
+        assert_eq!(after.gas_refund.as_ref().map(|v| v.value.as_str()), Some("0"));
+        assert_eq!(
+            after.state_gas_refund.as_ref().map(|v| v.value.as_str()),
+            Some("4800")
+        );
     }
 
     #[test]

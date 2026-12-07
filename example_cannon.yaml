@@ -226,6 +226,13 @@ derivers:
     # have no withdrawals: set toBlock to the Shanghai block of your network to
     # skip them (17034870 on mainnet).
     withdrawals:     { enabled: true, iterator: { maxRangeSize: 500, backfill: { enabled: true, toBlock: 0 } } }
+    # the EIP-8037 execution/state gas split, from the top-level call-tracer
+    # frame of each transaction (debug_traceBlockByNumber with callTracer and
+    # onlyTopCall), which is the only place it exists: a block's gas_used is
+    # max(execution, state) and a receipt charges their total, so the two no
+    # longer reconcile. One row per transaction, and off by default because the
+    # node has to serve debug_traceBlockByNumber.
+    transactionGas: { enabled: false, iterator: { maxRangeSize: 100 } }
     # high cardinality / node-bound (trace_) → small range bounds the flush
     traces:             { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
     nativeTransfers:    { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }

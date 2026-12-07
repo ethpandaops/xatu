@@ -107,6 +107,7 @@ pub(crate) mod canonical_execution_storage_diffs;
 pub(crate) mod canonical_execution_storage_reads;
 pub(crate) mod canonical_execution_traces;
 pub(crate) mod canonical_execution_transaction;
+pub(crate) mod canonical_execution_transaction_gas;
 pub(crate) mod canonical_execution_withdrawal;
 pub(crate) mod consensus_engine_api_get_blobs;
 pub(crate) mod consensus_engine_api_new_payload;
@@ -258,6 +259,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_execution_storage_diffs::route(),
         canonical_execution_storage_reads::route(),
         canonical_execution_traces::route(),
+        canonical_execution_transaction_gas::route(),
         canonical_execution_transaction::route(),
         canonical_execution_withdrawal::route(),
         consensus_engine_api_get_blobs::route(),

@@ -714,6 +714,87 @@ mod tests {
         }
     }
 
+    // After EIP-8037 a block's gas_used is the larger of the two dimension sums while a receipt
+    // charges their total, so the sums are checked against each other rather than against
+    // gas_used. Before the fork a node reports no split at all, and this checks that case too,
+    // because that is what a node serves today and an absent dimension must not read as zero.
+    #[tokio::test]
+    #[ignore = "needs a node serving debug_traceBlockByNumber at XATU_EL_TRACE_TEST_RPC"]
+    async fn collects_the_real_gas_split_of_a_block() {
+        use xatu_proto::xatu::decorated_event::Data as D;
+
+        let rpc = std::env::var("XATU_EL_TRACE_TEST_RPC").unwrap();
+        let block = head_block(&rpc).await - 64;
+        let runner = Runner::new(CryoConfig::default(), rpc, ALL.iter().collect()).unwrap();
+        let gas = dataset("gas_dimensions");
+
+        let frames = runner.collect(gas, block, block).await.unwrap();
+        let rows = gas.read(frames.get("gas_dimensions").unwrap()).unwrap();
+        let payloads = gas.payloads(&rows, 10_000);
+        let [D::ExecutionCanonicalTransactionGas(payload)] = payloads.as_slice() else {
+            unreachable!("transaction gas payload");
+        };
+        assert_ne!(
+            payload.transaction_gas.len(),
+            0,
+            "block {block} has no transactions"
+        );
+
+        let number = |value: &str| value.parse::<u128>().unwrap_or_else(|e| panic!("{value}: {e}"));
+        let mut execution = 0;
+        let mut state = 0;
+        let mut receipts = 0;
+        let mut split = 0;
+        for transaction in &payload.transaction_gas {
+            assert_eq!(transaction.block_number, block);
+            assert_eq!(transaction.transaction_hash.len(), 66);
+            receipts += number(&transaction.gas_used);
+            let Some(used) = transaction.execution_gas_used.as_ref() else {
+                // A node that reports no split reports none of the four, rather than zeros.
+                assert!(
+                    transaction.state_gas_used.is_none()
+                        && transaction.gas_refund.is_none()
+                        && transaction.state_gas_refund.is_none()
+                );
+                continue;
+            };
+            split += 1;
+            execution += number(&used.value);
+            state += number(&transaction.state_gas_used.as_ref().unwrap().value);
+        }
+        assert_ne!(receipts, 0, "no transaction charged any gas");
+
+        if split == 0 {
+            // A chain before EIP-8037.
+            return;
+        }
+        assert_eq!(
+            split,
+            payload.transaction_gas.len(),
+            "some transactions of a post-fork block reported no split"
+        );
+        // The receipts charge both dimensions, so their total is at least the larger sum, and the
+        // block charges the larger sum itself. The per-transaction identity does not hold where
+        // the EIP-7623 calldata floor binds the execution dimension, and a node may name the
+        // execution field either way, so the block total is what is checked.
+        assert!(
+            receipts >= execution.max(state),
+            "receipts {receipts} below max({execution}, {state})"
+        );
+        let blocks = dataset("blocks");
+        let frames = runner.collect(blocks, block, block).await.unwrap();
+        let rows = blocks.read(frames.get("blocks").unwrap()).unwrap();
+        let payloads = blocks.payloads(&rows, 10);
+        let [D::ExecutionCanonicalBlock(header)] = payloads.as_slice() else {
+            unreachable!("blocks payload");
+        };
+        assert_eq!(
+            header.blocks[0].gas_used.map(|v| u128::from(v.value)),
+            Some(execution.max(state)),
+            "the header's gas_used is not max({execution}, {state})"
+        );
+    }
+
     #[tokio::test]
     #[ignore = "needs an execution node serving EIP-7928 block access lists at XATU_EL_TEST_RPC"]
     async fn collects_a_real_block_access_list_into_events() {

@@ -766,6 +766,16 @@ tables:
       authorization_addresses: 'pluck(item.authorization_list, address)'
       authorization_nonces: 'pluck(item.authorization_list, nonce)'
       authorization_authorities: 'pluck(item.authorization_list, authority)'
+  canonical_execution_transaction_gas:
+    events: [EXECUTION_CANONICAL_TRANSACTION_GAS]
+    each: payload.transaction_gas
+    convert:
+    columns:
+      gas_used: 'u256_invalid(item.gas_used)'
+      execution_gas_used: 'u256_or_null(item.execution_gas_used)'
+      state_gas_used: 'u256_or_null(item.state_gas_used)'
+      gas_refund: 'u256_or_null(item.gas_refund)'
+      state_gas_refund: 'u256_or_null(item.state_gas_refund)'
   consensus_engine_api_get_blobs:
     events: [CONSENSUS_ENGINE_API_GET_BLOBS]
     require:

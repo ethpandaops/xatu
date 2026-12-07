@@ -2930,6 +2930,7 @@ message Event {
     EXECUTION_CANONICAL_CODE_DIFFS = 160;
     EXECUTION_CANONICAL_RECEIPTS = 161;
     EXECUTION_CANONICAL_WITHDRAWALS = 162;
+    EXECUTION_CANONICAL_TRANSACTION_GAS = 163;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3349,6 +3350,33 @@ message ExecutionWithdrawal {
   string address = 4 [ json_name = "address" ];
   // The credited amount in gwei, as the execution layer reports it.
   uint64 amount = 5 [ json_name = "amount" ];
+}
+
+// EIP-8037 meters execution and state separately and makes a block's gas_used
+// the larger of the two sums, while a receipt keeps charging their total. No
+// receipt or block field carries the split; the top-level frame of the call
+// tracer does, one frame per transaction.
+message ExecutionCanonicalTransactionGas {
+  repeated ExecutionTransactionGas transaction_gas = 1
+      [ json_name = "transaction_gas" ];
+}
+message ExecutionTransactionGas {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  uint64 transaction_index = 2 [ json_name = "transaction_index" ];
+  string transaction_hash = 3 [ json_name = "transaction_hash" ];
+  // The gas the receipt charges, which is the total of both dimensions.
+  string gas_used = 4 [ json_name = "gas_used" ];
+  // What the transaction contributed to the block's execution dimension,
+  // before the refund and including the calldata floor, so it is not a share
+  // of gas_used. Unset on a block whose node reports no split, which is every
+  // block before the fork.
+  google.protobuf.StringValue execution_gas_used = 5
+      [ json_name = "execution_gas_used" ];
+  google.protobuf.StringValue state_gas_used = 6
+      [ json_name = "state_gas_used" ];
+  google.protobuf.StringValue gas_refund = 7 [ json_name = "gas_refund" ];
+  google.protobuf.StringValue state_gas_refund = 8
+      [ json_name = "state_gas_refund" ];
 }
 
 // EL cannon canonical execution datasets (cryo). Each ExecutionCanonical<X> is
@@ -3997,6 +4025,8 @@ message DecoratedEvent {
         [ json_name = "EXECUTION_CANONICAL_RECEIPTS" ];
     ExecutionCanonicalWithdrawals execution_canonical_withdrawals = 283
         [ json_name = "EXECUTION_CANONICAL_WITHDRAWALS" ];
+    ExecutionCanonicalTransactionGas execution_canonical_transaction_gas = 284
+        [ json_name = "EXECUTION_CANONICAL_TRANSACTION_GAS" ];
   };
 }
 

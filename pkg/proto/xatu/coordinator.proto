@@ -258,6 +258,7 @@ enum CannonType {
   EXECUTION_CANONICAL_CODE_DIFFS = 62;
   EXECUTION_CANONICAL_RECEIPTS = 63;
   EXECUTION_CANONICAL_WITHDRAWALS = 64;
+  EXECUTION_CANONICAL_TRANSACTION_GAS = 65;
 }
 
 message BackfillingCheckpointMarker {
@@ -407,6 +408,7 @@ message CannonLocationExecutionCanonicalBalAccounts { BackfillingBlockMarker bac
 message CannonLocationExecutionCanonicalCodeDiffs { BackfillingBlockMarker backfilling_block_marker = 1; }
 message CannonLocationExecutionCanonicalReceipts { BackfillingBlockMarker backfilling_block_marker = 1; }
 message CannonLocationExecutionCanonicalWithdrawals { BackfillingBlockMarker backfilling_block_marker = 1; }
+message CannonLocationExecutionCanonicalTransactionGas { BackfillingBlockMarker backfilling_block_marker = 1; }
 message CannonLocationExecutionCanonicalAddressAppearances { BackfillingBlockMarker backfilling_block_marker = 1; }
 
 message CannonLocationEthV2BeaconBlockExecutionRequestDeposit {
@@ -632,6 +634,8 @@ message CannonLocation {
         [ json_name = "EXECUTION_CANONICAL_RECEIPTS" ];
     CannonLocationExecutionCanonicalWithdrawals execution_canonical_withdrawals = 67
         [ json_name = "EXECUTION_CANONICAL_WITHDRAWALS" ];
+    CannonLocationExecutionCanonicalTransactionGas execution_canonical_transaction_gas = 68
+        [ json_name = "EXECUTION_CANONICAL_TRANSACTION_GAS" ];
   }
 }
 

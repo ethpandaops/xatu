@@ -22,14 +22,23 @@ pub(crate) struct Dataset {
     pub(crate) label: &'static str,
     pub(crate) collect_label: &'static str,
     pub(crate) columns: &'static [&'static str],
+    pub(crate) collect: Collect,
     fields: &'static [(&'static str, Kind)],
     stamps_internal_index: bool,
     payload: fn(&[Row<'_>], &[u32]) -> D,
 }
 
+/// How a dataset is collected. A block access list dataset is one of several that cryo fills from
+/// the same `eth_getBlockAccessList`, so they are collected together.
+#[derive(Clone, Copy)]
+pub(crate) enum Collect {
+    Scalar,
+    BlockAccessList,
+}
+
 use Kind::{Bool, Int, Str};
 
-pub(crate) static ALL: [Dataset; 16] = [
+pub(crate) static ALL: [Dataset; 22] = [
     Dataset {
         cannon_type: CannonType::ExecutionCanonicalBlock,
         event_name: Name::ExecutionCanonicalBlock,
@@ -51,6 +60,10 @@ pub(crate) static ALL: [Dataset; 16] = [
             "state_root",
             "blob_gas_used",
             "excess_blob_gas",
+            "parent_beacon_block_root",
+            "requests_hash",
+            "block_access_list_hash",
+            "slot_number",
         ],
         fields: &[
             ("block_number", Int),
@@ -65,7 +78,12 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("state_root", Str),
             ("blob_gas_used", Int),
             ("excess_blob_gas", Int),
+            ("parent_beacon_block_root", Str),
+            ("requests_hash", Str),
+            ("block_access_list_hash", Str),
+            ("slot_number", Int),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: false,
         payload: |rows, index| {
             D::ExecutionCanonicalBlock(x::ExecutionCanonicalBlock {
@@ -121,6 +139,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("n_input_zero_bytes", Int),
             ("n_input_nonzero_bytes", Int),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: false,
         payload: |rows, index| {
             D::ExecutionCanonicalTransaction(x::ExecutionCanonicalTransaction {
@@ -160,6 +179,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("topic3", Str),
             ("data", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalLogs(x::ExecutionCanonicalLogs {
@@ -217,6 +237,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("subtraces", Int),
             ("error", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalTraces(x::ExecutionCanonicalTraces {
@@ -250,6 +271,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("to_address", Str),
             ("value_string", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalNativeTransfers(x::ExecutionCanonicalNativeTransfers {
@@ -294,6 +316,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("to_address", Str),
             ("value_string", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalErc20Transfers(x::ExecutionCanonicalErc20Transfers {
@@ -339,6 +362,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("to_address", Str),
             ("token_id_string", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalErc721Transfers(x::ExecutionCanonicalErc721Transfers {
@@ -392,6 +416,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("n_code_bytes", Int),
             ("code_hash", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalContracts(x::ExecutionCanonicalContracts {
@@ -437,6 +462,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("from_value_string", Str),
             ("to_value_string", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalBalanceDiffs(x::ExecutionCanonicalBalanceDiffs {
@@ -478,6 +504,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("from_value", Str),
             ("to_value", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalStorageDiffs(x::ExecutionCanonicalStorageDiffs {
@@ -518,6 +545,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("from_value", Int),
             ("to_value", Int),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalNonceDiffs(x::ExecutionCanonicalNonceDiffs {
@@ -555,6 +583,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("address", Str),
             ("balance_string", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalBalanceReads(x::ExecutionCanonicalBalanceReads {
@@ -593,6 +622,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("slot", Str),
             ("value", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalStorageReads(x::ExecutionCanonicalStorageReads {
@@ -630,6 +660,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("address", Str),
             ("nonce", Int),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalNonceReads(x::ExecutionCanonicalNonceReads {
@@ -668,6 +699,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("size", Int),
             ("count", Int),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: false,
         payload: |rows, index| {
             D::ExecutionCanonicalFourByteCounts(x::ExecutionCanonicalFourByteCounts {
@@ -697,6 +729,7 @@ pub(crate) static ALL: [Dataset; 16] = [
             ("address", Str),
             ("relationship", Str),
         ],
+        collect: Collect::Scalar,
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalAddressAppearances(x::ExecutionCanonicalAddressAppearances {
@@ -706,6 +739,229 @@ pub(crate) static ALL: [Dataset; 16] = [
                     internal_index: i,
                     address: r.s("address"),
                     relationship: r.s("relationship"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBalAccounts,
+        event_name: Name::ExecutionCanonicalBalAccounts,
+        config: |c| &c.bal_accounts,
+        cryo_name: "bal_accounts",
+        module: "cannon/event/execution/bal_accounts",
+        label: "block access list accounts",
+        collect_label: "block access list accounts",
+        columns: &[
+            "block_number",
+            "address",
+            "n_storage_changes",
+            "n_storage_reads",
+            "n_balance_changes",
+            "n_nonce_changes",
+            "n_code_changes",
+        ],
+        collect: Collect::BlockAccessList,
+        fields: &[
+            ("block_number", Int),
+            ("address", Str),
+            ("n_storage_changes", Int),
+            ("n_storage_reads", Int),
+            ("n_balance_changes", Int),
+            ("n_nonce_changes", Int),
+            ("n_code_changes", Int),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBalAccounts(x::ExecutionCanonicalBalAccounts {
+                bal_accounts: map_rows(rows, index, |r, _| x::ExecutionBalAccount {
+                    block_number: r.u("block_number"),
+                    address: r.s("address"),
+                    n_storage_changes: r.u32("n_storage_changes"),
+                    n_storage_reads: r.u32("n_storage_reads"),
+                    n_balance_changes: r.u32("n_balance_changes"),
+                    n_nonce_changes: r.u32("n_nonce_changes"),
+                    n_code_changes: r.u32("n_code_changes"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBalStorageChanges,
+        event_name: Name::ExecutionCanonicalBalStorageChanges,
+        config: |c| &c.bal_storage_changes,
+        cryo_name: "bal_storage_changes",
+        module: "cannon/event/execution/bal_storage_changes",
+        label: "block access list storage changes",
+        collect_label: "block access list storage changes",
+        columns: &[
+            "block_number",
+            "block_access_index",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "slot",
+            "new_value",
+        ],
+        collect: Collect::BlockAccessList,
+        fields: &[
+            ("block_number", Int),
+            ("block_access_index", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("slot", Str),
+            ("new_value", Str),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBalStorageChanges(x::ExecutionCanonicalBalStorageChanges {
+                bal_storage_changes: map_rows(rows, index, |r, _| x::ExecutionBalStorageChange {
+                    block_number: r.u("block_number"),
+                    block_access_index: r.u("block_access_index"),
+                    transaction_index: r.opt_u("transaction_index").and_then(u64v),
+                    transaction_hash: r.opt_s("transaction_hash"),
+                    address: r.s("address"),
+                    slot: r.s("slot"),
+                    new_value: r.s("new_value"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBalStorageReads,
+        event_name: Name::ExecutionCanonicalBalStorageReads,
+        config: |c| &c.bal_storage_reads,
+        cryo_name: "bal_storage_reads",
+        module: "cannon/event/execution/bal_storage_reads",
+        label: "block access list storage reads",
+        collect_label: "block access list storage reads",
+        columns: &["block_number", "address", "slot"],
+        collect: Collect::BlockAccessList,
+        fields: &[("block_number", Int), ("address", Str), ("slot", Str)],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBalStorageReads(x::ExecutionCanonicalBalStorageReads {
+                bal_storage_reads: map_rows(rows, index, |r, _| x::ExecutionBalStorageRead {
+                    block_number: r.u("block_number"),
+                    address: r.s("address"),
+                    slot: r.s("slot"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBalBalanceChanges,
+        event_name: Name::ExecutionCanonicalBalBalanceChanges,
+        config: |c| &c.bal_balance_changes,
+        cryo_name: "bal_balance_changes",
+        module: "cannon/event/execution/bal_balance_changes",
+        label: "block access list balance changes",
+        collect_label: "block access list balance changes",
+        columns: &[
+            "block_number",
+            "block_access_index",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "new_balance",
+        ],
+        collect: Collect::BlockAccessList,
+        fields: &[
+            ("block_number", Int),
+            ("block_access_index", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("new_balance_string", Str),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBalBalanceChanges(x::ExecutionCanonicalBalBalanceChanges {
+                bal_balance_changes: map_rows(rows, index, |r, _| x::ExecutionBalBalanceChange {
+                    block_number: r.u("block_number"),
+                    block_access_index: r.u("block_access_index"),
+                    transaction_index: r.opt_u("transaction_index").and_then(u64v),
+                    transaction_hash: r.opt_s("transaction_hash"),
+                    address: r.s("address"),
+                    new_balance: r.s("new_balance_string"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBalNonceChanges,
+        event_name: Name::ExecutionCanonicalBalNonceChanges,
+        config: |c| &c.bal_nonce_changes,
+        cryo_name: "bal_nonce_changes",
+        module: "cannon/event/execution/bal_nonce_changes",
+        label: "block access list nonce changes",
+        collect_label: "block access list nonce changes",
+        columns: &[
+            "block_number",
+            "block_access_index",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "new_nonce",
+        ],
+        collect: Collect::BlockAccessList,
+        fields: &[
+            ("block_number", Int),
+            ("block_access_index", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("new_nonce", Int),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBalNonceChanges(x::ExecutionCanonicalBalNonceChanges {
+                bal_nonce_changes: map_rows(rows, index, |r, _| x::ExecutionBalNonceChange {
+                    block_number: r.u("block_number"),
+                    block_access_index: r.u("block_access_index"),
+                    transaction_index: r.opt_u("transaction_index").and_then(u64v),
+                    transaction_hash: r.opt_s("transaction_hash"),
+                    address: r.s("address"),
+                    new_nonce: r.u("new_nonce"),
+                }),
+            })
+        },
+    },
+    Dataset {
+        cannon_type: CannonType::ExecutionCanonicalBalCodeChanges,
+        event_name: Name::ExecutionCanonicalBalCodeChanges,
+        config: |c| &c.bal_code_changes,
+        cryo_name: "bal_code_changes",
+        module: "cannon/event/execution/bal_code_changes",
+        label: "block access list code changes",
+        collect_label: "block access list code changes",
+        columns: &[
+            "block_number",
+            "block_access_index",
+            "transaction_index",
+            "transaction_hash",
+            "address",
+            "new_code",
+        ],
+        collect: Collect::BlockAccessList,
+        fields: &[
+            ("block_number", Int),
+            ("block_access_index", Int),
+            ("transaction_index", Int),
+            ("transaction_hash", Str),
+            ("address", Str),
+            ("new_code", Str),
+        ],
+        stamps_internal_index: false,
+        payload: |rows, index| {
+            D::ExecutionCanonicalBalCodeChanges(x::ExecutionCanonicalBalCodeChanges {
+                bal_code_changes: map_rows(rows, index, |r, _| x::ExecutionBalCodeChange {
+                    block_number: r.u("block_number"),
+                    block_access_index: r.u("block_access_index"),
+                    transaction_index: r.opt_u("transaction_index").and_then(u64v),
+                    transaction_hash: r.opt_s("transaction_hash"),
+                    address: r.s("address"),
+                    new_code: r.s("new_code"),
                 }),
             })
         },
@@ -762,6 +1018,10 @@ fn block(r: &Row<'_>, _: u32) -> x::ExecutionBlock {
         state_root: r.opt_s("state_root"),
         blob_gas_used: r.opt_u("blob_gas_used").and_then(u64v),
         excess_blob_gas: r.opt_u("excess_blob_gas").and_then(u64v),
+        parent_beacon_block_root: r.opt_s("parent_beacon_block_root"),
+        requests_hash: r.opt_s("requests_hash"),
+        block_access_list_hash: r.opt_s("block_access_list_hash"),
+        slot_number: r.opt_u("slot_number").and_then(u64v),
     }
 }
 

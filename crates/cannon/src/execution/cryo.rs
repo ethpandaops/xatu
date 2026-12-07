@@ -2,13 +2,25 @@ use std::{collections::HashMap, future::Future, str::FromStr, sync::Arc, time::D
 
 use anyhow::{Context, Result, anyhow, bail};
 use cryo_freeze::{
-    BlockChunk, ColumnEncoding, Datatype, Dim, MetaDatatype, Partition, Query, QueryLabels, Source,
-    SourceOptions, TimeDimension, U256Type, polars::prelude::DataFrame,
+    BlockChunk, ColumnEncoding, Datatype, Dim, MetaDatatype, MultiDatatype, Partition, Query, QueryLabels,
+    Source, SourceOptions, Table, TimeDimension, U256Type, collect_partition, polars::prelude::DataFrame,
 };
 use tokio::sync::{OnceCell, Semaphore};
 use tokio_util::task::AbortOnDropHandle;
 
-use crate::config::CryoConfig;
+use crate::{
+    config::CryoConfig,
+    execution::datasets::{Collect, Dataset},
+};
+
+/// How much of a block access list collection is kept for the other derivers over it, and for how
+/// long. The six derivers advance independently, so a range is shared only while they are on it.
+/// The bound is bytes rather than ranges: one 100-block range of a busy chain is well over a
+/// hundred megabytes of dataframes, so counting ranges bounds nothing that matters. The time is
+/// since the last read, not since the collection, so a range is dropped once the derivers have
+/// moved past it rather than held for a fixed spell afterwards.
+const SHARED_BYTES: u64 = 256 * 1024 * 1024;
+const SHARED_FOR: Duration = Duration::from_secs(120);
 
 pub(crate) struct Runner {
     cfg: CryoConfig,
@@ -16,6 +28,10 @@ pub(crate) struct Runner {
     source: OnceCell<Arc<Source>>,
     runs: Option<Semaphore>,
     runtime: Runtime,
+    block_access_lists: moka::future::Cache<(u64, u64), Arc<Frames>>,
+    /// The block access list datasets this process collects, so a query asks for no more than the
+    /// enabled derivers need.
+    collected: Vec<&'static Dataset>,
 }
 
 /// cryo's own runtime. A collection fetches a block range and then builds and sorts a dataframe
@@ -56,8 +72,42 @@ impl Drop for Runtime {
     }
 }
 
-/// What one collection returned, as cryo's dataframe. [`super::rows`] reads the columns a
-/// dataset asked for out of it.
+/// A range the node will never serve: a block it never had, one it has pruned, or a method it
+/// does not implement. The deriver skips such a range rather than retrying it forever.
+#[derive(Debug)]
+pub(crate) struct Unavailable(String);
+
+impl std::fmt::Display for Unavailable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl std::error::Error for Unavailable {}
+
+/// What one collection returned, as the dataframe of each dataset it covers. A dataset cryo
+/// returned nothing for is absent, which reads as no rows.
+pub(crate) struct Frames {
+    frames: HashMap<&'static str, Frame>,
+}
+
+impl Frames {
+    pub(crate) fn get(&self, dataset: &str) -> Option<&Frame> {
+        self.frames.get(dataset)
+    }
+
+    fn bytes(&self) -> u32 {
+        let bytes: usize = self
+            .frames
+            .values()
+            .map(|frame| frame.frame.estimated_size())
+            .sum();
+        u32::try_from(bytes).unwrap_or(u32::MAX)
+    }
+}
+
+/// One dataset's rows, as cryo's dataframe. [`super::rows`] reads the columns a dataset asked for
+/// out of it.
 pub(crate) struct Frame {
     frame: DataFrame,
 }
@@ -74,7 +124,7 @@ impl Frame {
 }
 
 impl Runner {
-    pub(crate) fn new(cfg: CryoConfig, rpc: String) -> Result<Self> {
+    pub(crate) fn new(cfg: CryoConfig, rpc: String, collected: Vec<&'static Dataset>) -> Result<Self> {
         let runs = (cfg.max_concurrent_runs > 0).then(|| {
             Semaphore::new(
                 usize::try_from(cfg.max_concurrent_runs)
@@ -83,33 +133,92 @@ impl Runner {
             )
         });
         Ok(Self {
+            block_access_lists: moka::future::Cache::builder()
+                .max_capacity(SHARED_BYTES)
+                .weigher(|_, frames: &Arc<Frames>| frames.bytes())
+                .time_to_idle(SHARED_FOR)
+                .build(),
             cfg,
             rpc,
             source: OnceCell::new(),
             runs,
             runtime: Runtime::new()?,
+            collected,
         })
     }
 
-    pub(crate) async fn collect(&self, dataset: &str, from: u64, to: u64, columns: &[&str]) -> Result<Frame> {
+    pub(crate) async fn collect(&self, dataset: &'static Dataset, from: u64, to: u64) -> Result<Arc<Frames>> {
         if to < from {
             bail!("invalid range: to ({to}) < from ({from})");
         }
-        let _run = match &self.runs {
-            Some(runs) => Some(runs.acquire().await?),
-            None => None,
-        };
-        let source = self.source().await?;
-        let query = query(dataset, from, to, columns)?;
+        match dataset.collect {
+            Collect::Scalar => self.collect_dataset(dataset, from, to).await.map(Arc::new),
+            // One eth_getBlockAccessList per block answers every block access list dataset, so
+            // the first deriver to reach a range collects it and the others read that.
+            Collect::BlockAccessList => self
+                .block_access_lists
+                .try_get_with((from, to), self.collect_block_access_lists(from, to))
+                .await
+                .map_err(|e| match e.downcast_ref::<Unavailable>() {
+                    Some(_) => anyhow::Error::new(Unavailable(format!("{e:#}"))),
+                    None => anyhow!("{e:#}"),
+                }),
+        }
+    }
 
-        tracing::debug!(module = "cryo", dataset, from, to, "Collecting block range");
-        let label = format!("cryo {dataset} [{from}:{to}]");
-        let collect = cryo_freeze::collect(Arc::new(query), Arc::clone(source));
-        let frame = guarded(&label, self.cfg.timeout, self.runtime.spawn(collect))
+    async fn collect_dataset(&self, dataset: &'static Dataset, from: u64, to: u64) -> Result<Frames> {
+        let query = query(dataset.cryo_name, dataset.columns, from, to)?;
+        let label = format!("cryo {} [{from}:{to}]", dataset.cryo_name);
+        let source = Arc::clone(self.source().await?);
+        let _run = self.run().await?;
+
+        tracing::debug!(
+            module = "cryo",
+            dataset = dataset.cryo_name,
+            from,
+            to,
+            "Collecting block range"
+        );
+        let frame = guarded(
+            &label,
+            self.cfg.timeout,
+            self.runtime.spawn(cryo_freeze::collect(Arc::new(query), source)),
+        )
+        .await?
+        .map_err(|e| failure(&e, &self.rpc))
+        .with_context(|| format!("{label} failed"))?;
+        Ok(Frames {
+            frames: HashMap::from([(dataset.cryo_name, Frame { frame })]),
+        })
+    }
+
+    async fn collect_block_access_lists(&self, from: u64, to: u64) -> Result<Arc<Frames>> {
+        let (datatype, partition, query) = block_access_list_query(&self.collected, from, to)?;
+        let label = format!("cryo block_access_lists [{from}:{to}]");
+        let source = Arc::clone(self.source().await?);
+        let _run = self.run().await?;
+
+        tracing::debug!(module = "cryo", from, to, "Collecting block access lists");
+        let collect = collect_partition(datatype, partition, Arc::new(query), source);
+        let collected = guarded(&label, self.cfg.timeout, self.runtime.spawn(collect))
             .await?
-            .map_err(|e| anyhow!("{}", redact_rpc(&format!("{e}"), &self.rpc)))
+            .map_err(|e| failure(&e, &self.rpc))
             .with_context(|| format!("{label} failed"))?;
-        Ok(Frame { frame })
+        let mut frames = HashMap::with_capacity(collected.len());
+        for dataset in block_access_list_datasets(&self.collected) {
+            let datatype = datatype_of(dataset.cryo_name)?;
+            if let Some(frame) = collected.get(&datatype) {
+                frames.insert(dataset.cryo_name, Frame { frame: frame.clone() });
+            }
+        }
+        Ok(Arc::new(Frames { frames }))
+    }
+
+    async fn run(&self) -> Result<Option<tokio::sync::SemaphorePermit<'_>>> {
+        match &self.runs {
+            Some(runs) => Ok(Some(runs.acquire().await?)),
+            None => Ok(None),
+        }
     }
 
     /// cryo's source holds the RPC connection, the chain id it reports and the concurrency and
@@ -175,9 +284,56 @@ async fn guarded<T>(label: &str, timeout: Duration, task: AbortOnDropHandle<T>) 
 /// back the blocks of a range in the order their requests finished. `internal_index` counts the
 /// rows of one block and transaction, so arrival order would decide which row got which index and
 /// re-deriving a range could stamp a different one.
-fn query(dataset: &str, from: u64, to: u64, columns: &[&str]) -> Result<Query> {
-    let datatype = Datatype::from_str(dataset).map_err(|e| anyhow!("unknown cryo dataset {dataset}: {e}"))?;
-    let schema = datatype
+fn query(dataset: &str, columns: &[&str], from: u64, to: u64) -> Result<Query> {
+    let datatype = datatype_of(dataset)?;
+    Ok(Query {
+        datatypes: vec![MetaDatatype::Scalar(datatype)],
+        schemas: HashMap::from([(datatype, schema(datatype, dataset, columns)?)]),
+        ..base_query(from, to)
+    })
+}
+
+/// The enabled block access list datasets in one query, so cryo answers them from one
+/// `eth_getBlockAccessList` per block instead of one per dataset. Only the enabled ones, because
+/// cryo fetches the block itself as well when a schema asks for a transaction index or hash.
+fn block_access_list_query(
+    collected: &[&'static Dataset],
+    from: u64,
+    to: u64,
+) -> Result<(MetaDatatype, Partition, Query)> {
+    let mut schemas = HashMap::new();
+    for dataset in block_access_list_datasets(collected) {
+        let datatype = datatype_of(dataset.cryo_name)?;
+        schemas.insert(datatype, schema(datatype, dataset.cryo_name, dataset.columns)?);
+    }
+    let query = Query {
+        datatypes: vec![MetaDatatype::Multi(MultiDatatype::BlockAccessLists)],
+        schemas,
+        ..base_query(from, to)
+    };
+    let partition = partition(from, to);
+    Ok((
+        MetaDatatype::Multi(MultiDatatype::BlockAccessLists),
+        partition,
+        query,
+    ))
+}
+
+fn block_access_list_datasets<'a>(
+    collected: &'a [&'static Dataset],
+) -> impl Iterator<Item = &'static Dataset> + 'a {
+    collected
+        .iter()
+        .copied()
+        .filter(|d| matches!(d.collect, Collect::BlockAccessList))
+}
+
+fn datatype_of(dataset: &str) -> Result<Datatype> {
+    Datatype::from_str(dataset).map_err(|e| anyhow!("unknown cryo dataset {dataset}: {e}"))
+}
+
+fn schema(datatype: Datatype, dataset: &str, columns: &[&str]) -> Result<Table> {
+    datatype
         .table_schema(
             &[U256Type::String],
             &ColumnEncoding::Hex,
@@ -187,15 +343,22 @@ fn query(dataset: &str, from: u64, to: u64, columns: &[&str]) -> Result<Query> {
             Some(datatype.default_sort()),
             None,
         )
-        .map_err(|e| anyhow!("cryo dataset {dataset} rejected its columns: {e}"))?;
-    Ok(Query {
-        datatypes: vec![MetaDatatype::Scalar(datatype)],
-        schemas: HashMap::from([(datatype, schema)]),
+        .map_err(|e| anyhow!("cryo dataset {dataset} rejected its columns: {e}"))
+}
+
+fn partition(from: u64, to: u64) -> Partition {
+    Partition {
+        block_numbers: Some(vec![BlockChunk::Range(from, to)]),
+        ..Partition::default()
+    }
+}
+
+fn base_query(from: u64, to: u64) -> Query {
+    Query {
+        datatypes: Vec::new(),
+        schemas: HashMap::new(),
         time_dimension: TimeDimension::Blocks,
-        partitions: vec![Partition {
-            block_numbers: Some(vec![BlockChunk::Range(from, to)]),
-            ..Partition::default()
-        }],
+        partitions: vec![partition(from, to)],
         partitioned_by: vec![Dim::BlockNumber],
         exclude_failed: false,
         js_tracer: None,
@@ -203,7 +366,17 @@ fn query(dataset: &str, from: u64, to: u64, columns: &[&str]) -> Result<Query> {
             align: false,
             reorg_buffer: 0,
         },
-    })
+    }
+}
+
+/// cryo tells a range it will never serve apart from one that failed, so the deriver can skip the
+/// first and retry the second.
+fn failure(e: &cryo_freeze::CollectError, rpc: &str) -> anyhow::Error {
+    let message = redact_rpc(&format!("{e}"), rpc);
+    match e {
+        cryo_freeze::CollectError::DataUnavailable(_) => anyhow::Error::new(Unavailable(message)),
+        _ => anyhow!("{message}"),
+    }
 }
 
 fn nonzero(value: u64) -> Option<u64> {
@@ -257,6 +430,8 @@ fn percent_decode(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
     use crate::execution::datasets::ALL;
 
@@ -276,27 +451,27 @@ mod tests {
         Guard(Some(on_drop))
     }
 
-    fn dataset(cryo_name: &str) -> &'static crate::execution::datasets::Dataset {
+    fn dataset(cryo_name: &str) -> &'static Dataset {
         ALL.iter().find(|d| d.cryo_name == cryo_name).unwrap()
     }
 
     #[test]
     fn every_dataset_asks_cryo_for_columns_it_has() {
         for dataset in &ALL {
-            query(dataset.cryo_name, 5, 6, dataset.columns)
+            query(dataset.cryo_name, dataset.columns, 5, 6)
                 .unwrap_or_else(|e| panic!("{}: {e:#}", dataset.cryo_name));
         }
     }
 
     #[test]
     fn an_unknown_dataset_is_rejected() {
-        let err = query("not_a_dataset", 5, 6, &[]).err().unwrap();
+        let err = query("not_a_dataset", &[], 5, 6).err().unwrap();
         assert!(err.to_string().starts_with("unknown cryo dataset not_a_dataset"));
     }
 
     #[test]
     fn a_column_cryo_does_not_have_is_rejected() {
-        let err = query("blocks", 5, 6, &["block_number", "nope"]).err().unwrap();
+        let err = query("blocks", &["block_number", "nope"], 5, 6).err().unwrap();
         assert!(
             err.to_string()
                 .starts_with("cryo dataset blocks rejected its columns")
@@ -379,15 +554,13 @@ mod tests {
     #[ignore = "needs an execution node at XATU_EL_TEST_RPC"]
     async fn collects_a_real_block_range_into_events() {
         let rpc = std::env::var("XATU_EL_TEST_RPC").unwrap();
-        let runner = Runner::new(CryoConfig::default(), rpc).unwrap();
+        let runner = Runner::new(CryoConfig::default(), rpc, ALL.iter().collect()).unwrap();
         let blocks = dataset("blocks");
 
-        let frame = runner
-            .collect(blocks.cryo_name, 1_000_000, 1_000_001, blocks.columns)
-            .await
-            .unwrap();
+        let frame = runner.collect(blocks, 1_000_000, 1_000_001).await.unwrap();
 
-        let rows = blocks.read(&frame).unwrap();
+        let frame = frame.get(blocks.cryo_name).unwrap();
+        let rows = blocks.read(frame).unwrap();
         let payloads = blocks.payloads(&rows, 100);
         let [xatu_proto::xatu::decorated_event::Data::ExecutionCanonicalBlock(collected)] =
             payloads.as_slice()
@@ -405,10 +578,136 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_an_inverted_range() {
-        let runner = Runner::new(CryoConfig::default(), "http://127.0.0.1:1".into()).unwrap();
+    #[ignore = "needs an execution node serving EIP-7928 block access lists at XATU_EL_TEST_RPC"]
+    async fn collects_a_real_block_access_list_into_events() {
+        use xatu_proto::xatu::decorated_event::Data as D;
 
-        let err = runner.collect("blocks", 6, 5, &[]).await.err().unwrap();
+        let rpc = std::env::var("XATU_EL_TEST_RPC").unwrap();
+        // A node keeps block access lists for a window of recent blocks only, so the range has to
+        // be near the head rather than a fixed height.
+        let block = head_block(&rpc).await - 64;
+        let runner = Runner::new(CryoConfig::default(), rpc, ALL.iter().collect()).unwrap();
+
+        let mut accounts: Vec<(String, bool)> = Vec::new();
+        let mut changed: HashSet<String> = HashSet::new();
+        for dataset in block_access_list_datasets(&ALL.iter().collect::<Vec<_>>()) {
+            let frames = collect_with_retry(&runner, dataset, block).await;
+            let frame = frames.get(dataset.cryo_name).unwrap();
+            let rows = dataset.read(frame).unwrap();
+            for payload in dataset.payloads(&rows, 1000) {
+                match payload {
+                    D::ExecutionCanonicalBalAccounts(p) => accounts.extend(p.bal_accounts.iter().map(|a| {
+                        let untouched = a.n_storage_changes == 0
+                            && a.n_storage_reads == 0
+                            && a.n_balance_changes == 0
+                            && a.n_nonce_changes == 0
+                            && a.n_code_changes == 0;
+                        (a.address.clone(), untouched)
+                    })),
+                    D::ExecutionCanonicalBalStorageChanges(p) => {
+                        changed.extend(p.bal_storage_changes.iter().map(|r| r.address.clone()));
+                    }
+                    D::ExecutionCanonicalBalStorageReads(p) => {
+                        changed.extend(p.bal_storage_reads.iter().map(|r| r.address.clone()));
+                    }
+                    D::ExecutionCanonicalBalBalanceChanges(p) => {
+                        changed.extend(p.bal_balance_changes.iter().map(|r| r.address.clone()));
+                    }
+                    D::ExecutionCanonicalBalNonceChanges(p) => {
+                        changed.extend(p.bal_nonce_changes.iter().map(|r| r.address.clone()));
+                    }
+                    D::ExecutionCanonicalBalCodeChanges(p) => {
+                        changed.extend(p.bal_code_changes.iter().map(|r| r.address.clone()));
+                    }
+                    other => unreachable!("{other:?} is not a block access list payload"),
+                }
+            }
+        }
+
+        // All six read the one eth_getBlockAccessList the first of them collected.
+        runner.block_access_lists.run_pending_tasks().await;
+        assert_eq!(runner.block_access_lists.entry_count(), 1);
+        assert!(!changed.is_empty(), "block {block} changed nothing");
+        // Every account the other five name is in the account list, and the account list also
+        // holds the accounts the block only touched, which have no row anywhere else.
+        let named: HashSet<&String> = accounts.iter().map(|(address, _)| address).collect();
+        assert!(changed.iter().all(|address| named.contains(address)));
+        let untouched: Vec<&String> = accounts
+            .iter()
+            .filter(|(_, untouched)| *untouched)
+            .map(|(address, _)| address)
+            .collect();
+        assert!(
+            untouched.iter().all(|address| !changed.contains(*address)),
+            "an account with no change has a row in another dataset"
+        );
+        assert!(
+            accounts.len() > changed.len(),
+            "block {block}: {} accounts, {} of them with a change",
+            accounts.len(),
+            changed.len()
+        );
+    }
+
+    // A public endpoint pools several clients and not all of them serve eth_getBlockAccessList,
+    // so one request can come back as an unknown method while the next succeeds.
+    async fn collect_with_retry(runner: &Runner, dataset: &'static Dataset, block: u64) -> Arc<Frames> {
+        let mut last = None;
+        for _ in 0..8 {
+            match runner.collect(dataset, block, block).await {
+                Ok(frames) => return frames,
+                Err(e) => {
+                    last = Some(e);
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                }
+            }
+        }
+        panic!("{:#}", last.unwrap());
+    }
+
+    async fn head_block(rpc: &str) -> u64 {
+        let body = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "eth_blockNumber", "params": []});
+        let response: serde_json::Value = reqwest::Client::new()
+            .post(rpc)
+            .json(&body)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let hex = response["result"].as_str().unwrap();
+        u64::from_str_radix(hex.trim_start_matches("0x"), 16).unwrap()
+    }
+
+    #[test]
+    fn a_range_the_node_will_never_serve_is_told_apart_from_a_failure() {
+        let rpc = "https://USERSECRET@rpc.example.com/PATHSECRET";
+        let pruned = cryo_freeze::CollectError::DataUnavailable(
+            "eth_getBlockAccessList for block 5 at https://USERSECRET@rpc.example.com/PATHSECRET".into(),
+        );
+        let failed = cryo_freeze::CollectError::CollectError("the node hung up".into());
+
+        let pruned = failure(&pruned, rpc);
+        let failed = failure(&failed, rpc);
+
+        assert!(pruned.downcast_ref::<Unavailable>().is_some());
+        assert!(failed.downcast_ref::<Unavailable>().is_none());
+        // Whichever it is, the error leaves out the credentials in the address.
+        assert!(!pruned.to_string().contains("USERSECRET"), "{pruned}");
+        assert!(!pruned.to_string().contains("PATHSECRET"), "{pruned}");
+    }
+
+    #[tokio::test]
+    async fn rejects_an_inverted_range() {
+        let runner = Runner::new(
+            CryoConfig::default(),
+            "http://127.0.0.1:1".into(),
+            ALL.iter().collect(),
+        )
+        .unwrap();
+
+        let err = runner.collect(dataset("blocks"), 6, 5).await.err().unwrap();
 
         assert_eq!(err.to_string(), "invalid range: to (5) < from (6)");
     }

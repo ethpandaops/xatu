@@ -124,7 +124,7 @@ mod tests {
     use cryo_freeze::polars::prelude::{Column, DataFrame, NamedFrom};
 
     use super::*;
-    use crate::execution::datasets::ALL;
+    use crate::execution::datasets::{ALL, Dataset};
 
     fn frame(columns: Vec<Series>) -> Frame {
         let height = columns.first().map_or(0, |series| series.len());
@@ -132,7 +132,7 @@ mod tests {
         Frame::new(DataFrame::new(height, columns).unwrap())
     }
 
-    fn dataset(cryo_name: &str) -> &'static crate::execution::datasets::Dataset {
+    fn dataset(cryo_name: &str) -> &'static Dataset {
         ALL.iter().find(|d| d.cryo_name == cryo_name).unwrap()
     }
 

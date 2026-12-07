@@ -580,6 +580,41 @@ tables:
     each: payload.address_appearances
     convert:
     columns:
+  canonical_execution_bal_accounts:
+    events: [EXECUTION_CANONICAL_BAL_ACCOUNTS]
+    each: payload.bal_accounts
+    convert:
+    columns:
+  canonical_execution_bal_balance_changes:
+    events: [EXECUTION_CANONICAL_BAL_BALANCE_CHANGES]
+    each: payload.bal_balance_changes
+    convert:
+      transaction_hash: nonempty_opt
+    columns:
+      new_balance: 'u256_invalid(item.new_balance)'
+  canonical_execution_bal_code_changes:
+    events: [EXECUTION_CANONICAL_BAL_CODE_CHANGES]
+    each: payload.bal_code_changes
+    convert:
+      transaction_hash: nonempty_opt
+    columns:
+  canonical_execution_bal_nonce_changes:
+    events: [EXECUTION_CANONICAL_BAL_NONCE_CHANGES]
+    each: payload.bal_nonce_changes
+    convert:
+      transaction_hash: nonempty_opt
+    columns:
+  canonical_execution_bal_storage_changes:
+    events: [EXECUTION_CANONICAL_BAL_STORAGE_CHANGES]
+    each: payload.bal_storage_changes
+    convert:
+      transaction_hash: nonempty_opt
+    columns:
+  canonical_execution_bal_storage_reads:
+    events: [EXECUTION_CANONICAL_BAL_STORAGE_READS]
+    each: payload.bal_storage_reads
+    convert:
+    columns:
   canonical_execution_balance_diffs:
     events: [EXECUTION_CANONICAL_BALANCE_DIFFS]
     additional: eth_v2_beacon_block_bls_to_execution_change
@@ -605,6 +640,9 @@ tables:
       extra_data_string: hex_null
       parent_hash: nonempty_opt
       state_root: nonempty_opt
+      parent_beacon_block_root: nonempty_opt
+      requests_hash: nonempty_opt
+      block_access_list_hash: nonempty_opt
     columns:
   canonical_execution_contracts:
     events: [EXECUTION_CANONICAL_CONTRACTS]

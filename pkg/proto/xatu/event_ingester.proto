@@ -2919,6 +2919,14 @@ message Event {
     // unincluded, and per-peer blob transaction announcements seen by mimicry.
     MEMPOOL_TRANSACTION_REMOVED = 152;
     MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT = 153;
+
+    // EIP-7928 block access lists, from the execution layer
+    EXECUTION_CANONICAL_BAL_STORAGE_CHANGES = 154;
+    EXECUTION_CANONICAL_BAL_STORAGE_READS = 155;
+    EXECUTION_CANONICAL_BAL_BALANCE_CHANGES = 156;
+    EXECUTION_CANONICAL_BAL_NONCE_CHANGES = 157;
+    EXECUTION_CANONICAL_BAL_CODE_CHANGES = 158;
+    EXECUTION_CANONICAL_BAL_ACCOUNTS = 159;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3197,6 +3205,13 @@ message ExecutionBlock {
       [ json_name = "blob_gas_used" ];
   google.protobuf.UInt64Value excess_blob_gas = 13
       [ json_name = "excess_blob_gas" ];
+  google.protobuf.StringValue parent_beacon_block_root = 14
+      [ json_name = "parent_beacon_block_root" ];
+  google.protobuf.StringValue requests_hash = 15
+      [ json_name = "requests_hash" ];
+  google.protobuf.StringValue block_access_list_hash = 16
+      [ json_name = "block_access_list_hash" ];
+  google.protobuf.UInt64Value slot_number = 17 [ json_name = "slot_number" ];
 }
 
 // ExecutionCanonicalTransaction is a batch (chunk) of canonical execution-layer
@@ -3409,6 +3424,82 @@ message ExecutionAddressAppearance {
   uint32 internal_index = 3 [ json_name = "internal_index" ];
   string address = 4 [ json_name = "address" ];
   string relationship = 5 [ json_name = "relationship" ];
+}
+
+// The EIP-7928 block access list of a block, as the five kinds of entry it
+// carries. A block access list records the state a block touched and the value
+// each touch left behind, so these carry post-execution values and no
+// pre-values. block_access_index is the position of the access within the
+// block; the system phases before and after the block's transactions have no
+// transaction, so their transaction_index and transaction_hash are unset.
+// Every account the block access list names, including the ones the block only touched: an
+// account read without being changed has every count at zero and no row in any of the datasets
+// below, so this is the account list the others are a view of.
+message ExecutionCanonicalBalAccounts { repeated ExecutionBalAccount bal_accounts = 1 [ json_name = "bal_accounts" ]; }
+message ExecutionBalAccount {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  string address = 2 [ json_name = "address" ];
+  uint32 n_storage_changes = 3 [ json_name = "n_storage_changes" ];
+  uint32 n_storage_reads = 4 [ json_name = "n_storage_reads" ];
+  uint32 n_balance_changes = 5 [ json_name = "n_balance_changes" ];
+  uint32 n_nonce_changes = 6 [ json_name = "n_nonce_changes" ];
+  uint32 n_code_changes = 7 [ json_name = "n_code_changes" ];
+}
+
+message ExecutionCanonicalBalStorageChanges { repeated ExecutionBalStorageChange bal_storage_changes = 1 [ json_name = "bal_storage_changes" ]; }
+message ExecutionBalStorageChange {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  uint64 block_access_index = 2 [ json_name = "block_access_index" ];
+  google.protobuf.UInt64Value transaction_index = 3
+      [ json_name = "transaction_index" ];
+  google.protobuf.StringValue transaction_hash = 4
+      [ json_name = "transaction_hash" ];
+  string address = 5 [ json_name = "address" ];
+  string slot = 6 [ json_name = "slot" ];
+  string new_value = 7 [ json_name = "new_value" ];
+}
+
+message ExecutionCanonicalBalStorageReads { repeated ExecutionBalStorageRead bal_storage_reads = 1 [ json_name = "bal_storage_reads" ]; }
+message ExecutionBalStorageRead {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  string address = 2 [ json_name = "address" ];
+  string slot = 3 [ json_name = "slot" ];
+}
+
+message ExecutionCanonicalBalBalanceChanges { repeated ExecutionBalBalanceChange bal_balance_changes = 1 [ json_name = "bal_balance_changes" ]; }
+message ExecutionBalBalanceChange {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  uint64 block_access_index = 2 [ json_name = "block_access_index" ];
+  google.protobuf.UInt64Value transaction_index = 3
+      [ json_name = "transaction_index" ];
+  google.protobuf.StringValue transaction_hash = 4
+      [ json_name = "transaction_hash" ];
+  string address = 5 [ json_name = "address" ];
+  string new_balance = 6 [ json_name = "new_balance" ];
+}
+
+message ExecutionCanonicalBalNonceChanges { repeated ExecutionBalNonceChange bal_nonce_changes = 1 [ json_name = "bal_nonce_changes" ]; }
+message ExecutionBalNonceChange {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  uint64 block_access_index = 2 [ json_name = "block_access_index" ];
+  google.protobuf.UInt64Value transaction_index = 3
+      [ json_name = "transaction_index" ];
+  google.protobuf.StringValue transaction_hash = 4
+      [ json_name = "transaction_hash" ];
+  string address = 5 [ json_name = "address" ];
+  uint64 new_nonce = 6 [ json_name = "new_nonce" ];
+}
+
+message ExecutionCanonicalBalCodeChanges { repeated ExecutionBalCodeChange bal_code_changes = 1 [ json_name = "bal_code_changes" ]; }
+message ExecutionBalCodeChange {
+  uint64 block_number = 1 [ json_name = "block_number" ];
+  uint64 block_access_index = 2 [ json_name = "block_access_index" ];
+  google.protobuf.UInt64Value transaction_index = 3
+      [ json_name = "transaction_index" ];
+  google.protobuf.StringValue transaction_hash = 4
+      [ json_name = "transaction_hash" ];
+  string address = 5 [ json_name = "address" ];
+  string new_code = 6 [ json_name = "new_code" ];
 }
 
 // DecoratedEvent is an event that has been decorated with additional
@@ -3763,6 +3854,19 @@ message DecoratedEvent {
         [ json_name = "MEMPOOL_TRANSACTION_REMOVED" ];
     MempoolBlobTransactionAnnouncement mempool_blob_transaction_announcement = 274
         [ json_name = "MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT" ];
+
+    ExecutionCanonicalBalStorageChanges execution_canonical_bal_storage_changes = 275
+        [ json_name = "EXECUTION_CANONICAL_BAL_STORAGE_CHANGES" ];
+    ExecutionCanonicalBalStorageReads execution_canonical_bal_storage_reads = 276
+        [ json_name = "EXECUTION_CANONICAL_BAL_STORAGE_READS" ];
+    ExecutionCanonicalBalBalanceChanges execution_canonical_bal_balance_changes = 277
+        [ json_name = "EXECUTION_CANONICAL_BAL_BALANCE_CHANGES" ];
+    ExecutionCanonicalBalNonceChanges execution_canonical_bal_nonce_changes = 278
+        [ json_name = "EXECUTION_CANONICAL_BAL_NONCE_CHANGES" ];
+    ExecutionCanonicalBalCodeChanges execution_canonical_bal_code_changes = 279
+        [ json_name = "EXECUTION_CANONICAL_BAL_CODE_CHANGES" ];
+    ExecutionCanonicalBalAccounts execution_canonical_bal_accounts = 280
+        [ json_name = "EXECUTION_CANONICAL_BAL_ACCOUNTS" ];
   };
 }
 

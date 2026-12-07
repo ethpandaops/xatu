@@ -84,6 +84,12 @@ pub(crate) mod canonical_beacon_validators;
 pub(crate) mod canonical_beacon_validators_pubkeys;
 pub(crate) mod canonical_beacon_validators_withdrawal_credentials;
 pub(crate) mod canonical_execution_address_appearances;
+pub(crate) mod canonical_execution_bal_accounts;
+pub(crate) mod canonical_execution_bal_balance_changes;
+pub(crate) mod canonical_execution_bal_code_changes;
+pub(crate) mod canonical_execution_bal_nonce_changes;
+pub(crate) mod canonical_execution_bal_storage_changes;
+pub(crate) mod canonical_execution_bal_storage_reads;
 pub(crate) mod canonical_execution_balance_diffs;
 pub(crate) mod canonical_execution_balance_reads;
 pub(crate) mod canonical_execution_block;
@@ -227,6 +233,12 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_validators_pubkeys::route(),
         canonical_beacon_validators_withdrawal_credentials::route(),
         canonical_execution_address_appearances::route(),
+        canonical_execution_bal_accounts::route(),
+        canonical_execution_bal_balance_changes::route(),
+        canonical_execution_bal_code_changes::route(),
+        canonical_execution_bal_nonce_changes::route(),
+        canonical_execution_bal_storage_changes::route(),
+        canonical_execution_bal_storage_reads::route(),
         canonical_execution_balance_diffs::route(),
         canonical_execution_balance_reads::route(),
         canonical_execution_block::route(),

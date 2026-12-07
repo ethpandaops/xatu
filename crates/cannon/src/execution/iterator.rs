@@ -462,6 +462,24 @@ fn marker(location: &CannonLocation) -> Result<BackfillingBlockMarker> {
         (T::ExecutionCanonicalAddressAppearances, Some(Data::ExecutionCanonicalAddressAppearances(d))) => {
             d.backfilling_block_marker
         }
+        (T::ExecutionCanonicalBalAccounts, Some(Data::ExecutionCanonicalBalAccounts(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalBalStorageChanges, Some(Data::ExecutionCanonicalBalStorageChanges(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalBalStorageReads, Some(Data::ExecutionCanonicalBalStorageReads(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalBalBalanceChanges, Some(Data::ExecutionCanonicalBalBalanceChanges(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalBalNonceChanges, Some(Data::ExecutionCanonicalBalNonceChanges(d))) => {
+            d.backfilling_block_marker
+        }
+        (T::ExecutionCanonicalBalCodeChanges, Some(Data::ExecutionCanonicalBalCodeChanges(d))) => {
+            d.backfilling_block_marker
+        }
         (
             T::ExecutionCanonicalBlock
             | T::ExecutionCanonicalTransaction
@@ -478,7 +496,13 @@ fn marker(location: &CannonLocation) -> Result<BackfillingBlockMarker> {
             | T::ExecutionCanonicalStorageReads
             | T::ExecutionCanonicalNonceReads
             | T::ExecutionCanonicalFourByteCounts
-            | T::ExecutionCanonicalAddressAppearances,
+            | T::ExecutionCanonicalAddressAppearances
+            | T::ExecutionCanonicalBalAccounts
+            | T::ExecutionCanonicalBalStorageChanges
+            | T::ExecutionCanonicalBalStorageReads
+            | T::ExecutionCanonicalBalBalanceChanges
+            | T::ExecutionCanonicalBalNonceChanges
+            | T::ExecutionCanonicalBalCodeChanges,
             _,
         ) => None,
         (other, _) => bail!("unknown cannon type {}", other.as_str_name()),
@@ -574,6 +598,36 @@ fn new_location(typ: CannonType, network_id: &str, finalized: u64, backfill: i64
                 backfilling_block_marker,
             },
         ),
+        T::ExecutionCanonicalBalAccounts => {
+            Data::ExecutionCanonicalBalAccounts(x::CannonLocationExecutionCanonicalBalAccounts {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalBalStorageChanges => {
+            Data::ExecutionCanonicalBalStorageChanges(x::CannonLocationExecutionCanonicalBalStorageChanges {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalBalStorageReads => {
+            Data::ExecutionCanonicalBalStorageReads(x::CannonLocationExecutionCanonicalBalStorageReads {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalBalBalanceChanges => {
+            Data::ExecutionCanonicalBalBalanceChanges(x::CannonLocationExecutionCanonicalBalBalanceChanges {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalBalNonceChanges => {
+            Data::ExecutionCanonicalBalNonceChanges(x::CannonLocationExecutionCanonicalBalNonceChanges {
+                backfilling_block_marker,
+            })
+        }
+        T::ExecutionCanonicalBalCodeChanges => {
+            Data::ExecutionCanonicalBalCodeChanges(x::CannonLocationExecutionCanonicalBalCodeChanges {
+                backfilling_block_marker,
+            })
+        }
         other => bail!("unknown cannon type {}", other.as_str_name()),
     };
     Ok(CannonLocation {
@@ -902,17 +956,33 @@ pub(crate) mod tests {
         assert_eq!(store.marker(), (0, 0));
     }
 
+    // This loops over `datasets::ALL` rather than naming cannon types, and that is the whole
+    // point of it. `marker` and `new_location` enumerate every execution cannon type by hand and
+    // end in a catch-all `bail!`, so adding a dataset and forgetting them compiles, passes every
+    // other test, and fails only in production: the deriver collects a range, sends its events,
+    // and then cannot write its cursor, so it re-derives the same range forever. ClickHouse
+    // collapses the repeats, so there is no corruption to notice either -- just a deriver that
+    // never advances. Anything that walks the datasets by hand here would miss the next one.
     #[test]
-    fn location_round_trips_block_marker() {
-        let loc = new_location(CannonType::ExecutionCanonicalNonceReads, "1", 20, 7).unwrap();
-        let m = marker(&loc).unwrap();
-        assert_eq!((m.finalized_block, m.backfill_block), (20, 7));
-        let empty = CannonLocation {
-            network_id: "1".into(),
-            r#type: CannonType::ExecutionCanonicalLogs as i32,
-            data: None,
-        };
-        assert_eq!(marker(&empty).unwrap().backfill_block, -1);
+    fn every_dataset_round_trips_its_block_marker() {
+        for dataset in &crate::execution::datasets::ALL {
+            let name = dataset.cannon_type.as_str_name();
+            let location =
+                new_location(dataset.cannon_type, "1", 20, 7).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            let stored = marker(&location).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+
+            assert_eq!((stored.finalized_block, stored.backfill_block), (20, 7), "{name}");
+            let empty = CannonLocation {
+                network_id: "1".into(),
+                r#type: dataset.cannon_type as i32,
+                data: None,
+            };
+            assert_eq!(marker(&empty).unwrap().backfill_block, -1, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_location_of_another_cannon_type_is_rejected() {
         assert!(new_location(CannonType::BeaconApiEthV2BeaconBlock, "1", 0, 0).is_err());
     }
 }

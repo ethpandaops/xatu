@@ -535,6 +535,12 @@ pub struct ExecutionDeriversConfig {
     pub nonce_reads: ExecutionDeriverConfig,
     pub four_byte_counts: ExecutionDeriverConfig,
     pub address_appearances: ExecutionDeriverConfig,
+    pub bal_accounts: ExecutionDeriverConfig,
+    pub bal_storage_changes: ExecutionDeriverConfig,
+    pub bal_storage_reads: ExecutionDeriverConfig,
+    pub bal_balance_changes: ExecutionDeriverConfig,
+    pub bal_nonce_changes: ExecutionDeriverConfig,
+    pub bal_code_changes: ExecutionDeriverConfig,
 }
 
 impl ExecutionDeriversConfig {
@@ -555,6 +561,45 @@ impl ExecutionDeriversConfig {
             || self.nonce_reads.enabled
             || self.four_byte_counts.enabled
             || self.address_appearances.enabled
+            || self.bal_accounts.enabled
+            || self.bal_storage_changes.enabled
+            || self.bal_storage_reads.enabled
+            || self.bal_balance_changes.enabled
+            || self.bal_nonce_changes.enabled
+            || self.bal_code_changes.enabled
+    }
+
+    /// The block access list derivers share one collection per block range, and only while they
+    /// are on the identical range, so a config that gives them different ranges quietly pays for
+    /// a collection each.
+    fn validate(&self) -> Result<()> {
+        let ranges: Vec<(&str, u64)> = self
+            .block_access_list()
+            .filter(|(_, cfg)| cfg.enabled)
+            .map(|(name, cfg)| (name, cfg.iterator.max_range_size))
+            .collect();
+        if let Some(((first, range), rest)) = ranges.split_first()
+            && let Some((other, different)) = rest.iter().find(|(_, r)| r != range)
+        {
+            bail!(
+                "derivers.execution.{first} and derivers.execution.{other} must have the same \
+                 iterator.maxRangeSize ({range} and {different}): they share one block access \
+                 list collection per range"
+            );
+        }
+        Ok(())
+    }
+
+    fn block_access_list(&self) -> impl Iterator<Item = (&'static str, &ExecutionDeriverConfig)> {
+        [
+            ("balAccounts", &self.bal_accounts),
+            ("balStorageChanges", &self.bal_storage_changes),
+            ("balStorageReads", &self.bal_storage_reads),
+            ("balBalanceChanges", &self.bal_balance_changes),
+            ("balNonceChanges", &self.bal_nonce_changes),
+            ("balCodeChanges", &self.bal_code_changes),
+        ]
+        .into_iter()
     }
 }
 
@@ -761,6 +806,10 @@ impl Config {
             self.cryo
                 .validate()
                 .map_err(|e| anyhow!("invalid cryo config: {e}"))?;
+            self.derivers
+                .execution
+                .validate()
+                .map_err(|e| anyhow!("invalid derivers config: {e}"))?;
         }
         for out in &self.outputs {
             if out.sink_type == "xatu" {
@@ -820,5 +869,50 @@ impl Config {
             tracing::info!(address = %v, "Overriding metrics address");
             self.metrics_addr.clone_from(v);
         }
+    }
+}
+
+#[cfg(test)]
+mod execution_derivers_tests {
+    use super::*;
+
+    fn deriver(enabled: bool, max_range_size: u64) -> ExecutionDeriverConfig {
+        ExecutionDeriverConfig {
+            enabled,
+            iterator: BlockIteratorConfig {
+                max_range_size,
+                ..BlockIteratorConfig::default()
+            },
+            ..ExecutionDeriverConfig::default()
+        }
+    }
+
+    #[test]
+    fn block_access_list_derivers_must_share_a_range_size() {
+        let mut cfg = ExecutionDeriversConfig {
+            bal_accounts: deriver(true, 100),
+            bal_storage_reads: deriver(true, 100),
+            ..ExecutionDeriversConfig::default()
+        };
+        assert!(cfg.validate().is_ok());
+
+        cfg.bal_storage_reads = deriver(true, 50);
+
+        let err = cfg.validate().err().unwrap().to_string();
+        assert!(err.contains("balAccounts"), "{err}");
+        assert!(err.contains("balStorageReads"), "{err}");
+        assert!(err.contains("100"), "{err}");
+        assert!(err.contains("50"), "{err}");
+    }
+
+    #[test]
+    fn a_disabled_deriver_may_differ() {
+        let cfg = ExecutionDeriversConfig {
+            bal_accounts: deriver(true, 100),
+            bal_code_changes: deriver(false, 7),
+            ..ExecutionDeriversConfig::default()
+        };
+
+        assert!(cfg.validate().is_ok());
     }
 }

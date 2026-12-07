@@ -206,6 +206,28 @@ derivers:
     balanceReads:    { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
     storageReads:    { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
     nonceReads:      { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
+    # EIP-7928 block access lists (Glamsterdam). One eth_getBlockAccessList per
+    # block answers all six, and no tracing archive node is needed, so these
+    # cover post-fork what the trace-backed diffs and storage reads above cover.
+    # balAccounts is every account the list names, including the ones the block
+    # only touched, which have no row in the other five. The six derivers share
+    # a collection only while they are on the same range, so give them the same
+    # maxRangeSize.
+    #
+    # A node serves a block access list for a window of recent blocks only (on
+    # Sepolia today, roughly the last 10,000), and asks outside that window, or
+    # before the fork, fail. A range the node says it will never serve is
+    # skipped with a warning and leaves a gap, since retrying it would hold the
+    # deriver on it forever; a range that merely failed is retried. Not every
+    # node distinguishes the two — reth reports a pruned block as an ordinary
+    # internal error — so leave backfill off and let these run at the head, or
+    # set toBlock inside the window your node keeps.
+    balAccounts:       { enabled: false, iterator: { maxRangeSize: 100 } }
+    balStorageChanges: { enabled: false, iterator: { maxRangeSize: 100 } }
+    balStorageReads:   { enabled: false, iterator: { maxRangeSize: 100 } }
+    balBalanceChanges: { enabled: false, iterator: { maxRangeSize: 100 } }
+    balNonceChanges:   { enabled: false, iterator: { maxRangeSize: 100 } }
+    balCodeChanges:    { enabled: false, iterator: { maxRangeSize: 100 } }
 
 # Cannon writes BOTH consensus and execution canonical_* events directly to
 # clickhouse. The xatu-server output (type: xatu) is rejected at config

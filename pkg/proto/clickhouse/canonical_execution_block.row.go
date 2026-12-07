@@ -29,6 +29,10 @@ type CanonicalExecutionBlockRow struct {
 	StateRoot *string `ch:"state_root" json:"state_root"`
 	BlobGasUsed *uint64 `ch:"blob_gas_used" json:"blob_gas_used"`
 	ExcessBlobGas *uint64 `ch:"excess_blob_gas" json:"excess_blob_gas"`
+	ParentBeaconBlockRoot *string `ch:"parent_beacon_block_root" json:"parent_beacon_block_root"`
+	RequestsHash *string `ch:"requests_hash" json:"requests_hash"`
+	BlockAccessListHash *string `ch:"block_access_list_hash" json:"block_access_list_hash"`
+	SlotNumber *uint64 `ch:"slot_number" json:"slot_number"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -74,6 +78,18 @@ func (r *CanonicalExecutionBlockRow) ToProto() *CanonicalExecutionBlock {
 	}
 	if r.ExcessBlobGas != nil {
 		p.ExcessBlobGas = wrapperspb.UInt64(*r.ExcessBlobGas)
+	}
+	if r.ParentBeaconBlockRoot != nil {
+		p.ParentBeaconBlockRoot = wrapperspb.String(*r.ParentBeaconBlockRoot)
+	}
+	if r.RequestsHash != nil {
+		p.RequestsHash = wrapperspb.String(*r.RequestsHash)
+	}
+	if r.BlockAccessListHash != nil {
+		p.BlockAccessListHash = wrapperspb.String(*r.BlockAccessListHash)
+	}
+	if r.SlotNumber != nil {
+		p.SlotNumber = wrapperspb.UInt64(*r.SlotNumber)
 	}
 	return p
 }

@@ -31,9 +31,14 @@ pub(crate) fn build(
     coordinator: &Coordinator,
     beacon: &Arc<BeaconNode>,
 ) -> Result<Vec<Arc<ExecutionDeriver>>> {
+    let enabled: Vec<&'static Dataset> = datasets::ALL
+        .iter()
+        .filter(|dataset| (dataset.config)(&config.derivers.execution).enabled)
+        .collect();
     let runner = Arc::new(cryo::Runner::new(
         config.cryo.clone(),
         config.ethereum.execution.address.clone(),
+        enabled,
     )?);
     let ceiling = Arc::new(Ceiling::new(Arc::clone(beacon)));
     Ok(datasets::ALL
@@ -90,14 +95,32 @@ impl ExecutionDeriver {
     }
 
     async fn step(&self, output: &Output, position: Position) -> Result<()> {
-        let events = self.process_range(position).await.inspect_err(|e| {
-            tracing::error!(
-                module = self.dataset.module,
-                r#type = self.cannon_type().as_str_name(),
-                error = format!("{e:#}"),
-                "Failed to process block range"
-            );
-        })?;
+        let events = match self.process_range(position).await {
+            Ok(events) => events,
+            // A range the node will never serve, such as one before the fork that introduced the
+            // data or one it has pruned. Retrying it would hold the deriver on it forever, so it
+            // is skipped and said so, loudly: the blocks in it are a gap.
+            Err(e) if e.downcast_ref::<cryo::Unavailable>().is_some() => {
+                tracing::warn!(
+                    module = self.dataset.module,
+                    r#type = self.cannon_type().as_str_name(),
+                    from = position.from,
+                    to = position.to,
+                    error = format!("{e:#}"),
+                    "Skipping a block range the node cannot serve"
+                );
+                return self.iterator.update_location(position).await;
+            }
+            Err(e) => {
+                tracing::error!(
+                    module = self.dataset.module,
+                    r#type = self.cannon_type().as_str_name(),
+                    error = format!("{e:#}"),
+                    "Failed to process block range"
+                );
+                return Err(e);
+            }
+        };
         output
             .send_rows(events, self.cfg.rows_per_event())
             .await
@@ -107,21 +130,23 @@ impl ExecutionDeriver {
 
     async fn process_range(&self, position: Position) -> Result<Vec<DecoratedEvent>> {
         let dataset = self.dataset;
-        let frame = self
+        let frames = self
             .cryo
-            .collect(dataset.cryo_name, position.from, position.to, dataset.columns)
+            .collect(dataset, position.from, position.to)
             .await
             .with_context(|| format!("failed to collect {} via cryo", dataset.collect_label))?;
         let rows_per_event = self.cfg.rows_per_event();
-        let payloads =
-            tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(move || {
-                dataset
-                    .read(&frame)
-                    .map(|rows| dataset.payloads(&rows, rows_per_event))
-            }))
-            .await
-            .context("row mapping task failed")?
-            .with_context(|| format!("failed to read the cryo {} columns", dataset.label))?;
+        let payloads = tokio::task::spawn_blocking(xatu_common::logging::in_task_context_blocking(
+            move || match frames.get(dataset.cryo_name) {
+                Some(frame) => dataset
+                    .read(frame)
+                    .map(|rows| dataset.payloads(&rows, rows_per_event)),
+                None => Ok(Vec::new()),
+            },
+        ))
+        .await
+        .context("row mapping task failed")?
+        .with_context(|| format!("failed to read the cryo {} columns", dataset.label))?;
         let name = dataset.event_name;
         Ok(payloads
             .into_iter()

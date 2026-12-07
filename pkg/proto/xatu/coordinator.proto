@@ -247,6 +247,14 @@ enum CannonType {
   // Phase0 attestation and block rewards computed from beacon states, for
   // the epochs before Altair that the Beacon API rewards endpoints do not serve.
   BEACON_API_ETH_V1_BEACON_PHASE0_REWARD = 55;
+
+  // EIP-7928 block access lists, from the execution layer
+  EXECUTION_CANONICAL_BAL_STORAGE_CHANGES = 56;
+  EXECUTION_CANONICAL_BAL_STORAGE_READS = 57;
+  EXECUTION_CANONICAL_BAL_BALANCE_CHANGES = 58;
+  EXECUTION_CANONICAL_BAL_NONCE_CHANGES = 59;
+  EXECUTION_CANONICAL_BAL_CODE_CHANGES = 60;
+  EXECUTION_CANONICAL_BAL_ACCOUNTS = 61;
 }
 
 message BackfillingCheckpointMarker {
@@ -381,6 +389,12 @@ message CannonLocationExecutionCanonicalBalanceReads { BackfillingBlockMarker ba
 message CannonLocationExecutionCanonicalStorageReads { BackfillingBlockMarker backfilling_block_marker = 1; }
 message CannonLocationExecutionCanonicalNonceReads { BackfillingBlockMarker backfilling_block_marker = 1; }
 message CannonLocationExecutionCanonicalFourByteCounts { BackfillingBlockMarker backfilling_block_marker = 1; }
+message CannonLocationExecutionCanonicalBalStorageChanges { BackfillingBlockMarker backfilling_block_marker = 1; }
+message CannonLocationExecutionCanonicalBalStorageReads { BackfillingBlockMarker backfilling_block_marker = 1; }
+message CannonLocationExecutionCanonicalBalBalanceChanges { BackfillingBlockMarker backfilling_block_marker = 1; }
+message CannonLocationExecutionCanonicalBalNonceChanges { BackfillingBlockMarker backfilling_block_marker = 1; }
+message CannonLocationExecutionCanonicalBalCodeChanges { BackfillingBlockMarker backfilling_block_marker = 1; }
+message CannonLocationExecutionCanonicalBalAccounts { BackfillingBlockMarker backfilling_block_marker = 1; }
 message CannonLocationExecutionCanonicalAddressAppearances { BackfillingBlockMarker backfilling_block_marker = 1; }
 
 message CannonLocationEthV2BeaconBlockExecutionRequestDeposit {
@@ -586,6 +600,20 @@ message CannonLocation {
 
     CannonLocationEthV1BeaconPhase0Reward eth_v1_beacon_phase0_reward = 58
         [ json_name = "BEACON_API_ETH_V1_BEACON_PHASE0_REWARD" ];
+
+    // EIP-7928 block access lists
+    CannonLocationExecutionCanonicalBalStorageChanges execution_canonical_bal_storage_changes = 59
+        [ json_name = "EXECUTION_CANONICAL_BAL_STORAGE_CHANGES" ];
+    CannonLocationExecutionCanonicalBalStorageReads execution_canonical_bal_storage_reads = 60
+        [ json_name = "EXECUTION_CANONICAL_BAL_STORAGE_READS" ];
+    CannonLocationExecutionCanonicalBalBalanceChanges execution_canonical_bal_balance_changes = 61
+        [ json_name = "EXECUTION_CANONICAL_BAL_BALANCE_CHANGES" ];
+    CannonLocationExecutionCanonicalBalNonceChanges execution_canonical_bal_nonce_changes = 62
+        [ json_name = "EXECUTION_CANONICAL_BAL_NONCE_CHANGES" ];
+    CannonLocationExecutionCanonicalBalCodeChanges execution_canonical_bal_code_changes = 63
+        [ json_name = "EXECUTION_CANONICAL_BAL_CODE_CHANGES" ];
+    CannonLocationExecutionCanonicalBalAccounts execution_canonical_bal_accounts = 64
+        [ json_name = "EXECUTION_CANONICAL_BAL_ACCOUNTS" ];
   }
 }
 

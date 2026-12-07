@@ -203,6 +203,7 @@ impl TopicStream {
         &self,
         shutdown: &mut watch::Receiver<bool>,
         stash: &mut Vec<Fetched>,
+        last_flush: &mut Instant,
     ) -> Result<Option<Vec<Fetched>>> {
         let count = usize::try_from(self.cfg.output_batch_count).unwrap_or(0);
         let period = self.cfg.output_batch_period.get();
@@ -231,7 +232,7 @@ impl TopicStream {
                 }
             }
         }
-        let deadline = (!period.is_zero()).then(|| Instant::now() + period);
+        let deadline = (!period.is_zero()).then(|| next_period_end(*last_flush, period));
         while batch.len() < max {
             let msg = tokio::select! {
                 r = self.consumer.recv() => r,
@@ -246,6 +247,7 @@ impl TopicStream {
                 }
             }
         }
+        *last_flush = Instant::now();
         Ok(Some(batch))
     }
 
@@ -281,12 +283,16 @@ impl TopicStream {
         let max_in_flight = usize::try_from(self.cfg.max_in_flight).unwrap_or(1).max(1);
         let sem = Arc::new(Semaphore::new(max_in_flight));
         let mut stash = Vec::new();
+        let mut last_flush = Instant::now();
         let mut in_flight = JoinSet::new();
         loop {
             if *shutdown.borrow() {
                 break;
             }
-            let Some(batch) = self.next_batch(&mut shutdown, &mut stash).await? else {
+            let Some(batch) = self
+                .next_batch(&mut shutdown, &mut stash, &mut last_flush)
+                .await?
+            else {
                 break;
             };
             let permit = if let Ok(p) = sem.clone().try_acquire_owned() {
@@ -418,6 +424,12 @@ impl TopicStream {
                 .collect();
         }
     }
+}
+
+fn next_period_end(last_flush: Instant, period: Duration) -> Instant {
+    let now = Instant::now();
+    let into_period = now.saturating_duration_since(last_flush).as_nanos() % period.as_nanos();
+    now + period.saturating_sub(Duration::from_nanos(into_period as u64))
 }
 
 fn to_message(m: &rdkafka::message::BorrowedMessage<'_>) -> Message {
@@ -577,38 +589,10 @@ mod tests {
         };
         let routes: Vec<Arc<dyn xatu_clickhouse::route::Route>> =
             vec![Arc::new(written.clone()), Arc::new(flaky.clone())];
-        let unused = xatu_testutil::RefusedPort::bind().unwrap();
-        let address = format!("127.0.0.1:{}", unused.port());
-        let clickhouse: xatu_clickhouse::config::ClickHouseConfig = serde_yaml::from_str(&format!(
-            "dsn: clickhouse://default@{address}/default\nwriter: {{maxRetries: 0}}"
-        ))
-        .unwrap();
-        let mut writer = xatu_clickhouse::Writer::new(
-            &clickhouse,
-            xatu_clickhouse::telemetry::Metrics::new("xatu", "replay_stream_test"),
-        )
-        .unwrap();
-        writer.register_routes(&routes);
         let (_stop, shutdown) = watch::channel(false);
-        let output = Arc::new(Output {
-            topic: "t".into(),
-            encoding: "json".into(),
-            router: Arc::new(xatu_clickhouse::router::Engine::new(&routes, &[], None)),
-            writer: Arc::new(writer),
-            metrics: crate::metrics::Metrics::new("replay_stream_test"),
-            reject: None,
-            output_batch_count: 0,
-            sampler: xatu_clickhouse::telemetry::LogSampler::new(Duration::from_secs(30)),
-            group_retry: super::super::output::GroupRetryConfig {
-                max_attempts: 1,
-                base_delay: Duration::from_millis(1),
-                max_delay: Duration::from_millis(1),
-            },
-            retry_gates: Arc::default(),
-            shutdown: shutdown.clone(),
-        });
+        let (output, unused) = output(&routes, &shutdown, "replay_stream_test");
         let cfg = KafkaConfig {
-            brokers: vec![address],
+            brokers: vec![format!("127.0.0.1:{}", unused.port())],
             ..KafkaConfig::default()
         };
         let stream = TopicStream::new("t", cfg, "earliest", output).unwrap();
@@ -634,6 +618,103 @@ mod tests {
             written.flushes.load(std::sync::atomic::Ordering::Relaxed),
             1,
             "the replay does not write the message again to the table that took it"
+        );
+    }
+
+    fn output(
+        routes: &[Arc<dyn xatu_clickhouse::route::Route>],
+        shutdown: &watch::Receiver<bool>,
+        name: &'static str,
+    ) -> (Arc<Output>, xatu_testutil::RefusedPort) {
+        let unused = xatu_testutil::RefusedPort::bind().unwrap();
+        let address = format!("127.0.0.1:{}", unused.port());
+        let clickhouse: xatu_clickhouse::config::ClickHouseConfig = serde_yaml::from_str(&format!(
+            "dsn: clickhouse://default@{address}/default\nwriter: {{maxRetries: 0}}"
+        ))
+        .unwrap();
+        let mut writer = xatu_clickhouse::Writer::new(
+            &clickhouse,
+            xatu_clickhouse::telemetry::Metrics::new("xatu", name),
+        )
+        .unwrap();
+        writer.register_routes(routes);
+        let output = Arc::new(Output {
+            topic: "t".into(),
+            encoding: "json".into(),
+            router: Arc::new(xatu_clickhouse::router::Engine::new(routes, &[], None)),
+            writer: Arc::new(writer),
+            metrics: crate::metrics::Metrics::new(name),
+            reject: None,
+            output_batch_count: 0,
+            sampler: xatu_clickhouse::telemetry::LogSampler::new(Duration::from_secs(30)),
+            group_retry: super::super::output::GroupRetryConfig {
+                max_attempts: 1,
+                base_delay: Duration::from_millis(1),
+                max_delay: Duration::from_millis(1),
+            },
+            retry_gates: Arc::default(),
+            shutdown: shutdown.clone(),
+        });
+        (output, unused)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_batch_period_runs_from_the_previous_flush() {
+        use rdkafka::{
+            ClientConfig,
+            mocking::MockCluster,
+            producer::{FutureProducer, FutureRecord},
+        };
+
+        let cluster = MockCluster::new(1).unwrap();
+        cluster.create_topic("t", 1, 1).unwrap();
+        let producer: FutureProducer = ClientConfig::new()
+            .set("bootstrap.servers", cluster.bootstrap_servers())
+            .set("linger.ms", "0")
+            .create()
+            .unwrap();
+        let produce = |payload: &'static str| {
+            let producer = producer.clone();
+            async move {
+                producer
+                    .send(FutureRecord::<(), _>::to("t").payload(payload), Duration::ZERO)
+                    .await
+                    .unwrap();
+            }
+        };
+        let (_stop, mut shutdown) = watch::channel(false);
+        let (output, _) = output(&[], &shutdown, "batch_period_stream_test");
+        let period = Duration::from_secs(3);
+        let cfg = KafkaConfig {
+            brokers: vec![cluster.bootstrap_servers()],
+            consumer_group: "batch-period".into(),
+            output_batch_count: 0,
+            output_batch_period: period.into(),
+            ..KafkaConfig::default()
+        };
+        let stream = TopicStream::new("t", cfg, "earliest", output).unwrap();
+        let (mut stash, mut last_flush) = (Vec::new(), Instant::now());
+
+        produce("first").await;
+        let first = stream
+            .next_batch(&mut shutdown, &mut stash, &mut last_flush)
+            .await
+            .unwrap()
+            .unwrap();
+        let flushed = Instant::now();
+        tokio::time::sleep(period / 3).await;
+        produce("second").await;
+        let second = stream
+            .next_batch(&mut shutdown, &mut stash, &mut last_flush)
+            .await
+            .unwrap()
+            .unwrap();
+        let since_flush = flushed.elapsed();
+
+        assert_eq!((first.len(), second.len()), (1, 1));
+        assert!(
+            since_flush < period + period / 6,
+            "the second batch flushed {since_flush:?} after the first, with a period of {period:?}"
         );
     }
 }

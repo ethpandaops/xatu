@@ -85,7 +85,6 @@ services:
           encoding: protobuf
           compression: snappy
           requiredAcks: leader
-          flushFrequency: 1s
           flushBytes: 1048576
           maxRetries: 3
           maxMessageBytes: 10485760

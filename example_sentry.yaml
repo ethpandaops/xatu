@@ -140,7 +140,6 @@ outputs:
   config:
     brokers: localhost:19092
     topic: events
-    flushFrequency: 1s
     flushBytes: 1000000
     maxRetries: 6
     compression: snappy

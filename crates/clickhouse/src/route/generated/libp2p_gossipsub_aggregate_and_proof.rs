@@ -53,6 +53,10 @@ pub(crate) struct Batch {
     pub(crate) meta_client_geo_autonomous_system_organization: Nullable<StrCol>,
     pub(crate) meta_network_name: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
+    pub(crate) attestation_data_index: Nullable<Col<u64>>,
+    pub(crate) message_size_compressed: Nullable<Col<u32>>,
+    pub(crate) message_size_uncompressed: Nullable<Col<u32>>,
+    pub(crate) message_size_source: Nullable<StrCol>,
     pub(crate) rows: usize,
 }
 
@@ -142,6 +146,10 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_client_geo_autonomous_system_organization",
         "meta_network_name",
         "meta_client_clock_drift",
+        "attestation_data_index",
+        "message_size_compressed",
+        "message_size_uncompressed",
+        "message_size_source",
     ];
 
     fn rows(&self) -> usize {
@@ -208,6 +216,14 @@ impl crate::route::GeneratedBatch for Batch {
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
+        self.attestation_data_index
+            .encode_into(&mut b, "attestation_data_index")?;
+        self.message_size_compressed
+            .encode_into(&mut b, "message_size_compressed")?;
+        self.message_size_uncompressed
+            .encode_into(&mut b, "message_size_uncompressed")?;
+        self.message_size_source
+            .encode_into(&mut b, "message_size_source")?;
         Ok(b)
     }
 
@@ -297,6 +313,19 @@ impl crate::route::GeneratedBatch for Batch {
                     "meta_client_clock_drift".into(),
                     self.meta_client_clock_drift.snap(i),
                 );
+                r.insert(
+                    "attestation_data_index".into(),
+                    self.attestation_data_index.snap(i),
+                );
+                r.insert(
+                    "message_size_compressed".into(),
+                    self.message_size_compressed.snap(i),
+                );
+                r.insert(
+                    "message_size_uncompressed".into(),
+                    self.message_size_uncompressed.snap(i),
+                );
+                r.insert("message_size_source".into(), self.message_size_source.snap(i));
                 r
             })
             .collect()
@@ -462,6 +491,26 @@ impl Flatten for Batch {
                 .and_then(|x| x.data.as_ref())
                 .and_then(|x| x.target.as_ref())
                 .map_or("", |x| x.root.as_str()),
+        );
+        self.attestation_data_index.push(
+            p.message
+                .as_ref()
+                .and_then(|x| x.aggregate.as_ref())
+                .and_then(|x| x.data.as_ref())
+                .and_then(|x| x.original_data_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.message_size_compressed.push(
+            a.and_then(|x| x.message_size_compressed.as_ref())
+                .map(|v| v.value),
+        );
+        self.message_size_uncompressed.push(
+            a.and_then(|x| x.message_size_uncompressed.as_ref())
+                .map(|v| v.value),
+        );
+        self.message_size_source.push(
+            a.and_then(|x| x.message_size_source.as_ref())
+                .map(|v| v.value.as_str()),
         );
         self.append_metadata(event);
         self.rows += 1;

@@ -99,6 +99,7 @@ pub(crate) fn attestation_data(d: &AttestationData) -> ev1::AttestationDataV2 {
         beacon_block_root: root(&d.beacon_block_root),
         source: checkpoint(&d.source),
         target: checkpoint(&d.target),
+        original_data_index: None,
     }
 }
 

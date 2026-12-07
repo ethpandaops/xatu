@@ -50,6 +50,9 @@ pub(crate) struct Batch {
     pub(crate) meta_network_id: Col<i32>,
     pub(crate) meta_network_name: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
+    pub(crate) message_size_compressed: Nullable<Col<u32>>,
+    pub(crate) message_size_uncompressed: Nullable<Col<u32>>,
+    pub(crate) message_size_source: Nullable<StrCol>,
     pub(crate) rows: usize,
 }
 
@@ -140,6 +143,9 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_network_id",
         "meta_network_name",
         "meta_client_clock_drift",
+        "message_size_compressed",
+        "message_size_uncompressed",
+        "message_size_source",
     ];
 
     fn rows(&self) -> usize {
@@ -203,6 +209,12 @@ impl crate::route::GeneratedBatch for Batch {
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
+        self.message_size_compressed
+            .encode_into(&mut b, "message_size_compressed")?;
+        self.message_size_uncompressed
+            .encode_into(&mut b, "message_size_uncompressed")?;
+        self.message_size_source
+            .encode_into(&mut b, "message_size_source")?;
         Ok(b)
     }
 
@@ -289,6 +301,15 @@ impl crate::route::GeneratedBatch for Batch {
                     "meta_client_clock_drift".into(),
                     self.meta_client_clock_drift.snap(i),
                 );
+                r.insert(
+                    "message_size_compressed".into(),
+                    self.message_size_compressed.snap(i),
+                );
+                r.insert(
+                    "message_size_uncompressed".into(),
+                    self.message_size_uncompressed.snap(i),
+                );
+                r.insert("message_size_source".into(), self.message_size_source.snap(i));
                 r
             })
             .collect()
@@ -384,6 +405,18 @@ impl Flatten for Batch {
         self.topic_fork_digest_value.push(topic.fork_digest_value);
         self.topic_name.push(topic.name);
         self.topic_encoding.push(topic.encoding);
+        self.message_size_compressed.push(
+            a.and_then(|x| x.message_size_compressed.as_ref())
+                .map(|v| v.value),
+        );
+        self.message_size_uncompressed.push(
+            a.and_then(|x| x.message_size_uncompressed.as_ref())
+                .map(|v| v.value),
+        );
+        self.message_size_source.push(
+            a.and_then(|x| x.message_size_source.as_ref())
+                .map(|v| v.value.as_str()),
+        );
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

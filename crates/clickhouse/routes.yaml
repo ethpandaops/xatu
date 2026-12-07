@@ -880,6 +880,7 @@ tables:
       - additional.wallclock_slot
     columns:
       committee_index: payload.message.aggregate.data.index
+      attestation_data_index: payload.message.aggregate.data.original_data_index
       peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
   libp2p_gossipsub_beacon_attestation:
     events: [LIBP2P_TRACE_GOSSIPSUB_BEACON_ATTESTATION]

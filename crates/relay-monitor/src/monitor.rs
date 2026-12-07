@@ -1,15 +1,16 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     sync::{
         Arc, LazyLock,
         atomic::{AtomicI64, Ordering},
     },
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, SystemTime},
 };
 
 use anyhow::Result;
 use parking_lot::Mutex;
 use prometheus::CounterVec;
+use tokio::time::Instant;
 use tokio_util::{
     sync::{CancellationToken, DropGuard},
     task::{TaskTracker, task_tracker::TaskTrackerToken},
@@ -51,6 +52,7 @@ static DECORATED_EVENTS: LazyLock<CounterVec> = LazyLock::new(|| {
 });
 
 const DUPLICATE_TTL: Duration = Duration::from_mins(13);
+const SEEN_PAYLOADS_PER_RELAY: usize = 7 * 24 * 60 * 60 / 12;
 
 pub(crate) struct FetchSummary {
     pub(crate) highest_slot: u64,
@@ -68,7 +70,7 @@ pub(crate) struct Monitor {
     sinks: Vec<Arc<dyn Sink>>,
     suppress: Vec<SinkErrorLimiter>,
     seen_bids: HashMap<String, BidCache>,
-    seen_payloads: HashMap<String, BidCache>,
+    seen_payloads: HashMap<String, PayloadCache>,
 }
 
 #[derive(Default)]
@@ -143,6 +145,43 @@ impl BidCache {
     }
 }
 
+struct PayloadCache {
+    capacity: usize,
+    state: Mutex<SeenPayloads>,
+}
+
+#[derive(Default)]
+struct SeenPayloads {
+    len: usize,
+    by_slot: BTreeMap<u64, Vec<BlockHash>>,
+}
+
+impl PayloadCache {
+    fn new(capacity: usize) -> Self {
+        Self {
+            capacity,
+            state: Mutex::default(),
+        }
+    }
+
+    fn insert(&self, slot: u64, block_hash: BlockHash) -> bool {
+        let mut seen = self.state.lock();
+        let hashes = seen.by_slot.entry(slot).or_default();
+        if hashes.contains(&block_hash) {
+            return false;
+        }
+        hashes.push(block_hash);
+        seen.len += 1;
+        while seen.len > self.capacity {
+            let Some((_, evicted)) = seen.by_slot.pop_first() else {
+                break;
+            };
+            seen.len -= evicted.len();
+        }
+        true
+    }
+}
+
 #[derive(Hash, PartialEq, Eq)]
 enum BlockHash {
     Hex([u8; 32]),
@@ -173,13 +212,14 @@ impl Monitor {
         sinks: Vec<Arc<dyn Sink>>,
         clock_drift_nanos: Arc<AtomicI64>,
     ) -> Self {
-        let caches = |relays: &[Arc<RelayClient>]| {
-            relays
-                .iter()
-                .map(|r| (r.name().to_string(), BidCache::new()))
-                .collect()
-        };
-        let (seen_bids, seen_payloads) = (caches(&relays), caches(&relays));
+        let seen_bids = relays
+            .iter()
+            .map(|r| (r.name().to_string(), BidCache::new()))
+            .collect();
+        let seen_payloads = relays
+            .iter()
+            .map(|r| (r.name().to_string(), PayloadCache::new(SEEN_PAYLOADS_PER_RELAY)))
+            .collect();
         let suppress = sinks.iter().map(|_| SinkErrorLimiter::default()).collect();
         Self {
             config,
@@ -360,6 +400,7 @@ impl Monitor {
         relay: &RelayClient,
         params: &Params,
         fixed_slot: Option<u64>,
+        newer_than: Option<u64>,
     ) -> Result<Option<FetchSummary>> {
         let requested_at = SystemTime::now();
         let Some(payloads) = self
@@ -380,18 +421,20 @@ impl Monitor {
             let payload_slot = payload.slot.map_or(0, |s| s.value);
             summary.highest_slot = summary.highest_slot.max(payload_slot);
             summary.lowest_slot = summary.lowest_slot.min(payload_slot);
-            let slot = if let Some(slot) = fixed_slot {
-                slot
-            } else {
-                let block_hash = payload.block_hash.as_ref().map_or("", |h| h.value.as_str());
-                if !Self::is_new(&self.seen_payloads, relay.name(), payload_slot, block_hash) {
-                    continue;
-                }
-                payload_slot
-            };
+            if newer_than.is_some_and(|after| payload_slot <= after) {
+                continue;
+            }
+            let block_hash = payload.block_hash.as_ref().map_or("", |h| h.value.as_str());
+            let new = self
+                .seen_payloads
+                .get(relay.name())
+                .is_none_or(|cache| cache.insert(payload_slot, BlockHash::new(block_hash)));
+            if !new {
+                continue;
+            }
             events.push(Arc::new(self.payload_event(
                 relay,
-                slot,
+                fixed_slot.unwrap_or(payload_slot),
                 payload,
                 requested_at,
                 response_at,
@@ -555,7 +598,7 @@ mod tests {
         let params = Params::from([("slot", "5".to_string())]);
 
         m.fetch_bid_traces(&relay, &params, None).await.unwrap();
-        m.fetch_proposer_payload_delivered(&relay, &params, None)
+        m.fetch_proposer_payload_delivered(&relay, &params, None, None)
             .await
             .unwrap();
 
@@ -566,6 +609,46 @@ mod tests {
                 Name::MevRelayProposerPayloadDelivered
             ]
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_payload_fetched_live_is_not_published_again_by_a_forward_fill_hours_behind() {
+        use axum::{Json, Router, routing::get};
+
+        use crate::testutil::{Recorder, bid, relay, serve};
+
+        let body = Json(serde_json::json!([bid(5, &format!("0x{}", "cd".repeat(32)))]));
+        let url = serve(Router::new().route(
+            "/relay/v1/data/bidtraces/proposer_payload_delivered",
+            get(move || async move { body }),
+        ))
+        .await;
+        let relay = relay(&url);
+        let recorder = Arc::new(Recorder::default());
+        let m = Monitor::new(
+            Config::default(),
+            "test".into(),
+            Arc::new(Wallclock::new(0, Duration::from_secs(12), 32)),
+            vec![relay.clone()],
+            vec![recorder.clone()],
+            Arc::new(AtomicI64::new(0)),
+        );
+        let live = Params::from([("slot", "5".to_string())]);
+        let forward_fill = Params::from([
+            ("cursor", "6".to_string()),
+            ("limit", "10".to_string()),
+            ("order", "desc".to_string()),
+        ]);
+
+        m.fetch_proposer_payload_delivered(&relay, &live, Some(5), None)
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_hours(3)).await;
+        m.fetch_proposer_payload_delivered(&relay, &forward_fill, None, Some(4))
+            .await
+            .unwrap();
+
+        assert_eq!(recorder.names(), [Name::MevRelayProposerPayloadDelivered]);
     }
 
     #[tokio::test(start_paused = true)]

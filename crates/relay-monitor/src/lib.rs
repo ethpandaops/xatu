@@ -169,7 +169,6 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
             reg_tx,
             &tasks,
         )
-        .await
         .map_err(|e| anyhow!("{e:#}\nfailed to start validator registration"))?;
     } else {
         drop(reg_tx);
@@ -318,7 +317,7 @@ async fn run_slot_schedule(monitor: Arc<Monitor>) {
                     };
                     let params = Params::from([("slot", slot.to_string())]);
                     if let Err(e) = monitor
-                        .fetch_proposer_payload_delivered(&relay, &params, Some(slot))
+                        .fetch_proposer_payload_delivered(&relay, &params, Some(slot), None)
                         .await
                         .context("failed to get proposer payload delivered")
                     {
@@ -347,12 +346,32 @@ async fn handle_registration_events(monitor: Arc<Monitor>, mut rx: mpsc::Receive
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::AtomicBool;
+    use std::sync::atomic::{AtomicBool, AtomicUsize};
 
-    use axum::{Json, Router, routing::get};
+    use axum::{
+        Json, Router,
+        http::{StatusCode, header::CONTENT_TYPE},
+        response::IntoResponse,
+        routing::get,
+    };
     use xatu_common::output::{Event, Sink};
 
     use super::*;
+
+    async fn beacon(routes: Router) -> String {
+        let spec = Json(serde_json::json!({"data": {"SECONDS_PER_SLOT": "12", "SLOTS_PER_EPOCH": "32"}}));
+        let genesis = Json(serde_json::json!({"data": {
+            "genesis_time": "0",
+            "genesis_validators_root": format!("0x{}", "00".repeat(32)),
+            "genesis_fork_version": "0x00000000",
+        }}));
+        testutil::serve(
+            routes
+                .route("/eth/v1/config/spec", get(move || async move { spec }))
+                .route("/eth/v1/beacon/genesis", get(move || async move { genesis })),
+        )
+        .await
+    }
 
     static SECOND_SINK_STOPPED: AtomicBool = AtomicBool::new(false);
 
@@ -391,18 +410,7 @@ mod tests {
     async fn a_sink_failing_to_stop_does_not_skip_the_next_one() {
         output::register_sink("stop_test_failing", |_, _| Ok(Arc::new(StopSink { fails: true })));
         output::register_sink("stop_test_ok", |_, _| Ok(Arc::new(StopSink { fails: false })));
-        let spec = Json(serde_json::json!({"data": {"SECONDS_PER_SLOT": "12", "SLOTS_PER_EPOCH": "32"}}));
-        let genesis = Json(serde_json::json!({"data": {
-            "genesis_time": "0",
-            "genesis_validators_root": format!("0x{}", "00".repeat(32)),
-            "genesis_fork_version": "0x00000000",
-        }}));
-        let beacon = testutil::serve(
-            Router::new()
-                .route("/eth/v1/config/spec", get(move || async move { spec }))
-                .route("/eth/v1/beacon/genesis", get(move || async move { genesis })),
-        )
-        .await;
+        let beacon = beacon(Router::new()).await;
         let config = serde_yaml::from_str(&format!(
             "ntpServer: 127.0.0.1:9
 ethereum: {{network: mainnet, beaconNodeUrl: '{beacon}'}}
@@ -461,18 +469,7 @@ outputs:
     #[tokio::test]
     async fn a_monitor_that_fails_to_start_stops_its_slot_schedule() {
         output::register_sink("held_test", |_, _| Ok(Arc::new(HeldSink)));
-        let spec = Json(serde_json::json!({"data": {"SECONDS_PER_SLOT": "12", "SLOTS_PER_EPOCH": "32"}}));
-        let genesis = Json(serde_json::json!({"data": {
-            "genesis_time": "0",
-            "genesis_validators_root": format!("0x{}", "00".repeat(32)),
-            "genesis_fork_version": "0x00000000",
-        }}));
-        let beacon = testutil::serve(
-            Router::new()
-                .route("/eth/v1/config/spec", get(move || async move { spec }))
-                .route("/eth/v1/beacon/genesis", get(move || async move { genesis })),
-        )
-        .await;
+        let beacon = beacon(Router::new()).await;
         let config = serde_yaml::from_str(&format!(
             "ntpServer: 127.0.0.1:9
 ethereum: {{network: mainnet, beaconNodeUrl: '{beacon}'}}
@@ -504,6 +501,69 @@ outputs:
             HELD_SINK_DROPPED.load(Ordering::SeqCst),
             "a background task still holds the monitor"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_truncated_startup_fetch_of_active_validators_is_retried_while_the_service_keeps_running() {
+        output::register_sink("retry_test", |_, _| Ok(Arc::new(testutil::Recorder::default())));
+        let fetches = Arc::new(AtomicUsize::new(0));
+        let beacon = beacon(Router::new().route(
+            "/eth/v1/beacon/states/head/validators",
+            get({
+                let fetches = fetches.clone();
+                move || {
+                    let first = fetches.fetch_add(1, Ordering::SeqCst) == 0;
+                    async move {
+                        if first {
+                            (
+                                [(CONTENT_TYPE, "application/json")],
+                                r#"{"data": [{"index": "0", "bal"#,
+                            )
+                                .into_response()
+                        } else {
+                            Json(testutil::active_validators(1)).into_response()
+                        }
+                    }
+                }
+            }),
+        ))
+        .await;
+        let lookups = Arc::new(AtomicUsize::new(0));
+        let relay = testutil::serve(Router::new().route(
+            "/relay/v1/data/validator_registration",
+            get({
+                let lookups = lookups.clone();
+                move || {
+                    lookups.fetch_add(1, Ordering::SeqCst);
+                    async { StatusCode::NO_CONTENT }
+                }
+            }),
+        ))
+        .await;
+        let config = serde_yaml::from_str(&format!(
+            "ntpServer: 127.0.0.1:9
+ethereum: {{network: mainnet, beaconNodeUrl: '{beacon}'}}
+schedule: {{atSlotTimes: [4s]}}
+fetchProposerPayloadDelivered: false
+relays: [{{name: relay, url: '{relay}'}}]
+validatorRegistrations: {{enabled: true, targetSweepDuration: 1s, workers: 1}}
+outputs:
+  - {{name: recorder, type: retry_test}}
+"
+        ))
+        .unwrap();
+        let shutdown = CancellationToken::new();
+        let (ready, started) = oneshot::channel();
+        let running = tokio::spawn(service("test", config, shutdown.clone(), ready).unwrap());
+
+        started.await.unwrap();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+
+        assert!(!running.is_finished());
+        assert!(fetches.load(Ordering::SeqCst) >= 2);
+        assert!(lookups.load(Ordering::SeqCst) > 0);
+        shutdown.cancel();
+        running.await.unwrap().unwrap();
     }
 
     #[test]

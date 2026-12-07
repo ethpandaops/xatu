@@ -23,6 +23,8 @@ pub(crate) struct RegistrationEvent {
 }
 
 const RATE_LIMIT_BACKOFF: Duration = Duration::from_secs(30);
+const STARTUP_RETRY_MIN: Duration = Duration::from_secs(5);
+const STARTUP_RETRY_MAX: Duration = Duration::from_mins(5);
 
 pub(crate) struct ValidatorSetWalker {
     shard: usize,
@@ -189,7 +191,7 @@ fn rate_limited(till: &Mutex<Option<Instant>>) -> bool {
     till.lock().is_some_and(|till| Instant::now() < till)
 }
 
-pub(crate) async fn start(
+pub(crate) fn start(
     config: &RegistrationsConfig,
     relays: &[Arc<RelayClient>],
     beacon: Arc<BeaconNode>,
@@ -215,9 +217,42 @@ pub(crate) async fn start(
         interval = duration::format(config.active_validators_fetch_interval),
         "Scheduling active validators fetch job"
     );
-    update_active_validators(&beacon, &walker)
-        .await
-        .map_err(|e| anyhow!("failed to get active validators on startup: {e:#}"))?;
+    let config = config.clone();
+    let relays = relays.to_vec();
+    let cancel = cancel.clone();
+    tokio::spawn(xatu_common::logging::in_task_context(async move {
+        let loaded = cancel
+            .run_until_cancelled(load_active_validators(&beacon, &walker))
+            .await;
+        if loaded.is_some() {
+            run(&config, &relays, beacon, walker, &events, &cancel);
+        }
+    }));
+    Ok(())
+}
+
+async fn load_active_validators(beacon: &BeaconNode, walker: &Mutex<ValidatorSetWalker>) {
+    let mut retry_in = STARTUP_RETRY_MIN;
+    while let Err(e) = update_active_validators(beacon, walker).await {
+        tracing::warn!(
+            component = MONITOR,
+            error = format!("{e:#}"),
+            retry_in = duration::format(retry_in),
+            "Failed to get active validators on startup, will retry"
+        );
+        tokio::time::sleep(retry_in).await;
+        retry_in = (retry_in * 2).min(STARTUP_RETRY_MAX);
+    }
+}
+
+fn run(
+    config: &RegistrationsConfig,
+    relays: &[Arc<RelayClient>],
+    beacon: Arc<BeaconNode>,
+    walker: Arc<Mutex<ValidatorSetWalker>>,
+    events: &mpsc::Sender<RegistrationEvent>,
+    cancel: &CancellationToken,
+) {
     tracing::info!(
         component = MONITOR,
         workers = config.workers,
@@ -226,7 +261,7 @@ pub(crate) async fn start(
     );
     let scrapers: Vec<Scraper> = relays
         .iter()
-        .map(|r| Scraper::start(r, config.workers.max(0) as usize, &events, cancel))
+        .map(|r| Scraper::start(r, config.workers.max(0) as usize, events, cancel))
         .collect();
     {
         let walker = walker.clone();
@@ -287,7 +322,6 @@ pub(crate) async fn start(
             }
         }
     }));
-    Ok(())
 }
 
 async fn update_active_validators(beacon: &BeaconNode, walker: &Mutex<ValidatorSetWalker>) -> Result<()> {
@@ -305,7 +339,7 @@ mod tests {
     use super::*;
     use crate::{
         config::EthereumConfig,
-        testutil::{relay, serve},
+        testutil::{active_validators, relay, serve},
     };
 
     fn validators(n: u64) -> Vec<Validator> {
@@ -318,26 +352,7 @@ mod tests {
     }
 
     async fn beacon(count: u64) -> Arc<BeaconNode> {
-        let validators: Vec<serde_json::Value> = (0..count)
-            .map(|index| {
-                serde_json::json!({
-                    "index": index.to_string(),
-                    "balance": "32000000000",
-                    "status": "active_ongoing",
-                    "validator": {
-                        "pubkey": format!("0x{index:096x}"),
-                        "withdrawal_credentials": format!("0x{}", "00".repeat(32)),
-                        "effective_balance": "32000000000",
-                        "slashed": false,
-                        "activation_eligibility_epoch": "0",
-                        "activation_epoch": "0",
-                        "exit_epoch": "18446744073709551615",
-                        "withdrawable_epoch": "18446744073709551615",
-                    },
-                })
-            })
-            .collect();
-        let body = Json(serde_json::json!({ "data": validators }));
+        let body = Json(active_validators(count));
         let url = serve(Router::new().route(
             "/eth/v1/beacon/states/head/validators",
             get(move || async move { body }),
@@ -407,7 +422,6 @@ mod tests {
             events,
             &CancellationToken::new(),
         )
-        .await
         .unwrap();
 
         tokio::time::sleep(Duration::from_secs(60)).await;
@@ -426,9 +440,7 @@ mod tests {
         let (relay, requests) = relay_limiting_first_request(Duration::ZERO).await;
         let (events, mut received) = mpsc::channel(100);
         let cancel = CancellationToken::new();
-        start(&config(), &[relay], beacon(3).await, events, &cancel)
-            .await
-            .unwrap();
+        start(&config(), &[relay], beacon(3).await, events, &cancel).unwrap();
         tokio::time::sleep(Duration::from_secs(60)).await;
         let before = requests.lock().len();
 
@@ -484,7 +496,6 @@ mod tests {
             events,
             &CancellationToken::new(),
         )
-        .await
         .unwrap();
 
         tokio::time::sleep(Duration::from_secs(10)).await;

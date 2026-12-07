@@ -3,7 +3,7 @@ mod datasets;
 pub(crate) mod iterator;
 mod rows;
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use anyhow::{Context, Result};
 use tokio_util::sync::CancellationToken;
@@ -64,6 +64,17 @@ pub(crate) fn build(
         .collect())
 }
 
+/// One per block range acted on as unavailable: a head range skipped or a backfill parked. Both
+/// lose blocks, so a deriver that is quietly dropping ranges is visible rather than a line in a
+/// log.
+static UNAVAILABLE_RANGES: LazyLock<prometheus::CounterVec> = LazyLock::new(|| {
+    xatu_common::metrics::counter_vec(
+        "xatu_cannon_execution_unavailable_ranges_total",
+        "Block ranges the execution node reported it cannot serve, which were skipped or parked",
+        &["cannon_type", "network", "direction"],
+    )
+});
+
 /// The range the node last reported it cannot serve, so a repeated report can be told from a
 /// first one. See `step` for why only a repeat is acted on.
 #[derive(Default)]
@@ -116,6 +127,24 @@ impl ExecutionDeriver {
         self.iterator.next().await
     }
 
+    /// Whether the range reaches above what the execution node reports as its head. A node that
+    /// cannot say is treated as having reached it, so an unreachable node does not stop a deriver
+    /// from acting on a range that really is unavailable.
+    async fn above_node_head(&self, position: Position) -> bool {
+        match self.cryo.head_block().await {
+            Ok(head) => position.to > head,
+            Err(e) => {
+                tracing::debug!(
+                    module = self.dataset.module,
+                    r#type = self.cannon_type().as_str_name(),
+                    error = format!("{e:#}"),
+                    "Could not read the execution node's head block"
+                );
+                false
+            }
+        }
+    }
+
     async fn step(&self, output: &Output, position: Position) -> Result<()> {
         let events = match self.process_range(position).await {
             Ok(events) => {
@@ -130,21 +159,42 @@ impl ExecutionDeriver {
             // blocks, and a node restarting or reloading its history can report a range it
             // normally serves as unavailable once. So the first report is retried as an ordinary
             // failure and only the second one for the same range is acted on.
-            Err(e)
-                if e.downcast_ref::<cryo::Unavailable>().is_some()
-                    && !self.unavailable.reported_twice(position) =>
-            {
-                tracing::warn!(
-                    module = self.dataset.module,
-                    r#type = self.cannon_type().as_str_name(),
-                    from = position.from,
-                    to = position.to,
-                    error = format!("{e:#}"),
-                    "The node reports it cannot serve this block range, retrying it once"
-                );
-                return Err(e);
-            }
             Err(e) if e.downcast_ref::<cryo::Unavailable>().is_some() => {
+                // A node that has not reached this range yet answers some datasets the same way
+                // as one that will never serve it: an empty result rather than an error. The
+                // cannon's ceiling is the CL-finalized block, so an execution node that is
+                // re-syncing or that a load balancer has moved behind the consensus node is
+                // routinely asked for blocks above its own head, and acting on that would skip
+                // them for good.
+                if self.above_node_head(position).await {
+                    tracing::warn!(
+                        module = self.dataset.module,
+                        r#type = self.cannon_type().as_str_name(),
+                        from = position.from,
+                        to = position.to,
+                        error = format!("{e:#}"),
+                        "The execution node has not reached this block range yet, retrying it"
+                    );
+                    return Err(e);
+                }
+                if !self.unavailable.reported_twice(position) {
+                    tracing::warn!(
+                        module = self.dataset.module,
+                        r#type = self.cannon_type().as_str_name(),
+                        from = position.from,
+                        to = position.to,
+                        error = format!("{e:#}"),
+                        "The node reports it cannot serve this block range, retrying it once"
+                    );
+                    return Err(e);
+                }
+                UNAVAILABLE_RANGES
+                    .with_label_values(&[
+                        self.cannon_type().as_str_name(),
+                        self.ctx.beacon.network_name(),
+                        position.direction.as_str(),
+                    ])
+                    .inc();
                 // Backfilling into blocks the node never had or has pruned goes nowhere: every
                 // block below this one is as unavailable, so the backfill stops here rather than
                 // walking down to genesis a range at a time. At the head the range is skipped and

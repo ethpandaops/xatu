@@ -2647,7 +2647,7 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 [[package]]
 name = "cryo_freeze"
 version = "0.3.2"
-source = "git+https://github.com/Savid/cryo?rev=60ce1f05623d48fb34f210a15f264abe6ab9bcd1#60ce1f05623d48fb34f210a15f264abe6ab9bcd1"
+source = "git+https://github.com/ethpandaops/cryo?rev=c04de0e209bcb55de128ced4b7d76a719b78249f#c04de0e209bcb55de128ced4b7d76a719b78249f"
 dependencies = [
  "alloy",
  "async-trait",
@@ -2674,7 +2674,7 @@ dependencies = [
 [[package]]
 name = "cryo_to_df"
 version = "0.3.2"
-source = "git+https://github.com/Savid/cryo?rev=60ce1f05623d48fb34f210a15f264abe6ab9bcd1#60ce1f05623d48fb34f210a15f264abe6ab9bcd1"
+source = "git+https://github.com/ethpandaops/cryo?rev=c04de0e209bcb55de128ced4b7d76a719b78249f#c04de0e209bcb55de128ced4b7d76a719b78249f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -11781,6 +11781,7 @@ dependencies = [
  "alloy-consensus",
  "alloy-eips",
  "alloy-primitives",
+ "alloy-provider",
  "alloy-rlp",
  "anyhow",
  "async-trait",
@@ -11793,6 +11794,7 @@ dependencies = [
  "futures",
  "kzg",
  "moka",
+ "percent-encoding",
  "prometheus 0.14.0",
  "regex",
  "reqwest 0.12.28",
@@ -11802,6 +11804,7 @@ dependencies = [
  "serde_yaml",
  "snap",
  "state_processing",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "tonic",

@@ -382,3 +382,133 @@ cases:
             opened: "2024-01-15 11:59:58"
             event_date_time: "2024-01-15 12:00:02.000"
             meta_client_clock_drift: "7"
+
+  - name: canonical execution transactions, a legacy one and a type 4 with an access list
+    event:
+      event:
+        name: EXECUTION_CANONICAL_TRANSACTION
+        date_time: "2024-01-15T12:00:04.000Z"
+        id: execution-transaction-1
+      meta:
+        client: *client
+      EXECUTION_CANONICAL_TRANSACTION:
+        transactions:
+          - block_number: 21000000
+            transaction_index: 0
+            transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000001"
+            nonce: 7
+            from_address: "0xf00d00000000000000000000000000000000000f"
+            to_address: "0x7000000000000000000000000000000000000007"
+            value: "1000000000000000000"
+            input: "0x"
+            gas_limit: 21000
+            gas_used: 21000
+            gas_price: 30000000000
+            transaction_type: 0
+            max_priority_fee_per_gas: 0
+            max_fee_per_gas: 0
+            success: true
+            n_input_bytes: 0
+            n_input_zero_bytes: 0
+            n_input_nonzero_bytes: 0
+          - block_number: 21000000
+            transaction_index: 1
+            transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000002"
+            nonce: 8
+            from_address: "0xf00d00000000000000000000000000000000000f"
+            value: "0"
+            gas_limit: 100000
+            gas_used: 90000
+            gas_price: 31000000000
+            transaction_type: 4
+            max_priority_fee_per_gas: 0
+            max_fee_per_gas: 40000000000
+            max_priority_fee_per_gas_value: 0
+            max_fee_per_gas_value: 40000000000
+            success: false
+            n_input_bytes: 4
+            n_input_zero_bytes: 1
+            n_input_nonzero_bytes: 3
+            authorization_list:
+              - chain_id: "1"
+                address: "0x1111111111111111111111111111111111111111"
+                nonce: 5
+                authority: "0x3333333333333333333333333333333333333333"
+            n_access_list_addresses: 2
+            access_list_addresses:
+              - "0x1111111111111111111111111111111111111111"
+              - "0x2222222222222222222222222222222222222222"
+            access_list_storage_key_counts: [2, 1]
+            access_list_storage_keys:
+              - "0xaaaa000000000000000000000000000000000000000000000000000000000001"
+              - "0xaaaa000000000000000000000000000000000000000000000000000000000002"
+              - "0xbbbb000000000000000000000000000000000000000000000000000000000001"
+    tables:
+      canonical_execution_transaction:
+        - block_number: 21000000
+          transaction_index: 0
+          transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000001"
+          nonce: 7
+          from_address: "0xf00d00000000000000000000000000000000000f"
+          to_address: "0x7000000000000000000000000000000000000007"
+          value: "1000000000000000000"
+          input: null
+          gas_limit: 21000
+          gas_used: 21000
+          gas_price: "30000000000"
+          transaction_type: 0
+          max_priority_fee_per_gas: 0
+          max_fee_per_gas: 0
+          max_priority_fee_per_gas_value: null
+          max_fee_per_gas_value: null
+          success: true
+          n_input_bytes: 0
+          n_input_zero_bytes: 0
+          n_input_nonzero_bytes: 0
+          max_fee_per_blob_gas: null
+          blob_versioned_hashes: []
+          authorization_chain_ids: []
+          authorization_addresses: []
+          authorization_nonces: []
+          authorization_authorities: []
+          n_access_list_addresses: null
+          access_list_addresses: []
+          access_list_storage_key_counts: []
+          access_list_storage_keys: []
+          meta_network_name: mainnet
+        - block_number: 21000000
+          transaction_index: 1
+          transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000002"
+          nonce: 8
+          from_address: "0xf00d00000000000000000000000000000000000f"
+          to_address: null
+          value: "0"
+          input: null
+          gas_limit: 100000
+          gas_used: 90000
+          gas_price: "31000000000"
+          transaction_type: 4
+          max_priority_fee_per_gas: 0
+          max_fee_per_gas: 40000000000
+          max_priority_fee_per_gas_value: 0
+          max_fee_per_gas_value: 40000000000
+          success: false
+          n_input_bytes: 4
+          n_input_zero_bytes: 1
+          n_input_nonzero_bytes: 3
+          max_fee_per_blob_gas: null
+          blob_versioned_hashes: []
+          authorization_chain_ids: ["1"]
+          authorization_addresses: ["0x1111111111111111111111111111111111111111"]
+          authorization_nonces: [5]
+          authorization_authorities: ["0x3333333333333333333333333333333333333333"]
+          n_access_list_addresses: 2
+          access_list_addresses:
+            - "0x1111111111111111111111111111111111111111"
+            - "0x2222222222222222222222222222222222222222"
+          access_list_storage_key_counts: [2, 1]
+          access_list_storage_keys:
+            - "0xaaaa000000000000000000000000000000000000000000000000000000000001"
+            - "0xaaaa000000000000000000000000000000000000000000000000000000000002"
+            - "0xbbbb000000000000000000000000000000000000000000000000000000000001"
+          meta_network_name: mainnet

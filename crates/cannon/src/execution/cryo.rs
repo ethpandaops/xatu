@@ -1,5 +1,6 @@
-use std::{collections::HashMap, future::Future, str::FromStr, sync::Arc, time::Duration};
+use std::{collections::HashMap, future::Future, str::FromStr, sync::Arc, sync::LazyLock, time::Duration};
 
+use alloy_provider::Provider;
 use anyhow::{Context, Result, anyhow, bail};
 use cryo_freeze::{
     BlockChunk, ColumnEncoding, Datatype, Dim, MetaDatatype, MultiDatatype, Partition, Query, QueryLabels,
@@ -7,6 +8,8 @@ use cryo_freeze::{
 };
 use tokio::sync::{OnceCell, Semaphore};
 use tokio_util::task::AbortOnDropHandle;
+
+use xatu_common::metrics;
 
 use crate::{
     config::CryoConfig,
@@ -21,6 +24,18 @@ use crate::{
 /// moved past it rather than held for a fixed spell afterwards.
 const SHARED_BYTES: u64 = 256 * 1024 * 1024;
 const SHARED_FOR: Duration = Duration::from_secs(120);
+
+/// One per block access list collection, labelled by whether it read a collection another deriver
+/// had already made. The six derivers only share one while they are on the same range, so a
+/// deployment that enables one of them later, or one that lets a deriver fall behind, pays six
+/// `eth_getBlockAccessList` per block instead of one, and this is where that shows.
+static BLOCK_ACCESS_LIST_COLLECTIONS: LazyLock<prometheus::CounterVec> = LazyLock::new(|| {
+    metrics::counter_vec(
+        "xatu_cannon_block_access_list_collections_total",
+        "Block access list collections, by whether the range was already collected",
+        &["shared"],
+    )
+});
 
 pub(crate) struct Runner {
     cfg: CryoConfig,
@@ -74,16 +89,9 @@ impl Drop for Runtime {
 
 /// A range the node will never serve: a block it never had, one it has pruned, or a method it
 /// does not implement. The deriver skips such a range rather than retrying it forever.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
 pub(crate) struct Unavailable(String);
-
-impl std::fmt::Display for Unavailable {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-impl std::error::Error for Unavailable {}
 
 /// What one collection returned, as the dataframe of each dataset it covers. A dataset cryo
 /// returned nothing for is absent, which reads as no rows.
@@ -155,19 +163,24 @@ impl Runner {
             Collect::Scalar => self.collect_dataset(dataset, from, to).await.map(Arc::new),
             // One eth_getBlockAccessList per block answers every block access list dataset, so
             // the first deriver to reach a range collects it and the others read that.
-            Collect::BlockAccessList => self
-                .block_access_lists
-                .try_get_with((from, to), self.collect_block_access_lists(from, to))
-                .await
-                .map_err(|e| match e.downcast_ref::<Unavailable>() {
-                    Some(_) => anyhow::Error::new(Unavailable(format!("{e:#}"))),
-                    None => anyhow!("{e:#}"),
-                }),
+            Collect::BlockAccessList => {
+                let shared = self.block_access_lists.get(&(from, to)).await.is_some();
+                BLOCK_ACCESS_LIST_COLLECTIONS
+                    .with_label_values(&[if shared { "true" } else { "false" }])
+                    .inc();
+                self.block_access_lists
+                    .try_get_with((from, to), self.collect_block_access_lists(from, to))
+                    .await
+                    .map_err(|e| match e.downcast_ref::<Unavailable>() {
+                        Some(_) => anyhow::Error::new(Unavailable(format!("{e:#}"))),
+                        None => anyhow!("{e:#}"),
+                    })
+            }
         }
     }
 
     async fn collect_dataset(&self, dataset: &'static Dataset, from: u64, to: u64) -> Result<Frames> {
-        let query = query(dataset.cryo_name, dataset.columns, from, to)?;
+        let query = query(dataset.cryo_name, &dataset.columns(), from, to)?;
         let label = format!("cryo {} [{from}:{to}]", dataset.cryo_name);
         let source = Arc::clone(self.source().await?);
         let _run = self.run().await?;
@@ -219,6 +232,23 @@ impl Runner {
             Some(runs) => Ok(Some(runs.acquire().await?)),
             None => Ok(None),
         }
+    }
+
+    /// The block number the execution node reports as its head. A range above it is one the node
+    /// has not reached yet, which is not the same as one it will never serve, and some datasets
+    /// answer a block they do not have with an empty result rather than an error.
+    pub(crate) async fn head_block(&self) -> Result<u64> {
+        let source = Arc::clone(self.source().await?);
+        let label = "reading the execution node's head block";
+        guarded(
+            label,
+            self.cfg.timeout,
+            self.runtime
+                .spawn(async move { source.provider.get_block_number().await }),
+        )
+        .await?
+        .map_err(|e| anyhow!("{}", redact_rpc(&format!("{e}"), &self.rpc)))
+        .context(label)
     }
 
     /// cryo's source holds the RPC connection, the chain id it reports and the concurrency and
@@ -304,7 +334,7 @@ fn block_access_list_query(
     let mut schemas = HashMap::new();
     for dataset in block_access_list_datasets(collected) {
         let datatype = datatype_of(dataset.cryo_name)?;
-        schemas.insert(datatype, schema(datatype, dataset.cryo_name, dataset.columns)?);
+        schemas.insert(datatype, schema(datatype, dataset.cryo_name, &dataset.columns())?);
     }
     let query = Query {
         datatypes: vec![MetaDatatype::Multi(MultiDatatype::BlockAccessLists)],
@@ -410,22 +440,9 @@ fn redact_rpc(s: &str, rpc: &str) -> String {
 }
 
 fn percent_decode(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%'
-            && i + 2 < bytes.len()
-            && let Ok(b) = u8::from_str_radix(s.get(i + 1..i + 3).unwrap_or_default(), 16)
-        {
-            out.push(b);
-            i += 3;
-            continue;
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    percent_encoding::percent_decode_str(s)
+        .decode_utf8_lossy()
+        .into_owned()
 }
 
 #[cfg(test)]
@@ -433,7 +450,8 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-    use crate::execution::datasets::ALL;
+    use crate::execution::{datasets::ALL, rows::Kind};
+    use cryo_freeze::ColumnType;
     use xatu_proto::xatu as x;
 
     fn spawn<T: Send + 'static>(task: impl Future<Output = T> + Send + 'static) -> AbortOnDropHandle<T> {
@@ -459,27 +477,32 @@ mod tests {
     #[test]
     fn every_dataset_asks_cryo_for_columns_it_has() {
         for dataset in &ALL {
-            query(dataset.cryo_name, dataset.columns, 5, 6)
+            query(dataset.cryo_name, &dataset.columns(), 5, 6)
                 .unwrap_or_else(|e| panic!("{}: {e:#}", dataset.cryo_name));
         }
     }
 
-    // `every_dataset_asks_cryo_for_columns_it_has` checks that nothing in `columns` is a name
-    // cryo does not have. This checks the other direction, which is the one that bites: a column
-    // a dataset maps but never asked for is `Col::Missing` in `rows::read`, which reads as an
-    // empty value rather than an error, so the rows are written with that field empty and every
-    // other test still passes. That is how six transaction columns shipped empty.
+    // A dataset names each column once and `Dataset::columns` asks cryo for exactly that list,
+    // so a column it maps but never asked for is no longer representable. What is still
+    // representable is naming a u256 column with the wrong `Kind`: cryo renames it to
+    // `<column>_string` when it is asked for as a string, and `rows::read` would then look for a
+    // column the frame does not have, which is `Col::Missing` and reads as an empty value rather
+    // than an error. So the kinds are checked against what cryo says each column holds.
     #[test]
-    fn every_dataset_asks_cryo_for_every_column_it_maps() {
+    fn every_dataset_names_its_u256_columns_as_u256() {
         for dataset in &ALL {
             let datatype = datatype_of(dataset.cryo_name).unwrap();
-            let schema = schema(datatype, dataset.cryo_name, dataset.columns).unwrap();
-            let columns = schema.columns();
-            let has = |name: &str| columns.contains(&name);
-            for (field, _) in dataset.fields {
-                // A u256 column asked for as a string arrives as `<name>_string`.
-                let asked = has(field) || field.strip_suffix("_string").is_some_and(has);
-                assert!(asked, "{} maps {field} without asking for it", dataset.cryo_name);
+            let schema = schema(datatype, dataset.cryo_name, &dataset.columns()).unwrap();
+            for (name, kind) in dataset.fields {
+                let column = schema
+                    .column_type(name)
+                    .unwrap_or_else(|| panic!("{} asked for {name} and got nothing", dataset.cryo_name));
+                assert_eq!(
+                    column == ColumnType::UInt256,
+                    *kind == Kind::U256,
+                    "{} declares {name} as {kind:?} while cryo holds it as {column:?}",
+                    dataset.cryo_name
+                );
             }
         }
     }
@@ -740,15 +763,14 @@ mod tests {
             "block {block} has no transactions"
         );
 
-        let number = |value: &str| value.parse::<u128>().unwrap_or_else(|e| panic!("{value}: {e}"));
-        let mut execution = 0;
-        let mut state = 0;
-        let mut receipts = 0;
+        let mut execution = 0u128;
+        let mut state = 0u128;
+        let mut receipts = 0u128;
         let mut split = 0;
         for transaction in &payload.transaction_gas {
             assert_eq!(transaction.block_number, block);
             assert_eq!(transaction.transaction_hash.len(), 66);
-            receipts += number(&transaction.gas_used);
+            receipts += u128::from(transaction.gas_used);
             let Some(used) = transaction.execution_gas_used.as_ref() else {
                 // A node that reports no split reports none of the four, rather than zeros.
                 assert!(
@@ -759,8 +781,8 @@ mod tests {
                 continue;
             };
             split += 1;
-            execution += number(&used.value);
-            state += number(&transaction.state_gas_used.as_ref().unwrap().value);
+            execution += u128::from(used.value);
+            state += u128::from(transaction.state_gas_used.unwrap().value);
         }
         assert_ne!(receipts, 0, "no transaction charged any gas");
 
@@ -773,14 +795,10 @@ mod tests {
             payload.transaction_gas.len(),
             "some transactions of a post-fork block reported no split"
         );
-        // The receipts charge both dimensions, so their total is at least the larger sum, and the
-        // block charges the larger sum itself. The per-transaction identity does not hold where
-        // the EIP-7623 calldata floor binds the execution dimension, and a node may name the
-        // execution field either way, so the block total is what is checked.
-        assert!(
-            receipts >= execution.max(state),
-            "receipts {receipts} below max({execution}, {state})"
-        );
+        // The block charges the larger of the two sums. Nothing per transaction is asserted: the
+        // receipt's gas is the execution dimension less its refund, or the EIP-7623 calldata
+        // floor where that binds, and a refund can exceed a dimension, so only the block-level
+        // identity holds whatever the transactions did.
         let blocks = dataset("blocks");
         let frames = runner.collect(blocks, block, block).await.unwrap();
         let rows = blocks.read(frames.get("blocks").unwrap()).unwrap();

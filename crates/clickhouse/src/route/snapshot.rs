@@ -169,12 +169,7 @@ impl<const N: usize> SnapElem for FixedOwned<N> {
 
 impl SnapElem for U256Le {
     fn snap_elem(&self) -> Value {
-        let w = |k: usize| {
-            let mut b = [0u8; 8];
-            b.copy_from_slice(&self.0[k * 8..k * 8 + 8]);
-            u64::from_le_bytes(b)
-        };
-        json!({"Low": {"Low": w(0), "High": w(1)}, "High": {"Low": w(2), "High": w(3)}})
+        Value::String(u256_string(self))
     }
 }
 

@@ -8,15 +8,27 @@ use crate::util::strv;
 use super::cryo::Frame;
 
 /// The type a dataset expects one of cryo's columns to hold. `Str` covers cryo's hex-encoded
-/// binary columns and its `_string` rendering of u256 values, `Int` any of its integer widths.
-#[derive(Clone, Copy)]
+/// binary columns, `Int` any of its integer widths, and `U256` a value cryo renders as a decimal
+/// string in a column named after it with `_string` appended.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Kind {
     Str,
     Int,
     Bool,
+    U256,
 }
 
-use Kind::{Bool, Int, Str};
+use Kind::{Bool, Int, Str, U256};
+
+/// The name of the frame column a field is read from. cryo renders a u256 as a decimal string in
+/// `<column>_string` when it is asked for one, and the dataset names the column cryo was asked
+/// for, so the two are the same name everywhere else.
+pub(super) fn frame_column(name: &str, kind: Kind) -> String {
+    match kind {
+        U256 => format!("{name}_string"),
+        _ => name.to_string(),
+    }
+}
 
 /// One of a collection's columns. Strings borrow from the collection they were read out of;
 /// cryo renders the binary and u256 columns the datasets want as text.
@@ -106,8 +118,9 @@ pub(super) fn read<'a>(frame: &'a Frame, fields: &'static [(&'static str, Kind)]
     let frame = frame.dataframe();
     let mut cols = HashMap::with_capacity(fields.len());
     for (name, kind) in fields {
-        let col = match frame.column(name) {
-            Ok(column) => column_values(name, column.as_materialized_series(), *kind)?,
+        let column = frame_column(name, *kind);
+        let col = match frame.column(&column) {
+            Ok(values) => column_values(&column, values.as_materialized_series(), *kind)?,
             Err(_) => Col::Missing,
         };
         cols.insert(*name, col);
@@ -118,7 +131,7 @@ pub(super) fn read<'a>(frame: &'a Frame, fields: &'static [(&'static str, Kind)]
 fn column_values<'a>(name: &str, series: &'a Series, kind: Kind) -> Result<Col<'a>> {
     let dtype = series.dtype();
     let col = match kind {
-        Str if dtype == &DataType::String => Col::Str(series.str()?.iter().collect()),
+        Str | U256 if dtype == &DataType::String => Col::Str(series.str()?.iter().collect()),
         Int if dtype.is_integer() => Col::Int(series.cast(&DataType::UInt64)?.u64()?.iter().collect()),
         Bool if dtype == &DataType::Boolean => Col::Bool(series.bool()?.iter().collect()),
         _ => bail!("column {name} has unexpected type {dtype}"),

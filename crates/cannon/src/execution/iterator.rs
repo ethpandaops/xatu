@@ -258,7 +258,8 @@ impl BackfillingBlock {
             T::ExecutionCanonicalBalanceReads
             | T::ExecutionCanonicalStorageReads
             | T::ExecutionCanonicalNonceReads
-            | T::ExecutionCanonicalFourByteCounts => 1,
+            | T::ExecutionCanonicalFourByteCounts
+            | T::ExecutionCanonicalTransactionGas => 1,
             _ => 0,
         }
     }
@@ -338,6 +339,10 @@ impl BackfillingBlock {
                 });
             }
 
+            // Nothing left to do in either direction, which for a backfill that reached its
+            // floor is as finished as a parked one: its lag gauge would otherwise hold whatever
+            // it last reported for as long as the deriver runs.
+            self.park_backfill_lag();
             let sleep = self.beacon.duration_to_next_epoch() + Duration::from_secs(5);
             tracing::info!(
                 module = MODULE,

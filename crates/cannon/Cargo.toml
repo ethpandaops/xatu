@@ -17,6 +17,7 @@ xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-eips = { workspace = true, features = ["k256"] }
 alloy-primitives.workspace = true
+alloy-provider.workspace = true
 alloy-rlp.workspace = true
 anyhow.workspace = true
 axum.workspace = true
@@ -31,6 +32,8 @@ moka.workspace = true
 prometheus.workspace = true
 regex.workspace = true
 reqwest.workspace = true
+thiserror.workspace = true
+percent-encoding.workspace = true
 tokio-util = { workspace = true, features = ["io-util", "rt"] }
 serde.workspace = true
 serde_json.workspace = true

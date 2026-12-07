@@ -21,7 +21,6 @@ pub(crate) struct Dataset {
     pub(crate) module: &'static str,
     pub(crate) label: &'static str,
     pub(crate) collect_label: &'static str,
-    pub(crate) columns: &'static [&'static str],
     pub(crate) collect: Collect,
     pub(super) fields: &'static [(&'static str, Kind)],
     stamps_internal_index: bool,
@@ -39,7 +38,7 @@ pub(crate) enum Collect {
     BlockAccessList,
 }
 
-use Kind::{Bool, Int, Str};
+use Kind::{Bool, Int, Str, U256};
 
 pub(crate) static ALL: [Dataset; 26] = [
     Dataset {
@@ -50,30 +49,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/block",
         label: "block",
         collect_label: "blocks",
-        columns: &[
-            "block_number",
-            "block_hash",
-            "author",
-            "gas_used",
-            "gas_limit",
-            "extra_data",
-            "timestamp",
-            "base_fee_per_gas",
-            "parent_hash",
-            "state_root",
-            "blob_gas_used",
-            "excess_blob_gas",
-            "parent_beacon_block_root",
-            "requests_hash",
-            "block_access_list_hash",
-            "slot_number",
-            "transactions_root",
-            "receipts_root",
-            "logs_bloom",
-            "mix_hash",
-            "withdrawals_root",
-            "size",
-        ],
         fields: &[
             ("block_number", Int),
             ("block_hash", Str),
@@ -91,12 +66,15 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("requests_hash", Str),
             ("block_access_list_hash", Str),
             ("slot_number", Int),
+            ("uncles_hash", Str),
             ("transactions_root", Str),
             ("receipts_root", Str),
             ("logs_bloom", Str),
             ("mix_hash", Str),
+            ("nonce", Str),
             ("withdrawals_root", Str),
             ("size", Int),
+            ("difficulty", Int),
         ],
         collect: Collect::Scalar,
         check: None,
@@ -115,37 +93,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/transaction",
         label: "transaction",
         collect_label: "transactions",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "nonce",
-            "from_address",
-            "to_address",
-            "value",
-            "input",
-            "gas_limit",
-            "gas_used",
-            "gas_price",
-            "transaction_type",
-            "max_priority_fee_per_gas",
-            "max_fee_per_gas",
-            "success",
-            "n_input_bytes",
-            "n_input_zero_bytes",
-            "n_input_nonzero_bytes",
-            "max_fee_per_blob_gas",
-            "blob_versioned_hashes",
-            "n_authorizations",
-            "authorization_chain_ids",
-            "authorization_addresses",
-            "authorization_nonces",
-            "authorization_authorities",
-            "n_access_list_addresses",
-            "access_list_addresses",
-            "access_list_storage_key_counts",
-            "access_list_storage_keys",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -153,7 +100,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("nonce", Int),
             ("from_address", Str),
             ("to_address", Str),
-            ("value_string", Str),
+            ("value", U256),
             ("input", Str),
             ("gas_limit", Int),
             ("gas_used", Int),
@@ -194,18 +141,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/logs",
         label: "logs",
         collect_label: "logs",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "log_index",
-            "transaction_hash",
-            "address",
-            "topic0",
-            "topic1",
-            "topic2",
-            "topic3",
-            "data",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -235,27 +170,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/traces",
         label: "traces",
         collect_label: "traces",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "action_from",
-            "action_to",
-            "action_value",
-            "action_gas",
-            "action_input",
-            "action_call_type",
-            "action_init",
-            "action_reward_type",
-            "action_type",
-            "result_gas_used",
-            "result_output",
-            "result_code",
-            "result_address",
-            "trace_address",
-            "subtraces",
-            "error",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -294,15 +208,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/native_transfers",
         label: "native transfers",
         collect_label: "native transfers",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transfer_index",
-            "transaction_hash",
-            "from_address",
-            "to_address",
-            "value",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -310,7 +215,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("transaction_hash", Str),
             ("from_address", Str),
             ("to_address", Str),
-            ("value_string", Str),
+            ("value", U256),
         ],
         collect: Collect::Scalar,
         check: None,
@@ -325,7 +230,7 @@ pub(crate) static ALL: [Dataset; 26] = [
                     transfer_index: r.u("transfer_index"),
                     from_address: r.s("from_address"),
                     to_address: r.s("to_address"),
-                    value: r.s("value_string"),
+                    value: r.s("value"),
                 }),
             })
         },
@@ -338,16 +243,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/erc20_transfers",
         label: "erc20_transfers",
         collect_label: "erc20_transfers",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "log_index",
-            "transaction_hash",
-            "erc20",
-            "from_address",
-            "to_address",
-            "value",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -356,7 +251,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("erc20", Str),
             ("from_address", Str),
             ("to_address", Str),
-            ("value_string", Str),
+            ("value", U256),
         ],
         collect: Collect::Scalar,
         check: None,
@@ -372,7 +267,7 @@ pub(crate) static ALL: [Dataset; 26] = [
                     erc20: r.s("erc20"),
                     from_address: r.s("from_address"),
                     to_address: r.s("to_address"),
-                    value: r.s("value_string"),
+                    value: r.s("value"),
                 }),
             })
         },
@@ -385,16 +280,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/erc721_transfers",
         label: "erc721 transfers",
         collect_label: "erc721 transfers",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "log_index",
-            "transaction_hash",
-            "erc20",
-            "from_address",
-            "to_address",
-            "token_id",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -403,7 +288,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("erc20", Str),
             ("from_address", Str),
             ("to_address", Str),
-            ("token_id_string", Str),
+            ("token_id", U256),
         ],
         collect: Collect::Scalar,
         check: None,
@@ -419,7 +304,7 @@ pub(crate) static ALL: [Dataset; 26] = [
                     erc721: r.s("erc20"),
                     from_address: r.s("from_address"),
                     to_address: r.s("to_address"),
-                    token: r.s("token_id_string"),
+                    token: r.s("token_id"),
                 }),
             })
         },
@@ -432,20 +317,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/contracts",
         label: "contracts",
         collect_label: "contracts",
-        columns: &[
-            "block_number",
-            "create_index",
-            "transaction_hash",
-            "contract_address",
-            "deployer",
-            "factory",
-            "init_code",
-            "code",
-            "init_code_hash",
-            "n_init_code_bytes",
-            "n_code_bytes",
-            "code_hash",
-        ],
         fields: &[
             ("block_number", Int),
             ("create_index", Int),
@@ -491,21 +362,13 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/balance_diffs",
         label: "balance diffs",
         collect_label: "balance diffs",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "from_value",
-            "to_value",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
             ("transaction_hash", Str),
             ("address", Str),
-            ("from_value_string", Str),
-            ("to_value_string", Str),
+            ("from_value", U256),
+            ("to_value", U256),
         ],
         collect: Collect::Scalar,
         check: None,
@@ -518,8 +381,8 @@ pub(crate) static ALL: [Dataset; 26] = [
                     transaction_hash: r.s("transaction_hash"),
                     internal_index: i,
                     address: r.s("address"),
-                    from_value: r.s("from_value_string"),
-                    to_value: r.s("to_value_string"),
+                    from_value: r.s("from_value"),
+                    to_value: r.s("to_value"),
                 }),
             })
         },
@@ -532,15 +395,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/storage_diffs",
         label: "storage diffs",
         collect_label: "storage diffs",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "slot",
-            "from_value",
-            "to_value",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -576,14 +430,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/nonce_diffs",
         label: "nonce_diffs",
         collect_label: "nonce_diffs",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "from_value",
-            "to_value",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -617,20 +463,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/receipts",
         label: "receipts",
         collect_label: "receipts",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "contract_address",
-            "cumulative_gas_used",
-            "gas_used",
-            "effective_gas_price",
-            "blob_gas_used",
-            "blob_gas_price",
-            "logs_bloom",
-            "status",
-            "transaction_type",
-        ],
         collect: Collect::Scalar,
         check: None,
         fields: &[
@@ -675,13 +507,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/withdrawals",
         label: "withdrawals",
         collect_label: "withdrawals",
-        columns: &[
-            "block_number",
-            "withdrawal_index",
-            "validator_index",
-            "address",
-            "amount",
-        ],
         collect: Collect::Scalar,
         check: None,
         fields: &[
@@ -712,27 +537,17 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/transaction_gas",
         label: "transaction gas",
         collect_label: "gas dimensions",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "gas_used",
-            "execution_gas_used",
-            "state_gas_used",
-            "gas_refund",
-            "state_gas_refund",
-        ],
         collect: Collect::Scalar,
         check: None,
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
             ("transaction_hash", Str),
-            ("gas_used_string", Str),
-            ("execution_gas_used_string", Str),
-            ("state_gas_used_string", Str),
-            ("gas_refund_string", Str),
-            ("state_gas_refund_string", Str),
+            ("gas_used", Int),
+            ("execution_gas_used", Int),
+            ("state_gas_used", Int),
+            ("gas_refund", Int),
+            ("state_gas_refund", Int),
         ],
         stamps_internal_index: false,
         payload: |rows, index| {
@@ -741,11 +556,11 @@ pub(crate) static ALL: [Dataset; 26] = [
                     block_number: r.u("block_number"),
                     transaction_index: r.u("transaction_index"),
                     transaction_hash: r.s("transaction_hash"),
-                    gas_used: r.s("gas_used_string"),
-                    execution_gas_used: r.opt_s("execution_gas_used_string"),
-                    state_gas_used: r.opt_s("state_gas_used_string"),
-                    gas_refund: r.opt_s("gas_refund_string"),
-                    state_gas_refund: r.opt_s("state_gas_refund_string"),
+                    gas_used: r.u("gas_used"),
+                    execution_gas_used: r.opt_u("execution_gas_used").and_then(u64v),
+                    state_gas_used: r.opt_u("state_gas_used").and_then(u64v),
+                    gas_refund: r.opt_u("gas_refund").and_then(u64v),
+                    state_gas_refund: r.opt_u("state_gas_refund").and_then(u64v),
                 }),
             })
         },
@@ -758,14 +573,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/code_diffs",
         label: "code diffs",
         collect_label: "code diffs",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "from_value",
-            "to_value",
-        ],
         collect: Collect::Scalar,
         check: None,
         fields: &[
@@ -799,19 +606,12 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/balance_reads",
         label: "balance reads",
         collect_label: "balance reads",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "balance",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
             ("transaction_hash", Str),
             ("address", Str),
-            ("balance_string", Str),
+            ("balance", U256),
         ],
         collect: Collect::Scalar,
         check: None,
@@ -824,7 +624,7 @@ pub(crate) static ALL: [Dataset; 26] = [
                     transaction_hash: r.s("transaction_hash"),
                     internal_index: i,
                     address: r.s("address"),
-                    balance: r.s("balance_string"),
+                    balance: r.s("balance"),
                 }),
             })
         },
@@ -837,14 +637,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/storage_reads",
         label: "storage reads",
         collect_label: "storage reads",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "contract_address",
-            "slot",
-            "value",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -878,13 +670,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/nonce_reads",
         label: "nonce reads",
         collect_label: "nonce reads",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "nonce",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -916,14 +701,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/four_byte_counts",
         label: "four_byte_counts",
         collect_label: "four_byte_counts",
-        columns: &[
-            "block_number",
-            "transaction_index",
-            "transaction_hash",
-            "signature",
-            "size",
-            "count",
-        ],
         fields: &[
             ("block_number", Int),
             ("transaction_index", Int),
@@ -956,7 +733,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/address_appearances",
         label: "address appearances",
         collect_label: "address appearances",
-        columns: &["block_number", "transaction_hash", "address", "relationship"],
         fields: &[
             ("block_number", Int),
             ("transaction_hash", Str),
@@ -986,15 +762,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/bal_accounts",
         label: "block access list accounts",
         collect_label: "block access list accounts",
-        columns: &[
-            "block_number",
-            "address",
-            "n_storage_changes",
-            "n_storage_reads",
-            "n_balance_changes",
-            "n_nonce_changes",
-            "n_code_changes",
-        ],
         collect: Collect::BlockAccessList,
         check: None,
         fields: &[
@@ -1029,15 +796,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/bal_storage_changes",
         label: "block access list storage changes",
         collect_label: "block access list storage changes",
-        columns: &[
-            "block_number",
-            "block_access_index",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "slot",
-            "new_value",
-        ],
         collect: Collect::BlockAccessList,
         check: None,
         fields: &[
@@ -1072,7 +830,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/bal_storage_reads",
         label: "block access list storage reads",
         collect_label: "block access list storage reads",
-        columns: &["block_number", "address", "slot"],
         collect: Collect::BlockAccessList,
         check: None,
         fields: &[("block_number", Int), ("address", Str), ("slot", Str)],
@@ -1095,14 +852,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/bal_balance_changes",
         label: "block access list balance changes",
         collect_label: "block access list balance changes",
-        columns: &[
-            "block_number",
-            "block_access_index",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "new_balance",
-        ],
         collect: Collect::BlockAccessList,
         check: None,
         fields: &[
@@ -1111,7 +860,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("transaction_index", Int),
             ("transaction_hash", Str),
             ("address", Str),
-            ("new_balance_string", Str),
+            ("new_balance", U256),
         ],
         stamps_internal_index: false,
         payload: |rows, index| {
@@ -1122,7 +871,7 @@ pub(crate) static ALL: [Dataset; 26] = [
                     transaction_index: r.opt_u("transaction_index").and_then(u64v),
                     transaction_hash: r.opt_s("transaction_hash"),
                     address: r.s("address"),
-                    new_balance: r.s("new_balance_string"),
+                    new_balance: r.s("new_balance"),
                 }),
             })
         },
@@ -1135,14 +884,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/bal_nonce_changes",
         label: "block access list nonce changes",
         collect_label: "block access list nonce changes",
-        columns: &[
-            "block_number",
-            "block_access_index",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "new_nonce",
-        ],
         collect: Collect::BlockAccessList,
         check: None,
         fields: &[
@@ -1175,14 +916,6 @@ pub(crate) static ALL: [Dataset; 26] = [
         module: "cannon/event/execution/bal_code_changes",
         label: "block access list code changes",
         collect_label: "block access list code changes",
-        columns: &[
-            "block_number",
-            "block_access_index",
-            "transaction_index",
-            "transaction_hash",
-            "address",
-            "new_code",
-        ],
         collect: Collect::BlockAccessList,
         check: None,
         fields: &[
@@ -1210,6 +943,13 @@ pub(crate) static ALL: [Dataset; 26] = [
 ];
 
 impl Dataset {
+    /// The columns this dataset asks cryo for, which are the columns it maps: a dataset that
+    /// mapped a column it never asked for would read it as an empty value rather than fail,
+    /// because a frame column `rows::read` cannot find is `Col::Missing`.
+    pub(crate) fn columns(&self) -> Vec<&'static str> {
+        self.fields.iter().map(|(name, _)| *name).collect()
+    }
+
     pub(crate) fn read<'a>(&self, frame: &'a Frame) -> Result<Rows<'a>> {
         let rows = rows::read(frame, self.fields)?;
         if let Some(check) = self.check {
@@ -1267,12 +1007,15 @@ fn block(r: &Row<'_>, _: u32) -> x::ExecutionBlock {
         requests_hash: r.opt_s("requests_hash"),
         block_access_list_hash: r.opt_s("block_access_list_hash"),
         slot_number: r.opt_u("slot_number").and_then(u64v),
+        uncles_hash: r.opt_s("uncles_hash"),
         transactions_root: r.opt_s("transactions_root"),
         receipts_root: r.opt_s("receipts_root"),
         logs_bloom: r.opt_s("logs_bloom"),
         mix_hash: r.opt_s("mix_hash"),
+        nonce: r.opt_s("nonce"),
         withdrawals_root: r.opt_s("withdrawals_root"),
         size: r.opt_u("size").and_then(u64v),
+        difficulty: r.opt_u("difficulty").and_then(u64v),
     }
 }
 
@@ -1293,7 +1036,7 @@ fn transaction(r: &Row<'_>, _: u32) -> x::ExecutionTransaction {
         nonce: r.u("nonce"),
         from_address: r.s("from_address"),
         to_address: r.opt_s("to_address"),
-        value: r.s("value_string"),
+        value: r.s("value"),
         input: r.opt_s("input"),
         gas_limit: r.u("gas_limit"),
         gas_used: r.u("gas_used"),
@@ -1608,10 +1351,7 @@ mod tests {
             ("block_number", ints(&[Some(1), Some(1), Some(2)])),
             ("transaction_index", ints(&[Some(0), Some(1), Some(0)])),
             ("to_address", strs(&[None, Some("0xto"), Some("0xto")])),
-            (
-                "value_string",
-                strs(&[Some("1000000000000000000000"), Some("0"), None]),
-            ),
+            ("value", strs(&[Some("1000000000000000000000"), Some("0"), None])),
             ("success", Col::Bool(vec![Some(true), Some(false), None])),
             ("transaction_type", ints(&[Some(2), Some(0), Some(3)])),
         ]);
@@ -1722,8 +1462,8 @@ mod tests {
         let cases = [
             (
                 "balance_diffs",
-                "from_value_string",
-                "to_value_string",
+                "from_value",
+                "to_value",
                 strs(&[Some("1000000000000000000"), Some("0")]),
                 strs(&[Some("0"), Some("2000000000000000000")]),
                 ["1000000000000000000", "0", "0", "2000000000000000000"],
@@ -1994,11 +1734,11 @@ mod tests {
             ("block_number", ints(&[Some(9), Some(9)])),
             ("transaction_index", ints(&[Some(0), Some(1)])),
             ("transaction_hash", strs(&[Some("0x1"), Some("0x2")])),
-            ("gas_used_string", strs(&[Some("21000"), Some("54321")])),
-            ("execution_gas_used_string", strs(&[None, Some("0")])),
-            ("state_gas_used_string", strs(&[None, Some("54321")])),
-            ("gas_refund_string", strs(&[None, Some("0")])),
-            ("state_gas_refund_string", strs(&[None, Some("4800")])),
+            ("gas_used", ints(&[Some(21000), Some(54321)])),
+            ("execution_gas_used", ints(&[None, Some(0)])),
+            ("state_gas_used", ints(&[None, Some(54321)])),
+            ("gas_refund", ints(&[None, Some(0)])),
+            ("state_gas_refund", ints(&[None, Some(4800)])),
         ]);
 
         let payloads = dataset("gas_dimensions").payloads(&rows, 100);
@@ -2010,27 +1750,18 @@ mod tests {
             unreachable!("two transactions");
         };
         assert_eq!((before.block_number, before.transaction_index), (9, 0));
-        assert_eq!(before.gas_used, "21000");
+        assert_eq!(before.gas_used, 21000);
         assert!(
             before.execution_gas_used.is_none()
                 && before.state_gas_used.is_none()
                 && before.gas_refund.is_none()
                 && before.state_gas_refund.is_none()
         );
-        assert_eq!(after.gas_used, "54321");
-        assert_eq!(
-            after.execution_gas_used.as_ref().map(|v| v.value.as_str()),
-            Some("0")
-        );
-        assert_eq!(
-            after.state_gas_used.as_ref().map(|v| v.value.as_str()),
-            Some("54321")
-        );
-        assert_eq!(after.gas_refund.as_ref().map(|v| v.value.as_str()), Some("0"));
-        assert_eq!(
-            after.state_gas_refund.as_ref().map(|v| v.value.as_str()),
-            Some("4800")
-        );
+        assert_eq!(after.gas_used, 54321);
+        assert_eq!(after.execution_gas_used.map(|v| v.value), Some(0));
+        assert_eq!(after.state_gas_used.map(|v| v.value), Some(54321));
+        assert_eq!(after.gas_refund.map(|v| v.value), Some(0));
+        assert_eq!(after.state_gas_refund.map(|v| v.value), Some(4800));
     }
 
     #[test]
@@ -2047,7 +1778,7 @@ mod tests {
                     .iter()
                     .map(|(name, kind)| {
                         let col = match kind {
-                            Str => Col::Str(vec![None]),
+                            Str | U256 => Col::Str(vec![None]),
                             Int => Col::Int(vec![None]),
                             Bool => Col::Bool(vec![None]),
                         };

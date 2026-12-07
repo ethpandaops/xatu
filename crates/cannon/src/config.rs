@@ -158,7 +158,6 @@ impl BlockArchiveConfig {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CryoConfig {
-    pub max_range_size: u64,
     /// Requests per second and in-flight requests across every execution deriver, which share one
     /// connection to the execution node; 0 means cryo's own default.
     pub requests_per_second: u64,
@@ -173,7 +172,6 @@ pub struct CryoConfig {
 impl Default for CryoConfig {
     fn default() -> Self {
         Self {
-            max_range_size: 50,
             requests_per_second: 0,
             max_concurrent_requests: 0,
             max_concurrent_runs: 0,
@@ -184,9 +182,6 @@ impl Default for CryoConfig {
 
 impl CryoConfig {
     fn validate(&self) -> Result<()> {
-        if self.max_range_size == 0 {
-            bail!("cryo maxRangeSize must be greater than 0");
-        }
         if self.timeout.is_zero() {
             bail!("cryo timeout must be positive");
         }
@@ -817,7 +812,7 @@ impl Config {
             self.derivers
                 .execution
                 .validate()
-                .map_err(|e| anyhow!("invalid derivers config: {e}"))?;
+                .map_err(|e| anyhow!("invalid derivers.execution config: {e}"))?;
         }
         for out in &self.outputs {
             if out.sink_type == "xatu" {

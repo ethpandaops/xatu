@@ -218,7 +218,8 @@ impl Sentry {
 
     pub(crate) async fn handle(&self, event: DecoratedEvent) -> Result<()> {
         self.beacon.synced()?;
-        let event_type = self.record_decorated_event(&event);
+        let event_type =
+            self.record_decorated_event(&event, event.meta.as_ref().and_then(|m| m.client.as_ref()));
         let event = Arc::new(event);
         for (i, sink) in self.sinks.iter().enumerate() {
             if let Err(e) = sink.handle_new_decorated_event(event.clone()).await {
@@ -228,13 +229,10 @@ impl Sentry {
         Ok(())
     }
 
-    /// Counts `event` in the decorated event metric and the summary, returning
-    /// its event type.
-    fn record_decorated_event(&self, event: &DecoratedEvent) -> i32 {
-        let network = event
-            .meta
-            .as_ref()
-            .and_then(|m| m.client.as_ref())
+    /// Counts `event`, whose client meta is `client`, in the decorated event
+    /// metric and the summary, returning its event type.
+    fn record_decorated_event(&self, event: &DecoratedEvent, client: Option<&ClientMeta>) -> i32 {
+        let network = client
             .and_then(|c| c.ethereum.as_ref())
             .and_then(|e| e.network.as_ref())
             .map_or(0, |n| n.id);
@@ -286,9 +284,10 @@ impl Sentry {
     pub(crate) async fn admit_otlp_event(
         &self,
         event: DecoratedEvent,
+        client: Arc<ClientMeta>,
         cancel: CancellationToken,
     ) -> otlp::Admission {
-        let event_type = self.record_decorated_event(&event);
+        let event_type = self.record_decorated_event(&event, Some(&client));
         let event = Arc::new(event);
         let (mut admitted, mut unknown, mut rejected, mut retryable) = (false, false, false, false);
         for (i, sink) in self.sinks.iter().enumerate() {
@@ -296,7 +295,7 @@ impl Sentry {
                 (rejected, retryable) = (true, true);
                 break;
             }
-            let (admission, result) = sink.admit_decorated_event(event.clone()).await;
+            let (admission, result) = sink.admit_shared_meta_event(event.clone(), client.clone()).await;
             let transient = result
                 .as_ref()
                 .err()
@@ -343,11 +342,11 @@ impl Sentry {
                     .ok_or_else(|| anyhow!("sentry is stopped"))?
                     .otlp_client_meta()
             }),
-            Arc::new(move |event, cancel| {
+            Arc::new(move |event, client, cancel| {
                 let sentry = emit.upgrade();
                 Box::pin(async move {
                     match sentry {
-                        Some(s) => s.admit_otlp_event(event, cancel).await,
+                        Some(s) => s.admit_otlp_event(event, client, cancel).await,
                         None => otlp::Admission::Unavailable,
                     }
                 })
@@ -1470,7 +1469,11 @@ mod tests {
             let n = sinks.len();
             let sentry = Sentry::new(config.clone(), String::new(), beacon.clone(), sinks);
             let got = sentry
-                .admit_otlp_event(DecoratedEvent::default(), CancellationToken::new())
+                .admit_otlp_event(
+                    DecoratedEvent::default(),
+                    Arc::default(),
+                    CancellationToken::new(),
+                )
                 .await;
             assert_eq!(got, want, "{n} sinks");
         }
@@ -1484,7 +1487,7 @@ mod tests {
         cancelled.cancel();
         assert_eq!(
             sentry
-                .admit_otlp_event(DecoratedEvent::default(), cancelled)
+                .admit_otlp_event(DecoratedEvent::default(), Arc::default(), cancelled)
                 .await,
             otlp::Admission::Unavailable
         );

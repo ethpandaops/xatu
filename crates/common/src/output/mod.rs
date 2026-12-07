@@ -9,7 +9,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use anyhow::{Result, anyhow, bail};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use xatu_proto::xatu::DecoratedEvent;
+use xatu_proto::xatu::{ClientMeta, DecoratedEvent};
 
 use crate::{
     filter::{EventFilter, EventFilterConfig},
@@ -17,6 +17,62 @@ use crate::{
 };
 
 pub type Event = Arc<DecoratedEvent>;
+
+/// An event on a sink's queue. With `client` set, the event's client meta is
+/// shared with other events from the same source, and the event itself carries
+/// at most its own client additional data.
+#[derive(Debug)]
+pub struct Queued {
+    pub event: Event,
+    pub client: Option<Arc<ClientMeta>>,
+}
+
+impl Queued {
+    /// The client meta of the event, apart from its additional data when shared.
+    pub fn client(&self) -> Option<&ClientMeta> {
+        self.client
+            .as_deref()
+            .or_else(|| self.event.meta.as_ref().and_then(|m| m.client.as_ref()))
+    }
+
+    /// The event with its full client meta.
+    pub fn materialize(&self) -> Event {
+        let Some(client) = &self.client else {
+            return self.event.clone();
+        };
+        let mut event = (*self.event).clone();
+        let meta = event.meta.get_or_insert_with(Default::default);
+        let additional_data = meta.client.take().and_then(|c| c.additional_data);
+        meta.client = Some(ClientMeta {
+            additional_data,
+            ..(**client).clone()
+        });
+        Arc::new(event)
+    }
+}
+
+struct Materialized(Arc<dyn ItemExporter<DecoratedEvent>>);
+
+#[async_trait]
+impl ItemExporter<Queued> for Materialized {
+    async fn export_items(&self, items: &[Arc<Queued>]) -> Result<()> {
+        let events: Vec<Event> = items.iter().map(|q| q.materialize()).collect();
+        self.0.export_items(&events).await
+    }
+
+    async fn export_traceable_items(
+        &self,
+        items: &[Arc<Queued>],
+        contexts: &[opentelemetry::Context],
+    ) -> Result<()> {
+        let events: Vec<Event> = items.iter().map(|q| q.materialize()).collect();
+        self.0.export_traceable_items(&events, contexts).await
+    }
+
+    async fn shutdown(&self) -> Result<()> {
+        self.0.shutdown().await
+    }
+}
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,6 +127,20 @@ pub trait Sink: Send + Sync {
         (Admission::Unknown, self.handle_new_decorated_event(event).await)
     }
 
+    /// Like `admit_decorated_event` for an event whose client meta, apart from
+    /// its additional data, is `client`.
+    async fn admit_shared_meta_event(
+        &self,
+        event: Event,
+        client: Arc<ClientMeta>,
+    ) -> (Admission, Result<()>) {
+        let queued = Queued {
+            event,
+            client: Some(client),
+        };
+        self.admit_decorated_event(queued.materialize()).await
+    }
+
     /// Events this sink has failed to export since it was created, as counted
     /// in its `xatu_processor_items_failed_total`. Sinks without a batch
     /// processor report 0.
@@ -90,7 +160,7 @@ pub struct BatchSink {
     name: String,
     sink_type: &'static str,
     filter: EventFilter,
-    proc: Arc<BatchItemProcessor<DecoratedEvent>>,
+    proc: Arc<BatchItemProcessor<Queued>>,
     shipping: ShippingMethod,
     reports_admission: bool,
 }
@@ -101,6 +171,17 @@ impl BatchSink {
         sink_type: &'static str,
         filter: &EventFilterConfig,
         exporter: Arc<dyn ItemExporter<DecoratedEvent>>,
+        opts: Options,
+    ) -> Result<Self> {
+        Self::queued(name, sink_type, filter, Arc::new(Materialized(exporter)), opts)
+    }
+
+    /// A sink whose exporter takes queued events, sharing their client meta.
+    pub fn queued(
+        name: &str,
+        sink_type: &'static str,
+        filter: &EventFilterConfig,
+        exporter: Arc<dyn ItemExporter<Queued>>,
         opts: Options,
     ) -> Result<Self> {
         let shipping = opts.shipping_method;
@@ -160,34 +241,60 @@ impl Sink for BatchSink {
     }
 
     async fn handle_new_decorated_events(&self, events: Vec<Event>) -> Result<()> {
-        let events = if self.filter.is_empty() {
-            events
-        } else {
-            let mut kept = Vec::with_capacity(events.len());
-            for e in events {
-                if !self.filter.should_be_dropped(&e)? {
-                    kept.push(e);
-                }
+        let mut kept = Vec::with_capacity(events.len());
+        for event in events {
+            if self.filter.is_empty() || !self.filter.should_be_dropped(&event)? {
+                kept.push(Arc::new(Queued { event, client: None }));
             }
-            kept
-        };
-        self.proc.write(events).await
+        }
+        self.proc.write(kept).await
     }
 
     async fn admit_decorated_event(&self, event: Event) -> (Admission, Result<()>) {
         if !self.reports_admission {
             return (Admission::Unknown, self.handle_new_decorated_event(event).await);
         }
-        match self.filter.should_be_dropped(&event) {
+        self.admit(Queued { event, client: None }).await
+    }
+
+    async fn admit_shared_meta_event(
+        &self,
+        event: Event,
+        client: Arc<ClientMeta>,
+    ) -> (Admission, Result<()>) {
+        let queued = Queued {
+            event,
+            client: Some(client),
+        };
+        if !self.reports_admission {
+            return match self
+                .filter
+                .should_be_dropped_with_client(&queued.event, queued.client())
+            {
+                Err(e) => (Admission::Unknown, Err(e)),
+                Ok(true) => (Admission::Unknown, Ok(())),
+                Ok(false) => (Admission::Unknown, self.proc.write(vec![Arc::new(queued)]).await),
+            };
+        }
+        self.admit(queued).await
+    }
+}
+
+impl BatchSink {
+    async fn admit(&self, queued: Queued) -> (Admission, Result<()>) {
+        match self
+            .filter
+            .should_be_dropped_with_client(&queued.event, queued.client())
+        {
             Err(e) => return (Admission::Rejected, Err(e)),
             Ok(true) => return (Admission::Filtered, Ok(())),
             Ok(false) => {}
         }
-        let queued = self.shipping == ShippingMethod::Async;
-        match self.proc.write(vec![event]).await {
-            Err(e) if queued || is_transient_write_error(&e) => (Admission::Rejected, Err(e)),
+        let queued_async = self.shipping == ShippingMethod::Async;
+        match self.proc.write(vec![Arc::new(queued)]).await {
+            Err(e) if queued_async || is_transient_write_error(&e) => (Admission::Rejected, Err(e)),
             Err(e) => (Admission::Unknown, Err(e)),
-            Ok(()) if queued => (Admission::Admitted, Ok(())),
+            Ok(()) if queued_async => (Admission::Admitted, Ok(())),
             Ok(()) => (Admission::Unknown, Ok(())),
         }
     }

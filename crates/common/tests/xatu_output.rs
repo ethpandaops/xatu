@@ -1,6 +1,6 @@
 use std::{
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
@@ -14,11 +14,12 @@ use tonic::{
 use xatu_common::{
     filter::EventFilterConfig,
     metrics,
-    output::{Sink, xatu},
+    output::{Queued, Sink, xatu},
     processor::ShippingMethod,
 };
 use xatu_proto::xatu::{
-    CreateEventsRequest, CreateEventsResponse, DecoratedEvent,
+    ClientMeta, CreateEventsRequest, CreateEventsResponse, DecoratedEvent, Epoch, Event, Meta, ServerMeta,
+    client_meta::{AdditionalData, AdditionalEthV1EventsHeadData},
     event_ingester_server::{EventIngester, EventIngesterServer},
 };
 
@@ -79,4 +80,136 @@ async fn a_batch_dropped_after_its_retries_counts_as_failed_once() {
         failed,
         ["xatu_processor_items_failed_total{processor=\"xatu_output_xatu_exhausted-retries\"} 5"]
     );
+}
+
+#[derive(Clone, Default)]
+struct Recorder(Arc<Mutex<Vec<DecoratedEvent>>>);
+
+#[tonic::async_trait]
+impl EventIngester for Recorder {
+    async fn create_events(
+        &self,
+        request: Request<CreateEventsRequest>,
+    ) -> Result<Response<CreateEventsResponse>, Status> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend(request.into_inner().events);
+        Ok(Response::new(CreateEventsResponse::default()))
+    }
+}
+
+fn client(name: &str) -> ClientMeta {
+    ClientMeta {
+        name: name.into(),
+        labels: (0..8).map(|i| (format!("label-{i}"), i.to_string())).collect(),
+        ..Default::default()
+    }
+}
+
+fn head(epoch: u64) -> AdditionalData {
+    AdditionalData::EthV1EventsHead(AdditionalEthV1EventsHeadData {
+        epoch: Some(Epoch {
+            number: epoch,
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+}
+
+fn event(id: &str, meta: Option<Meta>) -> Arc<DecoratedEvent> {
+    Arc::new(DecoratedEvent {
+        event: Some(Event {
+            name: 1,
+            id: id.into(),
+            ..Default::default()
+        }),
+        meta,
+        data: None,
+    })
+}
+
+#[tokio::test]
+async fn events_sharing_client_meta_arrive_with_their_full_meta() {
+    let incoming = TcpIncoming::bind(([127, 0, 0, 1], 0).into()).unwrap();
+    let addr = incoming.local_addr().unwrap();
+    let recorder = Recorder::default();
+    tokio::spawn(
+        Server::builder()
+            .add_service(
+                EventIngesterServer::new(recorder.clone()).accept_compressed(CompressionEncoding::Gzip),
+            )
+            .serve_with_incoming(incoming),
+    );
+    let sink = xatu::new(
+        "shared-meta",
+        xatu::Config {
+            address: addr.to_string(),
+            ..Default::default()
+        },
+        &EventFilterConfig::default(),
+        ShippingMethod::Async,
+    )
+    .unwrap();
+    sink.start().await.unwrap();
+
+    let shared = Arc::new(client("shared"));
+    let own_additional_data = Some(Meta {
+        client: Some(ClientMeta {
+            additional_data: Some(head(2)),
+            ..Default::default()
+        }),
+        server: None,
+    });
+    let full = Some(Meta {
+        client: Some(ClientMeta {
+            additional_data: Some(head(3)),
+            ..client("full")
+        }),
+        server: Some(ServerMeta::default()),
+    });
+    let queued = [
+        Queued {
+            event: event("a", None),
+            client: Some(shared.clone()),
+        },
+        Queued {
+            event: event("b", own_additional_data),
+            client: Some(shared.clone()),
+        },
+        Queued {
+            event: event("c", full),
+            client: None,
+        },
+        Queued {
+            event: event("", None),
+            client: Some(shared),
+        },
+    ];
+    let expected: Vec<DecoratedEvent> = queued.iter().map(|q| (*q.materialize()).clone()).collect();
+    for q in queued {
+        match q.client {
+            Some(c) => sink.admit_shared_meta_event(q.event, c).await.1.unwrap(),
+            None => sink.handle_new_decorated_event(q.event).await.unwrap(),
+        }
+    }
+    sink.stop().await.unwrap();
+
+    assert_eq!(*recorder.0.lock().unwrap(), expected);
+    assert_eq!(
+        expected[1].meta.as_ref().unwrap().client.as_ref().unwrap().name,
+        "shared"
+    );
+    assert_eq!(
+        expected[1]
+            .meta
+            .as_ref()
+            .unwrap()
+            .client
+            .as_ref()
+            .unwrap()
+            .additional_data,
+        Some(head(2))
+    );
+    assert_eq!(expected[3].event.as_ref().unwrap().id, "");
 }

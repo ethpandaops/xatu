@@ -10,7 +10,7 @@ use opentelemetry_proto::tonic::{
 use xatu_proto::{
     pbjson_types::{DoubleValue, UInt64Value},
     xatu::{
-        ClientMeta, DecoratedEvent,
+        DecoratedEvent,
         decorated_event::Data as EventData,
         event::Name,
         telemetry::metrics::{self, gauge, sum},
@@ -83,7 +83,6 @@ fn identity(
 
 /// The event of data point `i` of metric `m`.
 pub(crate) fn data_point_event(
-    meta: &ClientMeta,
     resource: &metrics::Metric,
     scope: &str,
     metric: &Metric,
@@ -182,7 +181,7 @@ pub(crate) fn data_point_event(
         Some(Data::Summary(_)) => return Err("*v1.Metric_Summary data points are not supported".into()),
         None => return Err("<nil> data points are not supported".into()),
     };
-    let mut event = new_event(meta, time as i64);
+    let mut event = new_event(time as i64);
     if let Some(e) = event.event.as_mut() {
         e.name = name as i32;
     }

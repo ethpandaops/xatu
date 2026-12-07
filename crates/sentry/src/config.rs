@@ -599,10 +599,11 @@ mod tests {
                 (":4317", ":4318")
             );
             assert_eq!(otlp.metric_name_prefixes, Vec::<String>::new());
+            assert!(!otlp.omit_event_ids);
         }
         let (cfg, _) = load(
             &format!(
-                "{base}otlp:\n  enabled: true\n  httpAddr: \"\"\n  metricNamePrefixes:\n    - eth.cl.gossip.\n"
+                "{base}otlp:\n  enabled: true\n  httpAddr: \"\"\n  omitEventIds: true\n  metricNamePrefixes:\n    - eth.cl.gossip.\n"
             ),
             &Overrides::default(),
         )
@@ -611,6 +612,7 @@ mod tests {
         assert!(otlp.enabled);
         assert_eq!((otlp.grpc_addr.as_str(), otlp.http_addr.as_str()), (":4317", ""));
         assert_eq!(otlp.metric_name_prefixes, ["eth.cl.gossip."]);
+        assert!(otlp.omit_event_ids);
         let err = load(
             &format!("{base}otlp:\n  enabled: true\n  grpcAddr: \"\"\n  httpAddr: \"\"\n"),
             &Overrides::default(),

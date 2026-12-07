@@ -559,67 +559,131 @@ async fn coordinate_execution_withholds_a_released_record_from_its_client_for_a_
     assert_eq!(to_other_client.node_records, vec![released]);
 }
 
+fn node_key() -> anyhow::Result<enr::k256::ecdsa::SigningKey> {
+    Ok(enr::k256::ecdsa::SigningKey::from_slice(
+        &rand::random::<[u8; 32]>(),
+    )?)
+}
+
+fn signed_record(key: &enr::k256::ecdsa::SigningKey, seq: u64) -> anyhow::Result<String> {
+    Ok(enr::Enr::builder()
+        .seq(seq)
+        .ip4(std::net::Ipv4Addr::new(203, 0, 113, 1))
+        .tcp4(30303)
+        .build(key)?
+        .to_base64())
+}
+
+async fn record_statuses(
+    db: &Database,
+    client: &persistence::Client,
+    records: &[(&String, i64)],
+) -> anyhow::Result<()> {
+    let raw = db.connect().await?;
+    let rows: Vec<NodeRecord> = records
+        .iter()
+        .map(|(enr, _)| NodeRecord {
+            enr: (*enr).clone(),
+            id: Some("v4".into()),
+            ..NodeRecord::default()
+        })
+        .collect();
+    client.insert_node_records(&rows).await?;
+    for (enr, seconds_ago) in records {
+        client
+            .insert_node_record_execution(&ExecutionStatus {
+                enr: (*enr).clone(),
+                network_id: "7703".into(),
+                ..ExecutionStatus::default()
+            })
+            .await?;
+        raw.execute(
+            "UPDATE node_record_execution SET create_time = now() - make_interval(secs => $2) WHERE enr = $1",
+            &[enr, &(*seconds_ago as f64)],
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+async fn lease(
+    service: &CoordinatorService,
+    client_id: &str,
+    held: &[String],
+    limit: u32,
+) -> anyhow::Result<Vec<String>> {
+    Ok(service
+        .coordinate_execution_node_records(Request::new(CoordinateExecutionNodeRecordsRequest {
+            node_records: held
+                .iter()
+                .map(|record| CoordinatedNodeRecord {
+                    node_record: record.clone(),
+                    connected: true,
+                    connection_attempts: 1,
+                })
+                .collect(),
+            limit,
+            network_ids: vec![7703],
+            client_id: client_id.into(),
+            ..CoordinateExecutionNodeRecordsRequest::default()
+        }))
+        .await?
+        .into_inner()
+        .node_records)
+}
+
 #[tokio::test]
 #[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
 async fn coordinate_execution_hands_out_one_record_per_node_and_none_for_nodes_the_client_holds() {
     let db = Database::new().await.unwrap();
-    let raw = db.connect().await.unwrap();
     let client = db.client().unwrap();
-    let [held, held_reissued, newest, older, other] = ["held", "held-reissued", "newest", "older", "other"]
-        .map(|n| format!("enr:-coordinate-per-node-{n}"));
-    let records: Vec<NodeRecord> = [
-        (&held, "held-node"),
-        (&held_reissued, "held-node"),
-        (&newest, "node-a"),
-        (&older, "node-a"),
-        (&other, "node-b"),
-    ]
-    .iter()
-    .map(|(enr, node_id)| NodeRecord {
-        enr: (*enr).clone(),
-        id: Some("v4".into()),
-        node_id: Some((*node_id).into()),
-        ..NodeRecord::default()
-    })
-    .collect();
-    client.insert_node_records(&records).await.unwrap();
-    for (enr, age) in [
-        (&held_reissued, "0 minutes"),
-        (&newest, "1 minute"),
-        (&older, "2 minutes"),
-        (&other, "3 minutes"),
-    ] {
-        client
-            .insert_node_record_execution(&ExecutionStatus {
-                enr: enr.clone(),
-                network_id: "7703".into(),
-                ..ExecutionStatus::default()
-            })
-            .await
-            .unwrap();
-        raw.execute(
-            "UPDATE node_record_execution SET create_time = now() - $2::text::interval WHERE enr = $1",
-            &[enr, &age],
-        )
-        .await
-        .unwrap();
-    }
+    let [held_node, node_a, node_b] = std::array::from_fn(|_| node_key().unwrap());
+    let held = signed_record(&held_node, 1).unwrap();
+    let held_reissued = signed_record(&held_node, 2).unwrap();
+    let newest = signed_record(&node_a, 2).unwrap();
+    let older = signed_record(&node_a, 1).unwrap();
+    let other = format!(
+        "enode://{}@203.0.113.2:30303",
+        hex::encode(&node_b.verifying_key().to_sec1_point(false).as_bytes()[1..])
+    );
+    record_statuses(
+        &db,
+        &client,
+        &[
+            (&held_reissued, 0),
+            (&newest, 60),
+            (&older, 120),
+            (&other, 180),
+            (&held, 240),
+        ],
+    )
+    .await
+    .unwrap();
     let service = CoordinatorService::new(coordinator::Config::default(), client, None).unwrap();
 
-    let res = service
-        .coordinate_execution_node_records(Request::new(CoordinateExecutionNodeRecordsRequest {
-            node_records: vec![CoordinatedNodeRecord {
-                node_record: held.clone(),
-                connected: true,
-                connection_attempts: 1,
-            }],
-            limit: 3,
-            network_ids: vec![7703],
-            client_id: "coordinate-per-node".into(),
-            ..CoordinateExecutionNodeRecordsRequest::default()
-        }))
+    let leased = lease(&service, "coordinate-per-node", std::slice::from_ref(&held), 3)
         .await
         .unwrap();
 
-    assert_eq!(res.into_inner().node_records, vec![held, newest, other]);
+    assert_eq!(leased, vec![held, newest, other]);
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn coordinate_execution_fills_the_limit_past_nodes_that_re_signed_many_records() {
+    let db = Database::new().await.unwrap();
+    let client = db.client().unwrap();
+    let [chatty, quiet] = std::array::from_fn(|_| node_key().unwrap());
+    let resigned: Vec<String> = (1..=100)
+        .map(|seq| signed_record(&chatty, seq).unwrap())
+        .collect();
+    let quiet_record = signed_record(&quiet, 1).unwrap();
+    let mut statuses: Vec<(&String, i64)> = resigned.iter().rev().zip(0..).collect();
+    statuses.push((&quiet_record, 1_000));
+    record_statuses(&db, &client, &statuses).await.unwrap();
+    let service = CoordinatorService::new(coordinator::Config::default(), client, None).unwrap();
+
+    let leased = lease(&service, "coordinate-re-signed", &[], 2).await.unwrap();
+
+    assert_eq!(leased, vec![resigned[99].clone(), quiet_record]);
 }

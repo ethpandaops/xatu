@@ -19,3 +19,6 @@ cities1000.txt
 countries.txt
 /target
 __pycache__/
+
+# Scratch output of make .proto-clickhouse, moved into place when it succeeds
+pkg/proto/clickhouse/.generated/

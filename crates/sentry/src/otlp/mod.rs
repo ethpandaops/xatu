@@ -65,6 +65,9 @@ pub struct Config {
     /// metric becomes a Xatu event; data points of other metrics are accepted
     /// and discarded.
     pub metric_name_prefixes: Vec<String>,
+    /// Leaves the event ID of OTLP events empty instead of generating one.
+    /// Only for outputs whose receivers accept events without an ID.
+    pub omit_event_ids: bool,
 }
 
 impl Default for Config {
@@ -74,6 +77,7 @@ impl Default for Config {
             grpc_addr: ":4317".into(),
             http_addr: ":4318".into(),
             metric_name_prefixes: Vec::new(),
+            omit_event_ids: false,
         }
     }
 }
@@ -226,7 +230,7 @@ fn new_event(time_ns: i64) -> DecoratedEvent {
                 seconds: time_ns.div_euclid(1_000_000_000),
                 nanos: time_ns.rem_euclid(1_000_000_000) as i32,
             }),
-            id: uuid::Uuid::new_v4().to_string(),
+            id: String::new(),
         }),
         meta: None,
         data: None,
@@ -521,7 +525,12 @@ impl Inner {
                     let e: String = e.chars().take(256).collect();
                     outcome.reject(1, format!("{}: {e}", p.label));
                 }
-                Ok(event) => {
+                Ok(mut event) => {
+                    if !self.config.omit_event_ids
+                        && let Some(e) = event.event.as_mut()
+                    {
+                        e.id = uuid::Uuid::new_v4().to_string();
+                    }
                     let admission = (self.emit)(event, meta.clone(), cancel.clone()).await;
                     record_admission(p.label, admission, &mut outcome, &count);
                 }

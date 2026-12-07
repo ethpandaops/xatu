@@ -114,6 +114,9 @@ otlp:
   enabled: false
   grpcAddr: ":4317"
   httpAddr: ":4318"
+  # Send OTLP events without an event ID. Only enable it when the receiving
+  # server produces Kafka messages without a key for events without an ID.
+  # omitEventIds: false
   # metricNamePrefixes:
   #   - eth.cl.gossip.
   #   - eth.cl.waggle.io

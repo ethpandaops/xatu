@@ -53,15 +53,21 @@ impl Harness {
     }
 
     async fn with_metric_prefixes(prefixes: &[&str]) -> Self {
+        Self::with_config(Config {
+            enabled: true,
+            grpc_addr: "127.0.0.1:0".into(),
+            http_addr: "127.0.0.1:0".into(),
+            metric_name_prefixes: prefixes.iter().map(|prefix| (*prefix).into()).collect(),
+            omit_event_ids: false,
+        })
+        .await
+    }
+
+    async fn with_config(config: Config) -> Self {
         let outputs = Arc::new(Mutex::new(Outputs::default()));
         let (meta, emit) = (outputs.clone(), outputs.clone());
         let receiver = Receiver::new(
-            Config {
-                enabled: true,
-                grpc_addr: "127.0.0.1:0".into(),
-                http_addr: "127.0.0.1:0".into(),
-                metric_name_prefixes: prefixes.iter().map(|prefix| (*prefix).into()).collect(),
-            },
+            config,
             Arc::new(move || match &meta.lock().unwrap().meta_error {
                 Some(e) => Err(anyhow::anyhow!("{e}")),
                 None => Ok(ClientMeta {
@@ -1918,4 +1924,70 @@ async fn protocol_bandwidth_metrics_accept_the_fifty_closed_series() {
         counts,
         [(TOTAL.into(), 4), (TOPIC.into(), 18), (REMAINDER.into(), 28)].into()
     );
+}
+
+#[tokio::test]
+async fn otlp_events_get_ids_unless_omitted() {
+    let (_, record, _) = fixtures()
+        .into_iter()
+        .find(|(_, r, invalid)| {
+            !invalid
+                && converted(
+                    r["event_name"].as_str().unwrap(),
+                    r["schema_version"].as_str().unwrap(),
+                )
+        })
+        .unwrap();
+    let metrics = ExportMetricsServiceRequest {
+        resource_metrics: vec![ResourceMetrics {
+            resource: Some(Resource {
+                attributes: vec![string("service.instance.id", PROCESS_ID)],
+                ..Default::default()
+            }),
+            scope_metrics: vec![ScopeMetrics {
+                metrics: vec![Metric {
+                    name: "eth.cl.gossip.io".into(),
+                    data: Some(Data::Sum(Sum {
+                        data_points: (1..=2)
+                            .map(|value| NumberDataPoint {
+                                time_unix_nano: 2,
+                                value: Some(number_data_point::Value::AsInt(value)),
+                                ..Default::default()
+                            })
+                            .collect(),
+                        aggregation_temporality: 2,
+                        is_monotonic: true,
+                    })),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }],
+    };
+    for omit_event_ids in [false, true] {
+        let h = Harness::with_config(Config {
+            enabled: true,
+            grpc_addr: "127.0.0.1:0".into(),
+            http_addr: "127.0.0.1:0".into(),
+            metric_name_prefixes: vec!["eth.cl.gossip.".into()],
+            omit_event_ids,
+        })
+        .await;
+        h.logs().await.export(logs_request(&record)).await.unwrap();
+        MetricsServiceClient::connect(format!("http://{}", h.grpc))
+            .await
+            .unwrap()
+            .export(metrics.clone())
+            .await
+            .unwrap();
+        let ids: Vec<String> = h.take_events().into_iter().map(|e| e.event.unwrap().id).collect();
+        assert_eq!(ids.len(), 3, "omit_event_ids: {omit_event_ids}");
+        if omit_event_ids {
+            assert!(ids.iter().all(String::is_empty), "{ids:?}");
+        } else {
+            assert!(ids.iter().all(|id| uuid::Uuid::parse_str(id).is_ok()), "{ids:?}");
+            assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), 3);
+        }
+    }
 }

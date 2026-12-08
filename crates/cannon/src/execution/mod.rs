@@ -195,8 +195,8 @@ impl ExecutionDeriver {
             //
             // Both answers to it, skipping a range at the head and parking the backfill, lose
             // blocks, and a node restarting or reloading its history can report a range it
-            // normally serves as unavailable once. So the first report is retried as an ordinary
-            // failure and only the second one for the same range is acted on.
+            // normally serves as unavailable for a while. So a report is retried as an ordinary
+            // failure until the node has kept making it for the length of the longest backoff.
             Err(e) if e.downcast_ref::<cryo::Unavailable>().is_some() => {
                 // A node that has not reached this range yet answers some datasets the same way
                 // as one that will never serve it: an empty result rather than an error. The
@@ -222,7 +222,7 @@ impl ExecutionDeriver {
                         from = position.from,
                         to = position.to,
                         error = format!("{e:#}"),
-                        "The node reports it cannot serve this block range, retrying it once"
+                        "The node reports it cannot serve this block range, retrying it until it keeps saying so"
                     );
                     return Err(e);
                 }
@@ -234,6 +234,10 @@ impl ExecutionDeriver {
                             .send_rows(events, self.cfg.rows_per_event())
                             .await
                             .context("failed to send events")?;
+                        if from == position.from {
+                            self.unavailable.forget();
+                            return self.iterator.update_location(position).await;
+                        }
                         from - 1
                     }
                     None => position.to,
@@ -487,6 +491,41 @@ mod tests {
         }
 
         assert!(!store.backfill_complete());
+        assert_eq!(counted() - before, 0.0);
+    }
+
+    // A node that reported a range unavailable and serves all of it when asked again had a blip,
+    // so the range is collected rather than counted as a gap, down to block 0.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_range_the_node_serves_after_all_is_collected_not_skipped() {
+        let typ = CannonType::ExecutionCanonicalBalAccounts;
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let node = cryo::tests::stub_node(1_000, move |_| {
+            if asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 2 {
+                serde_json::json!({"code": -32001, "message": "pre-fork"})
+            } else {
+                serde_json::json!([])
+            }
+        })
+        .await;
+        let store = iterator::tests::Store::new(None);
+        let deriver = deriver(typ, &node, &store).await;
+        let position = Position {
+            from: 0,
+            to: 0,
+            direction: Direction::Head,
+        };
+        let output = Output::new(Vec::new(), "test".into());
+        let counted = || {
+            UNAVAILABLE_RANGES
+                .with_label_values(&[typ.as_str_name(), deriver.ctx.beacon.network_name(), "head"])
+                .get()
+        };
+        let before = counted();
+
+        assert!(deriver.step(&output, position).await.is_err());
+        deriver.step(&output, position).await.unwrap();
+
         assert_eq!(counted() - before, 0.0);
     }
 }

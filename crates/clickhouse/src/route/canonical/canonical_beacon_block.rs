@@ -52,12 +52,8 @@ impl Flatten for Batch {
         let Some(block) = view(p.message.as_ref()) else {
             return Err(invalid("unknown block version"));
         };
-        let heze =
-            matches!(additional(event), Some(AdditionalData::EthV2BeaconBlockV2(a)) if a.version == "heze");
-        let eth1 = match block.eth1_data {
-            Some(eth1) => Some(eth1),
-            None if heze => None,
-            None => return Err(invalid("nil Eth1Data")),
+        let Some(eth1) = block.eth1_data else {
+            return Err(invalid("nil Eth1Data"));
         };
         if block.parent_root.is_empty() {
             return Err(invalid("empty ParentRoot"));
@@ -65,10 +61,10 @@ impl Flatten for Batch {
         if block.state_root.is_empty() {
             return Err(invalid("empty StateRoot"));
         }
-        if eth1.is_some_and(|e| e.block_hash.is_empty()) {
+        if eth1.block_hash.is_empty() {
             return Err(invalid("empty Eth1DataBlockHash"));
         }
-        if eth1.is_some_and(|e| e.deposit_root.is_empty()) {
+        if eth1.deposit_root.is_empty() {
             return Err(invalid("empty Eth1DataDepositRoot"));
         }
         let Some(AdditionalData::EthV2BeaconBlockV2(a)) = additional(event) else {
@@ -99,9 +95,8 @@ impl Flatten for Batch {
         self.proposer_index.push(u64v(block.proposer_index) as u32);
         self.parent_root.push(block.parent_root);
         self.state_root.push(block.state_root);
-        self.eth1_data_block_hash.push(eth1.map_or("", |e| &e.block_hash));
-        self.eth1_data_deposit_root
-            .push(eth1.map_or("", |e| &e.deposit_root));
+        self.eth1_data_block_hash.push(&eth1.block_hash);
+        self.eth1_data_deposit_root.push(&eth1.deposit_root);
         match block.exec {
             Exec::None | Exec::Missing => {
                 self.null_inline_payload();

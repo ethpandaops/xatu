@@ -17,8 +17,8 @@ pub(super) fn graffiti_events(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
     vec![ctx.event(
         Name::BeaconApiEthV2BeaconBlockGraffiti,
         D::EthV2BeaconBlockGraffiti(x::BeaconBlockGraffitiData {
-            proposer_index: u64v(b.proposer_index()),
-            graffiti: hex0x(&b.graffiti().0),
+            proposer_index: u64v(b.message().proposer_index()),
+            graffiti: hex0x(&b.message().body().graffiti().0),
         }),
         AD::EthV2BeaconBlockGraffiti(cm::AdditionalEthV2BeaconBlockGraffitiData { block: Some(id()) }),
     )]

@@ -385,7 +385,7 @@ async fn proves_gloas_envelopes_and_withheld_payloads_from_sidecar() {
     let applied = &window[&2];
     assert!(applied.envelope_known);
     let envelope = applied.envelope.as_ref().unwrap();
-    assert_eq!(envelope.beacon_block_root(), blocks[2].root);
+    assert_eq!(envelope.message.beacon_block_root, blocks[2].root);
     assert!(window[&3].envelope_known && window[&3].envelope.is_none());
     assert!(window[&15].envelope_known && window[&15].envelope.is_none());
     assert!(!window[&9].envelope_known && window[&9].block.is_none());

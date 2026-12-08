@@ -7,15 +7,9 @@ use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::{
     BeaconState, BeaconStateError, Builder, BuilderPendingPayment, BuilderPendingWithdrawal,
-    ExecutionBlockHash, PayloadAttestation,
+    ExecutionBlockHash, PayloadAttestation, SignedBeaconBlock, SignedExecutionPayloadEnvelope,
 };
-use xatu_ethereum::{
-    beacon_block::{
-        SignedBlock, SignedEnvelope, builder_deposit, builder_exit, builder_pq_registration,
-        payload_attestation_data, signed_bid, validator_pq_registration,
-    },
-    heze,
-};
+use xatu_ethereum::beacon_block::{builder_deposit, builder_exit, payload_attestation_data, signed_bid};
 use xatu_proto::xatu::{
     self as x, BlockIdentifier, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -45,31 +39,21 @@ pub(crate) struct GloasEpochState {
     execution_payload_availability: Vec<u8>,
 }
 
-macro_rules! epoch_state {
-    ($s:expr) => {
-        GloasEpochState {
-            slot: $s.slot.as_u64(),
-            latest_block_header_slot: $s.latest_block_header.slot.as_u64(),
-            finalized_epoch: $s.finalized_checkpoint.epoch.as_u64(),
-            ptc_window: $s.ptc_window.iter().map(|c| c.to_vec()).collect(),
-            builders: $s.builders.iter().cloned().collect(),
-            builder_pending_payments: $s.builder_pending_payments.iter().cloned().collect(),
-            builder_pending_withdrawals: $s.builder_pending_withdrawals.iter().cloned().collect(),
-            execution_payload_availability: $s.execution_payload_availability.as_ssz_bytes(),
-        }
-    };
-}
-
 impl GloasEpochState {
     pub(crate) fn new(state: &BeaconState<E>) -> Result<Self> {
         let BeaconState::Gloas(s) = state else {
             bail!("beacon state is {}, expected gloas", state.fork_name_unchecked());
         };
-        Ok(epoch_state!(s))
-    }
-
-    pub(crate) fn from_heze(s: &heze::BeaconState<E>) -> Self {
-        epoch_state!(s)
+        Ok(Self {
+            slot: s.slot.as_u64(),
+            latest_block_header_slot: s.latest_block_header.slot.as_u64(),
+            finalized_epoch: s.finalized_checkpoint.epoch.as_u64(),
+            ptc_window: s.ptc_window.iter().map(|c| c.to_vec()).collect(),
+            builders: s.builders.iter().cloned().collect(),
+            builder_pending_payments: s.builder_pending_payments.iter().cloned().collect(),
+            builder_pending_withdrawals: s.builder_pending_withdrawals.iter().cloned().collect(),
+            execution_payload_availability: s.execution_payload_availability.as_ssz_bytes(),
+        })
     }
 
     fn ptc(&self, slot: u64, slots_per_epoch: u64) -> Result<&[u64]> {
@@ -323,7 +307,10 @@ pub(crate) fn payload_attestation(a: &PayloadAttestation<E>) -> v1::PayloadAttes
 }
 
 pub(crate) fn payload_attestations(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
-    let attestations = block.block.payload_attestations();
+    let SignedBeaconBlock::Gloas(b) = &block.block else {
+        return Vec::new();
+    };
+    let attestations = &b.message.body.payload_attestations;
     if attestations.is_empty() {
         return Vec::new();
     }
@@ -347,41 +334,40 @@ pub(crate) fn payload_attestations(ctx: &Ctx, block: &Block) -> Vec<DecoratedEve
 }
 
 pub(crate) fn bid_hashes(
-    block: &SignedBlock<E>,
+    block: &SignedBeaconBlock<E>,
 ) -> Result<(ExecutionBlockHash, ExecutionBlockHash), BeaconStateError> {
-    let bid = &block
-        .signed_execution_payload_bid()
-        .ok_or(BeaconStateError::IncorrectStateVariant)?
-        .message;
-    Ok((bid.parent_block_hash, bid.block_hash))
+    let bid = block.message().body().signed_execution_payload_bid()?.message();
+    Ok((bid.parent_block_hash(), bid.block_hash()))
 }
 
 pub(crate) fn execution_payload_bid(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
-    let Some(bid) = block.block.signed_execution_payload_bid() else {
+    let SignedBeaconBlock::Gloas(b) = &block.block else {
         return Vec::new();
     };
     vec![ctx.event(
         Name::BeaconApiEthV2BeaconBlockExecutionPayloadBid,
-        D::EthV2BeaconBlockExecutionPayloadBid(signed_bid(bid)),
+        D::EthV2BeaconBlockExecutionPayloadBid(signed_bid(&b.message.body.signed_execution_payload_bid)),
         AD::EthV2BeaconBlockExecutionPayloadBid(cm::AdditionalEthV2BeaconBlockExecutionPayloadBidData {
             block: Some(ctx.block_identifier(block)),
         }),
     )]
 }
 
-fn payload_identity(envelope: &SignedEnvelope<E>) -> (u64, String) {
-    let payload = envelope.payload();
+fn payload_identity(envelope: &SignedExecutionPayloadEnvelope<E>) -> (u64, String) {
+    let payload = &envelope.message.payload;
     (payload.block_number, root(&payload.block_hash.into_root()))
 }
 
 pub(crate) fn builder_deposits(
     ctx: &Ctx,
     id: &BlockIdentifier,
-    envelope: &SignedEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelope<E>,
 ) -> Vec<DecoratedEvent> {
     let (number, hash) = payload_identity(envelope);
     envelope
-        .builder_deposits()
+        .message
+        .execution_requests
+        .builder_deposits
         .iter()
         .enumerate()
         .map(|(position, d)| {
@@ -404,11 +390,13 @@ pub(crate) fn builder_deposits(
 pub(crate) fn builder_exits(
     ctx: &Ctx,
     id: &BlockIdentifier,
-    envelope: &SignedEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelope<E>,
 ) -> Vec<DecoratedEvent> {
     let (number, hash) = payload_identity(envelope);
     envelope
-        .builder_exits()
+        .message
+        .execution_requests
+        .builder_exits
         .iter()
         .enumerate()
         .map(|(position, e)| {
@@ -417,60 +405,6 @@ pub(crate) fn builder_exits(
                 D::EthV2BeaconBlockExecutionRequestBuilderExit(builder_exit(e)),
                 AD::EthV2BeaconBlockExecutionRequestBuilderExit(
                     cm::AdditionalEthV2BeaconBlockExecutionRequestBuilderExitData {
-                        block: Some(id.clone()),
-                        position_in_block: u64v(position as u64),
-                        block_number: u64v(number),
-                        block_hash: hash.clone(),
-                    },
-                ),
-            )
-        })
-        .collect()
-}
-
-pub(crate) fn validator_pq_registrations(
-    ctx: &Ctx,
-    id: &BlockIdentifier,
-    envelope: &SignedEnvelope<E>,
-) -> Vec<DecoratedEvent> {
-    let (number, hash) = payload_identity(envelope);
-    envelope
-        .validator_pq_registrations()
-        .iter()
-        .enumerate()
-        .map(|(position, r)| {
-            ctx.event(
-                Name::BeaconApiEthV2BeaconBlockExecutionRequestValidatorPqRegistration,
-                D::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(validator_pq_registration(r)),
-                AD::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(
-                    cm::AdditionalEthV2BeaconBlockExecutionRequestValidatorPqRegistrationData {
-                        block: Some(id.clone()),
-                        position_in_block: u64v(position as u64),
-                        block_number: u64v(number),
-                        block_hash: hash.clone(),
-                    },
-                ),
-            )
-        })
-        .collect()
-}
-
-pub(crate) fn builder_pq_registrations(
-    ctx: &Ctx,
-    id: &BlockIdentifier,
-    envelope: &SignedEnvelope<E>,
-) -> Vec<DecoratedEvent> {
-    let (number, hash) = payload_identity(envelope);
-    envelope
-        .builder_pq_registrations()
-        .iter()
-        .enumerate()
-        .map(|(position, r)| {
-            ctx.event(
-                Name::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPqRegistration,
-                D::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(builder_pq_registration(r)),
-                AD::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(
-                    cm::AdditionalEthV2BeaconBlockExecutionRequestBuilderPqRegistrationData {
                         block: Some(id.clone()),
                         position_in_block: u64v(position as u64),
                         block_number: u64v(number),
@@ -503,9 +437,9 @@ pub(crate) fn access_list_summary(
     ctx: &Ctx,
     id: &BlockIdentifier,
     slot: u64,
-    envelope: &SignedEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelope<E>,
 ) -> Result<Vec<DecoratedEvent>> {
-    let raw = &envelope.payload().block_access_list[..];
+    let raw = &envelope.message.payload.block_access_list[..];
     if raw.is_empty() {
         return Ok(Vec::new());
     }
@@ -557,9 +491,9 @@ pub(crate) fn access_list_summary(
 pub(crate) fn access_list(
     ctx: &Ctx,
     id: &BlockIdentifier,
-    envelope: &SignedEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelope<E>,
 ) -> Vec<DecoratedEvent> {
-    let raw = &envelope.payload().block_access_list[..];
+    let raw = &envelope.message.payload.block_access_list[..];
     let Ok(accounts) = decode_bal(raw) else {
         return Vec::new();
     };

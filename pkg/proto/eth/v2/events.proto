@@ -26,10 +26,6 @@ enum BlockVersion {
   FULU = 7;
 
   GLOAS = 8;
-
-  // Heze blocks are carried in the Gloas block message, without eth1_data
-  // and deposits (EIP-8015).
-  HEZE = 10;
 }
 
 message EventBlock {

@@ -2402,92 +2402,6 @@ func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderExit) MarshalToSiz
 	return len(dAtA) - i, nil
 }
 
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration) MarshalVT() (dAtA []byte, err error) {
-	if m == nil {
-		return nil, nil
-	}
-	size := m.SizeVT()
-	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
-	if err != nil {
-		return nil, err
-	}
-	return dAtA[:n], nil
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration) MarshalToVT(dAtA []byte) (int, error) {
-	size := m.SizeVT()
-	return m.MarshalToSizedBufferVT(dAtA[:size])
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
-	if m == nil {
-		return 0, nil
-	}
-	i := len(dAtA)
-	_ = i
-	var l int
-	_ = l
-	if m.unknownFields != nil {
-		i -= len(m.unknownFields)
-		copy(dAtA[i:], m.unknownFields)
-	}
-	if m.BackfillingCheckpointMarker != nil {
-		size, err := m.BackfillingCheckpointMarker.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
-		i--
-		dAtA[i] = 0xa
-	}
-	return len(dAtA) - i, nil
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration) MarshalVT() (dAtA []byte, err error) {
-	if m == nil {
-		return nil, nil
-	}
-	size := m.SizeVT()
-	dAtA = make([]byte, size)
-	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
-	if err != nil {
-		return nil, err
-	}
-	return dAtA[:n], nil
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration) MarshalToVT(dAtA []byte) (int, error) {
-	size := m.SizeVT()
-	return m.MarshalToSizedBufferVT(dAtA[:size])
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
-	if m == nil {
-		return 0, nil
-	}
-	i := len(dAtA)
-	_ = i
-	var l int
-	_ = l
-	if m.unknownFields != nil {
-		i -= len(m.unknownFields)
-		copy(dAtA[i:], m.unknownFields)
-	}
-	if m.BackfillingCheckpointMarker != nil {
-		size, err := m.BackfillingCheckpointMarker.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
-		i--
-		dAtA[i] = 0xa
-	}
-	return len(dAtA) - i, nil
-}
-
 func (m *CannonLocationEthV2BeaconBlockAccessListSummary) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -5178,48 +5092,6 @@ func (m *CannonLocation_EthV1BeaconPhase0Reward) MarshalToSizedBufferVT(dAtA []b
 	}
 	return len(dAtA) - i, nil
 }
-func (m *CannonLocation_EthV2BeaconBlockExecutionRequestValidatorPqRegistration) MarshalToVT(dAtA []byte) (int, error) {
-	size := m.SizeVT()
-	return m.MarshalToSizedBufferVT(dAtA[:size])
-}
-
-func (m *CannonLocation_EthV2BeaconBlockExecutionRequestValidatorPqRegistration) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
-	i := len(dAtA)
-	if m.EthV2BeaconBlockExecutionRequestValidatorPqRegistration != nil {
-		size, err := m.EthV2BeaconBlockExecutionRequestValidatorPqRegistration.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
-		i--
-		dAtA[i] = 0x4
-		i--
-		dAtA[i] = 0xaa
-	}
-	return len(dAtA) - i, nil
-}
-func (m *CannonLocation_EthV2BeaconBlockExecutionRequestBuilderPqRegistration) MarshalToVT(dAtA []byte) (int, error) {
-	size := m.SizeVT()
-	return m.MarshalToSizedBufferVT(dAtA[:size])
-}
-
-func (m *CannonLocation_EthV2BeaconBlockExecutionRequestBuilderPqRegistration) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
-	i := len(dAtA)
-	if m.EthV2BeaconBlockExecutionRequestBuilderPqRegistration != nil {
-		size, err := m.EthV2BeaconBlockExecutionRequestBuilderPqRegistration.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
-		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
-		i--
-		dAtA[i] = 0x4
-		i--
-		dAtA[i] = 0xb2
-	}
-	return len(dAtA) - i, nil
-}
 func (m *GetCannonLocationRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -6918,50 +6790,6 @@ func CannonLocationEthV2BeaconBlockExecutionRequestBuilderExitFromVTPool() *Cann
 	return vtprotoPool_CannonLocationEthV2BeaconBlockExecutionRequestBuilderExit.Get().(*CannonLocationEthV2BeaconBlockExecutionRequestBuilderExit)
 }
 
-var vtprotoPool_CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration = sync.Pool{
-	New: func() interface{} {
-		return &CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration{}
-	},
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration) ResetVT() {
-	if m != nil {
-		m.BackfillingCheckpointMarker.ReturnToVTPool()
-		m.Reset()
-	}
-}
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration) ReturnToVTPool() {
-	if m != nil {
-		m.ResetVT()
-		vtprotoPool_CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration.Put(m)
-	}
-}
-func CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistrationFromVTPool() *CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration {
-	return vtprotoPool_CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration.Get().(*CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration)
-}
-
-var vtprotoPool_CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration = sync.Pool{
-	New: func() interface{} {
-		return &CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration{}
-	},
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration) ResetVT() {
-	if m != nil {
-		m.BackfillingCheckpointMarker.ReturnToVTPool()
-		m.Reset()
-	}
-}
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration) ReturnToVTPool() {
-	if m != nil {
-		m.ResetVT()
-		vtprotoPool_CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration.Put(m)
-	}
-}
-func CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistrationFromVTPool() *CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration {
-	return vtprotoPool_CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration.Get().(*CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration)
-}
-
 var vtprotoPool_CannonLocationEthV2BeaconBlockAccessListSummary = sync.Pool{
 	New: func() interface{} {
 		return &CannonLocationEthV2BeaconBlockAccessListSummary{}
@@ -7904,12 +7732,6 @@ func (m *CannonLocation) ResetVT() {
 		}
 		if oneof, ok := m.Data.(*CannonLocation_EthV1BeaconPhase0Reward); ok {
 			oneof.EthV1BeaconPhase0Reward.ReturnToVTPool()
-		}
-		if oneof, ok := m.Data.(*CannonLocation_EthV2BeaconBlockExecutionRequestValidatorPqRegistration); ok {
-			oneof.EthV2BeaconBlockExecutionRequestValidatorPqRegistration.ReturnToVTPool()
-		}
-		if oneof, ok := m.Data.(*CannonLocation_EthV2BeaconBlockExecutionRequestBuilderPqRegistration); ok {
-			oneof.EthV2BeaconBlockExecutionRequestBuilderPqRegistration.ReturnToVTPool()
 		}
 		m.Reset()
 	}
@@ -9042,34 +8864,6 @@ func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderDeposit) SizeVT() 
 }
 
 func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderExit) SizeVT() (n int) {
-	if m == nil {
-		return 0
-	}
-	var l int
-	_ = l
-	if m.BackfillingCheckpointMarker != nil {
-		l = m.BackfillingCheckpointMarker.SizeVT()
-		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
-	}
-	n += len(m.unknownFields)
-	return n
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration) SizeVT() (n int) {
-	if m == nil {
-		return 0
-	}
-	var l int
-	_ = l
-	if m.BackfillingCheckpointMarker != nil {
-		l = m.BackfillingCheckpointMarker.SizeVT()
-		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
-	}
-	n += len(m.unknownFields)
-	return n
-}
-
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -10249,30 +10043,6 @@ func (m *CannonLocation_EthV1BeaconPhase0Reward) SizeVT() (n int) {
 	_ = l
 	if m.EthV1BeaconPhase0Reward != nil {
 		l = m.EthV1BeaconPhase0Reward.SizeVT()
-		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
-	}
-	return n
-}
-func (m *CannonLocation_EthV2BeaconBlockExecutionRequestValidatorPqRegistration) SizeVT() (n int) {
-	if m == nil {
-		return 0
-	}
-	var l int
-	_ = l
-	if m.EthV2BeaconBlockExecutionRequestValidatorPqRegistration != nil {
-		l = m.EthV2BeaconBlockExecutionRequestValidatorPqRegistration.SizeVT()
-		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
-	}
-	return n
-}
-func (m *CannonLocation_EthV2BeaconBlockExecutionRequestBuilderPqRegistration) SizeVT() (n int) {
-	if m == nil {
-		return 0
-	}
-	var l int
-	_ = l
-	if m.EthV2BeaconBlockExecutionRequestBuilderPqRegistration != nil {
-		l = m.EthV2BeaconBlockExecutionRequestBuilderPqRegistration.SizeVT()
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	return n
@@ -15927,180 +15697,6 @@ func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderExit) UnmarshalVT(
 	}
 	return nil
 }
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration) UnmarshalVT(dAtA []byte) error {
-	l := len(dAtA)
-	iNdEx := 0
-	for iNdEx < l {
-		preIndex := iNdEx
-		var wire uint64
-		for shift := uint(0); ; shift += 7 {
-			if shift >= 64 {
-				return protohelpers.ErrIntOverflow
-			}
-			if iNdEx >= l {
-				return io.ErrUnexpectedEOF
-			}
-			b := dAtA[iNdEx]
-			iNdEx++
-			wire |= uint64(b&0x7F) << shift
-			if b < 0x80 {
-				break
-			}
-		}
-		fieldNum := int32(wire >> 3)
-		wireType := int(wire & 0x7)
-		if wireType == 4 {
-			return fmt.Errorf("proto: CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration: wiretype end group for non-group")
-		}
-		if fieldNum <= 0 {
-			return fmt.Errorf("proto: CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration: illegal tag %d (wire type %d)", fieldNum, wire)
-		}
-		switch fieldNum {
-		case 1:
-			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field BackfillingCheckpointMarker", wireType)
-			}
-			var msglen int
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return protohelpers.ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				msglen |= int(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
-			}
-			if msglen < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			postIndex := iNdEx + msglen
-			if postIndex < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			if m.BackfillingCheckpointMarker == nil {
-				m.BackfillingCheckpointMarker = BackfillingCheckpointMarkerFromVTPool()
-			}
-			if err := m.BackfillingCheckpointMarker.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-				return err
-			}
-			iNdEx = postIndex
-		default:
-			iNdEx = preIndex
-			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
-			if err != nil {
-				return err
-			}
-			if (skippy < 0) || (iNdEx+skippy) < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if (iNdEx + skippy) > l {
-				return io.ErrUnexpectedEOF
-			}
-			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
-			iNdEx += skippy
-		}
-	}
-
-	if iNdEx > l {
-		return io.ErrUnexpectedEOF
-	}
-	return nil
-}
-func (m *CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration) UnmarshalVT(dAtA []byte) error {
-	l := len(dAtA)
-	iNdEx := 0
-	for iNdEx < l {
-		preIndex := iNdEx
-		var wire uint64
-		for shift := uint(0); ; shift += 7 {
-			if shift >= 64 {
-				return protohelpers.ErrIntOverflow
-			}
-			if iNdEx >= l {
-				return io.ErrUnexpectedEOF
-			}
-			b := dAtA[iNdEx]
-			iNdEx++
-			wire |= uint64(b&0x7F) << shift
-			if b < 0x80 {
-				break
-			}
-		}
-		fieldNum := int32(wire >> 3)
-		wireType := int(wire & 0x7)
-		if wireType == 4 {
-			return fmt.Errorf("proto: CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration: wiretype end group for non-group")
-		}
-		if fieldNum <= 0 {
-			return fmt.Errorf("proto: CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration: illegal tag %d (wire type %d)", fieldNum, wire)
-		}
-		switch fieldNum {
-		case 1:
-			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field BackfillingCheckpointMarker", wireType)
-			}
-			var msglen int
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return protohelpers.ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				msglen |= int(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
-			}
-			if msglen < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			postIndex := iNdEx + msglen
-			if postIndex < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			if m.BackfillingCheckpointMarker == nil {
-				m.BackfillingCheckpointMarker = BackfillingCheckpointMarkerFromVTPool()
-			}
-			if err := m.BackfillingCheckpointMarker.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-				return err
-			}
-			iNdEx = postIndex
-		default:
-			iNdEx = preIndex
-			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
-			if err != nil {
-				return err
-			}
-			if (skippy < 0) || (iNdEx+skippy) < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if (iNdEx + skippy) > l {
-				return io.ErrUnexpectedEOF
-			}
-			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
-			iNdEx += skippy
-		}
-	}
-
-	if iNdEx > l {
-		return io.ErrUnexpectedEOF
-	}
-	return nil
-}
 func (m *CannonLocationEthV2BeaconBlockAccessListSummary) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -21479,88 +21075,6 @@ func (m *CannonLocation) UnmarshalVT(dAtA []byte) error {
 					return err
 				}
 				m.Data = &CannonLocation_EthV1BeaconPhase0Reward{EthV1BeaconPhase0Reward: v}
-			}
-			iNdEx = postIndex
-		case 69:
-			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field EthV2BeaconBlockExecutionRequestValidatorPqRegistration", wireType)
-			}
-			var msglen int
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return protohelpers.ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				msglen |= int(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
-			}
-			if msglen < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			postIndex := iNdEx + msglen
-			if postIndex < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			if oneof, ok := m.Data.(*CannonLocation_EthV2BeaconBlockExecutionRequestValidatorPqRegistration); ok {
-				if err := oneof.EthV2BeaconBlockExecutionRequestValidatorPqRegistration.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
-				}
-			} else {
-				v := CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistrationFromVTPool()
-				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
-				}
-				m.Data = &CannonLocation_EthV2BeaconBlockExecutionRequestValidatorPqRegistration{EthV2BeaconBlockExecutionRequestValidatorPqRegistration: v}
-			}
-			iNdEx = postIndex
-		case 70:
-			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field EthV2BeaconBlockExecutionRequestBuilderPqRegistration", wireType)
-			}
-			var msglen int
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return protohelpers.ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				msglen |= int(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
-			}
-			if msglen < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			postIndex := iNdEx + msglen
-			if postIndex < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			if oneof, ok := m.Data.(*CannonLocation_EthV2BeaconBlockExecutionRequestBuilderPqRegistration); ok {
-				if err := oneof.EthV2BeaconBlockExecutionRequestBuilderPqRegistration.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
-				}
-			} else {
-				v := CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistrationFromVTPool()
-				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
-				}
-				m.Data = &CannonLocation_EthV2BeaconBlockExecutionRequestBuilderPqRegistration{EthV2BeaconBlockExecutionRequestBuilderPqRegistration: v}
 			}
 			iNdEx = postIndex
 		default:

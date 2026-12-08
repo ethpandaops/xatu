@@ -180,9 +180,6 @@ derivers:
     # ── Gloas (EIP-8282) builder execution requests (from the payload envelope) ──
     executionRequestBuilderDeposit: { enabled: true }
     executionRequestBuilderExit:    { enabled: true }
-    # ── Heze (EIP-8483) PQ registration execution requests (from the payload envelope) ──
-    executionRequestValidatorPqRegistration: { enabled: true }
-    executionRequestBuilderPqRegistration:   { enabled: true }
 
   # ── Execution layer — canonical_execution_* datasets via cryo ──
   # maxRangeSize is tuned from benchmarking at block 20M: throughput rises with

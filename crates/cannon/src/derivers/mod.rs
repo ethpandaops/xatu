@@ -26,8 +26,7 @@ use eth2::types::SyncCommitteeByValidatorIndices;
 use futures::{StreamExt, TryStreamExt};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
-use types::{ForkName, ListRef};
-use xatu_ethereum::beacon_block::SignedBlock;
+use types::{ForkName, ListRef, SignedBeaconBlock};
 use xatu_proto::xatu::DecoratedEvent;
 
 pub(crate) use table::{DERIVERS, Spec, spec};
@@ -335,9 +334,8 @@ struct PayloadParts<'a> {
     withdrawals: Option<&'a [types::Withdrawal]>,
 }
 
-fn payload_parts(b: &SignedBlock<E>) -> Option<PayloadParts<'_>> {
+fn payload_parts(b: &SignedBeaconBlock<E>) -> Option<PayloadParts<'_>> {
     let payload = b
-        .lighthouse()?
         .message()
         .body()
         .execution_payload()
@@ -370,11 +368,9 @@ pub(super) mod tests {
     use ssz::Encode;
     use types::{
         BeaconBlock, ChainSpec, ExecutionBlockHash, ExecutionPayloadEnvelope, KzgCommitment,
-        SignedBeaconBlock, SignedExecutionPayloadEnvelope, Slot,
+        SignedExecutionPayloadEnvelope, Slot,
     };
     use xatu_proto::xatu::{CannonType, ClientMeta, client_meta::AdditionalData, decorated_event::Data};
-
-    use xatu_ethereum::heze;
 
     use super::*;
     use crate::{
@@ -450,52 +446,41 @@ pub(super) mod tests {
         blocks: HashMap<u64, Vec<u8>>,
         network: &str,
     ) -> Arc<crate::beacon::BeaconNode> {
-        node_without_blobs("gloas", blocks, envelope_ssz(), None, network).await
-    }
-
-    async fn node_without_blobs(
-        fork: &'static str,
-        blocks: HashMap<u64, Vec<u8>>,
-        envelope: Vec<u8>,
-        state: Option<Vec<u8>>,
-        network: &str,
-    ) -> Arc<crate::beacon::BeaconNode> {
         let blocks = Arc::new(blocks);
         let genesis_time = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_secs()
             - (SLOT + 10) * 12;
-        let ssz = move |bytes: Vec<u8>| {
+        let envelope = envelope_ssz();
+        let ssz = |bytes: Vec<u8>| {
             (
                 [
                     (header::CONTENT_TYPE, "application/octet-stream"),
-                    (header::HeaderName::from_static("eth-consensus-version"), fork),
+                    (header::HeaderName::from_static("eth-consensus-version"), "gloas"),
                 ],
                 bytes,
             )
                 .into_response()
         };
-        let mut spec = json!({
-            "SECONDS_PER_SLOT": "12",
-            "SLOTS_PER_EPOCH": "32",
-            "DEPOSIT_CHAIN_ID": "7",
-            "ALTAIR_FORK_EPOCH": "0",
-            "BELLATRIX_FORK_EPOCH": "0",
-            "CAPELLA_FORK_EPOCH": "0",
-            "DENEB_FORK_EPOCH": "0",
-            "ELECTRA_FORK_EPOCH": "0",
-            "FULU_FORK_EPOCH": "0",
-            "GLOAS_FORK_EPOCH": "0",
-            "MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS": "4096",
-        });
-        if fork == "heze" {
-            spec["HEZE_FORK_EPOCH"] = json!("0");
-        }
         let app = Router::new()
             .route(
                 "/eth/v1/config/spec",
-                get(move || async move { Json(json!({ "data": spec })) }),
+                get(|| async {
+                    Json(json!({ "data": {
+                        "SECONDS_PER_SLOT": "12",
+                        "SLOTS_PER_EPOCH": "32",
+                        "DEPOSIT_CHAIN_ID": "7",
+                        "ALTAIR_FORK_EPOCH": "0",
+                        "BELLATRIX_FORK_EPOCH": "0",
+                        "CAPELLA_FORK_EPOCH": "0",
+                        "DENEB_FORK_EPOCH": "0",
+                        "ELECTRA_FORK_EPOCH": "0",
+                        "FULU_FORK_EPOCH": "0",
+                        "GLOAS_FORK_EPOCH": "0",
+                        "MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS": "4096",
+                    }}))
+                }),
             )
             .route(
                 "/eth/v1/beacon/genesis",
@@ -531,13 +516,6 @@ pub(super) mod tests {
             .route(
                 "/eth/v1/beacon/blobs/{block_id}",
                 get(|| async { Json(json!({ "data": [], "finalized": true })) }),
-            )
-            .route(
-                "/eth/v2/debug/beacon/states/{state_id}",
-                get(move || {
-                    let state = state.clone();
-                    async move { state.map_or_else(|| StatusCode::NOT_FOUND.into_response(), ssz) }
-                }),
             );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
@@ -561,10 +539,7 @@ pub(super) mod tests {
     }
 
     async fn deriver_on(cannon_type: CannonType, blocks: HashMap<u64, Vec<u8>>, network: &str) -> Deriver {
-        deriver_with(cannon_type, gloas_node_without_blobs(blocks, network).await).await
-    }
-
-    async fn deriver_with(cannon_type: CannonType, beacon: Arc<crate::beacon::BeaconNode>) -> Deriver {
+        let beacon = gloas_node_without_blobs(blocks, network).await;
         let store = Store(Arc::new(std::sync::Mutex::new(None)));
         let iterator = BackfillingCheckpoint::new(
             cannon_type,
@@ -689,219 +664,6 @@ pub(super) mod tests {
             events.extend(deriver.process_slot(SLOT, slot_events(cannon_type)).await?);
         }
         Ok(transactions_and_payload_present(&events))
-    }
-
-    fn heze_fixture<T: ssz::Decode>(name: &str) -> T {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../ethereum/tests/fixtures/heze")
-            .join(format!("{name}.ssz_snappy"));
-        let ssz = snap::raw::Decoder::new()
-            .decompress_vec(&std::fs::read(path).unwrap())
-            .unwrap();
-        T::from_ssz_bytes(&ssz).unwrap()
-    }
-
-    struct HezeChain {
-        node: Arc<crate::beacon::BeaconNode>,
-        root: types::Hash256,
-        block: heze::SignedBeaconBlock<E>,
-        envelope: heze::SignedExecutionPayloadEnvelope<E>,
-        state: heze::BeaconState<E>,
-    }
-
-    async fn heze_chain(network: &str) -> HezeChain {
-        let block_at = |slot: u64, builds_on: u8, payload: u8| {
-            let mut block: heze::SignedBeaconBlock<E> = heze_fixture("signed_beacon_block");
-            block.message.slot = Slot::new(slot);
-            let bid = &mut block.message.body.signed_execution_payload_bid.message;
-            bid.parent_block_hash = ExecutionBlockHash::repeat_byte(builds_on);
-            bid.block_hash = ExecutionBlockHash::repeat_byte(payload);
-            block
-        };
-        let block = block_at(SLOT, PARENT_PAYLOAD, PAYLOAD);
-        let root = tree_hash::TreeHash::tree_hash_root(&block.message);
-        let mut envelope: heze::SignedExecutionPayloadEnvelope<E> =
-            heze_fixture("signed_execution_payload_envelope");
-        envelope.message.beacon_block_root = root;
-        envelope.message.payload.block_hash = ExecutionBlockHash::repeat_byte(PAYLOAD);
-        let mut state: heze::BeaconState<E> = heze_fixture("beacon_state");
-        state.slot = Slot::new(SLOT / 32 * 32);
-        let blocks = HashMap::from([
-            (SLOT, block.as_ssz_bytes()),
-            (SLOT + 1, block_at(SLOT + 1, PAYLOAD, PAYLOAD + 1).as_ssz_bytes()),
-        ]);
-        let node = node_without_blobs(
-            "heze",
-            blocks,
-            envelope.as_ssz_bytes(),
-            Some(state.as_ssz_bytes()),
-            network,
-        )
-        .await;
-        HezeChain {
-            node,
-            root,
-            block,
-            envelope,
-            state,
-        }
-    }
-
-    fn additional(e: &DecoratedEvent) -> &AdditionalData {
-        e.meta
-            .as_ref()
-            .and_then(|m| m.client.as_ref())
-            .and_then(|c| c.additional_data.as_ref())
-            .unwrap()
-    }
-
-    #[tokio::test]
-    async fn heze_blocks_are_derived_without_eth1_data_and_at_their_spec_root() {
-        let chain = heze_chain("hezenet").await;
-        let cannon_type = CannonType::BeaconApiEthV2BeaconBlock;
-        let deriver = deriver_with(cannon_type, Arc::clone(&chain.node)).await;
-
-        let events = deriver
-            .process_slot(SLOT, slot_events(cannon_type))
-            .await
-            .unwrap();
-
-        let [event] = events.as_slice() else {
-            panic!("one block event, got {}", events.len());
-        };
-        let Some(Data::EthV2BeaconBlockV2(block)) = &event.data else {
-            panic!("block payload");
-        };
-        assert_eq!(
-            block.version,
-            xatu_proto::xatu::eth::v2::BlockVersion::Heze as i32
-        );
-        let Some(xatu_proto::xatu::eth::v2::event_block_v2::Message::GloasBlock(message)) = &block.message
-        else {
-            panic!("heze blocks use the gloas message");
-        };
-        let body = message.body.as_ref().unwrap();
-        assert_eq!(body.eth1_data, None);
-        assert_eq!(
-            body.parent_execution_requests
-                .as_ref()
-                .unwrap()
-                .validator_pq_registrations
-                .len(),
-            chain
-                .block
-                .message
-                .body
-                .parent_execution_requests
-                .validator_pq_registrations
-                .len()
-        );
-        let AdditionalData::EthV2BeaconBlockV2(extra) = additional(event) else {
-            panic!("block additional data");
-        };
-        assert_eq!(extra.version, "heze");
-        assert_eq!(extra.block_root, format!("{:#x}", chain.root));
-        assert_eq!(extra.payload_present.as_ref().map(|v| v.value), Some(true));
-        assert_eq!(
-            extra.total_bytes.as_ref().map(|v| v.value),
-            Some(chain.block.message.as_ssz_bytes().len() as u64)
-        );
-    }
-
-    #[tokio::test]
-    async fn heze_pq_registration_requests_are_derived_from_the_envelope() {
-        let chain = heze_chain("hezenet").await;
-        let requests = &chain.envelope.message.execution_requests;
-
-        let cannon_type = CannonType::BeaconApiEthV2BeaconBlockExecutionRequestValidatorPqRegistration;
-        let deriver = deriver_with(cannon_type, Arc::clone(&chain.node)).await;
-        let events = deriver
-            .process_slot(SLOT, slot_events(cannon_type))
-            .await
-            .unwrap();
-        assert_eq!(events.len(), requests.validator_pq_registrations.len());
-        for (i, (event, want)) in events
-            .iter()
-            .zip(requests.validator_pq_registrations.iter())
-            .enumerate()
-        {
-            let Some(Data::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(r)) = &event.data else {
-                panic!("validator PQ registration payload");
-            };
-            assert_eq!(
-                r.pq_data.as_ref().unwrap().value,
-                alloy_primitives::hex::encode_prefixed(&want.pq_data[..])
-            );
-            assert_eq!(
-                r.validator_pubkey.as_ref().unwrap().value,
-                alloy_primitives::hex::encode_prefixed(want.validator_pubkey.as_serialized())
-            );
-            let AdditionalData::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(extra) =
-                additional(event)
-            else {
-                panic!("validator PQ registration additional data");
-            };
-            assert_eq!(extra.position_in_block.as_ref().map(|v| v.value), Some(i as u64));
-            assert_eq!(
-                extra.block_number.as_ref().map(|v| v.value),
-                Some(chain.envelope.message.payload.block_number)
-            );
-            let block = extra.block.as_ref().unwrap();
-            assert_eq!(
-                (block.version.as_str(), block.root.clone()),
-                ("heze", format!("{:#x}", chain.root))
-            );
-        }
-
-        let cannon_type = CannonType::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPqRegistration;
-        let deriver = deriver_with(cannon_type, Arc::clone(&chain.node)).await;
-        let events = deriver
-            .process_slot(SLOT, slot_events(cannon_type))
-            .await
-            .unwrap();
-        let got: Vec<_> = events
-            .iter()
-            .map(|e| match &e.data {
-                Some(Data::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(r)) => {
-                    r.pq_data.as_ref().unwrap().value.clone()
-                }
-                _ => panic!("builder PQ registration payload"),
-            })
-            .collect();
-        let want: Vec<_> = requests
-            .builder_pq_registrations
-            .iter()
-            .map(|r| format!("{:#x}", r.pq_data))
-            .collect();
-        assert_eq!(got, want);
-    }
-
-    #[tokio::test]
-    async fn gloas_state_derivers_read_heze_states() {
-        let chain = heze_chain("hezenet").await;
-        let cannon_type = CannonType::BeaconApiEthV1BeaconStateBuilder;
-        let deriver = deriver_with(cannon_type, Arc::clone(&chain.node)).await;
-        let Derive::Epochs { events, .. } = spec(cannon_type).unwrap().derive else {
-            unreachable!("builders derive per epoch");
-        };
-
-        let events = deriver.process_epoch(SLOT / 32, events).await.unwrap();
-
-        let pubkeys: Vec<_> = events
-            .iter()
-            .map(|e| match &e.data {
-                Some(Data::EthV1BeaconStateBuilder(b)) => b.pubkey.clone(),
-                _ => panic!("builder payload"),
-            })
-            .collect();
-        let want: Vec<_> = chain
-            .state
-            .builders
-            .iter()
-            .map(|b| alloy_primitives::hex::encode_prefixed(b.pubkey.as_serialized()))
-            .collect();
-        assert_ne!(want.len(), 0);
-        assert_eq!(pubkeys, want);
     }
 
     #[tokio::test(start_paused = true)]

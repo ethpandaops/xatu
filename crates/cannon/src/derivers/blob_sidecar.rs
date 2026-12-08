@@ -188,6 +188,7 @@ impl Deriver {
             }
         };
         let ctx = &*self.ctx;
+        let message = block.block.message();
         Ok(blobs
             .iter()
             .enumerate()
@@ -199,8 +200,8 @@ impl Deriver {
                         blob: hex0x(&b.blob),
                         index: u64v(index as u64),
                         block_root: root(&block.root),
-                        block_parent_root: root(&block.block.parent_root()),
-                        proposer_index: u64v(block.block.proposer_index()),
+                        block_parent_root: root(&message.parent_root()),
+                        proposer_index: u64v(message.proposer_index()),
                         kzg_commitment: ssz_hex(&b.commitment),
                         kzg_proof: hex0x(&[0u8; 48]),
                     }),
@@ -296,13 +297,9 @@ pub(super) fn blob_commitments(block: &Block) -> usize {
     if block.block.fork_name_unchecked().gloas_enabled() {
         return gloas_bid(&block.block).map_or(0, |bid| bid.blob_kzg_commitments.len());
     }
-    match block
-        .block
-        .lighthouse()
-        .map(|b| b.message().body().blob_kzg_commitments())
-    {
-        Some(Ok(c)) => c.len(),
-        _ => 0,
+    match block.block.message().body().blob_kzg_commitments() {
+        Ok(c) => c.len(),
+        Err(_) => 0,
     }
 }
 

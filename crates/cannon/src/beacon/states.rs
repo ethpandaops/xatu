@@ -5,12 +5,8 @@ use eth2::{
     mixin::RequestAccept,
     types::{Accept, StateId},
 };
-use ssz::Decode;
 use types::BeaconState;
-use xatu_ethereum::{
-    beacon::{self as eth_beacon, error},
-    heze,
-};
+use xatu_ethereum::beacon::{self as eth_beacon, error};
 
 use crate::gloas::GloasEpochState;
 
@@ -21,12 +17,6 @@ pub(super) const MAX_BEACON_STATE_SSZ_SIZE: usize = 1 << 30;
 impl BeaconNode {
     async fn fetch_state(&self, state_id: &str, fork: &str) -> Result<BeaconState<E>> {
         let spec = Arc::clone(&self.meta()?.spec);
-        let (_, bytes) = self.fetch_state_ssz(state_id, &[fork]).await?;
-        BeaconState::from_ssz_bytes(&bytes, &spec)
-            .map_err(|e| anyhow!("failed to decode beacon state {state_id}: {e:?}"))
-    }
-
-    async fn fetch_state_ssz(&self, state_id: &str, forks: &[&str]) -> Result<(String, Vec<u8>)> {
         let id = StateId::from_str(state_id).map_err(|e| anyhow!(e))?;
         let path = self.client.get_debug_beacon_states_path(id).map_err(error)?;
         let mut response = self
@@ -36,11 +26,8 @@ impl BeaconNode {
             .map_err(error)
             .with_context(|| format!("failed to open beacon state {state_id}"))?;
         let version = eth_beacon::consensus_version(&response);
-        if !forks.contains(&version.as_str()) {
-            bail!(
-                "beacon state {state_id} has consensus version {version:?}, expected {}",
-                forks.join(" or ")
-            );
+        if version != fork {
+            bail!("beacon state {state_id} has consensus version {version:?}, expected {fork}");
         }
         let too_large =
             || anyhow!("beacon state {state_id} is larger than {MAX_BEACON_STATE_SSZ_SIZE} bytes");
@@ -59,7 +46,8 @@ impl BeaconNode {
             }
             bytes.extend_from_slice(&chunk);
         }
-        Ok((version, bytes))
+        BeaconState::from_ssz_bytes(&bytes, &spec)
+            .map_err(|e| anyhow!("failed to decode beacon state {state_id}: {e:?}"))
     }
 
     pub(crate) async fn gloas_epoch_state(&self, state_id: &str) -> Result<Arc<GloasEpochState>> {
@@ -71,18 +59,9 @@ impl BeaconNode {
             .try_get_with(state_id.to_string(), async {
                 let _permit = self.state_sem.acquire().await?;
                 let start = Instant::now();
-                let reduced = match self.fetch_state_ssz(state_id, &["gloas", "heze"]).await? {
-                    (version, bytes) if version == "heze" => heze::BeaconState::<E>::from_ssz_bytes(&bytes)
-                        .map(|s| GloasEpochState::from_heze(&s))
-                        .map_err(|e| anyhow!("failed to decode beacon state {state_id}: {e:?}"))?,
-                    (_, bytes) => {
-                        let spec = Arc::clone(&self.meta()?.spec);
-                        let state = BeaconState::from_ssz_bytes(&bytes, &spec)
-                            .map_err(|e| anyhow!("failed to decode beacon state {state_id}: {e:?}"))?;
-                        GloasEpochState::new(&state)
-                            .with_context(|| format!("failed to decode beacon state {state_id}"))?
-                    }
-                };
+                let state = self.fetch_state(state_id, "gloas").await?;
+                let reduced = GloasEpochState::new(&state)
+                    .with_context(|| format!("failed to decode beacon state {state_id}"))?;
                 self.metrics
                     .state_fetch
                     .with_label_values(&self.labels())

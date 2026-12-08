@@ -1404,46 +1404,6 @@ message ClientMeta {
     string block_hash = 4 [ json_name = "block_hash" ];
   }
 
-  // AdditionalEthV2BeaconBlockExecutionRequestValidatorPqRegistrationData
-  // contains additional data on EIP-8483 execution request validator PQ
-  // registrations derived from beacon blocks.
-  message AdditionalEthV2BeaconBlockExecutionRequestValidatorPqRegistrationData {
-    // Block contains the information about the block that we are deriving the
-    // execution request validator PQ registration from.
-    BlockIdentifier block = 1;
-
-    // PositionInBlock is the index of the registration within the block's
-    // validator PQ registration requests.
-    google.protobuf.UInt64Value position_in_block = 2
-        [ json_name = "position_in_block" ];
-
-    // Execution block number from the execution payload.
-    google.protobuf.UInt64Value block_number = 3 [ json_name = "block_number" ];
-
-    // Execution block hash from the execution payload (hex encoded).
-    string block_hash = 4 [ json_name = "block_hash" ];
-  }
-
-  // AdditionalEthV2BeaconBlockExecutionRequestBuilderPqRegistrationData
-  // contains additional data on EIP-8483 execution request builder PQ
-  // registrations derived from beacon blocks.
-  message AdditionalEthV2BeaconBlockExecutionRequestBuilderPqRegistrationData {
-    // Block contains the information about the block that we are deriving the
-    // execution request builder PQ registration from.
-    BlockIdentifier block = 1;
-
-    // PositionInBlock is the index of the registration within the block's
-    // builder PQ registration requests.
-    google.protobuf.UInt64Value position_in_block = 2
-        [ json_name = "position_in_block" ];
-
-    // Execution block number from the execution payload.
-    google.protobuf.UInt64Value block_number = 3 [ json_name = "block_number" ];
-
-    // Execution block hash from the execution payload (hex encoded).
-    string block_hash = 4 [ json_name = "block_hash" ];
-  }
-
   // AdditionalEthV2BeaconBlockExecutionRequestBuilderExitData contains
   // additional data on EIP-8282 execution request builder exits derived from
   // beacon blocks.
@@ -2650,10 +2610,6 @@ message ClientMeta {
     AdditionalEthV1BeaconBlockRewardData eth_v1_beacon_phase0_block_reward = 138 [ json_name = "BEACON_API_ETH_V1_BEACON_PHASE0_BLOCK_REWARD" ];
 
     AdditionalLibP2PTraceGoodbyeData libp2p_trace_goodbye = 139 [ json_name = "LIBP2P_TRACE_GOODBYE" ];
-
-    // EIP-8483 (Heze) PQ registration execution requests.
-    AdditionalEthV2BeaconBlockExecutionRequestValidatorPqRegistrationData eth_v2_beacon_block_execution_request_validator_pq_registration = 143 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION" ];
-    AdditionalEthV2BeaconBlockExecutionRequestBuilderPqRegistrationData eth_v2_beacon_block_execution_request_builder_pq_registration = 144 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION" ];
   }
 
   // ModuleName contains the name of the module that sent the event.
@@ -2963,10 +2919,6 @@ message Event {
     // unincluded, and per-peer blob transaction announcements seen by mimicry.
     MEMPOOL_TRANSACTION_REMOVED = 152;
     MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT = 153;
-
-    // EIP-8483 (Heze) PQ registration execution requests.
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION = 189;
-    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION = 190;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3811,12 +3763,6 @@ message DecoratedEvent {
         [ json_name = "MEMPOOL_TRANSACTION_REMOVED" ];
     MempoolBlobTransactionAnnouncement mempool_blob_transaction_announcement = 274
         [ json_name = "MEMPOOL_BLOB_TRANSACTION_ANNOUNCEMENT" ];
-
-    // EIP-8483 (Heze) PQ registration execution requests.
-    xatu.eth.v1.HezeValidatorPqRegistrationRequest eth_v2_beacon_block_execution_request_validator_pq_registration = 310
-        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION" ];
-    xatu.eth.v1.HezeBuilderPqRegistrationRequest eth_v2_beacon_block_execution_request_builder_pq_registration = 311
-        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION" ];
   };
 }
 

@@ -6,21 +6,21 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use eth2::types::BlockId;
 use prometheus::GaugeVec;
-use types::{BeaconStateError, ExecPayload, FullPayloadRef, Hash256, Slot};
+use types::{ExecPayload, Hash256, SignedBeaconBlock, Slot};
 use xatu_common::metrics;
 use xatu_proto::xatu::{
     self as x, BackfillingBlockMarker, CannonLocation, CannonType, cannon_location::Data,
 };
 
 use crate::{
-    beacon::{BeaconNode, E, get_block_ssz},
+    beacon::{BeaconNode, E},
     config::BlockIteratorConfig,
     coordinator::Coordinator,
     gloas,
     iterator::Direction,
 };
 use xatu_common::duration;
-use xatu_ethereum::{beacon::error, beacon_block::SignedBlock};
+use xatu_ethereum::beacon::error;
 
 struct BlockMetrics {
     backfill_block: GaugeVec,
@@ -64,7 +64,7 @@ pub(crate) struct Position {
 
 pub(crate) struct Ceiling {
     beacon: Arc<BeaconNode>,
-    blocks: moka::future::Cache<String, Arc<SignedBlock<E>>>,
+    blocks: moka::future::Cache<String, Arc<SignedBeaconBlock<E>>>,
 }
 
 impl Ceiling {
@@ -94,12 +94,15 @@ impl Ceiling {
         if block.fork_name_unchecked().gloas_enabled() {
             return self.payload_parent_number(&block).await;
         }
-        execution_payload(&block)
+        block
+            .message()
+            .body()
+            .execution_payload()
             .map(|p| p.block_number())
             .map_err(|e| anyhow!("failed to read execution block number from finalized beacon block: {e:?}"))
     }
 
-    async fn block(&self, identifier: &str) -> Result<Option<Arc<SignedBlock<E>>>> {
+    async fn block(&self, identifier: &str) -> Result<Option<Arc<SignedBeaconBlock<E>>>> {
         if let Some(block) = self.blocks.get(identifier).await {
             return Ok(Some(block));
         }
@@ -108,7 +111,10 @@ impl Ceiling {
             Err(_) => BlockId::Slot(Slot::new(identifier.parse().context("invalid block identifier")?)),
         };
         let spec = Arc::clone(&self.beacon.meta()?.spec);
-        let Some(block) = get_block_ssz(&self.beacon.client, id, &spec)
+        let Some(block) = self
+            .beacon
+            .client
+            .get_beacon_blocks_ssz::<E>(id, &spec)
             .await
             .map_err(error)?
         else {
@@ -123,7 +129,7 @@ impl Ceiling {
 
     // A Gloas block's own payload is not final until a finalized descendant builds on it, and the bid names
     // the payload it builds on only by hash, so the number comes from the ancestor that revealed it.
-    async fn payload_parent_number(&self, block: &SignedBlock<E>) -> Result<u64> {
+    async fn payload_parent_number(&self, block: &SignedBeaconBlock<E>) -> Result<u64> {
         let (target, _) = gloas::bid_hashes(block)
             .map_err(|e| anyhow!("{e:?}"))
             .context("failed to read execution payload bid from finalized beacon block")?;
@@ -141,14 +147,20 @@ impl Ceiling {
                     .map(|(_, hash)| hash)
                     .map_err(|e| anyhow!("{e:?}"))
             } else {
-                execution_payload(&ancestor)
+                ancestor
+                    .message()
+                    .body()
+                    .execution_payload()
                     .map(|p| p.block_hash())
                     .map_err(|e| anyhow!("{e:?}"))
             }
             .with_context(|| format!("failed to read execution block hash of beacon block {identifier}"))?;
             if hash == target {
                 if !gloas {
-                    return execution_payload(&ancestor)
+                    return ancestor
+                        .message()
+                        .body()
+                        .execution_payload()
                         .map(|p| p.block_number())
                         .map_err(|e| {
                             anyhow!(
@@ -180,18 +192,9 @@ impl Ceiling {
             .with_context(|| {
                 format!("failed to fetch execution payload envelope for beacon block {identifier}")
             })?
-            .map(|e| e.payload().block_number)
+            .map(|e| e.message.payload.block_number)
             .ok_or_else(|| anyhow!("beacon block {identifier} has no execution payload envelope"))
     }
-}
-
-fn execution_payload(block: &SignedBlock<E>) -> Result<FullPayloadRef<'_, E>, BeaconStateError> {
-    block
-        .lighthouse()
-        .ok_or(BeaconStateError::IncorrectStateVariant)?
-        .message()
-        .body()
-        .execution_payload()
 }
 
 pub(crate) struct BackfillingBlock {
@@ -596,7 +599,7 @@ pub(crate) mod tests {
         codec::CompressionEncoding,
         transport::{Server, server::TcpIncoming},
     };
-    use types::{BeaconBlock, ChainSpec, ForkName, SignedBeaconBlock};
+    use types::{BeaconBlock, ChainSpec, ForkName};
     use xatu_proto::xatu::coordinator_server::{self, CoordinatorServer};
 
     use super::*;

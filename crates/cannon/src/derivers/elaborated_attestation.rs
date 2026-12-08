@@ -22,7 +22,7 @@ impl Deriver {
         let spe = ctx.slots_per_epoch();
         let id = ctx.block_identifier(block);
         let mut events = Vec::new();
-        let attestations: Vec<AttestationRef<'_, E>> = block.block.attestations();
+        let attestations: Vec<AttestationRef<'_, E>> = block.block.message().body().attestations().collect();
         for (position, attestation) in attestations.into_iter().enumerate() {
             let data = attestation.data();
             let slot = data.slot.as_u64();

@@ -5,12 +5,9 @@ use eth2::{
     mixin::RequestAccept,
     types::{Accept, BlockId, GenericResponse},
 };
-use types::{ForkName, Hash256, SignedExecutionPayloadEnvelope};
-use xatu_ethereum::{
-    beacon::{self as eth_beacon, error, is_status},
-    beacon_block::{SignedBlock, SignedEnvelope},
-    heze,
-};
+use ssz::Decode;
+use types::{Hash256, SignedBeaconBlock, SignedExecutionPayloadEnvelope};
+use xatu_ethereum::beacon::{self as eth_beacon, error, is_status};
 
 use super::{BEACON_MODULE, BeaconNode, E, SharedEnvelope};
 
@@ -59,24 +56,18 @@ impl BeaconNode {
             Err(e) => return Err(error(e)),
         };
         let version = eth_beacon::consensus_version(&response);
-        let fork = match version.as_str() {
-            "gloas" => ForkName::Gloas,
-            "heze" => ForkName::Heze,
-            _ => bail!("execution payload envelope not available for block version {version}"),
-        };
+        if version != "gloas" && version != "heze" {
+            bail!("execution payload envelope not available for block version {version}");
+        }
         let ssz = eth_beacon::is_ssz(&response);
         let bytes = response.bytes().await?;
         let envelope = if ssz {
-            SignedEnvelope::from_ssz_bytes_by_fork(&bytes, fork)
+            SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes(&bytes)
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e:?}"))?
-        } else if fork == ForkName::Heze {
-            serde_json::from_slice::<GenericResponse<heze::SignedExecutionPayloadEnvelope<E>>>(&bytes)
-                .map(|r| SignedEnvelope::Heze(r.data))
-                .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
         } else {
             serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelope<E>>>(&bytes)
-                .map(|r| SignedEnvelope::Gloas(r.data))
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
+                .data
         };
         let applied = self
             .payload_applied(block_id)
@@ -144,12 +135,12 @@ impl BeaconNode {
     }
 }
 
-pub(crate) fn gloas_bid(block: &SignedBlock<E>) -> Result<&types::ExecutionPayloadBidGloas<E>> {
-    match block.signed_execution_payload_bid() {
-        Some(b) => Ok(&b.message),
-        None if !block.fork_name_unchecked().gloas_enabled() => {
-            bail!("block version {} predates gloas", block.fork_name_unchecked())
+pub(crate) fn gloas_bid(block: &SignedBeaconBlock<E>) -> Result<&types::ExecutionPayloadBidGloas<E>> {
+    match block {
+        SignedBeaconBlock::Gloas(b) => Ok(&b.message.body.signed_execution_payload_bid.message),
+        b if !b.fork_name_unchecked().gloas_enabled() => {
+            bail!("block version {} predates gloas", b.fork_name_unchecked())
         }
-        None => bail!("gloas block is missing its execution payload bid"),
+        _ => bail!("gloas block is missing its execution payload bid"),
     }
 }

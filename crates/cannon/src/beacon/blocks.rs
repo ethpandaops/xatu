@@ -1,13 +1,9 @@
 use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow, bail};
-use eth2::{
-    BeaconNodeHttpClient,
-    mixin::{RequestAccept, ResponseOptional},
-    types::{Accept, BlockId},
-};
-use types::{ChainSpec, EthSpec, Hash256, SignedBeaconBlock, SignedBlindedBeaconBlock, Slot, Transactions};
-use xatu_ethereum::{beacon::error, beacon_block::SignedBlock};
+use eth2::types::BlockId;
+use types::{EthSpec, Hash256, SignedBeaconBlock, SignedBlindedBeaconBlock, Slot, Transactions};
+use xatu_ethereum::beacon::error;
 
 use super::{BeaconNode, Block, E, SharedBlock};
 
@@ -58,13 +54,18 @@ impl BeaconNode {
 
     async fn fetch_block(&self, slot: u64) -> Result<SharedBlock> {
         let spec = Arc::clone(&self.meta()?.spec);
-        let block = get_block_ssz(&self.client, BlockId::Slot(Slot::new(slot)), &spec)
+        let block = self
+            .client
+            .get_beacon_blocks_ssz::<E>(BlockId::Slot(Slot::new(slot)), &spec)
             .await
             .map_err(|e| match e.status().map(|s| s.as_u16()) {
                 Some(503) => anyhow!("beacon node is syncing"),
                 _ => error(e),
             })?;
-        Ok(block.map(|block| Arc::new(Block::new(block))))
+        Ok(block.map(|mut block| {
+            let root = block_root(&mut block);
+            Arc::new(Block { block, root })
+        }))
     }
 
     async fn confirm_missed_slot(&self, slot: u64) -> Result<()> {
@@ -101,28 +102,6 @@ impl BeaconNode {
             "beacon node has no block at slot {slot} nor in the {lookahead} slots after it to confirm the slot is empty"
         )
     }
-}
-
-/// `GET beacon/blocks/{block_id}` as SSZ, returning `None` on a 404. Lighthouse's
-/// [`BeaconNodeHttpClient::get_beacon_blocks_ssz`] decodes Heze blocks as an earlier draft of the
-/// fork, so they decode through [`SignedBlock`] instead.
-pub(crate) async fn get_block_ssz(
-    client: &BeaconNodeHttpClient,
-    block_id: BlockId,
-    spec: &ChainSpec,
-) -> Result<Option<SignedBlock<E>>, eth2::Error> {
-    let path = client.get_beacon_blocks_path(block_id)?;
-    let Some(response) = client
-        .get_response(path, |b| b.accept(Accept::Ssz))
-        .await
-        .optional()?
-    else {
-        return Ok(None);
-    };
-    let bytes = response.bytes().await?;
-    SignedBlock::from_ssz_bytes(&bytes, spec)
-        .map(Some)
-        .map_err(eth2::Error::InvalidSsz)
 }
 
 // `ssz_types` hashes byte lists one byte at a time, so the transactions root is computed from whole

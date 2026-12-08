@@ -73,18 +73,16 @@ impl ChainSpec {
         })
     }
 
-    pub(crate) fn fork_at(&self, epoch: u64) -> Result<&'static str> {
-        FORK_ORDER
-            .iter()
-            .rev()
-            .find(|f| self.fork_epochs.get(**f).is_some_and(|e| *e <= epoch))
-            .copied()
-            .ok_or_else(|| anyhow!("no active fork"))
-    }
-
     pub(crate) fn gloas_active_at(&self, epoch: u64) -> Result<bool> {
-        let current = self.fork_at(epoch)?;
-        Ok(FORK_ORDER.iter().position(|f| *f == current) >= FORK_ORDER.iter().position(|f| *f == "gloas"))
+        let current = FORK_ORDER
+            .iter()
+            .rposition(|f| self.fork_epochs.get(*f).is_some_and(|e| *e <= epoch))
+            .ok_or_else(|| anyhow!("no active fork"))?;
+        Ok(current
+            >= FORK_ORDER
+                .iter()
+                .position(|f| *f == "gloas")
+                .unwrap_or(usize::MAX))
     }
 }
 

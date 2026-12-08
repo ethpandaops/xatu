@@ -107,7 +107,7 @@ pub(crate) const DERIVERS: &[Spec] = &[
         start_log_name: None,
         derive: Derive::Epochs {
             events: Events::Slots(|d, block, _| {
-                ready(Ok(block_operations::proposer_slashing_events(&d.ctx, block))).boxed()
+                ready(block_operations::proposer_slashing_events(&d.ctx, block)).boxed()
             }),
             look_ahead: LookAhead::Blocks,
         },
@@ -134,7 +134,7 @@ pub(crate) const DERIVERS: &[Spec] = &[
         start_log_name: None,
         derive: Derive::Epochs {
             events: Events::Slots(|d, block, _| {
-                ready(Ok(block_operations::voluntary_exit_events(&d.ctx, block))).boxed()
+                ready(block_operations::voluntary_exit_events(&d.ctx, block)).boxed()
             }),
             look_ahead: LookAhead::Blocks,
         },
@@ -161,7 +161,7 @@ pub(crate) const DERIVERS: &[Spec] = &[
         start_log_name: None,
         derive: Derive::Epochs {
             events: Events::Slots(|d, block, _| {
-                ready(Ok(block_operations::deposit_events(&d.ctx, block))).boxed()
+                ready(block_operations::deposit_events(&d.ctx, block)).boxed()
             }),
             look_ahead: LookAhead::Blocks,
         },
@@ -1061,72 +1061,6 @@ pub(crate) const DERIVERS: &[Spec] = &[
         },
         marker: |data| match data {
             Data::EthV2BeaconBlockExecutionRequestBuilderExit(d) => d.backfilling_checkpoint_marker,
-            _ => None,
-        },
-    },
-    Spec {
-        config_key: "executionRequestValidatorPqRegistration",
-        cannon_type: T::BeaconApiEthV2BeaconBlockExecutionRequestValidatorPqRegistration,
-        module: "cannon/event/beacon/eth/v2/execution_request_validator_pq_registration",
-        label: Some("Execution request validator PQ registration"),
-        fork: "gloas",
-        iterator_look_ahead: 3,
-        iterator_start: IteratorStart::AtFork,
-        single_epoch: false,
-        logs_failed_epoch: false,
-        start_log_name: None,
-        derive: Derive::Epochs {
-            events: Events::Slots(|d, block, slot| {
-                d.envelope_events(block, slot, |ctx, id, _, envelope| {
-                    Ok(gloas::validator_pq_registrations(ctx, id, envelope))
-                })
-                .boxed()
-            }),
-            look_ahead: LookAhead::Blocks,
-        },
-        location: |marker| {
-            Data::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(
-                x::CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration {
-                    backfilling_checkpoint_marker: marker,
-                },
-            )
-        },
-        marker: |data| match data {
-            Data::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(d) => {
-                d.backfilling_checkpoint_marker
-            }
-            _ => None,
-        },
-    },
-    Spec {
-        config_key: "executionRequestBuilderPqRegistration",
-        cannon_type: T::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPqRegistration,
-        module: "cannon/event/beacon/eth/v2/execution_request_builder_pq_registration",
-        label: Some("Execution request builder PQ registration"),
-        fork: "gloas",
-        iterator_look_ahead: 3,
-        iterator_start: IteratorStart::AtFork,
-        single_epoch: false,
-        logs_failed_epoch: false,
-        start_log_name: None,
-        derive: Derive::Epochs {
-            events: Events::Slots(|d, block, slot| {
-                d.envelope_events(block, slot, |ctx, id, _, envelope| {
-                    Ok(gloas::builder_pq_registrations(ctx, id, envelope))
-                })
-                .boxed()
-            }),
-            look_ahead: LookAhead::Blocks,
-        },
-        location: |marker| {
-            Data::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(
-                x::CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration {
-                    backfilling_checkpoint_marker: marker,
-                },
-            )
-        },
-        marker: |data| match data {
-            Data::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(d) => d.backfilling_checkpoint_marker,
             _ => None,
         },
     },

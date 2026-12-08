@@ -1,11 +1,11 @@
 use std::{collections::HashMap, sync::Arc, thread};
 
 use anyhow::{Result, anyhow, bail};
-use types::{ChainSpec, ExecutionBlockHash};
-use xatu_ethereum::beacon_block::{SignedBlock, SignedEnvelope};
+use ssz::Decode;
+use types::{ChainSpec, ExecutionBlockHash, SignedBeaconBlock, SignedExecutionPayloadEnvelope};
 
 use super::e2store::decompress;
-use crate::beacon::{Block, E};
+use crate::beacon::{Block, E, block_root};
 
 fn decode_parallel<T: Send>(
     raw: &HashMap<u64, Vec<u8>>,
@@ -47,21 +47,22 @@ pub(super) fn decode_blocks(
 ) -> Result<HashMap<u64, Arc<Block>>> {
     decode_parallel(raw, |slot, compressed| {
         let ssz = decompress(compressed)?;
-        let block = SignedBlock::<E>::from_ssz_bytes(&ssz, spec)
+        let mut block = SignedBeaconBlock::<E>::from_ssz_bytes(&ssz, spec)
             .map_err(|e| anyhow!("failed to decode block: {e:?}"))?;
         let got = block.slot().as_u64();
         if got != slot {
             bail!("block decodes to slot {got}");
         }
-        Ok(Arc::new(Block::new(block)))
+        let root = block_root(&mut block);
+        Ok(Arc::new(Block { block, root }))
     })
 }
 
-pub(super) fn has_envelopes(block: &SignedBlock<E>) -> bool {
+pub(super) fn has_envelopes(block: &SignedBeaconBlock<E>) -> bool {
     block.fork_name_unchecked().gloas_enabled()
 }
 
-fn bid_hashes(block: &SignedBlock<E>) -> Result<(ExecutionBlockHash, ExecutionBlockHash)> {
+fn bid_hashes(block: &SignedBeaconBlock<E>) -> Result<(ExecutionBlockHash, ExecutionBlockHash)> {
     crate::gloas::bid_hashes(block).map_err(|_| {
         anyhow!(
             "{} block has no execution payload bid",
@@ -70,7 +71,7 @@ fn bid_hashes(block: &SignedBlock<E>) -> Result<(ExecutionBlockHash, ExecutionBl
     })
 }
 
-type Envelope = Option<Arc<SignedEnvelope<E>>>;
+type Envelope = Option<Arc<SignedExecutionPayloadEnvelope<E>>>;
 
 pub(super) fn decode_envelopes(
     blocks: &HashMap<u64, Arc<Block>>,
@@ -88,20 +89,20 @@ pub(super) fn decode_envelopes(
     let decoded = decode_parallel(raw, |slot, compressed| {
         let block = &blocks[&slot];
         let ssz = decompress(compressed)?;
-        let envelope = SignedEnvelope::<E>::from_ssz_bytes_by_fork(&ssz, block.block.fork_name_unchecked())
+        let envelope = SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes(&ssz)
             .map_err(|e| anyhow!("failed to decode envelope: {e:?}"))?;
-        if envelope.beacon_block_root() != block.root {
+        if envelope.message.beacon_block_root != block.root {
             bail!(
                 "envelope commits to block {:?}, not {:?}",
-                envelope.beacon_block_root(),
+                envelope.message.beacon_block_root,
                 block.root
             );
         }
         let (_, hash) = bid_hashes(&block.block)?;
-        if envelope.payload().block_hash != hash {
+        if envelope.message.payload.block_hash != hash {
             bail!(
                 "envelope payload hash {:?} does not match bid block hash {:?}",
-                envelope.payload().block_hash.into_root(),
+                envelope.message.payload.block_hash.into_root(),
                 hash.into_root()
             );
         }

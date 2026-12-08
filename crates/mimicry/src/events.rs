@@ -8,11 +8,10 @@ use alloy_eips::{
     eip4844::DATA_GAS_PER_BLOB,
     eip7594::BlobTransactionSidecarVariant,
 };
-use alloy_primitives::{B256, Bytes};
+use alloy_primitives::B256;
 use anyhow::{Result, anyhow, bail};
 use xatu_common::bytes::hex0x;
 use xatu_ethereum::client_version::find_semver;
-use xatu_frametx::FrameTransaction;
 use xatu_proto::{
     Timestamp,
     pbjson_types::{Int64Value, StringValue, UInt32Value, UInt64Value},
@@ -60,20 +59,6 @@ impl MempoolTransaction for PooledTransaction {
     }
 }
 
-pub(crate) enum Received<T> {
-    Transaction(T),
-    Frame { tx: Box<FrameTransaction>, raw: Bytes },
-}
-
-impl<T: MempoolTransaction> Received<T> {
-    pub(crate) fn hash(&self) -> B256 {
-        match self {
-            Self::Transaction(tx) => tx.mempool_hash(),
-            Self::Frame { tx, .. } => tx.hash,
-        }
-    }
-}
-
 pub(crate) fn shift(time: SystemTime, drift_ms: i64) -> SystemTime {
     let delta = Duration::from_millis(drift_ms.unsigned_abs());
     if drift_ms >= 0 { time + delta } else { time - delta }
@@ -84,16 +69,13 @@ fn drift_ms(meta: &ClientMeta) -> i64 {
 }
 
 pub(crate) fn transaction_event<T: MempoolTransaction>(
-    tx: &Received<T>,
+    tx: &T,
     mut meta: ClientMeta,
     chain_id: u64,
 ) -> (DecoratedEvent, Option<anyhow::Error>) {
     let now = shift(SystemTime::now(), drift_ms(&meta));
-    let (raw, extra) = match tx {
-        Received::Transaction(tx) => (hex0x(&tx.encoded_2718()), transaction_data(tx, chain_id)),
-        Received::Frame { tx, raw } => (hex0x(raw), Ok(frame_transaction_data(tx, raw))),
-    };
-    let err = match extra {
+    let raw = hex0x(&tx.encoded_2718());
+    let err = match transaction_data(tx, chain_id) {
         Ok(extra) => {
             meta.additional_data = Some(AdditionalData::MempoolTransactionV2(extra));
             None
@@ -165,40 +147,6 @@ fn transaction_data<T: MempoolTransaction>(
         extra.blob_sidecars_empty_size = empty.to_string();
     }
     Ok(extra)
-}
-
-fn frame_transaction_data(tx: &FrameTransaction, raw: &[u8]) -> AdditionalMempoolTransactionV2Data {
-    let mut extra = AdditionalMempoolTransactionV2Data {
-        hash: format!("{:#x}", tx.hash),
-        from: tx.sender.to_checksum(None),
-        nonce: Some(UInt64Value { value: tx.nonce_seq }),
-        gas: tx.max_gas().ok().map(|value| UInt64Value { value }),
-        size: raw.len().to_string(),
-        r#type: Some(UInt32Value {
-            value: u32::from(xatu_frametx::TX_TYPE),
-        }),
-        gas_tip_cap: tx.fees.max_priority_fee_per_gas.to_string(),
-        ..Default::default()
-    };
-    if tx.blob_versioned_hashes.is_empty() {
-        return extra;
-    }
-    extra.blob_gas = Some(UInt64Value { value: tx.blob_gas() });
-    extra.blob_hashes = tx
-        .blob_versioned_hashes
-        .iter()
-        .map(|h| format!("{h:#x}"))
-        .collect();
-    if let Some(blobs) = &tx.blobs {
-        let size: usize = blobs.iter().map(|b| b.len()).sum();
-        let empty: usize = blobs
-            .iter()
-            .map(|b| xatu_common::bytes::count_consecutive_empty_bytes(b, 4))
-            .sum();
-        extra.blob_sidecars_size = size.to_string();
-        extra.blob_sidecars_empty_size = empty.to_string();
-    }
-    extra
 }
 
 pub(crate) fn node_record_event(status: &ExecutionNodeStatus, mut meta: ClientMeta) -> DecoratedEvent {

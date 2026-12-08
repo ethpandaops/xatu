@@ -1,4 +1,4 @@
-//! Beacon blocks as xatu `EventBlockV2` messages, shared by the sentry and cannon block events.
+//! Lighthouse beacon blocks as xatu `EventBlockV2` messages, shared by the sentry and cannon block events.
 
 use anyhow::{Result, bail};
 use ssz::Encode;
@@ -7,8 +7,8 @@ use types::{
     BeaconBlockBodyBellatrix, BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyElectra,
     BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockRef, BuilderDepositRequest, BuilderExitRequest,
     ConsolidationRequest, Deposit, DepositRequest, Eth1Data, EthSpec, ExecutionRequestsElectra,
-    ExecutionRequestsGloas, Hash256, IndexedAttestationRef, KzgCommitment, PayloadAttestation,
-    PayloadAttestationData, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas, SignedVoluntaryExit,
+    ExecutionRequestsGloas, Hash256, IndexedAttestationRef, KzgCommitment, PayloadAttestationData,
+    SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas, SignedVoluntaryExit,
     SyncAggregate, Withdrawal, WithdrawalRequest,
 };
 use xatu_proto::{
@@ -20,9 +20,6 @@ use xatu_proto::{
 };
 
 use xatu_common::bytes::hex0x;
-
-pub use crate::block::{SignedBlock, SignedEnvelope};
-use crate::heze;
 
 fn root(h: &Hash256) -> String {
     hex0x(h.as_slice())
@@ -194,8 +191,6 @@ fn requests<'a>(
             .collect(),
         builder_deposits,
         builder_exits,
-        validator_pq_registrations: Vec::new(),
-        builder_pq_registrations: Vec::new(),
     }
 }
 
@@ -219,51 +214,6 @@ pub fn gloas_execution_requests<E: EthSpec>(r: &ExecutionRequestsGloas<E>) -> ev
         r.builder_deposits.iter().map(builder_deposit).collect(),
         r.builder_exits.iter().map(builder_exit).collect(),
     )
-}
-
-/// Heze execution requests, including the builder and PQ registration requests.
-pub fn heze_execution_requests<E: EthSpec>(r: &heze::ExecutionRequests<E>) -> ev1::ElectraExecutionRequests {
-    ev1::ElectraExecutionRequests {
-        validator_pq_registrations: r
-            .validator_pq_registrations
-            .iter()
-            .map(validator_pq_registration)
-            .collect(),
-        builder_pq_registrations: r
-            .builder_pq_registrations
-            .iter()
-            .map(builder_pq_registration)
-            .collect(),
-        ..requests(
-            r.deposits.iter(),
-            r.withdrawals.iter(),
-            r.consolidations.iter(),
-            r.builder_deposits.iter().map(builder_deposit).collect(),
-            r.builder_exits.iter().map(builder_exit).collect(),
-        )
-    }
-}
-
-/// A Heze validator PQ registration request.
-pub fn validator_pq_registration(
-    r: &heze::ValidatorPqRegistrationRequest,
-) -> ev1::HezeValidatorPqRegistrationRequest {
-    ev1::HezeValidatorPqRegistrationRequest {
-        source_address: sv(checksum(&r.source_address)),
-        validator_pubkey: sv(hex0x(&r.validator_pubkey.serialize())),
-        pq_data: sv(hex0x(&r.pq_data)),
-    }
-}
-
-/// A Heze builder PQ registration request.
-pub fn builder_pq_registration(
-    r: &heze::BuilderPqRegistrationRequest,
-) -> ev1::HezeBuilderPqRegistrationRequest {
-    ev1::HezeBuilderPqRegistrationRequest {
-        source_address: sv(checksum(&r.source_address)),
-        builder_pubkey: sv(hex0x(&r.builder_pubkey.serialize())),
-        pq_data: sv(root(&r.pq_data)),
-    }
 }
 
 /// A Gloas builder deposit request.
@@ -446,37 +396,17 @@ fn gloas_body<E: EthSpec>(b: &BeaconBlockBodyGloas<E>) -> ev2::BeaconBlockBodyGl
         sync_aggregate: sync_aggregate(&b.sync_aggregate),
         bls_to_execution_changes: bls_changes(&b.bls_to_execution_changes),
         signed_execution_payload_bid: Some(signed_bid(&b.signed_execution_payload_bid)),
-        payload_attestations: payload_attestations(&b.payload_attestations),
+        payload_attestations: b
+            .payload_attestations
+            .iter()
+            .map(|a| ev1::PayloadAttestation {
+                aggregation_bits: hex0x(&a.aggregation_bits.as_ssz_bytes()),
+                data: payload_attestation_data(&a.data),
+                signature: hex0x(&a.signature.serialize()),
+            })
+            .collect(),
         parent_execution_requests: Some(gloas_execution_requests(&b.parent_execution_requests)),
     })
-}
-
-fn payload_attestations<E: EthSpec>(a: &[PayloadAttestation<E>]) -> Vec<ev1::PayloadAttestation> {
-    a.iter()
-        .map(|a| ev1::PayloadAttestation {
-            aggregation_bits: hex0x(&a.aggregation_bits.as_ssz_bytes()),
-            data: payload_attestation_data(&a.data),
-            signature: hex0x(&a.signature.serialize()),
-        })
-        .collect()
-}
-
-fn heze_body<E: EthSpec>(b: &heze::BeaconBlockBody<E>) -> ev2::BeaconBlockBodyGloas {
-    ev2::BeaconBlockBodyGloas {
-        randao_reveal: hex0x(&b.randao_reveal.serialize()),
-        eth1_data: None,
-        graffiti: hex0x(&b.graffiti.0),
-        proposer_slashings: Vec::new(),
-        attester_slashings: attester_slashings(b.attester_slashings.iter()),
-        attestations: attestations(b.attestations.iter()),
-        deposits: Vec::new(),
-        voluntary_exits: exits(&b.voluntary_exits),
-        sync_aggregate: sync_aggregate(&b.sync_aggregate),
-        bls_to_execution_changes: bls_changes(&b.bls_to_execution_changes),
-        signed_execution_payload_bid: Some(signed_bid(&b.signed_execution_payload_bid)),
-        payload_attestations: payload_attestations(&b.payload_attestations),
-        parent_execution_requests: Some(heze_execution_requests(&b.parent_execution_requests)),
-    }
 }
 
 macro_rules! block {
@@ -494,14 +424,8 @@ macro_rules! block {
     };
 }
 
-/// A Heze block's `EventBlockV2` version and message: the Gloas message without `eth1_data` and
-/// `deposits`. Proposer slashings are always left empty.
-pub fn heze_message<E: EthSpec>(m: &heze::BeaconBlock<E>) -> (BlockVersion, Message) {
-    block!(m, Heze, GloasBlock, ev2::BeaconBlockGloas, heze_body)
-}
-
 /// A block's `EventBlockV2` version and message. Proposer slashings are always left empty, and
-/// Lighthouse's Heze variant, which predates the Heze this crate decodes, is rejected.
+/// Heze blocks are not supported yet.
 pub fn message<E: EthSpec>(block: BeaconBlockRef<'_, E>) -> Result<(BlockVersion, Message)> {
     Ok(match block {
         BeaconBlockRef::Base(m) => block!(m, Phase0, Phase0Block, ev1::BeaconBlockV2, phase0_body),
@@ -529,11 +453,8 @@ pub fn message<E: EthSpec>(block: BeaconBlockRef<'_, E>) -> Result<(BlockVersion
 }
 
 /// A signed block as an `EventBlockV2`, with an all-zero signature written as an empty string.
-pub fn event_block_v2<E: EthSpec>(block: &SignedBlock<E>) -> Result<ev2::EventBlockV2> {
-    let (version, message) = match block {
-        SignedBlock::Lighthouse(b) => message(b.message())?,
-        SignedBlock::Heze(b) => heze_message(&b.message),
-    };
+pub fn event_block_v2<E: EthSpec>(block: &SignedBeaconBlock<E>) -> Result<ev2::EventBlockV2> {
+    let (version, message) = message(block.message())?;
     let signature = block.signature().serialize();
     Ok(ev2::EventBlockV2 {
         signature: if signature.iter().all(|b| *b == 0) {

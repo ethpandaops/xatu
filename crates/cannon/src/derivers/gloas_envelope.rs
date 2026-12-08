@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use xatu_ethereum::beacon_block::SignedEnvelope;
+use types::SignedExecutionPayloadEnvelope;
 use xatu_proto::xatu::{BlockIdentifier, DecoratedEvent};
 
 use super::Deriver;
@@ -9,7 +9,7 @@ use crate::{
 };
 
 pub(super) type EnvelopeEvents =
-    fn(&Ctx, &BlockIdentifier, u64, &SignedEnvelope<E>) -> Result<Vec<DecoratedEvent>>;
+    fn(&Ctx, &BlockIdentifier, u64, &SignedExecutionPayloadEnvelope<E>) -> Result<Vec<DecoratedEvent>>;
 
 impl Deriver {
     pub(super) async fn envelope_events(

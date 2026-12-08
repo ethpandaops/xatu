@@ -192,9 +192,9 @@ derivers:
   # backfill where it is, since every block below it is as unavailable; the
   # backfill is tried once more each time cannon starts, in case the node has
   # been re-synced with deeper history. A range that merely failed is retried as
-  # before. The parked range is lost: a range that straddles the oldest block
-  # the node keeps takes up to maxRangeSize - 1 blocks it would have served down
-  # with it, so set toBlock to where the node's history starts when you know it.
+  # before. A range that straddles the fork or the oldest block the node keeps
+  # keeps the blocks above it, which are found one block at a time; set toBlock
+  # to where the node's history starts when you know it to skip that search.
   execution:
     # low cardinality → larger range
     block:           { enabled: true, iterator: { maxRangeSize: 500, backfill: { enabled: true, toBlock: 0 } } }

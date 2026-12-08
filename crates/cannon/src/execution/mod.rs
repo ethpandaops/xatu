@@ -219,6 +219,35 @@ impl ExecutionDeriver {
                     );
                     return Err(e);
                 }
+                // The fork that introduced the data, or the oldest block a node keeps, can fall
+                // inside a range, and the blocks above it are still served.
+                let unserved_to = match self.served_top(position).await? {
+                    Some((from, events)) => {
+                        output
+                            .send_rows(events, self.cfg.rows_per_event())
+                            .await
+                            .context("failed to send events")?;
+                        from - 1
+                    }
+                    None => position.to,
+                };
+                // Backfilling into blocks the node never had or has pruned goes nowhere: every
+                // block below this one is as unavailable, so the backfill stops here rather than
+                // walking down to genesis a range at a time. At the head the range is skipped and
+                // the deriver carries on, because the blocks above it are the ones that matter.
+                if position.direction == Direction::Backfill {
+                    self.iterator.stop_backfill(position, &format!("{e:#}")).await?;
+                } else {
+                    tracing::warn!(
+                        module = self.dataset.module,
+                        r#type = self.cannon_type().as_str_name(),
+                        from = position.from,
+                        to = unserved_to,
+                        error = format!("{e:#}"),
+                        "Skipping a block range the node cannot serve"
+                    );
+                    self.iterator.update_location(position).await?;
+                }
                 UNAVAILABLE_RANGES
                     .with_label_values(&[
                         self.cannon_type().as_str_name(),
@@ -226,22 +255,7 @@ impl ExecutionDeriver {
                         position.direction.as_str(),
                     ])
                     .inc();
-                // Backfilling into blocks the node never had or has pruned goes nowhere: every
-                // block below this one is as unavailable, so the backfill stops here rather than
-                // walking down to genesis a range at a time. At the head the range is skipped and
-                // the deriver carries on, because the blocks above it are the ones that matter.
-                if position.direction == Direction::Backfill {
-                    return self.iterator.stop_backfill(position, &format!("{e:#}")).await;
-                }
-                tracing::warn!(
-                    module = self.dataset.module,
-                    r#type = self.cannon_type().as_str_name(),
-                    from = position.from,
-                    to = position.to,
-                    error = format!("{e:#}"),
-                    "Skipping a block range the node cannot serve"
-                );
-                return self.iterator.update_location(position).await;
+                return Ok(());
             }
             Err(e) => {
                 tracing::error!(
@@ -258,6 +272,45 @@ impl ExecutionDeriver {
             .await
             .context("failed to send events")?;
         self.iterator.update_location(position).await
+    }
+
+    /// The events of the blocks at the top of a range the node reported it cannot serve, and the
+    /// first of those blocks, when the node serves its top block. The blocks a node will not serve
+    /// are the ones below a fork or below the oldest block it keeps, so they are a run at the
+    /// bottom of the range and the first served block is found by halving. A range that does not
+    /// split that way is treated as unavailable as a whole.
+    async fn served_top(&self, position: Position) -> Result<Option<(u64, Vec<DecoratedEvent>)>> {
+        if !self.serves(position.to).await? {
+            return Ok(None);
+        }
+        let (mut unserved, mut served) = (position.from, position.to);
+        while served - unserved > 1 {
+            let block = unserved + (served - unserved) / 2;
+            if self.serves(block).await? {
+                served = block;
+            } else {
+                unserved = block;
+            }
+        }
+        match self
+            .process_range(Position {
+                from: served,
+                ..position
+            })
+            .await
+        {
+            Ok(events) => Ok(Some((served, events))),
+            Err(e) if e.downcast_ref::<cryo::Unavailable>().is_some() => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn serves(&self, block: u64) -> Result<bool> {
+        match self.cryo.collect(self.dataset, block, block).await {
+            Ok(_) => Ok(true),
+            Err(e) if e.downcast_ref::<cryo::Unavailable>().is_some() => Ok(false),
+            Err(e) => Err(e),
+        }
     }
 
     async fn process_range(&self, position: Position) -> Result<Vec<DecoratedEvent>> {
@@ -334,5 +387,99 @@ mod tests {
         assert!(!unavailable.reported_twice(position(10, 19)));
         assert!(!unavailable.reported_twice(position(10, 19)));
         assert!(!unavailable.reported_twice(position(10, 19)));
+    }
+
+    async fn deriver(
+        typ: CannonType,
+        node: &cryo::tests::StubNode,
+        store: &iterator::tests::Store,
+    ) -> ExecutionDeriver {
+        use crate::config::{BlockIteratorBackfillConfig, BlockIteratorConfig, CryoConfig};
+        let dataset = datasets::ALL.iter().find(|d| d.cannon_type == typ).unwrap();
+        let beacon = iterator::tests::beacon(Arc::new(std::sync::atomic::AtomicU64::new(100))).await;
+        ExecutionDeriver {
+            dataset,
+            cfg: ExecutionDeriverConfig::default(),
+            iterator: BackfillingBlock::new(
+                typ,
+                iterator::tests::coordinator(store).await,
+                Arc::clone(&beacon),
+                Arc::new(Ceiling::new(Arc::clone(&beacon))),
+                BlockIteratorConfig {
+                    max_range_size: 10,
+                    backfill: BlockIteratorBackfillConfig {
+                        enabled: true,
+                        to_block: 0,
+                    },
+                },
+            ),
+            cryo: Arc::new(
+                cryo::Runner::new(CryoConfig::default(), node.url.clone(), vec![dataset]).unwrap(),
+            ),
+            ctx: Arc::new(Ctx::new(
+                beacon,
+                xatu_proto::xatu::ClientMeta::default(),
+                Arc::new(std::sync::atomic::AtomicI64::new(0)),
+            )),
+            unavailable: Unavailable {
+                after: Duration::ZERO,
+                ..Unavailable::default()
+            },
+        }
+    }
+
+    // A deriver running across the fork that introduced block access lists gets a range that
+    // starts before it, and the blocks after the fork in that range are still collected.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_range_across_the_fork_keeps_the_blocks_after_it() {
+        let node = cryo::tests::stub_node(1_000, |block| match block {
+            ..95 => serde_json::json!({"code": -32001, "message": "pre-fork"}),
+            _ => serde_json::json!([]),
+        })
+        .await;
+        let store = iterator::tests::Store::new(None);
+        let deriver = deriver(CannonType::ExecutionCanonicalBalAccounts, &node, &store).await;
+        let across = Position {
+            from: 90,
+            to: 99,
+            direction: Direction::Head,
+        };
+        let before = Position {
+            from: 80,
+            to: 89,
+            direction: Direction::Head,
+        };
+
+        let first_served = |served: Option<(u64, Vec<DecoratedEvent>)>| served.map(|(from, _)| from);
+        assert_eq!(first_served(deriver.served_top(across).await.unwrap()), Some(95));
+        assert_eq!(first_served(deriver.served_top(before).await.unwrap()), None);
+    }
+
+    // The counter is of ranges skipped or parked, so a park the coordinator did not store is not
+    // one, however often it is tried.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_park_that_did_not_happen_is_not_counted() {
+        let typ = CannonType::ExecutionCanonicalBalNonceChanges;
+        let node =
+            cryo::tests::stub_node(1_000, |_| serde_json::json!({"code": 4444, "message": "pruned"})).await;
+        let store =
+            iterator::tests::Store::older(Some(iterator::new_location(typ, "7", 100, 60, false).unwrap()));
+        let deriver = deriver(typ, &node, &store).await;
+        let position = deriver.iterator.next().await.unwrap();
+        assert_eq!(position.direction, Direction::Backfill);
+        let output = Output::new(Vec::new(), "test".into());
+        let counted = || {
+            UNAVAILABLE_RANGES
+                .with_label_values(&[typ.as_str_name(), deriver.ctx.beacon.network_name(), "backfill"])
+                .get()
+        };
+        let before = counted();
+
+        for _ in 0..4 {
+            assert!(deriver.step(&output, position).await.is_err());
+        }
+
+        assert!(!store.backfill_complete());
+        assert_eq!(counted() - before, 0.0);
     }
 }

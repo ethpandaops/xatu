@@ -164,17 +164,21 @@ impl Runner {
             // One eth_getBlockAccessList per block answers every block access list dataset, so
             // the first deriver to reach a range collects it and the others read that.
             Collect::BlockAccessList => {
-                let shared = self.block_access_lists.get(&(from, to)).await.is_some();
-                BLOCK_ACCESS_LIST_COLLECTIONS
-                    .with_label_values(&[if shared { "true" } else { "false" }])
-                    .inc();
-                self.block_access_lists
-                    .try_get_with((from, to), self.collect_block_access_lists(from, to))
+                let entry = self
+                    .block_access_lists
+                    .entry((from, to))
+                    .or_try_insert_with(self.collect_block_access_lists(from, to))
                     .await
                     .map_err(|e| match e.downcast_ref::<Unavailable>() {
                         Some(_) => anyhow::Error::new(Unavailable(format!("{e:#}"))),
                         None => anyhow!("{e:#}"),
-                    })
+                    })?;
+                // Derivers that arrive together wait on the one collection, and only the deriver
+                // that made it gets a fresh entry.
+                BLOCK_ACCESS_LIST_COLLECTIONS
+                    .with_label_values(&[if entry.is_fresh() { "false" } else { "true" }])
+                    .inc();
+                Ok(entry.into_value())
             }
         }
     }
@@ -446,7 +450,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::HashSet;
 
     use super::*;
@@ -990,5 +994,98 @@ mod tests {
         let err = runner.collect(dataset("blocks"), 6, 5).await.err().unwrap();
 
         assert_eq!(err.to_string(), "invalid range: to (5) < from (6)");
+    }
+
+    pub(crate) struct StubNode {
+        pub(crate) url: String,
+        pub(crate) bal_calls: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    pub(crate) async fn stub_node(
+        head: u64,
+        bal: impl Fn(u64) -> serde_json::Value + Clone + Send + Sync + 'static,
+    ) -> StubNode {
+        use axum::{Json, Router, routing::post};
+        use serde_json::{Value, json};
+        let bal_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let calls = Arc::clone(&bal_calls);
+        let answer = move |request: Value| {
+            let calls = Arc::clone(&calls);
+            let bal = bal.clone();
+            async move {
+                let id = request["id"].clone();
+                let block = request["params"][0]
+                    .as_str()
+                    .and_then(|n| u64::from_str_radix(n.trim_start_matches("0x"), 16).ok())
+                    .unwrap_or_default();
+                let result = match request["method"].as_str().unwrap_or_default() {
+                    "eth_chainId" => json!("0x7"),
+                    "eth_blockNumber" => json!(format!("{head:#x}")),
+                    "eth_getBlockAccessList" => {
+                        calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        tokio::time::sleep(Duration::from_millis(100)).await;
+                        let answer = bal(block);
+                        if answer.get("code").is_some() {
+                            return json!({"jsonrpc": "2.0", "id": id, "error": answer});
+                        }
+                        answer
+                    }
+                    "eth_getBlockByNumber" => {
+                        let zero = format!("0x{:064x}", 0);
+                        json!({
+                            "hash": format!("0x{block:064x}"), "parentHash": zero, "sha3Uncles": zero,
+                            "miner": format!("0x{:040x}", 0), "stateRoot": zero, "transactionsRoot": zero,
+                            "receiptsRoot": zero, "logsBloom": format!("0x{}", "0".repeat(512)),
+                            "difficulty": "0x0", "number": format!("{block:#x}"), "gasLimit": "0x1",
+                            "gasUsed": "0x0", "timestamp": "0x1", "extraData": "0x", "mixHash": zero,
+                            "nonce": "0x0000000000000000", "baseFeePerGas": "0x1", "uncles": [],
+                            "transactions": [], "size": "0x1"
+                        })
+                    }
+                    other => {
+                        return json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": other}});
+                    }
+                };
+                json!({"jsonrpc": "2.0", "id": id, "result": result})
+            }
+        };
+        let app = Router::new().route(
+            "/",
+            post(move |Json(request): Json<Value>| {
+                let answer = answer.clone();
+                async move { Json(answer(request).await) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        StubNode { url, bal_calls }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn derivers_that_collect_a_range_together_count_as_one_collection_and_five_shared() {
+        let node = stub_node(1_000, |_| serde_json::json!([])).await;
+        let bal: Vec<&'static Dataset> = ALL
+            .iter()
+            .filter(|d| matches!(d.collect, Collect::BlockAccessList))
+            .collect();
+        let runner = Arc::new(Runner::new(CryoConfig::default(), node.url.clone(), bal.clone()).unwrap());
+        runner.head_block().await.unwrap();
+        let shared = || BLOCK_ACCESS_LIST_COLLECTIONS.with_label_values(&["true"]).get();
+        let before = shared();
+
+        let tasks: Vec<_> = bal
+            .into_iter()
+            .map(|dataset| {
+                let runner = Arc::clone(&runner);
+                tokio::spawn(async move { runner.collect(dataset, 10_010, 10_019).await.map(|_| ()) })
+            })
+            .collect();
+        for task in tasks {
+            task.await.unwrap().unwrap();
+        }
+
+        assert_eq!(node.bal_calls.load(std::sync::atomic::Ordering::SeqCst), 10);
+        assert_eq!(shared() - before, 5.0);
     }
 }

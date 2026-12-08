@@ -352,7 +352,11 @@ impl BackfillingBlock {
             // Nothing left to do in either direction: the lag gauge would otherwise hold
             // whatever it last reported for as long as the deriver runs. The backfill is parked
             // rather than finished when the flag says the node ran out above the floor.
-            self.park_backfill_lag(cursor.backfill_complete);
+            self.park_backfill_lag(
+                self.config.backfill.enabled
+                    && cursor.backfill_complete
+                    && cursor.backfilled_to.is_some_and(|backfill| backfill > floor),
+            );
             let sleep = self.beacon.duration_to_next_epoch() + Duration::from_secs(5);
             tracing::info!(
                 module = MODULE,
@@ -657,7 +661,7 @@ fn marker(location: &CannonLocation) -> Result<BackfillingBlockMarker> {
     }))
 }
 
-fn new_location(
+pub(crate) fn new_location(
     typ: CannonType,
     network_id: &str,
     finalized: u64,
@@ -846,10 +850,10 @@ pub(crate) mod tests {
             }
         }
 
-        fn older() -> Self {
+        pub(crate) fn older(location: Option<CannonLocation>) -> Self {
             Self {
                 drops_backfill_complete: true,
-                ..Self::new(None)
+                ..Self::new(location)
             }
         }
 
@@ -858,7 +862,7 @@ pub(crate) mod tests {
             (m.finalized_block, m.backfill_block)
         }
 
-        fn backfill_complete(&self) -> bool {
+        pub(crate) fn backfill_complete(&self) -> bool {
             marker(self.location.lock().unwrap().as_ref().unwrap())
                 .unwrap()
                 .backfill_complete
@@ -962,7 +966,7 @@ pub(crate) mod tests {
         SignedBeaconBlock::from_block(block, Signature::empty()).as_ssz_bytes()
     }
 
-    async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {
+    pub(crate) async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {
         beacon_at(Arc::new(AtomicU64::new(1)), finalized_execution_block).await
     }
 
@@ -1230,6 +1234,38 @@ pub(crate) mod tests {
         assert!(store.backfill_complete());
     }
 
+    // An operator who accepts the gap moves toBlock up to where the backfill parked, as the
+    // example config advises, and the backfill is then finished rather than parked above it.
+    #[tokio::test(start_paused = true)]
+    async fn a_backfill_parked_at_its_floor_is_not_reported_parked() {
+        let typ = CannonType::ExecutionCanonicalBalCodeChanges;
+        let beacon = beacon(Arc::new(AtomicU64::new(100))).await;
+        let network = beacon.network_name().to_string();
+        let store = Store::new(Some(new_location(typ, "7", 100, 60, true).unwrap()));
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(beacon)),
+            BlockIteratorConfig {
+                max_range_size: 10,
+                backfill: BlockIteratorBackfillConfig {
+                    enabled: true,
+                    to_block: 60,
+                },
+            },
+        );
+
+        let idle = tokio::time::timeout(Duration::from_secs(600), iterator.next()).await;
+
+        assert!(idle.is_err(), "{idle:?}");
+        let parked = METRICS
+            .backfill_parked
+            .with_label_values(&[typ.as_str_name(), network.as_str()])
+            .get();
+        assert_eq!(parked, 0.0);
+    }
+
     // A coordinator that predates backfill_complete stores the rest of the marker and drops the
     // flag, so the write reports success and the backfill is not parked. Moving the position
     // below the range instead would walk down to genesis a range at a time, which is what parking
@@ -1238,7 +1274,7 @@ pub(crate) mod tests {
     async fn a_backfill_that_cannot_be_parked_fails_rather_than_walking_down() {
         let typ = CannonType::ExecutionCanonicalBalAccounts;
         let beacon = beacon(Arc::new(AtomicU64::new(100))).await;
-        let store = Store::older();
+        let store = Store::older(None);
         let iterator = BackfillingBlock::new(
             typ,
             coordinator(&store).await,

@@ -13,7 +13,6 @@ workspace = true
 xatu-clickhouse.workspace = true
 xatu-common.workspace = true
 xatu-ethereum = { workspace = true, features = ["beacon", "beacon-block", "wallclock"] }
-xatu-frametx.workspace = true
 xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-eips = { workspace = true, features = ["k256"] }

@@ -10,7 +10,7 @@ use reth_eth_wire::{
     BlockBodies, BlockHeaders, EthMessageID, EthVersion, GetBlockBodies, GetBlockHeaders,
     GetPooledTransactions, GetReceipts, GetReceipts70, HelloMessage, HelloMessageWithProtocols,
     NewPooledTransactionHashes68, P2PStream, PooledTransactions, Receipts69, Receipts70, StatusMessage,
-    UnauthedP2PStream, errors::P2PStreamError, message::RequestPair,
+    Transactions, UnauthedP2PStream, errors::P2PStreamError, message::RequestPair,
 };
 use reth_network_peers::NodeRecord;
 use secp256k1::SecretKey;
@@ -23,7 +23,7 @@ use xatu_ethereum::devp2p::{self, encode};
 
 use crate::{
     bootstrap::{Bootstrap, WireReceipt},
-    events::{BroadcastTransaction, PooledTransaction, Received},
+    events::{BroadcastTransaction, PooledTransaction},
 };
 
 const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -31,14 +31,14 @@ const STATUS_TIMEOUT: Duration = Duration::from_secs(30);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 type Stream = P2PStream<ECIESStream<TcpStream>>;
-type PooledResult = std::result::Result<Vec<Received<PooledTransaction>>, String>;
+type PooledResult = std::result::Result<Vec<PooledTransaction>, String>;
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<PooledResult>>>>;
 
 pub(crate) trait SessionHandler: Send + Sync {
     fn on_hello(&self, hello: &HelloMessage);
     fn on_status(&self, hello: &HelloMessage, status: &StatusMessage) -> impl Future<Output = ()> + Send;
     fn on_announcement(&self, hashes: NewPooledTransactionHashes68) -> impl Future<Output = ()> + Send;
-    fn on_transactions(&self, txs: Vec<Received<BroadcastTransaction>>) -> impl Future<Output = ()> + Send;
+    fn on_transactions(&self, txs: Vec<BroadcastTransaction>) -> impl Future<Output = ()> + Send;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -79,7 +79,7 @@ pub(crate) struct PooledRequest {
 }
 
 impl PooledRequest {
-    pub(crate) async fn response(mut self) -> Result<Vec<Received<PooledTransaction>>> {
+    pub(crate) async fn response(mut self) -> Result<Vec<PooledTransaction>> {
         let Some(rx) = self.response.take() else {
             return Err(anyhow!("connection closed"));
         };
@@ -275,8 +275,8 @@ impl Session {
                     self.status_sent = true;
                 }
             }
-            EthMessageID::Transactions => match decode_transactions::<BroadcastTransaction>(buf) {
-                Ok(txs) => handler.on_transactions(txs).await,
+            EthMessageID::Transactions => match Transactions::<BroadcastTransaction>::decode(buf) {
+                Ok(txs) => handler.on_transactions(txs.0).await,
                 Err(e) => tracing::error!(error = %e, "failed to decode transactions"),
             },
             EthMessageID::NewPooledTransactionHashes => {
@@ -385,7 +385,7 @@ impl Session {
     }
 
     fn pooled_transactions(&self, body: &[u8]) {
-        let decoded = RequestPair::decode_with(&mut &body[..], decode_transactions::<PooledTransaction>);
+        let decoded = RequestPair::decode_with(&mut &body[..], Vec::<PooledTransaction>::decode);
         let (request_id, result) = match decoded {
             Ok(pair) => (pair.request_id, Ok(pair.message)),
             Err(e) => {
@@ -403,184 +403,10 @@ impl Session {
     }
 }
 
-fn decode_transactions<T: Decodable>(buf: &mut &[u8]) -> alloy_rlp::Result<Vec<Received<T>>> {
-    let mut list = Header::decode_bytes(buf, true)?;
-    let mut transactions = Vec::new();
-    while !list.is_empty() {
-        let mut item = next_item(&mut &list[..])?;
-        let envelope = Header::decode_bytes(&mut item, false).ok();
-        transactions.push(match envelope {
-            Some(raw) if raw.first() == Some(&xatu_frametx::TX_TYPE) => {
-                next_item(&mut list)?;
-                let tx = xatu_frametx::decode(raw)
-                    .map_err(|_| alloy_rlp::Error::Custom("invalid frame transaction"))?;
-                Received::Frame {
-                    tx: Box::new(tx),
-                    raw: alloy_primitives::Bytes::copy_from_slice(raw),
-                }
-            }
-            _ => Received::Transaction(T::decode(&mut list)?),
-        });
-    }
-    Ok(transactions)
-}
-
-fn next_item<'a>(buf: &mut &'a [u8]) -> alloy_rlp::Result<&'a [u8]> {
-    let start = *buf;
-    let header = Header::decode(buf)?;
-    if buf.len() < header.payload_length {
-        return Err(alloy_rlp::Error::InputTooShort);
-    }
-    *buf = &buf[header.payload_length..];
-    Ok(&start[..start.len() - buf.len()])
-}
-
 fn request_id(mut body: &[u8]) -> Result<u64> {
     let header = Header::decode(&mut body)?;
     if !header.list {
         bail!("expected list");
     }
     Ok(u64::decode(&mut body)?)
-}
-
-#[cfg(test)]
-mod tests {
-    use xatu_proto::xatu::{
-        ClientMeta,
-        client_meta::{AdditionalData, AdditionalMempoolTransactionV2Data},
-    };
-
-    use super::*;
-
-    const DYNAMIC_FEE_TX: &str = "02f8698501a5cdc3058293490e0e825208944d713ded9ad1cf80e4a439f168fd79e8504536e28080c001a06501dfe3910a599a5d92368f8d64f9ce72d675a31ff436b8f3e8cebe881bb7e6a0419df4095d204b3f719ba942313621a1c3fe7e372208b600dba89d1ea1468ae5";
-    const FRAME_TX: &str = "06f8e18501a5cdc305c08301717f9487f4e342fa4a02ba22d2cceaf889e74897d464cef866ca010380c4821388808080de02049420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080dc02049420a518a530f6c882288b7eb134d5a67a02e7908cc201808080de02809420a518a530f6c882288b7eb134d5a67a02e7908cc4827530808080f848f846018080b84101257063ab5e3dc0bbbb13cd3a82121e324232051af202968a1686a0e5f4b028eb32623a330d787d0a9160a7a26a98c2b968960036daa5040278014fd03edd0ef3cd8705e28155b2e8008477359400c0";
-
-    fn hex(s: &str) -> Vec<u8> {
-        alloy_primitives::hex::decode(s).unwrap_or_else(|e| unreachable!("{e}"))
-    }
-
-    fn rlp_list(items: &[Vec<u8>]) -> Vec<u8> {
-        let mut out = Vec::new();
-        Header {
-            list: true,
-            payload_length: items.iter().map(Vec::len).sum(),
-        }
-        .encode(&mut out);
-        for item in items {
-            out.extend_from_slice(item);
-        }
-        out
-    }
-
-    fn rlp_items(mut list: &[u8]) -> Vec<Vec<u8>> {
-        let mut payload = Header::decode_bytes(&mut list, true).unwrap_or_else(|e| unreachable!("{e}"));
-        let mut items = Vec::new();
-        while !payload.is_empty() {
-            items.push(
-                next_item(&mut payload)
-                    .unwrap_or_else(|e| unreachable!("{e}"))
-                    .to_vec(),
-            );
-        }
-        items
-    }
-
-    fn mempool(event: &xatu_proto::xatu::DecoratedEvent) -> AdditionalMempoolTransactionV2Data {
-        match event
-            .meta
-            .as_ref()
-            .and_then(|m| m.client.as_ref())
-            .and_then(|c| c.additional_data.clone())
-        {
-            Some(AdditionalData::MempoolTransactionV2(data)) => data,
-            _ => unreachable!("mempool transaction event"),
-        }
-    }
-
-    #[test]
-    fn pooled_transactions_carry_frame_transactions() {
-        let frame = hex(FRAME_TX);
-        let mut fields = rlp_items(&frame[1..]);
-        let blob_hash = B256::left_padding_from(&[0x01, 0xaa]);
-        *fields.last_mut().unwrap_or_else(|| unreachable!()) = rlp_list(&[alloy_rlp::encode(blob_hash)]);
-        let blob_payload = rlp_list(&fields);
-        let mut blob = vec![0u8; 131_072];
-        blob[0] = 1;
-        let mut wrapped = vec![xatu_frametx::TX_TYPE];
-        wrapped.extend(rlp_list(&[
-            blob_payload.clone(),
-            alloy_rlp::encode(1u64),
-            rlp_list(&[alloy_rlp::encode(&blob[..])]),
-            rlp_list(&[alloy_rlp::encode(&[0u8; 48][..])]),
-            rlp_list(&[]),
-        ]));
-        let body = |envelopes: &[Vec<u8>]| {
-            let list = rlp_list(
-                &envelopes
-                    .iter()
-                    .map(|e| alloy_rlp::encode(&e[..]))
-                    .collect::<Vec<_>>(),
-            );
-            rlp_list(&[alloy_rlp::encode(1u64), list])
-        };
-        let unknown_type = body(&[hex(DYNAMIC_FEE_TX), frame.clone(), vec![0x7f, 0xc0]]);
-        assert!(
-            RequestPair::decode_with(&mut &unknown_type[..], decode_transactions::<PooledTransaction>)
-                .is_err()
-        );
-        let body = body(&[hex(DYNAMIC_FEE_TX), frame.clone(), wrapped.clone()]);
-
-        let pair = RequestPair::decode_with(&mut &body[..], decode_transactions::<PooledTransaction>)
-            .unwrap_or_else(|e| unreachable!("{e}"));
-        assert_eq!(pair.message.len(), 3);
-        let events: Vec<_> = pair
-            .message
-            .iter()
-            .map(|tx| crate::events::transaction_event(tx, ClientMeta::default(), 0x1_a5cd_c305))
-            .collect();
-        assert!(events.iter().all(|(_, err)| err.is_none()));
-
-        let dynamic_fee = mempool(&events[0].0);
-        assert_eq!(
-            dynamic_fee.hash,
-            "0xd5fdc36e1076bc05ff7b397aeaece0395d5005236413fca57b88f8001e35f987"
-        );
-        assert_eq!(dynamic_fee.r#type.map(|t| t.value), Some(2));
-
-        let tx = mempool(&events[1].0);
-        assert_eq!(
-            tx.hash,
-            "0xf855ff365dc91ce3c2c928c49a6854cb31d177ea3b7f12145aa3b8468a204bcc"
-        );
-        assert_eq!(tx.r#type.map(|t| t.value), Some(6));
-        assert_eq!(tx.from, "0x87F4e342FA4a02bA22D2CCeaF889E74897d464cE");
-        assert_eq!(tx.nonce.map(|n| n.value), Some(0x1717f));
-        assert_eq!(tx.gas.map(|g| g.value), Some(0x14385));
-        assert_eq!(tx.gas_tip_cap, "2000000000");
-        assert_eq!(
-            (tx.gas_price.as_str(), tx.gas_fee_cap.as_str(), tx.to.as_str()),
-            ("", "", "")
-        );
-        assert_eq!((tx.value.as_str(), tx.call_data_size.as_str()), ("", ""));
-        assert_eq!(tx.size, "228");
-        assert_eq!(
-            events[1].0.data,
-            Some(xatu_proto::xatu::decorated_event::Data::MempoolTransactionV2(
-                format!("0x{FRAME_TX}")
-            ))
-        );
-
-        let with_blob = mempool(&events[2].0);
-        let mut typed = vec![xatu_frametx::TX_TYPE];
-        typed.extend_from_slice(&blob_payload);
-        assert_eq!(
-            with_blob.hash,
-            format!("{:#x}", alloy_primitives::keccak256(&typed))
-        );
-        assert_eq!(with_blob.blob_hashes, vec![format!("{blob_hash:#x}")]);
-        assert_eq!(with_blob.blob_gas.map(|g| g.value), Some(131_072));
-        assert_eq!(with_blob.blob_sidecars_size, "131072");
-        assert_eq!(with_blob.blob_sidecars_empty_size, "131071");
-        assert_eq!(with_blob.size, wrapped.len().to_string());
-    }
 }

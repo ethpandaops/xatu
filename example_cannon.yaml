@@ -73,7 +73,16 @@ ethereum:
 # collects through one connection, so requestsPerSecond and maxConcurrentRequests
 # are limits across the process, not per deriver.
 # requestsPerSecond 0 = unlimited (cap only to be polite on a shared RPC node;
-# the trace/read datasets are node-compute-bound, not rate-bound).
+# the trace/read datasets are node-compute-bound, not rate-bound). A node that
+# rate-limits fails a whole range once one request runs out of retries, so set
+# it below the node's limit: with every execution deriver on, mainnet takes
+# about 9.5 requests a block, so a backfill at these ranges needs about 5/s,
+# and head keeps up at 2/s.
+#
+# Memory: a process running every execution deriver here peaks at about 1.5 GB
+# on mainnet, most of it the six block access list derivers, whose share barely
+# falls with a smaller range. Give the pod at least 2 GiB, and more on a chain
+# with a higher gas limit, where a full block is several times a mainnet one.
 cryo:
   requestsPerSecond: 0
   maxConcurrentRequests: 0       # in-flight RPC requests (0 = cryo's 100)
@@ -211,7 +220,9 @@ derivers:
     # code diffs are where an EIP-7702 delegation shows up: the authorisation a
     # transaction signed is in the transaction's own authorization_* columns,
     # the code it wrote is here. Enabled here, like the other state diffs, so it
-    # needs the same tracing archive node they do
+    # needs the same tracing archive node they do. Every row carries the whole
+    # bytecode, which does not compress, so on mainnet this is about 32 KB a
+    # block: 230 MB a day and 85 GB a year per replica, more than receipts.
     codeDiffs:       { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
     # one eth_getBlockReceipts / eth_getBlockByNumber per block, no tracing
     #
@@ -224,7 +235,7 @@ derivers:
     # deliberately, and set toBlock to where you want it to stop.
     receipts:        { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: false, toBlock: 0 } } }
     # 16 withdrawals a block and no request beyond the block cryo already
-    # fetches, so about 3 MB a day. A full backfill is about 153M rows and 4 GB
+    # fetches, so under 1 MB a day. A full backfill is about 153M rows and 1 GB
     # for all of post-Shanghai history, and it still costs one
     # eth_getBlockByNumber per block, so toBlock is the network's Shanghai block
     # rather than 0: the 17M blocks below it have no withdrawals to collect.

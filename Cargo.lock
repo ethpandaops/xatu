@@ -11796,6 +11796,7 @@ dependencies = [
  "moka",
  "percent-encoding",
  "prometheus 0.14.0",
+ "prost",
  "regex",
  "reqwest 0.12.28",
  "sensitive_url",

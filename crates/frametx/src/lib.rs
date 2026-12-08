@@ -3,10 +3,10 @@
 //!
 //! [`decode`] reads two encodings:
 //!
-//! - the proof-frame encoding of [EIP-8141] at [`7188434f`],
-//!   `[chain_id, nonce, sender, frames, fees, blob_versioned_hashes]`, which carries signatures
-//!   and other proofs in PROOF (mode 3) frames and is identified by a hash binding the signature
-//!   hash to the proofs;
+//! - the proof-frame encoding of [EIP-8141] at [`d44d2fd4`],
+//!   `[chain_id, nonce_keys, nonce, sender, frames, fees, blob_versioned_hashes]` with
+//!   `nonce_keys` reserved and empty, which carries signatures and other proofs in PROOF (mode 3)
+//!   frames and is identified by a hash binding the signature hash to the proofs;
 //! - the earlier signature-list encoding,
 //!   `[chain_id, nonce_keys?, nonce_seq, sender, frames, signatures, fees, blob_versioned_hashes]`,
 //!   whose hash is `keccak256(0x06 || payload)`. `nonce_keys` ([EIP-8250] keyed nonces) is present
@@ -19,7 +19,7 @@
 //! [EIP-8141]: https://eips.ethereum.org/EIPS/eip-8141
 //! [EIP-8250]: https://eips.ethereum.org/EIPS/eip-8250
 //! [EIP-7594]: https://eips.ethereum.org/EIPS/eip-7594
-//! [`7188434f`]: https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md
+//! [`d44d2fd4`]: https://github.com/ethereum/EIPs/blob/d44d2fd4d748a6b5620529e377349d865e9fc7f0/EIPS/eip-8141.md
 //! [EIP-7906]: https://eips.ethereum.org/EIPS/eip-7906
 
 use alloy_consensus::TxEip8141;
@@ -38,7 +38,6 @@ pub const TX_TYPE: u8 = FRAME_TX_TYPE;
 
 const GAS_PER_BLOB: u64 = 131_072;
 const MODE_PROOF: u64 = 3;
-const PROOF_COMMIT_FLAG: u64 = 0x8;
 const PROOF_CLAIM_SIZE: usize = 64;
 
 /// Why a transaction could not be decoded or priced.
@@ -156,9 +155,9 @@ fn decode_payload(payload: &[u8]) -> Result<FrameTransaction, Error> {
     } else {
         None
     };
-    let has_signatures = match (nonce_keys.is_some(), count) {
-        (false, 6) => false,
-        (false, 7) | (true, 8) => true,
+    let has_signatures = match (&nonce_keys, count) {
+        (Some(keys), 7) if keys.is_empty() => false,
+        (None, 7) | (Some(_), 8) => true,
         _ => return Err(Error::FieldCount(count)),
     };
     let nonce_seq = u64::decode(&mut fields).map_err(field("nonce_seq"))?;
@@ -205,7 +204,7 @@ fn decode_payload(payload: &[u8]) -> Result<FrameTransaction, Error> {
 
 /// The proof-frame encoding's hash: `keccak256(0x06 || rlp([signature_hash, keccak256(proof digests)]))`.
 /// The signature hash is `keccak256(0x06 || payload)` with each PROOF frame's data replaced by
-/// `rlp([claim, len(proof)])`, plus `keccak256(proof)` when the frame sets `PROOF_COMMIT_FLAG`.
+/// `rlp([claim, len(proof)])`.
 fn identifying_hash(payload: &[u8]) -> Result<B256, Error> {
     let field = rlp("frames");
     let mut fields = raw_items(payload).map_err(field)?;
@@ -229,10 +228,7 @@ fn identifying_hash(payload: &[u8]) -> Result<B256, Error> {
         let (claim, proof) = frame.data.split_at(PROOF_CLAIM_SIZE);
         let digest = keccak256(proof);
         digests.extend_from_slice(digest.as_slice());
-        let mut elided = vec![encoded(claim), encoded(&(proof.len() as u64))];
-        if frame.flags & PROOF_COMMIT_FLAG != 0 {
-            elided.push(encoded(digest.as_slice()));
-        }
+        let elided = [encoded(claim), encoded(&(proof.len() as u64))];
         let mut frame_fields = raw_items(raw).map_err(field)?;
         if let Some(data) = frame_fields.last_mut() {
             *data = list(&elided);

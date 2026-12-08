@@ -457,12 +457,12 @@ CREATE TABLE IF NOT EXISTS canonical_execution_transaction_gas_local ON CLUSTER 
 ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}', updated_date_time)
 PARTITION BY (meta_network_name, intDiv(block_number, 5000000))
 ORDER BY (meta_network_name, block_number, transaction_hash)
-COMMENT 'Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is the receipt total of both';
+COMMENT 'Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is what the receipt charges, which is not their sum';
 
 CREATE TABLE IF NOT EXISTS canonical_execution_transaction_gas ON CLUSTER '{cluster}'
 AS canonical_execution_transaction_gas_local
 ENGINE = Distributed('{cluster}', currentDatabase(), 'canonical_execution_transaction_gas_local', cityHash64(block_number, meta_network_name, transaction_hash))
-COMMENT 'Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is the receipt total of both';
+COMMENT 'Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is what the receipt charges, which is not their sum';
 
 -- The two gas_used columns that already exist stop meaning the same kind of
 -- number after EIP-8037, and neither comment said so. Comments are metadata,

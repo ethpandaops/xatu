@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is the receipt total of both
+// Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is what the receipt charges, which is not their sum
 type CanonicalExecutionTransactionGas struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

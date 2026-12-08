@@ -7,7 +7,7 @@ import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
 
-// Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is the receipt total of both
+// Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is what the receipt charges, which is not their sum
 message CanonicalExecutionTransactionGas {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -92,7 +92,7 @@ message GetCanonicalExecutionTransactionGasResponse {
 
 // Query canonical_execution_transaction_gas data
 service CanonicalExecutionTransactionGasService {
-  // List records | Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is the receipt total of both
+  // List records | Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is what the receipt charges, which is not their sum
   rpc List(ListCanonicalExecutionTransactionGasRequest) returns (ListCanonicalExecutionTransactionGasResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetCanonicalExecutionTransactionGasRequest) returns (GetCanonicalExecutionTransactionGasResponse);

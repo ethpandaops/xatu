@@ -24,6 +24,7 @@ pub(super) const NATIVE_ID: &str = "gossip_id";
 pub(super) const RECEIVE_SOURCES: &[&str] = &["gossip", "rpc"];
 
 const MAX_POSITIONS: u32 = 64;
+const MAX_SUBNETS: u32 = 64;
 const SIGNED_ROOT: &str = "signed_vote_root";
 const FORK_FIELD: &str = "fork_digest";
 const SLOT_POSITIONS: &str = "slot_positions";
@@ -214,7 +215,7 @@ pub(super) fn attestation_subnet(o: &Object<'_>) -> Option<UInt32Value> {
         return None;
     }
     let n = o.uint("attestation_subnet", true, 0)?;
-    if n.value >= u64::from(MAX_POSITIONS) {
+    if n.value >= u64::from(MAX_SUBNETS) {
         o.fail("attestation_subnet", format_args!("subnet out of range"));
         return None;
     }
@@ -226,11 +227,11 @@ pub(super) fn attestation_subnet(o: &Object<'_>) -> Option<UInt32Value> {
 pub(super) fn attestation_subscription(o: &Object<'_>, r: &Record<'_>) -> (AttestationSubscription, String) {
     let operation = o.enumeration("operation", true, &[SNAPSHOT, "subscribe", "unsubscribe"]);
     let (min, max) = if operation == SNAPSHOT {
-        (0, MAX_POSITIONS as usize)
+        (0, MAX_SUBNETS as usize)
     } else {
         (1, 1)
     };
-    let subnets = positions(o, "subnets", MAX_POSITIONS, min, max);
+    let subnets = positions(o, "subnets", MAX_SUBNETS, min, max);
     let result = AttestationSubscription {
         envelope: Some(r.envelope.clone()),
         fork_digest: o.matching(FORK_FIELD, true, &FORK_DIGEST),

@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Each row is one effective attestation subnet snapshot or change.
+// Each row is one eth.cl.attestation_subscription snapshot or change: the effective attestation subnet set of a process.
 type OtelClAttestationSubscription struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -29,7 +29,7 @@ message OtelClObjectReceived {
   string schema_version = 19;
   // Process-local ID of this receipt, referenced by otel_cl_object_processed.receipt_id
   string receipt_id = 20;
-  // Object kind declared by the source record
+  // Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation
   string object_kind = 21;
   // Full gossip topic of the message, empty when message_missing is set
   string message_topic = 22;
@@ -144,7 +144,7 @@ message ListOtelClObjectReceivedRequest {
   StringFilter schema_version = 10;
   // Filter by receipt_id - Process-local ID of this receipt, referenced by otel_cl_object_processed.receipt_id (optional)
   StringFilter receipt_id = 11;
-  // Filter by object_kind - Object kind declared by the source record (optional)
+  // Filter by object_kind - Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation (optional)
   StringFilter object_kind = 12;
   // Filter by message_topic - Full gossip topic of the message, empty when message_missing is set (optional)
   StringFilter message_topic = 13;

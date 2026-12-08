@@ -86,9 +86,13 @@ ALTER TABLE otel_cl_object_publication ON CLUSTER '{cluster}'
     ADD COLUMN IF NOT EXISTS `object_attester_index` Nullable(UInt64) COMMENT 'Outer attester index of the single attestation' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS `attestation_subnet` Nullable(UInt32) COMMENT 'Observed native subnet of the single attestation, NULL when unavailable or inapplicable' CODEC(ZSTD(1));
 
-ALTER TABLE otel_cl_object_publication_local ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind declared by the source record';
+ALTER TABLE otel_cl_object_publication_local ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation';
 
-ALTER TABLE otel_cl_object_publication ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind declared by the source record';
+ALTER TABLE otel_cl_object_publication_local ON CLUSTER '{cluster}' COMMENT COLUMN `object_beacon_block_root` 'Beacon block root of the decoded object (the unsigned beacon block message root), or the block root a vote is for, NULL when not exposed or object_missing is set';
+
+ALTER TABLE otel_cl_object_publication ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation';
+
+ALTER TABLE otel_cl_object_publication ON CLUSTER '{cluster}' COMMENT COLUMN `object_beacon_block_root` 'Beacon block root of the decoded object (the unsigned beacon block message root), or the block root a vote is for, NULL when not exposed or object_missing is set';
 
 ALTER TABLE otel_cl_object_received_local ON CLUSTER '{cluster}'
     ADD COLUMN IF NOT EXISTS `object_slot` Nullable(UInt64) COMMENT 'Slot of the decoded signed vote, NULL for block and envelope receipts' CODEC(ZSTD(1)),
@@ -114,9 +118,9 @@ ALTER TABLE otel_cl_object_received ON CLUSTER '{cluster}'
     ADD COLUMN IF NOT EXISTS `object_attester_index` Nullable(UInt64) COMMENT 'Outer attester index of the single attestation' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS `attestation_subnet` Nullable(UInt32) COMMENT 'Observed native subnet of the single attestation, NULL when unavailable or inapplicable' CODEC(ZSTD(1));
 
-ALTER TABLE otel_cl_object_received_local ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind declared by the source record';
+ALTER TABLE otel_cl_object_received_local ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation';
 
-ALTER TABLE otel_cl_object_received ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind declared by the source record';
+ALTER TABLE otel_cl_object_received ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation';
 
 CREATE TABLE IF NOT EXISTS otel_cl_attestation_subscription_local ON CLUSTER '{cluster}'
 (
@@ -161,9 +165,9 @@ ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tabl
 PARTITION BY (meta_network_name, toYYYYMM(event_date_time))
 PRIMARY KEY (meta_network_name, event_date_time, node_id, service_name, process_id, event_seq)
 ORDER BY (meta_network_name, event_date_time, node_id, service_name, process_id, event_seq, record_digest)
-COMMENT 'Each row is one effective attestation subnet snapshot or change.';
+COMMENT 'Each row is one eth.cl.attestation_subscription snapshot or change: the effective attestation subnet set of a process.';
 
 CREATE TABLE IF NOT EXISTS otel_cl_attestation_subscription ON CLUSTER '{cluster}'
 AS otel_cl_attestation_subscription_local
 ENGINE = Distributed('{cluster}', currentDatabase(), 'otel_cl_attestation_subscription_local', cityHash64(process_id, event_seq))
-COMMENT 'Each row is one effective attestation subnet snapshot or change.';
+COMMENT 'Each row is one eth.cl.attestation_subscription snapshot or change: the effective attestation subnet set of a process.';

@@ -7,7 +7,7 @@ import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu/pkg/proto/clickhouse";
 
-// Each row is one effective attestation subnet snapshot or change.
+// Each row is one eth.cl.attestation_subscription snapshot or change: the effective attestation subnet set of a process.
 message OtelClAttestationSubscription {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -210,7 +210,7 @@ message GetOtelClAttestationSubscriptionResponse {
 
 // Query otel_cl_attestation_subscription data
 service OtelClAttestationSubscriptionService {
-  // List records | Each row is one effective attestation subnet snapshot or change.
+  // List records | Each row is one eth.cl.attestation_subscription snapshot or change: the effective attestation subnet set of a process.
   rpc List(ListOtelClAttestationSubscriptionRequest) returns (ListOtelClAttestationSubscriptionResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetOtelClAttestationSubscriptionRequest) returns (GetOtelClAttestationSubscriptionResponse);

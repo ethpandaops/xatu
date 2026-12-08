@@ -47,7 +47,7 @@ type OtelClObjectReceived struct {
 	SchemaVersion string `protobuf:"bytes,19,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
 	// Process-local ID of this receipt, referenced by otel_cl_object_processed.receipt_id
 	ReceiptId string `protobuf:"bytes,20,opt,name=receipt_id,json=receiptId,proto3" json:"receipt_id,omitempty"`
-	// Object kind declared by the source record
+	// Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation
 	ObjectKind string `protobuf:"bytes,21,opt,name=object_kind,json=objectKind,proto3" json:"object_kind,omitempty"`
 	// Full gossip topic of the message, empty when message_missing is set
 	MessageTopic string `protobuf:"bytes,22,opt,name=message_topic,json=messageTopic,proto3" json:"message_topic,omitempty"`
@@ -541,7 +541,7 @@ type ListOtelClObjectReceivedRequest struct {
 	SchemaVersion *StringFilter `protobuf:"bytes,10,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
 	// Filter by receipt_id - Process-local ID of this receipt, referenced by otel_cl_object_processed.receipt_id (optional)
 	ReceiptId *StringFilter `protobuf:"bytes,11,opt,name=receipt_id,json=receiptId,proto3" json:"receipt_id,omitempty"`
-	// Filter by object_kind - Object kind declared by the source record (optional)
+	// Filter by object_kind - Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation (optional)
 	ObjectKind *StringFilter `protobuf:"bytes,12,opt,name=object_kind,json=objectKind,proto3" json:"object_kind,omitempty"`
 	// Filter by message_topic - Full gossip topic of the message, empty when message_missing is set (optional)
 	MessageTopic *StringFilter `protobuf:"bytes,13,opt,name=message_topic,json=messageTopic,proto3" json:"message_topic,omitempty"`

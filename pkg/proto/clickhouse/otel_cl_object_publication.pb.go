@@ -47,13 +47,13 @@ type OtelClObjectPublication struct {
 	SchemaVersion string `protobuf:"bytes,19,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
 	// Process-local ID of this publication attempt
 	PublicationId string `protobuf:"bytes,20,opt,name=publication_id,json=publicationId,proto3" json:"publication_id,omitempty"`
-	// Object kind declared by the source record
+	// Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation
 	ObjectKind string `protobuf:"bytes,21,opt,name=object_kind,json=objectKind,proto3" json:"object_kind,omitempty"`
 	// Why the object has no decoded identity: not_decoded or not_exposed, empty when the object_* columns are set
 	ObjectMissing string `protobuf:"bytes,22,opt,name=object_missing,json=objectMissing,proto3" json:"object_missing,omitempty"`
 	// Slot of the decoded object, NULL when object_missing is set
 	ObjectSlot *wrapperspb.UInt64Value `protobuf:"bytes,23,opt,name=object_slot,json=objectSlot,proto3" json:"object_slot,omitempty"`
-	// Beacon block root of the decoded object (the unsigned beacon block message root), NULL when not exposed or object_missing is set
+	// Beacon block root of the decoded object (the unsigned beacon block message root), or the block root a vote is for, NULL when not exposed or object_missing is set
 	ObjectBeaconBlockRoot *wrapperspb.StringValue `protobuf:"bytes,24,opt,name=object_beacon_block_root,json=objectBeaconBlockRoot,proto3" json:"object_beacon_block_root,omitempty"`
 	// Proposer index of a decoded beacon block, NULL for envelopes or when object_missing is set
 	ObjectProposerIndex *wrapperspb.UInt64Value `protobuf:"bytes,25,opt,name=object_proposer_index,json=objectProposerIndex,proto3" json:"object_proposer_index,omitempty"`
@@ -748,13 +748,13 @@ type ListOtelClObjectPublicationRequest struct {
 	SchemaVersion *StringFilter `protobuf:"bytes,10,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
 	// Filter by publication_id - Process-local ID of this publication attempt (optional)
 	PublicationId *StringFilter `protobuf:"bytes,11,opt,name=publication_id,json=publicationId,proto3" json:"publication_id,omitempty"`
-	// Filter by object_kind - Object kind declared by the source record (optional)
+	// Filter by object_kind - Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation (optional)
 	ObjectKind *StringFilter `protobuf:"bytes,12,opt,name=object_kind,json=objectKind,proto3" json:"object_kind,omitempty"`
 	// Filter by object_missing - Why the object has no decoded identity: not_decoded or not_exposed, empty when the object_* columns are set (optional)
 	ObjectMissing *StringFilter `protobuf:"bytes,13,opt,name=object_missing,json=objectMissing,proto3" json:"object_missing,omitempty"`
 	// Filter by object_slot - Slot of the decoded object, NULL when object_missing is set (optional)
 	ObjectSlot *NullableUInt64Filter `protobuf:"bytes,14,opt,name=object_slot,json=objectSlot,proto3" json:"object_slot,omitempty"`
-	// Filter by object_beacon_block_root - Beacon block root of the decoded object (the unsigned beacon block message root), NULL when not exposed or object_missing is set (optional)
+	// Filter by object_beacon_block_root - Beacon block root of the decoded object (the unsigned beacon block message root), or the block root a vote is for, NULL when not exposed or object_missing is set (optional)
 	ObjectBeaconBlockRoot *NullableStringFilter `protobuf:"bytes,15,opt,name=object_beacon_block_root,json=objectBeaconBlockRoot,proto3" json:"object_beacon_block_root,omitempty"`
 	// Filter by object_proposer_index - Proposer index of a decoded beacon block, NULL for envelopes or when object_missing is set (optional)
 	ObjectProposerIndex *NullableUInt64Filter `protobuf:"bytes,16,opt,name=object_proposer_index,json=objectProposerIndex,proto3" json:"object_proposer_index,omitempty"`

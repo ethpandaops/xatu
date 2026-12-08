@@ -29,13 +29,13 @@ message OtelClObjectPublication {
   string schema_version = 19;
   // Process-local ID of this publication attempt
   string publication_id = 20;
-  // Object kind declared by the source record
+  // Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation
   string object_kind = 21;
   // Why the object has no decoded identity: not_decoded or not_exposed, empty when the object_* columns are set
   string object_missing = 22;
   // Slot of the decoded object, NULL when object_missing is set
   google.protobuf.UInt64Value object_slot = 23;
-  // Beacon block root of the decoded object (the unsigned beacon block message root), NULL when not exposed or object_missing is set
+  // Beacon block root of the decoded object (the unsigned beacon block message root), or the block root a vote is for, NULL when not exposed or object_missing is set
   google.protobuf.StringValue object_beacon_block_root = 24;
   // Proposer index of a decoded beacon block, NULL for envelopes or when object_missing is set
   google.protobuf.UInt64Value object_proposer_index = 25;
@@ -190,13 +190,13 @@ message ListOtelClObjectPublicationRequest {
   StringFilter schema_version = 10;
   // Filter by publication_id - Process-local ID of this publication attempt (optional)
   StringFilter publication_id = 11;
-  // Filter by object_kind - Object kind declared by the source record (optional)
+  // Filter by object_kind - Object kind: beacon_block, execution_payload_envelope, payload_attestation_message or single_attestation (optional)
   StringFilter object_kind = 12;
   // Filter by object_missing - Why the object has no decoded identity: not_decoded or not_exposed, empty when the object_* columns are set (optional)
   StringFilter object_missing = 13;
   // Filter by object_slot - Slot of the decoded object, NULL when object_missing is set (optional)
   NullableUInt64Filter object_slot = 14;
-  // Filter by object_beacon_block_root - Beacon block root of the decoded object (the unsigned beacon block message root), NULL when not exposed or object_missing is set (optional)
+  // Filter by object_beacon_block_root - Beacon block root of the decoded object (the unsigned beacon block message root), or the block root a vote is for, NULL when not exposed or object_missing is set (optional)
   NullableStringFilter object_beacon_block_root = 15;
   // Filter by object_proposer_index - Proposer index of a decoded beacon block, NULL for envelopes or when object_missing is set (optional)
   NullableUInt64Filter object_proposer_index = 16;

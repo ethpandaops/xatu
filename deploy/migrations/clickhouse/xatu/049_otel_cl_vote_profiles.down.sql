@@ -91,7 +91,11 @@ ALTER TABLE otel_cl_object_publication ON CLUSTER '{cluster}'
 
 ALTER TABLE otel_cl_object_publication_local ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind: beacon_block or execution_payload_envelope';
 
+ALTER TABLE otel_cl_object_publication_local ON CLUSTER '{cluster}' COMMENT COLUMN `object_beacon_block_root` 'Beacon block root of the decoded object (the unsigned beacon block message root), NULL when not exposed or object_missing is set';
+
 ALTER TABLE otel_cl_object_publication ON CLUSTER '{cluster}' COMMENT COLUMN `object_kind` 'Object kind: beacon_block or execution_payload_envelope';
+
+ALTER TABLE otel_cl_object_publication ON CLUSTER '{cluster}' COMMENT COLUMN `object_beacon_block_root` 'Beacon block root of the decoded object (the unsigned beacon block message root), NULL when not exposed or object_missing is set';
 
 ALTER TABLE otel_cl_object_received_local ON CLUSTER '{cluster}'
     DROP COLUMN IF EXISTS `object_slot`,

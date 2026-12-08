@@ -23,6 +23,16 @@ func (b *otelClObjectPublicationBatch) FlattenTo(event *xatu.DecoratedEvent) err
 	b.PublicationID.Append(p.GetPublicationId())
 	b.ObjectKind.Append(p.GetObjectKind())
 	(&clObjectColumns{&b.ObjectMissing, b.ObjectSlot, b.ObjectBeaconBlockRoot, b.ObjectProposerIndex, b.ObjectBuilderIndex, b.ObjectExecutionBlockHash, b.ObjectSignedEnvelopeRoot}).append(p.GetObject())
+	(&clVoteColumns{
+		forkDigest:        b.ObjectForkDigest,
+		signedVoteRoot:    b.ObjectSignedVoteRoot,
+		validatorIndex:    b.ObjectValidatorIndex,
+		payloadPresent:    b.ObjectPayloadPresent,
+		blobDataAvailable: b.ObjectBlobDataAvailable,
+		committeeIndex:    b.ObjectCommitteeIndex,
+		attesterIndex:     b.ObjectAttesterIndex,
+	}).append(p.GetObject())
+	b.AttestationSubnet.Append(nullUInt32(p.GetAttestationSubnet()))
 	appendCLMessage(p.GetMessage(), &b.MessageTopic, &b.MessageGossipID, &b.MessageMissing)
 	b.Role.Append(p.GetRole())
 	b.OriginBasis.Append(p.GetOriginBasis())

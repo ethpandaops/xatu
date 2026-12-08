@@ -36,7 +36,7 @@ func (b *otelClContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.MonotonicResolutionNs.Append(p.GetMonotonicResolutionNs().GetValue())
 	b.MonotonicOrigin.Append(p.GetMonotonicOrigin())
 
-	var block, envelope *cl.Coverage
+	var block, envelope, vote *cl.Coverage
 
 	for _, c := range p.GetCoverage() {
 		switch c.GetObjectKind() {
@@ -44,6 +44,8 @@ func (b *otelClContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 			block = c
 		case "execution_payload_envelope":
 			envelope = c
+		case "payload_attestation_message", "single_attestation":
+			vote = c
 		}
 	}
 
@@ -82,6 +84,36 @@ func (b *otelClContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 		receiveSources:       b.EnvelopeReceiveSources,
 		publicationRoles:     b.EnvelopePublicationRoles,
 	}).append(envelope)
+
+	(&clCoverageColumns{
+		hooks: [8][2]*chproto.ColStr{
+			{&b.VoteHandoffStatus, &b.VoteHandoffDescription},
+			{&b.VoteNetworkResultStatus, &b.VoteNetworkResultDescription},
+			{&b.VoteReceiptStatus, &b.VoteReceiptDescription},
+			{&b.VoteDecodeStatus, &b.VoteDecodeDescription},
+			{&b.VoteValidationStatus, &b.VoteValidationDescription},
+			{&b.VoteImportStatus, &b.VoteImportDescription},
+			{&b.VotePayloadAvailableStatus, &b.VotePayloadAvailableDescription},
+			{&b.VoteExecutionValidationStatus, &b.VoteExecutionValidationDescription},
+		},
+		afterDecompression:   &b.VoteReceiptAfterDecompression,
+		afterDeduplication:   &b.VoteReceiptAfterDeduplication,
+		afterValidationQueue: &b.VoteReceiptAfterValidationQueue,
+		receiveSources:       b.VoteReceiveSources,
+		publicationRoles:     b.VotePublicationRoles,
+	}).append(vote)
+
+	b.VoteKind.Append(vote.GetObjectKind())
+	b.VoteReceiptIdentity.Append(vote.GetReceiptIdentity())
+	b.PtcSamplingSlotsPerEpoch.Append(nullUInt32(p.GetPtcSampling().GetSlotsPerEpoch()))
+	b.PtcSamplingSlotPositions.Append(p.GetPtcSampling().GetSlotPositions())
+	b.AttestationSamplingSlotsPerEpoch.Append(nullUInt32(p.GetAttestationSampling().GetSlotsPerEpoch()))
+	b.AttestationSamplingSlotPositions.Append(p.GetAttestationSampling().GetSlotPositions())
+	b.AttestationRotatingSamplingSlotsPerEpoch.Append(nullUInt32(p.GetAttestationRotatingSampling().GetSlotsPerEpoch()))
+	b.AttestationRotatingSamplingSlotsSampled.Append(nullUInt32(p.GetAttestationRotatingSampling().GetSlotsSampled()))
+	b.AttestationRotatingSamplingSeed.Append(nullFixed(p.GetAttestationRotatingSampling().GetSeed()))
+	b.AttestationSubscriptionsStatus.Append(p.GetAttestationSubscriptions().GetStatus())
+	b.AttestationSubscriptionsDescription.Append(p.GetAttestationSubscriptions().GetDescription())
 
 	b.DedupSlots.Append(p.GetDedupSlots().GetValue())
 	b.MaxTrackedReceipts.Append(p.GetMaxTrackedReceipts().GetValue())

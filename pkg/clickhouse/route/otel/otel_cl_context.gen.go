@@ -100,6 +100,38 @@ type otelClContextBatch struct {
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
 	RecordDigest                              proto.ColStr
+	VoteKind                                  proto.ColStr
+	VoteReceiptIdentity                       proto.ColStr
+	VoteReceiveSources                        *proto.ColArr[string]
+	VotePublicationRoles                      *proto.ColArr[string]
+	VoteReceiptAfterDecompression             proto.ColStr
+	VoteReceiptAfterDeduplication             proto.ColStr
+	VoteReceiptAfterValidationQueue           proto.ColStr
+	VoteHandoffStatus                         proto.ColStr
+	VoteHandoffDescription                    proto.ColStr
+	VoteNetworkResultStatus                   proto.ColStr
+	VoteNetworkResultDescription              proto.ColStr
+	VoteReceiptStatus                         proto.ColStr
+	VoteReceiptDescription                    proto.ColStr
+	VoteDecodeStatus                          proto.ColStr
+	VoteDecodeDescription                     proto.ColStr
+	VoteValidationStatus                      proto.ColStr
+	VoteValidationDescription                 proto.ColStr
+	VoteImportStatus                          proto.ColStr
+	VoteImportDescription                     proto.ColStr
+	VotePayloadAvailableStatus                proto.ColStr
+	VotePayloadAvailableDescription           proto.ColStr
+	VoteExecutionValidationStatus             proto.ColStr
+	VoteExecutionValidationDescription        proto.ColStr
+	PtcSamplingSlotsPerEpoch                  *proto.ColNullable[uint32]
+	PtcSamplingSlotPositions                  *proto.ColArr[uint32]
+	AttestationSamplingSlotsPerEpoch          *proto.ColNullable[uint32]
+	AttestationSamplingSlotPositions          *proto.ColArr[uint32]
+	AttestationRotatingSamplingSlotsPerEpoch  *proto.ColNullable[uint32]
+	AttestationRotatingSamplingSlotsSampled   *proto.ColNullable[uint32]
+	AttestationRotatingSamplingSeed           *proto.ColNullable[[]byte]
+	AttestationSubscriptionsStatus            proto.ColStr
+	AttestationSubscriptionsDescription       proto.ColStr
 	rows                                      int
 }
 
@@ -117,6 +149,15 @@ func newotelClContextBatch() *otelClContextBatch {
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		VoteReceiveSources:                        proto.NewArray[string](new(proto.ColStr)),
+		VotePublicationRoles:                      proto.NewArray[string](new(proto.ColStr)),
+		PtcSamplingSlotsPerEpoch:                  new(proto.ColUInt32).Nullable(),
+		PtcSamplingSlotPositions:                  proto.NewArray[uint32](new(proto.ColUInt32)),
+		AttestationSamplingSlotsPerEpoch:          new(proto.ColUInt32).Nullable(),
+		AttestationSamplingSlotPositions:          proto.NewArray[uint32](new(proto.ColUInt32)),
+		AttestationRotatingSamplingSlotsPerEpoch:  new(proto.ColUInt32).Nullable(),
+		AttestationRotatingSamplingSlotsSampled:   new(proto.ColUInt32).Nullable(),
+		AttestationRotatingSamplingSeed:           route.NewNullableFixedStr(66),
 	}
 }
 
@@ -261,6 +302,38 @@ func (b *otelClContextBatch) Input() proto.Input {
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 		{Name: "record_digest", Data: &b.RecordDigest},
+		{Name: "vote_kind", Data: &b.VoteKind},
+		{Name: "vote_receipt_identity", Data: &b.VoteReceiptIdentity},
+		{Name: "vote_receive_sources", Data: b.VoteReceiveSources},
+		{Name: "vote_publication_roles", Data: b.VotePublicationRoles},
+		{Name: "vote_receipt_after_decompression", Data: &b.VoteReceiptAfterDecompression},
+		{Name: "vote_receipt_after_deduplication", Data: &b.VoteReceiptAfterDeduplication},
+		{Name: "vote_receipt_after_validation_queue", Data: &b.VoteReceiptAfterValidationQueue},
+		{Name: "vote_handoff_status", Data: &b.VoteHandoffStatus},
+		{Name: "vote_handoff_description", Data: &b.VoteHandoffDescription},
+		{Name: "vote_network_result_status", Data: &b.VoteNetworkResultStatus},
+		{Name: "vote_network_result_description", Data: &b.VoteNetworkResultDescription},
+		{Name: "vote_receipt_status", Data: &b.VoteReceiptStatus},
+		{Name: "vote_receipt_description", Data: &b.VoteReceiptDescription},
+		{Name: "vote_decode_status", Data: &b.VoteDecodeStatus},
+		{Name: "vote_decode_description", Data: &b.VoteDecodeDescription},
+		{Name: "vote_validation_status", Data: &b.VoteValidationStatus},
+		{Name: "vote_validation_description", Data: &b.VoteValidationDescription},
+		{Name: "vote_import_status", Data: &b.VoteImportStatus},
+		{Name: "vote_import_description", Data: &b.VoteImportDescription},
+		{Name: "vote_payload_available_status", Data: &b.VotePayloadAvailableStatus},
+		{Name: "vote_payload_available_description", Data: &b.VotePayloadAvailableDescription},
+		{Name: "vote_execution_validation_status", Data: &b.VoteExecutionValidationStatus},
+		{Name: "vote_execution_validation_description", Data: &b.VoteExecutionValidationDescription},
+		{Name: "ptc_sampling_slots_per_epoch", Data: b.PtcSamplingSlotsPerEpoch},
+		{Name: "ptc_sampling_slot_positions", Data: b.PtcSamplingSlotPositions},
+		{Name: "attestation_sampling_slots_per_epoch", Data: b.AttestationSamplingSlotsPerEpoch},
+		{Name: "attestation_sampling_slot_positions", Data: b.AttestationSamplingSlotPositions},
+		{Name: "attestation_rotating_sampling_slots_per_epoch", Data: b.AttestationRotatingSamplingSlotsPerEpoch},
+		{Name: "attestation_rotating_sampling_slots_sampled", Data: b.AttestationRotatingSamplingSlotsSampled},
+		{Name: "attestation_rotating_sampling_seed", Data: b.AttestationRotatingSamplingSeed},
+		{Name: "attestation_subscriptions_status", Data: &b.AttestationSubscriptionsStatus},
+		{Name: "attestation_subscriptions_description", Data: &b.AttestationSubscriptionsDescription},
 	}
 }
 
@@ -352,6 +425,38 @@ func (b *otelClContextBatch) Reset() {
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
 	b.RecordDigest.Reset()
+	b.VoteKind.Reset()
+	b.VoteReceiptIdentity.Reset()
+	b.VoteReceiveSources.Reset()
+	b.VotePublicationRoles.Reset()
+	b.VoteReceiptAfterDecompression.Reset()
+	b.VoteReceiptAfterDeduplication.Reset()
+	b.VoteReceiptAfterValidationQueue.Reset()
+	b.VoteHandoffStatus.Reset()
+	b.VoteHandoffDescription.Reset()
+	b.VoteNetworkResultStatus.Reset()
+	b.VoteNetworkResultDescription.Reset()
+	b.VoteReceiptStatus.Reset()
+	b.VoteReceiptDescription.Reset()
+	b.VoteDecodeStatus.Reset()
+	b.VoteDecodeDescription.Reset()
+	b.VoteValidationStatus.Reset()
+	b.VoteValidationDescription.Reset()
+	b.VoteImportStatus.Reset()
+	b.VoteImportDescription.Reset()
+	b.VotePayloadAvailableStatus.Reset()
+	b.VotePayloadAvailableDescription.Reset()
+	b.VoteExecutionValidationStatus.Reset()
+	b.VoteExecutionValidationDescription.Reset()
+	b.PtcSamplingSlotsPerEpoch.Reset()
+	b.PtcSamplingSlotPositions.Reset()
+	b.AttestationSamplingSlotsPerEpoch.Reset()
+	b.AttestationSamplingSlotPositions.Reset()
+	b.AttestationRotatingSamplingSlotsPerEpoch.Reset()
+	b.AttestationRotatingSamplingSlotsSampled.Reset()
+	b.AttestationRotatingSamplingSeed.Reset()
+	b.AttestationSubscriptionsStatus.Reset()
+	b.AttestationSubscriptionsDescription.Reset()
 	b.rows = 0
 }
 
@@ -360,7 +465,7 @@ func (b *otelClContextBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 87)
+		row := make(map[string]any, 119)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -472,6 +577,58 @@ func (b *otelClContextBatch) Snapshot() []map[string]any {
 			row["meta_client_clock_drift"] = nil
 		}
 		row["record_digest"] = b.RecordDigest.Row(i)
+		row["vote_kind"] = b.VoteKind.Row(i)
+		row["vote_receipt_identity"] = b.VoteReceiptIdentity.Row(i)
+		row["vote_receive_sources"] = b.VoteReceiveSources.Row(i)
+		row["vote_publication_roles"] = b.VotePublicationRoles.Row(i)
+		row["vote_receipt_after_decompression"] = b.VoteReceiptAfterDecompression.Row(i)
+		row["vote_receipt_after_deduplication"] = b.VoteReceiptAfterDeduplication.Row(i)
+		row["vote_receipt_after_validation_queue"] = b.VoteReceiptAfterValidationQueue.Row(i)
+		row["vote_handoff_status"] = b.VoteHandoffStatus.Row(i)
+		row["vote_handoff_description"] = b.VoteHandoffDescription.Row(i)
+		row["vote_network_result_status"] = b.VoteNetworkResultStatus.Row(i)
+		row["vote_network_result_description"] = b.VoteNetworkResultDescription.Row(i)
+		row["vote_receipt_status"] = b.VoteReceiptStatus.Row(i)
+		row["vote_receipt_description"] = b.VoteReceiptDescription.Row(i)
+		row["vote_decode_status"] = b.VoteDecodeStatus.Row(i)
+		row["vote_decode_description"] = b.VoteDecodeDescription.Row(i)
+		row["vote_validation_status"] = b.VoteValidationStatus.Row(i)
+		row["vote_validation_description"] = b.VoteValidationDescription.Row(i)
+		row["vote_import_status"] = b.VoteImportStatus.Row(i)
+		row["vote_import_description"] = b.VoteImportDescription.Row(i)
+		row["vote_payload_available_status"] = b.VotePayloadAvailableStatus.Row(i)
+		row["vote_payload_available_description"] = b.VotePayloadAvailableDescription.Row(i)
+		row["vote_execution_validation_status"] = b.VoteExecutionValidationStatus.Row(i)
+		row["vote_execution_validation_description"] = b.VoteExecutionValidationDescription.Row(i)
+		if v := b.PtcSamplingSlotsPerEpoch.Row(i); v.Set {
+			row["ptc_sampling_slots_per_epoch"] = v.Value
+		} else {
+			row["ptc_sampling_slots_per_epoch"] = nil
+		}
+		row["ptc_sampling_slot_positions"] = b.PtcSamplingSlotPositions.Row(i)
+		if v := b.AttestationSamplingSlotsPerEpoch.Row(i); v.Set {
+			row["attestation_sampling_slots_per_epoch"] = v.Value
+		} else {
+			row["attestation_sampling_slots_per_epoch"] = nil
+		}
+		row["attestation_sampling_slot_positions"] = b.AttestationSamplingSlotPositions.Row(i)
+		if v := b.AttestationRotatingSamplingSlotsPerEpoch.Row(i); v.Set {
+			row["attestation_rotating_sampling_slots_per_epoch"] = v.Value
+		} else {
+			row["attestation_rotating_sampling_slots_per_epoch"] = nil
+		}
+		if v := b.AttestationRotatingSamplingSlotsSampled.Row(i); v.Set {
+			row["attestation_rotating_sampling_slots_sampled"] = v.Value
+		} else {
+			row["attestation_rotating_sampling_slots_sampled"] = nil
+		}
+		if v := b.AttestationRotatingSamplingSeed.Row(i); v.Set {
+			row["attestation_rotating_sampling_seed"] = string(v.Value)
+		} else {
+			row["attestation_rotating_sampling_seed"] = nil
+		}
+		row["attestation_subscriptions_status"] = b.AttestationSubscriptionsStatus.Row(i)
+		row["attestation_subscriptions_description"] = b.AttestationSubscriptionsDescription.Row(i)
 		out[i] = row
 	}
 

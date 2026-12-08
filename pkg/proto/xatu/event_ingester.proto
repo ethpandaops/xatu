@@ -2956,6 +2956,7 @@ message Event {
     // Native incomplete receive added in telemetry wire 0.6.
     OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE = 187;
     OTEL_CL_TRAFFIC_OBJECT_BYTES = 188;
+    OTEL_CL_ATTESTATION_SUBSCRIPTION = 191;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3849,6 +3850,8 @@ message DecoratedEvent {
         [ json_name = "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE" ];
     xatu.telemetry.cl.TrafficObjectBytes otel_cl_traffic_object_bytes = 309
         [ json_name = "OTEL_CL_TRAFFIC_OBJECT_BYTES" ];
+    xatu.telemetry.cl.AttestationSubscription otel_cl_attestation_subscription = 312
+        [ json_name = "OTEL_CL_ATTESTATION_SUBSCRIPTION" ];
   };
 }
 

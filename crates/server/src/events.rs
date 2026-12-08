@@ -241,6 +241,7 @@ telemetry! {
         "OTEL_CL_OBJECT_STAGE" => OtelClObjectStage,
         "OTEL_CL_TRAFFIC_CONTEXT" => OtelClTrafficContext,
         "OTEL_CL_TRAFFIC_OBJECT_BYTES" => OtelClTrafficObjectBytes,
+        "OTEL_CL_ATTESTATION_SUBSCRIPTION" => OtelClAttestationSubscription,
         "OTEL_PQ_AGGREGATE_PUBLICATION" => OtelPqAggregatePublication,
         "OTEL_CL_OBJECT_PUBLICATION" => OtelClObjectPublication,
     }
@@ -635,6 +636,13 @@ mod tests {
         }));
         assert!(validate("OTEL_CL_TRAFFIC_OBJECT_BYTES", &object_bytes).is_ok());
         assert!(validate("OTEL_CL_TRAFFIC_CONTEXT", &object_bytes).is_err());
+
+        let subscription = event(Data::OtelClAttestationSubscription(cl::AttestationSubscription {
+            envelope: Some(envelope.clone()),
+            ..Default::default()
+        }));
+        assert!(validate("OTEL_CL_ATTESTATION_SUBSCRIPTION", &subscription).is_ok());
+        assert!(validate("OTEL_CL_CONTEXT", &subscription).is_err());
 
         let metric = metrics::Metric {
             process_id: envelope.process_id,

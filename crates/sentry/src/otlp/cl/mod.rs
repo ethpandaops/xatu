@@ -5,6 +5,7 @@ mod bandwidth;
 mod events;
 mod object_bandwidth;
 mod protocol_bandwidth;
+mod votes;
 mod wire05;
 mod wire06;
 
@@ -64,6 +65,11 @@ pub(super) fn converters() -> Vec<Converter> {
             "eth.cl.object_received",
             OBJECT_PREFIX, OtelClObjectReceived,
             events::object_received => [SCHEMA_VERSION_04, SCHEMA_VERSION_05, SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "eth.cl.attestation_subscription",
+            OBJECT_PREFIX, OtelClAttestationSubscription,
+            votes::attestation_subscription => [SCHEMA_VERSION_06],
         ),
         &converters!(
             "eth.cl.object_processed",

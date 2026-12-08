@@ -99,6 +99,38 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
     pub(crate) record_digest: StrCol,
+    pub(crate) vote_kind: StrCol,
+    pub(crate) vote_receipt_identity: StrCol,
+    pub(crate) vote_receive_sources: Arr<String>,
+    pub(crate) vote_publication_roles: Arr<String>,
+    pub(crate) vote_receipt_after_decompression: StrCol,
+    pub(crate) vote_receipt_after_deduplication: StrCol,
+    pub(crate) vote_receipt_after_validation_queue: StrCol,
+    pub(crate) vote_handoff_status: StrCol,
+    pub(crate) vote_handoff_description: StrCol,
+    pub(crate) vote_network_result_status: StrCol,
+    pub(crate) vote_network_result_description: StrCol,
+    pub(crate) vote_receipt_status: StrCol,
+    pub(crate) vote_receipt_description: StrCol,
+    pub(crate) vote_decode_status: StrCol,
+    pub(crate) vote_decode_description: StrCol,
+    pub(crate) vote_validation_status: StrCol,
+    pub(crate) vote_validation_description: StrCol,
+    pub(crate) vote_import_status: StrCol,
+    pub(crate) vote_import_description: StrCol,
+    pub(crate) vote_payload_available_status: StrCol,
+    pub(crate) vote_payload_available_description: StrCol,
+    pub(crate) vote_execution_validation_status: StrCol,
+    pub(crate) vote_execution_validation_description: StrCol,
+    pub(crate) ptc_sampling_slots_per_epoch: Nullable<Col<u32>>,
+    pub(crate) ptc_sampling_slot_positions: Arr<u32>,
+    pub(crate) attestation_sampling_slots_per_epoch: Nullable<Col<u32>>,
+    pub(crate) attestation_sampling_slot_positions: Arr<u32>,
+    pub(crate) attestation_rotating_sampling_slots_per_epoch: Nullable<Col<u32>>,
+    pub(crate) attestation_rotating_sampling_slots_sampled: Nullable<Col<u32>>,
+    pub(crate) attestation_rotating_sampling_seed: Nullable<FixedStr<66>>,
+    pub(crate) attestation_subscriptions_status: StrCol,
+    pub(crate) attestation_subscriptions_description: StrCol,
     pub(crate) rows: usize,
 }
 
@@ -246,6 +278,38 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_implementation",
         "meta_client_clock_drift",
         "record_digest",
+        "vote_kind",
+        "vote_receipt_identity",
+        "vote_receive_sources",
+        "vote_publication_roles",
+        "vote_receipt_after_decompression",
+        "vote_receipt_after_deduplication",
+        "vote_receipt_after_validation_queue",
+        "vote_handoff_status",
+        "vote_handoff_description",
+        "vote_network_result_status",
+        "vote_network_result_description",
+        "vote_receipt_status",
+        "vote_receipt_description",
+        "vote_decode_status",
+        "vote_decode_description",
+        "vote_validation_status",
+        "vote_validation_description",
+        "vote_import_status",
+        "vote_import_description",
+        "vote_payload_available_status",
+        "vote_payload_available_description",
+        "vote_execution_validation_status",
+        "vote_execution_validation_description",
+        "ptc_sampling_slots_per_epoch",
+        "ptc_sampling_slot_positions",
+        "attestation_sampling_slots_per_epoch",
+        "attestation_sampling_slot_positions",
+        "attestation_rotating_sampling_slots_per_epoch",
+        "attestation_rotating_sampling_slots_sampled",
+        "attestation_rotating_sampling_seed",
+        "attestation_subscriptions_status",
+        "attestation_subscriptions_description",
     ];
 
     fn rows(&self) -> usize {
@@ -404,6 +468,69 @@ impl crate::route::GeneratedBatch for Batch {
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
         self.record_digest.encode_into(&mut b, "record_digest")?;
+        self.vote_kind.encode_into(&mut b, "vote_kind")?;
+        self.vote_receipt_identity
+            .encode_into(&mut b, "vote_receipt_identity")?;
+        self.vote_receive_sources
+            .encode_into(&mut b, "vote_receive_sources")?;
+        self.vote_publication_roles
+            .encode_into(&mut b, "vote_publication_roles")?;
+        self.vote_receipt_after_decompression
+            .encode_into(&mut b, "vote_receipt_after_decompression")?;
+        self.vote_receipt_after_deduplication
+            .encode_into(&mut b, "vote_receipt_after_deduplication")?;
+        self.vote_receipt_after_validation_queue
+            .encode_into(&mut b, "vote_receipt_after_validation_queue")?;
+        self.vote_handoff_status
+            .encode_into(&mut b, "vote_handoff_status")?;
+        self.vote_handoff_description
+            .encode_into(&mut b, "vote_handoff_description")?;
+        self.vote_network_result_status
+            .encode_into(&mut b, "vote_network_result_status")?;
+        self.vote_network_result_description
+            .encode_into(&mut b, "vote_network_result_description")?;
+        self.vote_receipt_status
+            .encode_into(&mut b, "vote_receipt_status")?;
+        self.vote_receipt_description
+            .encode_into(&mut b, "vote_receipt_description")?;
+        self.vote_decode_status
+            .encode_into(&mut b, "vote_decode_status")?;
+        self.vote_decode_description
+            .encode_into(&mut b, "vote_decode_description")?;
+        self.vote_validation_status
+            .encode_into(&mut b, "vote_validation_status")?;
+        self.vote_validation_description
+            .encode_into(&mut b, "vote_validation_description")?;
+        self.vote_import_status
+            .encode_into(&mut b, "vote_import_status")?;
+        self.vote_import_description
+            .encode_into(&mut b, "vote_import_description")?;
+        self.vote_payload_available_status
+            .encode_into(&mut b, "vote_payload_available_status")?;
+        self.vote_payload_available_description
+            .encode_into(&mut b, "vote_payload_available_description")?;
+        self.vote_execution_validation_status
+            .encode_into(&mut b, "vote_execution_validation_status")?;
+        self.vote_execution_validation_description
+            .encode_into(&mut b, "vote_execution_validation_description")?;
+        self.ptc_sampling_slots_per_epoch
+            .encode_into(&mut b, "ptc_sampling_slots_per_epoch")?;
+        self.ptc_sampling_slot_positions
+            .encode_into(&mut b, "ptc_sampling_slot_positions")?;
+        self.attestation_sampling_slots_per_epoch
+            .encode_into(&mut b, "attestation_sampling_slots_per_epoch")?;
+        self.attestation_sampling_slot_positions
+            .encode_into(&mut b, "attestation_sampling_slot_positions")?;
+        self.attestation_rotating_sampling_slots_per_epoch
+            .encode_into(&mut b, "attestation_rotating_sampling_slots_per_epoch")?;
+        self.attestation_rotating_sampling_slots_sampled
+            .encode_into(&mut b, "attestation_rotating_sampling_slots_sampled")?;
+        self.attestation_rotating_sampling_seed
+            .encode_into(&mut b, "attestation_rotating_sampling_seed")?;
+        self.attestation_subscriptions_status
+            .encode_into(&mut b, "attestation_subscriptions_status")?;
+        self.attestation_subscriptions_description
+            .encode_into(&mut b, "attestation_subscriptions_description")?;
         Ok(b)
     }
 
@@ -662,6 +789,113 @@ impl crate::route::GeneratedBatch for Batch {
                     self.meta_client_clock_drift.snap(i),
                 );
                 r.insert("record_digest".into(), self.record_digest.snap(i));
+                r.insert("vote_kind".into(), self.vote_kind.snap(i));
+                r.insert("vote_receipt_identity".into(), self.vote_receipt_identity.snap(i));
+                r.insert("vote_receive_sources".into(), self.vote_receive_sources.snap(i));
+                r.insert(
+                    "vote_publication_roles".into(),
+                    self.vote_publication_roles.snap(i),
+                );
+                r.insert(
+                    "vote_receipt_after_decompression".into(),
+                    self.vote_receipt_after_decompression.snap(i),
+                );
+                r.insert(
+                    "vote_receipt_after_deduplication".into(),
+                    self.vote_receipt_after_deduplication.snap(i),
+                );
+                r.insert(
+                    "vote_receipt_after_validation_queue".into(),
+                    self.vote_receipt_after_validation_queue.snap(i),
+                );
+                r.insert("vote_handoff_status".into(), self.vote_handoff_status.snap(i));
+                r.insert(
+                    "vote_handoff_description".into(),
+                    self.vote_handoff_description.snap(i),
+                );
+                r.insert(
+                    "vote_network_result_status".into(),
+                    self.vote_network_result_status.snap(i),
+                );
+                r.insert(
+                    "vote_network_result_description".into(),
+                    self.vote_network_result_description.snap(i),
+                );
+                r.insert("vote_receipt_status".into(), self.vote_receipt_status.snap(i));
+                r.insert(
+                    "vote_receipt_description".into(),
+                    self.vote_receipt_description.snap(i),
+                );
+                r.insert("vote_decode_status".into(), self.vote_decode_status.snap(i));
+                r.insert(
+                    "vote_decode_description".into(),
+                    self.vote_decode_description.snap(i),
+                );
+                r.insert(
+                    "vote_validation_status".into(),
+                    self.vote_validation_status.snap(i),
+                );
+                r.insert(
+                    "vote_validation_description".into(),
+                    self.vote_validation_description.snap(i),
+                );
+                r.insert("vote_import_status".into(), self.vote_import_status.snap(i));
+                r.insert(
+                    "vote_import_description".into(),
+                    self.vote_import_description.snap(i),
+                );
+                r.insert(
+                    "vote_payload_available_status".into(),
+                    self.vote_payload_available_status.snap(i),
+                );
+                r.insert(
+                    "vote_payload_available_description".into(),
+                    self.vote_payload_available_description.snap(i),
+                );
+                r.insert(
+                    "vote_execution_validation_status".into(),
+                    self.vote_execution_validation_status.snap(i),
+                );
+                r.insert(
+                    "vote_execution_validation_description".into(),
+                    self.vote_execution_validation_description.snap(i),
+                );
+                r.insert(
+                    "ptc_sampling_slots_per_epoch".into(),
+                    self.ptc_sampling_slots_per_epoch.snap(i),
+                );
+                r.insert(
+                    "ptc_sampling_slot_positions".into(),
+                    self.ptc_sampling_slot_positions.snap(i),
+                );
+                r.insert(
+                    "attestation_sampling_slots_per_epoch".into(),
+                    self.attestation_sampling_slots_per_epoch.snap(i),
+                );
+                r.insert(
+                    "attestation_sampling_slot_positions".into(),
+                    self.attestation_sampling_slot_positions.snap(i),
+                );
+                r.insert(
+                    "attestation_rotating_sampling_slots_per_epoch".into(),
+                    self.attestation_rotating_sampling_slots_per_epoch.snap(i),
+                );
+                r.insert(
+                    "attestation_rotating_sampling_slots_sampled".into(),
+                    self.attestation_rotating_sampling_slots_sampled.snap(i),
+                );
+                r.insert(
+                    "attestation_rotating_sampling_seed".into(),
+                    self.attestation_rotating_sampling_seed.snap(i),
+                );
+                r.insert(
+                    "attestation_subscriptions_status".into(),
+                    self.attestation_subscriptions_status.snap(i),
+                );
+                r.insert(
+                    "attestation_subscriptions_description".into(),
+                    self.attestation_subscriptions_description.snap(i),
+                );
                 r
             })
             .collect()
@@ -691,6 +925,9 @@ impl Flatten for Batch {
             .iter()
             .rev()
             .find(|x| x.object_kind.as_str() == "execution_payload_envelope");
+        let vote = p.coverage.as_slice().iter().rev().find(|x| {
+            ["payload_attestation_message", "single_attestation"].contains(&x.object_kind.as_str())
+        });
         if event.event.as_ref().and_then(|x| x.date_time.as_ref()).is_none() {
             return Err(invalid("nil event.date_time"));
         }
@@ -954,6 +1191,132 @@ impl Flatten for Batch {
         );
         self.record_digest
             .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
+        self.vote_kind.push(vote.map_or("", |x| x.object_kind.as_str()));
+        self.vote_receipt_identity
+            .push(vote.map_or("", |x| x.receipt_identity.as_str()));
+        self.vote_receive_sources
+            .push(vote.map_or(&[][..], |x| x.receive_sources.as_slice()));
+        self.vote_publication_roles
+            .push(vote.map_or(&[][..], |x| x.publication_roles.as_slice()));
+        self.vote_receipt_after_decompression
+            .push(vote.map_or("", |x| x.receipt_after_decompression.as_str()));
+        self.vote_receipt_after_deduplication
+            .push(vote.map_or("", |x| x.receipt_after_deduplication.as_str()));
+        self.vote_receipt_after_validation_queue
+            .push(vote.map_or("", |x| x.receipt_after_validation_queue.as_str()));
+        self.vote_handoff_status.push(
+            vote.and_then(|x| x.handoff.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.vote_handoff_description.push(
+            vote.and_then(|x| x.handoff.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        );
+        self.vote_network_result_status.push(
+            vote.and_then(|x| x.network_result.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.vote_network_result_description.push(
+            vote.and_then(|x| x.network_result.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        );
+        self.vote_receipt_status.push(
+            vote.and_then(|x| x.receipt.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.vote_receipt_description.push(
+            vote.and_then(|x| x.receipt.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        );
+        self.vote_decode_status.push(
+            vote.and_then(|x| x.decode.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.vote_decode_description.push(
+            vote.and_then(|x| x.decode.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        );
+        self.vote_validation_status.push(
+            vote.and_then(|x| x.validation.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.vote_validation_description.push(
+            vote.and_then(|x| x.validation.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        );
+        self.vote_import_status.push(
+            vote.and_then(|x| x.import_hook.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.vote_import_description.push(
+            vote.and_then(|x| x.import_hook.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        );
+        self.vote_payload_available_status.push(
+            vote.and_then(|x| x.payload_available.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.vote_payload_available_description.push(
+            vote.and_then(|x| x.payload_available.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        );
+        self.vote_execution_validation_status.push(
+            vote.and_then(|x| x.execution_validation.as_ref())
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.vote_execution_validation_description.push(
+            vote.and_then(|x| x.execution_validation.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        );
+        self.ptc_sampling_slots_per_epoch.push(
+            p.ptc_sampling
+                .as_ref()
+                .and_then(|x| x.slots_per_epoch.as_ref())
+                .map(|v| v.value),
+        );
+        self.ptc_sampling_slot_positions.push(
+            p.ptc_sampling
+                .as_ref()
+                .map_or(&[][..], |x| x.slot_positions.as_slice()),
+        );
+        self.attestation_sampling_slots_per_epoch.push(
+            p.attestation_sampling
+                .as_ref()
+                .and_then(|x| x.slots_per_epoch.as_ref())
+                .map(|v| v.value),
+        );
+        self.attestation_sampling_slot_positions.push(
+            p.attestation_sampling
+                .as_ref()
+                .map_or(&[][..], |x| x.slot_positions.as_slice()),
+        );
+        self.attestation_rotating_sampling_slots_per_epoch.push(
+            p.attestation_rotating_sampling
+                .as_ref()
+                .and_then(|x| x.slots_per_epoch.as_ref())
+                .map(|v| v.value),
+        );
+        self.attestation_rotating_sampling_slots_sampled.push(
+            p.attestation_rotating_sampling
+                .as_ref()
+                .and_then(|x| x.slots_sampled.as_ref())
+                .map(|v| v.value),
+        );
+        self.attestation_rotating_sampling_seed.push(nonempty(
+            p.attestation_rotating_sampling
+                .as_ref()
+                .map_or("", |x| x.seed.as_str()),
+        ));
+        self.attestation_subscriptions_status.push(
+            p.attestation_subscriptions
+                .as_ref()
+                .map_or("", |x| x.status.as_str()),
+        );
+        self.attestation_subscriptions_description.push(
+            p.attestation_subscriptions
+                .as_ref()
+                .map_or("", |x| x.description.as_str()),
+        );
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

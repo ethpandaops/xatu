@@ -51,6 +51,16 @@ type otelClObjectReceivedBatch struct {
 	MetaConsensusImplementation               proto.ColStr
 	MetaClientClockDrift                      *proto.ColNullable[int64]
 	RecordDigest                              proto.ColStr
+	ObjectSlot                                *proto.ColNullable[uint64]
+	ObjectBeaconBlockRoot                     *proto.ColNullable[[]byte]
+	ObjectForkDigest                          *proto.ColNullable[[]byte]
+	ObjectSignedVoteRoot                      *proto.ColNullable[[]byte]
+	ObjectValidatorIndex                      *proto.ColNullable[uint64]
+	ObjectPayloadPresent                      *proto.ColNullable[bool]
+	ObjectBlobDataAvailable                   *proto.ColNullable[bool]
+	ObjectCommitteeIndex                      *proto.ColNullable[uint64]
+	ObjectAttesterIndex                       *proto.ColNullable[uint64]
+	AttestationSubnet                         *proto.ColNullable[uint32]
 	rows                                      int
 }
 
@@ -64,6 +74,16 @@ func newotelClObjectReceivedBatch() *otelClObjectReceivedBatch {
 		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
+		ObjectSlot:                                new(proto.ColUInt64).Nullable(),
+		ObjectBeaconBlockRoot:                     route.NewNullableFixedStr(66),
+		ObjectForkDigest:                          route.NewNullableFixedStr(10),
+		ObjectSignedVoteRoot:                      route.NewNullableFixedStr(66),
+		ObjectValidatorIndex:                      new(proto.ColUInt64).Nullable(),
+		ObjectPayloadPresent:                      new(proto.ColBool).Nullable(),
+		ObjectBlobDataAvailable:                   new(proto.ColBool).Nullable(),
+		ObjectCommitteeIndex:                      new(proto.ColUInt64).Nullable(),
+		ObjectAttesterIndex:                       new(proto.ColUInt64).Nullable(),
+		AttestationSubnet:                         new(proto.ColUInt32).Nullable(),
 	}
 }
 
@@ -159,6 +179,16 @@ func (b *otelClObjectReceivedBatch) Input() proto.Input {
 		{Name: "meta_consensus_implementation", Data: &b.MetaConsensusImplementation},
 		{Name: "meta_client_clock_drift", Data: b.MetaClientClockDrift},
 		{Name: "record_digest", Data: &b.RecordDigest},
+		{Name: "object_slot", Data: b.ObjectSlot},
+		{Name: "object_beacon_block_root", Data: b.ObjectBeaconBlockRoot},
+		{Name: "object_fork_digest", Data: b.ObjectForkDigest},
+		{Name: "object_signed_vote_root", Data: b.ObjectSignedVoteRoot},
+		{Name: "object_validator_index", Data: b.ObjectValidatorIndex},
+		{Name: "object_payload_present", Data: b.ObjectPayloadPresent},
+		{Name: "object_blob_data_available", Data: b.ObjectBlobDataAvailable},
+		{Name: "object_committee_index", Data: b.ObjectCommitteeIndex},
+		{Name: "object_attester_index", Data: b.ObjectAttesterIndex},
+		{Name: "attestation_subnet", Data: b.AttestationSubnet},
 	}
 }
 
@@ -201,6 +231,16 @@ func (b *otelClObjectReceivedBatch) Reset() {
 	b.MetaConsensusImplementation.Reset()
 	b.MetaClientClockDrift.Reset()
 	b.RecordDigest.Reset()
+	b.ObjectSlot.Reset()
+	b.ObjectBeaconBlockRoot.Reset()
+	b.ObjectForkDigest.Reset()
+	b.ObjectSignedVoteRoot.Reset()
+	b.ObjectValidatorIndex.Reset()
+	b.ObjectPayloadPresent.Reset()
+	b.ObjectBlobDataAvailable.Reset()
+	b.ObjectCommitteeIndex.Reset()
+	b.ObjectAttesterIndex.Reset()
+	b.AttestationSubnet.Reset()
 	b.rows = 0
 }
 
@@ -209,7 +249,7 @@ func (b *otelClObjectReceivedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 38)
+		row := make(map[string]any, 48)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -272,6 +312,56 @@ func (b *otelClObjectReceivedBatch) Snapshot() []map[string]any {
 			row["meta_client_clock_drift"] = nil
 		}
 		row["record_digest"] = b.RecordDigest.Row(i)
+		if v := b.ObjectSlot.Row(i); v.Set {
+			row["object_slot"] = v.Value
+		} else {
+			row["object_slot"] = nil
+		}
+		if v := b.ObjectBeaconBlockRoot.Row(i); v.Set {
+			row["object_beacon_block_root"] = string(v.Value)
+		} else {
+			row["object_beacon_block_root"] = nil
+		}
+		if v := b.ObjectForkDigest.Row(i); v.Set {
+			row["object_fork_digest"] = string(v.Value)
+		} else {
+			row["object_fork_digest"] = nil
+		}
+		if v := b.ObjectSignedVoteRoot.Row(i); v.Set {
+			row["object_signed_vote_root"] = string(v.Value)
+		} else {
+			row["object_signed_vote_root"] = nil
+		}
+		if v := b.ObjectValidatorIndex.Row(i); v.Set {
+			row["object_validator_index"] = v.Value
+		} else {
+			row["object_validator_index"] = nil
+		}
+		if v := b.ObjectPayloadPresent.Row(i); v.Set {
+			row["object_payload_present"] = v.Value
+		} else {
+			row["object_payload_present"] = nil
+		}
+		if v := b.ObjectBlobDataAvailable.Row(i); v.Set {
+			row["object_blob_data_available"] = v.Value
+		} else {
+			row["object_blob_data_available"] = nil
+		}
+		if v := b.ObjectCommitteeIndex.Row(i); v.Set {
+			row["object_committee_index"] = v.Value
+		} else {
+			row["object_committee_index"] = nil
+		}
+		if v := b.ObjectAttesterIndex.Row(i); v.Set {
+			row["object_attester_index"] = v.Value
+		} else {
+			row["object_attester_index"] = nil
+		}
+		if v := b.AttestationSubnet.Row(i); v.Set {
+			row["attestation_subnet"] = v.Value
+		} else {
+			row["attestation_subnet"] = nil
+		}
 		out[i] = row
 	}
 

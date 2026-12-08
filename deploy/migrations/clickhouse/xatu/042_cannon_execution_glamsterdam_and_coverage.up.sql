@@ -426,8 +426,8 @@ COMMENT 'Contains canonical execution withdrawal data.';
 ------------------------------------------------------------------------
 
 -- EIP-8037 meters execution and state separately and makes a block's gas_used
--- the larger of the two sums, while a receipt keeps charging their total, so
--- canonical_execution_block.gas_used and the gas_used of the transactions in it
+-- the larger of the two sums, while a receipt charges one figure that is
+-- neither sum, so canonical_execution_block.gas_used and the gas_used of the transactions in it
 -- stop reconciling: the block holds max(execution, state) while a receipt keeps
 -- charging one number for the transaction. This table is the only place the
 -- split exists, because no receipt or block field carries it. It comes from the

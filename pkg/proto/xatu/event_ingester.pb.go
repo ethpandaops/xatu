@@ -7740,7 +7740,8 @@ func (x *ExecutionWithdrawal) GetAmount() uint64 {
 }
 
 // EIP-8037 meters execution and state separately and makes a block's gas_used
-// the larger of the two sums, while a receipt keeps charging their total. No
+// the larger of the two sums, while a receipt charges one figure that is
+// neither sum. No
 // receipt or block field carries the split; the top-level frame of the call
 // tracer does, one frame per transaction.
 type ExecutionCanonicalTransactionGas struct {

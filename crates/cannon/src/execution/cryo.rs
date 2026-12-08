@@ -773,8 +773,8 @@ pub(crate) mod tests {
     }
 
     // After EIP-8037 a block's gas_used is the larger of the two dimension sums while a receipt
-    // charges their total, so the sums are checked against each other rather than against
-    // gas_used. Before the fork a node reports no split at all, and this checks that case too,
+    // charges one figure that is neither, so nothing per transaction is asserted and the sums are
+    // checked against the header's gas_used. Before the fork a node reports no split at all, and this checks that case too,
     // because that is what a node serves today and an absent dimension must not read as zero.
     #[tokio::test]
     #[ignore = "needs a node serving debug_traceBlockByNumber at XATU_EL_TRACE_TEST_RPC"]

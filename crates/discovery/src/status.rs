@@ -190,6 +190,7 @@ async fn dial_execution(
             }
             Err(Failure::Parse(e)) => {
                 tracing::debug!(error = %e, module = crate::MODULE_P2P, "peer failed");
+                return;
             }
             Err(failure) => {
                 tracing::debug!(error = %failure, module = crate::MODULE_P2P, "peer failed");
@@ -201,6 +202,9 @@ async fn dial_execution(
                     .dial_failures
                     .with_label_values(&["execution", failure.reason()])
                     .inc();
+                if !failure.is_full_peer() {
+                    return;
+                }
             }
         }
     }
@@ -365,5 +369,75 @@ mod tests {
 
         assert!(started.elapsed() > consensus.connection_timeout);
         assert_eq!(recorded.lock().len(), 1);
+    }
+
+    async fn refusing_peer(reason: reth_eth_wire::DisconnectReason) -> (String, Arc<AtomicI64>) {
+        let key = SecretKey::new(&mut rand::rng());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let record = reth_network_peers::NodeRecord::new(
+            listener.local_addr().unwrap(),
+            reth_network_peers::pk2id(&key.public_key()),
+        )
+        .to_string();
+        let dials = Arc::new(AtomicI64::new(0));
+        let counted = dials.clone();
+        tokio::spawn(async move {
+            while let Ok((tcp, _)) = listener.accept().await {
+                counted.fetch_add(1, Ordering::Relaxed);
+                tokio::spawn(async move {
+                    let ecies = reth_ecies::stream::ECIESStream::incoming(tcp, key).await?;
+                    let (mut stream, _) = reth_eth_wire::UnauthedP2PStream::new(ecies)
+                        .handshake(xatu_ethereum::rpcbootstrap::hello(
+                            reth_network_peers::pk2id(&key.public_key()),
+                            "Nethermind/v1.36.0",
+                        ))
+                        .await?;
+                    stream.disconnect(reason).await?;
+                    anyhow::Ok(())
+                });
+            }
+        });
+        (record, dials)
+    }
+
+    #[tokio::test]
+    async fn only_a_peer_refusing_because_it_is_full_is_dialed_again() {
+        let (full, full_dials) = refusing_peer(reth_eth_wire::DisconnectReason::TooManyPeers).await;
+        let (useless, useless_dials) = refusing_peer(reth_eth_wire::DisconnectReason::UselessPeer).await;
+        let unreachable = reth_network_peers::NodeRecord::new(
+            std::net::SocketAddr::from(([127, 0, 0, 1], xatu_testutil::RefusedPort::bind().unwrap().port())),
+            reth_network_peers::PeerId::random(),
+        )
+        .to_string();
+        let execution = ExecutionConfig {
+            retry_attempts: 3,
+            retry_delay: Duration::from_millis(200),
+            ..ExecutionConfig::default()
+        };
+        let status = Status::new(
+            execution,
+            ConsensusConfig::default(),
+            Arc::new(SetOnce::new()),
+            Arc::new(|_| Box::pin(async {})),
+            Arc::new(|_| Box::pin(async {})),
+            CancellationToken::new(),
+        );
+
+        let started = Instant::now();
+        status.add_execution_node_records(vec![full, useless, unreachable]);
+        assert!(status.wait_idle(Duration::from_secs(30)).await);
+
+        assert_eq!(
+            (
+                full_dials.load(Ordering::Relaxed),
+                useless_dials.load(Ordering::Relaxed)
+            ),
+            (3, 1)
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
     }
 }

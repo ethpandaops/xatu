@@ -21,9 +21,9 @@ ALTER TABLE canonical_execution_transaction ON CLUSTER '{cluster}'
     COMMENT COLUMN `gas_used` 'The transaction gas used';
 
 ALTER TABLE canonical_execution_erc20_transfers_local ON CLUSTER '{cluster}'
-    MODIFY COMMENT 'Contains canonical execution ERC20 transfers data.';
+    MODIFY COMMENT 'Contains canonical execution erc20 transfer data.';
 ALTER TABLE canonical_execution_erc20_transfers ON CLUSTER '{cluster}'
-    MODIFY COMMENT 'Contains canonical execution ERC20 transfers data.';
+    MODIFY COMMENT 'Contains canonical execution erc20 transfer data.';
 
 ------------------------------------------------------------------------
 -- Receipts and withdrawals as their own tables, and the rest of what a typed

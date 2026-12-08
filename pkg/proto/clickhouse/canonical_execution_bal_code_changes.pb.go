@@ -31,7 +31,7 @@ type CanonicalExecutionBalCodeChanges struct {
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// The block number
 	BlockNumber uint64 `protobuf:"varint,12,opt,name=block_number,json=blockNumber,proto3" json:"block_number,omitempty"`
-	// The index of the access within the block access list
+	// The index of the access within the block access list: 0 is the phase before the block's transactions, 1 to n is the nth transaction, so transaction_index + 1, and n + 1 is the phase after them
 	BlockAccessIndex uint64 `protobuf:"varint,13,opt,name=block_access_index,json=blockAccessIndex,proto3" json:"block_access_index,omitempty"`
 	// The transaction index of the access. Null for the system phases before and after the block's transactions
 	TransactionIndex *wrapperspb.UInt64Value `protobuf:"bytes,14,opt,name=transaction_index,json=transactionIndex,proto3" json:"transaction_index,omitempty"`
@@ -143,7 +143,7 @@ type ListCanonicalExecutionBalCodeChangesRequest struct {
 	MetaNetworkName *StringFilter `protobuf:"bytes,1,opt,name=meta_network_name,json=metaNetworkName,proto3" json:"meta_network_name,omitempty"`
 	// Filter by block_number - The block number (ORDER BY column 2 - optional)
 	BlockNumber *UInt64Filter `protobuf:"bytes,2,opt,name=block_number,json=blockNumber,proto3" json:"block_number,omitempty"`
-	// Filter by block_access_index - The index of the access within the block access list (ORDER BY column 3 - optional)
+	// Filter by block_access_index - The index of the access within the block access list: 0 is the phase before the block's transactions, 1 to n is the nth transaction, so transaction_index + 1, and n + 1 is the phase after them (ORDER BY column 3 - optional)
 	BlockAccessIndex *UInt64Filter `protobuf:"bytes,3,opt,name=block_access_index,json=blockAccessIndex,proto3" json:"block_access_index,omitempty"`
 	// Filter by address - The account whose code changed (ORDER BY column 4 - optional)
 	Address *StringFilter `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`

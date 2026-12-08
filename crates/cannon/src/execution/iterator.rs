@@ -30,6 +30,7 @@ struct BlockMetrics {
     finalized_block: GaugeVec,
     ceiling_block: GaugeVec,
     lag: GaugeVec,
+    backfill_parked: GaugeVec,
 }
 
 static METRICS: LazyLock<BlockMetrics> = LazyLock::new(|| BlockMetrics {
@@ -52,6 +53,11 @@ static METRICS: LazyLock<BlockMetrics> = LazyLock::new(|| BlockMetrics {
         "xatu_cannon_block_iterator_lag_blocks",
         "The lag of the iterator in blocks",
         &["cannon_type", "network", "direction"],
+    ),
+    backfill_parked: metrics::gauge_vec(
+        "xatu_cannon_block_iterator_backfill_parked",
+        "1 when the backfill stopped above its floor because the node ran out of history",
+        &["cannon_type", "network"],
     ),
 });
 
@@ -343,10 +349,10 @@ impl BackfillingBlock {
                 });
             }
 
-            // Nothing left to do in either direction, which for a backfill that reached its
-            // floor is as finished as a parked one: its lag gauge would otherwise hold whatever
-            // it last reported for as long as the deriver runs.
-            self.park_backfill_lag();
+            // Nothing left to do in either direction: the lag gauge would otherwise hold
+            // whatever it last reported for as long as the deriver runs. The backfill is parked
+            // rather than finished when the flag says the node ran out above the floor.
+            self.park_backfill_lag(cursor.backfill_complete);
             let sleep = self.beacon.duration_to_next_epoch() + Duration::from_secs(5);
             tracing::info!(
                 module = MODULE,
@@ -372,7 +378,7 @@ impl BackfillingBlock {
             return Ok(false);
         }
         if self.retried_backfill.swap(true, Ordering::SeqCst) {
-            self.park_backfill_lag();
+            self.park_backfill_lag(true);
             return Ok(true);
         }
         tracing::info!(
@@ -427,21 +433,24 @@ impl BackfillingBlock {
                 cursor.backfill_block()
             );
         }
-        self.park_backfill_lag();
+        self.park_backfill_lag(true);
         Ok(())
     }
 
-    /// Zeroes the backfill lag of a parked backfill, so an alert on the lag does not fire for a
-    /// deriver that has all the history its node keeps.
-    fn park_backfill_lag(&self) {
+    /// Zeroes the backfill lag of a backfill with nothing left to do, so an alert on the lag does
+    /// not fire for one that reached its floor or has all the history its node keeps. The two
+    /// look the same in the lag, so `backfill_parked` says which it is: a deriver parked above
+    /// its floor has a hole below it.
+    fn park_backfill_lag(&self, parked: bool) {
+        let labels = [self.type_name(), self.network_name.as_str()];
         METRICS
             .lag
-            .with_label_values(&[
-                self.type_name(),
-                self.network_name.as_str(),
-                Direction::Backfill.as_str(),
-            ])
+            .with_label_values(&[labels[0], labels[1], Direction::Backfill.as_str()])
             .set(0.0);
+        METRICS
+            .backfill_parked
+            .with_label_values(&labels)
+            .set(f64::from(u8::from(parked)));
     }
 
     async fn set_backfill_complete(&self, cursor: Cursor, complete: bool) -> Result<()> {

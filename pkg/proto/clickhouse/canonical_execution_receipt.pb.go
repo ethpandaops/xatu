@@ -37,15 +37,15 @@ type CanonicalExecutionReceipt struct {
 	TransactionHash string `protobuf:"bytes,14,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`
 	// The address the transaction created, set even when the creation reverted, which is what the node reports. Null on a transaction that created none
 	ContractAddress *wrapperspb.StringValue `protobuf:"bytes,15,opt,name=contract_address,json=contractAddress,proto3" json:"contract_address,omitempty"`
-	// The gas used by this transaction and every transaction before it in the block
+	// The gas used by this transaction and every transaction before it in the block, as the receipt charges it. After EIP-8037 the last value of a block is not the block's gas_used, which is max(sum of execution gas, sum of state gas): it can overstate it substantially
 	CumulativeGasUsed uint64 `protobuf:"varint,16,opt,name=cumulative_gas_used,json=cumulativeGasUsed,proto3" json:"cumulative_gas_used,omitempty"`
 	// The gas used by the transaction
 	GasUsed uint64 `protobuf:"varint,17,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
-	// The gas price the transaction actually paid
+	// The gas price the transaction actually paid. Null when the node serves no effective gas price for the receipt
 	EffectiveGasPrice *wrapperspb.UInt64Value `protobuf:"bytes,18,opt,name=effective_gas_price,json=effectiveGasPrice,proto3" json:"effective_gas_price,omitempty"`
 	// The blob gas used by the transaction (EIP-4844). Null on a transaction that carries no blobs
 	BlobGasUsed *wrapperspb.UInt64Value `protobuf:"bytes,19,opt,name=blob_gas_used,json=blobGasUsed,proto3" json:"blob_gas_used,omitempty"`
-	// The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost
+	// The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost. Null on a transaction that carries no blobs
 	BlobGasPrice *wrapperspb.UInt64Value `protobuf:"bytes,20,opt,name=blob_gas_price,json=blobGasPrice,proto3" json:"blob_gas_price,omitempty"`
 	// The bloom filter over the logs of the transaction, in hex
 	LogsBloom string `protobuf:"bytes,21,opt,name=logs_bloom,json=logsBloom,proto3" json:"logs_bloom,omitempty"`
@@ -205,15 +205,15 @@ type ListCanonicalExecutionReceiptRequest struct {
 	TransactionIndex *UInt64Filter `protobuf:"bytes,5,opt,name=transaction_index,json=transactionIndex,proto3" json:"transaction_index,omitempty"`
 	// Filter by contract_address - The address the transaction created, set even when the creation reverted, which is what the node reports. Null on a transaction that created none (optional)
 	ContractAddress *NullableStringFilter `protobuf:"bytes,6,opt,name=contract_address,json=contractAddress,proto3" json:"contract_address,omitempty"`
-	// Filter by cumulative_gas_used - The gas used by this transaction and every transaction before it in the block (optional)
+	// Filter by cumulative_gas_used - The gas used by this transaction and every transaction before it in the block, as the receipt charges it. After EIP-8037 the last value of a block is not the block's gas_used, which is max(sum of execution gas, sum of state gas): it can overstate it substantially (optional)
 	CumulativeGasUsed *UInt64Filter `protobuf:"bytes,7,opt,name=cumulative_gas_used,json=cumulativeGasUsed,proto3" json:"cumulative_gas_used,omitempty"`
 	// Filter by gas_used - The gas used by the transaction (optional)
 	GasUsed *UInt64Filter `protobuf:"bytes,8,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
-	// Filter by effective_gas_price - The gas price the transaction actually paid (optional)
+	// Filter by effective_gas_price - The gas price the transaction actually paid. Null when the node serves no effective gas price for the receipt (optional)
 	EffectiveGasPrice *NullableUInt64Filter `protobuf:"bytes,9,opt,name=effective_gas_price,json=effectiveGasPrice,proto3" json:"effective_gas_price,omitempty"`
 	// Filter by blob_gas_used - The blob gas used by the transaction (EIP-4844). Null on a transaction that carries no blobs (optional)
 	BlobGasUsed *NullableUInt64Filter `protobuf:"bytes,10,opt,name=blob_gas_used,json=blobGasUsed,proto3" json:"blob_gas_used,omitempty"`
-	// Filter by blob_gas_price - The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost (optional)
+	// Filter by blob_gas_price - The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost. Null on a transaction that carries no blobs (optional)
 	BlobGasPrice *NullableUInt64Filter `protobuf:"bytes,11,opt,name=blob_gas_price,json=blobGasPrice,proto3" json:"blob_gas_price,omitempty"`
 	// Filter by logs_bloom - The bloom filter over the logs of the transaction, in hex (optional)
 	LogsBloom *StringFilter `protobuf:"bytes,12,opt,name=logs_bloom,json=logsBloom,proto3" json:"logs_bloom,omitempty"`

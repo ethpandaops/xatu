@@ -3,7 +3,10 @@ mod datasets;
 pub(crate) mod iterator;
 mod rows;
 
-use std::sync::{Arc, LazyLock, Mutex};
+use std::{
+    sync::{Arc, LazyLock, Mutex},
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context, Result};
 use tokio_util::sync::CancellationToken;
@@ -77,21 +80,49 @@ static UNAVAILABLE_RANGES: LazyLock<prometheus::CounterVec> = LazyLock::new(|| {
 
 /// The range the node last reported it cannot serve, so a repeated report can be told from a
 /// first one. See `step` for why only a repeat is acted on.
-#[derive(Default)]
-struct Unavailable(Mutex<Option<Position>>);
+struct Unavailable {
+    first: Mutex<Option<(Position, Instant)>>,
+    /// How long the node has to keep saying so. A retry follows a failed step after a backoff
+    /// that starts at half a second, so consecutive reports alone prove nothing: a node that is
+    /// restarting is still restarting 600 ms later. The window is the longest backoff `steps`
+    /// uses, so a range is only written off once the node has rejected it across the time a
+    /// deriver takes to give up on an ordinary failure.
+    after: Duration,
+}
+
+impl Default for Unavailable {
+    fn default() -> Self {
+        Self {
+            first: Mutex::new(None),
+            after: steps::MAX_BACKOFF,
+        }
+    }
+}
 
 impl Unavailable {
     fn reported_twice(&self, position: Position) -> bool {
-        let mut last = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if last.replace(position) == Some(position) {
-            *last = None;
-            return true;
+        let mut first = self
+            .first
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match *first {
+            Some((seen, at)) if seen == position && at.elapsed() >= self.after => {
+                *first = None;
+                true
+            }
+            Some((seen, _)) if seen == position => false,
+            _ => {
+                *first = Some((position, Instant::now()));
+                false
+            }
         }
-        false
     }
 
     fn forget(&self) {
-        *self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *self
+            .first
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 }
 
@@ -269,10 +300,14 @@ mod tests {
     }
 
     // Acting on an unavailable range loses blocks, so one report is not enough: a node that is
-    // restarting can report a range it normally serves as unavailable once.
+    // restarting can report a range it normally serves as unavailable. The window is zero here,
+    // so what is under test is which report counts as a repeat rather than the clock.
     #[test]
     fn a_range_has_to_be_reported_unavailable_twice_in_a_row() {
-        let unavailable = Unavailable::default();
+        let unavailable = Unavailable {
+            after: Duration::ZERO,
+            ..Unavailable::default()
+        };
 
         assert!(!unavailable.reported_twice(position(10, 19)));
         assert!(unavailable.reported_twice(position(10, 19)));
@@ -288,5 +323,16 @@ mod tests {
         assert!(!unavailable.reported_twice(position(30, 39)));
         unavailable.forget();
         assert!(!unavailable.reported_twice(position(30, 39)));
+    }
+
+    // A node that is restarting reports the same range twice in the time one retry takes, which
+    // is why consecutive reports are not enough on their own.
+    #[test]
+    fn a_range_reported_twice_within_the_window_is_not_acted_on() {
+        let unavailable = Unavailable::default();
+
+        assert!(!unavailable.reported_twice(position(10, 19)));
+        assert!(!unavailable.reported_twice(position(10, 19)));
+        assert!(!unavailable.reported_twice(position(10, 19)));
     }
 }

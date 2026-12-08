@@ -14,7 +14,7 @@ message CanonicalExecutionWithdrawal {
   uint64 block_number = 12;
   // The index of the withdrawal, which counts across the chain rather than within the block
   uint64 withdrawal_index = 13;
-  // The index of the validator the withdrawal pays out
+  // The index of the validator the withdrawal pays out, except on a builder payment (EIP-7732), which the consensus layer encodes as 1099511627776 + the builder index. A value at or above 1099511627776 is a builder, and subtracting it gives the builder index. Grouping by this column without that rule attributes most of a block's withdrawn gwei to validators that do not exist
   uint64 validator_index = 14;
   // The address credited
   string address = 15;
@@ -37,7 +37,7 @@ message ListCanonicalExecutionWithdrawalRequest {
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 4;
-  // Filter by validator_index - The index of the validator the withdrawal pays out (optional)
+  // Filter by validator_index - The index of the validator the withdrawal pays out, except on a builder payment (EIP-7732), which the consensus layer encodes as 1099511627776 + the builder index. A value at or above 1099511627776 is a builder, and subtracting it gives the builder index. Grouping by this column without that rule attributes most of a block's withdrawn gwei to validators that do not exist (optional)
   UInt64Filter validator_index = 5;
   // Filter by address - The address credited (optional)
   StringFilter address = 6;

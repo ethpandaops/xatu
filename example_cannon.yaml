@@ -209,9 +209,13 @@ derivers:
     storageDiffs:    { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
     nonceDiffs:      { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
     # code diffs are where an EIP-7702 delegation shows up: the authorisation a
-    # transaction signed is on the consensus side, the code it wrote is here
+    # transaction signed is in the transaction's own authorization_* columns,
+    # the code it wrote is here. Enabled here, like the other state diffs, so it
+    # needs the same tracing archive node they do
     codeDiffs:       { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
     # one eth_getBlockReceipts / eth_getBlockByNumber per block, no tracing
+    #
+    # Enabled here, as the derivers above are: a plain node serves both.
     #
     # A receipt row per transaction, so on mainnet about 325 rows a block: 2.3M
     # rows a day per network, 170-210 MB a day and 60-75 GB a year per replica
@@ -222,10 +226,9 @@ derivers:
     # 16 withdrawals a block and no request beyond the block cryo already
     # fetches, so about 3 MB a day. A full backfill is about 153M rows and 4 GB
     # for all of post-Shanghai history, and it still costs one
-    # eth_getBlockByNumber per block for the 17M blocks before Shanghai, which
-    # have no withdrawals: set toBlock to the Shanghai block of your network to
-    # skip them (17034870 on mainnet).
-    withdrawals:     { enabled: true, iterator: { maxRangeSize: 500, backfill: { enabled: true, toBlock: 0 } } }
+    # eth_getBlockByNumber per block, so toBlock is the network's Shanghai block
+    # rather than 0: the 17M blocks below it have no withdrawals to collect.
+    withdrawals:     { enabled: true, iterator: { maxRangeSize: 500, backfill: { enabled: true, toBlock: 17034870 } } }
     # the EIP-8037 execution/state gas split, from the top-level call-tracer
     # frame of each transaction (debug_traceBlockByNumber with callTracer and
     # onlyTopCall), which is the only place it exists: a block's gas_used is
@@ -249,6 +252,11 @@ derivers:
     # only touched, which have no row in the other five. The six derivers share
     # a collection only while they are on the same range, so give them the same
     # maxRangeSize.
+    #
+    # About 3,060 rows a block on mainnet across the six, against 218 for
+    # receipts, so roughly 120 KB a block: 22M rows and 0.9 GB a day per replica
+    # per network, 320 GB a year. Disabled here for that as much as for the node
+    # they need.
     #
     # How far back a block access list can be asked for depends on the node: an
     # archive node, or one configured to retain them, serves the full post-fork

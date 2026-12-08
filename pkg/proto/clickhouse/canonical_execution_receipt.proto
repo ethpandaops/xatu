@@ -19,15 +19,15 @@ message CanonicalExecutionReceipt {
   string transaction_hash = 14;
   // The address the transaction created, set even when the creation reverted, which is what the node reports. Null on a transaction that created none
   google.protobuf.StringValue contract_address = 15;
-  // The gas used by this transaction and every transaction before it in the block
+  // The gas used by this transaction and every transaction before it in the block, as the receipt charges it. After EIP-8037 the last value of a block is not the block's gas_used, which is max(sum of execution gas, sum of state gas): it can overstate it substantially
   uint64 cumulative_gas_used = 16;
   // The gas used by the transaction
   uint64 gas_used = 17;
-  // The gas price the transaction actually paid
+  // The gas price the transaction actually paid. Null when the node serves no effective gas price for the receipt
   google.protobuf.UInt64Value effective_gas_price = 18;
   // The blob gas used by the transaction (EIP-4844). Null on a transaction that carries no blobs
   google.protobuf.UInt64Value blob_gas_used = 19;
-  // The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost
+  // The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost. Null on a transaction that carries no blobs
   google.protobuf.UInt64Value blob_gas_price = 20;
   // The bloom filter over the logs of the transaction, in hex
   string logs_bloom = 21;
@@ -56,15 +56,15 @@ message ListCanonicalExecutionReceiptRequest {
   UInt64Filter transaction_index = 5;
   // Filter by contract_address - The address the transaction created, set even when the creation reverted, which is what the node reports. Null on a transaction that created none (optional)
   NullableStringFilter contract_address = 6;
-  // Filter by cumulative_gas_used - The gas used by this transaction and every transaction before it in the block (optional)
+  // Filter by cumulative_gas_used - The gas used by this transaction and every transaction before it in the block, as the receipt charges it. After EIP-8037 the last value of a block is not the block's gas_used, which is max(sum of execution gas, sum of state gas): it can overstate it substantially (optional)
   UInt64Filter cumulative_gas_used = 7;
   // Filter by gas_used - The gas used by the transaction (optional)
   UInt64Filter gas_used = 8;
-  // Filter by effective_gas_price - The gas price the transaction actually paid (optional)
+  // Filter by effective_gas_price - The gas price the transaction actually paid. Null when the node serves no effective gas price for the receipt (optional)
   NullableUInt64Filter effective_gas_price = 9;
   // Filter by blob_gas_used - The blob gas used by the transaction (EIP-4844). Null on a transaction that carries no blobs (optional)
   NullableUInt64Filter blob_gas_used = 10;
-  // Filter by blob_gas_price - The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost (optional)
+  // Filter by blob_gas_price - The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost. Null on a transaction that carries no blobs (optional)
   NullableUInt64Filter blob_gas_price = 11;
   // Filter by logs_bloom - The bloom filter over the logs of the transaction, in hex (optional)
   StringFilter logs_bloom = 12;

@@ -32,7 +32,7 @@ type CanonicalExecutionWithdrawal struct {
 	BlockNumber uint64 `protobuf:"varint,12,opt,name=block_number,json=blockNumber,proto3" json:"block_number,omitempty"`
 	// The index of the withdrawal, which counts across the chain rather than within the block
 	WithdrawalIndex uint64 `protobuf:"varint,13,opt,name=withdrawal_index,json=withdrawalIndex,proto3" json:"withdrawal_index,omitempty"`
-	// The index of the validator the withdrawal pays out
+	// The index of the validator the withdrawal pays out, except on a builder payment (EIP-7732), which the consensus layer encodes as 1099511627776 + the builder index. A value at or above 1099511627776 is a builder, and subtracting it gives the builder index. Grouping by this column without that rule attributes most of a block's withdrawn gwei to validators that do not exist
 	ValidatorIndex uint64 `protobuf:"varint,14,opt,name=validator_index,json=validatorIndex,proto3" json:"validator_index,omitempty"`
 	// The address credited
 	Address string `protobuf:"bytes,15,opt,name=address,proto3" json:"address,omitempty"`
@@ -137,7 +137,7 @@ type ListCanonicalExecutionWithdrawalRequest struct {
 	WithdrawalIndex *UInt64Filter `protobuf:"bytes,3,opt,name=withdrawal_index,json=withdrawalIndex,proto3" json:"withdrawal_index,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,4,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Filter by validator_index - The index of the validator the withdrawal pays out (optional)
+	// Filter by validator_index - The index of the validator the withdrawal pays out, except on a builder payment (EIP-7732), which the consensus layer encodes as 1099511627776 + the builder index. A value at or above 1099511627776 is a builder, and subtracting it gives the builder index. Grouping by this column without that rule attributes most of a block's withdrawn gwei to validators that do not exist (optional)
 	ValidatorIndex *UInt64Filter `protobuf:"bytes,5,opt,name=validator_index,json=validatorIndex,proto3" json:"validator_index,omitempty"`
 	// Filter by address - The address credited (optional)
 	Address *StringFilter `protobuf:"bytes,6,opt,name=address,proto3" json:"address,omitempty"`

@@ -13,7 +13,7 @@ message CanonicalExecutionBalCodeChanges {
   uint32 updated_date_time = 11;
   // The block number
   uint64 block_number = 12;
-  // The index of the access within the block access list
+  // The index of the access within the block access list: 0 is the phase before the block's transactions, 1 to n is the nth transaction, so transaction_index + 1, and n + 1 is the phase after them
   uint64 block_access_index = 13;
   // The transaction index of the access. Null for the system phases before and after the block's transactions
   google.protobuf.UInt64Value transaction_index = 14;
@@ -35,7 +35,7 @@ message ListCanonicalExecutionBalCodeChangesRequest {
   // Filter by block_number - The block number (ORDER BY column 2 - optional)
   UInt64Filter block_number = 2;
 
-  // Filter by block_access_index - The index of the access within the block access list (ORDER BY column 3 - optional)
+  // Filter by block_access_index - The index of the access within the block access list: 0 is the phase before the block's transactions, 1 to n is the nth transaction, so transaction_index + 1, and n + 1 is the phase after them (ORDER BY column 3 - optional)
   UInt64Filter block_access_index = 3;
 
   // Filter by address - The account whose code changed (ORDER BY column 4 - optional)

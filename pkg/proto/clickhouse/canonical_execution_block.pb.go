@@ -61,21 +61,21 @@ type CanonicalExecutionBlock struct {
 	ParentBeaconBlockRoot *wrapperspb.StringValue `protobuf:"bytes,26,opt,name=parent_beacon_block_root,json=parentBeaconBlockRoot,proto3" json:"parent_beacon_block_root,omitempty"`
 	// The hash of the block's execution requests (EIP-7685). Null before Prague, and on rows derived before this column existed
 	RequestsHash *wrapperspb.StringValue `protobuf:"bytes,27,opt,name=requests_hash,json=requestsHash,proto3" json:"requests_hash,omitempty"`
-	// The hash of the block's access list (EIP-7928). Null before Glamsterdam
+	// The hash of the block's access list (EIP-7928). Null before Glamsterdam, and on rows derived before this column existed
 	BlockAccessListHash *wrapperspb.StringValue `protobuf:"bytes,28,opt,name=block_access_list_hash,json=blockAccessListHash,proto3" json:"block_access_list_hash,omitempty"`
-	// The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam
+	// The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam, and on rows derived before this column existed
 	SlotNumber *wrapperspb.UInt64Value `protobuf:"bytes,29,opt,name=slot_number,json=slotNumber,proto3" json:"slot_number,omitempty"`
-	// The root of the block's transaction trie
+	// The root of the block's transaction trie. Null and on rows derived before this column existed
 	TransactionsRoot *wrapperspb.StringValue `protobuf:"bytes,30,opt,name=transactions_root,json=transactionsRoot,proto3" json:"transactions_root,omitempty"`
-	// The root of the block's receipt trie
+	// The root of the block's receipt trie. Null and on rows derived before this column existed
 	ReceiptsRoot *wrapperspb.StringValue `protobuf:"bytes,31,opt,name=receipts_root,json=receiptsRoot,proto3" json:"receipts_root,omitempty"`
-	// The bloom filter over the logs of the block, in hex
+	// The bloom filter over the logs of the block, in hex. Null and on rows derived before this column existed
 	LogsBloom *wrapperspb.StringValue `protobuf:"bytes,32,opt,name=logs_bloom,json=logsBloom,proto3" json:"logs_bloom,omitempty"`
-	// The header's mixHash. After the merge it carries prevRandao, the beacon chain's randomness for the slot, and before it the proof-of-work mix hash
+	// The header's mixHash. After the merge it carries prevRandao, the beacon chain's randomness for the slot, and before it the proof-of-work mix hash. Null and on rows derived before this column existed
 	MixHash *wrapperspb.StringValue `protobuf:"bytes,33,opt,name=mix_hash,json=mixHash,proto3" json:"mix_hash,omitempty"`
-	// The root of the block's withdrawal trie (EIP-4895). Null before Shanghai
+	// The root of the block's withdrawal trie (EIP-4895). Null before Shanghai, and on rows derived before this column existed
 	WithdrawalsRoot *wrapperspb.StringValue `protobuf:"bytes,34,opt,name=withdrawals_root,json=withdrawalsRoot,proto3" json:"withdrawals_root,omitempty"`
-	// The size of the block in bytes, as the node reports it
+	// The size of the block in bytes, as the node reports it. Null and on rows derived before this column existed
 	Size *wrapperspb.UInt64Value `protobuf:"bytes,35,opt,name=size,proto3" json:"size,omitempty"`
 }
 
@@ -326,21 +326,21 @@ type ListCanonicalExecutionBlockRequest struct {
 	ParentBeaconBlockRoot *NullableStringFilter `protobuf:"bytes,16,opt,name=parent_beacon_block_root,json=parentBeaconBlockRoot,proto3" json:"parent_beacon_block_root,omitempty"`
 	// Filter by requests_hash - The hash of the block's execution requests (EIP-7685). Null before Prague, and on rows derived before this column existed (optional)
 	RequestsHash *NullableStringFilter `protobuf:"bytes,17,opt,name=requests_hash,json=requestsHash,proto3" json:"requests_hash,omitempty"`
-	// Filter by block_access_list_hash - The hash of the block's access list (EIP-7928). Null before Glamsterdam (optional)
+	// Filter by block_access_list_hash - The hash of the block's access list (EIP-7928). Null before Glamsterdam, and on rows derived before this column existed (optional)
 	BlockAccessListHash *NullableStringFilter `protobuf:"bytes,18,opt,name=block_access_list_hash,json=blockAccessListHash,proto3" json:"block_access_list_hash,omitempty"`
-	// Filter by slot_number - The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam (optional)
+	// Filter by slot_number - The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam, and on rows derived before this column existed (optional)
 	SlotNumber *NullableUInt64Filter `protobuf:"bytes,19,opt,name=slot_number,json=slotNumber,proto3" json:"slot_number,omitempty"`
-	// Filter by transactions_root - The root of the block's transaction trie (optional)
+	// Filter by transactions_root - The root of the block's transaction trie. Null and on rows derived before this column existed (optional)
 	TransactionsRoot *NullableStringFilter `protobuf:"bytes,20,opt,name=transactions_root,json=transactionsRoot,proto3" json:"transactions_root,omitempty"`
-	// Filter by receipts_root - The root of the block's receipt trie (optional)
+	// Filter by receipts_root - The root of the block's receipt trie. Null and on rows derived before this column existed (optional)
 	ReceiptsRoot *NullableStringFilter `protobuf:"bytes,21,opt,name=receipts_root,json=receiptsRoot,proto3" json:"receipts_root,omitempty"`
-	// Filter by logs_bloom - The bloom filter over the logs of the block, in hex (optional)
+	// Filter by logs_bloom - The bloom filter over the logs of the block, in hex. Null and on rows derived before this column existed (optional)
 	LogsBloom *NullableStringFilter `protobuf:"bytes,22,opt,name=logs_bloom,json=logsBloom,proto3" json:"logs_bloom,omitempty"`
-	// Filter by mix_hash - The header's mixHash. After the merge it carries prevRandao, the beacon chain's randomness for the slot, and before it the proof-of-work mix hash (optional)
+	// Filter by mix_hash - The header's mixHash. After the merge it carries prevRandao, the beacon chain's randomness for the slot, and before it the proof-of-work mix hash. Null and on rows derived before this column existed (optional)
 	MixHash *NullableStringFilter `protobuf:"bytes,23,opt,name=mix_hash,json=mixHash,proto3" json:"mix_hash,omitempty"`
-	// Filter by withdrawals_root - The root of the block's withdrawal trie (EIP-4895). Null before Shanghai (optional)
+	// Filter by withdrawals_root - The root of the block's withdrawal trie (EIP-4895). Null before Shanghai, and on rows derived before this column existed (optional)
 	WithdrawalsRoot *NullableStringFilter `protobuf:"bytes,24,opt,name=withdrawals_root,json=withdrawalsRoot,proto3" json:"withdrawals_root,omitempty"`
-	// Filter by size - The size of the block in bytes, as the node reports it (optional)
+	// Filter by size - The size of the block in bytes, as the node reports it. Null and on rows derived before this column existed (optional)
 	Size *NullableUInt64Filter `protobuf:"bytes,25,opt,name=size,proto3" json:"size,omitempty"`
 	// The maximum number of canonical_execution_block to return.
 	// If unspecified, at most 100 items will be returned.

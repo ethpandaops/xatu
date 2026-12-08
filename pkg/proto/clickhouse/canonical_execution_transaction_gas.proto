@@ -17,15 +17,15 @@ message CanonicalExecutionTransactionGas {
   uint64 transaction_index = 13;
   // The transaction hash
   string transaction_hash = 14;
-  // The gas the receipt charges for the transaction
+  // The gas the top-level call frame reports, which an EIP-8037 node reports as the gas the receipt charges. A node without the EIP-8037 trace fields can report the frame's own figure instead, which is the receipt's less the refund, so prefer canonical_execution_receipt.gas_used where the two disagree
   uint64 gas_used = 15;
-  // What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node reports no split, which is every block before the fork
+  // What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields
   google.protobuf.UInt64Value execution_gas_used = 16;
-  // What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork
+  // What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields
   google.protobuf.UInt64Value state_gas_used = 17;
-  // The transaction's execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node reports no split, which is every block before the fork
+  // The transaction's execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields
   google.protobuf.UInt64Value gas_refund = 18;
-  // The transaction's state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. Null when the node reports no split, which is every block before the fork
+  // The transaction's state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. No client is known to report it yet, so it is null on every row so far. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields
   google.protobuf.UInt64Value state_gas_refund = 19;
   // Ethereum network name
   string meta_network_name = 20;
@@ -46,15 +46,15 @@ message ListCanonicalExecutionTransactionGasRequest {
   UInt32Filter updated_date_time = 4;
   // Filter by transaction_index - The transaction index (optional)
   UInt64Filter transaction_index = 5;
-  // Filter by gas_used - The gas the receipt charges for the transaction (optional)
+  // Filter by gas_used - The gas the top-level call frame reports, which an EIP-8037 node reports as the gas the receipt charges. A node without the EIP-8037 trace fields can report the frame's own figure instead, which is the receipt's less the refund, so prefer canonical_execution_receipt.gas_used where the two disagree (optional)
   UInt64Filter gas_used = 6;
-  // Filter by execution_gas_used - What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node reports no split, which is every block before the fork (optional)
+  // Filter by execution_gas_used - What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields (optional)
   NullableUInt64Filter execution_gas_used = 7;
-  // Filter by state_gas_used - What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork (optional)
+  // Filter by state_gas_used - What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields (optional)
   NullableUInt64Filter state_gas_used = 8;
-  // Filter by gas_refund - The transaction's execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node reports no split, which is every block before the fork (optional)
+  // Filter by gas_refund - The transaction's execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields (optional)
   NullableUInt64Filter gas_refund = 9;
-  // Filter by state_gas_refund - The transaction's state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. Null when the node reports no split, which is every block before the fork (optional)
+  // Filter by state_gas_refund - The transaction's state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. No client is known to report it yet, so it is null on every row so far. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields (optional)
   NullableUInt64Filter state_gas_refund = 10;
 
   // The maximum number of canonical_execution_transaction_gas to return.

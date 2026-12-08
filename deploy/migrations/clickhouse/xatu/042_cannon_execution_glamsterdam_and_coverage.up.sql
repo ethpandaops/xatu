@@ -5,9 +5,21 @@
 -- one, because none of them has been released and every deriver they serve
 -- lands together.
 --
+-- It is one migration version, so a failure part way leaves the set dirty and
+-- the next run refuses to continue. Every statement here is idempotent, so the
+-- recovery is `migrate force 41` with the golang-migrate CLI against the same
+-- database and set, then applying it again.
+--
 -- The sections run in the order their dependencies need: a table before the
 -- columns added to it, and the gas split last, because it comments columns the
 -- sections above create.
+--
+-- Every address column here holds lower-case hex, as the execution tables
+-- already do: the withdrawal address, a receipt's contract address, the
+-- addresses of a block access list and the EIP-7702 authorisation columns. The
+-- consensus tables hold the same addresses EIP-55 checksummed, so comparing
+-- the two sides needs lower() on that side, and an address pasted from a block
+-- explorer matches nothing here until it is lower-cased.
 
 ------------------------------------------------------------------------
 -- EIP-7928 block access lists (Glamsterdam): six tables, one per kind of
@@ -27,9 +39,9 @@ ALTER TABLE canonical_execution_block_local ON CLUSTER '{cluster}'
     ADD COLUMN IF NOT EXISTS requests_hash Nullable(FixedString(66))
         COMMENT 'The hash of the block''s execution requests (EIP-7685). Null before Prague, and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS block_access_list_hash Nullable(FixedString(66))
-        COMMENT 'The hash of the block''s access list (EIP-7928). Null before Glamsterdam' CODEC(ZSTD(1)),
+        COMMENT 'The hash of the block''s access list (EIP-7928). Null before Glamsterdam, and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS slot_number Nullable(UInt64)
-        COMMENT 'The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam' CODEC(ZSTD(1));
+        COMMENT 'The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam, and on rows derived before this column existed' CODEC(ZSTD(1));
 
 ALTER TABLE canonical_execution_block ON CLUSTER '{cluster}'
     ADD COLUMN IF NOT EXISTS parent_beacon_block_root Nullable(FixedString(66))
@@ -37,20 +49,23 @@ ALTER TABLE canonical_execution_block ON CLUSTER '{cluster}'
     ADD COLUMN IF NOT EXISTS requests_hash Nullable(FixedString(66))
         COMMENT 'The hash of the block''s execution requests (EIP-7685). Null before Prague, and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS block_access_list_hash Nullable(FixedString(66))
-        COMMENT 'The hash of the block''s access list (EIP-7928). Null before Glamsterdam' CODEC(ZSTD(1)),
+        COMMENT 'The hash of the block''s access list (EIP-7928). Null before Glamsterdam, and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS slot_number Nullable(UInt64)
-        COMMENT 'The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam' CODEC(ZSTD(1));
+        COMMENT 'The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam, and on rows derived before this column existed' CODEC(ZSTD(1));
 
 -- The EIP-7928 block access list of a block, as the five kinds of entry it
 -- carries. A block access list records the state a block touched and the value
 -- each touch left behind, so these hold post-execution values and no
 -- pre-values, which is what separates them from canonical_execution_*_diffs.
 --
--- block_access_index is the position of the access within the block. Together
--- with the account address, and the slot where there is one, it identifies a
--- change, so the sorting keys need no surrogate index. The system phases
--- before and after a block's transactions have no transaction, so their
--- transaction_index and transaction_hash are null.
+-- block_access_index is the position of the access within the block, and it is
+-- not the transaction index: 0 is the phase before the block's transactions,
+-- 1 to n is the nth transaction, so it is transaction_index + 1, and n + 1 is
+-- the phase after them. Joining it against transaction_index matches rows and
+-- attributes every change to the wrong transaction. Together with the account
+-- address, and the slot where there is one, it identifies a change, so the
+-- sorting keys need no surrogate index. The system phases have no transaction,
+-- so their transaction_index and transaction_hash are null.
 CREATE TABLE IF NOT EXISTS canonical_execution_bal_accounts_local ON CLUSTER '{cluster}'
 (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
@@ -72,7 +87,7 @@ CREATE TABLE IF NOT EXISTS canonical_execution_bal_storage_changes_local ON CLUS
 (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `block_number` UInt64 COMMENT 'The block number' CODEC(DoubleDelta, ZSTD(1)),
-    `block_access_index` UInt64 COMMENT 'The index of the access within the block access list' CODEC(DoubleDelta, ZSTD(1)),
+    `block_access_index` UInt64 COMMENT 'The index of the access within the block access list: 0 is the phase before the block''s transactions, 1 to n is the nth transaction, so transaction_index + 1, and n + 1 is the phase after them' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` Nullable(UInt64) COMMENT 'The transaction index of the access. Null for the system phases before and after the block''s transactions' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_hash` Nullable(FixedString(66)) COMMENT 'The transaction hash of the access. Null for the system phases before and after the block''s transactions' CODEC(ZSTD(1)),
     `address` String COMMENT 'The account whose storage changed' CODEC(ZSTD(1)),
@@ -102,7 +117,7 @@ CREATE TABLE IF NOT EXISTS canonical_execution_bal_balance_changes_local ON CLUS
 (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `block_number` UInt64 COMMENT 'The block number' CODEC(DoubleDelta, ZSTD(1)),
-    `block_access_index` UInt64 COMMENT 'The index of the access within the block access list' CODEC(DoubleDelta, ZSTD(1)),
+    `block_access_index` UInt64 COMMENT 'The index of the access within the block access list: 0 is the phase before the block''s transactions, 1 to n is the nth transaction, so transaction_index + 1, and n + 1 is the phase after them' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` Nullable(UInt64) COMMENT 'The transaction index of the access. Null for the system phases before and after the block''s transactions' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_hash` Nullable(FixedString(66)) COMMENT 'The transaction hash of the access. Null for the system phases before and after the block''s transactions' CODEC(ZSTD(1)),
     `address` String COMMENT 'The account whose balance changed' CODEC(ZSTD(1)),
@@ -118,7 +133,7 @@ CREATE TABLE IF NOT EXISTS canonical_execution_bal_nonce_changes_local ON CLUSTE
 (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `block_number` UInt64 COMMENT 'The block number' CODEC(DoubleDelta, ZSTD(1)),
-    `block_access_index` UInt64 COMMENT 'The index of the access within the block access list' CODEC(DoubleDelta, ZSTD(1)),
+    `block_access_index` UInt64 COMMENT 'The index of the access within the block access list: 0 is the phase before the block''s transactions, 1 to n is the nth transaction, so transaction_index + 1, and n + 1 is the phase after them' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` Nullable(UInt64) COMMENT 'The transaction index of the access. Null for the system phases before and after the block''s transactions' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_hash` Nullable(FixedString(66)) COMMENT 'The transaction hash of the access. Null for the system phases before and after the block''s transactions' CODEC(ZSTD(1)),
     `address` String COMMENT 'The account whose nonce changed' CODEC(ZSTD(1)),
@@ -134,7 +149,7 @@ CREATE TABLE IF NOT EXISTS canonical_execution_bal_code_changes_local ON CLUSTER
 (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `block_number` UInt64 COMMENT 'The block number' CODEC(DoubleDelta, ZSTD(1)),
-    `block_access_index` UInt64 COMMENT 'The index of the access within the block access list' CODEC(DoubleDelta, ZSTD(1)),
+    `block_access_index` UInt64 COMMENT 'The index of the access within the block access list: 0 is the phase before the block''s transactions, 1 to n is the nth transaction, so transaction_index + 1, and n + 1 is the phase after them' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` Nullable(UInt64) COMMENT 'The transaction index of the access. Null for the system phases before and after the block''s transactions' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_hash` Nullable(FixedString(66)) COMMENT 'The transaction hash of the access. Null for the system phases before and after the block''s transactions' CODEC(ZSTD(1)),
     `address` String COMMENT 'The account whose code changed' CODEC(ZSTD(1)),
@@ -182,15 +197,20 @@ COMMENT 'Contains canonical execution block access list code changes data.';
 ------------------------------------------------------------------------
 
 -- Code changes, the state diff the other three diff tables have no counterpart
--- for. An EIP-7702 delegation shows up here and nowhere else in execution-layer
--- state: setting one writes 0xef0100 followed by the delegate address as the
--- account's code, replacing one writes different code over it, and clearing one
--- writes empty code. canonical_beacon_block_execution_transaction carries the
--- authorisation a transaction signed, which is the intent, not the effect.
+-- for. It is where an EIP-7702 delegation's effect lands: setting one writes
+-- 0xef0100 followed by the delegate address as the account's code, replacing
+-- one writes different code over it, and clearing one writes empty code. The
+-- authorisation a transaction signed is in canonical_execution_transaction's
+-- authorization_* columns, which this migration adds, and on the consensus
+-- side in canonical_beacon_block_execution_transaction. Both are the intent
+-- rather than the effect. canonical_execution_bal_code_changes, which this
+-- migration also creates, records the same effect from a block access list
+-- after Glamsterdam.
 --
--- A transaction with no row here changed no account code. That covers a
--- contract created and self-destructed within the same transaction, which
--- starts and ends with empty code and so is not a diff.
+-- A transaction the deriver collected and that has no row here changed no
+-- account code, which covers a contract created and self-destructed within the
+-- same transaction: it starts and ends with empty code, so it is not a diff. A
+-- block the deriver has not reached has no rows for a different reason.
 CREATE TABLE IF NOT EXISTS canonical_execution_code_diffs_local ON CLUSTER '{cluster}'
 (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
@@ -225,31 +245,31 @@ COMMENT 'Contains canonical execution code diffs data. A transaction with no row
 -- derived before these were collected.
 ALTER TABLE canonical_execution_block_local ON CLUSTER '{cluster}'
     ADD COLUMN IF NOT EXISTS transactions_root Nullable(FixedString(66))
-        COMMENT 'The root of the block''s transaction trie' CODEC(ZSTD(1)),
+        COMMENT 'The root of the block''s transaction trie. Null and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS receipts_root Nullable(FixedString(66))
-        COMMENT 'The root of the block''s receipt trie' CODEC(ZSTD(1)),
+        COMMENT 'The root of the block''s receipt trie. Null and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS logs_bloom Nullable(String)
-        COMMENT 'The bloom filter over the logs of the block, in hex' CODEC(ZSTD(1)),
+        COMMENT 'The bloom filter over the logs of the block, in hex. Null and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS mix_hash Nullable(FixedString(66))
-        COMMENT 'The header''s mixHash. After the merge it carries prevRandao, the beacon chain''s randomness for the slot, and before it the proof-of-work mix hash' CODEC(ZSTD(1)),
+        COMMENT 'The header''s mixHash. After the merge it carries prevRandao, the beacon chain''s randomness for the slot, and before it the proof-of-work mix hash. Null and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS withdrawals_root Nullable(FixedString(66))
-        COMMENT 'The root of the block''s withdrawal trie (EIP-4895). Null before Shanghai' CODEC(ZSTD(1)),
+        COMMENT 'The root of the block''s withdrawal trie (EIP-4895). Null before Shanghai, and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS size Nullable(UInt64)
-        COMMENT 'The size of the block in bytes, as the node reports it' CODEC(DoubleDelta, ZSTD(1));
+        COMMENT 'The size of the block in bytes, as the node reports it. Null and on rows derived before this column existed' CODEC(DoubleDelta, ZSTD(1));
 
 ALTER TABLE canonical_execution_block ON CLUSTER '{cluster}'
     ADD COLUMN IF NOT EXISTS transactions_root Nullable(FixedString(66))
-        COMMENT 'The root of the block''s transaction trie' CODEC(ZSTD(1)),
+        COMMENT 'The root of the block''s transaction trie. Null and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS receipts_root Nullable(FixedString(66))
-        COMMENT 'The root of the block''s receipt trie' CODEC(ZSTD(1)),
+        COMMENT 'The root of the block''s receipt trie. Null and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS logs_bloom Nullable(String)
-        COMMENT 'The bloom filter over the logs of the block, in hex' CODEC(ZSTD(1)),
+        COMMENT 'The bloom filter over the logs of the block, in hex. Null and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS mix_hash Nullable(FixedString(66))
-        COMMENT 'The header''s mixHash. After the merge it carries prevRandao, the beacon chain''s randomness for the slot, and before it the proof-of-work mix hash' CODEC(ZSTD(1)),
+        COMMENT 'The header''s mixHash. After the merge it carries prevRandao, the beacon chain''s randomness for the slot, and before it the proof-of-work mix hash. Null and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS withdrawals_root Nullable(FixedString(66))
-        COMMENT 'The root of the block''s withdrawal trie (EIP-4895). Null before Shanghai' CODEC(ZSTD(1)),
+        COMMENT 'The root of the block''s withdrawal trie (EIP-4895). Null before Shanghai, and on rows derived before this column existed' CODEC(ZSTD(1)),
     ADD COLUMN IF NOT EXISTS size Nullable(UInt64)
-        COMMENT 'The size of the block in bytes, as the node reports it' CODEC(DoubleDelta, ZSTD(1));
+        COMMENT 'The size of the block in bytes, as the node reports it. Null and on rows derived before this column existed' CODEC(DoubleDelta, ZSTD(1));
 
 ------------------------------------------------------------------------
 -- The two fee caps as values that can be absent, beside the UInt64 columns
@@ -353,11 +373,11 @@ CREATE TABLE IF NOT EXISTS canonical_execution_receipt_local ON CLUSTER '{cluste
     `transaction_index` UInt64 COMMENT 'The transaction index' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_hash` FixedString(66) COMMENT 'The transaction hash' CODEC(ZSTD(1)),
     `contract_address` Nullable(FixedString(42)) COMMENT 'The address the transaction created, set even when the creation reverted, which is what the node reports. Null on a transaction that created none' CODEC(ZSTD(1)),
-    `cumulative_gas_used` UInt64 COMMENT 'The gas used by this transaction and every transaction before it in the block' CODEC(DoubleDelta, ZSTD(1)),
+    `cumulative_gas_used` UInt64 COMMENT 'The gas used by this transaction and every transaction before it in the block, as the receipt charges it. After EIP-8037 the last value of a block is not the block''s gas_used, which is max(sum of execution gas, sum of state gas): it can overstate it substantially' CODEC(DoubleDelta, ZSTD(1)),
     `gas_used` UInt64 COMMENT 'The gas used by the transaction' CODEC(DoubleDelta, ZSTD(1)),
-    `effective_gas_price` Nullable(UInt64) COMMENT 'The gas price the transaction actually paid' CODEC(ZSTD(1)),
+    `effective_gas_price` Nullable(UInt64) COMMENT 'The gas price the transaction actually paid. Null when the node serves no effective gas price for the receipt' CODEC(ZSTD(1)),
     `blob_gas_used` Nullable(UInt64) COMMENT 'The blob gas used by the transaction (EIP-4844). Null on a transaction that carries no blobs' CODEC(ZSTD(1)),
-    `blob_gas_price` Nullable(UInt64) COMMENT 'The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost' CODEC(ZSTD(1)),
+    `blob_gas_price` Nullable(UInt64) COMMENT 'The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost. Null on a transaction that carries no blobs' CODEC(ZSTD(1)),
     `logs_bloom` String COMMENT 'The bloom filter over the logs of the transaction, in hex' CODEC(ZSTD(1)),
     `status` Nullable(Bool) COMMENT 'Whether the transaction succeeded. Null when the node serves no status, which is what a receipt from before EIP-658 commits a post-state root instead of. Whether a node reports a status for such a receipt anyway is up to the node, so this is not a fork boundary' CODEC(ZSTD(1)),
     `transaction_type` UInt8 COMMENT 'The transaction type' CODEC(ZSTD(1)),
@@ -376,7 +396,7 @@ CREATE TABLE IF NOT EXISTS canonical_execution_withdrawal_local ON CLUSTER '{clu
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `block_number` UInt64 COMMENT 'The block number' CODEC(DoubleDelta, ZSTD(1)),
     `withdrawal_index` UInt64 COMMENT 'The index of the withdrawal, which counts across the chain rather than within the block' CODEC(DoubleDelta, ZSTD(1)),
-    `validator_index` UInt64 COMMENT 'The index of the validator the withdrawal pays out' CODEC(DoubleDelta, ZSTD(1)),
+    `validator_index` UInt64 COMMENT 'The index of the validator the withdrawal pays out, except on a builder payment (EIP-7732), which the consensus layer encodes as 1099511627776 + the builder index. A value at or above 1099511627776 is a builder, and subtracting it gives the builder index. Grouping by this column without that rule attributes most of a block''s withdrawn gwei to validators that do not exist' CODEC(DoubleDelta, ZSTD(1)),
     `address` FixedString(42) COMMENT 'The address credited' CODEC(ZSTD(1)),
     `amount` UInt64 COMMENT 'The credited amount in gwei' CODEC(DoubleDelta, ZSTD(1)),
     `meta_network_name` LowCardinality(String) COMMENT 'Ethereum network name'
@@ -410,8 +430,10 @@ COMMENT 'Contains canonical execution withdrawal data.';
 -- top-level frame of the call tracer, one row per transaction.
 --
 -- The dimensions are not shares of gas_used and do not add up to it. What holds
--- at every height is the block identity: a block's gas_used is the larger of
--- the two sums over its transactions.
+-- is the block identity: a block's gas_used is the larger of the two sums over
+-- its transactions -- but only when every transaction of the block reported a
+-- split, because sum() skips nulls and a single missing row leaves a hole the
+-- identity cannot show.
 --
 -- It is its own table and its own deriver because the collection calls
 -- debug_traceBlockByNumber, which not every node serves.
@@ -421,11 +443,11 @@ CREATE TABLE IF NOT EXISTS canonical_execution_transaction_gas_local ON CLUSTER 
     `block_number` UInt64 COMMENT 'The block number' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` UInt64 COMMENT 'The transaction index' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_hash` FixedString(66) COMMENT 'The transaction hash' CODEC(ZSTD(1)),
-    `gas_used` UInt64 COMMENT 'The gas the receipt charges for the transaction' CODEC(DoubleDelta, ZSTD(1)),
-    `execution_gas_used` Nullable(UInt64) COMMENT 'What the transaction contributed to the block''s execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
-    `state_gas_used` Nullable(UInt64) COMMENT 'What the transaction contributed to the block''s state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
-    `gas_refund` Nullable(UInt64) COMMENT 'The transaction''s execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
-    `state_gas_refund` Nullable(UInt64) COMMENT 'The transaction''s state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
+    `gas_used` UInt64 COMMENT 'The gas the top-level call frame reports, which an EIP-8037 node reports as the gas the receipt charges. A node without the EIP-8037 trace fields can report the frame''s own figure instead, which is the receipt''s less the refund, so prefer canonical_execution_receipt.gas_used where the two disagree' CODEC(DoubleDelta, ZSTD(1)),
+    `execution_gas_used` Nullable(UInt64) COMMENT 'What the transaction contributed to the block''s execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields' CODEC(ZSTD(1)),
+    `state_gas_used` Nullable(UInt64) COMMENT 'What the transaction contributed to the block''s state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields' CODEC(ZSTD(1)),
+    `gas_refund` Nullable(UInt64) COMMENT 'The transaction''s execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields' CODEC(ZSTD(1)),
+    `state_gas_refund` Nullable(UInt64) COMMENT 'The transaction''s state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. No client is known to report it yet, so it is null on every row so far. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields' CODEC(ZSTD(1)),
     `meta_network_name` LowCardinality(String) COMMENT 'Ethereum network name'
 )
 ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}', updated_date_time)

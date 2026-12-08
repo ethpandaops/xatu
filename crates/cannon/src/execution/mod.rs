@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use tokio_util::sync::CancellationToken;
 use xatu_proto::xatu::{CannonType, DecoratedEvent};
 
@@ -177,6 +177,13 @@ impl ExecutionDeriver {
     }
 
     async fn step(&self, output: &Output, position: Position) -> Result<()> {
+        let chain_id = self.cryo.chain_id().await?;
+        let expected = self.ctx.beacon.meta()?.deposit_chain_id;
+        if expected != 0 && chain_id != expected {
+            bail!(
+                "the execution node is on chain {chain_id}, but the beacon node's deposit chain is {expected}"
+            );
+        }
         let events = match self.process_range(position).await {
             Ok(events) => {
                 self.unavailable.forget();

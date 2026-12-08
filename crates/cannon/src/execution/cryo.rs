@@ -251,8 +251,13 @@ impl Runner {
                 .spawn(async move { source.provider.get_block_number().await }),
         )
         .await?
-        .map_err(|e| anyhow!("{}", redact_rpc(&format!("{e}"), &self.rpc)))
+        .map_err(|e| anyhow!("{}", rpc_message(&e, &self.rpc)))
         .context(label)
+    }
+
+    /// The chain id the execution node reported when cryo connected to it.
+    pub(crate) async fn chain_id(&self) -> Result<u64> {
+        Ok(self.source().await?.chain_id)
     }
 
     /// cryo's source holds the RPC connection, the chain id it reports and the concurrency and
@@ -287,7 +292,7 @@ impl Runner {
                 )
                 .await?
                 .map(Arc::new)
-                .map_err(|e| anyhow!("{}", redact_rpc(&format!("{e}"), &self.rpc)))
+                .map_err(|e| anyhow!("{}", rpc_message(&e, &self.rpc)))
                 .with_context(|| format!("{label} failed"))
             })
             .await
@@ -406,7 +411,7 @@ fn base_query(from: u64, to: u64) -> Query {
 /// cryo tells a range it will never serve apart from one that failed, so the deriver can skip the
 /// first and retry the second.
 fn failure(e: &cryo_freeze::CollectError, rpc: &str) -> anyhow::Error {
-    let message = redact_rpc(&format!("{e}"), rpc);
+    let message = rpc_message(e, rpc);
     match e {
         cryo_freeze::CollectError::DataUnavailable(_) => anyhow::Error::new(Unavailable(message)),
         _ => anyhow!("{message}"),
@@ -425,13 +430,19 @@ fn panicked(payload: &(dyn std::any::Any + Send)) -> &str {
         .unwrap_or("no message")
 }
 
+/// The longest node error that is logged. alloy quotes the whole body of a response it could not
+/// read, which is as long as the node makes it.
+const MAX_RPC_MESSAGE: usize = 4096;
+
 // The RPC address can carry credentials in its userinfo, path or query, and the transport errors
 // cryo passes through quote the URL they failed on.
-fn redact_rpc(s: &str, rpc: &str) -> String {
-    let mut out = s.replace(rpc, &xatu_common::redact::origin(rpc));
+fn rpc_message(e: &dyn std::fmt::Display, rpc: &str) -> String {
+    let mut out = e.to_string().replace(rpc, &xatu_common::redact::origin(rpc));
     if let Ok(url) = reqwest::Url::parse(rpc) {
         let secrets = [
+            url.username().to_string(),
             percent_decode(url.username()),
+            url.password().unwrap_or_default().to_string(),
             url.password().map_or_else(String::new, percent_decode),
             url.path().trim_start_matches('/').to_string(),
             url.query().unwrap_or_default().to_string(),
@@ -439,6 +450,11 @@ fn redact_rpc(s: &str, rpc: &str) -> String {
         for secret in secrets.iter().filter(|s| !s.is_empty()) {
             out = out.replace(secret.as_str(), "xxxxx");
         }
+    }
+    if out.len() > MAX_RPC_MESSAGE {
+        let end = out.floor_char_boundary(MAX_RPC_MESSAGE);
+        out.truncate(end);
+        out.push('…');
     }
     out
 }
@@ -530,13 +546,28 @@ pub(crate) mod tests {
     fn leaves_out_the_rpc_credentials() {
         let rpc = "https://USERSECRET:P4SS%21SECRET@rpc.example.com/v3/PATHSECRET?key=QUERYSECRET";
         assert_eq!(
-            redact_rpc(
-                "error sending request for url (https://USERSECRET:P4SS%21SECRET@rpc.example.com/v3/PATHSECRET?key=QUERYSECRET): auth P4SS!SECRET for USERSECRET",
+            rpc_message(
+                &"error sending request for url (https://USERSECRET:P4SS%21SECRET@rpc.example.com/v3/PATHSECRET?key=QUERYSECRET): auth P4SS!SECRET for USERSECRET, then P4SS%21SECRET",
                 rpc,
             ),
-            "error sending request for url (https://rpc.example.com): auth xxxxx for xxxxx"
+            "error sending request for url (https://rpc.example.com): auth xxxxx for xxxxx, then xxxxx"
         );
-        assert_eq!(redact_rpc("plain", "http://127.0.0.1:8545"), "plain");
+        assert_eq!(rpc_message(&"plain", "http://127.0.0.1:8545"), "plain");
+    }
+
+    #[test]
+    fn a_node_cannot_make_an_error_line_as_long_as_its_response() {
+        let rpc = "https://rpc.example.com/PATHSECRET";
+        let body = format!(
+            "{}PATHSECRET{}",
+            "a".repeat(MAX_RPC_MESSAGE - 6),
+            "é".repeat(1 << 20)
+        );
+
+        assert_eq!(
+            rpc_message(&body, rpc),
+            format!("{}xxxxx…", "a".repeat(MAX_RPC_MESSAGE - 6))
+        );
     }
 
     #[tokio::test]

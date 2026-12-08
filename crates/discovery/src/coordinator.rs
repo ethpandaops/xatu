@@ -241,10 +241,14 @@ impl Client {
         self.records.write(vec![Arc::new(record)]).await
     }
 
-    pub(crate) async fn list_stale_execution(&self) -> Result<Vec<String>> {
+    pub(crate) const fn execution_slots(&self) -> i32 {
+        self.concurrent_execution_peers
+    }
+
+    pub(crate) async fn list_stale_execution(&self, count: i32) -> Result<Vec<String>> {
         match &self.backend {
-            Backend::Xatu(rpc) => rpc.list_stalled_execution(self.concurrent_execution_peers).await,
-            Backend::ClickHouse(s) => s.checkout(false, self.concurrent_execution_peers).await,
+            Backend::Xatu(rpc) => rpc.list_stalled_execution(count).await,
+            Backend::ClickHouse(s) => s.checkout(false, count).await,
         }
     }
 

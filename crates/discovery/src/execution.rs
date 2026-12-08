@@ -4,7 +4,7 @@ use alloy_primitives::bytes::Bytes;
 use futures::{SinkExt, StreamExt};
 use reth_ecies::stream::ECIESStream;
 use reth_eth_wire::{
-    EthMessageID, EthVersion, HelloMessage, P2PStream, StatusMessage, UnauthedP2PStream,
+    DisconnectReason, EthMessageID, EthVersion, HelloMessage, P2PStream, StatusMessage, UnauthedP2PStream,
     errors::P2PStreamError,
 };
 use reth_network_peers::{AnyNode, NodeRecord, pk2id};
@@ -12,7 +12,7 @@ use secp256k1::SecretKey;
 use tokio::{net::TcpStream, time::timeout};
 use xatu_ethereum::{
     devp2p,
-    rpcbootstrap::{Bootstrap, hello},
+    rpcbootstrap::{self, Bootstrap, hello},
 };
 use xatu_proto::xatu::ExecutionNodeStatus;
 
@@ -29,6 +29,10 @@ pub(crate) enum Failure {
 }
 
 impl Failure {
+    pub(crate) fn is_full_peer(&self) -> bool {
+        matches!(self, Self::Disconnected(r) if r == rpcbootstrap::disconnect_reason(DisconnectReason::TooManyPeers))
+    }
+
     pub(crate) fn reason(&self) -> &str {
         match self {
             Self::Parse(_) | Self::Dial(_) => "dial_error",

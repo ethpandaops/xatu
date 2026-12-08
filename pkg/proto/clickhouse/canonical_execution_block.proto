@@ -19,7 +19,7 @@ message CanonicalExecutionBlock {
   string block_hash = 14;
   // The block author
   google.protobuf.StringValue author = 15;
-  // The block gas used, which after EIP-8037 is max(execution gas, state gas) rather than the total of the transactions' gas_used. canonical_execution_transaction_gas holds the split
+  // The block gas used, which after EIP-8037 is max(sum of execution gas, sum of state gas) over the transactions rather than the total of their gas_used. canonical_execution_transaction_gas holds the split
   google.protobuf.UInt64Value gas_used = 16;
   // The block gas limit
   uint64 gas_limit = 17;
@@ -83,7 +83,7 @@ message ListCanonicalExecutionBlockRequest {
   StringFilter block_hash = 5;
   // Filter by author - The block author (optional)
   NullableStringFilter author = 6;
-  // Filter by gas_used - The block gas used, which after EIP-8037 is max(execution gas, state gas) rather than the total of the transactions' gas_used. canonical_execution_transaction_gas holds the split (optional)
+  // Filter by gas_used - The block gas used, which after EIP-8037 is max(sum of execution gas, sum of state gas) over the transactions rather than the total of their gas_used. canonical_execution_transaction_gas holds the split (optional)
   NullableUInt64Filter gas_used = 7;
   // Filter by gas_limit - The block gas limit (optional)
   UInt64Filter gas_limit = 8;

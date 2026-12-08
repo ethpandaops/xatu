@@ -251,7 +251,8 @@ impl BackfillingBlock {
         self.config.max_range_size.max(1)
     }
 
-    // `debug_traceBlockByNumber` cannot trace genesis, which has no parent state.
+    // Genesis has no parent state, so neither `debug_traceBlockByNumber` nor `trace_` can replay
+    // it: every dataset read from a trace starts at block 1.
     fn min_backfill_block(&self) -> u64 {
         use CannonType as T;
         match self.cannon_type {
@@ -259,7 +260,10 @@ impl BackfillingBlock {
             | T::ExecutionCanonicalStorageReads
             | T::ExecutionCanonicalNonceReads
             | T::ExecutionCanonicalFourByteCounts
-            | T::ExecutionCanonicalTransactionGas => 1,
+            | T::ExecutionCanonicalTransactionGas
+            | T::ExecutionCanonicalTraces
+            | T::ExecutionCanonicalNativeTransfers
+            | T::ExecutionCanonicalAddressAppearances => 1,
             _ => 0,
         }
     }
@@ -410,21 +414,21 @@ impl BackfillingBlock {
         // This run has had its try; the next one gets another, in case the node gains history.
         self.retried_backfill.store(true, Ordering::SeqCst);
         self.set_backfill_complete(cursor, true).await?;
-        // A marker written by an older cannon drops the flag, so a mixed deployment would leave
-        // the backfill asking for the same range forever. Moving the position down instead costs
-        // a request per range but walks away from it.
-        if self.stored_cursor().await?.is_some_and(|c| c.backfill_complete) {
-            self.park_backfill_lag();
-            return Ok(());
+        // A coordinator that predates the flag stores the rest of the marker and drops it, so the
+        // write can report success and leave the backfill running. Moving the position below the
+        // range instead would be the walk down to genesis this exists to prevent, one range per
+        // attempt, so the range is failed and retried until the flag sticks: a deriver stuck on
+        // one range says so, and loses nothing.
+        if !self.stored_cursor().await?.is_some_and(|c| c.backfill_complete) {
+            bail!(
+                "the coordinator did not store backfill_complete for {}, so the backfill cannot \
+                 stop at block {}",
+                self.type_name(),
+                cursor.backfill_block()
+            );
         }
-        tracing::warn!(
-            module = MODULE,
-            cannon_type = self.type_name(),
-            from = position.from,
-            to = position.to,
-            "The backfill could not be stopped, moving it below the range instead"
-        );
-        self.update_location(position).await
+        self.park_backfill_lag();
+        Ok(())
     }
 
     /// Zeroes the backfill lag of a parked backfill, so an alert on the lag does not fire for a
@@ -818,16 +822,35 @@ pub(crate) mod tests {
     use crate::config::{BeaconConfig, BlockArchiveConfig, BlockIteratorBackfillConfig, CoordinatorConfig};
 
     #[derive(Clone)]
-    pub(crate) struct Store(pub(crate) Arc<Mutex<Option<CannonLocation>>>);
+    pub(crate) struct Store {
+        location: Arc<Mutex<Option<CannonLocation>>>,
+        /// A coordinator that predates `backfill_complete`: it stores the marker and drops the
+        /// flag, reporting success either way.
+        drops_backfill_complete: bool,
+    }
 
     impl Store {
+        pub(crate) fn new(location: Option<CannonLocation>) -> Self {
+            Self {
+                location: Arc::new(Mutex::new(location)),
+                drops_backfill_complete: false,
+            }
+        }
+
+        fn older() -> Self {
+            Self {
+                drops_backfill_complete: true,
+                ..Self::new(None)
+            }
+        }
+
         fn marker(&self) -> (u64, i64) {
-            let m = marker(self.0.lock().unwrap().as_ref().unwrap()).unwrap();
+            let m = marker(self.location.lock().unwrap().as_ref().unwrap()).unwrap();
             (m.finalized_block, m.backfill_block)
         }
 
         fn backfill_complete(&self) -> bool {
-            marker(self.0.lock().unwrap().as_ref().unwrap())
+            marker(self.location.lock().unwrap().as_ref().unwrap())
                 .unwrap()
                 .backfill_complete
         }
@@ -845,7 +868,7 @@ pub(crate) mod tests {
                     &self,
                     _: Request<x::GetCannonLocationRequest>,
                 ) -> std::result::Result<Response<x::GetCannonLocationResponse>, Status> {
-                    let location = self.0.lock().unwrap().clone();
+                    let location = self.location.lock().unwrap().clone();
                     Ok(Response::new(x::GetCannonLocationResponse { location }))
                 }
 
@@ -853,7 +876,22 @@ pub(crate) mod tests {
                     &self,
                     request: Request<x::UpsertCannonLocationRequest>,
                 ) -> std::result::Result<Response<x::UpsertCannonLocationResponse>, Status> {
-                    *self.0.lock().unwrap() = request.into_inner().location;
+                    let mut location = request.into_inner().location;
+                    if self.drops_backfill_complete
+                        && let Some(stored) = location.as_mut()
+                        && let Ok(m) = marker(stored)
+                        && let Ok(typ) = CannonType::try_from(stored.r#type)
+                        && let Ok(without) = new_location(
+                            typ,
+                            &stored.network_id,
+                            m.finalized_block,
+                            m.backfill_block,
+                            false,
+                        )
+                    {
+                        *stored = without;
+                    }
+                    *self.location.lock().unwrap() = location;
                     Ok(Response::new(x::UpsertCannonLocationResponse {}))
                 }
             }
@@ -994,9 +1032,7 @@ pub(crate) mod tests {
         let typ = CannonType::ExecutionCanonicalBlock;
         let finalized_execution_block = Arc::new(AtomicU64::new(100));
         let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
-        let store = Store(Arc::new(Mutex::new(Some(
-            new_location(typ, "7", 100, 12, false).unwrap(),
-        ))));
+        let store = Store::new(Some(new_location(typ, "7", 100, 12, false).unwrap()));
         let iterator = BackfillingBlock::new(
             typ,
             coordinator(&store).await,
@@ -1047,7 +1083,7 @@ pub(crate) mod tests {
         let typ = CannonType::ExecutionCanonicalBlock;
         let finalized_execution_block = Arc::new(AtomicU64::new(0));
         let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
-        let store = Store(Arc::new(Mutex::new(None)));
+        let store = Store::new(None);
         let iterator = BackfillingBlock::new(
             typ,
             coordinator(&store).await,
@@ -1094,7 +1130,7 @@ pub(crate) mod tests {
         let typ = CannonType::ExecutionCanonicalBalanceReads;
         let finalized_execution_block = Arc::new(AtomicU64::new(0));
         let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
-        let store = Store(Arc::new(Mutex::new(None)));
+        let store = Store::new(None);
         let iterator = BackfillingBlock::new(
             typ,
             coordinator(&store).await,
@@ -1134,9 +1170,7 @@ pub(crate) mod tests {
         let typ = CannonType::ExecutionCanonicalBalAccounts;
         let finalized_execution_block = Arc::new(AtomicU64::new(100));
         let beacon = beacon(Arc::clone(&finalized_execution_block)).await;
-        let store = Store(Arc::new(Mutex::new(Some(
-            new_location(typ, "7", 100, 60, false).unwrap(),
-        ))));
+        let store = Store::new(Some(new_location(typ, "7", 100, 60, false).unwrap()));
         let coordinator = coordinator(&store).await;
         let build = |to_block| {
             BackfillingBlock::new(
@@ -1187,13 +1221,63 @@ pub(crate) mod tests {
         assert!(store.backfill_complete());
     }
 
+    // A coordinator that predates backfill_complete stores the rest of the marker and drops the
+    // flag, so the write reports success and the backfill is not parked. Moving the position
+    // below the range instead would walk down to genesis a range at a time, which is what parking
+    // exists to prevent, so the range fails and is retried until the flag sticks.
+    #[tokio::test]
+    async fn a_backfill_that_cannot_be_parked_fails_rather_than_walking_down() {
+        let typ = CannonType::ExecutionCanonicalBalAccounts;
+        let beacon = beacon(Arc::new(AtomicU64::new(100))).await;
+        let store = Store::older();
+        let iterator = BackfillingBlock::new(
+            typ,
+            coordinator(&store).await,
+            Arc::clone(&beacon),
+            Arc::new(Ceiling::new(Arc::clone(&beacon))),
+            BlockIteratorConfig {
+                max_range_size: 10,
+                backfill: BlockIteratorBackfillConfig {
+                    enabled: true,
+                    to_block: 0,
+                },
+            },
+        );
+        iterator
+            .update_location(Position {
+                from: 60,
+                to: 100,
+                direction: Direction::Head,
+            })
+            .await
+            .unwrap();
+
+        let err = iterator
+            .stop_backfill(
+                Position {
+                    from: 50,
+                    to: 59,
+                    direction: Direction::Backfill,
+                },
+                "unavailable",
+            )
+            .await
+            .unwrap_err()
+            .to_string();
+
+        assert!(err.contains("did not store backfill_complete"), "{err}");
+        // The backfill is where it was, not one range further down.
+        assert_eq!(store.marker(), (100, 60));
+        assert!(!store.backfill_complete());
+    }
+
     // Nothing to park, because nothing has been written yet. The range is recorded as covered
     // anyway, so the deriver moves below it rather than asking for it again.
     #[tokio::test]
     async fn a_backfill_with_no_stored_position_moves_below_the_unavailable_range() {
         let typ = CannonType::ExecutionCanonicalBalAccounts;
         let beacon = beacon(Arc::new(AtomicU64::new(100))).await;
-        let store = Store(Arc::new(Mutex::new(None)));
+        let store = Store::new(None);
         let iterator = BackfillingBlock::new(
             typ,
             coordinator(&store).await,

@@ -29,7 +29,7 @@ message CanonicalExecutionTransaction {
   google.protobuf.StringValue input = 19;
   // The transaction gas limit
   uint64 gas_limit = 20;
-  // The transaction gas used, as the receipt charges it. After EIP-8037 the block's gas_used is max(execution gas, state gas) rather than the total of these, so the two no longer add up. canonical_execution_transaction_gas holds the split
+  // The transaction gas used, as the receipt charges it, which is not the sum of the EIP-8037 dimensions in canonical_execution_transaction_gas. The block's gas_used is the larger of the two sums over its transactions, so the block and its transactions no longer add up either
   uint64 gas_used = 21;
   // The transaction gas price
   string gas_price = 22;
@@ -102,7 +102,7 @@ message ListCanonicalExecutionTransactionRequest {
   NullableStringFilter input = 10;
   // Filter by gas_limit - The transaction gas limit (optional)
   UInt64Filter gas_limit = 11;
-  // Filter by gas_used - The transaction gas used, as the receipt charges it. After EIP-8037 the block's gas_used is max(execution gas, state gas) rather than the total of these, so the two no longer add up. canonical_execution_transaction_gas holds the split (optional)
+  // Filter by gas_used - The transaction gas used, as the receipt charges it, which is not the sum of the EIP-8037 dimensions in canonical_execution_transaction_gas. The block's gas_used is the larger of the two sums over its transactions, so the block and its transactions no longer add up either (optional)
   UInt64Filter gas_used = 12;
   // Filter by gas_price - The transaction gas price (optional)
   StringFilter gas_price = 13;

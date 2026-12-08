@@ -19,7 +19,7 @@ message CanonicalExecutionTransactionGas {
   string transaction_hash = 14;
   // The gas the receipt charges for the transaction
   uint64 gas_used = 15;
-  // What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it and including the EIP-7623 calldata floor, so not a share of gas_used. Null when the node reports no split, which is every block before the fork
+  // What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node reports no split, which is every block before the fork
   google.protobuf.UInt64Value execution_gas_used = 16;
   // What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork
   google.protobuf.UInt64Value state_gas_used = 17;
@@ -48,7 +48,7 @@ message ListCanonicalExecutionTransactionGasRequest {
   UInt64Filter transaction_index = 5;
   // Filter by gas_used - The gas the receipt charges for the transaction (optional)
   UInt64Filter gas_used = 6;
-  // Filter by execution_gas_used - What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it and including the EIP-7623 calldata floor, so not a share of gas_used. Null when the node reports no split, which is every block before the fork (optional)
+  // Filter by execution_gas_used - What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node reports no split, which is every block before the fork (optional)
   NullableUInt64Filter execution_gas_used = 7;
   // Filter by state_gas_used - What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork (optional)
   NullableUInt64Filter state_gas_used = 8;

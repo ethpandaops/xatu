@@ -6,10 +6,9 @@
 -- split exists, because no receipt or block field carries it. It comes from the
 -- top-level frame of the call tracer, one row per transaction.
 --
--- The dimensions are not shares of gas_used. execution_gas_used is what the
--- transaction contributed to the block's execution dimension, before its refund
--- and including the EIP-7623 calldata floor, which is what the receipt charges
--- when the floor binds.
+-- The dimensions are not shares of gas_used and do not add up to it. What holds
+-- at every height is the block identity: a block's gas_used is the larger of
+-- the two sums over its transactions.
 --
 -- It is its own table and its own deriver because the collection calls
 -- debug_traceBlockByNumber, which not every node serves.
@@ -20,7 +19,7 @@ CREATE TABLE IF NOT EXISTS canonical_execution_transaction_gas_local ON CLUSTER 
     `transaction_index` UInt64 COMMENT 'The transaction index' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_hash` FixedString(66) COMMENT 'The transaction hash' CODEC(ZSTD(1)),
     `gas_used` UInt64 COMMENT 'The gas the receipt charges for the transaction' CODEC(DoubleDelta, ZSTD(1)),
-    `execution_gas_used` Nullable(UInt64) COMMENT 'What the transaction contributed to the block''s execution dimension (EIP-8037), before gas_refund is taken off it and including the EIP-7623 calldata floor, so not a share of gas_used. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
+    `execution_gas_used` Nullable(UInt64) COMMENT 'What the transaction contributed to the block''s execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
     `state_gas_used` Nullable(UInt64) COMMENT 'What the transaction contributed to the block''s state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
     `gas_refund` Nullable(UInt64) COMMENT 'The transaction''s execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
     `state_gas_refund` Nullable(UInt64) COMMENT 'The transaction''s state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. Null when the node reports no split, which is every block before the fork' CODEC(ZSTD(1)),
@@ -40,14 +39,14 @@ COMMENT 'Contains the execution and state gas of each canonical execution transa
 -- number after EIP-8037, and neither comment said so. Comments are metadata,
 -- so these rewrite no data.
 ALTER TABLE canonical_execution_block_local ON CLUSTER '{cluster}'
-    COMMENT COLUMN `gas_used` 'The block gas used, which after EIP-8037 is max(execution gas, state gas) rather than the total of the transactions'' gas_used. canonical_execution_transaction_gas holds the split';
+    COMMENT COLUMN `gas_used` 'The block gas used, which after EIP-8037 is max(sum of execution gas, sum of state gas) over the transactions rather than the total of their gas_used. canonical_execution_transaction_gas holds the split';
 ALTER TABLE canonical_execution_block ON CLUSTER '{cluster}'
-    COMMENT COLUMN `gas_used` 'The block gas used, which after EIP-8037 is max(execution gas, state gas) rather than the total of the transactions'' gas_used. canonical_execution_transaction_gas holds the split';
+    COMMENT COLUMN `gas_used` 'The block gas used, which after EIP-8037 is max(sum of execution gas, sum of state gas) over the transactions rather than the total of their gas_used. canonical_execution_transaction_gas holds the split';
 
 ALTER TABLE canonical_execution_transaction_local ON CLUSTER '{cluster}'
-    COMMENT COLUMN `gas_used` 'The transaction gas used, as the receipt charges it. After EIP-8037 the block''s gas_used is max(execution gas, state gas) rather than the total of these, so the two no longer add up. canonical_execution_transaction_gas holds the split';
+    COMMENT COLUMN `gas_used` 'The transaction gas used, as the receipt charges it, which is not the sum of the EIP-8037 dimensions in canonical_execution_transaction_gas. The block''s gas_used is the larger of the two sums over its transactions, so the block and its transactions no longer add up either';
 ALTER TABLE canonical_execution_transaction ON CLUSTER '{cluster}'
-    COMMENT COLUMN `gas_used` 'The transaction gas used, as the receipt charges it. After EIP-8037 the block''s gas_used is max(execution gas, state gas) rather than the total of these, so the two no longer add up. canonical_execution_transaction_gas holds the split';
+    COMMENT COLUMN `gas_used` 'The transaction gas used, as the receipt charges it, which is not the sum of the EIP-8037 dimensions in canonical_execution_transaction_gas. The block''s gas_used is the larger of the two sums over its transactions, so the block and its transactions no longer add up either';
 
 -- An ETH transfer log (EIP-7708) is not an ERC-20 transfer, and the collection
 -- stopped recording it as one, so rows from before and after the upgrade mean

@@ -7830,10 +7830,10 @@ type ExecutionTransactionGas struct {
 	// The gas the receipt charges for the transaction.
 	GasUsed uint64 `protobuf:"varint,4,opt,name=gas_used,proto3" json:"gas_used,omitempty"`
 	// What the transaction contributed to the block's execution dimension,
-	// before gas_refund is taken off it and including the EIP-7623 calldata
-	// floor, so it is not a share of gas_used. state_gas_used, in contrast,
-	// already has state_gas_refund taken off it. Unset on a block whose node
-	// reports no split, which is every block before the fork.
+	// before gas_refund is taken off it; state_gas_used, in contrast, already
+	// has state_gas_refund taken off it. Neither is a share of gas_used, and the
+	// two do not add up to it. Unset on a block whose node reports no split,
+	// which is every block before the fork.
 	ExecutionGasUsed *wrapperspb.UInt64Value `protobuf:"bytes,5,opt,name=execution_gas_used,proto3" json:"execution_gas_used,omitempty"`
 	StateGasUsed     *wrapperspb.UInt64Value `protobuf:"bytes,6,opt,name=state_gas_used,proto3" json:"state_gas_used,omitempty"`
 	GasRefund        *wrapperspb.UInt64Value `protobuf:"bytes,7,opt,name=gas_refund,proto3" json:"gas_refund,omitempty"`

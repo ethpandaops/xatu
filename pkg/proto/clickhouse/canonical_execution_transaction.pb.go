@@ -47,7 +47,7 @@ type CanonicalExecutionTransaction struct {
 	Input *wrapperspb.StringValue `protobuf:"bytes,19,opt,name=input,proto3" json:"input,omitempty"`
 	// The transaction gas limit
 	GasLimit uint64 `protobuf:"varint,20,opt,name=gas_limit,json=gasLimit,proto3" json:"gas_limit,omitempty"`
-	// The transaction gas used, as the receipt charges it. After EIP-8037 the block's gas_used is max(execution gas, state gas) rather than the total of these, so the two no longer add up. canonical_execution_transaction_gas holds the split
+	// The transaction gas used, as the receipt charges it, which is not the sum of the EIP-8037 dimensions in canonical_execution_transaction_gas. The block's gas_used is the larger of the two sums over its transactions, so the block and its transactions no longer add up either
 	GasUsed uint64 `protobuf:"varint,21,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
 	// The transaction gas price
 	GasPrice string `protobuf:"bytes,22,opt,name=gas_price,json=gasPrice,proto3" json:"gas_price,omitempty"`
@@ -377,7 +377,7 @@ type ListCanonicalExecutionTransactionRequest struct {
 	Input *NullableStringFilter `protobuf:"bytes,10,opt,name=input,proto3" json:"input,omitempty"`
 	// Filter by gas_limit - The transaction gas limit (optional)
 	GasLimit *UInt64Filter `protobuf:"bytes,11,opt,name=gas_limit,json=gasLimit,proto3" json:"gas_limit,omitempty"`
-	// Filter by gas_used - The transaction gas used, as the receipt charges it. After EIP-8037 the block's gas_used is max(execution gas, state gas) rather than the total of these, so the two no longer add up. canonical_execution_transaction_gas holds the split (optional)
+	// Filter by gas_used - The transaction gas used, as the receipt charges it, which is not the sum of the EIP-8037 dimensions in canonical_execution_transaction_gas. The block's gas_used is the larger of the two sums over its transactions, so the block and its transactions no longer add up either (optional)
 	GasUsed *UInt64Filter `protobuf:"bytes,12,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
 	// Filter by gas_price - The transaction gas price (optional)
 	GasPrice *StringFilter `protobuf:"bytes,13,opt,name=gas_price,json=gasPrice,proto3" json:"gas_price,omitempty"`

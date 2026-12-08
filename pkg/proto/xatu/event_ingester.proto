@@ -3370,10 +3370,10 @@ message ExecutionTransactionGas {
   // The gas the receipt charges for the transaction.
   uint64 gas_used = 4 [ json_name = "gas_used" ];
   // What the transaction contributed to the block's execution dimension,
-  // before gas_refund is taken off it and including the EIP-7623 calldata
-  // floor, so it is not a share of gas_used. state_gas_used, in contrast,
-  // already has state_gas_refund taken off it. Unset on a block whose node
-  // reports no split, which is every block before the fork.
+  // before gas_refund is taken off it; state_gas_used, in contrast, already
+  // has state_gas_refund taken off it. Neither is a share of gas_used, and the
+  // two do not add up to it. Unset on a block whose node reports no split,
+  // which is every block before the fork.
   google.protobuf.UInt64Value execution_gas_used = 5
       [ json_name = "execution_gas_used" ];
   google.protobuf.UInt64Value state_gas_used = 6

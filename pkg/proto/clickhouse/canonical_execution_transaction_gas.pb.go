@@ -37,7 +37,7 @@ type CanonicalExecutionTransactionGas struct {
 	TransactionHash string `protobuf:"bytes,14,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`
 	// The gas the receipt charges for the transaction
 	GasUsed uint64 `protobuf:"varint,15,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
-	// What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it and including the EIP-7623 calldata floor, so not a share of gas_used. Null when the node reports no split, which is every block before the fork
+	// What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node reports no split, which is every block before the fork
 	ExecutionGasUsed *wrapperspb.UInt64Value `protobuf:"bytes,16,opt,name=execution_gas_used,json=executionGasUsed,proto3" json:"execution_gas_used,omitempty"`
 	// What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork
 	StateGasUsed *wrapperspb.UInt64Value `protobuf:"bytes,17,opt,name=state_gas_used,json=stateGasUsed,proto3" json:"state_gas_used,omitempty"`
@@ -169,7 +169,7 @@ type ListCanonicalExecutionTransactionGasRequest struct {
 	TransactionIndex *UInt64Filter `protobuf:"bytes,5,opt,name=transaction_index,json=transactionIndex,proto3" json:"transaction_index,omitempty"`
 	// Filter by gas_used - The gas the receipt charges for the transaction (optional)
 	GasUsed *UInt64Filter `protobuf:"bytes,6,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
-	// Filter by execution_gas_used - What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it and including the EIP-7623 calldata floor, so not a share of gas_used. Null when the node reports no split, which is every block before the fork (optional)
+	// Filter by execution_gas_used - What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node reports no split, which is every block before the fork (optional)
 	ExecutionGasUsed *NullableUInt64Filter `protobuf:"bytes,7,opt,name=execution_gas_used,json=executionGasUsed,proto3" json:"execution_gas_used,omitempty"`
 	// Filter by state_gas_used - What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node reports no split, which is every block before the fork (optional)
 	StateGasUsed *NullableUInt64Filter `protobuf:"bytes,8,opt,name=state_gas_used,json=stateGasUsed,proto3" json:"state_gas_used,omitempty"`

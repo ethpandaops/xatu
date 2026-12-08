@@ -37,7 +37,7 @@ type CanonicalExecutionBlock struct {
 	BlockHash string `protobuf:"bytes,14,opt,name=block_hash,json=blockHash,proto3" json:"block_hash,omitempty"`
 	// The block author
 	Author *wrapperspb.StringValue `protobuf:"bytes,15,opt,name=author,proto3" json:"author,omitempty"`
-	// The block gas used, which after EIP-8037 is max(execution gas, state gas) rather than the total of the transactions' gas_used. canonical_execution_transaction_gas holds the split
+	// The block gas used, which after EIP-8037 is max(sum of execution gas, sum of state gas) over the transactions rather than the total of their gas_used. canonical_execution_transaction_gas holds the split
 	GasUsed *wrapperspb.UInt64Value `protobuf:"bytes,16,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
 	// The block gas limit
 	GasLimit uint64 `protobuf:"varint,17,opt,name=gas_limit,json=gasLimit,proto3" json:"gas_limit,omitempty"`
@@ -331,7 +331,7 @@ type ListCanonicalExecutionBlockRequest struct {
 	BlockHash *StringFilter `protobuf:"bytes,5,opt,name=block_hash,json=blockHash,proto3" json:"block_hash,omitempty"`
 	// Filter by author - The block author (optional)
 	Author *NullableStringFilter `protobuf:"bytes,6,opt,name=author,proto3" json:"author,omitempty"`
-	// Filter by gas_used - The block gas used, which after EIP-8037 is max(execution gas, state gas) rather than the total of the transactions' gas_used. canonical_execution_transaction_gas holds the split (optional)
+	// Filter by gas_used - The block gas used, which after EIP-8037 is max(sum of execution gas, sum of state gas) over the transactions rather than the total of their gas_used. canonical_execution_transaction_gas holds the split (optional)
 	GasUsed *NullableUInt64Filter `protobuf:"bytes,7,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
 	// Filter by gas_limit - The block gas limit (optional)
 	GasLimit *UInt64Filter `protobuf:"bytes,8,opt,name=gas_limit,json=gasLimit,proto3" json:"gas_limit,omitempty"`

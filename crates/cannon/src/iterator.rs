@@ -474,7 +474,7 @@ mod tests {
     async fn a_genesis_start_collects_every_epoch_before_the_first_finality() {
         let finalized_epoch = Arc::new(AtomicU64::new(0));
         let beacon = beacon_at(Arc::clone(&finalized_epoch), Arc::new(AtomicU64::new(0))).await;
-        let store = Store(Arc::new(Mutex::new(None)));
+        let store = Store::new(None);
         let iterator = BackfillingCheckpoint::new(
             CannonType::BeaconApiEthV2BeaconBlock,
             coordinator(&store).await,

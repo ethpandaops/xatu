@@ -1,0 +1,181 @@
+[
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "eth.cl.context",
+    "node_id": "ptc-publisher",
+    "service_name": "example-bn",
+    "process_id": "33333333-3333-4333-8333-333333333333",
+    "event_seq": 0,
+    "context_id": "ptc-publisher-ctx",
+    "timestamp_unix_ns": "1800000000000000000",
+    "mode": "production",
+    "data": {
+      "chain": {
+        "genesis_validators_root": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "genesis_time_unix_seconds": 1799999000,
+        "slot_duration_ns": "12000000000"
+      },
+      "client_revision": "example-client@fixture",
+      "instrumentation_revision": "ptc-fixture-v1",
+      "protocol": "gossipsub",
+      "protocol_variant": "control",
+      "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
+      "deployment_ref": "run-1/nodes.json",
+      "clock": {
+        "source_process_id": "33333333-3333-4333-8333-333333333333",
+        "wall_resolution_ns": "1000000",
+        "monotonic_resolution_ns": "1",
+        "monotonic_origin": "process-start"
+      },
+      "coverage": [
+        {
+          "object_kind": "payload_attestation_message",
+          "hooks": {
+            "handoff": {
+              "status": "available",
+              "description": "Fixture BN hands a signed vote to local outbound dissemination."
+            },
+            "network_result": {
+              "status": "available",
+              "description": "Fixture beacon node observes the actual protocol publish return."
+            },
+            "receipt": {
+              "status": "not_exposed",
+              "description": "Fixture publisher captures no receiver hook."
+            },
+            "decode": {
+              "status": "not_exposed",
+              "description": "Per-vote decode duration is outside this fixture profile."
+            },
+            "validation": {
+              "status": "not_exposed",
+              "description": "Native validation follows receipt and is outside this fixture profile."
+            },
+            "import": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            },
+            "payload_available": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            },
+            "execution_validation": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            }
+          },
+          "receipt_after_decompression": "unknown",
+          "receipt_after_deduplication": "unknown",
+          "receipt_after_validation_queue": "unknown",
+          "receive_sources": [],
+          "publication_roles": [
+            "originator",
+            "api_submission",
+            "republication",
+            "unknown"
+          ],
+          "receipt_identity": "not_exposed"
+        }
+      ],
+      "limits": {
+        "dedup_slots": 4,
+        "max_tracked_receipts": 4096,
+        "summary_timeout_slots": 2
+      }
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "eth.cl.context",
+    "node_id": "attestation-publisher",
+    "service_name": "example-bn",
+    "process_id": "33333333-3333-4333-8333-333333333333",
+    "event_seq": 0,
+    "context_id": "attestation-publisher-ctx",
+    "timestamp_unix_ns": "1800002060000000000",
+    "mode": "production",
+    "data": {
+      "chain": {
+        "genesis_validators_root": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "genesis_time_unix_seconds": 1799999000,
+        "slot_duration_ns": "12000000000"
+      },
+      "client_revision": "example-client@fixture",
+      "instrumentation_revision": "attestation-fixture-v1",
+      "protocol": "gossipsub",
+      "protocol_variant": "control",
+      "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
+      "deployment_ref": "run-1/nodes.json",
+      "clock": {
+        "source_process_id": "33333333-3333-4333-8333-333333333333",
+        "wall_resolution_ns": "1000000",
+        "monotonic_resolution_ns": "1",
+        "monotonic_origin": "process-start"
+      },
+      "coverage": [
+        {
+          "object_kind": "single_attestation",
+          "hooks": {
+            "handoff": {
+              "status": "available",
+              "description": "Fixture BN hands a signed attestation to local outbound dissemination."
+            },
+            "network_result": {
+              "status": "available",
+              "description": "Fixture beacon node observes the actual protocol publish return."
+            },
+            "receipt": {
+              "status": "not_exposed",
+              "description": "Fixture publisher captures no receiver hook."
+            },
+            "decode": {
+              "status": "not_exposed",
+              "description": "Per-attestation decode duration is outside this fixture profile."
+            },
+            "validation": {
+              "status": "not_exposed",
+              "description": "Native validation follows receipt and is outside this fixture profile."
+            },
+            "import": {
+              "status": "not_applicable",
+              "description": "This individual attestation has no corresponding operation."
+            },
+            "payload_available": {
+              "status": "not_applicable",
+              "description": "This individual attestation has no corresponding operation."
+            },
+            "execution_validation": {
+              "status": "not_applicable",
+              "description": "This individual attestation has no corresponding operation."
+            }
+          },
+          "receipt_after_decompression": "unknown",
+          "receipt_after_deduplication": "unknown",
+          "receipt_after_validation_queue": "unknown",
+          "receive_sources": [],
+          "publication_roles": [
+            "originator",
+            "api_submission",
+            "republication",
+            "unknown"
+          ],
+          "receipt_identity": "not_exposed"
+        }
+      ],
+      "limits": {
+        "dedup_slots": 4,
+        "max_tracked_receipts": 16384,
+        "summary_timeout_slots": 2
+      },
+      "attestation_sampling": {
+        "slots_per_epoch": 32,
+        "slots_sampled": 4,
+        "seed": "0x4242424242424242424242424242424242424242424242424242424242424242"
+      },
+      "attestation_subscriptions": {
+        "status": "not_exposed",
+        "description": "Fixture publisher does not capture effective subscriptions."
+      }
+    }
+  }
+]

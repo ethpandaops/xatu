@@ -156,6 +156,7 @@ pub(crate) mod mev_relay_proposer_payload_delivered;
 pub(crate) mod mev_relay_validator_registration;
 pub(crate) mod node_record_consensus;
 pub(crate) mod node_record_execution;
+pub(crate) mod otel_cl_attestation_subscription;
 pub(crate) mod otel_cl_context;
 pub(crate) mod otel_cl_object_processed;
 pub(crate) mod otel_cl_object_publication;
@@ -312,6 +313,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         mev_relay_bid_trace::route(),
         mev_relay_proposer_payload_delivered::route(),
         mev_relay_validator_registration::route(),
+        otel_cl_attestation_subscription::route(),
         otel_cl_context::route(),
         otel_cl_object_processed::route(),
         otel_cl_object_publication::route(),

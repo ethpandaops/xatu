@@ -17,3 +17,8 @@ Wire 0.6 CL examples, conformance and lifecycle cases, CL readiness examples, an
 
 `bandwidth-protocol-06.json` is the protocol and object fixture from
 [registry 0.13.0](https://github.com/ethDreamer/pq-measurement-spec/blob/51beb1f1eec2b21ee5f71b7ff9007c5fa9963c07/tests/fixtures/bandwidth/protocol.json).
+
+`vote-ptc-06.json` and `vote-attestation-06.json` are the two published
+vote profile examples from [registry 0.16.0](https://github.com/ethDreamer/pq-measurement-spec/tree/16faded61af4ca9f8073154cb8d1a0fc7c1a4bff/tests/fixtures).
+`vote-legacy-06.json` holds the first context from each corresponding fixture
+in [registry 0.15.0](https://github.com/ethDreamer/pq-measurement-spec/tree/307f025eecadb1a89dd9e0cfb0ba2efb0242b904/tests/fixtures).

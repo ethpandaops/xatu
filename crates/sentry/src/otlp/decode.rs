@@ -78,6 +78,11 @@ pub(crate) static ROOT: Pattern = Pattern {
     matches: |s| hex_bytes(s, 32, 32),
 };
 
+pub(crate) static FORK_DIGEST: Pattern = Pattern {
+    source: "^0x[0-9a-f]{8}$",
+    matches: |s| hex_bytes(s, 4, 4),
+};
+
 pub(crate) static GOSSIP_ID: Pattern = Pattern {
     source: "^0x([0-9a-f]{2}){1,64}$",
     matches: |s| hex_bytes(s, 1, 64),
@@ -323,6 +328,15 @@ impl<'a> Object<'a> {
         }
         self.fail(key, format_args!("{} is not one of {}", quote(&s), list(allowed)));
         String::new()
+    }
+
+    pub(crate) fn boolean(&self, key: &str) -> Option<bool> {
+        let v = self.value(key, true)?;
+        if let Some(Value::BoolValue(value)) = variant(Some(v)) {
+            return Some(*value);
+        }
+        self.fail(key, format_args!("want a boolean, got {}", kind(Some(v))));
+        None
     }
 
     pub(crate) fn matching(&self, key: &str, required: bool, pattern: &Pattern) -> String {

@@ -104,6 +104,38 @@ type OtelClContextRow struct {
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	RecordDigest string `ch:"record_digest" json:"record_digest"`
+	VoteKind string `ch:"vote_kind" json:"vote_kind"`
+	VoteReceiptIdentity string `ch:"vote_receipt_identity" json:"vote_receipt_identity"`
+	VoteReceiveSources []string `ch:"vote_receive_sources" json:"vote_receive_sources"`
+	VotePublicationRoles []string `ch:"vote_publication_roles" json:"vote_publication_roles"`
+	VoteReceiptAfterDecompression string `ch:"vote_receipt_after_decompression" json:"vote_receipt_after_decompression"`
+	VoteReceiptAfterDeduplication string `ch:"vote_receipt_after_deduplication" json:"vote_receipt_after_deduplication"`
+	VoteReceiptAfterValidationQueue string `ch:"vote_receipt_after_validation_queue" json:"vote_receipt_after_validation_queue"`
+	VoteHandoffStatus string `ch:"vote_handoff_status" json:"vote_handoff_status"`
+	VoteHandoffDescription string `ch:"vote_handoff_description" json:"vote_handoff_description"`
+	VoteNetworkResultStatus string `ch:"vote_network_result_status" json:"vote_network_result_status"`
+	VoteNetworkResultDescription string `ch:"vote_network_result_description" json:"vote_network_result_description"`
+	VoteReceiptStatus string `ch:"vote_receipt_status" json:"vote_receipt_status"`
+	VoteReceiptDescription string `ch:"vote_receipt_description" json:"vote_receipt_description"`
+	VoteDecodeStatus string `ch:"vote_decode_status" json:"vote_decode_status"`
+	VoteDecodeDescription string `ch:"vote_decode_description" json:"vote_decode_description"`
+	VoteValidationStatus string `ch:"vote_validation_status" json:"vote_validation_status"`
+	VoteValidationDescription string `ch:"vote_validation_description" json:"vote_validation_description"`
+	VoteImportStatus string `ch:"vote_import_status" json:"vote_import_status"`
+	VoteImportDescription string `ch:"vote_import_description" json:"vote_import_description"`
+	VotePayloadAvailableStatus string `ch:"vote_payload_available_status" json:"vote_payload_available_status"`
+	VotePayloadAvailableDescription string `ch:"vote_payload_available_description" json:"vote_payload_available_description"`
+	VoteExecutionValidationStatus string `ch:"vote_execution_validation_status" json:"vote_execution_validation_status"`
+	VoteExecutionValidationDescription string `ch:"vote_execution_validation_description" json:"vote_execution_validation_description"`
+	PtcSamplingSlotsPerEpoch *uint32 `ch:"ptc_sampling_slots_per_epoch" json:"ptc_sampling_slots_per_epoch"`
+	PtcSamplingSlotPositions []uint32 `ch:"ptc_sampling_slot_positions" json:"ptc_sampling_slot_positions"`
+	AttestationSamplingSlotsPerEpoch *uint32 `ch:"attestation_sampling_slots_per_epoch" json:"attestation_sampling_slots_per_epoch"`
+	AttestationSamplingSlotPositions []uint32 `ch:"attestation_sampling_slot_positions" json:"attestation_sampling_slot_positions"`
+	AttestationRotatingSamplingSlotsPerEpoch *uint32 `ch:"attestation_rotating_sampling_slots_per_epoch" json:"attestation_rotating_sampling_slots_per_epoch"`
+	AttestationRotatingSamplingSlotsSampled *uint32 `ch:"attestation_rotating_sampling_slots_sampled" json:"attestation_rotating_sampling_slots_sampled"`
+	AttestationRotatingSamplingSeed *string `ch:"attestation_rotating_sampling_seed" json:"attestation_rotating_sampling_seed"`
+	AttestationSubscriptionsStatus string `ch:"attestation_subscriptions_status" json:"attestation_subscriptions_status"`
+	AttestationSubscriptionsDescription string `ch:"attestation_subscriptions_description" json:"attestation_subscriptions_description"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -217,5 +249,47 @@ func (r *OtelClContextRow) ToProto() *OtelClContext {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	p.RecordDigest = r.RecordDigest
+	p.VoteKind = r.VoteKind
+	p.VoteReceiptIdentity = r.VoteReceiptIdentity
+	p.VoteReceiveSources = r.VoteReceiveSources
+	p.VotePublicationRoles = r.VotePublicationRoles
+	p.VoteReceiptAfterDecompression = r.VoteReceiptAfterDecompression
+	p.VoteReceiptAfterDeduplication = r.VoteReceiptAfterDeduplication
+	p.VoteReceiptAfterValidationQueue = r.VoteReceiptAfterValidationQueue
+	p.VoteHandoffStatus = r.VoteHandoffStatus
+	p.VoteHandoffDescription = r.VoteHandoffDescription
+	p.VoteNetworkResultStatus = r.VoteNetworkResultStatus
+	p.VoteNetworkResultDescription = r.VoteNetworkResultDescription
+	p.VoteReceiptStatus = r.VoteReceiptStatus
+	p.VoteReceiptDescription = r.VoteReceiptDescription
+	p.VoteDecodeStatus = r.VoteDecodeStatus
+	p.VoteDecodeDescription = r.VoteDecodeDescription
+	p.VoteValidationStatus = r.VoteValidationStatus
+	p.VoteValidationDescription = r.VoteValidationDescription
+	p.VoteImportStatus = r.VoteImportStatus
+	p.VoteImportDescription = r.VoteImportDescription
+	p.VotePayloadAvailableStatus = r.VotePayloadAvailableStatus
+	p.VotePayloadAvailableDescription = r.VotePayloadAvailableDescription
+	p.VoteExecutionValidationStatus = r.VoteExecutionValidationStatus
+	p.VoteExecutionValidationDescription = r.VoteExecutionValidationDescription
+	if r.PtcSamplingSlotsPerEpoch != nil {
+		p.PtcSamplingSlotsPerEpoch = wrapperspb.UInt32(*r.PtcSamplingSlotsPerEpoch)
+	}
+	p.PtcSamplingSlotPositions = r.PtcSamplingSlotPositions
+	if r.AttestationSamplingSlotsPerEpoch != nil {
+		p.AttestationSamplingSlotsPerEpoch = wrapperspb.UInt32(*r.AttestationSamplingSlotsPerEpoch)
+	}
+	p.AttestationSamplingSlotPositions = r.AttestationSamplingSlotPositions
+	if r.AttestationRotatingSamplingSlotsPerEpoch != nil {
+		p.AttestationRotatingSamplingSlotsPerEpoch = wrapperspb.UInt32(*r.AttestationRotatingSamplingSlotsPerEpoch)
+	}
+	if r.AttestationRotatingSamplingSlotsSampled != nil {
+		p.AttestationRotatingSamplingSlotsSampled = wrapperspb.UInt32(*r.AttestationRotatingSamplingSlotsSampled)
+	}
+	if r.AttestationRotatingSamplingSeed != nil {
+		p.AttestationRotatingSamplingSeed = wrapperspb.String(*r.AttestationRotatingSamplingSeed)
+	}
+	p.AttestationSubscriptionsStatus = r.AttestationSubscriptionsStatus
+	p.AttestationSubscriptionsDescription = r.AttestationSubscriptionsDescription
 	return p
 }

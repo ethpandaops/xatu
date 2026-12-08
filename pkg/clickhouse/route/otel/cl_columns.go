@@ -52,6 +52,37 @@ func (c *clObjectColumns) append(o *cl.Object) {
 	c.signedEnvelopeRoot.Append(nullFixed(o.GetSignedEnvelopeRoot()))
 }
 
+type clVoteColumns struct {
+	forkDigest        *chproto.ColNullable[[]byte]
+	signedVoteRoot    *chproto.ColNullable[[]byte]
+	validatorIndex    *chproto.ColNullable[uint64]
+	payloadPresent    *chproto.ColNullable[bool]
+	blobDataAvailable *chproto.ColNullable[bool]
+	committeeIndex    *chproto.ColNullable[uint64]
+	attesterIndex     *chproto.ColNullable[uint64]
+}
+
+func (c *clVoteColumns) append(o *cl.Object) {
+	c.forkDigest.Append(nullFixed(o.GetForkDigest()))
+	c.signedVoteRoot.Append(nullFixed(o.GetSignedVoteRoot()))
+	c.validatorIndex.Append(nullUInt(o.GetValidatorIndex()))
+
+	if present := o.GetPayloadPresent(); present != nil {
+		c.payloadPresent.Append(chproto.NewNullable(present.GetValue()))
+	} else {
+		c.payloadPresent.Append(chproto.Nullable[bool]{})
+	}
+
+	if available := o.GetBlobDataAvailable(); available != nil {
+		c.blobDataAvailable.Append(chproto.NewNullable(available.GetValue()))
+	} else {
+		c.blobDataAvailable.Append(chproto.Nullable[bool]{})
+	}
+
+	c.committeeIndex.Append(nullUInt(o.GetCommitteeIndex()))
+	c.attesterIndex.Append(nullUInt(o.GetAttesterIndex()))
+}
+
 type clCoverageColumns struct {
 	hooks                [8][2]*chproto.ColStr
 	afterDecompression   *chproto.ColStr

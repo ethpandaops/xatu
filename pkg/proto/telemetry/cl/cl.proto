@@ -31,9 +31,9 @@ message Message {
   string missing = 3 [ json_name = "missing" ];
 }
 
-// Object is the decoded identity of a beacon block or execution payload
-// envelope. Missing is not_decoded or not_exposed when there is none. An
-// empty root of a decoded object means not_exposed.
+// Object is the decoded identity of a beacon block, execution payload
+// envelope or individual vote. Missing is not_decoded or not_exposed when
+// there is none. An empty root of a decoded object means not_exposed.
 message Object {
   string missing = 1 [ json_name = "missing" ];
   google.protobuf.UInt64Value slot = 2 [ json_name = "slot" ];
@@ -45,6 +45,13 @@ message Object {
   google.protobuf.UInt64Value builder_index = 5 [ json_name = "builder_index" ];
   string execution_block_hash = 6 [ json_name = "execution_block_hash" ];
   string signed_envelope_root = 7 [ json_name = "signed_envelope_root" ];
+  string fork_digest = 8 [ json_name = "fork_digest" ];
+  string signed_vote_root = 9 [ json_name = "signed_vote_root" ];
+  google.protobuf.UInt64Value validator_index = 10 [ json_name = "validator_index" ];
+  google.protobuf.BoolValue payload_present = 11 [ json_name = "payload_present" ];
+  google.protobuf.BoolValue blob_data_available = 12 [ json_name = "blob_data_available" ];
+  google.protobuf.UInt64Value committee_index = 13 [ json_name = "committee_index" ];
+  google.protobuf.UInt64Value attester_index = 14 [ json_name = "attester_index" ];
 }
 
 // Hook declares whether an instrumentation boundary exists and where.
@@ -69,6 +76,21 @@ message Coverage {
   string receipt_after_validation_queue = 12 [ json_name = "receipt_after_validation_queue" ];
   repeated string receive_sources = 13 [ json_name = "receive_sources" ];
   repeated string publication_roles = 14 [ json_name = "publication_roles" ];
+  string receipt_identity = 15 [ json_name = "receipt_identity" ];
+}
+
+// VoteSlotSampling is the declared, effective list of measured positions.
+message VoteSlotSampling {
+  google.protobuf.UInt32Value slots_per_epoch = 1 [ json_name = "slots_per_epoch" ];
+  repeated uint32 slot_positions = 2 [ json_name = "slot_positions" ];
+}
+
+// AttestationRotatingSampling preserves the attestation policy from registry
+// 0.15.0, whose selected slots depend on the seed and epoch.
+message AttestationRotatingSampling {
+  google.protobuf.UInt32Value slots_per_epoch = 1 [ json_name = "slots_per_epoch" ];
+  google.protobuf.UInt32Value slots_sampled = 2 [ json_name = "slots_sampled" ];
+  string seed = 3;
 }
 
 // Context is an eth.cl.context event: the immutable chain, client, clock and
@@ -91,6 +113,11 @@ message Context {
   google.protobuf.UInt64Value dedup_slots = 15 [ json_name = "dedup_slots" ];
   google.protobuf.UInt64Value max_tracked_receipts = 16 [ json_name = "max_tracked_receipts" ];
   google.protobuf.UInt64Value summary_timeout_slots = 17 [ json_name = "summary_timeout_slots" ];
+  VoteSlotSampling ptc_sampling = 18 [ json_name = "ptc_sampling" ];
+  VoteSlotSampling attestation_sampling = 19 [ json_name = "attestation_sampling" ];
+  AttestationRotatingSampling attestation_rotating_sampling = 20
+      [ json_name = "attestation_rotating_sampling" ];
+  Hook attestation_subscriptions = 21 [ json_name = "attestation_subscriptions" ];
 }
 
 // ObjectPublished is an eth.cl.object_published event: one application
@@ -121,6 +148,19 @@ message ObjectReceived {
   Message message = 4 [ json_name = "message" ];
   string source = 5 [ json_name = "source" ];
   Time received = 6 [ json_name = "received" ];
+  Object object = 7 [ json_name = "object" ];
+  google.protobuf.UInt32Value attestation_subnet = 8 [ json_name = "attestation_subnet" ];
+}
+
+// AttestationSubscription is a snapshot or change to effective local subnet
+// membership for one process, context and fork digest.
+message AttestationSubscription {
+  xatu.telemetry.Envelope envelope = 1;
+  string fork_digest = 2 [ json_name = "fork_digest" ];
+  google.protobuf.UInt64Value subscription_seq = 3 [ json_name = "subscription_seq" ];
+  string operation = 4;
+  repeated uint32 subnets = 5;
+  Time observed = 6;
 }
 
 // ObjectProcessed is an eth.cl.object_processed event: one processing
@@ -183,7 +223,7 @@ message PublicationResult {
   string reason = 4 [ json_name = "reason" ];
 }
 
-// ObjectPublication is an eth.cl.object_publication event of wire 0.5: one
+// ObjectPublication is an eth.cl.object_publication event: one
 // application handoff of a signed object to the dissemination
 // implementation. Handoff is a time or not_exposed.
 message ObjectPublication {
@@ -199,6 +239,7 @@ message ObjectPublication {
   Point invoked = 10 [ json_name = "invoked" ];
   PublicationResult result = 11 [ json_name = "result" ];
   Closed closed = 12 [ json_name = "closed" ];
+  google.protobuf.UInt32Value attestation_subnet = 13 [ json_name = "attestation_subnet" ];
 }
 
 // ObjectStage is an eth.cl.object_stage event: one native import, data

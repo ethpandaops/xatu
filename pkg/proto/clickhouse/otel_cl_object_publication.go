@@ -1872,6 +1872,242 @@ func BuildListOtelClObjectPublicationQuery(req *ListOtelClObjectPublicationReque
 		}
 	}
 
+	// Add filter for column: object_fork_digest
+	if req.ObjectForkDigest != nil {
+		switch filter := req.ObjectForkDigest.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("object_fork_digest", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("object_fork_digest", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("object_fork_digest", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("object_fork_digest", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("object_fork_digest", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("object_fork_digest", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("object_fork_digest", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("object_fork_digest", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("object_fork_digest", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("object_fork_digest")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("object_fork_digest")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: object_signed_vote_root
+	if req.ObjectSignedVoteRoot != nil {
+		switch filter := req.ObjectSignedVoteRoot.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("object_signed_vote_root", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("object_signed_vote_root", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("object_signed_vote_root", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("object_signed_vote_root", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("object_signed_vote_root", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("object_signed_vote_root", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("object_signed_vote_root", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("object_signed_vote_root", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("object_signed_vote_root", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("object_signed_vote_root")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("object_signed_vote_root")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: object_validator_index
+	if req.ObjectValidatorIndex != nil {
+		switch filter := req.ObjectValidatorIndex.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("object_validator_index", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("object_validator_index", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("object_validator_index", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("object_validator_index", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("object_validator_index", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("object_validator_index", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("object_validator_index", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("object_validator_index", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("object_validator_index", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("object_validator_index")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("object_validator_index")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: object_payload_present
+	if req.ObjectPayloadPresent != nil {
+		switch filter := req.ObjectPayloadPresent.Filter.(type) {
+		case *NullableBoolFilter_Eq:
+			qb.AddCondition("object_payload_present", "=", filter.Eq)
+		case *NullableBoolFilter_Ne:
+			qb.AddCondition("object_payload_present", "!=", filter.Ne)
+		case *NullableBoolFilter_IsNull:
+			qb.AddIsNullCondition("object_payload_present")
+		case *NullableBoolFilter_IsNotNull:
+			qb.AddIsNotNullCondition("object_payload_present")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: object_blob_data_available
+	if req.ObjectBlobDataAvailable != nil {
+		switch filter := req.ObjectBlobDataAvailable.Filter.(type) {
+		case *NullableBoolFilter_Eq:
+			qb.AddCondition("object_blob_data_available", "=", filter.Eq)
+		case *NullableBoolFilter_Ne:
+			qb.AddCondition("object_blob_data_available", "!=", filter.Ne)
+		case *NullableBoolFilter_IsNull:
+			qb.AddIsNullCondition("object_blob_data_available")
+		case *NullableBoolFilter_IsNotNull:
+			qb.AddIsNotNullCondition("object_blob_data_available")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: object_committee_index
+	if req.ObjectCommitteeIndex != nil {
+		switch filter := req.ObjectCommitteeIndex.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("object_committee_index", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("object_committee_index", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("object_committee_index", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("object_committee_index", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("object_committee_index", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("object_committee_index", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("object_committee_index", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("object_committee_index", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("object_committee_index", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("object_committee_index")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("object_committee_index")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: object_attester_index
+	if req.ObjectAttesterIndex != nil {
+		switch filter := req.ObjectAttesterIndex.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("object_attester_index", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("object_attester_index", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("object_attester_index", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("object_attester_index", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("object_attester_index", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("object_attester_index", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("object_attester_index", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("object_attester_index", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("object_attester_index", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("object_attester_index")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("object_attester_index")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_subnet
+	if req.AttestationSubnet != nil {
+		switch filter := req.AttestationSubnet.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("attestation_subnet", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("attestation_subnet", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("attestation_subnet", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("attestation_subnet", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("attestation_subnet", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("attestation_subnet", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("attestation_subnet", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_subnet", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_subnet", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("attestation_subnet")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("attestation_subnet")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2089,7 +2325,7 @@ func BuildListOtelClObjectPublicationQuery(req *ListOtelClObjectPublicationReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "publication_id", "object_kind", "object_missing", "object_slot", "object_beacon_block_root", "object_proposer_index", "object_builder_index", "object_execution_block_hash", "object_signed_envelope_root", "message_topic", "message_gossip_id", "message_missing", "role", "origin_basis", "origin_reference", "handoff_date_time", "handoff_mono_ns", "handoff_missing", "invoked_date_time", "invoked_mono_ns", "invoked_missing", "result_outcome", "result_stage", "result_date_time", "result_mono_ns", "result_missing", "result_reason", "closed_date_time", "closed_mono_ns", "closed_cause", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "publication_id", "object_kind", "object_missing", "object_slot", "object_beacon_block_root", "object_proposer_index", "object_builder_index", "object_execution_block_hash", "object_signed_envelope_root", "message_topic", "message_gossip_id", "message_missing", "role", "origin_basis", "origin_reference", "handoff_date_time", "handoff_mono_ns", "handoff_missing", "invoked_date_time", "invoked_mono_ns", "invoked_missing", "result_outcome", "result_stage", "result_date_time", "result_mono_ns", "result_missing", "result_reason", "closed_date_time", "closed_mono_ns", "closed_cause", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "object_fork_digest", "object_signed_vote_root", "object_validator_index", "object_payload_present", "object_blob_data_available", "object_committee_index", "object_attester_index", "attestation_subnet"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2106,7 +2342,7 @@ func BuildListOtelClObjectPublicationQuery(req *ListOtelClObjectPublicationReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "publication_id", "object_kind", "object_missing", "object_slot", "NULLIF(`object_beacon_block_root`, repeat('\x00', 66)) AS `object_beacon_block_root`", "object_proposer_index", "object_builder_index", "NULLIF(`object_execution_block_hash`, repeat('\x00', 66)) AS `object_execution_block_hash`", "NULLIF(`object_signed_envelope_root`, repeat('\x00', 66)) AS `object_signed_envelope_root`", "message_topic", "message_gossip_id", "message_missing", "role", "origin_basis", "origin_reference", "toUnixTimestamp64Micro(`handoff_date_time`) AS `handoff_date_time`", "toUnixTimestamp64Nano(`_t`.`handoff_date_time`) AS `handoff_date_time_unix_nano`", "handoff_mono_ns", "handoff_missing", "toUnixTimestamp64Micro(`invoked_date_time`) AS `invoked_date_time`", "toUnixTimestamp64Nano(`_t`.`invoked_date_time`) AS `invoked_date_time_unix_nano`", "invoked_mono_ns", "invoked_missing", "result_outcome", "result_stage", "toUnixTimestamp64Micro(`result_date_time`) AS `result_date_time`", "toUnixTimestamp64Nano(`_t`.`result_date_time`) AS `result_date_time_unix_nano`", "result_mono_ns", "result_missing", "result_reason", "toUnixTimestamp64Micro(`closed_date_time`) AS `closed_date_time`", "toUnixTimestamp64Nano(`_t`.`closed_date_time`) AS `closed_date_time_unix_nano`", "closed_mono_ns", "closed_cause", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "publication_id", "object_kind", "object_missing", "object_slot", "NULLIF(`object_beacon_block_root`, repeat('\x00', 66)) AS `object_beacon_block_root`", "object_proposer_index", "object_builder_index", "NULLIF(`object_execution_block_hash`, repeat('\x00', 66)) AS `object_execution_block_hash`", "NULLIF(`object_signed_envelope_root`, repeat('\x00', 66)) AS `object_signed_envelope_root`", "message_topic", "message_gossip_id", "message_missing", "role", "origin_basis", "origin_reference", "toUnixTimestamp64Micro(`handoff_date_time`) AS `handoff_date_time`", "toUnixTimestamp64Nano(`_t`.`handoff_date_time`) AS `handoff_date_time_unix_nano`", "handoff_mono_ns", "handoff_missing", "toUnixTimestamp64Micro(`invoked_date_time`) AS `invoked_date_time`", "toUnixTimestamp64Nano(`_t`.`invoked_date_time`) AS `invoked_date_time_unix_nano`", "invoked_mono_ns", "invoked_missing", "result_outcome", "result_stage", "toUnixTimestamp64Micro(`result_date_time`) AS `result_date_time`", "toUnixTimestamp64Nano(`_t`.`result_date_time`) AS `result_date_time_unix_nano`", "result_mono_ns", "result_missing", "result_reason", "toUnixTimestamp64Micro(`closed_date_time`) AS `closed_date_time`", "toUnixTimestamp64Nano(`_t`.`closed_date_time`) AS `closed_date_time_unix_nano`", "closed_mono_ns", "closed_cause", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "NULLIF(`object_fork_digest`, repeat('\x00', 10)) AS `object_fork_digest`", "NULLIF(`object_signed_vote_root`, repeat('\x00', 66)) AS `object_signed_vote_root`", "object_validator_index", "object_payload_present", "object_blob_data_available", "object_committee_index", "object_attester_index", "attestation_subnet"}
 
 	return BuildParameterizedQuery("otel_cl_object_publication", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2126,7 +2362,7 @@ func BuildGetOtelClObjectPublicationQuery(req *GetOtelClObjectPublicationRequest
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "publication_id", "object_kind", "object_missing", "object_slot", "NULLIF(`object_beacon_block_root`, repeat('\x00', 66)) AS `object_beacon_block_root`", "object_proposer_index", "object_builder_index", "NULLIF(`object_execution_block_hash`, repeat('\x00', 66)) AS `object_execution_block_hash`", "NULLIF(`object_signed_envelope_root`, repeat('\x00', 66)) AS `object_signed_envelope_root`", "message_topic", "message_gossip_id", "message_missing", "role", "origin_basis", "origin_reference", "toUnixTimestamp64Micro(`handoff_date_time`) AS `handoff_date_time`", "toUnixTimestamp64Nano(`_t`.`handoff_date_time`) AS `handoff_date_time_unix_nano`", "handoff_mono_ns", "handoff_missing", "toUnixTimestamp64Micro(`invoked_date_time`) AS `invoked_date_time`", "toUnixTimestamp64Nano(`_t`.`invoked_date_time`) AS `invoked_date_time_unix_nano`", "invoked_mono_ns", "invoked_missing", "result_outcome", "result_stage", "toUnixTimestamp64Micro(`result_date_time`) AS `result_date_time`", "toUnixTimestamp64Nano(`_t`.`result_date_time`) AS `result_date_time_unix_nano`", "result_mono_ns", "result_missing", "result_reason", "toUnixTimestamp64Micro(`closed_date_time`) AS `closed_date_time`", "toUnixTimestamp64Nano(`_t`.`closed_date_time`) AS `closed_date_time_unix_nano`", "closed_mono_ns", "closed_cause", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "publication_id", "object_kind", "object_missing", "object_slot", "NULLIF(`object_beacon_block_root`, repeat('\x00', 66)) AS `object_beacon_block_root`", "object_proposer_index", "object_builder_index", "NULLIF(`object_execution_block_hash`, repeat('\x00', 66)) AS `object_execution_block_hash`", "NULLIF(`object_signed_envelope_root`, repeat('\x00', 66)) AS `object_signed_envelope_root`", "message_topic", "message_gossip_id", "message_missing", "role", "origin_basis", "origin_reference", "toUnixTimestamp64Micro(`handoff_date_time`) AS `handoff_date_time`", "toUnixTimestamp64Nano(`_t`.`handoff_date_time`) AS `handoff_date_time_unix_nano`", "handoff_mono_ns", "handoff_missing", "toUnixTimestamp64Micro(`invoked_date_time`) AS `invoked_date_time`", "toUnixTimestamp64Nano(`_t`.`invoked_date_time`) AS `invoked_date_time_unix_nano`", "invoked_mono_ns", "invoked_missing", "result_outcome", "result_stage", "toUnixTimestamp64Micro(`result_date_time`) AS `result_date_time`", "toUnixTimestamp64Nano(`_t`.`result_date_time`) AS `result_date_time_unix_nano`", "result_mono_ns", "result_missing", "result_reason", "toUnixTimestamp64Micro(`closed_date_time`) AS `closed_date_time`", "toUnixTimestamp64Nano(`_t`.`closed_date_time`) AS `closed_date_time_unix_nano`", "closed_mono_ns", "closed_cause", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "NULLIF(`object_fork_digest`, repeat('\x00', 10)) AS `object_fork_digest`", "NULLIF(`object_signed_vote_root`, repeat('\x00', 66)) AS `object_signed_vote_root`", "object_validator_index", "object_payload_present", "object_blob_data_available", "object_committee_index", "object_attester_index", "attestation_subnet"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_cl_object_publication", columns, qb, orderByClause, 1, 0, options...)

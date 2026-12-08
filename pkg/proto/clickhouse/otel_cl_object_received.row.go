@@ -56,6 +56,16 @@ type OtelClObjectReceivedRow struct {
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	RecordDigest string `ch:"record_digest" json:"record_digest"`
+	ObjectSlot *uint64 `ch:"object_slot" json:"object_slot"`
+	ObjectBeaconBlockRoot *string `ch:"object_beacon_block_root" json:"object_beacon_block_root"`
+	ObjectForkDigest *string `ch:"object_fork_digest" json:"object_fork_digest"`
+	ObjectSignedVoteRoot *string `ch:"object_signed_vote_root" json:"object_signed_vote_root"`
+	ObjectValidatorIndex *uint64 `ch:"object_validator_index" json:"object_validator_index"`
+	ObjectPayloadPresent *bool `ch:"object_payload_present" json:"object_payload_present"`
+	ObjectBlobDataAvailable *bool `ch:"object_blob_data_available" json:"object_blob_data_available"`
+	ObjectCommitteeIndex *uint64 `ch:"object_committee_index" json:"object_committee_index"`
+	ObjectAttesterIndex *uint64 `ch:"object_attester_index" json:"object_attester_index"`
+	AttestationSubnet *uint32 `ch:"attestation_subnet" json:"attestation_subnet"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -119,5 +129,35 @@ func (r *OtelClObjectReceivedRow) ToProto() *OtelClObjectReceived {
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	p.RecordDigest = r.RecordDigest
+	if r.ObjectSlot != nil {
+		p.ObjectSlot = wrapperspb.UInt64(*r.ObjectSlot)
+	}
+	if r.ObjectBeaconBlockRoot != nil {
+		p.ObjectBeaconBlockRoot = wrapperspb.String(*r.ObjectBeaconBlockRoot)
+	}
+	if r.ObjectForkDigest != nil {
+		p.ObjectForkDigest = wrapperspb.String(*r.ObjectForkDigest)
+	}
+	if r.ObjectSignedVoteRoot != nil {
+		p.ObjectSignedVoteRoot = wrapperspb.String(*r.ObjectSignedVoteRoot)
+	}
+	if r.ObjectValidatorIndex != nil {
+		p.ObjectValidatorIndex = wrapperspb.UInt64(*r.ObjectValidatorIndex)
+	}
+	if r.ObjectPayloadPresent != nil {
+		p.ObjectPayloadPresent = wrapperspb.Bool(*r.ObjectPayloadPresent)
+	}
+	if r.ObjectBlobDataAvailable != nil {
+		p.ObjectBlobDataAvailable = wrapperspb.Bool(*r.ObjectBlobDataAvailable)
+	}
+	if r.ObjectCommitteeIndex != nil {
+		p.ObjectCommitteeIndex = wrapperspb.UInt64(*r.ObjectCommitteeIndex)
+	}
+	if r.ObjectAttesterIndex != nil {
+		p.ObjectAttesterIndex = wrapperspb.UInt64(*r.ObjectAttesterIndex)
+	}
+	if r.AttestationSubnet != nil {
+		p.AttestationSubnet = wrapperspb.UInt32(*r.AttestationSubnet)
+	}
 	return p
 }

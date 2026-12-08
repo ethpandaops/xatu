@@ -5,6 +5,10 @@
 -- one, because none of them has been released and every deriver they serve
 -- lands together.
 --
+-- No comment in this file may contain a semicolon: the migration runner splits
+-- statements on it, and a semicolon inside a comment hands ClickHouse an empty
+-- query and fails the migration. The lint does not catch it, only a real run.
+--
 -- It is one migration version, so a failure part way leaves the set dirty and
 -- the next run refuses to continue. Every statement here is idempotent, so the
 -- recovery is `migrate force 41` with the golang-migrate CLI against the same

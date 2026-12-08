@@ -8,9 +8,8 @@ use std::{
 };
 
 use anyhow::Result;
-use eth2::types::BlockId;
 use tokio::sync::mpsc;
-use types::{ForkName, Hash256, SignedBeaconBlock};
+use types::{ForkName, Hash256};
 use xatu_proto::{
     pbjson_types::UInt64Value,
     xatu::{
@@ -26,7 +25,7 @@ use xatu_proto::{
 
 use super::Sentry;
 use crate::{
-    beacon::{DutyUpdate, EpochCommittees, Spec},
+    beacon::{DutyUpdate, EpochCommittees},
     block,
     cache::{Duplicates, hash_bytes},
     events::{Converted, Stamp, root},
@@ -54,13 +53,8 @@ impl Sentry {
 
     pub(super) async fn fetch_and_emit_block(&self, block_root: Hash256, stamp: Stamp) {
         let mut attempts = 0;
-        let rsp = loop {
-            match self
-                .beacon
-                .client
-                .get_beacon_blocks::<Spec>(BlockId::Root(block_root))
-                .await
-            {
+        let signed = loop {
+            match block::fetch(&self.beacon.client, block_root).await {
                 Ok(Some(r)) => break r,
                 Ok(None) => return,
                 Err(e) => {
@@ -73,8 +67,7 @@ impl Sentry {
                 }
             }
         };
-        let signed = rsp.data();
-        let data = match block::convert(signed) {
+        let data = match block::convert(&signed) {
             Ok(d) => d,
             Err(e) => {
                 tracing::error!(module = "sentry", error = %e, "Failed to decorate event");
@@ -137,12 +130,7 @@ impl Sentry {
     }
 
     pub(super) async fn fetch_and_emit_beacon_blobs(&self, block_root: Hash256, slot: u64) {
-        let rsp = match self
-            .beacon
-            .client
-            .get_beacon_blocks::<Spec>(BlockId::Root(block_root))
-            .await
-        {
+        let signed = match block::fetch(&self.beacon.client, block_root).await {
             Ok(Some(r)) => r,
             Ok(None) => {
                 tracing::debug!(module = "sentry", block_root = %root(&block_root), slot, "Block not found for beacon blob extraction");
@@ -153,14 +141,12 @@ impl Sentry {
                 return;
             }
         };
-        let signed = rsp.data();
-        let commitments: &[types::KzgCommitment] = if let SignedBeaconBlock::Gloas(b) = signed {
-            &b.message
-                .body
-                .signed_execution_payload_bid
-                .message
-                .blob_kzg_commitments
-        } else if let Ok(c) = signed.message().body().blob_kzg_commitments() {
+        let commitments: &[types::KzgCommitment] = if let Some(bid) = signed.signed_execution_payload_bid() {
+            &bid.message.blob_kzg_commitments
+        } else if let Some(c) = signed
+            .lighthouse()
+            .and_then(|b| b.message().body().blob_kzg_commitments().ok())
+        {
             c
         } else {
             tracing::debug!(
@@ -173,8 +159,8 @@ impl Sentry {
         if commitments.is_empty() {
             return;
         }
-        let proposer = signed.message().proposer_index();
-        let parent = signed.message().parent_root();
+        let proposer = signed.proposer_index();
+        let parent = signed.parent_root();
         let stamp = self.stamp();
         let Some(w) = self.beacon.wallclock() else {
             return;

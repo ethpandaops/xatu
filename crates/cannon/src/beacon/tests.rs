@@ -1,7 +1,7 @@
 use bls::Signature;
 use eth2::Timeouts;
 use sensitive_url::SensitiveUrl;
-use types::{BeaconBlock, EthSpec, ForkName, Slot, Transactions};
+use types::{BeaconBlock, EthSpec, ForkName, SignedBeaconBlock, Slot, Transactions};
 
 use super::{blobs::fetch_blobs, blocks::transactions_mut, states::MAX_BEACON_STATE_SSZ_SIZE, *};
 

@@ -52,8 +52,10 @@ pub(crate) mod canonical_beacon_block_deposit;
 pub(crate) mod canonical_beacon_block_execution_payload_bid;
 pub(crate) mod canonical_beacon_block_execution_request_builder_deposit;
 pub(crate) mod canonical_beacon_block_execution_request_builder_exit;
+pub(crate) mod canonical_beacon_block_execution_request_builder_pq_registration;
 pub(crate) mod canonical_beacon_block_execution_request_consolidation;
 pub(crate) mod canonical_beacon_block_execution_request_deposit;
+pub(crate) mod canonical_beacon_block_execution_request_validator_pq_registration;
 pub(crate) mod canonical_beacon_block_execution_request_withdrawal;
 pub(crate) mod canonical_beacon_block_execution_transaction;
 pub(crate) mod canonical_beacon_block_graffiti;
@@ -195,8 +197,10 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_block_execution_payload_bid::route(),
         canonical_beacon_block_execution_request_builder_deposit::route(),
         canonical_beacon_block_execution_request_builder_exit::route(),
+        canonical_beacon_block_execution_request_builder_pq_registration::route(),
         canonical_beacon_block_execution_request_consolidation::route(),
         canonical_beacon_block_execution_request_deposit::route(),
+        canonical_beacon_block_execution_request_validator_pq_registration::route(),
         canonical_beacon_block_execution_request_withdrawal::route(),
         canonical_beacon_block_execution_transaction::route(),
         canonical_beacon_block_graffiti::route(),

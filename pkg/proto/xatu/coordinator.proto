@@ -247,6 +247,10 @@ enum CannonType {
   // Phase0 attestation and block rewards computed from beacon states, for
   // the epochs before Altair that the Beacon API rewards endpoints do not serve.
   BEACON_API_ETH_V1_BEACON_PHASE0_REWARD = 55;
+
+  // EIP-8483 (Heze) PQ registration execution requests.
+  BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION = 66;
+  BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION = 67;
 }
 
 message BackfillingCheckpointMarker {
@@ -353,6 +357,15 @@ message CannonLocationEthV2BeaconBlockExecutionRequestBuilderDeposit {
 }
 
 message CannonLocationEthV2BeaconBlockExecutionRequestBuilderExit {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+// EIP-8483 PQ registration execution request cannon location types
+message CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration {
   BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
 }
 
@@ -586,6 +599,12 @@ message CannonLocation {
 
     CannonLocationEthV1BeaconPhase0Reward eth_v1_beacon_phase0_reward = 58
         [ json_name = "BEACON_API_ETH_V1_BEACON_PHASE0_REWARD" ];
+
+    // EIP-8483 (Heze) PQ registration execution requests.
+    CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration eth_v2_beacon_block_execution_request_validator_pq_registration = 69
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION" ];
+    CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration eth_v2_beacon_block_execution_request_builder_pq_registration = 70
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION" ];
   }
 }
 

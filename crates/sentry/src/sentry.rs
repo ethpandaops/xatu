@@ -131,7 +131,7 @@ mod tests {
             };
             assert_no_secrets(&err);
             if port == refused {
-                let Err(err) = crate::produce_block_v4::produce(&beacon, 1, "0x00").await else {
+                let Err(err) = crate::produce_block_v4::produce(&beacon, 1, "0x00", "gloas").await else {
                     unreachable!("block proposal from port {port} did not fail");
                 };
                 assert_no_secrets(&format!("{err:#}"));
@@ -169,6 +169,80 @@ mod tests {
             })
             .collect();
         assert_eq!(blocks, [true]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn heze_blocks_are_emitted_without_eth1_data() {
+        let (clock, genesis_time) = crate::beacon::tests::clock_after_genesis(Duration::from_secs(1));
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: crate::beacon::tests::mock_beacon(genesis_time).await,
+                override_network_name: "mocknet".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::with_clock(&config.ethereum, false, false, clock).unwrap();
+        beacon.bootstrap().await;
+        beacon.spawn_pollers();
+        beacon.start_services().await.unwrap();
+        let recorder = Arc::new(Recorder::default());
+        let sentry = Sentry::new(config, String::new(), beacon, vec![recorder.clone()]);
+        let fixture = crate::beacon::tests::heze_block_json(1);
+        let want = |pointer: &str| {
+            fixture["data"]
+                .pointer(pointer)
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+
+        for root in [
+            crate::beacon::tests::HEZE_BLOCK_WITH_HEADER,
+            crate::beacon::tests::HEZE_BLOCK_WITHOUT_HEADER,
+        ] {
+            sentry
+                .fetch_and_emit_block(root.parse().unwrap(), sentry.stamp())
+                .await;
+        }
+
+        let events = recorder.0.lock();
+        let blocks: Vec<_> = events
+            .iter()
+            .filter_map(|e| {
+                match (
+                    &e.data,
+                    e.meta.as_ref()?.client.as_ref()?.additional_data.as_ref()?,
+                ) {
+                    (
+                        Some(Data::EthV2BeaconBlockV2(b)),
+                        xatu_proto::xatu::client_meta::AdditionalData::EthV2BeaconBlockV2(extra),
+                    ) => Some((b, extra)),
+                    _ => None,
+                }
+            })
+            .collect();
+        let slots: Vec<_> = blocks
+            .iter()
+            .map(|(_, extra)| extra.slot.as_ref().unwrap().number.unwrap().value)
+            .collect();
+        assert_eq!(slots, [1, 2], "with and without the consensus version header");
+        let (block, extra) = blocks[0];
+        assert_eq!(
+            block.version,
+            xatu_proto::xatu::eth::v2::BlockVersion::Heze as i32
+        );
+        assert_eq!(extra.version, "heze");
+        assert_eq!(block.signature, want("/signature"));
+        let Some(xatu_proto::xatu::eth::v2::event_block_v2::Message::GloasBlock(message)) = &block.message
+        else {
+            panic!("heze blocks use the gloas message");
+        };
+        assert_eq!(message.state_root, want("/message/state_root"));
+        let body = message.body.as_ref().unwrap();
+        assert_eq!(body.eth1_data, None);
+        assert_eq!(body.graffiti, want("/message/body/graffiti"));
     }
 
     #[tokio::test(start_paused = true)]

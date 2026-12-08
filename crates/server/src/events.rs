@@ -170,12 +170,20 @@ fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
         N::BeaconApiEthV2BeaconBlockExecutionRequestBuilderExit => {
             matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestBuilderExit(_)))
         }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPqRegistration => matches!(
+            data,
+            Some(Data::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(_))
+        ),
         N::BeaconApiEthV2BeaconBlockExecutionRequestConsolidation => {
             matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestConsolidation(_)))
         }
         N::BeaconApiEthV2BeaconBlockExecutionRequestDeposit => {
             matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestDeposit(_)))
         }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestValidatorPqRegistration => matches!(
+            data,
+            Some(Data::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(_))
+        ),
         N::BeaconApiEthV2BeaconBlockExecutionRequestWithdrawal => {
             matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestWithdrawal(_)))
         }
@@ -402,7 +410,7 @@ fn v2_state_root<'a>(version: &str, msg: Option<&'a event_block_v2::Message>) ->
         ("deneb", M::DenebBlock(b)) => b.state_root.root(),
         ("electra", M::ElectraBlock(b)) => b.state_root.root(),
         ("fulu", M::FuluBlock(b)) => b.state_root.root(),
-        ("gloas", M::GloasBlock(b)) => b.state_root.root(),
+        ("gloas" | "heze", M::GloasBlock(b)) => b.state_root.root(),
         _ => return None,
     })
 }
@@ -657,5 +665,25 @@ mod tests {
                 Err(RouteError::Unknown(_))
             ));
         }
+    }
+
+    fn block(version: &str) -> DecoratedEvent {
+        serde_json::from_value(serde_json::json!({
+            "event": {"name": "BEACON_API_ETH_V2_BEACON_BLOCK_V2"},
+            "meta": {"client": {"BEACON_API_ETH_V2_BEACON_BLOCK_V2": {"version": version}}},
+            "BEACON_API_ETH_V2_BEACON_BLOCK_V2": {"GLOAS": {"state_root": "0x01"}}
+        }))
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn heze_blocks_in_the_gloas_message_are_kept_once() {
+        let cache = Cache::new(&crate::store::Config::default()).unwrap();
+        assert_eq!(
+            filter(&block("heze"), &cache).await,
+            Verdict::KeepClaimed("beacon_block:0x01".into())
+        );
+        assert_eq!(filter(&block("heze"), &cache).await, Verdict::Drop);
+        assert_eq!(filter(&block("fulu"), &cache).await, Verdict::Drop);
     }
 }

@@ -104,6 +104,14 @@ Resolve each publication, complete receipt, incomplete receive, or processing re
 
 Only complete receipts provide the `attempt_process_id` and `attempt_id` for processing joins. Read terminal tracking in `otel_pq_aggregate_receive_incomplete`. Both receive outcomes can have a Waggle readiness point and a sampled vector. Read the progress format to distinguish an omitted attachment from an observed tracker, and keep UInt32 max entries as unretained indices. Use `origin_dispatch_*` for the separately observed first peer dispatch. [PQ publication and receive semantics](https://github.com/ethDreamer/pq-measurement-spec/blob/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/spec/pq.md#aggregate-events)
 
+### CL vote profiles and slot sampling
+
+Apply migration 049 and upgrade the writers, event ingesters and Sentries before enabling `cl-ptc` or `cl-attestation`. Wire 0.6 carries both profiles through `otel_cl_context`, `otel_cl_object_publication` and `otel_cl_object_received`. Attestation membership snapshots and changes use `otel_cl_attestation_subscription`. Verify a persisted canary for each enabled profile. [Vote sampling contract](https://github.com/ethDreamer/pq-measurement-spec/blob/16faded61af4ca9f8073154cb8d1a0fc7c1a4bff/spec/cl.md#vote-slot-sampling)
+
+Resolve observations against `otel_cl_context` by `(process_id, context_id)`. Compare the explicit epoch length and slot positions in `ptc_sampling_*` or `attestation_sampling_*` using `object_slot % slots_per_epoch`. The list includes every position when the producer uses the all-slot default. A late receipt still uses the slot of the signed vote. Subscription history runs across every slot and uses its own sequence per process, context and fork digest.
+
+A NULL PTC epoch length and empty position array preserve an undeclared policy. Interpret this as all-slot coverage only when the instrumentation revision and deployment metadata establish registry 0.14.0 or 0.15.0 provenance. Otherwise leave coverage unknown. Legacy seeded attestation policies retain the epoch length, sample count and seed in `attestation_rotating_sampling_*`. Apply the pinned 0.15.0 schedule to those rows. Keep unresolved contexts and conflicting source records visible until reconciliation. [Sampling migration rules](https://github.com/ethDreamer/pq-measurement-spec/blob/16faded61af4ca9f8073154cb8d1a0fc7c1a4bff/guides/migrating-to-wire-0.6.md#registry-0160)
+
 ### P2P bandwidth metrics
 
 Add the optional Waggle, stream, Req/Resp and selected protocol counters to the Sentry's metric allowlist as needed. These instruments use the `OTEL_METRICS_SUM` event and the `otel_metrics_sum` table.

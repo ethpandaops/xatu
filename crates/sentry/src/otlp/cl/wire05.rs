@@ -12,7 +12,7 @@ use super::events::{
     message, object, object_missing, occurred_at, ordered, point, point_missing, point_time,
     publication_origin, require_reason, time_of,
 };
-use super::{error_type, events};
+use super::{error_type, events, votes};
 use crate::otlp::{decode::Object, record::Record};
 
 const NOT_REACHED: &str = "not_reached";
@@ -135,7 +135,7 @@ pub(super) fn object_publication(o: &Object<'_>, r: &Record<'_>) -> (ObjectPubli
     let mut p = ObjectPublication {
         envelope: Some(r.envelope.clone()),
         publication_id: local_id(o, r, "publication"),
-        object_kind: o.enumeration("object_kind", true, OBJECT_KINDS),
+        object_kind: o.enumeration("object_kind", true, votes::object_kinds(r)),
         role: o.enumeration("role", true, ROLES),
         handoff: observed_point(o, r, "handoff"),
         invoked: point(o, r, "invoked"),
@@ -143,8 +143,16 @@ pub(super) fn object_publication(o: &Object<'_>, r: &Record<'_>) -> (ObjectPubli
         closed: closed_at(o, r),
         ..Default::default()
     };
-    p.object = object(o, &p.object_kind);
-    p.message = message(o);
+    if votes::is_vote(&p.object_kind) {
+        p.message = message(o);
+        p.object = votes::object(o, &p.object_kind, p.message.as_ref(), false);
+        if p.object_kind == votes::ATTESTATION {
+            p.attestation_subnet = votes::attestation_subnet(o);
+        }
+    } else {
+        p.object = object(o, &p.object_kind);
+        p.message = message(o);
+    }
     (p.origin_basis, p.origin_reference) = publication_origin(o, p.object.as_ref(), &p.role);
 
     let default_result = PublicationResult::default();

@@ -22,6 +22,18 @@ func (b *otelClObjectReceivedBatch) FlattenTo(event *xatu.DecoratedEvent) error 
 	route.AppendTelemetryEnvelope(p.GetEnvelope(), &b.NodeID, &b.ServiceName, &b.ProcessID, &b.EventSeq, &b.ContextID, &b.Mode, &b.SchemaVersion)
 	b.ReceiptID.Append(p.GetReceiptId())
 	b.ObjectKind.Append(p.GetObjectKind())
+	b.ObjectSlot.Append(nullUInt(p.GetObject().GetSlot()))
+	b.ObjectBeaconBlockRoot.Append(nullFixed(p.GetObject().GetBeaconBlockRoot()))
+	(&clVoteColumns{
+		forkDigest:        b.ObjectForkDigest,
+		signedVoteRoot:    b.ObjectSignedVoteRoot,
+		validatorIndex:    b.ObjectValidatorIndex,
+		payloadPresent:    b.ObjectPayloadPresent,
+		blobDataAvailable: b.ObjectBlobDataAvailable,
+		committeeIndex:    b.ObjectCommitteeIndex,
+		attesterIndex:     b.ObjectAttesterIndex,
+	}).append(p.GetObject())
+	b.AttestationSubnet.Append(nullUInt32(p.GetAttestationSubnet()))
 	appendCLMessage(p.GetMessage(), &b.MessageTopic, &b.MessageGossipID, &b.MessageMissing)
 	b.Source.Append(p.GetSource())
 	appendCLTime(p.GetReceived(), &b.ReceivedDateTime, &b.ReceivedMonoNs)

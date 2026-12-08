@@ -152,8 +152,8 @@ impl Ctx<'_> {
                     .with_context(|| format!("nanos() needs a telemetry time, got {:?}", v.kind));
             }
             "last_where" => {
-                let [list, Expr::Path(field), value] = args else {
-                    bail!("last_where(list, field, value) takes a list, a field and a value")
+                let [list, Expr::Path(field), values @ ..] = args else {
+                    bail!("last_where(list, field, values...) needs a repeated field and a match field")
                 };
                 let lv = self.eval(list)?;
                 let VK::List(elem) = &lv.kind else {
@@ -163,11 +163,18 @@ impl Ctx<'_> {
                     bail!("last_where() needs a repeated message")
                 };
                 let key = Self::follow(Val::new("x", (**elem).clone()), field)?;
-                let want = self.eval(value)?;
                 let key = funcs::coerce(&key, funcs::P::Str)?;
-                let want = funcs::coerce(&want, funcs::P::Str)?;
+                let values = values
+                    .iter()
+                    .map(|value| funcs::coerce(&self.eval(value)?, funcs::P::Str))
+                    .collect::<Result<Vec<_>>>()?;
+                let predicate = match values.as_slice() {
+                    [] => bail!("last_where() needs at least one match value"),
+                    [value] => format!("{key} == {value}"),
+                    values => format!("[{}].contains(&{key})", values.join(", ")),
+                };
                 return Ok(Val::new(
-                    format!("{}.iter().rev().find(|x| {key} == {want})", lv.code),
+                    format!("{}.iter().rev().find(|x| {predicate})", lv.code),
                     VK::Opt(Box::new(VK::Msg(d.clone()))),
                 ));
             }

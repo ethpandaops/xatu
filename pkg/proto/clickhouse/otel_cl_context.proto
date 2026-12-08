@@ -183,6 +183,70 @@ message OtelClContext {
   google.protobuf.Int64Value meta_client_clock_drift = 96;
   // Digest of a wire 0.6 source record, empty for legacy records
   string record_digest = 97;
+  // Vote kind covered by this context, empty for block and envelope contexts
+  string vote_kind = 98;
+  // Vote receipt key selected by the producer, gossip_id, signed_vote_root or not_exposed
+  string vote_receipt_identity = 99;
+  // Network sources covered by the vote receipt hook
+  repeated string vote_receive_sources = 100;
+  // Vote publication roles covered by the source
+  repeated string vote_publication_roles = 101;
+  // Whether the vote receipt follows decompression
+  string vote_receipt_after_decompression = 102;
+  // Whether the vote receipt follows deduplication
+  string vote_receipt_after_deduplication = 103;
+  // Whether the vote receipt follows the validation queue
+  string vote_receipt_after_validation_queue = 104;
+  // Coverage status of the vote handoff hook
+  string vote_handoff_status = 105;
+  // Source boundary of the vote handoff hook
+  string vote_handoff_description = 106;
+  // Coverage status of the vote network result hook
+  string vote_network_result_status = 107;
+  // Source boundary of the vote network result hook
+  string vote_network_result_description = 108;
+  // Coverage status of the vote receipt hook
+  string vote_receipt_status = 109;
+  // Source boundary of the vote receipt hook
+  string vote_receipt_description = 110;
+  // Coverage status of the vote decode hook
+  string vote_decode_status = 111;
+  // Source boundary of the vote decode hook
+  string vote_decode_description = 112;
+  // Coverage status of the vote validation hook
+  string vote_validation_status = 113;
+  // Source boundary of the vote validation hook
+  string vote_validation_description = 114;
+  // Coverage status of the vote import hook
+  string vote_import_status = 115;
+  // Source boundary of the vote import hook
+  string vote_import_description = 116;
+  // Coverage status of the vote payload available hook
+  string vote_payload_available_status = 117;
+  // Source boundary of the vote payload available hook
+  string vote_payload_available_description = 118;
+  // Coverage status of the vote execution validation hook
+  string vote_execution_validation_status = 119;
+  // Source boundary of the vote execution validation hook
+  string vote_execution_validation_description = 120;
+  // Epoch length of the explicit PTC policy, NULL when undeclared
+  google.protobuf.UInt32Value ptc_sampling_slots_per_epoch = 121;
+  // Sorted zero-based positions of the explicit PTC policy, empty when undeclared
+  repeated uint32 ptc_sampling_slot_positions = 122;
+  // Epoch length of the explicit attestation policy, NULL when undeclared
+  google.protobuf.UInt32Value attestation_sampling_slots_per_epoch = 123;
+  // Sorted zero-based positions of the explicit attestation policy, empty when undeclared
+  repeated uint32 attestation_sampling_slot_positions = 124;
+  // Epoch length of the legacy rotating attestation policy
+  google.protobuf.UInt32Value attestation_rotating_sampling_slots_per_epoch = 125;
+  // Samples per epoch of the legacy rotating attestation policy
+  google.protobuf.UInt32Value attestation_rotating_sampling_slots_sampled = 126;
+  // Seed of the legacy rotating attestation policy
+  google.protobuf.StringValue attestation_rotating_sampling_seed = 127;
+  // Coverage status of effective attestation subnet subscription history
+  string attestation_subscriptions_status = 128;
+  // Source boundary of effective attestation subnet subscription history
+  string attestation_subscriptions_description = 129;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
 }
@@ -370,6 +434,70 @@ message ListOtelClContextRequest {
   StringFilter meta_consensus_implementation = 85;
   // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
   NullableInt64Filter meta_client_clock_drift = 86;
+  // Filter by vote_kind - Vote kind covered by this context, empty for block and envelope contexts (optional)
+  StringFilter vote_kind = 88;
+  // Filter by vote_receipt_identity - Vote receipt key selected by the producer, gossip_id, signed_vote_root or not_exposed (optional)
+  StringFilter vote_receipt_identity = 89;
+  // Filter by vote_receive_sources - Network sources covered by the vote receipt hook (optional)
+  ArrayStringFilter vote_receive_sources = 90;
+  // Filter by vote_publication_roles - Vote publication roles covered by the source (optional)
+  ArrayStringFilter vote_publication_roles = 91;
+  // Filter by vote_receipt_after_decompression - Whether the vote receipt follows decompression (optional)
+  StringFilter vote_receipt_after_decompression = 92;
+  // Filter by vote_receipt_after_deduplication - Whether the vote receipt follows deduplication (optional)
+  StringFilter vote_receipt_after_deduplication = 93;
+  // Filter by vote_receipt_after_validation_queue - Whether the vote receipt follows the validation queue (optional)
+  StringFilter vote_receipt_after_validation_queue = 94;
+  // Filter by vote_handoff_status - Coverage status of the vote handoff hook (optional)
+  StringFilter vote_handoff_status = 95;
+  // Filter by vote_handoff_description - Source boundary of the vote handoff hook (optional)
+  StringFilter vote_handoff_description = 96;
+  // Filter by vote_network_result_status - Coverage status of the vote network result hook (optional)
+  StringFilter vote_network_result_status = 97;
+  // Filter by vote_network_result_description - Source boundary of the vote network result hook (optional)
+  StringFilter vote_network_result_description = 98;
+  // Filter by vote_receipt_status - Coverage status of the vote receipt hook (optional)
+  StringFilter vote_receipt_status = 99;
+  // Filter by vote_receipt_description - Source boundary of the vote receipt hook (optional)
+  StringFilter vote_receipt_description = 100;
+  // Filter by vote_decode_status - Coverage status of the vote decode hook (optional)
+  StringFilter vote_decode_status = 101;
+  // Filter by vote_decode_description - Source boundary of the vote decode hook (optional)
+  StringFilter vote_decode_description = 102;
+  // Filter by vote_validation_status - Coverage status of the vote validation hook (optional)
+  StringFilter vote_validation_status = 103;
+  // Filter by vote_validation_description - Source boundary of the vote validation hook (optional)
+  StringFilter vote_validation_description = 104;
+  // Filter by vote_import_status - Coverage status of the vote import hook (optional)
+  StringFilter vote_import_status = 105;
+  // Filter by vote_import_description - Source boundary of the vote import hook (optional)
+  StringFilter vote_import_description = 106;
+  // Filter by vote_payload_available_status - Coverage status of the vote payload available hook (optional)
+  StringFilter vote_payload_available_status = 107;
+  // Filter by vote_payload_available_description - Source boundary of the vote payload available hook (optional)
+  StringFilter vote_payload_available_description = 108;
+  // Filter by vote_execution_validation_status - Coverage status of the vote execution validation hook (optional)
+  StringFilter vote_execution_validation_status = 109;
+  // Filter by vote_execution_validation_description - Source boundary of the vote execution validation hook (optional)
+  StringFilter vote_execution_validation_description = 110;
+  // Filter by ptc_sampling_slots_per_epoch - Epoch length of the explicit PTC policy, NULL when undeclared (optional)
+  NullableUInt32Filter ptc_sampling_slots_per_epoch = 111;
+  // Filter by ptc_sampling_slot_positions - Sorted zero-based positions of the explicit PTC policy, empty when undeclared (optional)
+  ArrayUInt32Filter ptc_sampling_slot_positions = 112;
+  // Filter by attestation_sampling_slots_per_epoch - Epoch length of the explicit attestation policy, NULL when undeclared (optional)
+  NullableUInt32Filter attestation_sampling_slots_per_epoch = 113;
+  // Filter by attestation_sampling_slot_positions - Sorted zero-based positions of the explicit attestation policy, empty when undeclared (optional)
+  ArrayUInt32Filter attestation_sampling_slot_positions = 114;
+  // Filter by attestation_rotating_sampling_slots_per_epoch - Epoch length of the legacy rotating attestation policy (optional)
+  NullableUInt32Filter attestation_rotating_sampling_slots_per_epoch = 115;
+  // Filter by attestation_rotating_sampling_slots_sampled - Samples per epoch of the legacy rotating attestation policy (optional)
+  NullableUInt32Filter attestation_rotating_sampling_slots_sampled = 116;
+  // Filter by attestation_rotating_sampling_seed - Seed of the legacy rotating attestation policy (optional)
+  NullableStringFilter attestation_rotating_sampling_seed = 117;
+  // Filter by attestation_subscriptions_status - Coverage status of effective attestation subnet subscription history (optional)
+  StringFilter attestation_subscriptions_status = 118;
+  // Filter by attestation_subscriptions_description - Source boundary of effective attestation subnet subscription history (optional)
+  StringFilter attestation_subscriptions_description = 119;
 
   // The maximum number of otel_cl_context to return.
   // If unspecified, at most 100 items will be returned.

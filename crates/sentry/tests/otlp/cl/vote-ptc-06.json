@@ -1,0 +1,418 @@
+[
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "eth.cl.context",
+    "node_id": "ptc-publisher",
+    "service_name": "example-bn",
+    "process_id": "33333333-3333-4333-8333-333333333333",
+    "event_seq": 0,
+    "context_id": "ptc-publisher-ctx",
+    "timestamp_unix_ns": "1800000000000000000",
+    "mode": "production",
+    "data": {
+      "chain": {
+        "genesis_validators_root": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "genesis_time_unix_seconds": 1799999000,
+        "slot_duration_ns": "12000000000"
+      },
+      "client_revision": "example-client@fixture",
+      "instrumentation_revision": "ptc-fixture-v2",
+      "protocol": "gossipsub",
+      "protocol_variant": "control",
+      "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
+      "deployment_ref": "run-1/nodes.json",
+      "clock": {
+        "source_process_id": "33333333-3333-4333-8333-333333333333",
+        "wall_resolution_ns": "1000000",
+        "monotonic_resolution_ns": "1",
+        "monotonic_origin": "process-start"
+      },
+      "coverage": [
+        {
+          "object_kind": "payload_attestation_message",
+          "hooks": {
+            "handoff": {
+              "status": "available",
+              "description": "Fixture BN hands a signed vote to local outbound dissemination."
+            },
+            "network_result": {
+              "status": "available",
+              "description": "Fixture beacon node observes the actual protocol publish return."
+            },
+            "receipt": {
+              "status": "not_exposed",
+              "description": "Fixture publisher captures no receiver hook."
+            },
+            "decode": {
+              "status": "not_exposed",
+              "description": "Per-vote decode duration is outside this fixture profile."
+            },
+            "validation": {
+              "status": "not_exposed",
+              "description": "Native validation follows receipt and is outside this fixture profile."
+            },
+            "import": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            },
+            "payload_available": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            },
+            "execution_validation": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            }
+          },
+          "receipt_after_decompression": "unknown",
+          "receipt_after_deduplication": "unknown",
+          "receipt_after_validation_queue": "unknown",
+          "receive_sources": [],
+          "publication_roles": [
+            "originator",
+            "api_submission",
+            "republication",
+            "unknown"
+          ],
+          "receipt_identity": "not_exposed"
+        }
+      ],
+      "limits": {
+        "dedup_slots": 4,
+        "max_tracked_receipts": 4096,
+        "summary_timeout_slots": 2
+      },
+      "ptc_sampling": {
+        "slots_per_epoch": 32,
+        "slot_positions": [
+          6,
+          10,
+          19,
+          26
+        ]
+      }
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "eth.cl.context",
+    "node_id": "ptc-gossip-receiver",
+    "service_name": "example-bn",
+    "process_id": "44444444-4444-4444-8444-444444444444",
+    "event_seq": 0,
+    "context_id": "ptc-gossip-receiver-ctx",
+    "timestamp_unix_ns": "1800000000000000000",
+    "mode": "production",
+    "data": {
+      "chain": {
+        "genesis_validators_root": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "genesis_time_unix_seconds": 1799999000,
+        "slot_duration_ns": "12000000000"
+      },
+      "client_revision": "example-client@fixture",
+      "instrumentation_revision": "ptc-fixture-v2",
+      "protocol": "gossipsub",
+      "protocol_variant": "control",
+      "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
+      "deployment_ref": "run-1/nodes.json",
+      "clock": {
+        "source_process_id": "44444444-4444-4444-8444-444444444444",
+        "wall_resolution_ns": "1000000",
+        "monotonic_resolution_ns": "1",
+        "monotonic_origin": "process-start"
+      },
+      "coverage": [
+        {
+          "object_kind": "payload_attestation_message",
+          "hooks": {
+            "handoff": {
+              "status": "not_exposed",
+              "description": "Fixture receiver is configured for receipt records only."
+            },
+            "network_result": {
+              "status": "not_exposed",
+              "description": "Fixture receiver is configured for receipt records only."
+            },
+            "receipt": {
+              "status": "available",
+              "description": "Fixture GossipSub delivery immediately after vote decode and before the PTC worker queue."
+            },
+            "decode": {
+              "status": "not_exposed",
+              "description": "Per-vote decode duration is outside this fixture profile."
+            },
+            "validation": {
+              "status": "not_exposed",
+              "description": "Native validation follows receipt and is outside this fixture profile."
+            },
+            "import": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            },
+            "payload_available": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            },
+            "execution_validation": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            }
+          },
+          "receipt_after_decompression": "yes",
+          "receipt_after_deduplication": "yes",
+          "receipt_after_validation_queue": "no",
+          "receive_sources": [
+            "gossip"
+          ],
+          "publication_roles": [],
+          "receipt_identity": "gossip_id"
+        }
+      ],
+      "limits": {
+        "dedup_slots": 4,
+        "max_tracked_receipts": 4096,
+        "summary_timeout_slots": 2
+      },
+      "ptc_sampling": {
+        "slots_per_epoch": 32,
+        "slot_positions": [
+          6,
+          10,
+          19,
+          26
+        ]
+      }
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "eth.cl.context",
+    "node_id": "ptc-waggle-receiver",
+    "service_name": "example-bn",
+    "process_id": "66666666-6666-4666-8666-666666666666",
+    "event_seq": 0,
+    "context_id": "ptc-waggle-receiver-ctx",
+    "timestamp_unix_ns": "1800000000000000000",
+    "mode": "production",
+    "data": {
+      "chain": {
+        "genesis_validators_root": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "genesis_time_unix_seconds": 1799999000,
+        "slot_duration_ns": "12000000000"
+      },
+      "client_revision": "example-client@fixture",
+      "instrumentation_revision": "ptc-fixture-v2",
+      "protocol": "waggle",
+      "protocol_variant": "ptc-pilot",
+      "gossip_id_rule": "not_applicable",
+      "deployment_ref": "run-1/nodes.json",
+      "clock": {
+        "source_process_id": "66666666-6666-4666-8666-666666666666",
+        "wall_resolution_ns": "1000000",
+        "monotonic_resolution_ns": "1",
+        "monotonic_origin": "process-start"
+      },
+      "coverage": [
+        {
+          "object_kind": "payload_attestation_message",
+          "hooks": {
+            "handoff": {
+              "status": "not_exposed",
+              "description": "Fixture receiver is configured for receipt records only."
+            },
+            "network_result": {
+              "status": "not_exposed",
+              "description": "Fixture receiver is configured for receipt records only."
+            },
+            "receipt": {
+              "status": "available",
+              "description": "Fixture Waggle topic delivers the complete decoded vote before the PTC worker queue."
+            },
+            "decode": {
+              "status": "not_exposed",
+              "description": "Per-vote decode duration is outside this fixture profile."
+            },
+            "validation": {
+              "status": "not_exposed",
+              "description": "Native validation follows receipt and is outside this fixture profile."
+            },
+            "import": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            },
+            "payload_available": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            },
+            "execution_validation": {
+              "status": "not_applicable",
+              "description": "This individual vote has no corresponding operation."
+            }
+          },
+          "receipt_after_decompression": "yes",
+          "receipt_after_deduplication": "no",
+          "receipt_after_validation_queue": "no",
+          "receive_sources": [
+            "gossip"
+          ],
+          "publication_roles": [],
+          "receipt_identity": "signed_vote_root"
+        }
+      ],
+      "limits": {
+        "dedup_slots": 4,
+        "max_tracked_receipts": 4096,
+        "summary_timeout_slots": 2
+      },
+      "ptc_sampling": {
+        "slots_per_epoch": 32,
+        "slot_positions": [
+          6,
+          10,
+          19,
+          26
+        ]
+      }
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "eth.cl.object_publication",
+    "node_id": "ptc-publisher",
+    "service_name": "example-bn",
+    "process_id": "33333333-3333-4333-8333-333333333333",
+    "event_seq": 1,
+    "context_id": "ptc-publisher-ctx",
+    "timestamp_unix_ns": "1800000000002000000",
+    "mode": "production",
+    "data": {
+      "publication": {
+        "process_id": "33333333-3333-4333-8333-333333333333",
+        "id": "pub-0"
+      },
+      "object_kind": "payload_attestation_message",
+      "object": {
+        "kind": "payload_attestation_message",
+        "fork_digest": "0x01020304",
+        "slot": 83,
+        "validator_index": "12345",
+        "beacon_block_root": "0x8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a",
+        "payload_present": true,
+        "blob_data_available": false,
+        "signed_vote_root": "0xafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf"
+      },
+      "message": {
+        "topic": "/eth2/01020304/payload_attestation_message/ssz_snappy",
+        "gossip_id": "0x3535353535353535353535353535353535353535"
+      },
+      "role": "originator",
+      "origin": {
+        "basis": "configured_producer",
+        "reference": "fixture-vc-1"
+      },
+      "handoff": {
+        "process_id": "33333333-3333-4333-8333-333333333333",
+        "unix_ns": "1800000000000000000",
+        "mono_ns": "1000000000"
+      },
+      "invoked": {
+        "process_id": "33333333-3333-4333-8333-333333333333",
+        "unix_ns": "1800000000001000000",
+        "mono_ns": "1001000000"
+      },
+      "result": {
+        "stage": "network",
+        "outcome": "accepted",
+        "at": {
+          "process_id": "33333333-3333-4333-8333-333333333333",
+          "unix_ns": "1800000000002000000",
+          "mono_ns": "1002000000"
+        },
+        "reason": "none"
+      },
+      "closed": {
+        "at": {
+          "process_id": "33333333-3333-4333-8333-333333333333",
+          "unix_ns": "1800000000002000000",
+          "mono_ns": "1002000000"
+        },
+        "cause": "resolved"
+      }
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "eth.cl.object_received",
+    "node_id": "ptc-gossip-receiver",
+    "service_name": "example-bn",
+    "process_id": "44444444-4444-4444-8444-444444444444",
+    "event_seq": 1,
+    "context_id": "ptc-gossip-receiver-ctx",
+    "timestamp_unix_ns": "1800000000300000000",
+    "mode": "production",
+    "data": {
+      "receipt": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "id": "recv-0"
+      },
+      "object_kind": "payload_attestation_message",
+      "message": {
+        "topic": "/eth2/01020304/payload_attestation_message/ssz_snappy",
+        "gossip_id": "0x3535353535353535353535353535353535353535"
+      },
+      "source": "gossip",
+      "received": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000000300000000",
+        "mono_ns": "10300000000"
+      },
+      "object": {
+        "kind": "payload_attestation_message",
+        "fork_digest": "0x01020304",
+        "slot": 83,
+        "validator_index": "12345",
+        "beacon_block_root": "0x8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a",
+        "payload_present": true,
+        "blob_data_available": false,
+        "signed_vote_root": "0xafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf"
+      }
+    }
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "eth.cl.object_received",
+    "node_id": "ptc-waggle-receiver",
+    "service_name": "example-bn",
+    "process_id": "66666666-6666-4666-8666-666666666666",
+    "event_seq": 1,
+    "context_id": "ptc-waggle-receiver-ctx",
+    "timestamp_unix_ns": "1800000000450000000",
+    "mode": "production",
+    "data": {
+      "receipt": {
+        "process_id": "66666666-6666-4666-8666-666666666666",
+        "id": "recv-0"
+      },
+      "object_kind": "payload_attestation_message",
+      "message": {
+        "missing": "not_applicable"
+      },
+      "source": "gossip",
+      "received": {
+        "process_id": "66666666-6666-4666-8666-666666666666",
+        "unix_ns": "1800000000450000000",
+        "mono_ns": "10450000000"
+      },
+      "object": {
+        "kind": "payload_attestation_message",
+        "fork_digest": "0x01020304",
+        "slot": 83,
+        "validator_index": "12345",
+        "beacon_block_root": "0x8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a",
+        "payload_present": true,
+        "blob_data_available": false,
+        "signed_vote_root": "0xafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf"
+      }
+    }
+  }
+]

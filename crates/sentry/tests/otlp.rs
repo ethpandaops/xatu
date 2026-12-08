@@ -152,6 +152,7 @@ fn any_value(v: &Json) -> AnyValue {
     let value = match v {
         Json::String(s) => Value::StringValue(s.clone()),
         Json::Bool(b) => Value::BoolValue(*b),
+        Json::Number(n) if n.is_f64() => Value::DoubleValue(n.as_f64().unwrap()),
         Json::Number(n) => Value::IntValue(n.as_i64().unwrap()),
         Json::Array(a) => Value::ArrayValue(opentelemetry_proto::tonic::common::v1::ArrayValue {
             values: a.iter().map(any_value).collect(),
@@ -339,7 +340,9 @@ fn converted(name: &str, version: &str) -> bool {
         "pq.aggregate_publication" | "eth.cl.object_publication" => {
             &["eth.telemetry/0.5", "eth.telemetry/0.6"]
         }
-        "pq.aggregate_receive_incomplete" | "eth.cl.traffic_object_bytes" => &["eth.telemetry/0.6"],
+        "pq.aggregate_receive_incomplete"
+        | "eth.cl.traffic_object_bytes"
+        | "eth.cl.attestation_subscription" => &["eth.telemetry/0.6"],
         n if n.starts_with("pq.") || n.starts_with("eth.cl.") && n != "eth.cl.packet_sent" => {
             &["eth.telemetry/0.4", "eth.telemetry/0.5", "eth.telemetry/0.6"]
         }
@@ -400,7 +403,7 @@ async fn spec_fixtures_are_accepted_or_rejected_as_the_spec_says() {
             accepted += 1;
         }
     }
-    assert_eq!((accepted, rejected), (849, 204));
+    assert_eq!((accepted, rejected), (869, 204));
 }
 
 #[tokio::test]
@@ -1990,4 +1993,179 @@ async fn otlp_events_get_ids_unless_omitted() {
             assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), 3);
         }
     }
+}
+
+fn vote_fixtures() -> (Vec<Json>, Vec<Json>, Vec<Json>) {
+    (
+        serde_json::from_str(include_str!("otlp/cl/vote-ptc-06.json")).unwrap(),
+        serde_json::from_str(include_str!("otlp/cl/vote-attestation-06.json")).unwrap(),
+        serde_json::from_str(include_str!("otlp/cl/vote-legacy-06.json")).unwrap(),
+    )
+}
+
+#[tokio::test]
+async fn vote_profiles_preserve_late_observations_and_declared_policy() {
+    let h = Harness::start().await;
+    let (ptc, attestation, legacy) = vote_fixtures();
+    let mut received = ptc[4].clone();
+    let fork = received["data"]["object"]["fork_digest"].clone();
+    received["timestamp_unix_ns"] = json!("1800000156000000813");
+    received["data"]["received"]["unix_ns"] = received["timestamp_unix_ns"].clone();
+    received["data"]["object"]["validator_index"] = json!("18446744073709551615");
+    received["data"]["object"]["payload_present"] = json!(false);
+    let mut conflict = received.clone();
+    conflict["data"]["object"]["payload_present"] = json!(true);
+    let mut empty_snapshot = attestation[6].clone();
+    empty_snapshot["data"]["subnets"] = json!([]);
+    let mut all_slots = ptc[2].clone();
+    all_slots["data"]["ptc_sampling"]["slot_positions"] = json!((0..32).collect::<Vec<_>>());
+
+    let mut early = ExportLogsServiceRequest::default();
+    for record in [&received, &received, &conflict, &empty_snapshot, &attestation[8]] {
+        append_log(&mut early, record);
+    }
+    let (status, body) = h
+        .post("/v1/logs", "application/x-protobuf", None, early.encode_to_vec())
+        .await;
+    assert_eq!(status, 200);
+    let response =
+        opentelemetry_proto::tonic::collector::logs::v1::ExportLogsServiceResponse::decode(body.as_slice())
+            .unwrap();
+    assert_eq!(response.partial_success, None);
+    let events = h.take_events();
+    let [first, retry, changed, snapshot, change] = events.as_slice() else {
+        panic!("expected five observations before their contexts");
+    };
+    let (
+        Some(EventData::OtelClObjectReceived(first)),
+        Some(EventData::OtelClObjectReceived(retry)),
+        Some(EventData::OtelClObjectReceived(changed)),
+    ) = (&first.data, &retry.data, &changed.data)
+    else {
+        panic!("expected three PTC receipts");
+    };
+    let vote = first.object.as_ref().unwrap();
+    assert_eq!(vote.slot.unwrap().value, 83);
+    assert_eq!(vote.validator_index.unwrap().value, u64::MAX);
+    assert!(!vote.payload_present.unwrap().value);
+    assert_eq!(vote.fork_digest, fork.as_str().unwrap());
+    assert_eq!(
+        first.received.as_ref().unwrap().unix_ns.unwrap().value,
+        1_800_000_156_000_000_813
+    );
+    let digest = &first.envelope.as_ref().unwrap().record_digest;
+    assert_eq!(digest.len(), 64);
+    assert_eq!(digest, &retry.envelope.as_ref().unwrap().record_digest);
+    assert_ne!(digest, &changed.envelope.as_ref().unwrap().record_digest);
+    let Some(EventData::OtelClAttestationSubscription(snapshot)) = &snapshot.data else {
+        panic!("expected a subscription snapshot");
+    };
+    assert_eq!(snapshot.subscription_seq.unwrap().value, 0);
+    assert_eq!(snapshot.subnets, Vec::<u32>::new());
+    let Some(EventData::OtelClAttestationSubscription(change)) = &change.data else {
+        panic!("expected a subscription change");
+    };
+    assert_eq!(change.operation, "unsubscribe");
+    assert_eq!(change.subnets, [2]);
+
+    let mut late = ExportLogsServiceRequest::default();
+    for record in [&ptc[1], &all_slots, &attestation[1], &legacy[0], &legacy[1]] {
+        append_log(&mut late, record);
+    }
+    let response = h.logs().await.export(late).await.unwrap().into_inner();
+    assert_eq!(response.partial_success, None);
+    let events = h.take_events();
+    let contexts: Vec<_> = events
+        .iter()
+        .map(|e| match &e.data {
+            Some(EventData::OtelClContext(context)) => context,
+            _ => panic!("expected a vote context"),
+        })
+        .collect();
+    let [ptc, all, explicit, undeclared, rotating] = contexts.as_slice() else {
+        panic!("expected five contexts");
+    };
+    assert_eq!(
+        first.envelope.as_ref().unwrap().context_id,
+        ptc.envelope.as_ref().unwrap().context_id
+    );
+    assert_eq!(ptc.ptc_sampling.as_ref().unwrap().slot_positions, [6, 10, 19, 26]);
+    let all = all.ptc_sampling.as_ref().unwrap();
+    assert_eq!(all.slots_per_epoch.unwrap().value, 32);
+    assert!(all.slot_positions.iter().copied().eq(0..32));
+    assert_eq!(
+        snapshot.envelope.as_ref().unwrap().context_id,
+        explicit.envelope.as_ref().unwrap().context_id
+    );
+    assert_eq!(
+        explicit.attestation_sampling.as_ref().unwrap().slot_positions,
+        [4, 8, 16, 24]
+    );
+    assert!(explicit.attestation_rotating_sampling.is_none());
+    assert_eq!(
+        explicit.attestation_subscriptions.as_ref().unwrap().status,
+        "available"
+    );
+    assert!(undeclared.ptc_sampling.is_none());
+    assert_eq!(undeclared.instrumentation_revision, "ptc-fixture-v1");
+    assert!(rotating.attestation_sampling.is_none());
+    let legacy = rotating.attestation_rotating_sampling.as_ref().unwrap();
+    assert_eq!(legacy.slots_per_epoch.unwrap().value, 32);
+    assert_eq!(legacy.slots_sampled.unwrap().value, 4);
+    assert_eq!(legacy.seed, format!("0x{}", "42".repeat(32)));
+}
+
+#[tokio::test]
+async fn vote_profiles_reject_malformed_fields_per_record() {
+    let h = Harness::start().await;
+    let (ptc, attestation, legacy) = vote_fixtures();
+    let cases = [
+        (&ptc[0], "/data/ptc_sampling/slots_per_epoch", json!(0)),
+        (&ptc[0], "/data/ptc_sampling/slots_per_epoch", json!(65)),
+        (&ptc[0], "/data/ptc_sampling/slot_positions", json!([])),
+        (&ptc[0], "/data/ptc_sampling/slot_positions", json!([0, 0])),
+        (&ptc[0], "/data/ptc_sampling/slot_positions", json!([3, 2])),
+        (&ptc[0], "/data/ptc_sampling/slot_positions", json!([0, 32])),
+        (&ptc[0], "/data/ptc_sampling/slot_positions", json!([0, -1])),
+        (&ptc[0], "/data/ptc_sampling/slot_positions", json!([0, 1.0])),
+        (&ptc[0], "/data/ptc_sampling/slot_positions", json!([0, "1"])),
+        (&ptc[0], "/data/ptc_sampling", Json::Null),
+        (&ptc[1], "/data/gossip_id_rule", json!("not_applicable")),
+        (&ptc[4], "/data/source", json!("api")),
+        (
+            &ptc[4],
+            "/data/object/fork_digest",
+            json!({"missing": "not_exposed"}),
+        ),
+        (&ptc[4], "/data/object/payload_present", json!(0)),
+        (&attestation[0], "/data/attestation_sampling", Json::Null),
+        (&attestation[4], "/data/attestation_subnet", json!(64)),
+        (&attestation[6], "/data/subnets", json!([0, 0])),
+        (&attestation[8], "/data/subnets", json!([])),
+        (
+            &legacy[1],
+            "/data/attestation_sampling/slots_per_epoch",
+            json!(31),
+        ),
+        (&legacy[1], "/data/attestation_sampling/seed", json!("0x42")),
+        (&ptc[0], "/schema_version", json!("eth.telemetry/0.5")),
+    ];
+    let mut request = logs_request(&ptc[4]);
+    for (source, path, value) in &cases {
+        let mut record = (*source).clone();
+        *record.pointer_mut(path).unwrap() = value.clone();
+        append_log(&mut request, &record);
+    }
+    let mut mixed = legacy[1].clone();
+    mixed["data"]["attestation_sampling"]["slot_positions"] = json!([4]);
+    append_log(&mut request, &mixed);
+    let mut unrelated = attestation[0].clone();
+    unrelated["data"]["ptc_sampling"] = ptc[0]["data"]["ptc_sampling"].clone();
+    append_log(&mut request, &unrelated);
+    let response = h.logs().await.export(request).await.unwrap().into_inner();
+    assert_eq!(
+        response.partial_success.unwrap().rejected_log_records,
+        cases.len() as i64 + 2
+    );
+    assert_eq!(h.take_events().len(), 1);
 }

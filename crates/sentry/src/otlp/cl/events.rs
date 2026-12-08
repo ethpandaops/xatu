@@ -10,7 +10,7 @@ use xatu_proto::{
 };
 
 use super::bandwidth::capability;
-use super::{SCHEMA_VERSION_05, error_type, wire05};
+use super::{SCHEMA_VERSION_05, error_type, votes, wire05};
 use crate::otlp::{
     decode::{GOSSIP_ID, Object, ROOT, UINT64, list, quote},
     record::{Record, SCHEMA_VERSION_06},
@@ -21,7 +21,7 @@ pub(super) const NOT_EXPOSED: &str = "not_exposed";
 pub(super) const NOT_APPLICABLE: &str = "not_applicable";
 pub(super) const NOT_DECODED: &str = "not_decoded";
 pub(super) const BEACON_BLOCK: &str = "beacon_block";
-const ENVELOPE: &str = "execution_payload_envelope";
+pub(super) const ENVELOPE: &str = "execution_payload_envelope";
 pub(super) const REASON_NONE: &str = "none";
 pub(super) const UNKNOWN: &str = "unknown";
 const REPLAY: &str = "replay";
@@ -119,7 +119,10 @@ pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> (Context, String) {
     let mut kinds = HashSet::new();
     for (i, v) in values.iter().enumerate() {
         let path = format!("{}.{i}", o.path("coverage"));
-        let cov = coverage(&o.decoder().object_value(path.clone(), Some(v)));
+        let cov = coverage(
+            &o.decoder().object_value(path.clone(), Some(v)),
+            votes::object_kinds(r),
+        );
         if kinds.contains(&cov.object_kind) {
             o.decoder().fail(
                 &path,
@@ -129,22 +132,60 @@ pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> (Context, String) {
         kinds.insert(cov.object_kind.clone());
         c.coverage.push(cov);
     }
+    let vote = c
+        .coverage
+        .iter()
+        .find(|coverage| votes::is_vote(&coverage.object_kind));
+    let vote_kind = vote.map_or("", |coverage| coverage.object_kind.as_str());
+    if let Some(coverage) = vote {
+        if c.coverage.len() != 1 {
+            o.fail(
+                "coverage",
+                format_args!("a vote profile requires a separate context"),
+            );
+        }
+        if coverage.receipt_identity == votes::NATIVE_ID && c.gossip_id_rule == NOT_APPLICABLE {
+            o.fail(
+                "gossip_id_rule",
+                format_args!("a native receipt identity requires a gossip ID rule"),
+            );
+        }
+    }
     if let Some(limits) = o.object("limits", true) {
-        c.dedup_slots = constant(&limits, "dedup_slots", 64);
-        c.max_tracked_receipts = constant(&limits, "max_tracked_receipts", 4096);
+        c.dedup_slots = constant(&limits, "dedup_slots", if vote.is_some() { 4 } else { 64 });
+        let max_receipts = if vote_kind == votes::ATTESTATION {
+            16384
+        } else {
+            4096
+        };
+        c.max_tracked_receipts = constant(&limits, "max_tracked_receipts", max_receipts);
         c.summary_timeout_slots = constant(&limits, "summary_timeout_slots", 2);
         limits.done();
+    }
+    match vote_kind {
+        votes::ATTESTATION => {
+            votes::attestation_policy(o, &mut c);
+            c.attestation_subscriptions = hook(o, "attestation_subscriptions");
+        }
+        votes::PTC => c.ptc_sampling = votes::ptc_sampling(o),
+        _ => {}
     }
     (c, String::new())
 }
 
-fn coverage(o: &Object<'_>) -> Coverage {
+fn coverage(o: &Object<'_>, object_kinds: &[&str]) -> Coverage {
+    let object_kind = o.enumeration("object_kind", true, object_kinds);
+    let is_vote = votes::is_vote(&object_kind);
     let mut c = Coverage {
-        object_kind: o.enumeration("object_kind", true, OBJECT_KINDS),
+        object_kind,
         receipt_after_decompression: o.enumeration("receipt_after_decompression", true, YES_NO_UNKNOWN),
         receipt_after_deduplication: o.enumeration("receipt_after_deduplication", true, YES_NO_UNKNOWN),
         receipt_after_validation_queue: o.enumeration("receipt_after_validation_queue", true, YES_NO_UNKNOWN),
-        receive_sources: enum_list(o, "receive_sources", 1, SOURCES),
+        receive_sources: if is_vote {
+            enum_list(o, "receive_sources", 0, votes::RECEIVE_SOURCES)
+        } else {
+            enum_list(o, "receive_sources", 1, SOURCES)
+        },
         publication_roles: enum_list(o, "publication_roles", 0, ROLES),
         ..Default::default()
     };
@@ -158,6 +199,9 @@ fn coverage(o: &Object<'_>) -> Coverage {
         c.payload_available = hook(&h, "payload_available");
         c.execution_validation = hook(&h, "execution_validation");
         h.done();
+    }
+    if is_vote {
+        votes::receipt_coverage(o, &mut c);
     }
     o.done();
     c
@@ -276,14 +320,28 @@ pub(super) fn publication_origin(o: &Object<'_>, obj: Option<&ClObject>, role: &
 }
 
 pub(super) fn object_received(o: &Object<'_>, r: &Record<'_>) -> (ObjectReceived, String) {
-    let p = ObjectReceived {
+    let receipt_id = local_id(o, r, "receipt");
+    let object_kind = o.enumeration("object_kind", true, votes::object_kinds(r));
+    let is_vote = votes::is_vote(&object_kind);
+    let mut p = ObjectReceived {
         envelope: Some(r.envelope.clone()),
-        receipt_id: local_id(o, r, "receipt"),
-        object_kind: o.enumeration("object_kind", true, OBJECT_KINDS),
+        receipt_id,
+        object_kind,
         message: message(o),
-        source: o.enumeration("source", true, SOURCES),
+        source: o.enumeration(
+            "source",
+            true,
+            if is_vote { votes::RECEIVE_SOURCES } else { SOURCES },
+        ),
         received: time_of(o, r, "received"),
+        ..Default::default()
     };
+    if is_vote {
+        p.object = votes::object(o, &p.object_kind, p.message.as_ref(), true);
+        if p.object_kind == votes::ATTESTATION {
+            p.attestation_subnet = votes::attestation_subnet(o);
+        }
+    }
     if p.source == REPLAY && r.envelope.mode != REPLAY {
         o.fail("source", format_args!("a replayed delivery needs mode replay"));
     }
@@ -709,7 +767,7 @@ pub(super) fn object(o: &Object<'_>, kind: &str) -> Option<ClObject> {
     Some(result)
 }
 
-fn root_or_missing(o: &Object<'_>, key: &str) -> String {
+pub(super) fn root_or_missing(o: &Object<'_>, key: &str) -> String {
     let Some(v) = o.value(key, true) else {
         return String::new();
     };
@@ -727,7 +785,7 @@ fn root_or_missing(o: &Object<'_>, key: &str) -> String {
     root
 }
 
-fn uint64_decimal(o: &Object<'_>, key: &str) -> Option<UInt64Value> {
+pub(super) fn uint64_decimal(o: &Object<'_>, key: &str) -> Option<UInt64Value> {
     let s = o.matching(key, true, &UINT64);
     if s.is_empty() {
         return None;

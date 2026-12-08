@@ -2618,6 +2618,994 @@ func BuildListOtelClContextQuery(req *ListOtelClContextRequest, options ...Query
 		}
 	}
 
+	// Add filter for column: vote_kind
+	if req.VoteKind != nil {
+		switch filter := req.VoteKind.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_kind", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_kind", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_kind", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_kind", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_kind", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_kind", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_kind", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_kind", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_kind", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_receipt_identity
+	if req.VoteReceiptIdentity != nil {
+		switch filter := req.VoteReceiptIdentity.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_receipt_identity", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_receipt_identity", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_receipt_identity", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_receipt_identity", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_receipt_identity", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_receipt_identity", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_receipt_identity", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_receipt_identity", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_receipt_identity", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_receive_sources
+	if req.VoteReceiveSources != nil {
+		switch filter := req.VoteReceiveSources.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("vote_receive_sources", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("vote_receive_sources", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("vote_receive_sources", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("vote_receive_sources", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("vote_receive_sources", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("vote_receive_sources", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("vote_receive_sources", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("vote_receive_sources", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("vote_receive_sources")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("vote_receive_sources")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_publication_roles
+	if req.VotePublicationRoles != nil {
+		switch filter := req.VotePublicationRoles.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("vote_publication_roles", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("vote_publication_roles", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("vote_publication_roles", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("vote_publication_roles", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("vote_publication_roles", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("vote_publication_roles", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("vote_publication_roles", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("vote_publication_roles", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("vote_publication_roles")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("vote_publication_roles")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_receipt_after_decompression
+	if req.VoteReceiptAfterDecompression != nil {
+		switch filter := req.VoteReceiptAfterDecompression.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_receipt_after_decompression", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_receipt_after_decompression", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_receipt_after_decompression", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_receipt_after_decompression", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_receipt_after_decompression", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_receipt_after_decompression", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_receipt_after_decompression", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_receipt_after_decompression", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_receipt_after_decompression", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_receipt_after_deduplication
+	if req.VoteReceiptAfterDeduplication != nil {
+		switch filter := req.VoteReceiptAfterDeduplication.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_receipt_after_deduplication", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_receipt_after_deduplication", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_receipt_after_deduplication", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_receipt_after_deduplication", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_receipt_after_deduplication", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_receipt_after_deduplication", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_receipt_after_deduplication", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_receipt_after_deduplication", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_receipt_after_deduplication", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_receipt_after_validation_queue
+	if req.VoteReceiptAfterValidationQueue != nil {
+		switch filter := req.VoteReceiptAfterValidationQueue.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_receipt_after_validation_queue", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_receipt_after_validation_queue", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_receipt_after_validation_queue", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_receipt_after_validation_queue", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_receipt_after_validation_queue", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_receipt_after_validation_queue", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_receipt_after_validation_queue", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_receipt_after_validation_queue", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_receipt_after_validation_queue", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_handoff_status
+	if req.VoteHandoffStatus != nil {
+		switch filter := req.VoteHandoffStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_handoff_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_handoff_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_handoff_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_handoff_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_handoff_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_handoff_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_handoff_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_handoff_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_handoff_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_handoff_description
+	if req.VoteHandoffDescription != nil {
+		switch filter := req.VoteHandoffDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_handoff_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_handoff_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_handoff_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_handoff_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_handoff_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_handoff_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_handoff_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_handoff_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_handoff_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_network_result_status
+	if req.VoteNetworkResultStatus != nil {
+		switch filter := req.VoteNetworkResultStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_network_result_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_network_result_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_network_result_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_network_result_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_network_result_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_network_result_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_network_result_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_network_result_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_network_result_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_network_result_description
+	if req.VoteNetworkResultDescription != nil {
+		switch filter := req.VoteNetworkResultDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_network_result_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_network_result_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_network_result_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_network_result_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_network_result_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_network_result_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_network_result_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_network_result_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_network_result_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_receipt_status
+	if req.VoteReceiptStatus != nil {
+		switch filter := req.VoteReceiptStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_receipt_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_receipt_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_receipt_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_receipt_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_receipt_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_receipt_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_receipt_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_receipt_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_receipt_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_receipt_description
+	if req.VoteReceiptDescription != nil {
+		switch filter := req.VoteReceiptDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_receipt_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_receipt_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_receipt_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_receipt_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_receipt_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_receipt_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_receipt_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_receipt_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_receipt_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_decode_status
+	if req.VoteDecodeStatus != nil {
+		switch filter := req.VoteDecodeStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_decode_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_decode_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_decode_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_decode_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_decode_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_decode_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_decode_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_decode_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_decode_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_decode_description
+	if req.VoteDecodeDescription != nil {
+		switch filter := req.VoteDecodeDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_decode_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_decode_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_decode_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_decode_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_decode_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_decode_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_decode_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_decode_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_decode_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_validation_status
+	if req.VoteValidationStatus != nil {
+		switch filter := req.VoteValidationStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_validation_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_validation_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_validation_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_validation_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_validation_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_validation_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_validation_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_validation_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_validation_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_validation_description
+	if req.VoteValidationDescription != nil {
+		switch filter := req.VoteValidationDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_validation_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_validation_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_validation_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_validation_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_validation_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_validation_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_validation_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_validation_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_validation_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_import_status
+	if req.VoteImportStatus != nil {
+		switch filter := req.VoteImportStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_import_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_import_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_import_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_import_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_import_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_import_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_import_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_import_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_import_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_import_description
+	if req.VoteImportDescription != nil {
+		switch filter := req.VoteImportDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_import_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_import_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_import_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_import_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_import_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_import_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_import_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_import_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_import_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_payload_available_status
+	if req.VotePayloadAvailableStatus != nil {
+		switch filter := req.VotePayloadAvailableStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_payload_available_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_payload_available_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_payload_available_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_payload_available_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_payload_available_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_payload_available_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_payload_available_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_payload_available_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_payload_available_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_payload_available_description
+	if req.VotePayloadAvailableDescription != nil {
+		switch filter := req.VotePayloadAvailableDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_payload_available_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_payload_available_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_payload_available_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_payload_available_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_payload_available_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_payload_available_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_payload_available_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_payload_available_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_payload_available_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_execution_validation_status
+	if req.VoteExecutionValidationStatus != nil {
+		switch filter := req.VoteExecutionValidationStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_execution_validation_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_execution_validation_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_execution_validation_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_execution_validation_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_execution_validation_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_execution_validation_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_execution_validation_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_execution_validation_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_execution_validation_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vote_execution_validation_description
+	if req.VoteExecutionValidationDescription != nil {
+		switch filter := req.VoteExecutionValidationDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("vote_execution_validation_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("vote_execution_validation_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("vote_execution_validation_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("vote_execution_validation_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("vote_execution_validation_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("vote_execution_validation_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("vote_execution_validation_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vote_execution_validation_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vote_execution_validation_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: ptc_sampling_slots_per_epoch
+	if req.PtcSamplingSlotsPerEpoch != nil {
+		switch filter := req.PtcSamplingSlotsPerEpoch.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("ptc_sampling_slots_per_epoch", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("ptc_sampling_slots_per_epoch", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("ptc_sampling_slots_per_epoch", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("ptc_sampling_slots_per_epoch", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("ptc_sampling_slots_per_epoch", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("ptc_sampling_slots_per_epoch", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("ptc_sampling_slots_per_epoch", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("ptc_sampling_slots_per_epoch", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("ptc_sampling_slots_per_epoch", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("ptc_sampling_slots_per_epoch")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("ptc_sampling_slots_per_epoch")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: ptc_sampling_slot_positions
+	if req.PtcSamplingSlotPositions != nil {
+		switch filter := req.PtcSamplingSlotPositions.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("ptc_sampling_slot_positions", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("ptc_sampling_slot_positions", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("ptc_sampling_slot_positions", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("ptc_sampling_slot_positions", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("ptc_sampling_slot_positions", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("ptc_sampling_slot_positions", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("ptc_sampling_slot_positions", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("ptc_sampling_slot_positions", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("ptc_sampling_slot_positions")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("ptc_sampling_slot_positions")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_sampling_slots_per_epoch
+	if req.AttestationSamplingSlotsPerEpoch != nil {
+		switch filter := req.AttestationSamplingSlotsPerEpoch.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("attestation_sampling_slots_per_epoch", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("attestation_sampling_slots_per_epoch", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("attestation_sampling_slots_per_epoch", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("attestation_sampling_slots_per_epoch", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("attestation_sampling_slots_per_epoch", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("attestation_sampling_slots_per_epoch", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("attestation_sampling_slots_per_epoch", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_sampling_slots_per_epoch", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_sampling_slots_per_epoch", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("attestation_sampling_slots_per_epoch")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("attestation_sampling_slots_per_epoch")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_sampling_slot_positions
+	if req.AttestationSamplingSlotPositions != nil {
+		switch filter := req.AttestationSamplingSlotPositions.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("attestation_sampling_slot_positions", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("attestation_sampling_slot_positions", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("attestation_sampling_slot_positions", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("attestation_sampling_slot_positions", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("attestation_sampling_slot_positions", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("attestation_sampling_slot_positions", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("attestation_sampling_slot_positions", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("attestation_sampling_slot_positions", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("attestation_sampling_slot_positions")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("attestation_sampling_slot_positions")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_rotating_sampling_slots_per_epoch
+	if req.AttestationRotatingSamplingSlotsPerEpoch != nil {
+		switch filter := req.AttestationRotatingSamplingSlotsPerEpoch.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("attestation_rotating_sampling_slots_per_epoch", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("attestation_rotating_sampling_slots_per_epoch", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("attestation_rotating_sampling_slots_per_epoch", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("attestation_rotating_sampling_slots_per_epoch", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("attestation_rotating_sampling_slots_per_epoch", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("attestation_rotating_sampling_slots_per_epoch", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("attestation_rotating_sampling_slots_per_epoch", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_rotating_sampling_slots_per_epoch", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_rotating_sampling_slots_per_epoch", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("attestation_rotating_sampling_slots_per_epoch")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("attestation_rotating_sampling_slots_per_epoch")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_rotating_sampling_slots_sampled
+	if req.AttestationRotatingSamplingSlotsSampled != nil {
+		switch filter := req.AttestationRotatingSamplingSlotsSampled.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("attestation_rotating_sampling_slots_sampled", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("attestation_rotating_sampling_slots_sampled", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("attestation_rotating_sampling_slots_sampled", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("attestation_rotating_sampling_slots_sampled", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("attestation_rotating_sampling_slots_sampled", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("attestation_rotating_sampling_slots_sampled", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("attestation_rotating_sampling_slots_sampled", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_rotating_sampling_slots_sampled", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_rotating_sampling_slots_sampled", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("attestation_rotating_sampling_slots_sampled")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("attestation_rotating_sampling_slots_sampled")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_rotating_sampling_seed
+	if req.AttestationRotatingSamplingSeed != nil {
+		switch filter := req.AttestationRotatingSamplingSeed.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("attestation_rotating_sampling_seed", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("attestation_rotating_sampling_seed", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("attestation_rotating_sampling_seed", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("attestation_rotating_sampling_seed", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("attestation_rotating_sampling_seed", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("attestation_rotating_sampling_seed", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("attestation_rotating_sampling_seed", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_rotating_sampling_seed", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_rotating_sampling_seed", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("attestation_rotating_sampling_seed")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("attestation_rotating_sampling_seed")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_subscriptions_status
+	if req.AttestationSubscriptionsStatus != nil {
+		switch filter := req.AttestationSubscriptionsStatus.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("attestation_subscriptions_status", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("attestation_subscriptions_status", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("attestation_subscriptions_status", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("attestation_subscriptions_status", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("attestation_subscriptions_status", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("attestation_subscriptions_status", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("attestation_subscriptions_status", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_subscriptions_status", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_subscriptions_status", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_subscriptions_description
+	if req.AttestationSubscriptionsDescription != nil {
+		switch filter := req.AttestationSubscriptionsDescription.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("attestation_subscriptions_description", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("attestation_subscriptions_description", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("attestation_subscriptions_description", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("attestation_subscriptions_description", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("attestation_subscriptions_description", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("attestation_subscriptions_description", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("attestation_subscriptions_description", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_subscriptions_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_subscriptions_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2679,7 +3667,7 @@ func BuildListOtelClContextQuery(req *ListOtelClContextRequest, options ...Query
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "genesis_validators_root", "genesis_date_time", "slot_duration_ns", "client_revision", "instrumentation_revision", "protocol", "protocol_variant", "gossip_id_rule", "deployment_ref", "wall_resolution_ns", "monotonic_resolution_ns", "monotonic_origin", "block_handoff_status", "block_handoff_description", "block_network_result_status", "block_network_result_description", "block_receipt_status", "block_receipt_description", "block_decode_status", "block_decode_description", "block_validation_status", "block_validation_description", "block_import_status", "block_import_description", "block_payload_available_status", "block_payload_available_description", "block_execution_validation_status", "block_execution_validation_description", "block_receipt_after_decompression", "block_receipt_after_deduplication", "block_receipt_after_validation_queue", "block_receive_sources", "block_publication_roles", "envelope_handoff_status", "envelope_handoff_description", "envelope_network_result_status", "envelope_network_result_description", "envelope_receipt_status", "envelope_receipt_description", "envelope_decode_status", "envelope_decode_description", "envelope_validation_status", "envelope_validation_description", "envelope_import_status", "envelope_import_description", "envelope_payload_available_status", "envelope_payload_available_description", "envelope_execution_validation_status", "envelope_execution_validation_description", "envelope_receipt_after_decompression", "envelope_receipt_after_deduplication", "envelope_receipt_after_validation_queue", "envelope_receive_sources", "envelope_publication_roles", "dedup_slots", "max_tracked_receipts", "summary_timeout_slots", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "genesis_validators_root", "genesis_date_time", "slot_duration_ns", "client_revision", "instrumentation_revision", "protocol", "protocol_variant", "gossip_id_rule", "deployment_ref", "wall_resolution_ns", "monotonic_resolution_ns", "monotonic_origin", "block_handoff_status", "block_handoff_description", "block_network_result_status", "block_network_result_description", "block_receipt_status", "block_receipt_description", "block_decode_status", "block_decode_description", "block_validation_status", "block_validation_description", "block_import_status", "block_import_description", "block_payload_available_status", "block_payload_available_description", "block_execution_validation_status", "block_execution_validation_description", "block_receipt_after_decompression", "block_receipt_after_deduplication", "block_receipt_after_validation_queue", "block_receive_sources", "block_publication_roles", "envelope_handoff_status", "envelope_handoff_description", "envelope_network_result_status", "envelope_network_result_description", "envelope_receipt_status", "envelope_receipt_description", "envelope_decode_status", "envelope_decode_description", "envelope_validation_status", "envelope_validation_description", "envelope_import_status", "envelope_import_description", "envelope_payload_available_status", "envelope_payload_available_description", "envelope_execution_validation_status", "envelope_execution_validation_description", "envelope_receipt_after_decompression", "envelope_receipt_after_deduplication", "envelope_receipt_after_validation_queue", "envelope_receive_sources", "envelope_publication_roles", "dedup_slots", "max_tracked_receipts", "summary_timeout_slots", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "vote_kind", "vote_receipt_identity", "vote_receive_sources", "vote_publication_roles", "vote_receipt_after_decompression", "vote_receipt_after_deduplication", "vote_receipt_after_validation_queue", "vote_handoff_status", "vote_handoff_description", "vote_network_result_status", "vote_network_result_description", "vote_receipt_status", "vote_receipt_description", "vote_decode_status", "vote_decode_description", "vote_validation_status", "vote_validation_description", "vote_import_status", "vote_import_description", "vote_payload_available_status", "vote_payload_available_description", "vote_execution_validation_status", "vote_execution_validation_description", "ptc_sampling_slots_per_epoch", "ptc_sampling_slot_positions", "attestation_sampling_slots_per_epoch", "attestation_sampling_slot_positions", "attestation_rotating_sampling_slots_per_epoch", "attestation_rotating_sampling_slots_sampled", "attestation_rotating_sampling_seed", "attestation_subscriptions_status", "attestation_subscriptions_description"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2692,7 +3680,7 @@ func BuildListOtelClContextQuery(req *ListOtelClContextRequest, options ...Query
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp(`genesis_date_time`) AS `genesis_date_time`", "slot_duration_ns", "client_revision", "instrumentation_revision", "protocol", "protocol_variant", "gossip_id_rule", "deployment_ref", "wall_resolution_ns", "monotonic_resolution_ns", "monotonic_origin", "block_handoff_status", "block_handoff_description", "block_network_result_status", "block_network_result_description", "block_receipt_status", "block_receipt_description", "block_decode_status", "block_decode_description", "block_validation_status", "block_validation_description", "block_import_status", "block_import_description", "block_payload_available_status", "block_payload_available_description", "block_execution_validation_status", "block_execution_validation_description", "block_receipt_after_decompression", "block_receipt_after_deduplication", "block_receipt_after_validation_queue", "block_receive_sources", "block_publication_roles", "envelope_handoff_status", "envelope_handoff_description", "envelope_network_result_status", "envelope_network_result_description", "envelope_receipt_status", "envelope_receipt_description", "envelope_decode_status", "envelope_decode_description", "envelope_validation_status", "envelope_validation_description", "envelope_import_status", "envelope_import_description", "envelope_payload_available_status", "envelope_payload_available_description", "envelope_execution_validation_status", "envelope_execution_validation_description", "envelope_receipt_after_decompression", "envelope_receipt_after_deduplication", "envelope_receipt_after_validation_queue", "envelope_receive_sources", "envelope_publication_roles", "dedup_slots", "max_tracked_receipts", "summary_timeout_slots", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp(`genesis_date_time`) AS `genesis_date_time`", "slot_duration_ns", "client_revision", "instrumentation_revision", "protocol", "protocol_variant", "gossip_id_rule", "deployment_ref", "wall_resolution_ns", "monotonic_resolution_ns", "monotonic_origin", "block_handoff_status", "block_handoff_description", "block_network_result_status", "block_network_result_description", "block_receipt_status", "block_receipt_description", "block_decode_status", "block_decode_description", "block_validation_status", "block_validation_description", "block_import_status", "block_import_description", "block_payload_available_status", "block_payload_available_description", "block_execution_validation_status", "block_execution_validation_description", "block_receipt_after_decompression", "block_receipt_after_deduplication", "block_receipt_after_validation_queue", "block_receive_sources", "block_publication_roles", "envelope_handoff_status", "envelope_handoff_description", "envelope_network_result_status", "envelope_network_result_description", "envelope_receipt_status", "envelope_receipt_description", "envelope_decode_status", "envelope_decode_description", "envelope_validation_status", "envelope_validation_description", "envelope_import_status", "envelope_import_description", "envelope_payload_available_status", "envelope_payload_available_description", "envelope_execution_validation_status", "envelope_execution_validation_description", "envelope_receipt_after_decompression", "envelope_receipt_after_deduplication", "envelope_receipt_after_validation_queue", "envelope_receive_sources", "envelope_publication_roles", "dedup_slots", "max_tracked_receipts", "summary_timeout_slots", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "vote_kind", "vote_receipt_identity", "vote_receive_sources", "vote_publication_roles", "vote_receipt_after_decompression", "vote_receipt_after_deduplication", "vote_receipt_after_validation_queue", "vote_handoff_status", "vote_handoff_description", "vote_network_result_status", "vote_network_result_description", "vote_receipt_status", "vote_receipt_description", "vote_decode_status", "vote_decode_description", "vote_validation_status", "vote_validation_description", "vote_import_status", "vote_import_description", "vote_payload_available_status", "vote_payload_available_description", "vote_execution_validation_status", "vote_execution_validation_description", "ptc_sampling_slots_per_epoch", "ptc_sampling_slot_positions", "attestation_sampling_slots_per_epoch", "attestation_sampling_slot_positions", "attestation_rotating_sampling_slots_per_epoch", "attestation_rotating_sampling_slots_sampled", "NULLIF(`attestation_rotating_sampling_seed`, repeat('\x00', 66)) AS `attestation_rotating_sampling_seed`", "attestation_subscriptions_status", "attestation_subscriptions_description"}
 
 	return BuildParameterizedQuery("otel_cl_context", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2712,7 +3700,7 @@ func BuildGetOtelClContextQuery(req *GetOtelClContextRequest, options ...QueryOp
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp(`genesis_date_time`) AS `genesis_date_time`", "slot_duration_ns", "client_revision", "instrumentation_revision", "protocol", "protocol_variant", "gossip_id_rule", "deployment_ref", "wall_resolution_ns", "monotonic_resolution_ns", "monotonic_origin", "block_handoff_status", "block_handoff_description", "block_network_result_status", "block_network_result_description", "block_receipt_status", "block_receipt_description", "block_decode_status", "block_decode_description", "block_validation_status", "block_validation_description", "block_import_status", "block_import_description", "block_payload_available_status", "block_payload_available_description", "block_execution_validation_status", "block_execution_validation_description", "block_receipt_after_decompression", "block_receipt_after_deduplication", "block_receipt_after_validation_queue", "block_receive_sources", "block_publication_roles", "envelope_handoff_status", "envelope_handoff_description", "envelope_network_result_status", "envelope_network_result_description", "envelope_receipt_status", "envelope_receipt_description", "envelope_decode_status", "envelope_decode_description", "envelope_validation_status", "envelope_validation_description", "envelope_import_status", "envelope_import_description", "envelope_payload_available_status", "envelope_payload_available_description", "envelope_execution_validation_status", "envelope_execution_validation_description", "envelope_receipt_after_decompression", "envelope_receipt_after_deduplication", "envelope_receipt_after_validation_queue", "envelope_receive_sources", "envelope_publication_roles", "dedup_slots", "max_tracked_receipts", "summary_timeout_slots", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "NULLIF(`genesis_validators_root`, repeat('\x00', 66)) AS `genesis_validators_root`", "toUnixTimestamp(`genesis_date_time`) AS `genesis_date_time`", "slot_duration_ns", "client_revision", "instrumentation_revision", "protocol", "protocol_variant", "gossip_id_rule", "deployment_ref", "wall_resolution_ns", "monotonic_resolution_ns", "monotonic_origin", "block_handoff_status", "block_handoff_description", "block_network_result_status", "block_network_result_description", "block_receipt_status", "block_receipt_description", "block_decode_status", "block_decode_description", "block_validation_status", "block_validation_description", "block_import_status", "block_import_description", "block_payload_available_status", "block_payload_available_description", "block_execution_validation_status", "block_execution_validation_description", "block_receipt_after_decompression", "block_receipt_after_deduplication", "block_receipt_after_validation_queue", "block_receive_sources", "block_publication_roles", "envelope_handoff_status", "envelope_handoff_description", "envelope_network_result_status", "envelope_network_result_description", "envelope_receipt_status", "envelope_receipt_description", "envelope_decode_status", "envelope_decode_description", "envelope_validation_status", "envelope_validation_description", "envelope_import_status", "envelope_import_description", "envelope_payload_available_status", "envelope_payload_available_description", "envelope_execution_validation_status", "envelope_execution_validation_description", "envelope_receipt_after_decompression", "envelope_receipt_after_deduplication", "envelope_receipt_after_validation_queue", "envelope_receive_sources", "envelope_publication_roles", "dedup_slots", "max_tracked_receipts", "summary_timeout_slots", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "vote_kind", "vote_receipt_identity", "vote_receive_sources", "vote_publication_roles", "vote_receipt_after_decompression", "vote_receipt_after_deduplication", "vote_receipt_after_validation_queue", "vote_handoff_status", "vote_handoff_description", "vote_network_result_status", "vote_network_result_description", "vote_receipt_status", "vote_receipt_description", "vote_decode_status", "vote_decode_description", "vote_validation_status", "vote_validation_description", "vote_import_status", "vote_import_description", "vote_payload_available_status", "vote_payload_available_description", "vote_execution_validation_status", "vote_execution_validation_description", "ptc_sampling_slots_per_epoch", "ptc_sampling_slot_positions", "attestation_sampling_slots_per_epoch", "attestation_sampling_slot_positions", "attestation_rotating_sampling_slots_per_epoch", "attestation_rotating_sampling_slots_sampled", "NULLIF(`attestation_rotating_sampling_seed`, repeat('\x00', 66)) AS `attestation_rotating_sampling_seed`", "attestation_subscriptions_status", "attestation_subscriptions_description"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_cl_context", columns, qb, orderByClause, 1, 0, options...)

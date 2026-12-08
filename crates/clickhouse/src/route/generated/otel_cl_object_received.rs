@@ -4,7 +4,7 @@ use std::net::Ipv6Addr;
 
 use xatu_proto::xatu::DecoratedEvent;
 
-use crate::route::column::{Col, Column, DateTime, DateTime64, Nullable, Push, Sink, StrCol};
+use crate::route::column::{Col, Column, DateTime, DateTime64, FixedStr, Nullable, Push, Sink, StrCol};
 use crate::route::convert::{normalize_ip_to_ipv6_nullable, parse_consensus_version};
 use crate::route::meta::MetaView;
 
@@ -50,6 +50,16 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
     pub(crate) record_digest: StrCol,
+    pub(crate) object_slot: Nullable<Col<u64>>,
+    pub(crate) object_beacon_block_root: Nullable<FixedStr<66>>,
+    pub(crate) object_fork_digest: Nullable<FixedStr<10>>,
+    pub(crate) object_signed_vote_root: Nullable<FixedStr<66>>,
+    pub(crate) object_validator_index: Nullable<Col<u64>>,
+    pub(crate) object_payload_present: Nullable<Col<bool>>,
+    pub(crate) object_blob_data_available: Nullable<Col<bool>>,
+    pub(crate) object_committee_index: Nullable<Col<u64>>,
+    pub(crate) object_attester_index: Nullable<Col<u64>>,
+    pub(crate) attestation_subnet: Nullable<Col<u32>>,
     pub(crate) rows: usize,
 }
 
@@ -148,6 +158,16 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_implementation",
         "meta_client_clock_drift",
         "record_digest",
+        "object_slot",
+        "object_beacon_block_root",
+        "object_fork_digest",
+        "object_signed_vote_root",
+        "object_validator_index",
+        "object_payload_present",
+        "object_blob_data_available",
+        "object_committee_index",
+        "object_attester_index",
+        "attestation_subnet",
     ];
 
     fn rows(&self) -> usize {
@@ -210,6 +230,25 @@ impl crate::route::GeneratedBatch for Batch {
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
         self.record_digest.encode_into(&mut b, "record_digest")?;
+        self.object_slot.encode_into(&mut b, "object_slot")?;
+        self.object_beacon_block_root
+            .encode_into(&mut b, "object_beacon_block_root")?;
+        self.object_fork_digest
+            .encode_into(&mut b, "object_fork_digest")?;
+        self.object_signed_vote_root
+            .encode_into(&mut b, "object_signed_vote_root")?;
+        self.object_validator_index
+            .encode_into(&mut b, "object_validator_index")?;
+        self.object_payload_present
+            .encode_into(&mut b, "object_payload_present")?;
+        self.object_blob_data_available
+            .encode_into(&mut b, "object_blob_data_available")?;
+        self.object_committee_index
+            .encode_into(&mut b, "object_committee_index")?;
+        self.object_attester_index
+            .encode_into(&mut b, "object_attester_index")?;
+        self.attestation_subnet
+            .encode_into(&mut b, "attestation_subnet")?;
         Ok(b)
     }
 
@@ -299,6 +338,34 @@ impl crate::route::GeneratedBatch for Batch {
                     self.meta_client_clock_drift.snap(i),
                 );
                 r.insert("record_digest".into(), self.record_digest.snap(i));
+                r.insert("object_slot".into(), self.object_slot.snap(i));
+                r.insert(
+                    "object_beacon_block_root".into(),
+                    self.object_beacon_block_root.snap(i),
+                );
+                r.insert("object_fork_digest".into(), self.object_fork_digest.snap(i));
+                r.insert(
+                    "object_signed_vote_root".into(),
+                    self.object_signed_vote_root.snap(i),
+                );
+                r.insert(
+                    "object_validator_index".into(),
+                    self.object_validator_index.snap(i),
+                );
+                r.insert(
+                    "object_payload_present".into(),
+                    self.object_payload_present.snap(i),
+                );
+                r.insert(
+                    "object_blob_data_available".into(),
+                    self.object_blob_data_available.snap(i),
+                );
+                r.insert(
+                    "object_committee_index".into(),
+                    self.object_committee_index.snap(i),
+                );
+                r.insert("object_attester_index".into(), self.object_attester_index.snap(i));
+                r.insert("attestation_subnet".into(), self.attestation_subnet.snap(i));
                 r
             })
             .collect()
@@ -388,6 +455,48 @@ impl Flatten for Batch {
         );
         self.record_digest
             .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
+        self.object_slot
+            .push(p.object.as_ref().and_then(|x| x.slot.as_ref()).map(|v| v.value));
+        self.object_beacon_block_root.push(nonempty(
+            p.object.as_ref().map_or("", |x| x.beacon_block_root.as_str()),
+        ));
+        self.object_fork_digest
+            .push(nonempty(p.object.as_ref().map_or("", |x| x.fork_digest.as_str())));
+        self.object_signed_vote_root.push(nonempty(
+            p.object.as_ref().map_or("", |x| x.signed_vote_root.as_str()),
+        ));
+        self.object_validator_index.push(
+            p.object
+                .as_ref()
+                .and_then(|x| x.validator_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.object_payload_present.push(
+            p.object
+                .as_ref()
+                .and_then(|x| x.payload_present.as_ref())
+                .map(|v| v.value),
+        );
+        self.object_blob_data_available.push(
+            p.object
+                .as_ref()
+                .and_then(|x| x.blob_data_available.as_ref())
+                .map(|v| v.value),
+        );
+        self.object_committee_index.push(
+            p.object
+                .as_ref()
+                .and_then(|x| x.committee_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.object_attester_index.push(
+            p.object
+                .as_ref()
+                .and_then(|x| x.attester_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.attestation_subnet
+            .push(p.attestation_subnet.as_ref().map(|v| v.value));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

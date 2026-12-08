@@ -1352,3 +1352,214 @@ cases:
           protocol_direction_partition_status: '[]'
           protocol_category_category: '[]'
           protocol_object_reference_control: '[]'
+  - name: PTC receipt across an epoch boundary and its exact retry
+    event:
+      event: {name: OTEL_CL_OBJECT_RECEIVED, date_time: '2027-01-15T08:02:36.000000813Z'}
+      OTEL_CL_OBJECT_RECEIVED: &late_ptc_receipt
+        envelope: &vote_receiver
+          node_id: vote-receiver
+          service_name: beacon
+          process_id: '23232323-2323-4323-8323-232323232323'
+          event_seq: '1'
+          context_id: ptc-explicit
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        receipt_id: ptc-receipt
+        object_kind: payload_attestation_message
+        source: gossip
+        received: {unix_ns: '1800000156000000813', mono_ns: '156000000813'}
+        object: &late_ptc_vote
+          slot: '83'
+          beacon_block_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+          fork_digest: '0x01020304'
+          validator_index: '18446744073709551615'
+          payload_present: false
+          blob_data_available: true
+    copies: 2
+    readback:
+      otel_cl_object_received:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - &late_ptc_row
+          record_digest: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          received_date_time: '2027-01-15 08:02:36.000000813'
+          object_slot: '83'
+          object_fork_digest: '0x01020304'
+          object_validator_index: '18446744073709551615'
+          object_payload_present: 'false'
+          object_blob_data_available: 'true'
+          object_committee_index: 'NULL'
+          attestation_subnet: 'NULL'
+  - name: conflicting PTC receipt at the same source identity
+    event:
+      event: {name: OTEL_CL_OBJECT_RECEIVED, date_time: '2027-01-15T08:02:36.000000813Z'}
+      OTEL_CL_OBJECT_RECEIVED:
+        <<: *late_ptc_receipt
+        envelope:
+          <<: *vote_receiver
+          record_digest: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+        object:
+          <<: *late_ptc_vote
+          payload_present: true
+    readback:
+      otel_cl_object_received:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - <<: *late_ptc_row
+          record_digest: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+          object_payload_present: 'true'
+  - name: PTC context declaring explicit sampled positions
+    event:
+      event: {name: OTEL_CL_CONTEXT, date_time: '2027-01-15T08:00:00Z'}
+      OTEL_CL_CONTEXT:
+        envelope: {<<: *vote_receiver, event_seq: '0'}
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        genesis_time_unix_seconds: '1799999004'
+        slot_duration_ns: '12000000000'
+        instrumentation_revision: registry-0.16.0-fixture
+        coverage:
+        - object_kind: payload_attestation_message
+          receipt_identity: gossip_id
+          receipt: {status: available, description: complete delivery}
+          receive_sources: [gossip]
+        ptc_sampling: {slots_per_epoch: 32, slot_positions: [0, 19, 31]}
+    readback:
+      otel_cl_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - &ptc_explicit_row
+          context_id: ptc-explicit
+          vote_kind: payload_attestation_message
+          vote_receipt_identity: gossip_id
+          ptc_sampling_slots_per_epoch: '32'
+          ptc_sampling_slot_positions: '[0,19,31]'
+          attestation_sampling_slots_per_epoch: 'NULL'
+          attestation_sampling_slot_positions: '[]'
+          attestation_rotating_sampling_slots_per_epoch: 'NULL'
+          attestation_rotating_sampling_slots_sampled: 'NULL'
+          attestation_rotating_sampling_seed: 'NULL'
+  - name: PTC context without a declared policy
+    event:
+      event: {name: OTEL_CL_CONTEXT, date_time: '2027-01-15T08:00:00Z'}
+      OTEL_CL_CONTEXT:
+        envelope: {<<: *vote_receiver, event_seq: '2', context_id: ptc-undeclared}
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        instrumentation_revision: unknown-producer-revision
+        coverage:
+        - object_kind: payload_attestation_message
+          receipt_identity: gossip_id
+    readback:
+      otel_cl_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - <<: *ptc_explicit_row
+          context_id: ptc-undeclared
+          ptc_sampling_slots_per_epoch: 'NULL'
+          ptc_sampling_slot_positions: '[]'
+  - name: Attestation context declaring an explicit all-slot policy
+    event:
+      event: {name: OTEL_CL_CONTEXT, date_time: '2027-01-15T08:00:00Z'}
+      OTEL_CL_CONTEXT:
+        envelope: {<<: *vote_receiver, event_seq: '3', context_id: vote-attestation-all}
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        instrumentation_revision: registry-0.16.0-fixture
+        coverage: [{object_kind: single_attestation, receipt_identity: signed_vote_root}]
+        attestation_sampling: {slots_per_epoch: 4, slot_positions: [0, 1, 2, 3]}
+        attestation_subscriptions: {status: available, description: effective membership}
+    readback:
+      otel_cl_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - &attestation_explicit_row
+          context_id: vote-attestation-all
+          vote_kind: single_attestation
+          vote_receipt_identity: signed_vote_root
+          ptc_sampling_slots_per_epoch: 'NULL'
+          ptc_sampling_slot_positions: '[]'
+          attestation_sampling_slots_per_epoch: '4'
+          attestation_sampling_slot_positions: '[0,1,2,3]'
+          attestation_rotating_sampling_slots_per_epoch: 'NULL'
+          attestation_rotating_sampling_slots_sampled: 'NULL'
+          attestation_rotating_sampling_seed: 'NULL'
+  - name: Attestation context retaining its original rotating policy
+    event:
+      event: {name: OTEL_CL_CONTEXT, date_time: '2027-01-15T08:01:00Z'}
+      OTEL_CL_CONTEXT:
+        envelope: {<<: *vote_receiver, event_seq: '4', context_id: vote-attestation-seeded}
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        instrumentation_revision: registry-0.15.0-fixture
+        coverage: [{object_kind: single_attestation, receipt_identity: signed_vote_root}]
+        attestation_rotating_sampling:
+          slots_per_epoch: 32
+          slots_sampled: 4
+          seed: '0x4242424242424242424242424242424242424242424242424242424242424242'
+    readback:
+      otel_cl_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - <<: *attestation_explicit_row
+          context_id: vote-attestation-seeded
+          attestation_sampling_slots_per_epoch: 'NULL'
+          attestation_sampling_slot_positions: '[]'
+          attestation_rotating_sampling_slots_per_epoch: '32'
+          attestation_rotating_sampling_slots_sampled: '4'
+          attestation_rotating_sampling_seed: '0x4242424242424242424242424242424242424242424242424242424242424242'
+  - name: Attestation publication on subnet zero
+    event:
+      event: {name: OTEL_CL_OBJECT_PUBLICATION, date_time: '2027-01-15T08:00:00Z'}
+      OTEL_CL_OBJECT_PUBLICATION:
+        envelope: {<<: *vote_receiver, event_seq: '5', context_id: vote-attestation-all}
+        publication_id: single-attestation-publication
+        object_kind: single_attestation
+        role: api_submission
+        origin_basis: unknown
+        attestation_subnet: 0
+        object:
+          slot: '0'
+          beacon_block_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+          committee_index: '0'
+          attester_index: '7'
+          fork_digest: '0x01020304'
+          signed_vote_root: '0x2222222222222222222222222222222222222222222222222222222222222222'
+    readback:
+      otel_cl_object_publication:
+        order_by: publication_id
+        final_rows: true
+        rows:
+        - publication_id: single-attestation-publication
+          attestation_subnet: '0'
+          object_slot: '0'
+          object_committee_index: '0'
+          object_attester_index: '7'
+          object_validator_index: 'NULL'
+          object_payload_present: 'NULL'
+          object_signed_vote_root: '0x2222222222222222222222222222222222222222222222222222222222222222'
+  - name: Effective empty membership snapshot and its exact retry
+    event:
+      event: {name: OTEL_CL_ATTESTATION_SUBSCRIPTION, date_time: '2027-01-15T08:00:00.000000013Z'}
+      OTEL_CL_ATTESTATION_SUBSCRIPTION:
+        envelope: {<<: *vote_receiver, event_seq: '6', context_id: vote-attestation-all}
+        fork_digest: '0x01020304'
+        subscription_seq: '0'
+        operation: snapshot
+        subnets: []
+        observed: {unix_ns: '1800000000000000013', mono_ns: '13'}
+    copies: 2
+    readback:
+      otel_cl_attestation_subscription:
+        order_by: subscription_seq
+        final_rows: true
+        rows:
+        - subscription_seq: '0'
+          operation: snapshot
+          subnets: '[]'
+          fork_digest: '0x01020304'
+          observed_date_time: '2027-01-15 08:00:00.000000013'
+          observed_mono_ns: '13'

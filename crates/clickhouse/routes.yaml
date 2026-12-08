@@ -1204,6 +1204,14 @@ tables:
   node_record_execution:
     custom: true
     events: [NODE_RECORD_EXECUTION]
+  otel_cl_attestation_subscription:
+    events: [OTEL_CL_ATTESTATION_SUBSCRIPTION]
+    telemetry: true
+    roots: [payload.envelope]
+    require:
+      - event.date_time
+      - payload.envelope.process_id
+      - payload.envelope.event_seq
   otel_cl_context:
     events: [OTEL_CL_CONTEXT]
     telemetry: true
@@ -1211,6 +1219,7 @@ tables:
     let:
       - block: 'last_where(payload.coverage, object_kind, "beacon_block")'
       - envelope: 'last_where(payload.coverage, object_kind, "execution_payload_envelope")'
+      - vote: 'last_where(payload.coverage, object_kind, "payload_attestation_message", "single_attestation")'
     require: &telemetry
       - event.date_time
       - payload.envelope.process_id
@@ -1221,6 +1230,9 @@ tables:
       block_import_description: $block.import_hook.description
       envelope_import_status: $envelope.import_hook.status
       envelope_import_description: $envelope.import_hook.description
+      vote_kind: $vote.object_kind
+      vote_import_status: $vote.import_hook.status
+      vote_import_description: $vote.import_hook.description
   otel_cl_object_processed:
     events: [OTEL_CL_OBJECT_PROCESSED]
     telemetry: true

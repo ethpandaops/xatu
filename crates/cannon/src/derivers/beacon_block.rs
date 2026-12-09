@@ -11,24 +11,23 @@ use xatu_proto::xatu::{
 use super::{Deriver, payload_parts};
 use crate::{
     beacon::{Block, E, SharedEnvelope},
-    convert::{event_block_v2, root},
+    convert::{event_block_v2, gloas_payload_summary, root},
     events::Ctx,
     util::{boolv, u64v},
 };
 
 impl Deriver {
     pub(super) async fn beacon_block_events(&self, block: &Block, slot: u64) -> Result<Vec<DecoratedEvent>> {
-        let payload_present = if block.block.fork_name_unchecked().gloas_enabled() {
-            let envelope: SharedEnvelope = self.envelope(slot).await?;
-            Some(envelope.is_some())
+        let envelope = if block.block.fork_name_unchecked().gloas_enabled() {
+            Some(self.envelope(slot).await?)
         } else {
             None
         };
-        Ok(vec![beacon_block(&self.ctx, block, payload_present)?])
+        Ok(vec![beacon_block(&self.ctx, block, envelope.as_ref())?])
     }
 }
 
-fn beacon_block(ctx: &Ctx, block: &Block, payload_present: Option<bool>) -> Result<DecoratedEvent> {
+fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> Result<DecoratedEvent> {
     let b = &block.block;
     let slot = b.slot().as_u64();
     let spe = ctx.slots_per_epoch();
@@ -42,18 +41,28 @@ fn beacon_block(ctx: &Ctx, block: &Block, payload_present: Option<bool>) -> Resu
         total_bytes: u64v(message.len() as u64),
         total_bytes_compressed: u64v(snappy_len(&message)?),
         finalized_when_requested: true,
-        payload_present: payload_present.and_then(boolv),
+        payload_present: envelope.and_then(|e| boolv(e.is_some())),
+        execution_payload: envelope
+            .and_then(Option::as_ref)
+            .map(|e| gloas_payload_summary(&e.message.payload)),
         ..Default::default()
     };
-    let fork = b.fork_name_unchecked();
-    if fork.bellatrix_enabled() && !fork.gloas_enabled() {
-        let txs = payload_parts(b)
-            .ok_or_else(|| anyhow!("failed to get execution transactions"))?
-            .transactions;
-        let mut bytes = Vec::new();
-        for t in txs {
-            bytes.extend_from_slice(&t[..]);
-        }
+    let transactions: Option<Vec<&[u8]>> = match envelope {
+        Some(e) => e
+            .as_ref()
+            .map(|e| e.message.payload.transactions.iter().map(|t| &t[..]).collect()),
+        None if b.fork_name_unchecked().bellatrix_enabled() => Some(
+            payload_parts(b)
+                .ok_or_else(|| anyhow!("failed to get execution transactions"))?
+                .transactions
+                .iter()
+                .map(|t| &t[..])
+                .collect(),
+        ),
+        None => None,
+    };
+    if let Some(txs) = transactions {
+        let bytes = txs.concat();
         extra.transactions_count = u64v(txs.len() as u64);
         extra.transactions_total_bytes = u64v(bytes.len() as u64);
         extra.transactions_total_bytes_compressed = u64v(snappy_len(&bytes)?);

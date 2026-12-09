@@ -29,6 +29,90 @@ fn assert_columns(row: &Row, want: &Value) {
 }
 
 #[test]
+fn a_canonical_gloas_block_carries_the_payload_the_chain_applied() {
+    let block = |additional: Value| {
+        event(json!({
+            "event": {"name": "BEACON_API_ETH_V2_BEACON_BLOCK_V2", "date_time": "2027-01-15T08:00:00Z"},
+            "meta": {"client": {
+                "name": "cannon-1",
+                "ethereum": {"network": {"name": "sepolia"}},
+                "eth_v2_beacon_block_v2": additional
+            }},
+            "eth_v2_beacon_block_v2": {"version": "GLOAS", "gloas_block": {
+                "slot": "11537724",
+                "proposer_index": "9",
+                "parent_root": "0x01",
+                "state_root": "0x02",
+                "body": {
+                    "eth1_data": {"block_hash": "0x03", "deposit_root": "0x04"},
+                    "signed_execution_payload_bid": {"message": {
+                        "block_hash": "0x5b1e428772b095189feb41903822acd0ef8740204329220f0afa180016d5a4a2",
+                        "parent_block_hash": "0x53b8a04a3955881ff0c430229b7b943a1a8149d415d7902b51de47855d2de182",
+                        "builder_index": "4",
+                        "value": "1000"
+                    }}
+                }
+            }}
+        }))
+    };
+    let additional = json!({
+        "epoch": {"number": "360553", "start_date_time": "2026-11-09T05:00:00Z"},
+        "slot": {"number": "11537724", "start_date_time": "2026-11-09T05:01:00Z"},
+        "version": "gloas",
+        "block_root": "0x05",
+        "finalized_when_requested": true,
+        "payload_present": false
+    });
+    let mut applied = additional.clone();
+    if let Some(a) = applied.as_object_mut() {
+        a.insert("payload_present".into(), json!(true));
+        a.insert("transactions_count".into(), json!("3"));
+        a.insert(
+            "execution_payload".into(),
+            json!({
+                "block_hash": "0x5b1e428772b095189feb41903822acd0ef8740204329220f0afa180016d5a4a2",
+                "parent_hash": "0x53b8a04a3955881ff0c430229b7b943a1a8149d415d7902b51de47855d2de182",
+                "block_number": "12094136",
+                "fee_recipient": "0x00000000000000000000000000000000000000Aa",
+                "state_root": "0x06",
+                "gas_limit": "60000000",
+                "gas_used": "21000",
+                "base_fee_per_gas": "7",
+                "blob_gas_used": "131072",
+                "excess_blob_gas": "0",
+                "slot_number": "11537724"
+            }),
+        );
+    }
+    assert_columns(
+        &row("canonical_beacon_block", &block(applied)),
+        &json!({
+            "payload_present": true,
+            "execution_payload_block_hash": "0x5b1e428772b095189feb41903822acd0ef8740204329220f0afa180016d5a4a2",
+            "execution_payload_parent_hash": "0x53b8a04a3955881ff0c430229b7b943a1a8149d415d7902b51de47855d2de182",
+            "execution_payload_block_number": 12_094_136,
+            "execution_payload_fee_recipient": "0x00000000000000000000000000000000000000Aa",
+            "execution_payload_gas_used": 21000,
+            "execution_payload_base_fee_per_gas": "7",
+            "execution_payload_blob_gas_used": 131_072,
+            "execution_payload_slot_number": 11_537_724,
+            "execution_payload_transactions_count": 3,
+        }),
+    );
+    assert_columns(
+        &row("canonical_beacon_block", &block(additional)),
+        &json!({
+            "payload_present": false,
+            "builder_index": 4,
+            "execution_payload_block_hash": null,
+            "execution_payload_block_number": null,
+            "execution_payload_gas_used": null,
+            "execution_payload_transactions_count": null,
+        }),
+    );
+}
+
+#[test]
 fn gossip_aggregates_carry_their_original_index_and_message_sizes() {
     let aggregate = |additional: Value| {
         event(json!({

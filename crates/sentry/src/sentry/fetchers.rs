@@ -102,7 +102,8 @@ impl Sentry {
                 "Failed to get execution transactions"
             );
         }
-        let tx_bytes = data.transactions.concat();
+        let transactions = (!data.version.gloas_enabled()).then_some(&data.transactions);
+        let tx_bytes = transactions.map(|t| t.concat());
         let extra = AdditionalEthV2BeaconBlockV2Data {
             slot: Some(w.slot_v2(data.slot, true)),
             epoch: Some(w.epoch_v2(w.epoch_of_slot(data.slot))),
@@ -115,16 +116,17 @@ impl Sentry {
             total_bytes_compressed: Some(UInt64Value {
                 value: block::snappy_len(&data.message_ssz),
             }),
-            transactions_count: Some(UInt64Value {
-                value: data.transactions.len() as u64,
+            transactions_count: transactions.map(|t| UInt64Value {
+                value: t.len() as u64,
             }),
-            transactions_total_bytes: Some(UInt64Value {
-                value: tx_bytes.len() as u64,
+            transactions_total_bytes: tx_bytes.as_ref().map(|b| UInt64Value {
+                value: b.len() as u64,
             }),
-            transactions_total_bytes_compressed: Some(UInt64Value {
-                value: block::snappy_len(&tx_bytes),
+            transactions_total_bytes_compressed: tx_bytes.as_ref().map(|b| UInt64Value {
+                value: block::snappy_len(b),
             }),
             payload_present: None,
+            execution_payload: None,
         };
         let c = Converted {
             name: Name::BeaconApiEthV2BeaconBlockV2,

@@ -1,6 +1,7 @@
 use crate::route::blocks::{Exec, view};
 use crate::route::generated::canonical_beacon_block::Batch;
 use crate::route::prelude::*;
+use xatu_proto::xatu::eth::v1::ExecutionPayloadGloasSummary;
 
 fn predicate(event: &DecoratedEvent) -> bool {
     has_client(event)
@@ -28,6 +29,31 @@ impl Batch {
         self.execution_payload_gas_used.push_null();
         self.execution_payload_state_root.push_null();
         self.execution_payload_parent_hash.push_null();
+    }
+
+    fn applied_payload(&mut self, x: &ExecutionPayloadGloasSummary) {
+        self.execution_payload_block_hash
+            .push(Some(x.block_hash.as_str()));
+        self.execution_payload_block_number
+            .push(x.block_number.map(|v| v.value as u32));
+        self.execution_payload_fee_recipient
+            .push(Some(x.fee_recipient.as_str()));
+        self.execution_payload_base_fee_per_gas
+            .push(parse_u128(&x.base_fee_per_gas).ok());
+        self.execution_payload_blob_gas_used
+            .push(x.blob_gas_used.map(|v| v.value));
+        self.execution_payload_slot_number
+            .push(x.slot_number.map(|v| v.value));
+        self.execution_payload_block_access_list_root.push_null();
+        self.execution_payload_excess_blob_gas
+            .push(x.excess_blob_gas.map(|v| v.value));
+        self.execution_payload_gas_limit
+            .push(x.gas_limit.map(|v| v.value));
+        self.execution_payload_gas_used.push(x.gas_used.map(|v| v.value));
+        self.execution_payload_state_root
+            .push(Some(x.state_root.as_str()));
+        self.execution_payload_parent_hash
+            .push(Some(x.parent_hash.as_str()));
     }
 
     fn null_epbs(&mut self) {
@@ -128,7 +154,10 @@ impl Flatten for Batch {
                 self.null_epbs();
             }
             Exec::Bid(bid) => {
-                self.null_inline_payload();
+                match a.execution_payload.as_ref() {
+                    Some(x) => self.applied_payload(x),
+                    None => self.null_inline_payload(),
+                }
                 match bid.and_then(|b| b.message.as_ref()) {
                     None => self.null_epbs(),
                     Some(m) => {

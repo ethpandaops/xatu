@@ -6,10 +6,10 @@ use types::{
     Address, AttestationRef, AttesterSlashingRef, BeaconBlockBodyAltair, BeaconBlockBodyBase,
     BeaconBlockBodyBellatrix, BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyElectra,
     BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockRef, BuilderDepositRequest, BuilderExitRequest,
-    ConsolidationRequest, Deposit, DepositRequest, Eth1Data, EthSpec, ExecutionRequestsElectra,
-    ExecutionRequestsGloas, Hash256, IndexedAttestationRef, KzgCommitment, PayloadAttestationData,
-    SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas, SignedVoluntaryExit,
-    SyncAggregate, Withdrawal, WithdrawalRequest,
+    ConsolidationRequest, Deposit, DepositRequest, Eth1Data, EthSpec, ExecutionPayloadGloas,
+    ExecutionRequestsElectra, ExecutionRequestsGloas, Hash256, IndexedAttestationRef, KzgCommitment,
+    PayloadAttestationData, SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas,
+    SignedVoluntaryExit, SyncAggregate, Withdrawal, WithdrawalRequest,
 };
 use xatu_proto::{
     wrappers::{sv, u64v},
@@ -253,6 +253,27 @@ pub fn signed_bid<E: EthSpec>(b: &SignedExecutionPayloadBidGloas<E>) -> ev1::Sig
             execution_requests_root: root(&m.execution_requests_root),
         }),
         signature: hex0x(&b.signature.serialize()),
+    }
+}
+
+pub fn gloas_payload_summary<E: EthSpec>(p: &ExecutionPayloadGloas<E>) -> ev1::ExecutionPayloadGloasSummary {
+    ev1::ExecutionPayloadGloasSummary {
+        parent_hash: root(&p.parent_hash.into_root()),
+        fee_recipient: checksum(&p.fee_recipient),
+        state_root: root(&p.state_root),
+        receipts_root: root(&p.receipts_root),
+        logs_bloom: hex0x(&p.logs_bloom[..]),
+        prev_randao: root(&p.prev_randao),
+        block_number: u64v(p.block_number),
+        gas_limit: u64v(p.gas_limit),
+        gas_used: u64v(p.gas_used),
+        timestamp: u64v(p.timestamp),
+        extra_data: hex0x(&p.extra_data[..]),
+        base_fee_per_gas: p.base_fee_per_gas.to_string(),
+        block_hash: root(&p.block_hash.into_root()),
+        blob_gas_used: u64v(p.blob_gas_used),
+        excess_blob_gas: u64v(p.excess_blob_gas),
+        slot_number: u64v(p.slot_number.as_u64()),
     }
 }
 

@@ -59,7 +59,7 @@ type CanonicalBeaconBlock struct {
 	ExecutionPayloadBlockHash *wrapperspb.StringValue `protobuf:"bytes,25,opt,name=execution_payload_block_hash,json=executionPayloadBlockHash,proto3" json:"execution_payload_block_hash,omitempty"`
 	// The block number of the execution payload
 	ExecutionPayloadBlockNumber *wrapperspb.UInt32Value `protobuf:"bytes,26,opt,name=execution_payload_block_number,json=executionPayloadBlockNumber,proto3" json:"execution_payload_block_number,omitempty"`
-	// The recipient of the fee for this execution payload
+	// The fee recipient of the execution payload, which from Gloas is the builder for a builder's payload (the builder pays the proposer through a builder withdrawal)
 	ExecutionPayloadFeeRecipient *wrapperspb.StringValue `protobuf:"bytes,27,opt,name=execution_payload_fee_recipient,json=executionPayloadFeeRecipient,proto3" json:"execution_payload_fee_recipient,omitempty"`
 	// Base fee per gas for execution payload
 	ExecutionPayloadBaseFeePerGas *wrapperspb.StringValue `protobuf:"bytes,28,opt,name=execution_payload_base_fee_per_gas,json=executionPayloadBaseFeePerGas,proto3" json:"execution_payload_base_fee_per_gas,omitempty"`
@@ -75,7 +75,7 @@ type CanonicalBeaconBlock struct {
 	BidValue *wrapperspb.UInt64Value `protobuf:"bytes,34,opt,name=bid_value,json=bidValue,proto3" json:"bid_value,omitempty"`
 	// Execution payment in Gwei (Gloas+)
 	ExecutionPayment *wrapperspb.UInt64Value `protobuf:"bytes,35,opt,name=execution_payment,json=executionPayment,proto3" json:"execution_payment,omitempty"`
-	// Whether the builder revealed the execution payload (Gloas+)
+	// Whether the chain applied the execution payload (Gloas+): the builder revealed it and the next canonical block built on it, so an orphaned payload is false, and the execution_payload_* columns hold that payload
 	PayloadPresent *wrapperspb.BoolValue `protobuf:"bytes,36,opt,name=payload_present,json=payloadPresent,proto3" json:"payload_present,omitempty"`
 	// Gas limit for execution payload
 	ExecutionPayloadGasLimit *wrapperspb.UInt64Value `protobuf:"bytes,37,opt,name=execution_payload_gas_limit,json=executionPayloadGasLimit,proto3" json:"execution_payload_gas_limit,omitempty"`
@@ -405,7 +405,7 @@ type ListCanonicalBeaconBlockRequest struct {
 	ExecutionPayloadBlockHash *NullableStringFilter `protobuf:"bytes,16,opt,name=execution_payload_block_hash,json=executionPayloadBlockHash,proto3" json:"execution_payload_block_hash,omitempty"`
 	// Filter by execution_payload_block_number - The block number of the execution payload (optional)
 	ExecutionPayloadBlockNumber *NullableUInt32Filter `protobuf:"bytes,17,opt,name=execution_payload_block_number,json=executionPayloadBlockNumber,proto3" json:"execution_payload_block_number,omitempty"`
-	// Filter by execution_payload_fee_recipient - The recipient of the fee for this execution payload (optional)
+	// Filter by execution_payload_fee_recipient - The fee recipient of the execution payload, which from Gloas is the builder for a builder's payload (the builder pays the proposer through a builder withdrawal) (optional)
 	ExecutionPayloadFeeRecipient *NullableStringFilter `protobuf:"bytes,18,opt,name=execution_payload_fee_recipient,json=executionPayloadFeeRecipient,proto3" json:"execution_payload_fee_recipient,omitempty"`
 	// Filter by execution_payload_base_fee_per_gas - Base fee per gas for execution payload (optional)
 	ExecutionPayloadBaseFeePerGas *NullableStringFilter `protobuf:"bytes,19,opt,name=execution_payload_base_fee_per_gas,json=executionPayloadBaseFeePerGas,proto3" json:"execution_payload_base_fee_per_gas,omitempty"`
@@ -423,7 +423,7 @@ type ListCanonicalBeaconBlockRequest struct {
 	BidValue *NullableUInt64Filter `protobuf:"bytes,25,opt,name=bid_value,json=bidValue,proto3" json:"bid_value,omitempty"`
 	// Filter by execution_payment - Execution payment in Gwei (Gloas+) (optional)
 	ExecutionPayment *NullableUInt64Filter `protobuf:"bytes,26,opt,name=execution_payment,json=executionPayment,proto3" json:"execution_payment,omitempty"`
-	// Filter by payload_present - Whether the builder revealed the execution payload (Gloas+) (optional)
+	// Filter by payload_present - Whether the chain applied the execution payload (Gloas+): the builder revealed it and the next canonical block built on it, so an orphaned payload is false, and the execution_payload_* columns hold that payload (optional)
 	PayloadPresent *NullableBoolFilter `protobuf:"bytes,27,opt,name=payload_present,json=payloadPresent,proto3" json:"payload_present,omitempty"`
 	// Filter by execution_payload_gas_limit - Gas limit for execution payload (optional)
 	ExecutionPayloadGasLimit *NullableUInt64Filter `protobuf:"bytes,28,opt,name=execution_payload_gas_limit,json=executionPayloadGasLimit,proto3" json:"execution_payload_gas_limit,omitempty"`

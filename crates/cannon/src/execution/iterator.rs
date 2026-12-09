@@ -257,23 +257,6 @@ impl BackfillingBlock {
         self.config.max_range_size.max(1)
     }
 
-    // Genesis has no parent state, so neither `debug_traceBlockByNumber` nor `trace_` can replay
-    // it: every dataset read from a trace starts at block 1.
-    fn min_backfill_block(&self) -> u64 {
-        use CannonType as T;
-        match self.cannon_type {
-            T::ExecutionCanonicalBalanceReads
-            | T::ExecutionCanonicalStorageReads
-            | T::ExecutionCanonicalNonceReads
-            | T::ExecutionCanonicalFourByteCounts
-            | T::ExecutionCanonicalTransactionGas
-            | T::ExecutionCanonicalTraces
-            | T::ExecutionCanonicalNativeTransfers
-            | T::ExecutionCanonicalAddressAppearances => 1,
-            _ => 0,
-        }
-    }
-
     pub(crate) async fn next(&self) -> Result<Position> {
         let typ = self.type_name();
         let network = self.network_name.as_str();
@@ -285,7 +268,7 @@ impl BackfillingBlock {
                 .set(ceiling as f64);
 
             let Some(cursor) = self.stored_cursor().await? else {
-                let floor = self.min_backfill_block();
+                let floor = first_traceable_block(self.cannon_type);
                 if ceiling < floor {
                     self.update_location(Position {
                         from: floor - 1,
@@ -325,7 +308,11 @@ impl BackfillingBlock {
                 });
             }
 
-            let floor = self.config.backfill.to_block.max(self.min_backfill_block());
+            let floor = self
+                .config
+                .backfill
+                .to_block
+                .max(first_traceable_block(self.cannon_type));
             if self.config.backfill.enabled
                 && let Some(backfill) = cursor.backfilled_to
                 && backfill > floor
@@ -659,6 +646,29 @@ fn marker(location: &CannonLocation) -> Result<BackfillingBlockMarker> {
         backfill_block: -1,
         backfill_complete: false,
     }))
+}
+
+// Genesis has no parent state, so neither `debug_traceBlockByNumber` nor `trace_` can replay it:
+// every dataset read from a trace starts at block 1. Genesis has no transactions, so none of them
+// has a row there to lose.
+fn first_traceable_block(cannon_type: CannonType) -> u64 {
+    use CannonType as T;
+    match cannon_type {
+        T::ExecutionCanonicalBalanceReads
+        | T::ExecutionCanonicalStorageReads
+        | T::ExecutionCanonicalNonceReads
+        | T::ExecutionCanonicalFourByteCounts
+        | T::ExecutionCanonicalTransactionGas
+        | T::ExecutionCanonicalTraces
+        | T::ExecutionCanonicalNativeTransfers
+        | T::ExecutionCanonicalAddressAppearances
+        | T::ExecutionCanonicalContracts
+        | T::ExecutionCanonicalBalanceDiffs
+        | T::ExecutionCanonicalStorageDiffs
+        | T::ExecutionCanonicalNonceDiffs
+        | T::ExecutionCanonicalCodeDiffs => 1,
+        _ => 0,
+    }
 }
 
 pub(crate) fn new_location(
@@ -1232,6 +1242,36 @@ pub(crate) mod tests {
         // Still where it got to, and still stopped: one try per run, not one per pass.
         assert_eq!(store.marker(), (110, 60));
         assert!(store.backfill_complete());
+    }
+
+    // Every dataset cryo collects from `trace_` or `debug_trace*` asks for a block's parent state,
+    // which genesis does not have, so a backfill to block 0 would retry genesis until it parked.
+    #[test]
+    fn no_dataset_read_from_a_trace_backfills_to_genesis() {
+        let traced = [
+            "traces",
+            "native_transfers",
+            "contracts",
+            "balance_diffs",
+            "storage_diffs",
+            "nonce_diffs",
+            "code_diffs",
+            "gas_dimensions",
+            "balance_reads",
+            "storage_reads",
+            "nonce_reads",
+            "four_byte_counts",
+            "address_appearances",
+        ];
+        for dataset in &crate::execution::datasets::ALL {
+            let expected = u64::from(traced.contains(&dataset.cryo_name));
+            assert_eq!(
+                first_traceable_block(dataset.cannon_type),
+                expected,
+                "{}",
+                dataset.cryo_name
+            );
+        }
     }
 
     // An operator who accepts the gap moves toBlock up to where the backfill parked, as the

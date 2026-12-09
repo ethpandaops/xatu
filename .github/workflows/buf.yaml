@@ -25,9 +25,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
-          tool: buf@1.50.0
+          version: "1.50.0"
+          setup_only: true
+          github_token: ${{ github.token }}
       - name: Lint protos
         run: buf lint --error-format=github-actions
       - name: Check for breaking changes

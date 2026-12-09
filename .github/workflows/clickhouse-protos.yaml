@@ -31,9 +31,11 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
-          tool: buf@1.50.0
+          version: "1.50.0"
+          setup_only: true
+          github_token: ${{ github.token }}
       - name: Regenerate from the migrations
         env:
           MIGRATE_DB_OVERRIDES: xatu=default

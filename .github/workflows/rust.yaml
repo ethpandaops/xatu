@@ -396,7 +396,7 @@ jobs:
           XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
         run: |
           set -euo pipefail
-          cargo build --workspace --all-features --bins --locked
+          cargo build --workspace --all-features --bins --tests --locked
           if [ -f /tmp/ch-up.pid ]; then
             pid=$(cat /tmp/ch-up.pid)
             while kill -0 "$pid" 2>/dev/null; do

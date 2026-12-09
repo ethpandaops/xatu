@@ -70,8 +70,11 @@ ethereum:
     address: http://localhost:8545   # EL archive node; cryo extracts from it (creds may be embedded: https://user:pass@host)
 
 # cryo — the extraction settings shared by all execution derivers. Every deriver
-# collects through one connection, so requestsPerSecond and maxConcurrentRequests
-# are limits across the process, not per deriver.
+# collects through one connection, so requestsPerSecond is a limit across the
+# process. maxConcurrentRequests is per deriver (the six block access list
+# derivers share one budget), so the state read derivers, whose responses run to
+# megabytes, cannot hold every request and stall the derivers with small ones;
+# the process can have up to that many in flight for each enabled deriver.
 # requestsPerSecond 0 = unlimited (cap only to be polite on a shared RPC node;
 # the trace/read datasets are node-compute-bound, not rate-bound). A node that
 # rate-limits fails a whole range once one request runs out of retries, so set
@@ -85,7 +88,7 @@ ethereum:
 # with a higher gas limit, where a full block is several times a mainnet one.
 cryo:
   requestsPerSecond: 0
-  maxConcurrentRequests: 0       # in-flight RPC requests (0 = cryo's 100)
+  maxConcurrentRequests: 0       # in-flight RPC requests per deriver (0 = cryo's 100)
   maxConcurrentRuns: 0           # collections all execution derivers run at once (0 = no limit)
   timeout: 30m                   # a collection still going after this is abandoned and its range retried
 

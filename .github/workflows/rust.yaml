@@ -290,7 +290,8 @@ jobs:
         if: needs.changes.outputs.rust == 'true'
         id: db-day
         run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: db-cache
         if: needs.changes.outputs.rust == 'true'
         with:
           path: ~/.cargo/advisory-dbs
@@ -299,6 +300,11 @@ jobs:
       - name: Check dependencies with cargo-deny
         if: needs.changes.outputs.rust == 'true'
         run: cargo deny check
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/master' && steps.db-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cargo/advisory-dbs
+          key: cargo-deny-advisory-db-${{ steps.db-day.outputs.day }}
 
   lint:
     name: clippy, rustdoc and features
@@ -315,6 +321,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: check-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           cache-on-failure: false
       - name: Clippy (with inline PR annotations)
         run: |
@@ -389,6 +396,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: test-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           cache-on-failure: false
       - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
@@ -499,6 +507,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ci-bin-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           cache-on-failure: false
       - name: Build xatu (ci profile)
         env:

@@ -262,20 +262,30 @@ jobs:
       - name: Check formatting
         if: needs.changes.outputs.rust == 'true'
         run: cargo fmt --all --check
-      - name: Install cargo-deny
-        if: needs.changes.outputs.rust == 'true'
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
-        with:
-          tool: cargo-deny
-      - name: Check dependencies with cargo-deny
-        if: needs.changes.outputs.rust == 'true'
-        run: cargo deny check
       - name: Lint CI and migration shell scripts
         run: |
           shellcheck -S warning \
             .github/cannon/*.sh \
             .github/sentry/*.sh \
             deploy/migrations/clickhouse/*.sh
+      - name: Install cargo-deny
+        if: needs.changes.outputs.rust == 'true'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-deny
+      - name: Cache RustSec advisory DB
+        if: needs.changes.outputs.rust == 'true'
+        id: db-day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.changes.outputs.rust == 'true'
+        with:
+          path: ~/.cargo/advisory-dbs
+          key: cargo-deny-advisory-db-${{ steps.db-day.outputs.day }}
+          restore-keys: cargo-deny-advisory-db-
+      - name: Check dependencies with cargo-deny
+        if: needs.changes.outputs.rust == 'true'
+        run: cargo deny check
 
   lint:
     name: clippy, rustdoc and features
@@ -317,7 +327,7 @@ jobs:
           tool: cargo-hack
       - name: Check each xatu component feature
         if: needs.changes.outputs.features == 'true'
-        run: cargo hack check -p xatu --each-feature --no-dev-deps --exclude-all-features --locked
+        run: cargo hack check -p xatu --each-feature --exclude-all-features --locked
 
   test:
     name: tests, databases, routes and heap-profiling
@@ -368,12 +378,14 @@ jobs:
       - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: cargo-nextest
-      - name: Run workspace tests
-        run: cargo nextest run --workspace --locked --profile ci
+      - name: Run workspace tests (including heap-profiling)
+        run: |
+          cargo nextest run --workspace --all-features --locked --profile ci
+          cp target/nextest/ci/junit.xml target/nextest/workspace-junit.xml
       - name: Run doctests
-        run: cargo test --workspace --locked --doc
+        run: cargo test --workspace --all-features --locked --doc
       - name: Run server PostgreSQL and Redis tests
-        run: cargo test --locked -p xatu-server -- --ignored
+        run: cargo nextest run --workspace --all-features --locked --profile ci --run-ignored only -E 'package(xatu-server)'
         env:
           XATU_POSTGRES_TEST_URL: postgres://user:password@localhost:5432/xatu?sslmode=disable
           XATU_REDIS_TEST_URL: redis://localhost:6379/0
@@ -384,6 +396,7 @@ jobs:
           XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
         run: |
           set -euo pipefail
+          cargo build --workspace --all-features --bins --locked
           if [ -f /tmp/ch-up.pid ]; then
             pid=$(cat /tmp/ch-up.pid)
             while kill -0 "$pid" 2>/dev/null; do
@@ -391,18 +404,15 @@ jobs:
             done
           fi
           docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
-          cargo run --locked -p xatu -- migrate clickhouse --dsn "$XATU_CLICKHOUSE_TEST_DSN"
-          cargo test --locked -p xatu-clickhouse --test row_readback -- --ignored
-          cargo test --locked -p xatu-clickhouse --test abandoned_insert -- --ignored
-          cargo run --locked -p xatu-clickhouse-rowgen
+          ./target/debug/xatu migrate clickhouse --dsn "$XATU_CLICKHOUSE_TEST_DSN"
+          cargo nextest run --workspace --all-features --locked --profile ci --run-ignored only -E 'package(xatu-clickhouse) & (binary(row_readback) | binary(abandoned_insert))'
+          ./target/debug/xatu-clickhouse-rowgen
           git diff --exit-code -- crates/clickhouse/src/route/generated
           untracked=$(git ls-files --others --exclude-standard -- crates/clickhouse/src/route/generated)
           if [ -n "$untracked" ]; then
             echo "::error::rowgen created files that are not committed: $untracked"
             exit 1
           fi
-      - name: Test heap profiling
-        run: cargo nextest run -p xatu --features heap-profiling --test heap_profile --locked --profile ci
       - name: Write test summary
         if: always()
         run: |
@@ -411,7 +421,9 @@ jobs:
           from pathlib import Path
 
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-          junit = Path("target/nextest/ci/junit.xml")
+          junit = Path("target/nextest/workspace-junit.xml")
+          if not junit.exists():
+              junit = Path("target/nextest/ci/junit.xml")
           if not summary_path or not junit.exists():
               raise SystemExit(0)
 
@@ -601,12 +613,17 @@ jobs:
       - name: Start Xatu stack and MinIO
         if: steps.beacon.outputs.skip != 'true'
         timeout-minutes: 8
+        env:
+          MIGRATE_DB_OVERRIDES: xatu=default
         run: |
           set -euo pipefail
+          docker pull --quiet pgsty/minio:RELEASE.2026-08-04T00-00-00Z >/dev/null &
+          docker pull --quiet pgsty/mc:RELEASE.2026-09-16T00-00-00Z >/dev/null &
           docker compose up --detach --no-build --quiet-pull \
             xatu-postgres-migrator \
             xatu-server \
             xatu-clickhouse-migrator
+          wait
 
           docker run -d \
             --name xatu-minio \
@@ -948,6 +965,8 @@ jobs:
       - name: Start minimal Xatu stack and inject sentry-logs fixtures
         if: steps.canary.outputs.skip != 'true'
         timeout-minutes: 8
+        env:
+          MIGRATE_DB_OVERRIDES: xatu=default
         run: |
           set -euo pipefail
           mkdir -p deploy/local/docker-compose/sentry-logs/logs

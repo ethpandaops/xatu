@@ -7,7 +7,7 @@ x-ch-migrate-env: &ch-migrate-env
   CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:-}"
   # Each set directory migrates to a database of the same name; override here to
   # remap/fan-out a set. The xatu set feeds both `default` and `devnets`.
-  MIGRATE_DB_OVERRIDES: "xatu=default,devnets"
+  MIGRATE_DB_OVERRIDES: "${MIGRATE_DB_OVERRIDES:-xatu=default,devnets}"
 
 services:
   xatu-clickhouse-01:

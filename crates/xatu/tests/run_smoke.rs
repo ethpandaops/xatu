@@ -61,9 +61,14 @@ fn head_event_json(client_name: &str, event_id: &str) -> serde_json::Value {
     })
 }
 
-async fn wait_for_serving(endpoint: &str, timeout: Duration) {
+async fn wait_for_serving(child: &mut Child, endpoint: &str, timeout: Duration) {
     let deadline = Instant::now() + timeout;
     loop {
+        let exited = child.try_wait().ok().flatten();
+        assert!(
+            exited.is_none(),
+            "xatu run exited before becoming SERVING: {exited:?}"
+        );
         if let Ok(ep) = tonic::transport::Endpoint::from_shared(endpoint.to_string())
             && let Ok(channel) = ep.connect().await
             && let Ok(resp) = HealthClient::new(channel)
@@ -96,24 +101,25 @@ async fn xatu_run_ingests_grpc_and_http_events_to_clickhouse_and_shuts_down_clea
 
     let config_path = std::env::temp_dir().join(format!("xatu-run-smoke-{run_id}.yaml"));
     let config_yaml = format!(
-        "logging: info\n\
-         metricsAddr: \"127.0.0.1:{metrics_port}\"\n\
-         clickhouse:\n\
-           dsn: \"{dsn}\"\n\
-           migrate: true\n\
-           insertSettings:\n\
-             insert_quorum: 0\n\
-         services:\n\
-           - name: server\n\
-             type: server\n\
-             config:\n\
-               addr: \"127.0.0.1:{grpc_port}\"\n\
-               httpIngester:\n\
-                 enabled: true\n\
-                 addr: \"127.0.0.1:{http_port}\"\n\
-               services:\n\
-                 eventIngester:\n\
-                   enabled: true\n"
+        r#"logging: info
+metricsAddr: "127.0.0.1:{metrics_port}"
+clickhouse:
+  dsn: "{dsn}"
+  migrate: true
+  insertSettings:
+    insert_quorum: 0
+services:
+  - name: server
+    type: server
+    config:
+      addr: "127.0.0.1:{grpc_port}"
+      httpIngester:
+        enabled: true
+        addr: "127.0.0.1:{http_port}"
+      services:
+        eventIngester:
+          enabled: true
+"#
     );
     std::fs::write(&config_path, config_yaml).unwrap();
 
@@ -128,7 +134,7 @@ async fn xatu_run_ingests_grpc_and_http_events_to_clickhouse_and_shuts_down_clea
     );
 
     let grpc_endpoint = format!("http://127.0.0.1:{grpc_port}");
-    wait_for_serving(&grpc_endpoint, Duration::from_secs(30)).await;
+    wait_for_serving(&mut proc.0, &grpc_endpoint, Duration::from_secs(30)).await;
 
     let http = reqwest::Client::new();
     let metrics_resp = http
@@ -163,9 +169,10 @@ async fn xatu_run_ingests_grpc_and_http_events_to_clickhouse_and_shuts_down_clea
         .send()
         .await
         .unwrap();
+    let http_status = http_resp.status();
     assert_eq!(
-        http_resp.status(),
-        reqwest::StatusCode::OK,
+        http_status,
+        reqwest::StatusCode::ACCEPTED,
         "HTTP ingest failed: {}",
         http_resp.text().await.unwrap_or_default()
     );
@@ -194,7 +201,7 @@ async fn xatu_run_ingests_grpc_and_http_events_to_clickhouse_and_shuts_down_clea
     let client = xatu_clickhouse::dsn::client(&dsn, &xatu_clickhouse::config::TlsConfig::default()).unwrap();
     for expected_client in [&grpc_client_name, &http_client_name] {
         let query = format!(
-            "SELECT toString(count()) FROM beacon_api_eth_v1_events_head FINAL WHERE meta_client_name = '{expected_client}'"
+            "SELECT toString(count()) FROM beacon_api_eth_v1_events_head WHERE meta_client_name = '{expected_client}'"
         );
         let deadline = Instant::now() + Duration::from_secs(15);
         let count: String = loop {

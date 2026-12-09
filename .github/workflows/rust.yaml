@@ -2,29 +2,6 @@ name: Rust
 
 on:
   pull_request:
-    paths:
-      - 'crates/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'deny.toml'
-      - 'clippy.toml'
-      - 'rustfmt.toml'
-      - '.config/nextest.toml'
-      - 'pkg/proto/**'
-      - 'deploy/migrations/clickhouse/**'
-      - 'migrations/postgres/**'
-      - 'deploy/local/docker-compose/**'
-      - 'deploy/**'
-      - 'Dockerfile'
-      - 'release.Dockerfile'
-      - 'docker-compose.yml'
-      - 'sentry-logs/**'
-      - '.env'
-      - '.github/cannon/**'
-      - '.github/sentry/**'
-      - '.github/workflows/rust.yaml'
-      - '.github/workflows/rust-images.yaml'
   push:
     branches:
       - master
@@ -125,6 +102,8 @@ jobs:
               - 'crates/proto/**'
               - 'crates/common/**'
               - 'crates/ethereum/**'
+              - 'crates/run/**'
+              - 'crates/server/**'
               - 'crates/xatu/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
@@ -266,6 +245,7 @@ jobs:
   quick-checks:
     name: fmt, cargo-deny, shellcheck
     needs: changes
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.cannon_smoke == 'true' || needs.changes.outputs.sentry_smoke == 'true' || needs.changes.outputs.docker_verify == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
@@ -412,7 +392,7 @@ jobs:
         env:
           XATU_POSTGRES_TEST_URL: postgres://user:password@localhost:5432/xatu?sslmode=disable
           XATU_REDIS_TEST_URL: redis://localhost:6379/0
-      - name: Wait for ClickHouse and verify migrations, routes and rowgen
+      - name: Wait for ClickHouse and verify migrations, routes, rowgen and xatu run
         if: needs.changes.outputs.routes == 'true'
         env:
           XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
@@ -428,7 +408,8 @@ jobs:
           fi
           docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
           ./target/debug/xatu migrate clickhouse --dsn "$XATU_CLICKHOUSE_TEST_DSN"
-          cargo nextest run --workspace --all-features --locked --profile ci --run-ignored only -E 'package(xatu-clickhouse) & (binary(row_readback) | binary(abandoned_insert))'
+          cargo nextest run --workspace --all-features --locked --profile ci --run-ignored only \
+            -E '(package(xatu-clickhouse) & (binary(row_readback) | binary(abandoned_insert) | binary(migration))) | (package(xatu) & binary(run_smoke))'
           ./target/debug/clickhouse-rowgen
           git diff --exit-code -- crates/clickhouse/src/route/generated
           untracked=$(git ls-files --others --exclude-standard -- crates/clickhouse/src/route/generated)
@@ -1257,3 +1238,37 @@ jobs:
           name: sentry-smoke-logs
           path: logs.tgz
           retention-days: 3
+
+  ci:
+    name: Rust CI
+    if: always()
+    needs:
+      - changes
+      - quick-checks
+      - lint
+      - test
+      - build-ci
+      - image-verify
+      - cannon-smoke-test
+      - sentry-smoke-test
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Verify all required checks passed or were skipped
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS_JSON")
+          {
+            echo "### Rust CI Gate"
+            echo ""
+            echo "| Job | Result |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| `\(.key)` | `\(.value.result)` |"' <<<"$NEEDS_JSON"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$failed" ]; then
+            echo "::error::One or more CI jobs did not succeed:"
+            echo "$failed"
+            exit 1
+          fi

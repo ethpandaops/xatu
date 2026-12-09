@@ -10,12 +10,6 @@ on:
       - '.golangci.yml'
       - '.github/workflows/go.yaml'
   pull_request:
-    paths:
-      - '**.go'
-      - 'go.mod'
-      - 'go.sum'
-      - '.golangci.yml'
-      - '.github/workflows/go.yaml'
   workflow_dispatch:
 
 concurrency:
@@ -26,8 +20,44 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect Go changes
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.scope.outputs.go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            go:
+              - '**.go'
+              - 'go.mod'
+              - 'go.sum'
+              - '.golangci.yml'
+              - '.github/workflows/go.yaml'
+      - name: Resolve Go scope
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          F_GO: ${{ steps.filter.outputs.go }}
+        run: |
+          if [[ "$EVENT" == "pull_request" ]]; then
+            echo "go=${F_GO:-false}" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: test and govulncheck
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
@@ -72,7 +102,8 @@ jobs:
 
   lint:
     name: golangci-lint
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
@@ -88,3 +119,22 @@ jobs:
         with:
           version: v2.12.2
           args: --timeout=10m --new-from-merge-base=origin/${{ github.event.pull_request.base.ref }}
+
+  ci:
+    name: Go CI
+    if: always()
+    needs: [changes, test, lint]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Verify all Go checks passed or were skipped
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS_JSON")
+          if [ -n "$failed" ]; then
+            echo "::error::One or more Go CI jobs did not succeed:"
+            echo "$failed"
+            exit 1
+          fi

@@ -158,9 +158,12 @@ impl BlockArchiveConfig {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CryoConfig {
-    /// Requests per second and in-flight requests across every execution deriver, which share one
-    /// connection to the execution node; 0 means cryo's own default.
+    /// Requests per second across every execution deriver, which share one connection to the
+    /// execution node; 0 means no limit.
     pub requests_per_second: u64,
+    /// In-flight requests per execution deriver (the six block access list derivers share one
+    /// budget), so a deriver with slow responses cannot hold another's; 0 means cryo's default of
+    /// 100.
     pub max_concurrent_requests: u64,
     /// How many collections all execution derivers run at once; 0 means no limit.
     pub max_concurrent_runs: u64,

@@ -1,4 +1,11 @@
-use std::{collections::HashMap, future::Future, str::FromStr, sync::Arc, sync::LazyLock, time::Duration};
+use std::{
+    collections::{BTreeSet, HashMap},
+    future::Future,
+    str::FromStr,
+    sync::Arc,
+    sync::LazyLock,
+    time::Duration,
+};
 
 use alloy_provider::Provider;
 use anyhow::{Context, Result, anyhow, bail};
@@ -41,6 +48,8 @@ pub(crate) struct Runner {
     cfg: CryoConfig,
     rpc: String,
     source: OnceCell<Arc<Source>>,
+    /// Each collector's own budget of in-flight requests, by [`share_of`].
+    shares: OnceCell<HashMap<&'static str, Arc<Source>>>,
     runs: Option<Semaphore>,
     runtime: Runtime,
     block_access_lists: moka::future::Cache<(u64, u64), Arc<Frames>>,
@@ -149,6 +158,7 @@ impl Runner {
             cfg,
             rpc,
             source: OnceCell::new(),
+            shares: OnceCell::new(),
             runs,
             runtime: Runtime::new()?,
             collected,
@@ -186,7 +196,7 @@ impl Runner {
     async fn collect_dataset(&self, dataset: &'static Dataset, from: u64, to: u64) -> Result<Frames> {
         let query = query(dataset.cryo_name, &dataset.columns(), from, to)?;
         let label = format!("cryo {} [{from}:{to}]", dataset.cryo_name);
-        let source = Arc::clone(self.source().await?);
+        let source = self.source_for(share_of(dataset)).await?;
         let _run = self.run().await?;
 
         tracing::debug!(
@@ -212,7 +222,7 @@ impl Runner {
     async fn collect_block_access_lists(&self, from: u64, to: u64) -> Result<Arc<Frames>> {
         let (datatype, partition, query) = block_access_list_query(&self.collected, from, to)?;
         let label = format!("cryo block_access_lists [{from}:{to}]");
-        let source = Arc::clone(self.source().await?);
+        let source = self.source_for(BLOCK_ACCESS_LIST_SHARE).await?;
         let _run = self.run().await?;
 
         tracing::debug!(module = "cryo", from, to, "Collecting block access lists");
@@ -296,6 +306,52 @@ impl Runner {
                 .with_context(|| format!("{label} failed"))
             })
             .await
+    }
+
+    /// The source a collector makes its requests through: the shared connection and rate limit,
+    /// with a semaphore of its own holding `maxConcurrentRequests` permits. cryo holds a request's
+    /// permit until its whole response body has arrived, and tokio's semaphore hands permits out in
+    /// arrival order, so on one semaphore the state read derivers, whose responses run to
+    /// megabytes, hold nearly every permit and a deriver with small responses waits behind each
+    /// of their ranges.
+    async fn source_for(&self, share: &'static str) -> Result<Arc<Source>> {
+        let source = self.source().await?;
+        let shares = self
+            .shares
+            .get_or_init(|| async {
+                let collectors: BTreeSet<&'static str> = self.collected.iter().map(|d| share_of(d)).collect();
+                let in_flight = nonzero(self.cfg.max_concurrent_requests)
+                    .or(SourceOptions::default().max_concurrent_requests);
+                collectors
+                    .into_iter()
+                    .map(|share| {
+                        let semaphore = in_flight.map(|permits| {
+                            Semaphore::new(
+                                usize::try_from(permits)
+                                    .unwrap_or(usize::MAX)
+                                    .min(Semaphore::MAX_PERMITS),
+                            )
+                        });
+                        let source = Source {
+                            semaphore: Arc::new(semaphore),
+                            ..Source::clone(source)
+                        };
+                        (share, Arc::new(source))
+                    })
+                    .collect()
+            })
+            .await;
+        Ok(shares.get(share).map_or_else(|| Arc::clone(source), Arc::clone))
+    }
+}
+
+/// The six block access list datasets come from one collection, so they draw on one budget.
+const BLOCK_ACCESS_LIST_SHARE: &str = "block_access_lists";
+
+fn share_of(dataset: &Dataset) -> &'static str {
+    match dataset.collect {
+        Collect::Scalar => dataset.cryo_name,
+        Collect::BlockAccessList => BLOCK_ACCESS_LIST_SHARE,
     }
 }
 
@@ -1030,6 +1086,8 @@ pub(crate) mod tests {
     pub(crate) struct StubNode {
         pub(crate) url: String,
         pub(crate) bal_calls: Arc<std::sync::atomic::AtomicUsize>,
+        /// `debug_traceBlockByNumber` calls the node has taken, none of which it ever answers.
+        pub(crate) slow_calls: Arc<std::sync::atomic::AtomicUsize>,
     }
 
     pub(crate) async fn stub_node(
@@ -1039,9 +1097,12 @@ pub(crate) mod tests {
         use axum::{Json, Router, routing::post};
         use serde_json::{Value, json};
         let bal_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let slow_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let calls = Arc::clone(&bal_calls);
+        let slow = Arc::clone(&slow_calls);
         let answer = move |request: Value| {
             let calls = Arc::clone(&calls);
+            let slow = Arc::clone(&slow);
             let bal = bal.clone();
             async move {
                 let id = request["id"].clone();
@@ -1060,6 +1121,11 @@ pub(crate) mod tests {
                             return json!({"jsonrpc": "2.0", "id": id, "error": answer});
                         }
                         answer
+                    }
+                    "debug_traceBlockByNumber" => {
+                        slow.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        std::future::pending::<()>().await;
+                        unreachable!()
                     }
                     "eth_getBlockByNumber" => {
                         let zero = format!("0x{:064x}", 0);
@@ -1090,7 +1156,58 @@ pub(crate) mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, app).await });
-        StubNode { url, bal_calls }
+        StubNode {
+            url,
+            bal_calls,
+            slow_calls,
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_deriver_whose_responses_never_finish_leaves_the_others_their_requests() {
+        let node = stub_node(1_000, |_| serde_json::json!([])).await;
+        let cfg = CryoConfig {
+            max_concurrent_requests: 2,
+            ..CryoConfig::default()
+        };
+        let runner = Arc::new(
+            Runner::new(
+                cfg,
+                node.url.clone(),
+                vec![dataset("blocks"), dataset("storage_reads")],
+            )
+            .unwrap(),
+        );
+        let stuck = {
+            let runner = Arc::clone(&runner);
+            tokio::spawn(async move {
+                runner
+                    .collect(dataset("storage_reads"), 100, 149)
+                    .await
+                    .map(|_| ())
+            })
+        };
+        let slow_calls = || node.slow_calls.load(std::sync::atomic::Ordering::SeqCst);
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while slow_calls() < 2 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(
+            slow_calls(),
+            2,
+            "the storage reads took more requests than their own budget"
+        );
+
+        let blocks = tokio::time::timeout(Duration::from_secs(10), runner.collect(dataset("blocks"), 1, 20))
+            .await
+            .expect("the blocks waited behind the storage reads' requests")
+            .unwrap();
+        assert_eq!(blocks.get("blocks").unwrap().dataframe().height(), 20);
+        stuck.abort();
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -261,6 +261,7 @@ impl BeaconNode {
             envelopes: Cache::builder()
                 .max_capacity(envelope_cache_size)
                 .time_to_live(Duration::from_hours(1))
+                .eviction_policy(EvictionPolicy::lru())
                 .build(),
             gloas_states: Cache::builder()
                 .max_capacity(8)

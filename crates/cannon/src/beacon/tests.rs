@@ -229,3 +229,35 @@ fn block_root_matches_canonical_root_for_every_fork() {
         assert_eq!(block, original, "{fork}");
     }
 }
+
+#[tokio::test]
+async fn a_full_envelope_cache_keeps_the_archive_window_just_read() {
+    let archive = BlockArchiveConfig {
+        enabled: true,
+        url: "http://127.0.0.1:9".into(),
+        range_slots: 256,
+        ..BlockArchiveConfig::default()
+    };
+    let node = BeaconNode::new(
+        "mock",
+        &BeaconConfig {
+            address: "http://127.0.0.1:9".into(),
+            block_cache_size: 256,
+            ..BeaconConfig::default()
+        },
+        &archive,
+        "mocknet",
+    )
+    .unwrap();
+    for window in 0..3u64 {
+        let slots = window * 256..(window + 1) * 256;
+        for slot in slots.clone() {
+            node.envelopes.insert(slot.to_string(), None).await;
+        }
+        node.envelopes.run_pending_tasks().await;
+        let cached = slots
+            .filter(|s| node.envelopes.contains_key(&s.to_string()))
+            .count();
+        assert_eq!(cached, 256, "window {window}");
+    }
+}

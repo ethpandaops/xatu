@@ -73,8 +73,7 @@ jobs:
           apt-get install -y --no-install-recommends cmake protobuf-compiler libprotobuf-dev libssl-dev libzstd-dev zlib1g-dev mold zstd
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: release-${{ matrix.arch }}
-          key: ${{ hashFiles('Cargo.toml') }}
+          key: release-${{ matrix.arch }}-${{ hashFiles('Cargo.toml') }}
           cache-on-failure: false
       - name: Build
         env:

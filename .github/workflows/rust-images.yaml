@@ -35,6 +35,10 @@ on:
         description: Push the images; false only checks that they build
         type: boolean
         default: true
+      build-images:
+        description: Build container images after compiling the binaries; false only seeds binary caches
+        type: boolean
+        default: true
     outputs:
       pairs:
         description: tag@digest for every pushed tag, for the caller to attest
@@ -74,8 +78,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: release-${{ matrix.arch }}-${{ hashFiles('Cargo.toml') }}
-          save-if: ${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') }}
-          cache-on-failure: false
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+          cache-on-failure: ${{ github.ref == 'refs/heads/master' }}
       - name: Build
         env:
           XATU_RELEASE: ${{ inputs.version }}
@@ -85,6 +89,7 @@ jobs:
           install -D -m 0755 target/release/xatu "${GITHUB_WORKSPACE}/dist/xatu"
           "${GITHUB_WORKSPACE}/dist/xatu" --version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.build-images
         with:
           name: xatu-linux-${{ matrix.arch }}
           path: dist/xatu
@@ -95,6 +100,7 @@ jobs:
   image:
     name: Build images (${{ matrix.arch }})
     needs: binary
+    if: inputs.build-images
     strategy:
       matrix:
         include:
@@ -209,7 +215,7 @@ jobs:
   manifests:
     name: Publish manifests
     needs: image
-    if: inputs.push
+    if: inputs.build-images && inputs.push
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read

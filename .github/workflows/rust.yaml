@@ -60,7 +60,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
@@ -322,7 +322,7 @@ jobs:
         with:
           key: check-${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/master' }}
-          cache-on-failure: false
+          cache-on-failure: ${{ github.ref == 'refs/heads/master' }}
       - name: Clippy (with inline PR annotations)
         run: |
           set +e
@@ -397,7 +397,7 @@ jobs:
         with:
           key: test-${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/master' }}
-          cache-on-failure: false
+          cache-on-failure: ${{ github.ref == 'refs/heads/master' }}
       - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: cargo-nextest
@@ -508,7 +508,7 @@ jobs:
         with:
           key: ci-bin-${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/master' }}
-          cache-on-failure: false
+          cache-on-failure: ${{ github.ref == 'refs/heads/master' }}
       - name: Build xatu (ci profile)
         env:
           XATU_RELEASE: ci

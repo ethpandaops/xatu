@@ -1,28 +1,105 @@
 name: Build cache
 
-# Refreshes the ref-agnostic cryo-builder registry caches in GHCR whenever
-# Dockerfile or cryo patches change on master. Releases and branch builds
-# consume these caches so cryo is never recompiled unless CRYO_GIT_REF or
-# deploy/cryo patches change.
+# Seeds master-scoped caches that releases, release/* branches, and PRs read:
+# - cryo-builder GHCR registry caches when Dockerfile or deploy/cryo/** change
+# - release-amd64 / release-arm64 Cargo caches when dependencies or toolchain change
 on:
   push:
     branches: [master]
     paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/*/Cargo.toml'
+      - 'crates/clickhouse/rowgen/Cargo.toml'
+      - 'rust-toolchain.toml'
       - 'Dockerfile'
       - 'deploy/cryo/**'
       - '.github/workflows/build-cache.yaml'
+      - '.github/workflows/rust-images.yaml'
   workflow_dispatch:
+    inputs:
+      seed_release_cache:
+        description: Seed release-amd64 and release-arm64 Cargo caches
+        type: boolean
+        default: true
+      seed_cryo_cache:
+        description: Refresh cryo-builder GHCR registry caches
+        type: boolean
+        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
 jobs:
+  scope:
+    name: Determine caches to refresh
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.resolve.outputs.release }}
+      cryo: ${{ steps.resolve.outputs.cryo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Resolve changed cache targets
+        id: resolve
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          IN_RELEASE: ${{ inputs.seed_release_cache }}
+          IN_CRYO: ${{ inputs.seed_cryo_cache }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            echo "release=${IN_RELEASE:-true}" >> "$GITHUB_OUTPUT"
+            echo "cryo=${IN_CRYO:-true}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]]; then
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          else
+            changed=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+          fi
+          release=false
+          cryo=false
+          if grep -qE '^(Cargo\.(toml|lock)|crates/.*/Cargo\.toml|rust-toolchain\.toml|\.github/workflows/(build-cache|rust-images)\.yaml)$' <<<"$changed"; then
+            release=true
+          fi
+          if grep -qE '^(Dockerfile|deploy/cryo/|\.github/workflows/build-cache\.yaml)$' <<<"$changed"; then
+            cryo=true
+          fi
+          echo "release=${release} cryo=${cryo}"
+          echo "release=${release}" >> "$GITHUB_OUTPUT"
+          echo "cryo=${cryo}" >> "$GITHUB_OUTPUT"
+
+  release-cache:
+    name: Seed release Cargo caches
+    needs: scope
+    if: github.ref == 'refs/heads/master' && needs.scope.outputs.release == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/rust-images.yaml
+    with:
+      ref: ${{ github.sha }}
+      version: master
+      commit: ${{ github.sha }}
+      push: false
+      build-images: false
+
   cryo-cache:
     name: Refresh cryo-builder cache (${{ matrix.arch }})
-    if: github.ref == 'refs/heads/master'
+    needs: scope
+    if: github.ref == 'refs/heads/master' && needs.scope.outputs.cryo == 'true'
     strategy:
       matrix:
         include:

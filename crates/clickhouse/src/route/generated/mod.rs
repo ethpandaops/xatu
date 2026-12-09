@@ -84,9 +84,16 @@ pub(crate) mod canonical_beacon_validators;
 pub(crate) mod canonical_beacon_validators_pubkeys;
 pub(crate) mod canonical_beacon_validators_withdrawal_credentials;
 pub(crate) mod canonical_execution_address_appearances;
+pub(crate) mod canonical_execution_bal_accounts;
+pub(crate) mod canonical_execution_bal_balance_changes;
+pub(crate) mod canonical_execution_bal_code_changes;
+pub(crate) mod canonical_execution_bal_nonce_changes;
+pub(crate) mod canonical_execution_bal_storage_changes;
+pub(crate) mod canonical_execution_bal_storage_reads;
 pub(crate) mod canonical_execution_balance_diffs;
 pub(crate) mod canonical_execution_balance_reads;
 pub(crate) mod canonical_execution_block;
+pub(crate) mod canonical_execution_code_diffs;
 pub(crate) mod canonical_execution_contracts;
 pub(crate) mod canonical_execution_erc20_transfers;
 pub(crate) mod canonical_execution_erc721_transfers;
@@ -95,10 +102,13 @@ pub(crate) mod canonical_execution_logs;
 pub(crate) mod canonical_execution_native_transfers;
 pub(crate) mod canonical_execution_nonce_diffs;
 pub(crate) mod canonical_execution_nonce_reads;
+pub(crate) mod canonical_execution_receipt;
 pub(crate) mod canonical_execution_storage_diffs;
 pub(crate) mod canonical_execution_storage_reads;
 pub(crate) mod canonical_execution_traces;
 pub(crate) mod canonical_execution_transaction;
+pub(crate) mod canonical_execution_transaction_gas;
+pub(crate) mod canonical_execution_withdrawal;
 pub(crate) mod consensus_engine_api_get_blobs;
 pub(crate) mod consensus_engine_api_new_payload;
 pub(crate) mod execution_block_metrics;
@@ -227,9 +237,16 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_validators_pubkeys::route(),
         canonical_beacon_validators_withdrawal_credentials::route(),
         canonical_execution_address_appearances::route(),
+        canonical_execution_bal_accounts::route(),
+        canonical_execution_bal_balance_changes::route(),
+        canonical_execution_bal_code_changes::route(),
+        canonical_execution_bal_nonce_changes::route(),
+        canonical_execution_bal_storage_changes::route(),
+        canonical_execution_bal_storage_reads::route(),
         canonical_execution_balance_diffs::route(),
         canonical_execution_balance_reads::route(),
         canonical_execution_block::route(),
+        canonical_execution_code_diffs::route(),
         canonical_execution_contracts::route(),
         canonical_execution_erc20_transfers::route(),
         canonical_execution_erc721_transfers::route(),
@@ -238,10 +255,13 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_execution_native_transfers::route(),
         canonical_execution_nonce_diffs::route(),
         canonical_execution_nonce_reads::route(),
+        canonical_execution_receipt::route(),
         canonical_execution_storage_diffs::route(),
         canonical_execution_storage_reads::route(),
         canonical_execution_traces::route(),
+        canonical_execution_transaction_gas::route(),
         canonical_execution_transaction::route(),
+        canonical_execution_withdrawal::route(),
         consensus_engine_api_get_blobs::route(),
         consensus_engine_api_new_payload::route(),
         execution_block_metrics::route(),

@@ -1,69 +1,74 @@
-use std::{collections::HashMap, fs::File, path::PathBuf};
+use std::collections::HashMap;
 
-use anyhow::{Context, Result, bail};
-use arrow::{
-    array::{
-        Array, ArrayRef, AsArray, BooleanArray, LargeStringArray, RecordBatch, StringArray, StringViewArray,
-        UInt64Array,
-    },
-    compute::cast,
-    datatypes::{DataType, UInt64Type},
-};
-use parquet::arrow::{ProjectionMask, arrow_reader::ParquetRecordBatchReaderBuilder};
+use anyhow::{Result, bail};
+use cryo_freeze::polars::prelude::{DataType, Series};
 
 use crate::util::strv;
 
-#[derive(Clone, Copy)]
+use super::cryo::Frame;
+
+/// The type a dataset expects one of cryo's columns to hold. `Str` covers cryo's hex-encoded
+/// binary columns, `Int` any of its integer widths, and `U256` a value cryo renders as a decimal
+/// string in a column named after it with `_string` appended.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Kind {
     Str,
     Int,
     Bool,
+    U256,
 }
 
-use Kind::{Bool, Int, Str};
+use Kind::{Bool, Int, Str, U256};
 
-enum Col {
-    Str(StringArray),
-    LargeStr(LargeStringArray),
-    StrView(StringViewArray),
-    Int(UInt64Array),
-    Bool(BooleanArray),
+/// The name of the frame column a field is read from. cryo renders a u256 as a decimal string in
+/// `<column>_string` when it is asked for one, and the dataset names the column cryo was asked
+/// for, so the two are the same name everywhere else.
+pub(super) fn frame_column(name: &str, kind: Kind) -> String {
+    match kind {
+        U256 => format!("{name}_string"),
+        _ => name.to_string(),
+    }
+}
+
+/// One of a collection's columns. Strings borrow from the collection they were read out of;
+/// cryo renders the binary and u256 columns the datasets want as text.
+pub(super) enum Col<'a> {
+    Str(Vec<Option<&'a str>>),
+    Int(Vec<Option<u64>>),
+    Bool(Vec<Option<bool>>),
     Missing,
 }
 
-struct Batch {
+/// The rows of one collection, as the columns a dataset asked for.
+pub(crate) struct Rows<'a> {
     len: usize,
-    cols: HashMap<&'static str, Col>,
+    cols: HashMap<&'static str, Col<'a>>,
 }
 
-pub(crate) struct Rows {
-    batches: Vec<Batch>,
-}
+impl<'a> Rows<'a> {
+    pub(super) fn new(len: usize, cols: HashMap<&'static str, Col<'a>>) -> Self {
+        Self { len, cols }
+    }
 
-impl Rows {
-    pub(super) fn iter(&self) -> impl Iterator<Item = Row<'_>> {
-        self.batches
-            .iter()
-            .flat_map(|batch| (0..batch.len).map(move |i| Row { batch, i }))
+    pub(super) fn iter(&'a self) -> impl Iterator<Item = Row<'a>> {
+        (0..self.len).map(move |i| Row { rows: self, i })
     }
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Row<'a> {
-    batch: &'a Batch,
+    rows: &'a Rows<'a>,
     i: usize,
 }
 
 impl<'a> Row<'a> {
-    fn col(&self, name: &str) -> &'a Col {
-        self.batch.cols.get(name).unwrap_or(&Col::Missing)
+    fn col(&self, name: &str) -> &'a Col<'a> {
+        self.rows.cols.get(name).unwrap_or(&Col::Missing)
     }
 
     pub(super) fn str_ref(&self, name: &str) -> &'a str {
         match self.col(name) {
-            Col::Str(a) if a.is_valid(self.i) => a.value(self.i),
-            Col::LargeStr(a) if a.is_valid(self.i) => a.value(self.i),
-            Col::StrView(a) if a.is_valid(self.i) => a.value(self.i),
+            Col::Str(values) => values.get(self.i).copied().flatten().unwrap_or_default(),
             _ => "",
         }
     }
@@ -81,7 +86,7 @@ impl<'a> Row<'a> {
 
     pub(super) fn opt_u(&self, name: &str) -> Option<u64> {
         match self.col(name) {
-            Col::Int(a) if a.is_valid(self.i) => Some(a.value(self.i)),
+            Col::Int(values) => values.get(self.i).copied().flatten(),
             _ => None,
         }
     }
@@ -94,68 +99,90 @@ impl<'a> Row<'a> {
         self.u(name) as u32
     }
 
+    pub(super) fn opt_b(&self, name: &str) -> Option<bool> {
+        match self.col(name) {
+            Col::Bool(values) => values.get(self.i).copied().flatten(),
+            _ => None,
+        }
+    }
+
     pub(super) fn b(&self, name: &str) -> bool {
         match self.col(name) {
-            Col::Bool(a) => a.is_valid(self.i) && a.value(self.i),
+            Col::Bool(values) => values.get(self.i).copied().flatten().unwrap_or(false),
             _ => false,
         }
     }
 }
 
-pub(super) fn read(files: &[PathBuf], fields: &'static [(&'static str, Kind)]) -> Result<Rows> {
-    let mut batches = Vec::new();
-    for file in files {
-        batches.extend(
-            read_file(file, fields).with_context(|| format!("failed to read parquet {}", file.display()))?,
-        );
-    }
-    Ok(Rows { batches })
-}
-
-fn read_file(path: &PathBuf, fields: &'static [(&'static str, Kind)]) -> Result<Vec<Batch>> {
-    let builder = ParquetRecordBatchReaderBuilder::try_new(File::open(path)?)?;
-    let schema = builder.schema().clone();
-    let roots: Vec<usize> = fields
-        .iter()
-        .filter_map(|(name, _)| schema.index_of(name).ok())
-        .collect();
-    let mask = ProjectionMask::roots(builder.parquet_schema(), roots);
-    let reader = builder.with_projection(mask).build()?;
-    let mut out = Vec::new();
-    for batch in reader {
-        out.push(convert(&batch?, fields)?);
-    }
-    Ok(out)
-}
-
-fn convert(batch: &RecordBatch, fields: &'static [(&'static str, Kind)]) -> Result<Batch> {
+pub(super) fn read<'a>(frame: &'a Frame, fields: &'static [(&'static str, Kind)]) -> Result<Rows<'a>> {
+    let frame = frame.dataframe();
     let mut cols = HashMap::with_capacity(fields.len());
     for (name, kind) in fields {
-        let Some(array) = batch.column_by_name(name) else {
-            cols.insert(*name, Col::Missing);
-            continue;
+        let column = frame_column(name, *kind);
+        let col = match frame.column(&column) {
+            Ok(values) => column_values(&column, values.as_materialized_series(), *kind)?,
+            Err(_) => Col::Missing,
         };
-        cols.insert(*name, column(name, array, *kind)?);
+        cols.insert(*name, col);
     }
-    Ok(Batch {
-        len: batch.num_rows(),
-        cols,
-    })
+    Ok(Rows::new(frame.height(), cols))
 }
 
-fn column(name: &str, array: &ArrayRef, kind: Kind) -> Result<Col> {
-    let dt = array.data_type();
+fn column_values<'a>(name: &str, series: &'a Series, kind: Kind) -> Result<Col<'a>> {
+    let dtype = series.dtype();
     let col = match kind {
-        Str if *dt == DataType::Utf8 => Col::Str(array.as_string::<i32>().clone()),
-        Str if *dt == DataType::LargeUtf8 => Col::LargeStr(array.as_string::<i64>().clone()),
-        Str if *dt == DataType::Utf8View => Col::StrView(array.as_string_view().clone()),
-        Int if dt.is_integer() => Col::Int(
-            cast(array, &DataType::UInt64)?
-                .as_primitive::<UInt64Type>()
-                .clone(),
-        ),
-        Bool if *dt == DataType::Boolean => Col::Bool(array.as_boolean().clone()),
-        _ => bail!("column {name} has unexpected type {dt}"),
+        Str | U256 if dtype == &DataType::String => Col::Str(series.str()?.iter().collect()),
+        Int if dtype.is_integer() => Col::Int(series.cast(&DataType::UInt64)?.u64()?.iter().collect()),
+        Bool if dtype == &DataType::Boolean => Col::Bool(series.bool()?.iter().collect()),
+        _ => bail!("column {name} has unexpected type {dtype}"),
     };
     Ok(col)
+}
+
+#[cfg(test)]
+mod tests {
+    use cryo_freeze::polars::prelude::{Column, DataFrame, NamedFrom};
+
+    use super::*;
+    use crate::execution::datasets::{ALL, Dataset};
+
+    fn frame(columns: Vec<Series>) -> Frame {
+        let height = columns.first().map_or(0, |series| series.len());
+        let columns = columns.into_iter().map(Column::from).collect();
+        Frame::new(DataFrame::new(height, columns).unwrap())
+    }
+
+    fn dataset(cryo_name: &str) -> &'static Dataset {
+        ALL.iter().find(|d| d.cryo_name == cryo_name).unwrap()
+    }
+
+    #[test]
+    fn reads_the_columns_a_dataset_asked_for() {
+        let frame = frame(vec![
+            Series::new("block_number".into(), [7u32, 8]),
+            Series::new("block_hash".into(), ["0xaa", "0xbb"]),
+            Series::new("chain_id".into(), [1u64, 1]),
+        ]);
+
+        let rows = dataset("blocks").read(&frame).unwrap();
+
+        let payloads = dataset("blocks").payloads(&rows, 100);
+        let [xatu_proto::xatu::decorated_event::Data::ExecutionCanonicalBlock(blocks)] = payloads.as_slice()
+        else {
+            unreachable!("blocks payload");
+        };
+        let numbers: Vec<u64> = blocks.blocks.iter().map(|b| b.block_number).collect();
+        assert_eq!(numbers, vec![7, 8]);
+        assert_eq!(blocks.blocks[0].block_hash, "0xaa");
+        assert!(blocks.blocks[0].parent_hash.is_none());
+    }
+
+    #[test]
+    fn rejects_columns_of_the_wrong_type() {
+        let frame = frame(vec![Series::new("block_number".into(), ["1", "2"])]);
+
+        let err = dataset("blocks").read(&frame).err().unwrap();
+
+        assert_eq!(err.to_string(), "column block_number has unexpected type str");
+    }
 }

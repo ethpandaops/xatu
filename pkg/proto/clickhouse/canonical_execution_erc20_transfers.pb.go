@@ -20,7 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Contains canonical execution erc20 transfer data.
+// Contains canonical execution ERC20 transfers data. Rows collected before this migration on a chain past Glamsterdam also hold EIP-7708 ETH transfer logs, which are not ERC-20 transfers and are no longer collected here
 type CanonicalExecutionErc20Transfers struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

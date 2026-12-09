@@ -56,6 +56,13 @@ pub fn parse_uuid(raw: &str) -> uuid::Uuid {
     uuid::Uuid::parse_str(raw).unwrap_or_default()
 }
 
+/// A transaction's fee cap, taken from the nullable value and falling back to the deprecated
+/// non-nullable field for an event written before it existed. Types 0 and 1 sign a gas price
+/// rather than a cap, so a zero from the old field is absent rather than a cap of zero.
+pub fn fee_cap(value: Option<u64>, deprecated: u64, transaction_type: u32) -> Option<u64> {
+    value.or_else(|| (!matches!(transaction_type, 0 | 1)).then_some(deprecated))
+}
+
 pub fn nullable_builder_index(raw: u64) -> Option<u64> {
     (raw != BUILDER_INDEX_SELF_BUILT).then_some(raw)
 }
@@ -214,6 +221,20 @@ mod tests {
     #[test]
     fn seahash_matches_the_reference() {
         assert_eq!(seahash64("to be or not to be"), 1_988_685_042_348_123_509);
+    }
+
+    // A cannon that predates the wrappers writes only the deprecated uint64 fields, where a zero
+    // on a type that signs a gas price means "no cap" and a zero on any other type is a real cap.
+    #[test]
+    fn a_fee_cap_falls_back_to_the_deprecated_field_by_transaction_type() {
+        assert_eq!(fee_cap(Some(7), 0, 2), Some(7));
+        assert_eq!(fee_cap(Some(0), 9, 2), Some(0));
+        assert_eq!(fee_cap(None, 9, 2), Some(9));
+        assert_eq!(fee_cap(None, 0, 2), Some(0));
+        assert_eq!(fee_cap(None, 0, 0), None);
+        assert_eq!(fee_cap(None, 0, 1), None);
+        // A type that signs a cap keeps it even when the writer also sent the wrapper as absent.
+        assert_eq!(fee_cap(None, 3, 4), Some(3));
     }
 
     #[test]

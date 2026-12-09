@@ -21,6 +21,16 @@ pub(crate) struct Batch {
     pub(crate) state_root: Nullable<FixedStr<66>>,
     pub(crate) blob_gas_used: Nullable<Col<u64>>,
     pub(crate) excess_blob_gas: Nullable<Col<u64>>,
+    pub(crate) parent_beacon_block_root: Nullable<FixedStr<66>>,
+    pub(crate) requests_hash: Nullable<FixedStr<66>>,
+    pub(crate) block_access_list_hash: Nullable<FixedStr<66>>,
+    pub(crate) slot_number: Nullable<Col<u64>>,
+    pub(crate) transactions_root: Nullable<FixedStr<66>>,
+    pub(crate) receipts_root: Nullable<FixedStr<66>>,
+    pub(crate) logs_bloom: Nullable<StrCol>,
+    pub(crate) mix_hash: Nullable<FixedStr<66>>,
+    pub(crate) withdrawals_root: Nullable<FixedStr<66>>,
+    pub(crate) size: Nullable<Col<u64>>,
     pub(crate) rows: usize,
 }
 
@@ -42,6 +52,16 @@ impl crate::route::GeneratedBatch for Batch {
         "state_root",
         "blob_gas_used",
         "excess_blob_gas",
+        "parent_beacon_block_root",
+        "requests_hash",
+        "block_access_list_hash",
+        "slot_number",
+        "transactions_root",
+        "receipts_root",
+        "logs_bloom",
+        "mix_hash",
+        "withdrawals_root",
+        "size",
     ];
 
     fn rows(&self) -> usize {
@@ -64,6 +84,18 @@ impl crate::route::GeneratedBatch for Batch {
         self.state_root.encode_into(&mut b, "state_root")?;
         self.blob_gas_used.encode_into(&mut b, "blob_gas_used")?;
         self.excess_blob_gas.encode_into(&mut b, "excess_blob_gas")?;
+        self.parent_beacon_block_root
+            .encode_into(&mut b, "parent_beacon_block_root")?;
+        self.requests_hash.encode_into(&mut b, "requests_hash")?;
+        self.block_access_list_hash
+            .encode_into(&mut b, "block_access_list_hash")?;
+        self.slot_number.encode_into(&mut b, "slot_number")?;
+        self.transactions_root.encode_into(&mut b, "transactions_root")?;
+        self.receipts_root.encode_into(&mut b, "receipts_root")?;
+        self.logs_bloom.encode_into(&mut b, "logs_bloom")?;
+        self.mix_hash.encode_into(&mut b, "mix_hash")?;
+        self.withdrawals_root.encode_into(&mut b, "withdrawals_root")?;
+        self.size.encode_into(&mut b, "size")?;
         Ok(b)
     }
 
@@ -88,6 +120,22 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("state_root".into(), self.state_root.snap(i));
                 r.insert("blob_gas_used".into(), self.blob_gas_used.snap(i));
                 r.insert("excess_blob_gas".into(), self.excess_blob_gas.snap(i));
+                r.insert(
+                    "parent_beacon_block_root".into(),
+                    self.parent_beacon_block_root.snap(i),
+                );
+                r.insert("requests_hash".into(), self.requests_hash.snap(i));
+                r.insert(
+                    "block_access_list_hash".into(),
+                    self.block_access_list_hash.snap(i),
+                );
+                r.insert("slot_number".into(), self.slot_number.snap(i));
+                r.insert("transactions_root".into(), self.transactions_root.snap(i));
+                r.insert("receipts_root".into(), self.receipts_root.snap(i));
+                r.insert("logs_bloom".into(), self.logs_bloom.snap(i));
+                r.insert("mix_hash".into(), self.mix_hash.snap(i));
+                r.insert("withdrawals_root".into(), self.withdrawals_root.snap(i));
+                r.insert("size".into(), self.size.snap(i));
                 r
             })
             .collect()
@@ -148,6 +196,56 @@ impl Flatten for Batch {
             self.blob_gas_used.push(x.blob_gas_used.as_ref().map(|v| v.value));
             self.excess_blob_gas
                 .push(x.excess_blob_gas.as_ref().map(|v| v.value));
+            self.parent_beacon_block_root.push(
+                x.parent_beacon_block_root
+                    .as_ref()
+                    .map(|v| v.value.as_str())
+                    .filter(|v| !v.is_empty()),
+            );
+            self.requests_hash.push(
+                x.requests_hash
+                    .as_ref()
+                    .map(|v| v.value.as_str())
+                    .filter(|v| !v.is_empty()),
+            );
+            self.block_access_list_hash.push(
+                x.block_access_list_hash
+                    .as_ref()
+                    .map(|v| v.value.as_str())
+                    .filter(|v| !v.is_empty()),
+            );
+            self.slot_number.push(x.slot_number.as_ref().map(|v| v.value));
+            self.transactions_root.push(
+                x.transactions_root
+                    .as_ref()
+                    .map(|v| v.value.as_str())
+                    .filter(|v| !v.is_empty()),
+            );
+            self.receipts_root.push(
+                x.receipts_root
+                    .as_ref()
+                    .map(|v| v.value.as_str())
+                    .filter(|v| !v.is_empty()),
+            );
+            self.logs_bloom.push(
+                x.logs_bloom
+                    .as_ref()
+                    .map(|v| v.value.as_str())
+                    .filter(|v| !v.is_empty()),
+            );
+            self.mix_hash.push(
+                x.mix_hash
+                    .as_ref()
+                    .map(|v| v.value.as_str())
+                    .filter(|v| !v.is_empty()),
+            );
+            self.withdrawals_root.push(
+                x.withdrawals_root
+                    .as_ref()
+                    .map(|v| v.value.as_str())
+                    .filter(|v| !v.is_empty()),
+            );
+            self.size.push(x.size.as_ref().map(|v| v.value));
             self.rows += 1;
         }
         Ok(())

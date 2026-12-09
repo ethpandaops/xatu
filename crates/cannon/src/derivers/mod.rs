@@ -538,7 +538,7 @@ pub(super) mod tests {
 
     async fn deriver_on(cannon_type: CannonType, blocks: HashMap<u64, Vec<u8>>, network: &str) -> Deriver {
         let beacon = gloas_node_without_blobs(blocks, network).await;
-        let store = Store(Arc::new(std::sync::Mutex::new(None)));
+        let store = Store::new(None);
         let iterator = BackfillingCheckpoint::new(
             cannon_type,
             coordinator(&store).await,

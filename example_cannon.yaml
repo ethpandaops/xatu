@@ -67,21 +67,27 @@ ethereum:
   #   maxConcurrentFetches: 2
   #   rangeSlots: 256
   execution:
-    address: http://localhost:8545   # EL archive node; passed to cryo as ETH_RPC_URL (creds may be embedded: https://user:pass@host)
+    address: http://localhost:8545   # EL archive node; cryo extracts from it (creds may be embedded: https://user:pass@host)
 
-# cryo runner — the binary + extraction settings shared by all execution
-# derivers. maxConcurrentChunks showed no benefit in benchmarking; leave at 0.
+# cryo — the extraction settings shared by all execution derivers. Every deriver
+# collects through one connection, so requestsPerSecond and maxConcurrentRequests
+# are limits across the process, not per deriver.
 # requestsPerSecond 0 = unlimited (cap only to be polite on a shared RPC node;
-# the trace/read datasets are node-compute-bound, not rate-bound).
+# the trace/read datasets are node-compute-bound, not rate-bound). A node that
+# rate-limits fails a whole range once one request runs out of retries, so set
+# it below the node's limit: with every execution deriver on, mainnet takes
+# about 9.5 requests a block, so a backfill at these ranges needs about 5/s,
+# and head keeps up at 2/s.
+#
+# Memory: a process running every execution deriver here peaks at about 1.5 GB
+# on mainnet, most of it the six block access list derivers, whose share barely
+# falls with a smaller range. Give the pod at least 2 GiB, and more on a chain
+# with a higher gas limit, where a full block is several times a mainnet one.
 cryo:
-  binaryPath: cryo
-  outputDir: /tmp/xatu-cannon-cryo
-  compression: "zstd 1"
   requestsPerSecond: 0
-  maxConcurrentChunks: 0
-  maxConcurrentRequests: 0       # in-flight RPC requests per cryo process (0 = cryo's 100)
-  maxConcurrentRuns: 0           # cryo processes all execution derivers run at once (0 = no limit)
-  timeout: 30m                   # a cryo run still going after this is killed and its range retried
+  maxConcurrentRequests: 0       # in-flight RPC requests (0 = cryo's 100)
+  maxConcurrentRuns: 0           # collections all execution derivers run at once (0 = no limit)
+  timeout: 30m                   # a collection still going after this is abandoned and its range retried
 
 # Derivers are grouped by layer.
 derivers:
@@ -187,6 +193,17 @@ derivers:
   # so high-cardinality datasets use a smaller range to bound per-flush memory
   # (memory ~= maxRangeSize * rows_per_block). chunkSize (rows per event)
   # defaults to 100. toBlock 0 = backfill to genesis.
+  #
+  # Every deriver here reads from one execution node, and a node serves some of
+  # these datasets for recent blocks only: a state read or a block access list
+  # below what it keeps, or below the fork that introduced the data, is a range
+  # it will never serve. Such a range is skipped at the head, and parks the
+  # backfill where it is, since every block below it is as unavailable; the
+  # backfill is tried once more each time cannon starts, in case the node has
+  # been re-synced with deeper history. A range that merely failed is retried as
+  # before. A range that straddles the fork or the oldest block the node keeps
+  # keeps the blocks above it, which are found one block at a time; set toBlock
+  # to where the node's history starts when you know it to skip that search.
   execution:
     # low cardinality → larger range
     block:           { enabled: true, iterator: { maxRangeSize: 500, backfill: { enabled: true, toBlock: 0 } } }
@@ -200,6 +217,36 @@ derivers:
     balanceDiffs:    { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
     storageDiffs:    { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
     nonceDiffs:      { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
+    # code diffs are where an EIP-7702 delegation shows up: the authorisation a
+    # transaction signed is in the transaction's own authorization_* columns,
+    # the code it wrote is here. Enabled here, like the other state diffs, so it
+    # needs the same tracing archive node they do. Every row carries the whole
+    # bytecode, which does not compress, so on mainnet this is about 32 KB a
+    # block: 230 MB a day and 85 GB a year per replica, more than receipts.
+    codeDiffs:       { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: true, toBlock: 0 } } }
+    # one eth_getBlockReceipts / eth_getBlockByNumber per block, no tracing
+    #
+    # Enabled here, as the derivers above are: a plain node serves both.
+    #
+    # A receipt row per transaction, so on mainnet about 325 rows a block: 2.3M
+    # rows a day per network, 170-210 MB a day and 60-75 GB a year per replica
+    # at 75-90 bytes a row compressed. A full mainnet backfill is about 3 billion
+    # rows and 200-270 GB, which is why the backfill is off here: turn it on
+    # deliberately, and set toBlock to where you want it to stop.
+    receipts:        { enabled: true, iterator: { maxRangeSize: 250, backfill: { enabled: false, toBlock: 0 } } }
+    # 16 withdrawals a block and no request beyond the block cryo already
+    # fetches, so under 1 MB a day. A full backfill is about 153M rows and 1 GB
+    # for all of post-Shanghai history, and it still costs one
+    # eth_getBlockByNumber per block, so toBlock is the network's Shanghai block
+    # rather than 0: the 17M blocks below it have no withdrawals to collect.
+    withdrawals:     { enabled: true, iterator: { maxRangeSize: 500, backfill: { enabled: true, toBlock: 17034870 } } }
+    # the EIP-8037 execution/state gas split, from the top-level call-tracer
+    # frame of each transaction (debug_traceBlockByNumber with callTracer and
+    # onlyTopCall), which is the only place it exists: a block's gas_used is
+    # max(execution, state) and a receipt charges one figure that is neither
+    # sum, so the two no longer reconcile. One row per transaction, and off by default because the
+    # node has to serve debug_traceBlockByNumber.
+    transactionGas:  { enabled: false, iterator: { maxRangeSize: 100 } }
     # high cardinality / node-bound (trace_) → small range bounds the flush
     traces:             { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
     nativeTransfers:    { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
@@ -209,6 +256,33 @@ derivers:
     balanceReads:    { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
     storageReads:    { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
     nonceReads:      { enabled: true, iterator: { maxRangeSize: 100, backfill: { enabled: true, toBlock: 0 } } }
+    # EIP-7928 block access lists (Glamsterdam). One eth_getBlockAccessList per
+    # block answers all six, and no tracing archive node is needed, so these
+    # cover post-fork what the trace-backed diffs and storage reads above cover.
+    # balAccounts is every account the list names, including the ones the block
+    # only touched, which have no row in the other five. The six derivers share
+    # a collection only while they are on the same range, so give them the same
+    # maxRangeSize.
+    #
+    # About 3,060 rows a block on mainnet across the six, against 218 for
+    # receipts, so roughly 120 KB a block: 22M rows and 0.9 GB a day per replica
+    # per network, 320 GB a year. Disabled here for that as much as for the node
+    # they need.
+    #
+    # How far back a block access list can be asked for depends on the node: an
+    # archive node, or one configured to retain them, serves the full post-fork
+    # range, while a pruned one serves a window of recent blocks and fails
+    # outside it. Not every node says which failure it is — reth reports a state
+    # history too shallow to re-execute from as an ordinary internal error, which
+    # is retried rather than parking the backfill — so turn backfill on when the
+    # node keeps the history, and set toBlock to where it starts when it does
+    # not.
+    balAccounts:       { enabled: false, iterator: { maxRangeSize: 100 } }
+    balStorageChanges: { enabled: false, iterator: { maxRangeSize: 100 } }
+    balStorageReads:   { enabled: false, iterator: { maxRangeSize: 100 } }
+    balBalanceChanges: { enabled: false, iterator: { maxRangeSize: 100 } }
+    balNonceChanges:   { enabled: false, iterator: { maxRangeSize: 100 } }
+    balCodeChanges:    { enabled: false, iterator: { maxRangeSize: 100 } }
 
 # Cannon writes BOTH consensus and execution canonical_* events directly to
 # clickhouse. The xatu-server output (type: xatu) is rejected at config

@@ -61,7 +61,6 @@ jobs:
       cannon_smoke: ${{ steps.scope.outputs.cannon_smoke }}
       sentry_smoke: ${{ steps.scope.outputs.sentry_smoke }}
       docker_verify: ${{ steps.scope.outputs.docker_verify }}
-      cryo_docker: ${{ steps.scope.outputs.cryo_docker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -164,13 +163,6 @@ jobs:
               - 'pkg/proto/**'
               - 'deploy/migrations/clickhouse/**'
               - 'Dockerfile'
-              - 'deploy/cryo/**'
-              - 'release.Dockerfile'
-              - '.github/workflows/rust.yaml'
-              - '.github/workflows/rust-images.yaml'
-            cryo_docker:
-              - 'Dockerfile'
-              - 'deploy/cryo/**'
               - 'release.Dockerfile'
               - '.github/workflows/rust.yaml'
               - '.github/workflows/rust-images.yaml'
@@ -185,7 +177,6 @@ jobs:
           F_CANNON: ${{ steps.filter.outputs.cannon_smoke }}
           F_SENTRY: ${{ steps.filter.outputs.sentry_smoke }}
           F_DOCKER: ${{ steps.filter.outputs.docker_verify }}
-          F_CRYO: ${{ steps.filter.outputs.cryo_docker }}
         run: |
           set -euo pipefail
           if [[ "$EVENT" == "pull_request" ]]; then
@@ -195,7 +186,6 @@ jobs:
             cannon_smoke=${F_CANNON:-false}
             sentry_smoke=${F_SENTRY:-false}
             docker_verify=${F_DOCKER:-false}
-            cryo_docker=${F_CRYO:-false}
           elif [[ "$EVENT" == "workflow_dispatch" ]]; then
             rust=true
             features=true
@@ -203,7 +193,6 @@ jobs:
             cannon_smoke=${DISPATCH_SMOKE:-true}
             sentry_smoke=${DISPATCH_SMOKE:-true}
             docker_verify=true
-            cryo_docker=true
           else
             rust=true
             features=true
@@ -211,7 +200,6 @@ jobs:
             cannon_smoke=false
             sentry_smoke=false
             docker_verify=true
-            cryo_docker=false
           fi
 
           build_ci=false
@@ -227,7 +215,6 @@ jobs:
             echo "cannon_smoke=${cannon_smoke}"
             echo "sentry_smoke=${sentry_smoke}"
             echo "docker_verify=${docker_verify}"
-            echo "cryo_docker=${cryo_docker}"
           } >> "$GITHUB_OUTPUT"
 
           {
@@ -237,7 +224,7 @@ jobs:
             echo "| Rust fmt / deny / lint / test | \`${rust}\` |"
             echo "| Component feature matrix | \`${features}\` |"
             echo "| ClickHouse routes & rowgen | \`${routes}\` |"
-            echo "| Shared CI binary & container verify | \`${build_ci}\` (cryo: \`${cryo_docker}\`) |"
+            echo "| Shared CI binary & container verify | \`${build_ci}\` |"
             echo "| Cannon smoke test | \`${cannon_smoke}\` |"
             echo "| Sentry smoke test | \`${sentry_smoke}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -520,7 +507,6 @@ jobs:
           sparse-checkout: |
             release.Dockerfile
             Dockerfile
-            deploy/cryo/**
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -528,39 +514,14 @@ jobs:
           path: context
       - run: chmod 0755 context/xatu
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: needs.changes.outputs.cryo_docker == 'true'
-      - name: Verify Dockerfile and extract cryo binary
-        if: needs.changes.outputs.cryo_docker == 'true'
+      - name: Lint Dockerfile
+        run: docker buildx build --check .
+      - name: Verify distroless and debian images
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          patches=(deploy/cryo/*.patch)
-          if (( ${#patches[@]} )); then
-            chmod 0644 "${patches[@]}"
-          fi
-          docker buildx build --check .
-          docker buildx build . \
-            --file Dockerfile \
-            --target cryo-bin \
-            --platform linux/arm64 \
-            --cache-from type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo-arm64 \
-            --output type=local,dest=cryo-out
-          install -m 0755 cryo-out/cryo context/cryo
-      - name: Verify distroless, debian and cryo images
-        env:
-          CHECK_CRYO: ${{ needs.changes.outputs.cryo_docker }}
-        run: |
-          set -euo pipefail
-          targets=(distroless debian)
-          if [[ $CHECK_CRYO == true ]]; then
-            targets+=(cryo)
-          fi
-          for target in "${targets[@]}"; do
+          for target in distroless debian; do
             docker build context --file release.Dockerfile --target "$target" --tag "xatu-check:${target}"
             docker run --rm "xatu-check:${target}" --version
-            if [[ $target == cryo ]]; then
-              docker run --rm --entrypoint cryo "xatu-check:${target}" --version
-            fi
           done
 
   cannon-smoke-test:

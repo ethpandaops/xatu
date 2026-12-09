@@ -580,6 +580,41 @@ tables:
     each: payload.address_appearances
     convert:
     columns:
+  canonical_execution_bal_accounts:
+    events: [EXECUTION_CANONICAL_BAL_ACCOUNTS]
+    each: payload.bal_accounts
+    convert:
+    columns:
+  canonical_execution_bal_balance_changes:
+    events: [EXECUTION_CANONICAL_BAL_BALANCE_CHANGES]
+    each: payload.bal_balance_changes
+    convert:
+      transaction_hash: nonempty_opt
+    columns:
+      new_balance: 'u256_invalid(item.new_balance)'
+  canonical_execution_bal_code_changes:
+    events: [EXECUTION_CANONICAL_BAL_CODE_CHANGES]
+    each: payload.bal_code_changes
+    convert:
+      transaction_hash: nonempty_opt
+    columns:
+  canonical_execution_bal_nonce_changes:
+    events: [EXECUTION_CANONICAL_BAL_NONCE_CHANGES]
+    each: payload.bal_nonce_changes
+    convert:
+      transaction_hash: nonempty_opt
+    columns:
+  canonical_execution_bal_storage_changes:
+    events: [EXECUTION_CANONICAL_BAL_STORAGE_CHANGES]
+    each: payload.bal_storage_changes
+    convert:
+      transaction_hash: nonempty_opt
+    columns:
+  canonical_execution_bal_storage_reads:
+    events: [EXECUTION_CANONICAL_BAL_STORAGE_READS]
+    each: payload.bal_storage_reads
+    convert:
+    columns:
   canonical_execution_balance_diffs:
     events: [EXECUTION_CANONICAL_BALANCE_DIFFS]
     additional: eth_v2_beacon_block_bls_to_execution_change
@@ -605,6 +640,19 @@ tables:
       extra_data_string: hex_null
       parent_hash: nonempty_opt
       state_root: nonempty_opt
+      parent_beacon_block_root: nonempty_opt
+      requests_hash: nonempty_opt
+      block_access_list_hash: nonempty_opt
+      transactions_root: nonempty_opt
+      receipts_root: nonempty_opt
+      logs_bloom: nonempty_opt
+      mix_hash: nonempty_opt
+      withdrawals_root: nonempty_opt
+    columns:
+  canonical_execution_code_diffs:
+    events: [EXECUTION_CANONICAL_CODE_DIFFS]
+    each: payload.code_diffs
+    convert:
     columns:
   canonical_execution_contracts:
     events: [EXECUTION_CANONICAL_CONTRACTS]
@@ -662,6 +710,12 @@ tables:
     each: payload.nonce_reads
     convert:
     columns:
+  canonical_execution_receipt:
+    events: [EXECUTION_CANONICAL_RECEIPTS]
+    each: payload.receipts
+    convert:
+      contract_address: nonempty_opt
+    columns:
   canonical_execution_storage_diffs:
     events: [EXECUTION_CANONICAL_STORAGE_DIFFS]
     additional: eth_v1_events_attestation
@@ -689,6 +743,11 @@ tables:
       error: hex_null
     columns:
       action_value: 'u256_invalid(item.action_value)'
+  canonical_execution_withdrawal:
+    events: [EXECUTION_CANONICAL_WITHDRAWALS]
+    each: payload.withdrawals
+    convert:
+    columns:
   canonical_execution_transaction:
     events: [EXECUTION_CANONICAL_TRANSACTION]
     additional: libp2p_trace_gossipsub_partial_data_column_outcome
@@ -698,6 +757,17 @@ tables:
       input: hex_null
     columns:
       value: 'u256_invalid(item.value)'
+      max_priority_fee_per_gas_value: 'fee_cap(item.max_priority_fee_per_gas_value, item.max_priority_fee_per_gas, item.transaction_type)'
+      max_fee_per_gas_value: 'fee_cap(item.max_fee_per_gas_value, item.max_fee_per_gas, item.transaction_type)'
+      authorization_chain_ids: 'u256_list(pluck(item.authorization_list, chain_id))'
+      authorization_addresses: 'pluck(item.authorization_list, address)'
+      authorization_nonces: 'pluck(item.authorization_list, nonce)'
+      authorization_authorities: 'pluck(item.authorization_list, authority)'
+  canonical_execution_transaction_gas:
+    events: [EXECUTION_CANONICAL_TRANSACTION_GAS]
+    each: payload.transaction_gas
+    convert:
+    columns:
   consensus_engine_api_get_blobs:
     events: [CONSENSUS_ENGINE_API_GET_BLOBS]
     require:

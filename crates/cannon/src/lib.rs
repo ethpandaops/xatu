@@ -211,7 +211,7 @@ async fn run_derivers(
             ));
             let execution = if config.derivers.execution.any_enabled() {
                 tracing::info!("Execution-layer derivers enabled, firing them up");
-                execution::build(&config, &ctx, &coordinator, &beacon)
+                execution::build(&config, &ctx, &coordinator, &beacon)?
             } else {
                 Vec::new()
             };

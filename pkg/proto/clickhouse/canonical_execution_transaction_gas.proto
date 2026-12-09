@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is what the receipt charges, which is not their sum
+message CanonicalExecutionTransactionGas {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The block number
+  uint64 block_number = 12;
+  // The transaction index
+  uint64 transaction_index = 13;
+  // The transaction hash
+  string transaction_hash = 14;
+  // The gas the top-level call frame reports, which an EIP-8037 node reports as the gas the receipt charges. A node without the EIP-8037 trace fields can report the frame's own figure instead, which is the receipt's less the refund, so prefer canonical_execution_receipt.gas_used where the two disagree
+  uint64 gas_used = 15;
+  // What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields
+  google.protobuf.UInt64Value execution_gas_used = 16;
+  // What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields
+  google.protobuf.UInt64Value state_gas_used = 17;
+  // The transaction's execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields
+  google.protobuf.UInt64Value gas_refund = 18;
+  // The transaction's state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. No client is known to report it yet, so it is null on every row so far. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields
+  google.protobuf.UInt64Value state_gas_refund = 19;
+  // Ethereum network name
+  string meta_network_name = 20;
+}
+
+// Request for listing canonical_execution_transaction_gas records
+message ListCanonicalExecutionTransactionGasRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by block_number - The block number (ORDER BY column 2 - optional)
+  UInt64Filter block_number = 2;
+
+  // Filter by transaction_hash - The transaction hash (ORDER BY column 3 - optional)
+  StringFilter transaction_hash = 3;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4;
+  // Filter by transaction_index - The transaction index (optional)
+  UInt64Filter transaction_index = 5;
+  // Filter by gas_used - The gas the top-level call frame reports, which an EIP-8037 node reports as the gas the receipt charges. A node without the EIP-8037 trace fields can report the frame's own figure instead, which is the receipt's less the refund, so prefer canonical_execution_receipt.gas_used where the two disagree (optional)
+  UInt64Filter gas_used = 6;
+  // Filter by execution_gas_used - What the transaction contributed to the block's execution dimension (EIP-8037), before gas_refund is taken off it. Not a share of gas_used, and not an amount that adds up to it with state_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields (optional)
+  NullableUInt64Filter execution_gas_used = 7;
+  // Filter by state_gas_used - What the transaction contributed to the block's state dimension (EIP-8037), with state_gas_refund already taken off it, unlike execution_gas_used. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields (optional)
+  NullableUInt64Filter state_gas_used = 8;
+  // Filter by gas_refund - The transaction's execution gas refund (EIP-8037), which execution_gas_used does not have taken off it. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields (optional)
+  NullableUInt64Filter gas_refund = 9;
+  // Filter by state_gas_refund - The transaction's state gas refund (EIP-8037), which state_gas_used already has taken off it, so subtracting it again understates the state dimension. No client is known to report it yet, so it is null on every row so far. Null when the node does not report the split, which is every block before the fork and any node without the EIP-8037 trace fields (optional)
+  NullableUInt64Filter state_gas_refund = 10;
+
+  // The maximum number of canonical_execution_transaction_gas to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListCanonicalExecutionTransactionGas` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing canonical_execution_transaction_gas records
+message ListCanonicalExecutionTransactionGasResponse {
+  // The list of canonical_execution_transaction_gas.
+  repeated CanonicalExecutionTransactionGas canonical_execution_transaction_gas = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single canonical_execution_transaction_gas record by primary key
+message GetCanonicalExecutionTransactionGasRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single canonical_execution_transaction_gas record
+message GetCanonicalExecutionTransactionGasResponse {
+  CanonicalExecutionTransactionGas item = 1;
+}
+
+// Query canonical_execution_transaction_gas data
+service CanonicalExecutionTransactionGasService {
+  // List records | Contains the execution and state gas of each canonical execution transaction (EIP-8037). The only place the split exists: canonical_execution_block.gas_used is max(execution, state) and canonical_execution_transaction.gas_used is what the receipt charges, which is not their sum
+  rpc List(ListCanonicalExecutionTransactionGasRequest) returns (ListCanonicalExecutionTransactionGasResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetCanonicalExecutionTransactionGasRequest) returns (GetCanonicalExecutionTransactionGasResponse);
+}

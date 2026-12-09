@@ -518,6 +518,346 @@ func BuildListCanonicalExecutionBlockQuery(req *ListCanonicalExecutionBlockReque
 		}
 	}
 
+	// Add filter for column: parent_beacon_block_root
+	if req.ParentBeaconBlockRoot != nil {
+		switch filter := req.ParentBeaconBlockRoot.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("parent_beacon_block_root", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("parent_beacon_block_root", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("parent_beacon_block_root", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("parent_beacon_block_root", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("parent_beacon_block_root", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("parent_beacon_block_root", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("parent_beacon_block_root", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("parent_beacon_block_root", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("parent_beacon_block_root", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("parent_beacon_block_root")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("parent_beacon_block_root")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: requests_hash
+	if req.RequestsHash != nil {
+		switch filter := req.RequestsHash.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("requests_hash", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("requests_hash", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("requests_hash", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("requests_hash", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("requests_hash", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("requests_hash", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("requests_hash", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("requests_hash", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("requests_hash", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("requests_hash")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("requests_hash")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: block_access_list_hash
+	if req.BlockAccessListHash != nil {
+		switch filter := req.BlockAccessListHash.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("block_access_list_hash", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("block_access_list_hash", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("block_access_list_hash", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("block_access_list_hash", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("block_access_list_hash", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("block_access_list_hash", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("block_access_list_hash", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("block_access_list_hash", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("block_access_list_hash", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("block_access_list_hash")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("block_access_list_hash")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: slot_number
+	if req.SlotNumber != nil {
+		switch filter := req.SlotNumber.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("slot_number", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("slot_number", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("slot_number", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("slot_number", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("slot_number", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("slot_number", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("slot_number", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("slot_number", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("slot_number", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("slot_number")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("slot_number")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: transactions_root
+	if req.TransactionsRoot != nil {
+		switch filter := req.TransactionsRoot.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("transactions_root", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("transactions_root", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("transactions_root", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("transactions_root", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("transactions_root", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("transactions_root", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("transactions_root", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("transactions_root", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("transactions_root", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("transactions_root")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("transactions_root")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: receipts_root
+	if req.ReceiptsRoot != nil {
+		switch filter := req.ReceiptsRoot.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("receipts_root", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("receipts_root", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("receipts_root", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("receipts_root", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("receipts_root", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("receipts_root", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("receipts_root", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("receipts_root", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("receipts_root", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("receipts_root")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("receipts_root")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: logs_bloom
+	if req.LogsBloom != nil {
+		switch filter := req.LogsBloom.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("logs_bloom", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("logs_bloom", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("logs_bloom", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("logs_bloom", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("logs_bloom", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("logs_bloom", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("logs_bloom", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("logs_bloom", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("logs_bloom", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("logs_bloom")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("logs_bloom")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: mix_hash
+	if req.MixHash != nil {
+		switch filter := req.MixHash.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("mix_hash", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("mix_hash", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("mix_hash", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("mix_hash", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("mix_hash", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("mix_hash", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("mix_hash", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("mix_hash", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("mix_hash", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("mix_hash")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("mix_hash")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: withdrawals_root
+	if req.WithdrawalsRoot != nil {
+		switch filter := req.WithdrawalsRoot.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("withdrawals_root", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("withdrawals_root", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("withdrawals_root", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("withdrawals_root", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("withdrawals_root", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("withdrawals_root", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("withdrawals_root", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("withdrawals_root", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("withdrawals_root", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("withdrawals_root")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("withdrawals_root")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: size
+	if req.Size != nil {
+		switch filter := req.Size.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("size", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("size", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("size", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("size", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("size", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("size", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("size", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("size", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("size", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("size")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("size")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -543,7 +883,7 @@ func BuildListCanonicalExecutionBlockQuery(req *ListCanonicalExecutionBlockReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_date_time", "block_number", "block_hash", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "parent_hash", "state_root", "blob_gas_used", "excess_blob_gas"}
+		validFields := []string{"updated_date_time", "block_date_time", "block_number", "block_hash", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "parent_hash", "state_root", "blob_gas_used", "excess_blob_gas", "parent_beacon_block_root", "requests_hash", "block_access_list_hash", "slot_number", "transactions_root", "receipts_root", "logs_bloom", "mix_hash", "withdrawals_root", "size"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -555,7 +895,7 @@ func BuildListCanonicalExecutionBlockQuery(req *ListCanonicalExecutionBlockReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "NULLIF(`parent_hash`, repeat('\x00', 66)) AS `parent_hash`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "blob_gas_used", "excess_blob_gas"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "NULLIF(`parent_hash`, repeat('\x00', 66)) AS `parent_hash`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "blob_gas_used", "excess_blob_gas", "NULLIF(`parent_beacon_block_root`, repeat('\x00', 66)) AS `parent_beacon_block_root`", "NULLIF(`requests_hash`, repeat('\x00', 66)) AS `requests_hash`", "NULLIF(`block_access_list_hash`, repeat('\x00', 66)) AS `block_access_list_hash`", "slot_number", "NULLIF(`transactions_root`, repeat('\x00', 66)) AS `transactions_root`", "NULLIF(`receipts_root`, repeat('\x00', 66)) AS `receipts_root`", "logs_bloom", "NULLIF(`mix_hash`, repeat('\x00', 66)) AS `mix_hash`", "NULLIF(`withdrawals_root`, repeat('\x00', 66)) AS `withdrawals_root`", "size"}
 
 	return BuildParameterizedQuery("canonical_execution_block", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -575,7 +915,7 @@ func BuildGetCanonicalExecutionBlockQuery(req *GetCanonicalExecutionBlockRequest
 	orderByClause := " ORDER BY meta_network_name, block_number"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "NULLIF(`parent_hash`, repeat('\x00', 66)) AS `parent_hash`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "blob_gas_used", "excess_blob_gas"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "author", "gas_used", "gas_limit", "extra_data", "extra_data_string", "base_fee_per_gas", "meta_network_name", "NULLIF(`parent_hash`, repeat('\x00', 66)) AS `parent_hash`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "blob_gas_used", "excess_blob_gas", "NULLIF(`parent_beacon_block_root`, repeat('\x00', 66)) AS `parent_beacon_block_root`", "NULLIF(`requests_hash`, repeat('\x00', 66)) AS `requests_hash`", "NULLIF(`block_access_list_hash`, repeat('\x00', 66)) AS `block_access_list_hash`", "slot_number", "NULLIF(`transactions_root`, repeat('\x00', 66)) AS `transactions_root`", "NULLIF(`receipts_root`, repeat('\x00', 66)) AS `receipts_root`", "logs_bloom", "NULLIF(`mix_hash`, repeat('\x00', 66)) AS `mix_hash`", "NULLIF(`withdrawals_root`, repeat('\x00', 66)) AS `withdrawals_root`", "size"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_execution_block", columns, qb, orderByClause, 1, 0, options...)

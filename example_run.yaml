@@ -28,7 +28,7 @@ services:
       ethereum:
         beacon:
           address: http://localhost:5052
-        # Execution layer derivers need an execution client and cryo.
+        # Execution layer derivers need an execution client.
         # execution:
         #   address: http://localhost:8545
       # derivers:

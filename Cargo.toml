@@ -68,6 +68,7 @@ serde_yaml = "0.9.34"
 saphyr-parser = "0.4.1"
 snap = "1.1"
 thiserror = "2.0"
+percent-encoding = "2.3"
 tikv-jemallocator = "0.6"
 jemalloc_pprof = { version = "0.8", features = ["symbolize"] }
 tikv-jemalloc-ctl = { version = "0.6", features = ["profiling"] }
@@ -133,14 +134,16 @@ alloy-genesis = "2.7"
 alloy-rpc-client = { version = "2.7", default-features = false, features = ["reqwest", "ws"] }
 alloy-transport-http = { version = "2.7", default-features = false, features = ["reqwest", "reqwest-rustls-tls"] }
 alloy-transport = "2.7"
+alloy-provider = { version = "2.7", default-features = false }
 alloy-pubsub = "2.7"
 alloy-json-rpc = "2.7"
 moka = { version = "0.12.16", features = ["future"] }
 parking_lot = "0.12.5"
 sensitive_url = "0.1"
-arrow = { version = "60.2", default-features = false }
-parquet = { version = "60.2", default-features = false, features = ["arrow", "zstd", "lz4", "snap", "flate2-zlib-rs", "brotli"] }
 object_store = { version = "0.14.2", default-features = false, features = ["aws"] }
+# cryo extracts the execution-layer datasets. The fork carries the patches xatu needs and the
+# dependency versions that match this workspace; bump the rev here to upgrade it.
+cryo_freeze = { git = "https://github.com/ethpandaops/cryo", rev = "a6df03c7c9996fbc88d7a5f4822ec5d595755788" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

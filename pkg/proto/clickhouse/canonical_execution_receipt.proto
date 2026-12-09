@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains canonical execution receipt data.
+message CanonicalExecutionReceipt {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The block number
+  uint64 block_number = 12;
+  // The transaction index
+  uint64 transaction_index = 13;
+  // The transaction hash
+  string transaction_hash = 14;
+  // The address the transaction created, set even when the creation reverted, which is what the node reports. Null on a transaction that created none
+  google.protobuf.StringValue contract_address = 15;
+  // The gas used by this transaction and every transaction before it in the block, as the receipt charges it. After EIP-8037 the last value of a block is not the block's gas_used, which is max(sum of execution gas, sum of state gas): it can overstate it substantially
+  uint64 cumulative_gas_used = 16;
+  // The gas used by the transaction
+  uint64 gas_used = 17;
+  // The gas price the transaction actually paid. Null when the node serves no effective gas price for the receipt
+  google.protobuf.UInt64Value effective_gas_price = 18;
+  // The blob gas used by the transaction (EIP-4844). Null on a transaction that carries no blobs
+  google.protobuf.UInt64Value blob_gas_used = 19;
+  // The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost. Null on a transaction that carries no blobs
+  google.protobuf.UInt64Value blob_gas_price = 20;
+  // The bloom filter over the logs of the transaction, in hex
+  string logs_bloom = 21;
+  // Whether the transaction succeeded. Null when the node serves no status, which is what a receipt from before EIP-658 commits a post-state root instead of. Whether a node reports a status for such a receipt anyway is up to the node, so this is not a fork boundary
+  google.protobuf.BoolValue status = 22;
+  // The transaction type
+  uint32 transaction_type = 23;
+  // Ethereum network name
+  string meta_network_name = 24;
+}
+
+// Request for listing canonical_execution_receipt records
+message ListCanonicalExecutionReceiptRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by block_number - The block number (ORDER BY column 2 - optional)
+  UInt64Filter block_number = 2;
+
+  // Filter by transaction_hash - The transaction hash (ORDER BY column 3 - optional)
+  StringFilter transaction_hash = 3;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4;
+  // Filter by transaction_index - The transaction index (optional)
+  UInt64Filter transaction_index = 5;
+  // Filter by contract_address - The address the transaction created, set even when the creation reverted, which is what the node reports. Null on a transaction that created none (optional)
+  NullableStringFilter contract_address = 6;
+  // Filter by cumulative_gas_used - The gas used by this transaction and every transaction before it in the block, as the receipt charges it. After EIP-8037 the last value of a block is not the block's gas_used, which is max(sum of execution gas, sum of state gas): it can overstate it substantially (optional)
+  UInt64Filter cumulative_gas_used = 7;
+  // Filter by gas_used - The gas used by the transaction (optional)
+  UInt64Filter gas_used = 8;
+  // Filter by effective_gas_price - The gas price the transaction actually paid. Null when the node serves no effective gas price for the receipt (optional)
+  NullableUInt64Filter effective_gas_price = 9;
+  // Filter by blob_gas_used - The blob gas used by the transaction (EIP-4844). Null on a transaction that carries no blobs (optional)
+  NullableUInt64Filter blob_gas_used = 10;
+  // Filter by blob_gas_price - The price the transaction paid per blob gas (EIP-4844). With blob_gas_used, what the blobs cost. Null on a transaction that carries no blobs (optional)
+  NullableUInt64Filter blob_gas_price = 11;
+  // Filter by logs_bloom - The bloom filter over the logs of the transaction, in hex (optional)
+  StringFilter logs_bloom = 12;
+  // Filter by status - Whether the transaction succeeded. Null when the node serves no status, which is what a receipt from before EIP-658 commits a post-state root instead of. Whether a node reports a status for such a receipt anyway is up to the node, so this is not a fork boundary (optional)
+  NullableBoolFilter status = 13;
+  // Filter by transaction_type - The transaction type (optional)
+  UInt32Filter transaction_type = 14;
+
+  // The maximum number of canonical_execution_receipt to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListCanonicalExecutionReceipt` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing canonical_execution_receipt records
+message ListCanonicalExecutionReceiptResponse {
+  // The list of canonical_execution_receipt.
+  repeated CanonicalExecutionReceipt canonical_execution_receipt = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single canonical_execution_receipt record by primary key
+message GetCanonicalExecutionReceiptRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single canonical_execution_receipt record
+message GetCanonicalExecutionReceiptResponse {
+  CanonicalExecutionReceipt item = 1;
+}
+
+// Query canonical_execution_receipt data
+service CanonicalExecutionReceiptService {
+  // List records | Contains canonical execution receipt data.
+  rpc List(ListCanonicalExecutionReceiptRequest) returns (ListCanonicalExecutionReceiptResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetCanonicalExecutionReceiptRequest) returns (GetCanonicalExecutionReceiptResponse);
+}

@@ -312,7 +312,17 @@ fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
         | N::ExecutionCanonicalStorageReads
         | N::ExecutionCanonicalNonceReads
         | N::ExecutionCanonicalFourByteCounts
-        | N::ExecutionCanonicalAddressAppearances => return None,
+        | N::ExecutionCanonicalAddressAppearances
+        | N::ExecutionCanonicalBalStorageChanges
+        | N::ExecutionCanonicalBalStorageReads
+        | N::ExecutionCanonicalBalBalanceChanges
+        | N::ExecutionCanonicalBalNonceChanges
+        | N::ExecutionCanonicalBalCodeChanges
+        | N::ExecutionCanonicalBalAccounts
+        | N::ExecutionCanonicalCodeDiffs
+        | N::ExecutionCanonicalReceipts
+        | N::ExecutionCanonicalWithdrawals
+        | N::ExecutionCanonicalTransactionGas => return None,
     })
 }
 

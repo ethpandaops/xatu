@@ -6,7 +6,7 @@ name: Build branch image
 #
 #   <name>, <name>-<sha7>                distroless, amd64 + arm64
 #   <name>-debian, <name>-<sha7>-debian  debian, amd64 + arm64
-#   <name>-cryo, <name>-<sha7>-cryo      xatu+cryo (EL cannon), amd64 + arm64
+#   <name>-cryo, <name>-<sha7>-cryo      aliases of the debian image, temporary
 #
 # <name> is <network> for release/<network> (the devnet images, e.g.
 # xatu:glamsterdam-devnet-11), else the branch name or the docker_tag input.
@@ -23,9 +23,9 @@ name: Build branch image
 # secrets or package write access and are skipped. Dispatch the workflow on a
 # trusted branch to publish one.
 #
-# All three variants (distroless, debian, cryo) come from rust-images.yaml,
-# which compiles xatu once per architecture natively and packages all three
-# images reusing that binary (and the cached cryo-builder layer for cryo).
+# The images come from rust-images.yaml, which release.yaml also uses: the
+# binary is built natively on amd64 and arm64 runners and copied into
+# release.Dockerfile.
 
 on:
   push:
@@ -142,6 +142,8 @@ jobs:
             fi
           fi
 
+          # A Docker tag is at most 128 characters, with room to spare for the
+          # longest suffix a build publishes, -<sha7>-debian.
           if [[ $build == true && ! $name =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,108}$ ]]; then
             echo "::error::${name} can't be a Docker tag: it must start with [A-Za-z0-9_] and be at most 109 characters."
             exit 1
@@ -164,7 +166,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   build:
-    name: Build distroless, debian and cryo images
+    name: Build distroless and debian images
     needs: prinfo
     if: needs.prinfo.outputs.build == 'true'
     permissions:
@@ -176,8 +178,11 @@ jobs:
       version: ${{ needs.prinfo.outputs.name }}
       commit: ${{ needs.prinfo.outputs.sha7 }}
       tags: ${{ needs.prinfo.outputs.name }} ${{ needs.prinfo.outputs.name }}-${{ needs.prinfo.outputs.sha7 }}
-      cryo: true
-      cryo-cache-write: ${{ needs.prinfo.outputs.release == 'true' }}
+      # Temporary aliases of the one image, kept so deployments pinned to the old xatu+cryo
+      # variant keep resolving. They alias the debian image, because that is what the xatu+cryo
+      # image was and deployments run the binary through its shell. To be removed after a couple
+      # of releases, once nothing pins a -cryo tag.
+      alias-tags: ${{ needs.prinfo.outputs.name }}-cryo ${{ needs.prinfo.outputs.name }}-${{ needs.prinfo.outputs.sha7 }}-cryo
 
   attest:
     name: Attest images

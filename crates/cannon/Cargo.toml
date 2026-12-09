@@ -17,21 +17,24 @@ xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-eips = { workspace = true, features = ["k256"] }
 alloy-primitives.workspace = true
+alloy-provider.workspace = true
 alloy-rlp.workspace = true
 anyhow.workspace = true
-arrow.workspace = true
 axum.workspace = true
 bls.workspace = true
 clap.workspace = true
+cryo_freeze.workspace = true
 eth2.workspace = true
 ethereum_ssz.workspace = true
 futures.workspace = true
 kzg.workspace = true
 moka.workspace = true
-parquet.workspace = true
 prometheus.workspace = true
+prost.workspace = true
 regex.workspace = true
 reqwest.workspace = true
+thiserror.workspace = true
+percent-encoding.workspace = true
 tokio-util = { workspace = true, features = ["io-util", "rt"] }
 serde.workspace = true
 serde_json.workspace = true

@@ -1,4 +1,4 @@
-use std::{future::Future, time::Duration};
+use std::{future::Future, sync::LazyLock, time::Duration};
 
 use anyhow::Result;
 use tokio::task::JoinSet;
@@ -10,7 +10,17 @@ pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(40);
 
 const MIN_BACKOFF: Duration = Duration::from_millis(500);
 
-const MAX_BACKOFF: Duration = Duration::from_secs(180);
+pub(crate) const MAX_BACKOFF: Duration = Duration::from_secs(180);
+
+/// One per step that failed, so a deriver looping on a node that cannot serve it is a number
+/// rather than a line in a log.
+static FAILED_STEPS: LazyLock<prometheus::CounterVec> = LazyLock::new(|| {
+    xatu_common::metrics::counter_vec(
+        "xatu_cannon_failed_steps_total",
+        "Steps that failed and will be retried",
+        &["module", "cannon_type"],
+    )
+});
 
 /// Runs `step` on every position `next` returns until `stop` is cancelled.
 /// Cancelling `stop` ends waiting for a position or backing off at once, but
@@ -44,6 +54,7 @@ pub(crate) async fn run<P, N, S>(
         match stepped {
             Ok(()) => backoff = MIN_BACKOFF,
             Err(e) => {
+                FAILED_STEPS.with_label_values(&[module, name]).inc();
                 tracing::warn!(
                     module,
                     r#type = name,

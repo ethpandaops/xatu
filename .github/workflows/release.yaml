@@ -52,8 +52,11 @@ jobs:
       commit: ${{ needs.prepare.outputs.commit }}
       tags: ${{ needs.prepare.outputs.version }} ${{ needs.prepare.outputs.suffix || 'latest' }}
       arch-tags: true
-      cryo: true
-      cryo-cache-write: true
+      # Temporary aliases of the one image, kept so deployments pinned to the old xatu+cryo
+      # variant keep resolving. They alias the debian image, because that is what the xatu+cryo
+      # image was and deployments run the binary through its shell. To be removed after a couple
+      # of releases, once nothing pins a -cryo tag.
+      alias-tags: ${{ needs.prepare.outputs.version }}-cryo ${{ needs.prepare.outputs.suffix && format('{0}-cryo', needs.prepare.outputs.suffix) || 'cryo-latest' }}
 
   attest:
     name: Attest images

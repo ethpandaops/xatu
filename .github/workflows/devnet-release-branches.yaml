@@ -2,8 +2,9 @@ name: Devnet release branches
 
 # Gives every devnet a release/<network> branch. Creating the branch starts
 # build-branch.yaml through its push trigger, which publishes
-# ethpandaops/xatu:<network>, ethpandaops/xatu:<network>-debian and
-# ethpandaops/xatu:<network>-cryo for the platform deployment to run.
+# ethpandaops/xatu:<network> and ethpandaops/xatu:<network>-debian for the
+# platform deployment to run. ethpandaops/xatu:<network>-cryo is published too,
+# as a temporary alias of <network>-debian for deployments still pinned to it.
 #
 # A devnet's network is <class>-<dir>, or just <dir> when it already starts
 # with <class>-, for each kubernetes/<dir> in a non-archived

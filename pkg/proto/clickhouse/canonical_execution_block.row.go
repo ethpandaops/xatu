@@ -29,6 +29,16 @@ type CanonicalExecutionBlockRow struct {
 	StateRoot *string `ch:"state_root" json:"state_root"`
 	BlobGasUsed *uint64 `ch:"blob_gas_used" json:"blob_gas_used"`
 	ExcessBlobGas *uint64 `ch:"excess_blob_gas" json:"excess_blob_gas"`
+	ParentBeaconBlockRoot *string `ch:"parent_beacon_block_root" json:"parent_beacon_block_root"`
+	RequestsHash *string `ch:"requests_hash" json:"requests_hash"`
+	BlockAccessListHash *string `ch:"block_access_list_hash" json:"block_access_list_hash"`
+	SlotNumber *uint64 `ch:"slot_number" json:"slot_number"`
+	TransactionsRoot *string `ch:"transactions_root" json:"transactions_root"`
+	ReceiptsRoot *string `ch:"receipts_root" json:"receipts_root"`
+	LogsBloom *string `ch:"logs_bloom" json:"logs_bloom"`
+	MixHash *string `ch:"mix_hash" json:"mix_hash"`
+	WithdrawalsRoot *string `ch:"withdrawals_root" json:"withdrawals_root"`
+	Size *uint64 `ch:"size" json:"size"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -74,6 +84,36 @@ func (r *CanonicalExecutionBlockRow) ToProto() *CanonicalExecutionBlock {
 	}
 	if r.ExcessBlobGas != nil {
 		p.ExcessBlobGas = wrapperspb.UInt64(*r.ExcessBlobGas)
+	}
+	if r.ParentBeaconBlockRoot != nil {
+		p.ParentBeaconBlockRoot = wrapperspb.String(*r.ParentBeaconBlockRoot)
+	}
+	if r.RequestsHash != nil {
+		p.RequestsHash = wrapperspb.String(*r.RequestsHash)
+	}
+	if r.BlockAccessListHash != nil {
+		p.BlockAccessListHash = wrapperspb.String(*r.BlockAccessListHash)
+	}
+	if r.SlotNumber != nil {
+		p.SlotNumber = wrapperspb.UInt64(*r.SlotNumber)
+	}
+	if r.TransactionsRoot != nil {
+		p.TransactionsRoot = wrapperspb.String(*r.TransactionsRoot)
+	}
+	if r.ReceiptsRoot != nil {
+		p.ReceiptsRoot = wrapperspb.String(*r.ReceiptsRoot)
+	}
+	if r.LogsBloom != nil {
+		p.LogsBloom = wrapperspb.String(*r.LogsBloom)
+	}
+	if r.MixHash != nil {
+		p.MixHash = wrapperspb.String(*r.MixHash)
+	}
+	if r.WithdrawalsRoot != nil {
+		p.WithdrawalsRoot = wrapperspb.String(*r.WithdrawalsRoot)
+	}
+	if r.Size != nil {
+		p.Size = wrapperspb.UInt64(*r.Size)
 	}
 	return p
 }

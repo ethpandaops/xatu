@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{
         Arc, Weak,
         atomic::{AtomicBool, AtomicI64, Ordering},
@@ -9,6 +9,7 @@ use std::{
 
 use anyhow::Result;
 use parking_lot::Mutex;
+use reth_network_peers::PeerId;
 use secp256k1::SecretKey;
 use xatu_common::{
     output::{Sink, SinkErrorLimiter, xatu::CoordinatorRpc as Rpc},
@@ -38,6 +39,18 @@ pub(crate) struct Context {
     pub(crate) bootstrap: Option<Arc<Bootstrap>>,
     stopping: AtomicBool,
     fetch_queues: Mutex<Vec<Weak<FetchQueue>>>,
+    sessions: Arc<Mutex<HashSet<PeerId>>>,
+}
+
+pub(crate) struct SessionClaim {
+    id: PeerId,
+    sessions: Arc<Mutex<HashSet<PeerId>>>,
+}
+
+impl Drop for SessionClaim {
+    fn drop(&mut self) {
+        self.sessions.lock().remove(&self.id);
+    }
 }
 
 impl Context {
@@ -70,7 +83,15 @@ impl Context {
             bootstrap,
             stopping: AtomicBool::new(false),
             fetch_queues: Mutex::new(Vec::new()),
+            sessions: Arc::default(),
         }
+    }
+
+    pub(crate) fn claim_session(&self, id: PeerId) -> Option<SessionClaim> {
+        self.sessions.lock().insert(id).then(|| SessionClaim {
+            id,
+            sessions: self.sessions.clone(),
+        })
     }
 
     pub(crate) fn stopping(&self) -> bool {

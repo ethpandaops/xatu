@@ -6,6 +6,7 @@ mod coordinator;
 mod devnet;
 mod events;
 mod metrics;
+mod p2p;
 mod peer;
 
 use std::{
@@ -25,7 +26,7 @@ use xatu_common::{ntp, output, processor::ShippingMethod, version};
 use xatu_ethereum::rpcbootstrap as bootstrap;
 use xatu_proto::xatu::{ClientMeta, ModuleName};
 
-use crate::{config::Config, context::Context, coordinator::Coordinator};
+use crate::{cache::SharedCache, config::Config, context::Context, coordinator::Coordinator};
 
 const FETCH_FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -131,7 +132,11 @@ async fn start(config: Config, shutdown: CancellationToken, ready: oneshot::Send
     for sink in ctx.sinks() {
         sink.start().await?;
     }
-    coordinator.start(ctx.clone(), config.name.clone(), &tasks);
+    let cache = SharedCache::new();
+    if config.p2p.enabled() {
+        p2p::start(&config.p2p, ctx.clone(), cache.clone(), &tasks).await?;
+    }
+    coordinator.start(ctx.clone(), config.name.clone(), cache, &tasks);
 
     let _ = ready.send(());
     shutdown.cancelled().await;

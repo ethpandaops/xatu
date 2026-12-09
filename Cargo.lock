@@ -12078,6 +12078,7 @@ dependencies = [
  "prometheus 0.14.0",
  "rand 0.9.5",
  "reth-chainspec",
+ "reth-discv4",
  "reth-ecies",
  "reth-eth-wire",
  "reth-network-peers",

@@ -198,10 +198,12 @@ fn internal(context: &str, e: impl std::fmt::Display) -> Status {
     Status::internal(format!("{context}: {e}"))
 }
 
+const MAX_NODE_RECORDS_PER_REQUEST: u32 = 10_000;
+
 fn clamp_limit(limit: u32, targeted: usize) -> u32 {
     let limit = match limit {
         0 => 100,
-        l if l > 1000 => 1000,
+        l if l > MAX_NODE_RECORDS_PER_REQUEST => MAX_NODE_RECORDS_PER_REQUEST,
         l => l,
     };
     limit.saturating_sub(u32::try_from(targeted).unwrap_or(u32::MAX))

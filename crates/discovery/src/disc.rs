@@ -113,6 +113,11 @@ impl<P: Protocol> Disc<P> {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub(crate) fn boot_nodes(&self) -> Vec<P> {
+        self.boot.lock().configured.clone()
+    }
+
     pub(crate) fn update_coordinator_records(&self, records: &[String]) -> Result<()> {
         self.boot.lock().coordinator = P::parse(records)?;
         Ok(())

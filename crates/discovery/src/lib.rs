@@ -312,12 +312,17 @@ fn start_p2p(
                     .context("failed to update discV5 with seed boot nodes")?;
                 v5.start(c.restart, found.clone(), cancel.clone());
             }
-            if c.disc_v4 && !c.enodes.is_empty() {
+            let enodes = if c.enodes.is_empty() {
+                known_boot_nodes(&c.network_ids)
+            } else {
                 tracing::info!(
                     count = c.enodes.len(),
                     "Starting seed discovery with enodes from network config"
                 );
-                v4.update_boot_nodes(&c.enodes)
+                c.enodes.clone()
+            };
+            if c.disc_v4 && !enodes.is_empty() {
+                v4.update_boot_nodes(&enodes)
                     .context("failed to update discV4 with seed enodes")?;
                 v4.start(c.restart, found.clone(), cancel.clone());
             }
@@ -327,6 +332,19 @@ fn start_p2p(
         }
     }
     Ok(())
+}
+
+fn known_boot_nodes(network_ids: &[u64]) -> Vec<String> {
+    network_ids
+        .iter()
+        .flat_map(|id| match id {
+            1 => reth_network_peers::mainnet_nodes(),
+            11_155_111 => reth_network_peers::sepolia_nodes(),
+            560_048 => reth_network_peers::hoodi_nodes(),
+            _ => Vec::new(),
+        })
+        .map(|node| node.to_string())
+        .collect()
 }
 
 fn start_coordinator_seeds(
@@ -549,6 +567,23 @@ fn consensus_handler(
 }
 
 fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &CancellationToken) {
+    let (s, c, stop) = (status.clone(), coordinator.clone(), cancel.clone());
+    tokio::spawn(xatu_common::logging::in_task_context(async move {
+        let mut tick = tokio::time::interval(STALE_INTERVAL);
+        loop {
+            tokio::select! {
+                () = stop.cancelled() => return,
+                _ = tick.tick() => {}
+            }
+            let active = s.active_execution();
+            let free = i64::from(c.execution_slots()) - active;
+            let list = c.list_stale_execution(i32::try_from(free).unwrap_or_default());
+            refill_stale("Execution", active, free > 0, list, |r| {
+                s.add_execution_node_records(r);
+            })
+            .await;
+        }
+    }));
     let (status, coordinator, cancel) = (status.clone(), coordinator.clone(), cancel.clone());
     tokio::spawn(xatu_common::logging::in_task_context(async move {
         let mut tick = tokio::time::interval(STALE_INTERVAL);
@@ -559,16 +594,9 @@ fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &Cancell
             }
             let (s, c) = (status.clone(), coordinator.clone());
             tokio::spawn(xatu_common::logging::in_task_context(async move {
-                let list = c.list_stale_execution();
-                refill_stale("Execution", s.active_execution(), list, |r| {
-                    s.add_execution_node_records(r);
-                })
-                .await;
-            }));
-            let (s, c) = (status.clone(), coordinator.clone());
-            tokio::spawn(xatu_common::logging::in_task_context(async move {
                 let list = c.list_stale_consensus();
-                refill_stale("Consensus", s.active_consensus(), list, |r| {
+                let active = s.active_consensus();
+                refill_stale("Consensus", active, active == 0, list, |r| {
                     s.add_consensus_node_records(r);
                 })
                 .await;
@@ -580,11 +608,12 @@ fn start_crons(status: &Arc<Status>, coordinator: &Arc<Client>, cancel: &Cancell
 async fn refill_stale(
     layer: &str,
     active: i64,
+    refill: bool,
     list: impl Future<Output = Result<Vec<String>>>,
     add: impl FnOnce(Vec<String>),
 ) {
     tracing::info!(records = active, "{layer} records currently trying to dial");
-    if active != 0 {
+    if !refill {
         return;
     }
     let layer = layer.to_lowercase();
@@ -623,26 +652,29 @@ mod tests {
     struct Seeds(String);
 
     macro_rules! coordinator {
-        ($($rpc:ident($req:ident) -> $res:ident),* $(,)?) => {
+        ($ty:ty { $($own:tt)* } $($rpc:ident($req:ident) -> $res:ident),* $(,)?) => {
             #[tonic::async_trait]
-            impl coordinator_server::Coordinator for Seeds {
+            impl coordinator_server::Coordinator for $ty {
                 $(async fn $rpc(&self, _: Request<x::$req>) -> std::result::Result<Response<x::$res>, Status> {
                     Err(Status::unimplemented(stringify!($rpc)))
                 })*
 
-                async fn get_discovery_consensus_node_record(
-                    &self,
-                    _: Request<x::GetDiscoveryConsensusNodeRecordRequest>,
-                ) -> std::result::Result<Response<x::GetDiscoveryConsensusNodeRecordResponse>, Status> {
-                    Ok(Response::new(x::GetDiscoveryConsensusNodeRecordResponse {
-                        node_record: self.0.clone(),
-                    }))
-                }
+                $($own)*
             }
         };
     }
 
     coordinator! {
+        Seeds {
+            async fn get_discovery_consensus_node_record(
+                &self,
+                _: Request<x::GetDiscoveryConsensusNodeRecordRequest>,
+            ) -> std::result::Result<Response<x::GetDiscoveryConsensusNodeRecordResponse>, Status> {
+                Ok(Response::new(x::GetDiscoveryConsensusNodeRecordResponse {
+                    node_record: self.0.clone(),
+                }))
+            }
+        }
         create_node_records(CreateNodeRecordsRequest) -> CreateNodeRecordsResponse,
         list_stalled_execution_node_records(ListStalledExecutionNodeRecordsRequest) -> ListStalledExecutionNodeRecordsResponse,
         create_execution_node_record_status(CreateExecutionNodeRecordStatusRequest) -> CreateExecutionNodeRecordStatusResponse,
@@ -659,13 +691,53 @@ mod tests {
         upsert_relay_monitor_location(UpsertRelayMonitorLocationRequest) -> UpsertRelayMonitorLocationResponse,
     }
 
-    async fn serve(seeds: Seeds) -> String {
+    #[derive(Clone)]
+    struct Stalled {
+        record: String,
+        requested: Arc<parking_lot::Mutex<Vec<i32>>>,
+    }
+
+    coordinator! {
+        Stalled {
+            async fn list_stalled_execution_node_records(
+                &self,
+                req: Request<x::ListStalledExecutionNodeRecordsRequest>,
+            ) -> std::result::Result<Response<x::ListStalledExecutionNodeRecordsResponse>, Status> {
+                self.requested.lock().push(req.into_inner().page_size);
+                Ok(Response::new(x::ListStalledExecutionNodeRecordsResponse {
+                    node_records: vec![self.record.clone()],
+                }))
+            }
+
+            async fn list_stalled_consensus_node_records(
+                &self,
+                _: Request<x::ListStalledConsensusNodeRecordsRequest>,
+            ) -> std::result::Result<Response<x::ListStalledConsensusNodeRecordsResponse>, Status> {
+                Ok(Response::new(x::ListStalledConsensusNodeRecordsResponse::default()))
+            }
+        }
+        create_node_records(CreateNodeRecordsRequest) -> CreateNodeRecordsResponse,
+        create_execution_node_record_status(CreateExecutionNodeRecordStatusRequest) -> CreateExecutionNodeRecordStatusResponse,
+        coordinate_execution_node_records(CoordinateExecutionNodeRecordsRequest) -> CoordinateExecutionNodeRecordsResponse,
+        create_consensus_node_record_status(CreateConsensusNodeRecordStatusRequest) -> CreateConsensusNodeRecordStatusResponse,
+        create_consensus_node_record_statuses(CreateConsensusNodeRecordStatusesRequest) -> CreateConsensusNodeRecordStatusesResponse,
+        coordinate_consensus_node_records(CoordinateConsensusNodeRecordsRequest) -> CoordinateConsensusNodeRecordsResponse,
+        get_discovery_node_record(GetDiscoveryNodeRecordRequest) -> GetDiscoveryNodeRecordResponse,
+        get_discovery_execution_node_record(GetDiscoveryExecutionNodeRecordRequest) -> GetDiscoveryExecutionNodeRecordResponse,
+        get_discovery_consensus_node_record(GetDiscoveryConsensusNodeRecordRequest) -> GetDiscoveryConsensusNodeRecordResponse,
+        get_cannon_location(GetCannonLocationRequest) -> GetCannonLocationResponse,
+        upsert_cannon_location(UpsertCannonLocationRequest) -> UpsertCannonLocationResponse,
+        get_relay_monitor_location(GetRelayMonitorLocationRequest) -> GetRelayMonitorLocationResponse,
+        upsert_relay_monitor_location(UpsertRelayMonitorLocationRequest) -> UpsertRelayMonitorLocationResponse,
+    }
+
+    async fn serve<S: coordinator_server::Coordinator>(coordinator: S) -> String {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         tokio::spawn(
             Server::builder()
                 .add_service(
-                    CoordinatorServer::new(seeds)
+                    CoordinatorServer::new(coordinator)
                         .accept_compressed(CompressionEncoding::Gzip)
                         .send_compressed(CompressionEncoding::Gzip),
                 )
@@ -712,5 +784,97 @@ mod tests {
         let seen = |r: &str| found.iter().filter(|f| *f == r).count();
         assert!(seen(&seed) >= 2, "{found:?}");
         assert!(seen(&boot) >= 3, "{found:?}");
+    }
+
+    async fn silent_peer() -> String {
+        let key = secp256k1::SecretKey::new(&mut rand::rng());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let record = reth_network_peers::NodeRecord::new(
+            listener.local_addr().unwrap(),
+            reth_network_peers::pk2id(&key.public_key()),
+        )
+        .to_string();
+        tokio::spawn(async move {
+            while let Ok((tcp, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let ecies = reth_ecies::stream::ECIESStream::incoming(tcp, key).await?;
+                    let (stream, _) = reth_eth_wire::UnauthedP2PStream::new(ecies)
+                        .handshake(xatu_ethereum::rpcbootstrap::hello(
+                            reth_network_peers::pk2id(&key.public_key()),
+                            "Nethermind/v1.36.0",
+                        ))
+                        .await?;
+                    std::future::pending::<()>().await;
+                    drop(stream);
+                    anyhow::Ok(())
+                });
+            }
+        });
+        record
+    }
+
+    #[tokio::test]
+    async fn execution_dial_slots_are_refilled_while_other_dials_are_still_running() {
+        let stalled = Stalled {
+            record: silent_peer().await,
+            requested: Arc::default(),
+        };
+        let coordinator = Arc::new(
+            Client::new(
+                &config::CoordinatorConfig {
+                    address: serve(stalled.clone()).await,
+                    concurrent_execution_peers: 3,
+                    ..config::CoordinatorConfig::default()
+                },
+                SeenRecords::default(),
+            )
+            .await
+            .unwrap(),
+        );
+        let cancel = CancellationToken::new();
+        let status = Arc::new(status::Status::new(
+            config::ExecutionConfig {
+                dial_timeout: Duration::from_mins(1),
+                ..config::ExecutionConfig::default()
+            },
+            config::ConsensusConfig::default(),
+            Arc::new(SetOnce::new()),
+            Arc::new(|_| Box::pin(async {})),
+            Arc::new(|_| Box::pin(async {})),
+            cancel.clone(),
+        ));
+
+        start_crons(&status, &coordinator, &cancel);
+        sleep(STALE_INTERVAL * 2 + Duration::from_secs(1)).await;
+        cancel.cancel();
+
+        assert_eq!(stalled.requested.lock().clone(), vec![3, 2, 1]);
+        assert_eq!(status.active_execution(), 3);
+    }
+
+    #[tokio::test]
+    async fn discovery_v4_starts_from_the_networks_boot_nodes_without_network_config() {
+        let config = XatuConfig {
+            address: serve(Seeds(enr(1))).await,
+            disc_v4: true,
+            disc_v5: false,
+            network_ids: vec![1],
+            ..XatuConfig::default()
+        };
+        let (found_tx, _found_rx) = mpsc::channel(64);
+        let cancel = CancellationToken::new();
+        let v4 = DiscV4::new();
+        start_p2p(
+            &P2pKind::Xatu(config),
+            &v4,
+            &Arc::new(DiscV5::new()),
+            &found_tx,
+            &cancel,
+        )
+        .unwrap();
+        cancel.cancel();
+        v4.stop().await;
+
+        assert_eq!(v4.boot_nodes(), reth_network_peers::mainnet_nodes());
     }
 }

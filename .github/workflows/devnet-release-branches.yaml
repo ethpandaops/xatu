@@ -10,12 +10,7 @@ name: Devnet release branches
 # with <class>-, for each kubernetes/<dir> in a non-archived
 # ethpandaops/<class>-devnets repo (template-devnets excluded).
 #
-# A missing branch is cut from the class's latest devnet branch, so devnet
-# work carries over from one devnet to the next: the branch of the class's
-# highest-numbered running devnet, else its highest-numbered release/
-# <class>-devnet-<N>, counting only devnets numbered below the new one (all of
-# them for shadowforks and testnets). A class with neither starts from master.
-# master is then merged into the new branch.
+# A missing branch is cut from master.
 #
 # Existing branches are never touched: they are created through the refs API,
 # which refuses a ref that already exists, so this can't move, force-push, or
@@ -93,49 +88,16 @@ jobs:
             done
           done
 
-          # Prints the highest-numbered release/<class>-devnet-<N> branch among
-          # the refs on stdin, below max when max is set.
-          highest() {
-            local class=$1 max=$2 ref n best="" best_n=-1
-            while read -r ref; do
-              [[ $ref =~ ^refs/heads/release/${class}-devnet-([0-9]+)$ ]] || continue
-              n=$((10#${BASH_REMATCH[1]}))
-              [[ -n $max ]] && (( n >= max )) && continue
-              (( n > best_n )) && best_n=$n && best=${ref#refs/heads/}
-            done
-            echo "$best"
-          }
-
           all_networks=$(cat "$RUNNER_TEMP/networks.txt")
           : > "$RUNNER_TEMP/plan.tsv"
-          while read -r class network; do
+          while read -r _ network; do
             [[ -n $network ]] || continue
             if grep -qxF "refs/heads/release/${network}" <<<"$existing"; then
               echo "${network}: exists"
               continue
             fi
-            own=""
-            [[ $network =~ ^${class}-devnet-([0-9]+)$ ]] && own=$((10#${BASH_REMATCH[1]}))
-            # Base: the branch of the class's highest-numbered running devnet
-            # (one with a kubernetes/ directory), else the class's
-            # highest-numbered branch, else master. Only devnets numbered below
-            # this one count, so a lower number never inherits from a later one.
-            active=$(awk -v c="$class" '$1 == c { print "refs/heads/release/" $2 }' <<<"$all_networks" |
-              while read -r ref; do grep -xF "$ref" <<<"$existing" || true; done)
-            base=$(highest "$class" "$own" <<<"$active")
-            [[ -n $base ]] || base=$(highest "$class" "$own" <<<"$existing")
-            if [[ -n $base ]]; then
-              if ! sha=$(gh api "repos/${REPO}/git/ref/heads/${base}" --jq '.object.sha'); then
-                echo "::error::${network}: can't read ${base}, skipping"
-                failed=1
-                continue
-              fi
-            else
-              base=master
-              sha=$master
-            fi
-            echo "${network}: missing, base ${base} ${sha:0:7}"
-            printf '%s\t%s\t%s\n' "$network" "$base" "$sha" >> "$RUNNER_TEMP/plan.tsv"
+            echo "${network}: missing, base master ${master:0:7}"
+            printf '%s\t%s\n' "$network" "$master" >> "$RUNNER_TEMP/plan.tsv"
           done <<<"$all_networks"
 
           if [[ -s "$RUNNER_TEMP/plan.tsv" ]]; then
@@ -170,30 +132,18 @@ jobs:
           failed=0
           echo "| Network | Base | Branch |" >> "$GITHUB_STEP_SUMMARY"
           echo "| --- | --- | --- |" >> "$GITHUB_STEP_SUMMARY"
-          while IFS=$'\t' read -r network base sha; do
+          while IFS=$'\t' read -r network sha; do
             if [[ $DRY_RUN == true ]]; then
               result="would create"
             elif gh api -X POST "repos/${REPO}/git/refs" -f ref="refs/heads/release/${network}" -f sha="$sha" --silent; then
               result="created"
-              # A devnet base can lag master; bring master in so the first
-              # image has it. Each push starts build-branch.yaml, and the later
-              # one cancels the earlier.
-              if [[ $base != master ]]; then
-                if out=$(gh api -X POST "repos/${REPO}/merges" -f base="release/${network}" -f head=master \
-                    -f commit_message="Merge master into release/${network}" 2>&1); then
-                  result="${result}, master merged"
-                else
-                  echo "::warning::release/${network}: merging master failed, merge it by hand: ${out}"
-                  result="${result}, master merge failed"
-                fi
-              fi
             else
-              echo "::error::Failed to create release/${network} from ${base}"
+              echo "::error::Failed to create release/${network}"
               result="failed"
               failed=1
             fi
-            echo "release/${network} from ${base} ${sha:0:7}: ${result}"
-            echo "| ${network} | ${base} ${sha:0:7} | ${result} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "release/${network} from master ${sha:0:7}: ${result}"
+            echo "| ${network} | master ${sha:0:7} | ${result} |" >> "$GITHUB_STEP_SUMMARY"
           done < "$RUNNER_TEMP/plan.tsv"
           exit "$failed"
 

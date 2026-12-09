@@ -49,33 +49,39 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            release:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'crates/*/Cargo.toml'
+              - 'crates/clickhouse/rowgen/Cargo.toml'
+              - 'rust-toolchain.toml'
+              - '.github/workflows/build-cache.yaml'
+              - '.github/workflows/rust-images.yaml'
+            cryo:
+              - 'Dockerfile'
+              - 'deploy/cryo/**'
+              - '.github/workflows/build-cache.yaml'
       - name: Resolve changed cache targets
         id: resolve
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
           IN_RELEASE: ${{ inputs.seed_release_cache }}
           IN_CRYO: ${{ inputs.seed_cryo_cache }}
+          F_RELEASE: ${{ steps.filter.outputs.release }}
+          F_CRYO: ${{ steps.filter.outputs.cryo }}
         run: |
           set -euo pipefail
           if [[ "$EVENT" == "workflow_dispatch" ]]; then
-            echo "release=${IN_RELEASE:-true}" >> "$GITHUB_OUTPUT"
-            echo "cryo=${IN_CRYO:-true}" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]]; then
-            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            release=${IN_RELEASE:-true}
+            cryo=${IN_CRYO:-true}
           else
-            changed=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
-          fi
-          release=false
-          cryo=false
-          if grep -qE '^(Cargo\.(toml|lock)|crates/.*/Cargo\.toml|rust-toolchain\.toml|\.github/workflows/(build-cache|rust-images)\.yaml)$' <<<"$changed"; then
-            release=true
-          fi
-          if grep -qE '^(Dockerfile|deploy/cryo/|\.github/workflows/build-cache\.yaml)$' <<<"$changed"; then
-            cryo=true
+            release=${F_RELEASE:-false}
+            cryo=${F_CRYO:-false}
           fi
           echo "release=${release} cryo=${cryo}"
           echo "release=${release}" >> "$GITHUB_OUTPUT"

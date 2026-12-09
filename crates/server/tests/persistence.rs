@@ -687,3 +687,96 @@ async fn coordinate_execution_fills_the_limit_past_nodes_that_re_signed_many_rec
 
     assert_eq!(leased, vec![resigned[99].clone(), quiet_record]);
 }
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL at XATU_POSTGRES_TEST_URL (default postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable)"]
+async fn postgres_migrations_are_reversible_and_reapply_cleanly() {
+    let url = std::env::var("XATU_POSTGRES_TEST_URL")
+        .unwrap_or_else(|_| "postgres://user:password@127.0.0.1:5432/xatu?sslmode=disable".into());
+    let schema = format!("xatu_mig_{}", rand::random::<u32>());
+    let (client, connection) = tokio_postgres::connect(&url, tokio_postgres::NoTls)
+        .await
+        .unwrap();
+    tokio::spawn(connection);
+
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../migrations/postgres"));
+    let mut ups = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.to_string_lossy().ends_with(".up.sql") {
+            ups.push(path);
+        }
+    }
+    ups.sort();
+    assert!(!ups.is_empty(), "expected postgres .up.sql migrations");
+
+    let downs: Vec<_> = ups
+        .iter()
+        .map(|up| {
+            let up_str = up.to_string_lossy();
+            let down = std::path::PathBuf::from(up_str.replace(".up.sql", ".down.sql"));
+            assert!(
+                down.exists(),
+                "missing matching down migration for {}",
+                up.display()
+            );
+            down
+        })
+        .collect();
+
+    client
+        .batch_execute(&format!("CREATE SCHEMA {schema}; SET search_path TO {schema}"))
+        .await
+        .unwrap();
+
+    for up in &ups {
+        client
+            .batch_execute(&std::fs::read_to_string(up).unwrap())
+            .await
+            .unwrap_or_else(|e| panic!("first up failed on {}: {e}", up.display()));
+    }
+    for down in downs.iter().rev() {
+        client
+            .batch_execute(&std::fs::read_to_string(down).unwrap())
+            .await
+            .unwrap_or_else(|e| panic!("down failed on {}: {e}", down.display()));
+    }
+
+    let remaining_tables: i64 = client
+        .query_one(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = $1",
+            &[&schema],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        remaining_tables, 0,
+        "down migrations left {remaining_tables} table(s) behind"
+    );
+
+    for up in &ups {
+        client
+            .batch_execute(&std::fs::read_to_string(up).unwrap())
+            .await
+            .unwrap_or_else(|e| panic!("second up failed on {}: {e}", up.display()));
+    }
+
+    let reapplied_tables: i64 = client
+        .query_one(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = $1",
+            &[&schema],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert!(
+        reapplied_tables >= 5,
+        "expected re-applied schema tables, found {reapplied_tables}"
+    );
+
+    client
+        .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
+        .await
+        .unwrap();
+}

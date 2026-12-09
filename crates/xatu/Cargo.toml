@@ -39,4 +39,10 @@ xatu-consumoor = { workspace = true, optional = true }
 xatu-cl-mimicry = { workspace = true, optional = true }
 
 [dev-dependencies]
+reqwest.workspace = true
+serde_json.workspace = true
+tonic.workspace = true
+tonic-health.workspace = true
+uuid.workspace = true
+xatu-proto.workspace = true
 xatu-testutil.workspace = true

@@ -88,3 +88,22 @@ jobs:
         with:
           version: v2.12.2
           args: --timeout=10m --new-from-merge-base=origin/${{ github.event.pull_request.base.ref }}
+
+  ci:
+    name: CI
+    if: always()
+    needs: [test, lint]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Verify all Go checks passed or were skipped
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS_JSON")
+          if [ -n "$failed" ]; then
+            echo "::error::One or more Go CI jobs did not succeed:"
+            echo "$failed"
+            exit 1
+          fi

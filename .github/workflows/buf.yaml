@@ -7,6 +7,7 @@ on:
       - 'buf.yaml'
       - 'buf.gen.yaml'
       - 'buf.lock'
+      - '.github/workflows/buf.yaml'
   workflow_dispatch:
 
 concurrency:
@@ -18,20 +19,19 @@ permissions:
 
 jobs:
   buf:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
-      - name: checkout
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-
-      - name: Set up buf
-        uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
         with:
           github_token: ${{ github.token }}
-
       - name: Lint protos
-        run: buf lint
-
+        run: buf lint --error-format=github-actions
       - name: Check for breaking changes
-        uses: bufbuild/buf-breaking-action@c57b3d842a5c3f3b454756ef65305a50a587c5ba # v1.1.4
-        with:
-          against: 'https://github.com/ethpandaops/xatu.git#branch=master'
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: buf breaking --error-format=github-actions --against "https://github.com/${GITHUB_REPOSITORY}.git#branch=${BASE_REF}"

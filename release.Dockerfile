@@ -16,3 +16,7 @@ RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-reco
   && rm -rf /var/lib/apt/lists/*
 COPY xatu /xatu
 ENTRYPOINT ["/xatu"]
+
+FROM debian AS cryo
+COPY cryo /usr/local/bin/cryo
+EXPOSE 5555

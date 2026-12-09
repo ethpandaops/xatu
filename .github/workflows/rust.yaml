@@ -10,13 +10,21 @@ on:
       - 'deny.toml'
       - 'clippy.toml'
       - 'rustfmt.toml'
+      - '.config/nextest.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
       - 'migrations/postgres/**'
-      - 'deploy/local/docker-compose/clickhouse/**'
+      - 'deploy/local/docker-compose/**'
+      - 'deploy/**'
+      - 'Dockerfile'
+      - 'release.Dockerfile'
       - 'docker-compose.yml'
+      - 'sentry-logs/**'
       - '.env'
+      - '.github/cannon/**'
+      - '.github/sentry/**'
       - '.github/workflows/rust.yaml'
+      - '.github/workflows/rust-images.yaml'
   push:
     branches:
       - master
@@ -28,18 +36,31 @@ on:
       - 'deny.toml'
       - 'clippy.toml'
       - 'rustfmt.toml'
+      - '.config/nextest.toml'
       - 'pkg/proto/**'
       - 'deploy/migrations/clickhouse/**'
       - 'migrations/postgres/**'
-      - 'deploy/local/docker-compose/clickhouse/**'
+      - 'deploy/local/docker-compose/**'
+      - 'deploy/**'
+      - 'Dockerfile'
+      - 'release.Dockerfile'
       - 'docker-compose.yml'
+      - 'sentry-logs/**'
       - '.env'
+      - '.github/cannon/**'
+      - '.github/sentry/**'
       - '.github/workflows/rust.yaml'
+      - '.github/workflows/rust-images.yaml'
   workflow_dispatch:
+    inputs:
+      run_smoke_tests:
+        description: Run live Cannon and Sentry smoke tests
+        type: boolean
+        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
@@ -51,112 +72,293 @@ env:
   RUSTDOCFLAGS: -D warnings
 
 jobs:
-  fmt:
-    name: rustfmt
-    runs-on: ubuntu-latest
+  changes:
+    name: Detect changed scope
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.scope.outputs.rust }}
+      features: ${{ steps.scope.outputs.features }}
+      routes: ${{ steps.scope.outputs.routes }}
+      build_ci: ${{ steps.scope.outputs.build_ci }}
+      cannon_smoke: ${{ steps.scope.outputs.cannon_smoke }}
+      sentry_smoke: ${{ steps.scope.outputs.sentry_smoke }}
+      docker_verify: ${{ steps.scope.outputs.docker_verify }}
+      cryo_docker: ${{ steps.scope.outputs.cryo_docker }}
     steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
         with:
           persist-credentials: false
-      - run: cargo fmt --all --check
-
-  lint:
-    name: clippy, rustdoc and component features
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
         with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: lint
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-hack
-      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-      - run: cargo hack check -p xatu --each-feature --locked
-      - run: cargo doc --workspace --no-deps --locked
-
-  test:
-    name: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: test
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-nextest
-      - run: cargo nextest run --workspace --locked --no-fail-fast
-      - run: cargo test --workspace --locked --doc
-
-  routes:
-    name: generated ClickHouse routes
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: routes
-      - run: docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
-      - run: cargo run --locked -p xatu --no-default-features -- migrate clickhouse --dsn clickhouse://default@localhost:9000/default
-      - name: write fixture rows through the writer and read them back
-        run: cargo test --locked -p xatu-clickhouse --test row_readback -- --ignored
+          filters: |
+            rust:
+              - 'crates/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'deny.toml'
+              - 'clippy.toml'
+              - 'rustfmt.toml'
+              - '.config/nextest.toml'
+              - 'pkg/proto/**'
+              - 'deploy/migrations/clickhouse/**'
+              - 'migrations/postgres/**'
+              - 'deploy/local/docker-compose/clickhouse/**'
+              - 'docker-compose.yml'
+              - '.env'
+              - '.github/workflows/rust.yaml'
+            features:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'crates/xatu/**'
+              - 'crates/run/**'
+              - 'crates/ethereum/**'
+              - 'crates/*/Cargo.toml'
+              - '.github/workflows/rust.yaml'
+            routes:
+              - 'crates/clickhouse/**'
+              - 'crates/proto/**'
+              - 'crates/common/**'
+              - 'crates/ethereum/**'
+              - 'crates/xatu/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'pkg/proto/**'
+              - 'deploy/migrations/clickhouse/**'
+              - 'deploy/local/docker-compose/clickhouse/**'
+              - 'docker-compose.yml'
+              - '.github/workflows/rust.yaml'
+            cannon_smoke:
+              - 'crates/cannon/**'
+              - 'crates/common/**'
+              - 'crates/ethereum/**'
+              - 'crates/clickhouse/**'
+              - 'crates/proto/**'
+              - 'crates/server/**'
+              - 'crates/run/**'
+              - 'crates/xatu/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'pkg/proto/**'
+              - 'deploy/migrations/clickhouse/**'
+              - 'migrations/postgres/**'
+              - 'Dockerfile'
+              - 'release.Dockerfile'
+              - 'docker-compose.yml'
+              - 'deploy/**'
+              - '.github/cannon/**'
+              - '.github/workflows/rust.yaml'
+            sentry_smoke:
+              - 'crates/sentry/**'
+              - 'crates/common/**'
+              - 'crates/ethereum/**'
+              - 'crates/clickhouse/**'
+              - 'crates/proto/**'
+              - 'crates/server/**'
+              - 'crates/consumoor/**'
+              - 'crates/run/**'
+              - 'crates/xatu/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'pkg/proto/**'
+              - 'deploy/migrations/clickhouse/**'
+              - 'migrations/postgres/**'
+              - 'Dockerfile'
+              - 'release.Dockerfile'
+              - 'docker-compose.yml'
+              - 'deploy/**'
+              - 'sentry-logs/**'
+              - '.github/sentry/**'
+              - '.github/workflows/rust.yaml'
+            docker_verify:
+              - 'crates/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'pkg/proto/**'
+              - 'deploy/migrations/clickhouse/**'
+              - 'Dockerfile'
+              - 'deploy/cryo/**'
+              - 'release.Dockerfile'
+              - '.github/workflows/rust.yaml'
+              - '.github/workflows/rust-images.yaml'
+            cryo_docker:
+              - 'Dockerfile'
+              - 'deploy/cryo/**'
+              - 'release.Dockerfile'
+              - '.github/workflows/rust.yaml'
+              - '.github/workflows/rust-images.yaml'
+      - name: Resolve execution matrix
+        id: scope
         env:
-          XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
-          XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
-      - name: end abandoned inserts on the server
-        run: cargo test --locked -p xatu-clickhouse --test abandoned_insert -- --ignored
-        env:
-          XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
-          XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
-      - run: cargo run --locked -p xatu-clickhouse-rowgen
-      - run: |
-          git diff --exit-code -- crates/clickhouse/src/route/generated
-          untracked=$(git ls-files --others --exclude-standard -- crates/clickhouse/src/route/generated)
-          if [ -n "$untracked" ]; then
-            echo "::error::rowgen created files that are not committed: $untracked"
-            exit 1
+          EVENT: ${{ github.event_name }}
+          DISPATCH_SMOKE: ${{ inputs.run_smoke_tests }}
+          F_RUST: ${{ steps.filter.outputs.rust }}
+          F_FEATURES: ${{ steps.filter.outputs.features }}
+          F_ROUTES: ${{ steps.filter.outputs.routes }}
+          F_CANNON: ${{ steps.filter.outputs.cannon_smoke }}
+          F_SENTRY: ${{ steps.filter.outputs.sentry_smoke }}
+          F_DOCKER: ${{ steps.filter.outputs.docker_verify }}
+          F_CRYO: ${{ steps.filter.outputs.cryo_docker }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "pull_request" ]]; then
+            rust=${F_RUST:-false}
+            features=${F_FEATURES:-false}
+            routes=${F_ROUTES:-false}
+            cannon_smoke=${F_CANNON:-false}
+            sentry_smoke=${F_SENTRY:-false}
+            docker_verify=${F_DOCKER:-false}
+            cryo_docker=${F_CRYO:-false}
+          elif [[ "$EVENT" == "workflow_dispatch" ]]; then
+            rust=true
+            features=true
+            routes=true
+            cannon_smoke=${DISPATCH_SMOKE:-true}
+            sentry_smoke=${DISPATCH_SMOKE:-true}
+            docker_verify=true
+            cryo_docker=true
+          else
+            rust=true
+            features=true
+            routes=true
+            cannon_smoke=false
+            sentry_smoke=false
+            docker_verify=true
+            cryo_docker=false
           fi
 
-  deny:
-    name: cargo-deny
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        with:
-          manifest-path: Cargo.toml
+          build_ci=false
+          if [[ "$cannon_smoke" == "true" || "$sentry_smoke" == "true" || "$docker_verify" == "true" ]]; then
+            build_ci=true
+          fi
 
-  heap-profiling:
-    name: test heap profiling
-    runs-on: ubuntu-latest
+          {
+            echo "rust=${rust}"
+            echo "features=${features}"
+            echo "routes=${routes}"
+            echo "build_ci=${build_ci}"
+            echo "cannon_smoke=${cannon_smoke}"
+            echo "sentry_smoke=${sentry_smoke}"
+            echo "docker_verify=${docker_verify}"
+            echo "cryo_docker=${cryo_docker}"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### CI Scope"
+            echo "| Check | Enabled |"
+            echo "| --- | --- |"
+            echo "| Rust fmt / deny / lint / test | \`${rust}\` |"
+            echo "| Component feature matrix | \`${features}\` |"
+            echo "| ClickHouse routes & rowgen | \`${routes}\` |"
+            echo "| Shared CI binary & container verify | \`${build_ci}\` (cryo: \`${cryo_docker}\`) |"
+            echo "| Cannon smoke test | \`${cannon_smoke}\` |"
+            echo "| Sentry smoke test | \`${sentry_smoke}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  quick-checks:
+    name: fmt, cargo-deny, shellcheck
+    needs: changes
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      - name: Check formatting
+        if: needs.changes.outputs.rust == 'true'
+        run: cargo fmt --all --check
+      - name: Lint CI and migration shell scripts
+        run: |
+          shellcheck -S warning \
+            .github/cannon/*.sh \
+            .github/sentry/*.sh \
+            deploy/migrations/clickhouse/*.sh
+      - name: Install cargo-deny
+        if: needs.changes.outputs.rust == 'true'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-deny
+      - name: Cache RustSec advisory DB
+        if: needs.changes.outputs.rust == 'true'
+        id: db-day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: db-cache
+        if: needs.changes.outputs.rust == 'true'
+        with:
+          path: ~/.cargo/advisory-dbs
+          key: cargo-deny-advisory-db-${{ steps.db-day.outputs.day }}
+          restore-keys: cargo-deny-advisory-db-
+      - name: Check dependencies with cargo-deny
+        if: needs.changes.outputs.rust == 'true'
+        run: cargo deny check
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/master' && steps.db-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cargo/advisory-dbs
+          key: cargo-deny-advisory-db-${{ steps.db-day.outputs.day }}
+
+  lint:
+    name: clippy, rustdoc and features
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: heap-profiling
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+          key: check-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+          cache-on-failure: ${{ github.ref == 'refs/heads/master' }}
+      - name: Clippy (with inline PR annotations)
+        run: |
+          set +e
+          set -o pipefail
+          cargo clippy --workspace --all-targets --all-features --locked --message-format=json -- -D warnings \
+            | tee clippy.jsonl \
+            | jq -r '
+                select(.reason == "compiler-message") |
+                .message as $m |
+                ($m.spans[] | select(.is_primary)) as $s |
+                (if $m.level == "error" then "error" else "warning" end) as $lvl |
+                "::\($lvl) file=\($s.file_name),line=\($s.line_start),endLine=\($s.line_end),col=\($s.column_start),endColumn=\($s.column_end)::\($m.message | gsub("\n"; " "))"
+              '
+          status=${PIPESTATUS[0]}
+          set -e
+          jq -r 'select(.reason == "compiler-message") | .message.rendered // empty' clippy.jsonl
+          exit "$status"
+      - name: Check rustdoc
+        run: cargo doc --workspace --no-deps --locked
+      - name: Install cargo-hack
+        if: needs.changes.outputs.features == 'true'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
-          tool: cargo-nextest
-      - run: cargo nextest run -p xatu --no-default-features --features heap-profiling,cannon --locked --no-fail-fast
+          tool: cargo-hack
+      - name: Check each xatu component feature
+        if: needs.changes.outputs.features == 'true'
+        run: cargo hack check -p xatu --each-feature --exclude-all-features --locked
 
-  server-databases:
-    name: server tests against PostgreSQL and Redis
-    runs-on: ubuntu-latest
+  test:
+    name: tests, databases, routes and heap-profiling
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=mold
     services:
       postgres:
         image: postgres:17
@@ -168,27 +370,890 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U user -d xatu"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 15
       redis:
         image: redis:7
         ports:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 15
     steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      - name: Start ClickHouse in background
+        if: needs.changes.outputs.routes == 'true'
+        run: |
+          nohup docker compose up --detach --wait --quiet-pull xatu-clickhouse-01 xatu-clickhouse-02 >/tmp/ch-up.log 2>&1 </dev/null &
+          echo $! > /tmp/ch-up.pid
+      - name: Install build dependencies and mold linker
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake mold
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: server-databases
-      - run: cargo test --locked -p xatu-server -- --ignored
+          key: test-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+          cache-on-failure: ${{ github.ref == 'refs/heads/master' }}
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-nextest
+      - name: Run workspace tests (including heap-profiling)
+        run: |
+          cargo nextest run --workspace --all-features --locked --profile ci
+          cp target/nextest/ci/junit.xml target/nextest/workspace-junit.xml
+      - name: Run doctests
+        run: cargo test --workspace --all-features --locked --doc
+      - name: Run server PostgreSQL and Redis tests
+        run: cargo nextest run --workspace --all-features --locked --profile ci --run-ignored only -E 'package(xatu-server)'
         env:
           XATU_POSTGRES_TEST_URL: postgres://user:password@localhost:5432/xatu?sslmode=disable
           XATU_REDIS_TEST_URL: redis://localhost:6379/0
+      - name: Wait for ClickHouse and verify migrations, routes and rowgen
+        if: needs.changes.outputs.routes == 'true'
+        env:
+          XATU_CLICKHOUSE_TEST_DSN: clickhouse://default@localhost:9000/default
+          XATU_CLICKHOUSE_TEST_HTTP_DSN: http://default@localhost:8123/default
+        run: |
+          set -euo pipefail
+          cargo build --workspace --all-features --bins --tests --locked
+          if [ -f /tmp/ch-up.pid ]; then
+            pid=$(cat /tmp/ch-up.pid)
+            while kill -0 "$pid" 2>/dev/null; do
+              sleep 1
+            done
+          fi
+          docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
+          ./target/debug/xatu migrate clickhouse --dsn "$XATU_CLICKHOUSE_TEST_DSN"
+          cargo nextest run --workspace --all-features --locked --profile ci --run-ignored only -E 'package(xatu-clickhouse) & (binary(row_readback) | binary(abandoned_insert))'
+          ./target/debug/clickhouse-rowgen
+          git diff --exit-code -- crates/clickhouse/src/route/generated
+          untracked=$(git ls-files --others --exclude-standard -- crates/clickhouse/src/route/generated)
+          if [ -n "$untracked" ]; then
+            echo "::error::rowgen created files that are not committed: $untracked"
+            exit 1
+          fi
+      - name: Write test summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          junit = Path("target/nextest/workspace-junit.xml")
+          if not junit.exists():
+              junit = Path("target/nextest/ci/junit.xml")
+          if not summary_path or not junit.exists():
+              raise SystemExit(0)
+
+          root = ET.parse(junit).getroot()
+          total = int(root.attrib.get("tests", 0))
+          failures = int(root.attrib.get("failures", 0))
+          errors = int(root.attrib.get("errors", 0))
+          elapsed = float(root.attrib.get("time", 0.0))
+
+          cases = []
+          failed = []
+          for tc in root.findall(".//testcase"):
+              t = float(tc.attrib.get("time", 0.0))
+              name = f"{tc.attrib.get('classname', '')}::{tc.attrib.get('name', '')}"
+              cases.append((t, name))
+              if tc.find("failure") is not None or tc.find("error") is not None:
+                  failed.append((t, name))
+
+          cases.sort(reverse=True)
+          lines = [
+              "### Rust Test Summary",
+              "",
+              f"- **Tests**: {total} run, {failures + errors} failed, elapsed `{elapsed:.1f}s`",
+              "",
+          ]
+          if failed:
+              lines += ["#### Failed Tests", ""]
+              for t, name in failed[:20]:
+                  lines.append(f"- `{name}` ({t:.2f}s)")
+              lines.append("")
+          if cases:
+              lines += ["#### Slowest Tests", "", "| Test | Time |", "| --- | ---: |"]
+              for t, name in cases[:10]:
+                  lines.append(f"| `{name}` | {t:.2f}s |")
+              lines.append("")
+
+          with open(summary_path, "a", encoding="utf-8") as f:
+              f.write("\n".join(lines))
+          PY
+
+  build-ci:
+    name: Build shared CI binary
+    needs: changes
+    if: needs.changes.outputs.build_ci == 'true'
+    runs-on: ubuntu-24.04-arm
+    container: rust:1.100-bookworm
+    timeout-minutes: 30
+    env:
+      RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=mold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies, mold and zstd
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake protobuf-compiler libprotobuf-dev libssl-dev libzstd-dev zlib1g-dev mold zstd
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ci-bin-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+          cache-on-failure: ${{ github.ref == 'refs/heads/master' }}
+      - name: Build xatu (ci profile)
+        env:
+          XATU_RELEASE: ci
+          XATU_GIT_COMMIT: ${{ github.sha }}
+        run: |
+          cargo build --profile ci --locked -p xatu
+          install -D -m 0755 target/ci/xatu "${GITHUB_WORKSPACE}/dist/xatu"
+          "${GITHUB_WORKSPACE}/dist/xatu" --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'push'
+        with:
+          name: xatu-ci-linux-arm64
+          path: dist/xatu
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error
+
+  image-verify:
+    name: Verify release containers
+    needs: [changes, build-ci]
+    if: github.event_name != 'push' && needs.changes.outputs.docker_verify == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            release.Dockerfile
+            Dockerfile
+            deploy/cryo/**
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xatu-ci-linux-arm64
+          path: context
+      - run: chmod 0755 context/xatu
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: needs.changes.outputs.cryo_docker == 'true'
+      - name: Verify Dockerfile and extract cryo binary
+        if: needs.changes.outputs.cryo_docker == 'true'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          patches=(deploy/cryo/*.patch)
+          if (( ${#patches[@]} )); then
+            chmod 0644 "${patches[@]}"
+          fi
+          docker buildx build --check .
+          docker buildx build . \
+            --file Dockerfile \
+            --target cryo-bin \
+            --platform linux/arm64 \
+            --cache-from type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo-arm64 \
+            --output type=local,dest=cryo-out
+          install -m 0755 cryo-out/cryo context/cryo
+      - name: Verify distroless, debian and cryo images
+        env:
+          CHECK_CRYO: ${{ needs.changes.outputs.cryo_docker }}
+        run: |
+          set -euo pipefail
+          targets=(distroless debian)
+          if [[ $CHECK_CRYO == true ]]; then
+            targets+=(cryo)
+          fi
+          for target in "${targets[@]}"; do
+            docker build context --file release.Dockerfile --target "$target" --tag "xatu-check:${target}"
+            docker run --rm "xatu-check:${target}" --version
+            if [[ $target == cryo ]]; then
+              docker run --rm --entrypoint cryo "xatu-check:${target}" --version
+            fi
+          done
+
+  cannon-smoke-test:
+    name: Cannon smoke test
+    needs: [changes, build-ci]
+    if: github.event_name != 'push' && needs.changes.outputs.cannon_smoke == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Canary beacon check and fetch finalized epoch
+        id: beacon
+        env:
+          BEACON_AUTHORIZATION: ${{ secrets.PLATFORM_UTILITY_NODE_AUTHORIZATION_2 }}
+        run: |
+          set -euo pipefail
+          if ! command -v yq >/dev/null 2>&1; then
+            sudo curl -fsSL -o /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_arm64
+            sudo chmod +x /usr/local/bin/yq
+          fi
+          if [ -z "$BEACON_AUTHORIZATION" ]; then
+            echo "::notice::Beacon authorization secret unavailable (fork PR). Skipping cannon smoke test."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BEACON_NODE="https://mainnet-archive-lb-bn.utility.production.platform.ethpandaops.io"
+          EPOCH_OFFSET=$(yq '.epoch_offset' .github/cannon/seeding.yaml)
+          BACKFILL_EPOCHS=$(yq '.batched_backfill.epochs' .github/cannon/seeding.yaml)
+          NETWORK_ID=$(yq '.network.id' .github/cannon/seeding.yaml)
+          NETWORK_NAME=$(yq '.network.name' .github/cannon/seeding.yaml)
+
+          FINALIZED_EPOCH=""
+          for attempt in 1 2 3; do
+            FINALIZED_RESPONSE=$(curl -sS --max-time 15 \
+              -H "Authorization: $BEACON_AUTHORIZATION" \
+              "$BEACON_NODE/eth/v1/beacon/states/finalized/finality_checkpoints" || true)
+            FINALIZED_EPOCH=$(echo "$FINALIZED_RESPONSE" | jq -r '.data.finalized.epoch // empty' 2>/dev/null || true)
+            if [[ "$FINALIZED_EPOCH" =~ ^[0-9]+$ ]]; then
+              break
+            fi
+            echo "Attempt $attempt/3 failed to fetch finalized epoch; retrying..."
+            sleep 3
+          done
+
+          if [[ ! "$FINALIZED_EPOCH" =~ ^[0-9]+$ ]]; then
+            echo "::warning::Archive beacon node unreachable after 3 attempts. Skipping cannon smoke test."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          SEED_EPOCH=$((FINALIZED_EPOCH - EPOCH_OFFSET - 1))
+          TARGET_EPOCH=$((FINALIZED_EPOCH - EPOCH_OFFSET))
+          BACKFILL_TO_EPOCH=$((SEED_EPOCH - BACKFILL_EPOCHS))
+
+          echo "Finalized epoch: $FINALIZED_EPOCH (seed=$SEED_EPOCH, target=$TARGET_EPOCH, backfill_to=$BACKFILL_TO_EPOCH)"
+          {
+            echo "skip=false"
+            echo "finalized_epoch=$FINALIZED_EPOCH"
+            echo "seed_epoch=$SEED_EPOCH"
+            echo "target_epoch=$TARGET_EPOCH"
+            echo "backfill_to_epoch=$BACKFILL_TO_EPOCH"
+            echo "network_id=$NETWORK_ID"
+            echo "network_name=$NETWORK_NAME"
+          } >> "$GITHUB_OUTPUT"
+      - name: Pull compose and MinIO images in background
+        if: steps.beacon.outputs.skip != 'true'
+        run: |
+          nohup bash -c '
+            docker pull --quiet pgsty/minio:RELEASE.2026-08-04T00-00-00Z >/dev/null &
+            docker pull --quiet pgsty/mc:RELEASE.2026-09-16T00-00-00Z >/dev/null &
+            docker compose pull --quiet xatu-postgres xatu-postgres-migrator xatu-clickhouse-zookeeper-01 xatu-clickhouse-01 xatu-clickhouse-migrator >/dev/null &
+            wait
+          ' >/tmp/pull.log 2>&1 </dev/null &
+          echo $! > /tmp/pull.pid
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.beacon.outputs.skip != 'true'
+        with:
+          name: xatu-ci-linux-arm64
+          path: context
+      - name: Build xatu image from shared binary
+        if: steps.beacon.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          chmod 0755 context/xatu
+          docker build context --file release.Dockerfile --target debian --tag ethpandaops/xatu:local
+          docker run --rm ethpandaops/xatu:local --version
+      - name: Start Xatu stack and MinIO
+        if: steps.beacon.outputs.skip != 'true'
+        timeout-minutes: 8
+        env:
+          MIGRATE_DB_OVERRIDES: xatu=default
+        run: |
+          set -euo pipefail
+          if [ -f /tmp/pull.pid ]; then
+            pid=$(cat /tmp/pull.pid)
+            while kill -0 "$pid" 2>/dev/null; do
+              sleep 1
+            done
+          fi
+          docker compose up --detach --no-build --quiet-pull \
+            xatu-postgres-migrator \
+            xatu-server \
+            xatu-clickhouse-migrator
+
+          docker run -d \
+            --name xatu-minio \
+            --network xatu_xatu-net \
+            --hostname xatu-minio \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z \
+            server /data
+
+          for i in $(seq 1 30); do
+            if docker run --rm --network xatu_xatu-net \
+                --entrypoint sh \
+                pgsty/mc:RELEASE.2026-09-16T00-00-00Z \
+                -c "mc alias set local http://xatu-minio:9000 minioadmin minioadmin && mc mb --ignore-existing local/xatu-blobs" \
+                >/dev/null 2>&1; then
+              echo "MinIO is ready and bucket created."
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "::error::MinIO failed to become ready"
+              docker logs xatu-minio 2>&1 | tail -50
+              exit 1
+            fi
+            sleep 2
+          done
+
+          for i in $(seq 1 30); do
+            if bash -c 'echo > /dev/tcp/localhost/8080' 2>/dev/null; then
+              echo "xatu-server is ready."
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "::error::xatu-server failed to become ready"
+              docker logs xatu-server 2>&1 | tail -50
+              exit 1
+            fi
+            sleep 2
+          done
+
+          for i in $(seq 1 120); do
+            status=$(docker inspect --format='{{.State.Status}}' xatu-clickhouse-migrator 2>/dev/null || echo "missing")
+            exit_code=$(docker inspect --format='{{.State.ExitCode}}' xatu-clickhouse-migrator 2>/dev/null || echo "")
+            if [ "$status" = "exited" ] && [ "$exit_code" = "0" ]; then
+              echo "xatu-clickhouse-migrator completed successfully."
+              break
+            fi
+            if [ "$status" = "exited" ] && [ "$exit_code" != "0" ]; then
+              echo "::error::xatu-clickhouse-migrator failed (exit_code=$exit_code)"
+              docker logs xatu-clickhouse-migrator 2>&1 | tail -100
+              exit 1
+            fi
+            if [ "$i" -eq 120 ]; then
+              echo "::error::xatu-clickhouse-migrator did not finish within 240s (status=$status)"
+              docker logs xatu-clickhouse-migrator 2>&1 | tail -100
+              exit 1
+            fi
+            sleep 2
+          done
+      - name: Seed Postgres and start Xatu cannon
+        if: steps.beacon.outputs.skip != 'true'
+        env:
+          NETWORK_ID: ${{ steps.beacon.outputs.network_id }}
+          NETWORK_NAME: ${{ steps.beacon.outputs.network_name }}
+          SEED_EPOCH: ${{ steps.beacon.outputs.seed_epoch }}
+          BACKFILL_TO_EPOCH: ${{ steps.beacon.outputs.backfill_to_epoch }}
+          BEACON_AUTHORIZATION: ${{ secrets.PLATFORM_UTILITY_NODE_AUTHORIZATION_2 }}
+        run: |
+          set -euo pipefail
+          docker exec xatu-postgres sh -c 'while ! pg_isready; do sleep 1; done'
+          until docker exec xatu-postgres psql -U user -d xatu -c "SELECT 1 FROM cannon_location LIMIT 1" >/dev/null 2>&1; do
+            sleep 2
+          done
+
+          EVENT_TYPES=$(yq '.event_types[].name' .github/cannon/seeding.yaml)
+          for TYPE in $EVENT_TYPES; do
+            VALUE="{\"backfillingCheckpointMarker\":{\"finalizedEpoch\":\"$SEED_EPOCH\"}}"
+            SQL="INSERT INTO cannon_location (network_id, type, value) VALUES ('$NETWORK_ID', '$TYPE', '$VALUE') ON CONFLICT (network_id, type) DO UPDATE SET value = EXCLUDED.value, update_time = now();"
+            docker exec xatu-postgres psql -U user -d xatu -c "$SQL" >/dev/null
+          done
+
+          BACKFILL_TYPE=$(yq '.batched_backfill.type' .github/cannon/seeding.yaml)
+          VALUE="{\"backfillingCheckpointMarker\":{\"finalizedEpoch\":\"$SEED_EPOCH\",\"backfillEpoch\":\"$SEED_EPOCH\"}}"
+          SQL="INSERT INTO cannon_location (network_id, type, value) VALUES ('$NETWORK_ID', '$BACKFILL_TYPE', '$VALUE') ON CONFLICT (network_id, type) DO UPDATE SET value = EXCLUDED.value, update_time = now();"
+          docker exec xatu-postgres psql -U user -d xatu -c "$SQL" >/dev/null
+
+          EPOCHS_PER_BATCH=$(yq '.batched_backfill.epochs_per_batch' .github/cannon/seeding.yaml)
+          cat <<EOF > /tmp/cannon_config.yaml
+          logging: debug
+          name: cannon-smoke-test
+          labels:
+            ethpandaops: rocks
+
+          derivers:
+            consensus:
+              withdrawal:
+                enabled: true
+              executionTransaction:
+                enabled: true
+              beaconBlock:
+                enabled: true
+              beaconBlockGraffiti:
+                enabled: true
+                iterator:
+                  backfill:
+                    enabled: true
+                    toEpoch: $BACKFILL_TO_EPOCH
+                    epochsPerBatch: $EPOCHS_PER_BATCH
+              beaconBlobSidecar:
+                enabled: true
+              proposerDuty:
+                enabled: true
+              beaconCommittee:
+                enabled: true
+              attesterSlashing:
+                enabled: false
+              proposerSlashing:
+                enabled: false
+              blsToExecutionChange:
+                enabled: false
+              deposit:
+                enabled: false
+              voluntaryExit:
+                enabled: false
+              elaboratedAttestation:
+                enabled: false
+              beaconValidators:
+                enabled: false
+              beaconSyncCommittee:
+                enabled: false
+              beaconBlockSyncAggregate:
+                enabled: false
+
+          ntpServer: time.google.com
+
+          ethereum:
+            overrideNetworkName: "$NETWORK_NAME"
+            beacon:
+              address: "https://mainnet-archive-lb-bn.utility.production.platform.ethpandaops.io"
+              headers:
+                Authorization: "AUTH_HEADER"
+          coordinator:
+            address: xatu-server:8080
+
+          outputs:
+            - name: ch-direct
+              type: clickhouse
+              config:
+                dsn: clickhouse://default:@xatu-clickhouse-01:9000/default
+                writer:
+                  adaptiveLimiter:
+                    enabled: false
+                defaults:
+                  insertSettings:
+                    insert_quorum: 0
+            - name: blob-archive
+              type: s3blobstore
+              config:
+                endpoint: xatu-minio:9000
+                bucket: xatu-blobs
+                region: us-east-1
+                accessKeyId: minioadmin
+                secretAccessKey: minioadmin
+                insecure: true
+          EOF
+
+          yq -i '(.. | select(tag == "!!str" and . == "AUTH_HEADER")) = strenv(BEACON_AUTHORIZATION)' /tmp/cannon_config.yaml
+          docker run -d --network xatu_xatu-net --name xatu-cannon -v /tmp/cannon_config.yaml:/etc/xatu/config.yaml ethpandaops/xatu:local cannon --config /etc/xatu/config.yaml
+          sleep 3
+          docker logs xatu-cannon
+      - name: Verify ClickHouse has data
+        if: steps.beacon.outputs.skip != 'true'
+        timeout-minutes: 10
+        env:
+          TARGET_EPOCH: ${{ steps.beacon.outputs.target_epoch }}
+          NETWORK_NAME: ${{ steps.beacon.outputs.network_name }}
+        run: .github/cannon/assert_clickhouse.sh .github/cannon/seeding.yaml
+      - name: Verify batched backfill
+        if: steps.beacon.outputs.skip != 'true'
+        timeout-minutes: 10
+        env:
+          SEED_EPOCH: ${{ steps.beacon.outputs.seed_epoch }}
+          BACKFILL_TO_EPOCH: ${{ steps.beacon.outputs.backfill_to_epoch }}
+          NETWORK_ID: ${{ steps.beacon.outputs.network_id }}
+          NETWORK_NAME: ${{ steps.beacon.outputs.network_name }}
+        run: .github/cannon/assert_batched_backfill.sh .github/cannon/seeding.yaml
+      - name: Verify s3blobstore output and Distributed forward queue
+        if: steps.beacon.outputs.skip != 'true'
+        timeout-minutes: 5
+        env:
+          TARGET_EPOCH: ${{ steps.beacon.outputs.target_epoch }}
+          NETWORK_NAME: ${{ steps.beacon.outputs.network_name }}
+        run: |
+          set -euo pipefail
+
+          ch() {
+            docker exec xatu-clickhouse-01 clickhouse-client -u default --password "" -d default -q "$1" </dev/null
+          }
+
+          SAMPLE_HASH=$(ch "SELECT versioned_hash FROM canonical_beacon_blob_sidecar FINAL WHERE meta_network_name = '${NETWORK_NAME}' AND epoch >= ${TARGET_EPOCH} LIMIT 1" | tr -d '\r\n')
+          if [ -z "$SAMPLE_HASH" ]; then
+            echo "::error::No versioned_hash sample available in canonical_beacon_blob_sidecar"
+            exit 1
+          fi
+
+          EXPECTED_KEY="${NETWORK_NAME}/${SAMPLE_HASH}.gz"
+          FOUND_BYTES=""
+          for i in $(seq 1 30); do
+            STAT=$(docker run --rm --network xatu_xatu-net \
+              --entrypoint sh \
+              pgsty/mc:RELEASE.2026-09-16T00-00-00Z \
+              -c "mc alias set local http://xatu-minio:9000 minioadmin minioadmin >/dev/null && mc stat --json local/xatu-blobs/${EXPECTED_KEY} 2>/dev/null" \
+              || true)
+            if echo "$STAT" | jq -e '.size' >/dev/null 2>&1; then
+              FOUND_BYTES=$(echo "$STAT" | jq -r '.size')
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "::error::CH-sampled key '$EXPECTED_KEY' did not appear in MinIO"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          TMP_GZ=$(mktemp /tmp/blob.XXXXXX.gz)
+          TMP_RAW=$(mktemp /tmp/blob.XXXXXX.raw)
+          trap 'rm -f "$TMP_GZ" "$TMP_RAW"' EXIT
+
+          docker run --rm --network xatu_xatu-net \
+            --entrypoint sh \
+            pgsty/mc:RELEASE.2026-09-16T00-00-00Z \
+            -c "mc alias set local http://xatu-minio:9000 minioadmin minioadmin >/dev/null && mc cat local/xatu-blobs/${EXPECTED_KEY}" \
+            > "$TMP_GZ"
+
+          gunzip -t "$TMP_GZ"
+          gunzip -c "$TMP_GZ" > "$TMP_RAW"
+
+          RAW_LEN=$(wc -c < "$TMP_RAW" | tr -d ' ')
+          if [ "$RAW_LEN" -ne 262146 ]; then
+            echo "::error::decompressed payload is $RAW_LEN bytes, expected 262146"
+            exit 1
+          fi
+          if ! head -c 130 "$TMP_RAW" | grep -qE '^0x[0-9a-f]+$'; then
+            echo "::error::decompressed payload does not begin with 0x + lowercase hex"
+            exit 1
+          fi
+          echo "✓ CH-sampled blob $SAMPLE_HASH archived to MinIO ($FOUND_BYTES bytes gzipped)"
+
+          sleep 10
+          QUEUE_FILES=$(ch "SELECT coalesce(sum(data_files), 0) FROM system.distribution_queue WHERE database = 'default' AND table LIKE 'canonical_%'")
+          QUEUE_ERRORS=$(ch "SELECT coalesce(sum(error_count), 0) FROM system.distribution_queue WHERE database = 'default' AND table LIKE 'canonical_%'")
+          ch "SELECT table, data_files, data_compressed_bytes, error_count, last_exception FROM system.distribution_queue WHERE database = 'default' AND table LIKE 'canonical_%' FORMAT PrettyCompact"
+
+          if [[ ! "$QUEUE_FILES" =~ ^[0-9]+$ ]] || [ "$QUEUE_FILES" -ne 0 ] || [[ ! "$QUEUE_ERRORS" =~ ^[0-9]+$ ]] || [ "$QUEUE_ERRORS" -ne 0 ]; then
+            echo "::error::Distributed forward queue not cleanly drained (files=${QUEUE_FILES}, errors=${QUEUE_ERRORS})"
+            exit 1
+          fi
+
+          {
+            echo "### Cannon Blob & Forward Queue"
+            echo ""
+            echo "- MinIO blob \`$EXPECTED_KEY\`: \`$FOUND_BYTES\` bytes gzipped, \`$RAW_LEN\` bytes hex"
+            echo "- Distributed forward queue: \`$QUEUE_FILES\` pending, \`$QUEUE_ERRORS\` errors"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect container logs on failure
+        if: failure() || cancelled()
+        run: |
+          mkdir -p logs
+          docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' || true
+          for c in $(docker ps -aq); do
+            name=$(docker inspect --format '{{.Name}}' "$c" | sed 's|^/||')
+            docker logs "$c" > "logs/${name}.log" 2>&1 || true
+          done
+          for c in xatu-server xatu-cannon xatu-minio; do
+            echo "=== ${c} (last 50) ==="
+            tail -n 50 "logs/${c}.log" 2>/dev/null || true
+          done
+          tar czf logs.tgz logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() || cancelled()
+        with:
+          name: cannon-smoke-logs
+          path: logs.tgz
+          retention-days: 3
+
+  sentry-smoke-test:
+    name: Sentry smoke test
+    needs: [changes, build-ci]
+    if: github.event_name != 'push' && needs.changes.outputs.sentry_smoke == 'true'
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Canary health check on beacon node
+        id: canary
+        env:
+          BEACON_AUTHORIZATION: ${{ secrets.PLATFORM_UTILITY_NODE_AUTHORIZATION_2 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BEACON_AUTHORIZATION" ]; then
+            echo "::notice::Beacon authorization secret unavailable (fork PR). Skipping sentry smoke test."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BEACON_NODE="https://mainnet-lb-bn.utility.production.platform.ethpandaops.io"
+          HTTP_CODE="000"
+          for attempt in 1 2 3; do
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 \
+              -H "Authorization: $BEACON_AUTHORIZATION" \
+              "$BEACON_NODE/eth/v1/node/health" || echo "000")
+            if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 400 ]; then
+              break
+            fi
+            sleep 3
+          done
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::warning::Beacon node unreachable (HTTP $HTTP_CODE). Skipping sentry smoke test."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Beacon node is healthy (HTTP $HTTP_CODE)."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Pull compose images in background
+        if: steps.canary.outputs.skip != 'true'
+        run: |
+          nohup docker compose pull --quiet \
+            xatu-postgres xatu-postgres-migrator xatu-kafka \
+            xatu-clickhouse-zookeeper-01 xatu-clickhouse-01 xatu-clickhouse-migrator \
+            >/tmp/pull.log 2>&1 </dev/null &
+          echo $! > /tmp/pull.pid
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.canary.outputs.skip != 'true'
+        with:
+          name: xatu-ci-linux-arm64
+          path: context
+      - name: Build xatu and sentry-logs images from shared binary
+        if: steps.canary.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          chmod 0755 context/xatu
+          docker build context --file release.Dockerfile --target debian --tag ethpandaops/xatu:local
+          docker build ./sentry-logs --tag ethpandaops/xatu-sentry-logs:local
+      - name: Start minimal Xatu stack and inject sentry-logs fixtures
+        if: steps.canary.outputs.skip != 'true'
+        timeout-minutes: 8
+        env:
+          MIGRATE_DB_OVERRIDES: xatu=default
+        run: |
+          set -euo pipefail
+          if [ -f /tmp/pull.pid ]; then
+            pid=$(cat /tmp/pull.pid)
+            while kill -0 "$pid" 2>/dev/null; do
+              sleep 1
+            done
+          fi
+          mkdir -p deploy/local/docker-compose/sentry-logs/logs
+          chmod 777 deploy/local/docker-compose/sentry-logs/logs
+          touch deploy/local/docker-compose/sentry-logs/logs/geth.log
+          chmod 666 deploy/local/docker-compose/sentry-logs/logs/geth.log
+
+          docker compose up --detach --no-build --quiet-pull \
+            xatu-postgres-migrator \
+            xatu-server \
+            xatu-consumoor \
+            xatu-sentry-logs
+
+          for i in $(seq 1 30); do
+            if bash -c 'echo > /dev/tcp/localhost/8080' 2>/dev/null; then
+              echo "xatu-server is ready."
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "::error::xatu-server failed to become ready"
+              docker logs xatu-server 2>&1 | tail -50
+              exit 1
+            fi
+            sleep 2
+          done
+
+          for i in $(seq 1 30); do
+            if [ "$(docker inspect -f '{{.State.Status}}' xatu-consumoor 2>/dev/null)" = "running" ]; then
+              echo "xatu-consumoor is running."
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "::error::xatu-consumoor failed to start"
+              docker logs xatu-consumoor 2>&1 | tail -50
+              exit 1
+            fi
+            sleep 2
+          done
+
+          LOG=deploy/local/docker-compose/sentry-logs/logs/geth.log
+          for i in {1..5}; do
+            echo '{"level":"warn","msg":"Slow block","block":{"number":'"${i}"',"hash":"0x'"$(printf '%064d' "${i}")"'","gas_used":15000000,"tx_count":150},"timing":{"execution_ms":45.2,"state_read_ms":12.1,"state_hash_ms":8.3,"commit_ms":5.4,"total_ms":71.0},"throughput":{"mgas_per_sec":211.27},"state_reads":{"accounts":1234,"storage_slots":5678,"code":89,"code_bytes":45000},"state_writes":{"accounts":234,"accounts_deleted":5,"storage_slots":890,"storage_slots_deleted":12,"code":3,"code_bytes":15000},"cache":{"account":{"hits":1000,"misses":234,"hit_rate":81.0},"storage":{"hits":5000,"misses":678,"hit_rate":88.0},"code":{"hits":80,"misses":9,"hit_rate":89.9,"hit_bytes":40000,"miss_bytes":5000}}}' >> "$LOG"
+          done
+          for i in {6..10}; do
+            echo 'WARN [01-28|12:58:41.123] {"level":"warn","msg":"Slow block","block":{"number":'"${i}"',"hash":"0x'"$(printf '%064d' "${i}")"'","gas_used":15000000,"tx_count":150},"timing":{"execution_ms":45.2,"state_read_ms":12.1,"state_hash_ms":8.3,"commit_ms":5.4,"total_ms":71.0},"throughput":{"mgas_per_sec":211.27},"state_reads":{"accounts":1234,"storage_slots":5678,"code":89,"code_bytes":45000},"state_writes":{"accounts":234,"accounts_deleted":5,"storage_slots":890,"storage_slots_deleted":12,"code":3,"code_bytes":15000},"cache":{"account":{"hits":1000,"misses":234,"hit_rate":81.0},"storage":{"hits":5000,"misses":678,"hit_rate":88.0},"code":{"hits":80,"misses":9,"hit_rate":89.9,"hit_bytes":40000,"miss_bytes":5000}}}' >> "$LOG"
+          done
+          for i in {11..15}; do
+            echo 't=2026-01-28T12:58:41+0000 lvl=warn msg="{\"level\":\"warn\",\"msg\":\"Slow block\",\"block\":{\"number\":'"${i}"',\"hash\":\"0x'"$(printf '%064d' "${i}")"'\",\"gas_used\":15000000,\"tx_count\":150},\"timing\":{\"execution_ms\":45.2,\"state_read_ms\":12.1,\"state_hash_ms\":8.3,\"commit_ms\":5.4,\"total_ms\":71.0},\"throughput\":{\"mgas_per_sec\":211.27},\"state_reads\":{\"accounts\":1234,\"storage_slots\":5678,\"code\":89,\"code_bytes\":45000},\"state_writes\":{\"accounts\":234,\"accounts_deleted\":5,\"storage_slots\":890,\"storage_slots_deleted\":12,\"code\":3,\"code_bytes\":15000},\"cache\":{\"account\":{\"hits\":1000,\"misses\":234,\"hit_rate\":81.0},\"storage\":{\"hits\":5000,\"misses\":678,\"hit_rate\":88.0},\"code\":{\"hits\":80,\"misses\":9,\"hit_rate\":89.9,\"hit_bytes\":40000,\"miss_bytes\":5000}}}"' >> "$LOG"
+          done
+          echo '{"level":"warn","msg":"Slow block","block":{"number":16,"hash":"0x'"$(printf '%064d' 16)"'","gas_used":30000000,"tx_count":200},"timing":{"execution_ms":40,"state_read_ms":12,"state_hash_ms":8,"commit_ms":5,"total_ms":65},"throughput":{"mgas_per_sec":461},"state_reads":{"accounts":10,"storage_slots":20,"code":3,"code_bytes":4000},"state_writes":{"accounts":5,"accounts_deleted":0,"storage_slots":7,"storage_slots_deleted":1,"code":0,"code_bytes":0},"cache":{"account":{"hits":10,"misses":0,"hit_rate":100},"storage":{"hits":0,"misses":20,"hit_rate":0},"code":{"hits":3,"misses":0,"hit_rate":100,"hit_bytes":4000,"miss_bytes":0}}}' >> "$LOG"
+          echo '{"t":"2026-01-28T12:58:41.456Z","lvl":"warn","msg":"{\"level\":\"warn\",\"msg\":\"Slow block\",\"block\":{\"number\":17,\"hash\":\"0x'"$(printf '%064d' 17)"'\",\"gas_used\":15000000,\"tx_count\":150},\"timing\":{\"execution_ms\":45.2,\"state_read_ms\":12.1,\"state_hash_ms\":8.3,\"commit_ms\":5.4,\"total_ms\":71.0},\"throughput\":{\"mgas_per_sec\":211.27},\"state_reads\":{\"accounts\":1234,\"storage_slots\":5678,\"code\":89,\"code_bytes\":45000},\"state_writes\":{\"accounts\":234,\"accounts_deleted\":5,\"storage_slots\":890,\"storage_slots_deleted\":12,\"code\":3,\"code_bytes\":15000},\"cache\":{\"account\":{\"hits\":1000,\"misses\":234,\"hit_rate\":81.0},\"storage\":{\"hits\":5000,\"misses\":678,\"hit_rate\":88.0},\"code\":{\"hits\":80,\"misses\":9,\"hit_rate\":89.9,\"hit_bytes\":40000,\"miss_bytes\":5000}}}"}' >> "$LOG"
+          grep -m1 '"number":6,' "$LOG" >> "$LOG"
+          for i in {1..5}; do
+            echo '{"level":"info","msg":"State metrics","block_number":'"${i}"',"state_root":"0x'"$(printf '%064d' "${i}")"'","parent_state_root":"0x'"$(printf '%064d' $((i - 1)))"'","writes":{"account":5,"account_bytes":305,"account_trienode":23,"account_trienode_bytes":8379,"contract_code":0,"contract_code_bytes":0,"storage":0,"storage_bytes":0,"storage_trienode":0,"storage_trienode_bytes":0},"deletes":{"account":5,"account_bytes":296,"account_trienode":23,"account_trienode_bytes":8370,"contract_code":0,"contract_code_bytes":0,"storage":0,"storage_bytes":0,"storage_trienode":0,"storage_trienode_bytes":0},"depth":{"total_account_written_nodes":23,"total_account_written_bytes":8379,"total_account_deleted_nodes":23,"total_account_deleted_bytes":8370,"total_storage_written_nodes":0,"total_storage_written_bytes":0,"total_storage_deleted_nodes":0,"total_storage_deleted_bytes":0,"account_written_nodes":{"0":1,"1":5,"2":5,"3":5,"4":5,"5":2},"account_written_bytes":{"0":532,"1":2660,"2":2660,"3":1636,"4":577,"5":314},"account_deleted_nodes":{"0":1,"1":5,"2":5,"3":5,"4":5,"5":2},"account_deleted_bytes":{"0":532,"1":2660,"2":2660,"3":1636,"4":577,"5":305},"storage_written_nodes":{},"storage_written_bytes":{},"storage_deleted_nodes":{},"storage_deleted_bytes":{}}}' >> "$LOG"
+          done
+      - name: Start sentry
+        if: steps.canary.outputs.skip != 'true'
+        env:
+          BEACON_AUTHORIZATION: ${{ secrets.PLATFORM_UTILITY_NODE_AUTHORIZATION_2 }}
+        run: |
+          set -euo pipefail
+          if ! command -v yq >/dev/null 2>&1; then
+            sudo curl -fsSL -o /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_arm64
+            sudo chmod +x /usr/local/bin/yq
+          fi
+          NETWORK_NAME=$(yq '.network.name' .github/sentry/seeding.yaml)
+          cat <<EOF > /tmp/sentry_config.yaml
+          logging: debug
+          name: sentry-smoke-test
+          labels:
+            ethpandaops: rocks
+
+          ntpServer: time.google.com
+
+          ethereum:
+            beaconNodeAddress: "https://mainnet-lb-bn.utility.production.platform.ethpandaops.io"
+            beaconNodeHeaders:
+              Authorization: "AUTH_HEADER"
+            overrideNetworkName: "$NETWORK_NAME"
+            beaconSubscriptions:
+            - head
+            - block
+            - single_attestation
+            - finalized_checkpoint
+
+          beaconCommittees:
+            enabled: false
+          proposerDuty:
+            enabled: false
+          forkChoice:
+            enabled: false
+          attestationData:
+            enabled: false
+
+          outputs:
+            - name: xatu
+              type: xatu
+              config:
+                address: xatu-server:8080
+                tls: false
+                maxQueueSize: 51200
+                batchTimeout: 1s
+                exportTimeout: 30s
+                maxExportBatchSize: 512
+          EOF
+          yq -i '(.. | select(tag == "!!str" and . == "AUTH_HEADER")) = strenv(BEACON_AUTHORIZATION)' /tmp/sentry_config.yaml
+          docker run -d --network xatu_xatu-net --name xatu-sentry -v /tmp/sentry_config.yaml:/etc/xatu/config.yaml ethpandaops/xatu:local sentry --config /etc/xatu/config.yaml
+          sleep 3
+          docker logs xatu-sentry
+      - name: Verify ClickHouse has sentry data
+        if: steps.canary.outputs.skip != 'true'
+        timeout-minutes: 7
+        env:
+          SENTRY_NAME: sentry-smoke-test
+        run: .github/sentry/assert_clickhouse.sh .github/sentry/seeding.yaml
+      - name: Verify sentry-logs pipelines
+        if: steps.canary.outputs.skip != 'true'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          ch() {
+            docker exec xatu-clickhouse-01 clickhouse-client --query "$1"
+          }
+
+          for attempt in $(seq 1 30); do
+            data_count=$(ch "SELECT COUNT(*) FROM default.execution_block_metrics" 2>/dev/null || echo "0")
+            if [[ "$data_count" -ge 17 ]]; then
+              echo "SUCCESS: execution_block_metrics has $data_count entries"
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "::error::Timeout waiting for execution_block_metrics data (current: $data_count)"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          assert_values() {
+            local block=$1 expected=$2 actual
+            actual=$(ch "SELECT DISTINCT concat_ws(',', toString(execution_ms), toString(state_read_ms), toString(state_hash_ms), toString(commit_ms), toString(total_ms), toString(mgas_per_sec), toString(account_cache_hit_rate), toString(storage_cache_hit_rate), toString(code_cache_hit_rate)) FROM default.execution_block_metrics WHERE block_number = ${block}")
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::block ${block} metrics = '${actual}', want '${expected}'"
+              exit 1
+            fi
+          }
+          assert_values 1 '45.2,12.1,8.3,5.4,71,211.27,81,88,89.9'
+          assert_values 16 '40,12,8,5,65,461,100,0,100'
+
+          assert_event_time() {
+            local block=$1 pattern=$2 actual
+            actual=$(ch "SELECT DISTINCT toString(event_date_time, 'UTC') FROM default.execution_block_metrics WHERE block_number = ${block}")
+            if [[ "$actual" != $pattern ]]; then
+              echo "::error::block ${block} event_date_time = '${actual}', want '${pattern}'"
+              exit 1
+            fi
+          }
+          assert_event_time 6 '20[0-9][0-9]-01-28 12:58:41.123'
+          assert_event_time 11 '2026-01-28 12:58:41.000'
+          assert_event_time 17 '2026-01-28 12:58:41.456'
+
+          for _ in $(seq 1 15); do
+            [[ $(ch "SELECT count() FROM default.execution_block_metrics WHERE block_number = 6") -ge 2 ]] && break
+            sleep 2
+          done
+          block_6_rows=$(ch "SELECT count() FROM default.execution_block_metrics FINAL WHERE block_number = 6")
+          if [[ "$block_6_rows" != "1" ]]; then
+            echo "::error::re-sent block 6 left ${block_6_rows} rows after FINAL, want 1"
+            exit 1
+          fi
+
+          for table in execution_state_size_delta execution_mpt_depth; do
+            for attempt in $(seq 1 30); do
+              t_count=$(ch "SELECT COUNT(*) FROM default.${table}" 2>/dev/null || echo "0")
+              if [[ "$t_count" -ge 5 ]]; then
+                echo "SUCCESS: ${table} has $t_count entries"
+                break
+              fi
+              if [ "$attempt" -eq 30 ]; then
+                echo "::error::Timeout waiting for ${table} data"
+                exit 1
+              fi
+              sleep 5
+            done
+          done
+
+          {
+            echo "### Sentry-Logs Pipelines"
+            echo ""
+            echo "| Table | Rows | Verified |"
+            echo "| --- | ---: | --- |"
+            echo "| \`execution_block_metrics\` | $data_count | floats, timestamps, dedup |"
+            echo "| \`execution_state_size_delta\` | $(ch "SELECT COUNT(*) FROM default.execution_state_size_delta") | state delta |"
+            echo "| \`execution_mpt_depth\` | $(ch "SELECT COUNT(*) FROM default.execution_mpt_depth") | mpt depth |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect container logs on failure
+        if: failure() || cancelled()
+        run: |
+          mkdir -p logs
+          docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' || true
+          for c in $(docker ps -aq); do
+            name=$(docker inspect --format '{{.Name}}' "$c" | sed 's|^/||')
+            docker logs "$c" > "logs/${name}.log" 2>&1 || true
+          done
+          for c in xatu-server xatu-sentry xatu-sentry-logs xatu-consumoor; do
+            echo "=== ${c} (last 50) ==="
+            tail -n 50 "logs/${c}.log" 2>/dev/null || true
+          done
+          tar czf logs.tgz logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() || cancelled()
+        with:
+          name: sentry-smoke-logs
+          path: logs.tgz
+          retention-days: 3

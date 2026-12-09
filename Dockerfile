@@ -61,6 +61,9 @@ RUN git clone --quiet https://github.com/paradigmxyz/cryo /src/cryo \
   && install -m 0755 target/release/cryo /usr/local/cargo/bin/cryo \
   && rm -rf /src/cryo
 
+FROM scratch AS cryo-bin
+COPY --from=cryo-builder /usr/local/cargo/bin/cryo /cryo
+
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends \
   libssl3 \

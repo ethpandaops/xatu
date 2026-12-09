@@ -1,125 +1,151 @@
 name: Build cache
 
-# Seeds the caches that PR workflows read. GitHub scopes Actions caches to the
-# ref that wrote them, and a PR can also read its base branch's, so what this
-# writes on master is what a PR's first run starts from. Nothing else runs on
-# master pushes, and PR caches alone get evicted within a day.
+# Seeds master-scoped caches that releases, release/* branches, and PRs read:
+# - cryo-builder GHCR registry caches when Dockerfile or deploy/cryo/** change
+# - release-amd64 / release-arm64 Cargo caches when dependencies or toolchain change
 on:
   push:
     branches: [master]
     paths:
-      - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'crates/*/Cargo.toml'
+      - 'crates/clickhouse/rowgen/Cargo.toml'
       - 'rust-toolchain.toml'
-      - 'deny.toml'
-      - 'clippy.toml'
-      - 'rustfmt.toml'
-      - 'pkg/proto/**'
-      - 'deploy/migrations/clickhouse/**'
       - 'Dockerfile'
       - 'deploy/cryo/**'
       - '.github/workflows/build-cache.yaml'
+      - '.github/workflows/rust-images.yaml'
   workflow_dispatch:
+    inputs:
+      seed_release_cache:
+        description: Seed release-amd64 and release-arm64 Cargo caches
+        type: boolean
+        default: true
+      seed_cryo_cache:
+        description: Refresh cryo-builder GHCR registry caches
+        type: boolean
+        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  xatu-image:
-    # The release reads the cryo-builder cache, so only master writes it.
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write      # write the cryo-builder cache to ghcr.io/ethpandaops/xatu-buildcache
-    steps:
-      - name: Checkout
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - name: Set up Docker Buildx
-        id: buildx
-        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-      - name: Login to GHCR
-        uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      # Releases also write this cache, but only on tags; refreshing it here
-      # means a cryo change stops recompiling (~10 min) in every PR as soon as
-      # it merges. Same runner type as the PR smoke tests, so the cache keys
-      # match theirs.
-      - name: Refresh cryo-builder registry cache
-        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
-        with:
-          context: .
-          target: cryo-builder
-          platforms: linux/amd64
-          outputs: type=cacheonly
-          cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo
-          cache-to: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo,mode=max
-      # The Dockerfile's Cargo cache mounts, persisted with buildkit-cache-dance.
-      # The smoke tests restore this read-only, so PRs never write a copy.
-      # Keyed on Cargo.lock: rebuilt when dependencies change.
-      - name: Cache Cargo registry and target
-        id: cargo-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ runner.temp }}/cargo-registry
-            ${{ runner.temp }}/cargo-git
-            ${{ runner.temp }}/cargo-target
-          key: docker-cargo-${{ hashFiles('Cargo.lock') }}
-          restore-keys: docker-cargo-
-      - name: Inject Cargo caches into BuildKit
-        if: steps.cargo-cache.outputs.cache-hit != 'true'
-        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
-        with:
-          builder: ${{ steps.buildx.outputs.name }}
-          cache-map: |
-            {
-              "${{ runner.temp }}/cargo-registry": "/usr/local/cargo/registry",
-              "${{ runner.temp }}/cargo-git": "/usr/local/cargo/git",
-              "${{ runner.temp }}/cargo-target": "/src/target"
-            }
-          scratch-dir: ${{ runner.temp }}/dance-scratch
-      - name: Build xatu image to fill the Cargo caches
-        if: steps.cargo-cache.outputs.cache-hit != 'true'
-        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
-        with:
-          context: .
-          target: builder
-          outputs: type=cacheonly
-
-  cryo-cache-arm64:
-    # The arm64 half of the release's cryo image compiles on an arm64 runner
-    # and reads its own registry cache.
+  scope:
+    name: Determine caches to refresh
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+    outputs:
+      release: ${{ steps.resolve.outputs.release }}
+      cryo: ${{ steps.resolve.outputs.cryo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            release:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'crates/*/Cargo.toml'
+              - 'crates/clickhouse/rowgen/Cargo.toml'
+              - 'rust-toolchain.toml'
+              - '.github/workflows/build-cache.yaml'
+              - '.github/workflows/rust-images.yaml'
+            cryo:
+              - 'Dockerfile'
+              - 'deploy/cryo/**'
+              - '.github/workflows/build-cache.yaml'
+      - name: Resolve changed cache targets
+        id: resolve
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_RELEASE: ${{ inputs.seed_release_cache }}
+          IN_CRYO: ${{ inputs.seed_cryo_cache }}
+          F_RELEASE: ${{ steps.filter.outputs.release }}
+          F_CRYO: ${{ steps.filter.outputs.cryo }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            release=${IN_RELEASE:-true}
+            cryo=${IN_CRYO:-true}
+          else
+            release=${F_RELEASE:-false}
+            cryo=${F_CRYO:-false}
+          fi
+          echo "release=${release} cryo=${cryo}"
+          echo "release=${release}" >> "$GITHUB_OUTPUT"
+          echo "cryo=${cryo}" >> "$GITHUB_OUTPUT"
+
+  release-cache:
+    name: Seed release Cargo caches
+    needs: scope
+    if: github.ref == 'refs/heads/master' && needs.scope.outputs.release == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/rust-images.yaml
+    with:
+      ref: ${{ github.sha }}
+      version: master
+      commit: ${{ github.sha }}
+      push: false
+      build-images: false
+
+  cryo-cache:
+    name: Refresh cryo-builder cache (${{ matrix.arch }})
+    needs: scope
+    if: github.ref == 'refs/heads/master' && needs.scope.outputs.cryo == 'true'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            cache: cryo
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            cache: cryo-arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
       packages: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-      - name: Login to GHCR
-        uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Dockerfile
+            deploy/cryo/**
+          sparse-checkout-cone-mode: false
+      - name: Normalize cryo patch permissions for the cache key
+        run: |
+          shopt -s nullglob
+          patches=(deploy/cryo/*.patch)
+          if (( ${#patches[@]} )); then
+            chmod 0644 "${patches[@]}"
+          fi
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Refresh arm64 cryo-builder registry cache
-        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
+      - name: Refresh cryo-builder registry cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: cryo-builder
-          platforms: linux/arm64
+          platforms: linux/${{ matrix.arch }}
           outputs: type=cacheonly
-          cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo-arm64
-          cache-to: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:cryo-arm64,mode=max
+          cache-from: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:${{ matrix.cache }}
+          cache-to: type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:${{ matrix.cache }},mode=max

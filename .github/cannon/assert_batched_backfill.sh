@@ -32,8 +32,16 @@ echo "Type: $TYPE ($TABLE)"
 echo "Range: $HIGHEST down to $BACKFILL_TO_EPOCH ($EPOCHS epochs, $PER_BATCH per batch)"
 echo "============================================"
 
+CLICKHOUSE_CONTAINER=${CLICKHOUSE_CONTAINER:-"xatu-clickhouse-01"}
+
 ch() {
-    clickhouse-client -h localhost --port 9000 -u default --password "" -d default -q "$1" </dev/null
+    if command -v clickhouse-client &> /dev/null; then
+        clickhouse-client -h localhost --port 9000 -u default --password "" -d default -q "$1" </dev/null
+    elif command -v clickhouse &> /dev/null; then
+        clickhouse client -h localhost --port 9000 -u default --password "" -d default -q "$1" </dev/null
+    else
+        docker exec "$CLICKHOUSE_CONTAINER" clickhouse-client -u default --password "" -d default -q "$1" </dev/null
+    fi
 }
 
 marker() {
@@ -125,3 +133,12 @@ if [ "$FAILED" -ne 0 ]; then
 fi
 
 echo "✓ $TYPE backfilled $EPOCHS epochs in batches of $PER_BATCH and stopped on $BACKFILL_TO_EPOCH"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+        echo "### Cannon Batched Backfill"
+        echo ""
+        echo "- Type: \`$TYPE\` (\`$TABLE\`)"
+        echo "- Range: \`$HIGHEST\` down to \`$BACKFILL_TO_EPOCH\` ($COVERED/$EPOCHS epochs, $PER_BATCH per batch, max $MAX_ROWS rows/epoch, $BELOW rows below floor)"
+        echo ""
+    } >> "$GITHUB_STEP_SUMMARY"
+fi

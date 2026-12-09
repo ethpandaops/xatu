@@ -8,7 +8,7 @@ ENV LD_LIBRARY_PATH=/usr/local/lib
 COPY xatu /xatu
 ENTRYPOINT ["/xatu"]
 
-FROM debian:bookworm-slim AS debian
+FROM debian:bookworm-slim AS debian-base
 RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends \
   libssl3 \
   ca-certificates \
@@ -16,3 +16,9 @@ RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-reco
   && rm -rf /var/lib/apt/lists/*
 COPY xatu /xatu
 ENTRYPOINT ["/xatu"]
+
+FROM debian-base AS debian
+
+FROM debian-base AS cryo
+COPY cryo /usr/local/bin/cryo
+EXPOSE 5555

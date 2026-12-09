@@ -20,11 +20,23 @@ on:
         type: string
         default: ''
       arch-tags:
-        description: Also publish -amd64, -arm64v8 and -arm64 tags for every image name
+        description: Also publish -amd64, -arm64v8 and -arm64 tags for distroless and debian images
+        type: boolean
+        default: false
+      cryo:
+        description: Also package and publish xatu+cryo images reusing the built xatu binary and cached cryo-builder
+        type: boolean
+        default: false
+      cryo-cache-write:
+        description: Write updated cryo-builder registry caches
         type: boolean
         default: false
       push:
         description: Push the images; false only checks that they build
+        type: boolean
+        default: true
+      build-images:
+        description: Build container images after compiling the binaries; false only seeds binary caches
         type: boolean
         default: true
     outputs:
@@ -52,18 +64,22 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    env:
+      RUSTFLAGS: -C link-arg=-fuse-ld=mold
     steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: Install build dependencies
+      - name: Install build dependencies, mold and zstd
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends cmake protobuf-compiler libprotobuf-dev libssl-dev libzstd-dev zlib1g-dev
+          apt-get install -y --no-install-recommends cmake protobuf-compiler libprotobuf-dev libssl-dev libzstd-dev zlib1g-dev mold zstd
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: release-${{ matrix.arch }}
+          key: release-${{ matrix.arch }}-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+          cache-on-failure: ${{ github.ref == 'refs/heads/master' }}
       - name: Build
         env:
           XATU_RELEASE: ${{ inputs.version }}
@@ -72,61 +88,101 @@ jobs:
           cargo build --release --locked -p xatu
           install -D -m 0755 target/release/xatu "${GITHUB_WORKSPACE}/dist/xatu"
           "${GITHUB_WORKSPACE}/dist/xatu" --version
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.build-images
         with:
           name: xatu-linux-${{ matrix.arch }}
           path: dist/xatu
           retention-days: 7
+          compression-level: 1
           if-no-files-found: error
 
   image:
     name: Build images (${{ matrix.arch }})
     needs: binary
+    if: inputs.build-images
     strategy:
       matrix:
         include:
           - arch: amd64
             runner: ubuntu-latest
+            cryo_cache: cryo
           - arch: arm64
             runner: ubuntu-24.04-arm
+            cryo_cache: cryo-arm64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-          sparse-checkout: release.Dockerfile
+          sparse-checkout: |
+            release.Dockerfile
+            Dockerfile
+            deploy/cryo/**
           sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: xatu-linux-${{ matrix.arch }}
           path: context
       - run: chmod 0755 context/xatu
-      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-      - if: inputs.push
-        uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: inputs.push || inputs.cryo
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - name: Extract prebuilt cryo binary from cached cryo-builder
+        if: inputs.cryo
+        env:
+          ARCH: ${{ matrix.arch }}
+          CACHE: ${{ matrix.cryo_cache }}
+          WRITE_CACHE: ${{ inputs.cryo-cache-write }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          patches=(deploy/cryo/*.patch)
+          if (( ${#patches[@]} )); then
+            chmod 0644 "${patches[@]}"
+          fi
+          cache_args=(--cache-from "type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:${CACHE}")
+          if [[ $WRITE_CACHE == true ]]; then
+            cache_args+=(--cache-to "type=registry,ref=ghcr.io/ethpandaops/xatu-buildcache:${CACHE},mode=max,ignore-error=true")
+          fi
+          docker buildx build . \
+            --file Dockerfile \
+            --target cryo-bin \
+            --platform "linux/${ARCH}" \
+            "${cache_args[@]}" \
+            --output "type=local,dest=cryo-out"
+          install -m 0755 cryo-out/cryo context/cryo
       - name: Build images
         env:
           ARCH: ${{ matrix.arch }}
           PUSH: ${{ inputs.push }}
+          CRYO: ${{ inputs.cryo }}
           REVISION: ${{ inputs.ref }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           mkdir -p digests
           created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          for target in distroless debian; do
+          targets=(distroless debian)
+          if [[ $CRYO == true ]]; then
+            targets+=(cryo)
+          fi
+          for target in "${targets[@]}"; do
             docker buildx build context --file release.Dockerfile --target "$target" \
               --platform "linux/${ARCH}" --load --tag "xatu-check:${target}"
             docker run --rm "xatu-check:${target}" --version
+            if [[ $target == cryo ]]; then
+              docker run --rm --entrypoint cryo "xatu-check:${target}" --version
+            fi
             if [[ $PUSH == true ]]; then
               output="type=image,name=${IMAGE},push-by-digest=true,name-canonical=true,push=true"
             else
@@ -149,7 +205,7 @@ jobs:
             fi
           done
       - if: inputs.push
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digests-${{ matrix.arch }}
           path: digests
@@ -159,21 +215,21 @@ jobs:
   manifests:
     name: Publish manifests
     needs: image
-    if: inputs.push
-    runs-on: ubuntu-latest
+    if: inputs.build-images && inputs.push
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       packages: write
     outputs:
       pairs: ${{ steps.tags.outputs.pairs }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: digests-*
           path: digests
           merge-multiple: true
-      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -183,9 +239,17 @@ jobs:
         env:
           TAGS: ${{ inputs.tags }}
           ARCH_TAGS: ${{ inputs.arch-tags }}
+          CRYO: ${{ inputs.cryo }}
         run: |
           set -euo pipefail
           pairs=()
+          {
+            echo "### Published Images"
+            echo ""
+            echo "| Tag | Digest |"
+            echo "| --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
           tag() {
             local name=$1
             shift
@@ -193,18 +257,27 @@ jobs:
             local digest
             digest=$(docker buildx imagetools inspect "${IMAGE}:${name}" --format '{{json .Manifest}}' | jq -r .digest)
             echo "${IMAGE}:${name} is ${digest}"
+            echo "| \`${IMAGE}:${name}\` | \`${digest}\` |" >> "$GITHUB_STEP_SUMMARY"
             pairs+=("${name}@${digest}")
           }
+
+          targets=(distroless debian)
+          if [[ $CRYO == true ]]; then
+            targets+=(cryo)
+          fi
+
           for base in $TAGS; do
-            for target in distroless debian; do
+            for target in "${targets[@]}"; do
               name=$base
               if [[ $target == debian ]]; then
                 if [[ $base == latest ]]; then name=debian-latest; else name="${base}-debian"; fi
+              elif [[ $target == cryo ]]; then
+                if [[ $base == latest ]]; then name=cryo-latest; else name="${base}-cryo"; fi
               fi
               amd64="${IMAGE}@$(cat "digests/${target}-amd64")"
               arm64="${IMAGE}@$(cat "digests/${target}-arm64")"
               tag "$name" "$amd64" "$arm64"
-              if [[ $ARCH_TAGS == true ]]; then
+              if [[ $ARCH_TAGS == true && $target != cryo ]]; then
                 tag "${name}-amd64" "$amd64"
                 tag "${name}-arm64v8" "$arm64"
                 tag "${name}-arm64" "$arm64"

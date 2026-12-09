@@ -34,12 +34,15 @@ echo "Sentry name: $SENTRY_NAME"
 echo "ClickHouse: $CLICKHOUSE_HOST:$CLICKHOUSE_PORT"
 echo "============================================"
 
-# Function to execute ClickHouse query
+CLICKHOUSE_CONTAINER=${CLICKHOUSE_CONTAINER:-"xatu-clickhouse-01"}
+
 execute_query() {
     if command -v clickhouse-client &> /dev/null; then
-        clickhouse-client -h "$CLICKHOUSE_HOST" --port "$CLICKHOUSE_PORT" -u "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d "$CLICKHOUSE_DB" -q "$1"
+        clickhouse-client -h "$CLICKHOUSE_HOST" --port "$CLICKHOUSE_PORT" -u "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d "$CLICKHOUSE_DB" -q "$1" </dev/null
+    elif command -v clickhouse &> /dev/null; then
+        clickhouse client -h "$CLICKHOUSE_HOST" --port "$CLICKHOUSE_PORT" -u "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d "$CLICKHOUSE_DB" -q "$1" </dev/null
     else
-        clickhouse client -h "$CLICKHOUSE_HOST" --port "$CLICKHOUSE_PORT" -u "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d "$CLICKHOUSE_DB" -q "$1"
+        docker exec "$CLICKHOUSE_CONTAINER" clickhouse-client -u "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -d "$CLICKHOUSE_DB" -q "$1" </dev/null
     fi
 }
 
@@ -92,6 +95,7 @@ assert_event_type() {
         if [ -n "$RESULT" ] && [ "$RESULT" != "0" ] && [[ "$RESULT" =~ ^[0-9]+$ ]]; then
             echo "  Result: $RESULT rows"
             echo "  ✓ PASSED: Found $RESULT records for $NAME"
+            SUMMARY_ROWS+=("| \`$TABLE\` | \`$NAME\` | $RESULT | pass |")
             return 0
         else
             RETRY_COUNT=$((RETRY_COUNT + 1))
@@ -102,6 +106,7 @@ assert_event_type() {
                 # Show recent sentry logs for debugging
                 echo "  Recent sentry logs:"
                 docker logs xatu-sentry 2>&1 | tail -n 10 || echo "  (no sentry logs)"
+                SUMMARY_ROWS+=("| \`$TABLE\` | \`$NAME\` | ${RESULT:-0} | fail |")
 
                 return 1
             fi
@@ -115,6 +120,7 @@ assert_event_type() {
 
 # Track failures
 FAILED_TYPES=()
+SUMMARY_ROWS=()
 
 # Get event types from config
 EVENT_COUNT=$(yq '.event_types | length' "$SEEDING_YAML")
@@ -128,6 +134,17 @@ for ((i=0; i<EVENT_COUNT; i++)); do
         FAILED_TYPES+=("$NAME")
     fi
 done
+
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+        echo "### Sentry ClickHouse Assertions ($SENTRY_NAME)"
+        echo ""
+        echo "| Table | Event Type | Rows | Status |"
+        echo "| --- | --- | ---: | --- |"
+        printf '%s\n' "${SUMMARY_ROWS[@]}"
+        echo ""
+    } >> "$GITHUB_STEP_SUMMARY"
+fi
 
 echo ""
 echo "============================================"

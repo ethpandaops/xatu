@@ -302,6 +302,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: check
+          key: ${{ hashFiles('Cargo.toml') }}
           cache-on-failure: false
       - name: Clippy (with inline PR annotations)
         run: |
@@ -374,6 +375,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: test
+          key: ${{ hashFiles('Cargo.toml') }}
           cache-on-failure: false
       - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
@@ -484,6 +486,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci-bin-arm64
+          key: ${{ hashFiles('Cargo.toml') }}
           cache-on-failure: false
       - name: Build xatu (ci profile)
         env:

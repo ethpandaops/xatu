@@ -256,8 +256,8 @@ pub fn signed_bid<E: EthSpec>(b: &SignedExecutionPayloadBidGloas<E>) -> ev1::Sig
     }
 }
 
-pub fn gloas_payload_header<E: EthSpec>(p: &ExecutionPayloadGloas<E>) -> ev1::ExecutionPayloadHeaderGloas {
-    ev1::ExecutionPayloadHeaderGloas {
+pub fn gloas_payload_summary<E: EthSpec>(p: &ExecutionPayloadGloas<E>) -> ev1::ExecutionPayloadGloasSummary {
+    ev1::ExecutionPayloadGloasSummary {
         parent_hash: root(&p.parent_hash.into_root()),
         fee_recipient: checksum(&p.fee_recipient),
         state_root: root(&p.state_root),

@@ -1299,10 +1299,10 @@ message ClientMeta {
     google.protobuf.BoolValue payload_present = 11
         [ json_name = "payload_present" ];
 
-    // ExecutionPayload is the header of the payload the chain applied for this
+    // ExecutionPayload summarises the payload the chain applied for this
     // block (Gloas+), set by cannon when payload_present is true. Before Gloas
     // the payload is in the block itself.
-    xatu.eth.v1.ExecutionPayloadHeaderGloas execution_payload = 12
+    xatu.eth.v1.ExecutionPayloadGloasSummary execution_payload = 12
         [ json_name = "execution_payload" ];
   }
 

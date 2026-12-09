@@ -1,7 +1,7 @@
 use crate::route::blocks::{Exec, view};
 use crate::route::generated::canonical_beacon_block::Batch;
 use crate::route::prelude::*;
-use xatu_proto::xatu::eth::v1::ExecutionPayloadHeaderGloas;
+use xatu_proto::xatu::eth::v1::ExecutionPayloadGloasSummary;
 
 fn predicate(event: &DecoratedEvent) -> bool {
     has_client(event)
@@ -31,7 +31,7 @@ impl Batch {
         self.execution_payload_parent_hash.push_null();
     }
 
-    fn applied_payload(&mut self, x: &ExecutionPayloadHeaderGloas) {
+    fn applied_payload(&mut self, x: &ExecutionPayloadGloasSummary) {
         self.execution_payload_block_hash
             .push(Some(x.block_hash.as_str()));
         self.execution_payload_block_number

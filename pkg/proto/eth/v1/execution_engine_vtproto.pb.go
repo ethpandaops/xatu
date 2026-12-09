@@ -1731,7 +1731,7 @@ func (m *WithdrawalV2) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
-func (m *ExecutionPayloadHeaderGloas) MarshalVT() (dAtA []byte, err error) {
+func (m *ExecutionPayloadGloasSummary) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -1744,12 +1744,12 @@ func (m *ExecutionPayloadHeaderGloas) MarshalVT() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *ExecutionPayloadHeaderGloas) MarshalToVT(dAtA []byte) (int, error) {
+func (m *ExecutionPayloadGloasSummary) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ExecutionPayloadHeaderGloas) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *ExecutionPayloadGloasSummary) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m == nil {
 		return 0, nil
 	}
@@ -2712,25 +2712,25 @@ func WithdrawalV2FromVTPool() *WithdrawalV2 {
 	return vtprotoPool_WithdrawalV2.Get().(*WithdrawalV2)
 }
 
-var vtprotoPool_ExecutionPayloadHeaderGloas = sync.Pool{
+var vtprotoPool_ExecutionPayloadGloasSummary = sync.Pool{
 	New: func() interface{} {
-		return &ExecutionPayloadHeaderGloas{}
+		return &ExecutionPayloadGloasSummary{}
 	},
 }
 
-func (m *ExecutionPayloadHeaderGloas) ResetVT() {
+func (m *ExecutionPayloadGloasSummary) ResetVT() {
 	if m != nil {
 		m.Reset()
 	}
 }
-func (m *ExecutionPayloadHeaderGloas) ReturnToVTPool() {
+func (m *ExecutionPayloadGloasSummary) ReturnToVTPool() {
 	if m != nil {
 		m.ResetVT()
-		vtprotoPool_ExecutionPayloadHeaderGloas.Put(m)
+		vtprotoPool_ExecutionPayloadGloasSummary.Put(m)
 	}
 }
-func ExecutionPayloadHeaderGloasFromVTPool() *ExecutionPayloadHeaderGloas {
-	return vtprotoPool_ExecutionPayloadHeaderGloas.Get().(*ExecutionPayloadHeaderGloas)
+func ExecutionPayloadGloasSummaryFromVTPool() *ExecutionPayloadGloasSummary {
+	return vtprotoPool_ExecutionPayloadGloasSummary.Get().(*ExecutionPayloadGloasSummary)
 }
 
 var vtprotoPool_ExecutionPayloadHeaderCapella = sync.Pool{
@@ -3616,7 +3616,7 @@ func (m *WithdrawalV2) SizeVT() (n int) {
 	return n
 }
 
-func (m *ExecutionPayloadHeaderGloas) SizeVT() (n int) {
+func (m *ExecutionPayloadGloasSummary) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -9845,7 +9845,7 @@ func (m *WithdrawalV2) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
-func (m *ExecutionPayloadHeaderGloas) UnmarshalVT(dAtA []byte) error {
+func (m *ExecutionPayloadGloasSummary) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	for iNdEx < l {
@@ -9868,10 +9868,10 @@ func (m *ExecutionPayloadHeaderGloas) UnmarshalVT(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: ExecutionPayloadHeaderGloas: wiretype end group for non-group")
+			return fmt.Errorf("proto: ExecutionPayloadGloasSummary: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: ExecutionPayloadHeaderGloas: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: ExecutionPayloadGloasSummary: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:

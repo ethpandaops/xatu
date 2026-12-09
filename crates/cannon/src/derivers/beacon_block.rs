@@ -11,7 +11,7 @@ use xatu_proto::xatu::{
 use super::{Deriver, payload_parts};
 use crate::{
     beacon::{Block, E, SharedEnvelope},
-    convert::{event_block_v2, gloas_payload_header, root},
+    convert::{event_block_v2, gloas_payload_summary, root},
     events::Ctx,
     util::{boolv, u64v},
 };
@@ -44,7 +44,7 @@ fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> 
         payload_present: envelope.and_then(|e| boolv(e.is_some())),
         execution_payload: envelope
             .and_then(Option::as_ref)
-            .map(|e| gloas_payload_header(&e.message.payload)),
+            .map(|e| gloas_payload_summary(&e.message.payload)),
         ..Default::default()
     };
     let transactions: Option<Vec<&[u8]>> = match envelope {

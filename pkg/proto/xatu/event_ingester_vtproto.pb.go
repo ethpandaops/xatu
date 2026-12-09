@@ -59277,7 +59277,7 @@ func (m *ClientMeta_AdditionalEthV2BeaconBlockV2Data) UnmarshalVT(dAtA []byte) e
 				return io.ErrUnexpectedEOF
 			}
 			if m.ExecutionPayload == nil {
-				m.ExecutionPayload = v1.ExecutionPayloadHeaderGloasFromVTPool()
+				m.ExecutionPayload = v1.ExecutionPayloadGloasSummaryFromVTPool()
 			}
 			if unmarshal, ok := interface{}(m.ExecutionPayload).(interface {
 				UnmarshalVT([]byte) error

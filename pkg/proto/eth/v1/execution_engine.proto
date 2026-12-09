@@ -237,9 +237,9 @@ message WithdrawalV2 {
   string withdrawal_type = 5 [ json_name = "withdrawal_type" ];
 }
 
-// ExecutionPayloadHeaderGloas is an ExecutionPayloadGloas without its
+// ExecutionPayloadGloasSummary is an ExecutionPayloadGloas without its
 // transactions, withdrawals and block access list, numbered as there.
-message ExecutionPayloadHeaderGloas {
+message ExecutionPayloadGloasSummary {
   reserved 14, 15, 18;
 
   string parent_hash = 1 [ json_name = "parent_hash" ];

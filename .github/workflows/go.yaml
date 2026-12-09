@@ -90,7 +90,7 @@ jobs:
           args: --timeout=10m --new-from-merge-base=origin/${{ github.event.pull_request.base.ref }}
 
   ci:
-    name: CI
+    name: Go CI
     if: always()
     needs: [test, lint]
     runs-on: ubuntu-24.04-arm

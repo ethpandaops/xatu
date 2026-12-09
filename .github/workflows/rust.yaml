@@ -430,9 +430,8 @@ jobs:
           fi
           docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
           ./target/debug/xatu migrate clickhouse --dsn "$XATU_CLICKHOUSE_TEST_DSN"
-          ./target/debug/xatu migrate clickhouse --dsn "$XATU_CLICKHOUSE_TEST_DSN"
           cargo nextest run --workspace --all-features --locked --profile ci --run-ignored only \
-            -E '(package(xatu-clickhouse) & (binary(row_readback) | binary(abandoned_insert) | binary(migration_idempotency))) | (package(xatu) & binary(run_smoke))'
+            -E '(package(xatu-clickhouse) & (binary(row_readback) | binary(abandoned_insert) | binary(migration))) | (package(xatu) & binary(run_smoke))'
           ./target/debug/clickhouse-rowgen
           git diff --exit-code -- crates/clickhouse/src/route/generated
           untracked=$(git ls-files --others --exclude-standard -- crates/clickhouse/src/route/generated)
@@ -1263,7 +1262,7 @@ jobs:
           retention-days: 3
 
   ci:
-    name: CI
+    name: Rust CI
     if: always()
     needs:
       - changes

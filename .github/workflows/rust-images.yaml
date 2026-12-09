@@ -61,9 +61,12 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends cmake protobuf-compiler libprotobuf-dev libssl-dev libzstd-dev zlib1g-dev
+      # Seeded on master by build-cache.yaml; PR, tag and release branch
+      # builds read that entry and never write their own.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: release-${{ matrix.arch }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Build
         env:
           XATU_RELEASE: ${{ inputs.version }}

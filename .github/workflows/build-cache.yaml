@@ -2,8 +2,9 @@ name: Build cache
 
 # Seeds the caches that PR workflows read. GitHub scopes Actions caches to the
 # ref that wrote them, and a PR can also read its base branch's, so what this
-# writes on master is what a PR's first run starts from. Nothing else runs on
-# master pushes, and PR caches alone get evicted within a day.
+# writes on master is what every PR run starts from. PRs only read these
+# caches: the repository's 10 GB Actions cache holds about one PR's worth of
+# Rust caches, so PR writes would evict master's.
 on:
   push:
     branches: [master]
@@ -20,16 +21,31 @@ on:
       - 'Dockerfile'
       - 'deploy/cryo/**'
       - '.github/workflows/build-cache.yaml'
+      - '.github/workflows/rust-images.yaml'
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  # Writes the release-amd64 and release-arm64 Cargo caches that test-build,
+  # build-branch and release builds restore, with the same job they run.
+  release-cache:
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/rust-images.yaml
+    with:
+      ref: ${{ github.sha }}
+      version: master
+      commit: ${{ github.sha }}
+      push: false
+
   xatu-image:
     # The release reads the cryo-builder cache, so only master writes it.
     if: github.ref == 'refs/heads/master'
@@ -74,7 +90,6 @@ jobs:
             ${{ runner.temp }}/cargo-git
             ${{ runner.temp }}/cargo-target
           key: docker-cargo-${{ hashFiles('Cargo.lock') }}
-          restore-keys: docker-cargo-
       - name: Inject Cargo caches into BuildKit
         if: steps.cargo-cache.outputs.cache-hit != 'true'
         uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0

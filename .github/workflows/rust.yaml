@@ -39,7 +39,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
@@ -71,6 +71,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: lint
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-hack
@@ -86,9 +87,14 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
+      # The only writer of the rust-workspace cache. Caches are written only
+      # on master: one PR's caches would fill the repository's 10 GB Actions
+      # cache and evict master's, which every PR restores.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: test
+          shared-key: rust-workspace
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+          cache-on-failure: true
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest
@@ -105,7 +111,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: routes
+          shared-key: rust-workspace
+          save-if: false
       - run: docker compose up --detach --wait xatu-clickhouse-01 xatu-clickhouse-02
       - run: cargo run --locked -p xatu --no-default-features -- migrate clickhouse --dsn clickhouse://default@localhost:9000/default
       - name: write fixture rows through the writer and read them back
@@ -148,7 +155,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: heap-profiling
+          shared-key: rust-workspace
+          save-if: false
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest
@@ -187,7 +195,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev cmake
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: server-databases
+          shared-key: rust-workspace
+          save-if: false
       - run: cargo test --locked -p xatu-server -- --ignored
         env:
           XATU_POSTGRES_TEST_URL: postgres://user:password@localhost:5432/xatu?sslmode=disable

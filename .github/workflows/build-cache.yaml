@@ -16,6 +16,8 @@ on:
       - 'deploy/cryo/**'
       - '.github/workflows/build-cache.yaml'
       - '.github/workflows/rust-images.yaml'
+  schedule:
+    - cron: '17 4 * * 1'
   workflow_dispatch:
     inputs:
       seed_release_cache:
@@ -79,6 +81,9 @@ jobs:
           if [[ "$EVENT" == "workflow_dispatch" ]]; then
             release=${IN_RELEASE:-true}
             cryo=${IN_CRYO:-true}
+          elif [[ "$EVENT" == "schedule" ]]; then
+            release=true
+            cryo=false
           else
             release=${F_RELEASE:-false}
             cryo=${F_CRYO:-false}

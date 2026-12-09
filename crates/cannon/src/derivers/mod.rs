@@ -404,6 +404,7 @@ pub(super) mod tests {
 
     const PARENT_PAYLOAD: u8 = 1;
     const PAYLOAD: u8 = 2;
+    const PAYLOAD_BLOCK_NUMBER: u64 = 4242;
 
     fn block_ssz(spec: &ChainSpec, slot: u64, builds_on: u8, payload: u8) -> Vec<u8> {
         let mut block = BeaconBlock::<E>::empty(spec);
@@ -428,6 +429,7 @@ pub(super) mod tests {
 
     fn envelope_ssz() -> Vec<u8> {
         let mut message = ExecutionPayloadEnvelope::<E>::empty();
+        message.payload.block_number = PAYLOAD_BLOCK_NUMBER;
         message.payload.transactions = vec![blob_transaction().try_into().unwrap()].try_into().unwrap();
         SignedExecutionPayloadEnvelope {
             message,
@@ -636,22 +638,40 @@ pub(super) mod tests {
         assert_eq!(unavailable(cannon_type, "short"), 1.0);
     }
 
-    fn transactions_and_payload_present(events: &[DecoratedEvent]) -> (usize, Option<bool>) {
+    #[derive(Debug, PartialEq)]
+    struct GloasSlot {
+        transactions: usize,
+        payload_present: Option<bool>,
+        block_transactions_count: Option<u64>,
+        block_payload_number: Option<u64>,
+    }
+
+    fn gloas_slot(events: &[DecoratedEvent]) -> GloasSlot {
         let transactions = events
             .iter()
             .filter(|e| matches!(e.data, Some(Data::EthV2BeaconBlockExecutionTransaction(_))))
             .count();
-        let payload_present =
-            events.iter().find_map(
+        let block = events
+            .iter()
+            .find_map(
                 |e| match e.meta.as_ref()?.client.as_ref()?.additional_data.as_ref()? {
-                    AdditionalData::EthV2BeaconBlockV2(extra) => extra.payload_present.map(|v| v.value),
+                    AdditionalData::EthV2BeaconBlockV2(extra) => Some(extra),
                     _ => None,
                 },
-            );
-        (transactions, payload_present)
+            )
+            .unwrap();
+        GloasSlot {
+            transactions,
+            payload_present: block.payload_present.map(|v| v.value),
+            block_transactions_count: block.transactions_count.map(|v| v.value),
+            block_payload_number: block
+                .execution_payload
+                .as_ref()
+                .and_then(|p| p.block_number.map(|v| v.value)),
+        }
     }
 
-    async fn derive_gloas_slot(next_builds_on: Option<u8>) -> Result<(usize, Option<bool>)> {
+    async fn derive_gloas_slot(next_builds_on: Option<u8>) -> Result<GloasSlot> {
         let mut events = Vec::new();
         for cannon_type in [
             CannonType::BeaconApiEthV2BeaconBlockExecutionTransaction,
@@ -661,15 +681,28 @@ pub(super) mod tests {
             let deriver = deriver_on(cannon_type, blocks, "orphannet").await;
             events.extend(deriver.process_slot(SLOT, slot_events(cannon_type)).await?);
         }
-        Ok(transactions_and_payload_present(&events))
+        Ok(gloas_slot(&events))
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_gloas_payload_is_canonical_only_when_the_next_bid_builds_on_it() {
-        assert_eq!(derive_gloas_slot(Some(PAYLOAD)).await.unwrap(), (1, Some(true)));
+        assert_eq!(
+            derive_gloas_slot(Some(PAYLOAD)).await.unwrap(),
+            GloasSlot {
+                transactions: 1,
+                payload_present: Some(true),
+                block_transactions_count: Some(1),
+                block_payload_number: Some(PAYLOAD_BLOCK_NUMBER),
+            }
+        );
         assert_eq!(
             derive_gloas_slot(Some(PARENT_PAYLOAD)).await.unwrap(),
-            (0, Some(false))
+            GloasSlot {
+                transactions: 0,
+                payload_present: Some(false),
+                block_transactions_count: None,
+                block_payload_number: None,
+            }
         );
         let undecided = derive_gloas_slot(None).await.unwrap_err();
         assert!(

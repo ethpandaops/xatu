@@ -125,6 +125,7 @@ impl Sentry {
                 value: block::snappy_len(&tx_bytes),
             }),
             payload_present: None,
+            execution_payload: None,
         };
         let c = Converted {
             name: Name::BeaconApiEthV2BeaconBlockV2,

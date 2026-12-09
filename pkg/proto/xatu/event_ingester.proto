@@ -1294,8 +1294,16 @@ message ClientMeta {
         [ json_name = "finalized_when_requested" ];
 
     // PayloadPresent is whether the builder revealed the payload (Gloas+).
+    // Cannon sets it only when the next canonical block also builds on the
+    // payload, so a revealed payload that was orphaned is not present.
     google.protobuf.BoolValue payload_present = 11
         [ json_name = "payload_present" ];
+
+    // ExecutionPayload is the header of the payload the chain applied for this
+    // block (Gloas+), set by cannon when payload_present is true. Before Gloas
+    // the payload is in the block itself.
+    xatu.eth.v1.ExecutionPayloadHeaderGloas execution_payload = 12
+        [ json_name = "execution_payload" ];
   }
 
   message AdditionalEthV2BeaconBlockAttesterSlashingData {

@@ -175,7 +175,8 @@ impl Wallclock {
 
     /// `None` when the slot clock cannot tell the time to the next epoch.
     pub fn duration_to_next_epoch(&self) -> Option<Duration> {
-        self.clock.duration_to_next_epoch(self.slots_per_epoch)
+        self.since_unix_epoch()
+            .and_then(|now| self.clock.duration_to_next_epoch_from(now, self.slots_per_epoch))
     }
 
     pub fn slot_v2(&self, slot: u64, with_number: bool) -> SlotV2 {
@@ -251,6 +252,15 @@ mod tests {
             UNIX_EPOCH + Duration::from_secs(1_000 + 12 * 64)
         );
         assert_eq!(w.slot_at(UNIX_EPOCH), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn next_epoch_is_counted_from_the_current_time() {
+        let start = UNIX_EPOCH + Duration::from_secs(1_000 + 2 * 384 + 100);
+        let w = Wallclock::with_clock(1_000, Duration::from_secs(12), 32, Clock::tokio_from(start));
+        assert_eq!(w.duration_to_next_epoch(), Some(Duration::from_secs(284)));
+        tokio::time::advance(Duration::from_secs(300)).await;
+        assert_eq!(w.duration_to_next_epoch(), Some(Duration::from_secs(368)));
     }
 
     #[test]

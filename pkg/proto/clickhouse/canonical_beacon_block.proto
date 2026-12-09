@@ -41,7 +41,7 @@ message CanonicalBeaconBlock {
   google.protobuf.StringValue execution_payload_block_hash = 25;
   // The block number of the execution payload
   google.protobuf.UInt32Value execution_payload_block_number = 26;
-  // The fee recipient of the execution payload; from Gloas a builder's payload names the builder, which pays the proposer the bid through a builder withdrawal
+  // The fee recipient of the execution payload, which from Gloas is the builder for a builder's payload (the builder pays the proposer through a builder withdrawal)
   google.protobuf.StringValue execution_payload_fee_recipient = 27;
   // Base fee per gas for execution payload
   google.protobuf.StringValue execution_payload_base_fee_per_gas = 28;
@@ -57,7 +57,7 @@ message CanonicalBeaconBlock {
   google.protobuf.UInt64Value bid_value = 34;
   // Execution payment in Gwei (Gloas+)
   google.protobuf.UInt64Value execution_payment = 35;
-  // Whether the chain applied the execution payload: the builder revealed it and the next canonical block built on it, so an orphaned payload is false; the execution_payload_* columns hold that payload (Gloas+)
+  // Whether the chain applied the execution payload (Gloas+): the builder revealed it and the next canonical block built on it, so an orphaned payload is false, and the execution_payload_* columns hold that payload
   google.protobuf.BoolValue payload_present = 36;
   // Gas limit for execution payload
   google.protobuf.UInt64Value execution_payload_gas_limit = 37;
@@ -115,7 +115,7 @@ message ListCanonicalBeaconBlockRequest {
   NullableStringFilter execution_payload_block_hash = 16;
   // Filter by execution_payload_block_number - The block number of the execution payload (optional)
   NullableUInt32Filter execution_payload_block_number = 17;
-  // Filter by execution_payload_fee_recipient - The fee recipient of the execution payload; from Gloas a builder's payload names the builder, which pays the proposer the bid through a builder withdrawal (optional)
+  // Filter by execution_payload_fee_recipient - The fee recipient of the execution payload, which from Gloas is the builder for a builder's payload (the builder pays the proposer through a builder withdrawal) (optional)
   NullableStringFilter execution_payload_fee_recipient = 18;
   // Filter by execution_payload_base_fee_per_gas - Base fee per gas for execution payload (optional)
   NullableStringFilter execution_payload_base_fee_per_gas = 19;
@@ -133,7 +133,7 @@ message ListCanonicalBeaconBlockRequest {
   NullableUInt64Filter bid_value = 25;
   // Filter by execution_payment - Execution payment in Gwei (Gloas+) (optional)
   NullableUInt64Filter execution_payment = 26;
-  // Filter by payload_present - Whether the chain applied the execution payload: the builder revealed it and the next canonical block built on it, so an orphaned payload is false; the execution_payload_* columns hold that payload (Gloas+) (optional)
+  // Filter by payload_present - Whether the chain applied the execution payload (Gloas+): the builder revealed it and the next canonical block built on it, so an orphaned payload is false, and the execution_payload_* columns hold that payload (optional)
   NullableBoolFilter payload_present = 27;
   // Filter by execution_payload_gas_limit - Gas limit for execution payload (optional)
   NullableUInt64Filter execution_payload_gas_limit = 28;

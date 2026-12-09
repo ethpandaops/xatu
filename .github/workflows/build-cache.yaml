@@ -1,74 +1,90 @@
 name: Build cache
 
-# Seeds the caches that PR workflows read. GitHub scopes Actions caches to the
-# ref that wrote them, and a PR can also read its base branch's, so what this
-# writes on master is what a PR's first run starts from. Nothing else runs on
-# master pushes, and PR caches alone get evicted within a day.
+# Seeds master-scoped caches that releases, release/* branches, and PRs read:
+# - release-amd64 / release-arm64 Cargo caches when dependencies or toolchain change
 on:
   push:
     branches: [master]
     paths:
-      - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'crates/*/Cargo.toml'
+      - 'crates/clickhouse/rowgen/Cargo.toml'
       - 'rust-toolchain.toml'
-      - 'deny.toml'
-      - 'clippy.toml'
-      - 'rustfmt.toml'
-      - 'pkg/proto/**'
-      - 'deploy/migrations/clickhouse/**'
-      - 'Dockerfile'
       - '.github/workflows/build-cache.yaml'
+      - '.github/workflows/rust-images.yaml'
+  schedule:
+    - cron: '17 4 * * 1'
   workflow_dispatch:
+    inputs:
+      seed_release_cache:
+        description: Seed release-amd64 and release-arm64 Cargo caches
+        type: boolean
+        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  xatu-image:
+  scope:
+    name: Determine caches to refresh
     if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
+    outputs:
+      release: ${{ steps.resolve.outputs.release }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - name: Set up Docker Buildx
-        id: buildx
-        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-      # The Dockerfile's Cargo cache mounts, persisted with buildkit-cache-dance.
-      # The smoke tests restore this read-only, so PRs never write a copy.
-      # Keyed on Cargo.lock: rebuilt when dependencies change.
-      - name: Cache Cargo registry and target
-        id: cargo-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
         with:
-          path: |
-            ${{ runner.temp }}/cargo-registry
-            ${{ runner.temp }}/cargo-git
-            ${{ runner.temp }}/cargo-target
-          key: docker-cargo-${{ hashFiles('Cargo.lock') }}
-          restore-keys: docker-cargo-
-      - name: Inject Cargo caches into BuildKit
-        if: steps.cargo-cache.outputs.cache-hit != 'true'
-        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'push'
         with:
-          builder: ${{ steps.buildx.outputs.name }}
-          cache-map: |
-            {
-              "${{ runner.temp }}/cargo-registry": "/usr/local/cargo/registry",
-              "${{ runner.temp }}/cargo-git": "/usr/local/cargo/git",
-              "${{ runner.temp }}/cargo-target": "/src/target"
-            }
-          scratch-dir: ${{ runner.temp }}/dance-scratch
-      - name: Build xatu image to fill the Cargo caches
-        if: steps.cargo-cache.outputs.cache-hit != 'true'
-        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
-        with:
-          context: .
-          target: builder
-          outputs: type=cacheonly
+          filters: |
+            release:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'crates/*/Cargo.toml'
+              - 'crates/clickhouse/rowgen/Cargo.toml'
+              - 'rust-toolchain.toml'
+              - '.github/workflows/build-cache.yaml'
+              - '.github/workflows/rust-images.yaml'
+      - name: Resolve changed cache targets
+        id: resolve
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_RELEASE: ${{ inputs.seed_release_cache }}
+          F_RELEASE: ${{ steps.filter.outputs.release }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            release=${IN_RELEASE:-true}
+          elif [[ "$EVENT" == "schedule" ]]; then
+            release=true
+          else
+            release=${F_RELEASE:-false}
+          fi
+          echo "release=${release}"
+          echo "release=${release}" >> "$GITHUB_OUTPUT"
+
+  release-cache:
+    name: Seed release Cargo caches
+    needs: scope
+    if: github.ref == 'refs/heads/master' && needs.scope.outputs.release == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/rust-images.yaml
+    with:
+      ref: ${{ github.sha }}
+      version: master
+      commit: ${{ github.sha }}
+      push: false
+      build-images: false

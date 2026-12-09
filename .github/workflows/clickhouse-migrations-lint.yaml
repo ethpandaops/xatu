@@ -6,7 +6,6 @@ on:
       - 'deploy/migrations/clickhouse/**'
       - '.github/workflows/clickhouse-migrations-lint.yaml'
   workflow_dispatch:
-    branches: [ '**' ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,29 +15,19 @@ permissions:
   contents: read
 
 env:
-  # ClickHouse image used for the syntax check; matches docker-compose's CHVER default.
   CHVER: latest
 
 jobs:
-  # Enforce the database-agnostic rules (no CREATE DATABASE, no db-qualified
-  # identifiers, Distributed() uses currentDatabase()). Pure bash, no dependencies.
-  database-agnostic:
-    name: database-agnostic lint
-    runs-on: ubuntu-latest
+  lint:
+    name: database-agnostic and ClickHouse syntax lint
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
-      - name: checkout
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Lint migrations are database-agnostic
         run: ./deploy/migrations/clickhouse/lint.sh deploy/migrations/clickhouse
-
-  # Validate every migration parses with the real ClickHouse parser. Runs in
-  # parallel with the lint job (no `needs`).
-  syntax:
-    name: clickhouse syntax check
-    runs-on: ubuntu-latest
-    steps:
-      - name: checkout
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Validate migrations parse (clickhouse format)
         run: |
           docker run --rm \

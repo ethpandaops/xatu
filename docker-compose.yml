@@ -7,7 +7,7 @@ x-ch-migrate-env: &ch-migrate-env
   CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:-}"
   # Each set directory migrates to a database of the same name; override here to
   # remap/fan-out a set. The xatu set feeds both `default` and `devnets`.
-  MIGRATE_DB_OVERRIDES: "xatu=default,devnets"
+  MIGRATE_DB_OVERRIDES: "${MIGRATE_DB_OVERRIDES:-xatu=default,devnets}"
 
 services:
   xatu-clickhouse-01:
@@ -41,10 +41,10 @@ services:
           "CMD-SHELL",
           "set -x; clickhouse client --host xatu-clickhouse-01 --port 9000 --query 'SELECT 1' || exit 1; wget --quiet --output-document=/dev/null http://xatu-clickhouse-01:8123/ping || exit 1",
         ]
-      interval: 5s
+      interval: 2s
       timeout: 10s
-      retries: 30
-      start_period: 120s
+      retries: 60
+      start_period: 5s
     environment:
       - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
       - CLICKHOUSE_USER=default
@@ -81,10 +81,10 @@ services:
           "CMD-SHELL",
           "set -x; clickhouse client --host xatu-clickhouse-02 --port 9000 --query 'SELECT 1' || exit 1; wget --quiet --output-document=/dev/null http://xatu-clickhouse-02:8123/ping || exit 1",
         ]
-      interval: 5s
+      interval: 2s
       timeout: 10s
-      retries: 30
-      start_period: 120s
+      retries: 60
+      start_period: 5s
     environment:
       - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
       - CLICKHOUSE_USER=default
@@ -110,10 +110,10 @@ services:
       ZOO_AUTOPURGE_SNAPRETAINCOUNT: 3
     healthcheck:
       test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep -q 'imok'"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 2s
   xatu-clickhouse-zookeeper-02:
     profiles:
       - clickhouse
@@ -134,10 +134,10 @@ services:
       ZOO_AUTOPURGE_SNAPRETAINCOUNT: 3
     healthcheck:
       test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep -q 'imok'"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 2s
   xatu-clickhouse-zookeeper-03:
     profiles:
       - clickhouse
@@ -158,16 +158,17 @@ services:
       ZOO_AUTOPURGE_SNAPRETAINCOUNT: 3
     healthcheck:
       test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep -q 'imok'"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 2s
   xatu-server:
     profiles:
       - ""
     entrypoint: ["/bin/sh", "/xatu-server-entrypoint.sh"]
     container_name: xatu-server
     hostname: xatu-server
+    image: ${XATU_IMAGE:-ethpandaops/xatu:local}
     build:
       context: .
       dockerfile: Dockerfile
@@ -205,10 +206,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-xatu}"]
-      interval: 10s
+      interval: 2s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 15
+      start_period: 2s
     networks:
       - xatu-net
 
@@ -327,16 +328,17 @@ services:
           "CMD-SHELL",
           "kafka-broker-api-versions --bootstrap-server=localhost:9092 || exit 1",
         ]
-      interval: 30s
+      interval: 3s
       timeout: 10s
-      retries: 10
-      start_period: 30s
+      retries: 40
+      start_period: 5s
 
   xatu-consumoor:
     profiles:
       - ""
     container_name: xatu-consumoor
     hostname: xatu-consumoor
+    image: ${XATU_IMAGE:-ethpandaops/xatu:local}
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
@@ -558,6 +560,7 @@ services:
     command: cannon --config /etc/cannon/config.yaml
     container_name: xatu-cannon
     hostname: xatu-cannon
+    image: ${XATU_IMAGE:-ethpandaops/xatu:local}
     build:
       context: .
       dockerfile: Dockerfile

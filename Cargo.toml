@@ -187,6 +187,16 @@ lto = "thin"
 codegen-units = 4
 strip = "debuginfo"
 
+[profile.ci]
+inherits = "release"
+opt-level = 0
+lto = false
+codegen-units = 16
+strip = "debuginfo"
+
+[profile.ci.package."*"]
+opt-level = 1
+
 [profile.dev]
 debug = 0
 

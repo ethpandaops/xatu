@@ -128,6 +128,7 @@ dependencies = [
  "alloy-eips",
  "alloy-ens",
  "alloy-genesis",
+ "alloy-json-rpc",
  "alloy-network",
  "alloy-provider",
  "alloy-pubsub",
@@ -2647,7 +2648,7 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 [[package]]
 name = "cryo_freeze"
 version = "0.3.2"
-source = "git+https://github.com/ethpandaops/cryo?rev=a6df03c7c9996fbc88d7a5f4822ec5d595755788#a6df03c7c9996fbc88d7a5f4822ec5d595755788"
+source = "git+https://github.com/ethpandaops/cryo?rev=ae34efe68d4c382906b1696d1a572be07cc149a6#ae34efe68d4c382906b1696d1a572be07cc149a6"
 dependencies = [
  "alloy",
  "async-trait",
@@ -2668,13 +2669,14 @@ dependencies = [
  "thiserror 2.0.21",
  "thousands",
  "tokio",
+ "tower",
  "url",
 ]
 
 [[package]]
 name = "cryo_to_df"
 version = "0.3.2"
-source = "git+https://github.com/ethpandaops/cryo?rev=a6df03c7c9996fbc88d7a5f4822ec5d595755788#a6df03c7c9996fbc88d7a5f4822ec5d595755788"
+source = "git+https://github.com/ethpandaops/cryo?rev=ae34efe68d4c382906b1696d1a572be07cc149a6#ae34efe68d4c382906b1696d1a572be07cc149a6"
 dependencies = [
  "proc-macro2",
  "quote",

@@ -90,6 +90,7 @@ cryo:
   requestsPerSecond: 0
   maxConcurrentRequests: 0       # in-flight RPC requests per deriver (0 = cryo's 100)
   maxConcurrentRuns: 0           # collections all execution derivers run at once (0 = no limit)
+  maxCollectionBytes: 1073741824 # response bytes one collection may take; a range over it is split and a block over it skipped (0 = no limit)
   timeout: 30m                   # a collection still going after this is abandoned and its range retried
 
 # Derivers are grouped by layer.

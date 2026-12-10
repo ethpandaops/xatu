@@ -167,6 +167,10 @@ pub struct CryoConfig {
     pub max_concurrent_requests: u64,
     /// How many collections all execution derivers run at once; 0 means no limit.
     pub max_concurrent_runs: u64,
+    /// The most response bytes one collection may receive from the execution node, which also
+    /// caps a single response. A range that needs more is collected in halves, and a block whose
+    /// answer is larger on its own is skipped; 0 means no limit.
+    pub max_collection_bytes: u64,
     /// How long one collection may take before it is abandoned and its range retried.
     #[serde(with = "xatu_common::duration")]
     pub timeout: Duration,
@@ -178,6 +182,7 @@ impl Default for CryoConfig {
             requests_per_second: 0,
             max_concurrent_requests: 0,
             max_concurrent_runs: 0,
+            max_collection_bytes: 1 << 30,
             timeout: Duration::from_mins(30),
         }
     }

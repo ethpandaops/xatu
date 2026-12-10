@@ -126,10 +126,10 @@ fn heze_blocks_are_canonical_without_eth1_data_and_other_blocks_need_it() {
         .flatten_to(&gloas)
         .expect_err("gloas blocks need eth1 data");
     assert!(err.to_string().contains("nil Eth1Data"), "{err}");
-    let eth1 = json!({"deposit_root": format!("0x{}", "dd".repeat(32)), "deposit_count": "3", "block_hash": format!("0x{}", "ee".repeat(36))});
+    let eth1 = json!({"deposit_root": format!("0x{}", "dd".repeat(32)), "deposit_count": "3", "block_hash": format!("0x{}", "ee".repeat(32))});
     assert_columns(
         &row("canonical_beacon_block", &beacon_block("gloas", Some(eth1))),
-        &json!({"eth1_data_block_hash": format!("0x{}", "ee".repeat(36))}),
+        &json!({"eth1_data_block_hash": format!("0x{}", "ee".repeat(32))}),
     );
 }
 

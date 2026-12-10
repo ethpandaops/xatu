@@ -79,9 +79,9 @@ type CanonicalExecutionTransactionStructlogAgg struct {
 	IntrinsicGas *wrapperspb.UInt64Value `protobuf:"bytes,35,opt,name=intrinsic_gas,json=intrinsicGas,proto3" json:"intrinsic_gas,omitempty"`
 	// Ethereum network name
 	MetaNetworkName string `protobuf:"bytes,36,opt,name=meta_network_name,json=metaNetworkName,proto3" json:"meta_network_name,omitempty"`
-	// Whether the call into the precompile succeeded: false when the precompile failed (invalid input, out of gas) or the call failed before it ran (call depth, insufficient balance). Summary row of a precompile frame only, NULL elsewhere
+	// Whether the call into the precompile succeeded: false when the precompile failed (malformed input, out of gas) or the call failed before it ran (call depth, insufficient balance). ecrecover (0x01) and P256VERIFY (0x100) report an invalid signature as success with empty output. Set on the summary row of a precompile frame when the trace reported the call, NULL elsewhere. A processor tracing over RPC decides precompiles by address, so it also sets it for a call to a precompile address before its fork
 	PrecompileSuccess *wrapperspb.BoolValue `protobuf:"bytes,37,opt,name=precompile_success,json=precompileSuccess,proto3" json:"precompile_success,omitempty"`
-	// Length of the input of the call into the precompile, in bytes. Summary row of a precompile frame only, NULL elsewhere
+	// Length of the input of the call into the precompile, in bytes. Set on the summary row of a precompile frame when the trace reported the call, NULL elsewhere
 	PrecompileInputSize *wrapperspb.UInt32Value `protobuf:"bytes,38,opt,name=precompile_input_size,json=precompileInputSize,proto3" json:"precompile_input_size,omitempty"`
 	// Input of a call into modexp (0x05) as 0x-prefixed hex, at most its first 3168 bytes (96 bytes of lengths and 1024 each of base, exponent and modulus, the most modexp reads from Osaka). NULL for other precompiles and for rows from a processor tracing over RPC
 	PrecompileInput *wrapperspb.StringValue `protobuf:"bytes,39,opt,name=precompile_input,json=precompileInput,proto3" json:"precompile_input,omitempty"`
@@ -380,9 +380,9 @@ type ListCanonicalExecutionTransactionStructlogAggRequest struct {
 	GasRefund *NullableUInt64Filter `protobuf:"bytes,25,opt,name=gas_refund,json=gasRefund,proto3" json:"gas_refund,omitempty"`
 	// Filter by intrinsic_gas - Intrinsic gas (root summary row only, computed) (optional)
 	IntrinsicGas *NullableUInt64Filter `protobuf:"bytes,26,opt,name=intrinsic_gas,json=intrinsicGas,proto3" json:"intrinsic_gas,omitempty"`
-	// Filter by precompile_success - Whether the call into the precompile succeeded: false when the precompile failed (invalid input, out of gas) or the call failed before it ran (call depth, insufficient balance). Summary row of a precompile frame only, NULL elsewhere (optional)
+	// Filter by precompile_success - Whether the call into the precompile succeeded: false when the precompile failed (malformed input, out of gas) or the call failed before it ran (call depth, insufficient balance). ecrecover (0x01) and P256VERIFY (0x100) report an invalid signature as success with empty output. Set on the summary row of a precompile frame when the trace reported the call, NULL elsewhere. A processor tracing over RPC decides precompiles by address, so it also sets it for a call to a precompile address before its fork (optional)
 	PrecompileSuccess *NullableBoolFilter `protobuf:"bytes,27,opt,name=precompile_success,json=precompileSuccess,proto3" json:"precompile_success,omitempty"`
-	// Filter by precompile_input_size - Length of the input of the call into the precompile, in bytes. Summary row of a precompile frame only, NULL elsewhere (optional)
+	// Filter by precompile_input_size - Length of the input of the call into the precompile, in bytes. Set on the summary row of a precompile frame when the trace reported the call, NULL elsewhere (optional)
 	PrecompileInputSize *NullableUInt32Filter `protobuf:"bytes,28,opt,name=precompile_input_size,json=precompileInputSize,proto3" json:"precompile_input_size,omitempty"`
 	// Filter by precompile_input - Input of a call into modexp (0x05) as 0x-prefixed hex, at most its first 3168 bytes (96 bytes of lengths and 1024 each of base, exponent and modulus, the most modexp reads from Osaka). NULL for other precompiles and for rows from a processor tracing over RPC (optional)
 	PrecompileInput *NullableStringFilter `protobuf:"bytes,29,opt,name=precompile_input,json=precompileInput,proto3" json:"precompile_input,omitempty"`

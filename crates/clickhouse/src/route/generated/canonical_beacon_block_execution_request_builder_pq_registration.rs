@@ -21,7 +21,7 @@ pub(crate) struct Batch {
     pub(crate) position_in_block: Col<u32>,
     pub(crate) source_address: FixedStr<42>,
     pub(crate) builder_pubkey: StrCol,
-    pub(crate) pq_data: FixedStr<66>,
+    pub(crate) pq_data: StrCol,
     pub(crate) meta_network_name: StrCol,
     pub(crate) rows: usize,
 }

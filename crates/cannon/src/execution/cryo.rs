@@ -11,7 +11,8 @@ use alloy_provider::Provider;
 use anyhow::{Context, Result, anyhow, bail};
 use cryo_freeze::{
     BlockChunk, ColumnEncoding, Datatype, Dim, MetaDatatype, MultiDatatype, Partition, Query, QueryLabels,
-    Source, SourceOptions, Table, TimeDimension, U256Type, collect_partition, polars::prelude::DataFrame,
+    ResponseBudget, Source, SourceOptions, Table, TimeDimension, U256Type, collect_partition,
+    polars::prelude::DataFrame,
 };
 use tokio::sync::{OnceCell, Semaphore};
 use tokio_util::task::AbortOnDropHandle;
@@ -31,6 +32,10 @@ use crate::{
 /// moved past it rather than held for a fixed spell afterwards.
 const SHARED_BYTES: u64 = 256 * 1024 * 1024;
 const SHARED_FOR: Duration = Duration::from_secs(120);
+
+/// How often a collection that is still running says so. A range that never finishes, because the
+/// process runs out of memory or the step times out, otherwise leaves no trace of which it was.
+const STILL_COLLECTING: Duration = Duration::from_secs(60);
 
 /// One per block access list collection, labelled by whether it read a collection another deriver
 /// had already made. The six derivers only share one while they are on the same range, so a
@@ -101,6 +106,12 @@ impl Drop for Runtime {
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub(crate) struct Unavailable(String);
+
+/// A range whose answers are larger than the node or `maxCollectionBytes` allow. Asking for the
+/// same blocks again gets the same answer, so only a smaller range can be collected.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub(crate) struct TooLarge(String);
 
 /// What one collection returned, as the dataframe of each dataset it covers. A dataset cryo
 /// returned nothing for is absent, which reads as no rows.
@@ -179,9 +190,14 @@ impl Runner {
                     .entry((from, to))
                     .or_try_insert_with(self.collect_block_access_lists(from, to))
                     .await
-                    .map_err(|e| match e.downcast_ref::<Unavailable>() {
-                        Some(_) => anyhow::Error::new(Unavailable(format!("{e:#}"))),
-                        None => anyhow!("{e:#}"),
+                    .map_err(|e| {
+                        if e.downcast_ref::<Unavailable>().is_some() {
+                            anyhow::Error::new(Unavailable(format!("{e:#}")))
+                        } else if e.downcast_ref::<TooLarge>().is_some() {
+                            anyhow::Error::new(TooLarge(format!("{e:#}")))
+                        } else {
+                            anyhow!("{e:#}")
+                        }
                     })?;
                 // Derivers that arrive together wait on the one collection, and only the deriver
                 // that made it gets a fresh entry.
@@ -199,17 +215,14 @@ impl Runner {
         let source = self.source_for(share_of(dataset)).await?;
         let _run = self.run().await?;
 
-        tracing::debug!(
-            module = "cryo",
-            dataset = dataset.cryo_name,
+        let budget = self.budget();
+        let collection = Arc::clone(&budget).scope(cryo_freeze::collect(Arc::new(query), source));
+        let frame = reporting(
+            dataset.cryo_name,
             from,
             to,
-            "Collecting block range"
-        );
-        let frame = guarded(
-            &label,
-            self.cfg.timeout,
-            self.runtime.spawn(cryo_freeze::collect(Arc::new(query), source)),
+            &budget,
+            guarded(&label, self.cfg.timeout, self.runtime.spawn(collection)),
         )
         .await?
         .map_err(|e| failure(&e, &self.rpc))
@@ -225,12 +238,19 @@ impl Runner {
         let source = self.source_for(BLOCK_ACCESS_LIST_SHARE).await?;
         let _run = self.run().await?;
 
-        tracing::debug!(module = "cryo", from, to, "Collecting block access lists");
-        let collect = collect_partition(datatype, partition, Arc::new(query), source);
-        let collected = guarded(&label, self.cfg.timeout, self.runtime.spawn(collect))
-            .await?
-            .map_err(|e| failure(&e, &self.rpc))
-            .with_context(|| format!("{label} failed"))?;
+        let budget = self.budget();
+        let collect =
+            Arc::clone(&budget).scope(collect_partition(datatype, partition, Arc::new(query), source));
+        let collected = reporting(
+            "block_access_lists",
+            from,
+            to,
+            &budget,
+            guarded(&label, self.cfg.timeout, self.runtime.spawn(collect)),
+        )
+        .await?
+        .map_err(|e| failure(&e, &self.rpc))
+        .with_context(|| format!("{label} failed"))?;
         let mut frames = HashMap::with_capacity(collected.len());
         for dataset in block_access_list_datasets(&self.collected) {
             let datatype = datatype_of(dataset.cryo_name)?;
@@ -239,6 +259,10 @@ impl Runner {
             }
         }
         Ok(Arc::new(Frames { frames }))
+    }
+
+    fn budget(&self) -> Arc<ResponseBudget> {
+        ResponseBudget::new(nonzero(self.cfg.max_collection_bytes).unwrap_or(u64::MAX))
     }
 
     async fn run(&self) -> Result<Option<tokio::sync::SemaphorePermit<'_>>> {
@@ -287,6 +311,9 @@ impl Runner {
                     // None is unlimited, so a configured 0 keeps cryo's own limit.
                     max_concurrent_requests: nonzero(self.cfg.max_concurrent_requests)
                         .or(defaults.max_concurrent_requests),
+                    max_response_bytes: nonzero(self.cfg.max_collection_bytes)
+                        .filter(|_| takes_response_cap(&self.rpc))
+                        .map(|max| usize::try_from(max).unwrap_or(usize::MAX)),
                     ..defaults
                 };
                 let label = format!(
@@ -353,6 +380,46 @@ fn share_of(dataset: &Dataset) -> &'static str {
         Collect::Scalar => dataset.cryo_name,
         Collect::BlockAccessList => BLOCK_ACCESS_LIST_SHARE,
     }
+}
+
+/// Awaits a collection, logging the range at debug as it starts and finishes and at info every
+/// [`STILL_COLLECTING`] it runs, with the response bytes the node has sent it so far.
+async fn reporting<T>(
+    dataset: &str,
+    from: u64,
+    to: u64,
+    budget: &ResponseBudget,
+    collection: impl Future<Output = T>,
+) -> T {
+    let started = tokio::time::Instant::now();
+    tracing::debug!(module = "cryo", dataset, from, to, "Collecting block range");
+    let mut still = tokio::time::interval_at(started + STILL_COLLECTING, STILL_COLLECTING);
+    still.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut collection = std::pin::pin!(collection);
+    let out = loop {
+        tokio::select! {
+            out = &mut collection => break out,
+            _ = still.tick() => tracing::info!(
+                module = "cryo",
+                dataset,
+                from,
+                to,
+                elapsed = xatu_common::duration::format(started.elapsed()),
+                received_bytes = budget.received(),
+                "Still collecting block range"
+            ),
+        }
+    };
+    tracing::debug!(
+        module = "cryo",
+        dataset,
+        from,
+        to,
+        elapsed = xatu_common::duration::format(started.elapsed()),
+        received_bytes = budget.received(),
+        "Finished collecting block range"
+    );
+    out
 }
 
 /// Awaits one piece of cryo's work, so that work which hangs or panics fails the range that asked
@@ -464,14 +531,26 @@ fn base_query(from: u64, to: u64) -> Query {
     }
 }
 
-/// cryo tells a range it will never serve apart from one that failed, so the deriver can skip the
-/// first and retry the second.
+/// cryo tells a range it will never serve, and one whose answers will never fit, apart from one
+/// that failed, so the deriver can skip or split the first two and retry the third.
 fn failure(e: &cryo_freeze::CollectError, rpc: &str) -> anyhow::Error {
     let message = rpc_message(e, rpc);
     match e {
         cryo_freeze::CollectError::DataUnavailable(_) => anyhow::Error::new(Unavailable(message)),
+        cryo_freeze::CollectError::TooLarge(_) => anyhow::Error::new(TooLarge(message)),
         _ => anyhow!("{message}"),
     }
+}
+
+/// Whether cryo connects to `rpc` over HTTP, the only transport it caps a single response on. It
+/// refuses a cap for a WebSocket or IPC endpoint, and reads an address it does not recognise as
+/// HTTP.
+#[expect(
+    clippy::case_sensitive_file_extension_comparisons,
+    reason = "cryo tells an IPC path by this exact suffix"
+)]
+fn takes_response_cap(rpc: &str) -> bool {
+    !(rpc.starts_with("ws") || rpc.ends_with(".ipc"))
 }
 
 fn nonzero(value: u64) -> Option<u64> {
@@ -1088,22 +1167,28 @@ pub(crate) mod tests {
         pub(crate) bal_calls: Arc<std::sync::atomic::AtomicUsize>,
         /// `debug_traceBlockByNumber` calls the node has taken, none of which it ever answers.
         pub(crate) slow_calls: Arc<std::sync::atomic::AtomicUsize>,
+        pub(crate) trace_calls: Arc<std::sync::atomic::AtomicUsize>,
     }
 
+    /// A node whose `eth_getBlockAccessList` and `trace_block` answer for a block is what
+    /// `answer_for` returns for it, as an error when that has a `code`.
     pub(crate) async fn stub_node(
         head: u64,
-        bal: impl Fn(u64) -> serde_json::Value + Clone + Send + Sync + 'static,
+        answer_for: impl Fn(u64) -> serde_json::Value + Clone + Send + Sync + 'static,
     ) -> StubNode {
         use axum::{Json, Router, routing::post};
         use serde_json::{Value, json};
         let bal_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let slow_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let trace_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let calls = Arc::clone(&bal_calls);
         let slow = Arc::clone(&slow_calls);
+        let traces = Arc::clone(&trace_calls);
         let answer = move |request: Value| {
             let calls = Arc::clone(&calls);
             let slow = Arc::clone(&slow);
-            let bal = bal.clone();
+            let traces = Arc::clone(&traces);
+            let answer_for = answer_for.clone();
             async move {
                 let id = request["id"].clone();
                 let block = request["params"][0]
@@ -1113,10 +1198,14 @@ pub(crate) mod tests {
                 let result = match request["method"].as_str().unwrap_or_default() {
                     "eth_chainId" => json!("0x7"),
                     "eth_blockNumber" => json!(format!("{head:#x}")),
-                    "eth_getBlockAccessList" => {
-                        calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                        tokio::time::sleep(Duration::from_millis(100)).await;
-                        let answer = bal(block);
+                    method @ ("eth_getBlockAccessList" | "trace_block") => {
+                        if method == "trace_block" {
+                            traces.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        } else {
+                            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                            tokio::time::sleep(Duration::from_millis(100)).await;
+                        }
+                        let answer = answer_for(block);
                         if answer.get("code").is_some() {
                             return json!({"jsonrpc": "2.0", "id": id, "error": answer});
                         }
@@ -1160,6 +1249,7 @@ pub(crate) mod tests {
             url,
             bal_calls,
             slow_calls,
+            trace_calls,
         }
     }
 

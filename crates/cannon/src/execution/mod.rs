@@ -78,6 +78,16 @@ static UNAVAILABLE_RANGES: LazyLock<prometheus::CounterVec> = LazyLock::new(|| {
     )
 });
 
+/// One per block skipped because the node's answer for it is larger than the node or
+/// `cryo.maxCollectionBytes` allow, which is a gap in the data.
+static OVERSIZED_BLOCKS: LazyLock<prometheus::CounterVec> = LazyLock::new(|| {
+    xatu_common::metrics::counter_vec(
+        "xatu_cannon_execution_oversized_blocks_total",
+        "Blocks skipped because the execution node's answer for them is larger than it or cryo.maxCollectionBytes allows",
+        &["cannon_type", "network", "direction"],
+    )
+});
+
 /// The range the node last reported it cannot serve, so a repeated report can be told from a
 /// first one. See `step` for why only a repeat is acted on.
 struct Unavailable {
@@ -184,10 +194,18 @@ impl ExecutionDeriver {
                 "the execution node is on chain {chain_id}, but the beacon node's deposit chain is {expected}"
             );
         }
-        let events = match self.process_range(position).await {
-            Ok(events) => {
+        tracing::debug!(
+            module = self.dataset.module,
+            r#type = self.cannon_type().as_str_name(),
+            from = position.from,
+            to = position.to,
+            direction = position.direction.as_str(),
+            "Processing block range"
+        );
+        let (events, oversized) = match self.collect_events(position).await {
+            Ok(collected) => {
                 self.unavailable.forget();
-                events
+                collected
             }
             // A range the node will never serve, such as one before the fork that introduced the
             // data or one it has pruned. Retrying it would hold the deriver on it forever, so it
@@ -228,19 +246,21 @@ impl ExecutionDeriver {
                 }
                 // The fork that introduced the data, or the oldest block a node keeps, can fall
                 // inside a range, and the blocks above it are still served.
-                let unserved_to = match self.served_top(position).await? {
-                    Some((from, events)) => {
+                let (unserved_to, oversized) = match self.served_top(position).await? {
+                    Some((from, events, oversized)) => {
                         output
                             .send_rows(events, self.cfg.rows_per_event())
                             .await
                             .context("failed to send events")?;
                         if from == position.from {
                             self.unavailable.forget();
-                            return self.iterator.update_location(position).await;
+                            self.iterator.update_location(position).await?;
+                            self.skip_oversized(position.direction, oversized);
+                            return Ok(());
                         }
-                        from - 1
+                        (from - 1, oversized)
                     }
-                    None => position.to,
+                    None => (position.to, Vec::new()),
                 };
                 // Backfilling into blocks the node never had or has pruned goes nowhere: every
                 // block below this one is as unavailable, so the backfill stops here rather than
@@ -259,6 +279,7 @@ impl ExecutionDeriver {
                     );
                     self.iterator.update_location(position).await?;
                 }
+                self.skip_oversized(position.direction, oversized);
                 UNAVAILABLE_RANGES
                     .with_label_values(&[
                         self.cannon_type().as_str_name(),
@@ -282,7 +303,69 @@ impl ExecutionDeriver {
             .send_rows(events, self.cfg.rows_per_event())
             .await
             .context("failed to send events")?;
-        self.iterator.update_location(position).await
+        self.iterator.update_location(position).await?;
+        self.skip_oversized(position.direction, oversized);
+        Ok(())
+    }
+
+    /// The events of a range, collected in halves down to single blocks when its answers are too
+    /// large, with the blocks too large on their own left out and returned beside them. The node
+    /// gives the same answer every time it is asked, so retrying the range would hold the deriver
+    /// on it forever, and only those blocks are lost. Any other failure of a piece, including one
+    /// the node cannot serve, fails the whole range, so it is retried or handled as unavailable
+    /// as a whole.
+    async fn collect_events(&self, position: Position) -> Result<(Vec<DecoratedEvent>, Vec<Oversized>)> {
+        let mut events = Vec::new();
+        let mut oversized = Vec::new();
+        let mut pieces = vec![position];
+        while let Some(piece) = pieces.pop() {
+            match self.process_range(piece).await {
+                Ok(collected) => events.extend(collected),
+                Err(e) if e.downcast_ref::<cryo::TooLarge>().is_none() => return Err(e),
+                Err(e) => match halves(piece).as_slice() {
+                    [] => oversized.push(Oversized {
+                        block: piece.from,
+                        error: format!("{e:#}"),
+                    }),
+                    split => {
+                        if piece == position {
+                            tracing::info!(
+                                module = self.dataset.module,
+                                r#type = self.cannon_type().as_str_name(),
+                                from = position.from,
+                                to = position.to,
+                                error = format!("{e:#}"),
+                                "Collecting a block range too large to collect whole in pieces"
+                            );
+                        }
+                        pieces.extend_from_slice(split);
+                    }
+                },
+            }
+        }
+        Ok((events, oversized))
+    }
+
+    /// Says which blocks a range that is done left out, once it is done, so a range that fails
+    /// and is retried counts each of them once.
+    fn skip_oversized(&self, direction: Direction, oversized: Vec<Oversized>) {
+        for Oversized { block, error } in oversized {
+            tracing::warn!(
+                module = self.dataset.module,
+                r#type = self.cannon_type().as_str_name(),
+                block,
+                direction = direction.as_str(),
+                error,
+                "Skipping a block whose answer is too large to collect"
+            );
+            OVERSIZED_BLOCKS
+                .with_label_values(&[
+                    self.cannon_type().as_str_name(),
+                    self.ctx.beacon.network_name(),
+                    direction.as_str(),
+                ])
+                .inc();
+        }
     }
 
     /// The events of the blocks at the top of a range the node reported it cannot serve, and the
@@ -290,7 +373,10 @@ impl ExecutionDeriver {
     /// are the ones below a fork or below the oldest block it keeps, so they are a run at the
     /// bottom of the range and the first served block is found by halving. A range that does not
     /// split that way is treated as unavailable as a whole.
-    async fn served_top(&self, position: Position) -> Result<Option<(u64, Vec<DecoratedEvent>)>> {
+    async fn served_top(
+        &self,
+        position: Position,
+    ) -> Result<Option<(u64, Vec<DecoratedEvent>, Vec<Oversized>)>> {
         if !self.serves(position.to).await? {
             return Ok(None);
         }
@@ -304,21 +390,24 @@ impl ExecutionDeriver {
             }
         }
         match self
-            .process_range(Position {
+            .collect_events(Position {
                 from: served,
                 ..position
             })
             .await
         {
-            Ok(events) => Ok(Some((served, events))),
+            Ok((events, oversized)) => Ok(Some((served, events, oversized))),
             Err(e) if e.downcast_ref::<cryo::Unavailable>().is_some() => Ok(None),
             Err(e) => Err(e),
         }
     }
 
+    /// Whether the node serves a block. One whose answer is too large to collect is served: the
+    /// node has it, and the range above the unserved run is collected in pieces.
     async fn serves(&self, block: u64) -> Result<bool> {
         match self.cryo.collect(self.dataset, block, block).await {
             Ok(_) => Ok(true),
+            Err(e) if e.downcast_ref::<cryo::TooLarge>().is_some() => Ok(true),
             Err(e) if e.downcast_ref::<cryo::Unavailable>().is_some() => Ok(false),
             Err(e) => Err(e),
         }
@@ -351,8 +440,35 @@ impl ExecutionDeriver {
     }
 }
 
+/// A block left out of a range because its answer is too large to collect on its own.
+struct Oversized {
+    block: u64,
+    error: String,
+}
+
+/// The two halves of a range, the upper one first so that popping them collects the range in
+/// block order; none for a single block.
+fn halves(position: Position) -> Vec<Position> {
+    if position.from == position.to {
+        return Vec::new();
+    }
+    let middle = position.from + (position.to - position.from) / 2;
+    vec![
+        Position {
+            from: middle + 1,
+            ..position
+        },
+        Position {
+            to: middle,
+            ..position
+        },
+    ]
+}
+
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
 
     fn position(from: u64, to: u64) -> Position {
@@ -461,7 +577,8 @@ mod tests {
             direction: Direction::Head,
         };
 
-        let first_served = |served: Option<(u64, Vec<DecoratedEvent>)>| served.map(|(from, _)| from);
+        let first_served =
+            |served: Option<(u64, Vec<DecoratedEvent>, Vec<Oversized>)>| served.map(|(from, ..)| from);
         assert_eq!(first_served(deriver.served_top(across).await.unwrap()), Some(95));
         assert_eq!(first_served(deriver.served_top(before).await.unwrap()), None);
     }
@@ -527,5 +644,231 @@ mod tests {
         deriver.step(&output, position).await.unwrap();
 
         assert_eq!(counted() - before, 0.0);
+    }
+
+    #[derive(Default)]
+    struct Recorder(Mutex<Vec<xatu_common::output::Event>>);
+
+    #[async_trait::async_trait]
+    impl xatu_common::output::Sink for Recorder {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "recorder"
+        }
+        fn name(&self) -> &'static str {
+            "recorder"
+        }
+        async fn handle_new_decorated_events(&self, events: Vec<xatu_common::output::Event>) -> Result<()> {
+            self.0.lock().unwrap().extend(events);
+            Ok(())
+        }
+    }
+
+    impl Recorder {
+        fn transfer_blocks(&self) -> Vec<u64> {
+            use xatu_proto::xatu::decorated_event::Data as D;
+            let mut blocks: Vec<u64> = self
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .flat_map(|event| match &event.data {
+                    Some(D::ExecutionCanonicalNativeTransfers(payload)) => {
+                        payload.native_transfers.iter().map(|t| t.block_number).collect()
+                    }
+                    _ => Vec::new(),
+                })
+                .collect();
+            blocks.sort_unstable();
+            blocks
+        }
+    }
+
+    /// One native transfer in `block`, with 2 KB of call data so that a block's answer has a size
+    /// worth budgeting.
+    fn transfer(block: u64) -> serde_json::Value {
+        serde_json::json!([{
+            "action": {
+                "callType": "call",
+                "from": format!("0x{}", "11".repeat(20)),
+                "gas": "0x0",
+                "input": format!("0x{}", "ab".repeat(1024)),
+                "to": format!("0x{}", "22".repeat(20)),
+                "value": "0x1"
+            },
+            "blockHash": format!("0x{block:064x}"),
+            "blockNumber": block,
+            "result": {"gasUsed": "0x0", "output": "0x"},
+            "subtraces": 0,
+            "traceAddress": [],
+            "transactionHash": format!("0x{:064x}", block + 1),
+            "transactionPosition": 0,
+            "type": "call"
+        }])
+    }
+
+    fn oversized(typ: CannonType, deriver: &ExecutionDeriver, direction: &str) -> f64 {
+        OVERSIZED_BLOCKS
+            .with_label_values(&[typ.as_str_name(), deriver.ctx.beacon.network_name(), direction])
+            .get()
+    }
+
+    // reth stops a trace whose recorded bytes outgrow its limit, and does so for that block every
+    // time, so the block is skipped and the rest of its range kept rather than the range retried
+    // forever.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_block_the_node_cannot_trace_within_its_limit_is_skipped_and_the_rest_kept() {
+        let typ = CannonType::ExecutionCanonicalNativeTransfers;
+        let node = cryo::tests::stub_node(1_000, |block| match block {
+            13 => serde_json::json!({
+                "code": -32603,
+                "message": "internal EVM error occurred when executing transaction 0x915c: fatal error: trace recorded byte limit exceeded"
+            }),
+            _ => transfer(block),
+        })
+        .await;
+        let store = iterator::tests::Store::new(None);
+        let deriver = deriver(typ, &node, &store).await;
+        let recorder = Arc::new(Recorder::default());
+        let output = Output::new(vec![recorder.clone()], "test".into());
+        let before = oversized(typ, &deriver, "backfill");
+        let position = Position {
+            from: 10,
+            to: 19,
+            direction: Direction::Backfill,
+        };
+
+        deriver.step(&output, position).await.unwrap();
+
+        assert_eq!(recorder.transfer_blocks(), [10, 11, 12, 14, 15, 16, 17, 18, 19]);
+        assert_eq!(oversized(typ, &deriver, "backfill") - before, 1.0);
+        assert_eq!(store.marker().1, 10);
+    }
+
+    fn byte_limit() -> serde_json::Value {
+        serde_json::json!({
+            "code": -32603,
+            "message": "internal EVM error occurred when executing transaction 0x915c: fatal error: trace recorded byte limit exceeded"
+        })
+    }
+
+    // Any other failure of a piece is retried as a failure of the range: nothing of it is sent
+    // or stored, and the block too large to collect is counted once the range is done, not on
+    // every attempt.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_piece_that_fails_otherwise_fails_the_range_and_skips_nothing() {
+        let typ = CannonType::ExecutionCanonicalNativeTransfers;
+        let node = cryo::tests::stub_node(1_000, |block| match block {
+            13 => serde_json::json!({"code": -32603, "message": "internal error"}),
+            17 => byte_limit(),
+            _ => transfer(block),
+        })
+        .await;
+        let store = iterator::tests::Store::new(None);
+        let deriver = deriver(typ, &node, &store).await;
+        let recorder = Arc::new(Recorder::default());
+        let output = Output::new(vec![recorder.clone()], "test".into());
+        let before = oversized(typ, &deriver, "head");
+        let position = Position {
+            from: 10,
+            to: 19,
+            direction: Direction::Head,
+        };
+
+        for _ in 0..3 {
+            assert!(deriver.step(&output, position).await.is_err());
+        }
+
+        assert_eq!(recorder.transfer_blocks(), Vec::<u64>::new());
+        assert!(store.location().is_none());
+        assert_eq!(oversized(typ, &deriver, "head") - before, 0.0);
+    }
+
+    // The bottom of a backfill range is history the node has pruned and its top holds a block too
+    // large to collect. Whichever the node reports first, the range is handled as unavailable:
+    // the served blocks above the pruned run are collected in pieces, the oversized one skipped,
+    // and the backfill parks rather than retrying the range forever.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_range_both_pruned_and_too_large_keeps_its_served_blocks_and_parks() {
+        let typ = CannonType::ExecutionCanonicalNativeTransfers;
+        let node = cryo::tests::stub_node(1_000, |block| match block {
+            ..15 => serde_json::json!({"code": 4444, "message": "pruned history unavailable"}),
+            19 => byte_limit(),
+            _ => transfer(block),
+        })
+        .await;
+        let store =
+            iterator::tests::Store::new(Some(iterator::new_location(typ, "7", 100, 20, false).unwrap()));
+        let deriver = deriver(typ, &node, &store).await;
+        let recorder = Arc::new(Recorder::default());
+        let output = Output::new(vec![recorder.clone()], "test".into());
+        let before = oversized(typ, &deriver, "backfill");
+        let position = Position {
+            from: 10,
+            to: 19,
+            direction: Direction::Backfill,
+        };
+
+        let mut steps = 0;
+        while deriver.step(&output, position).await.is_err() {
+            steps += 1;
+            assert!(
+                steps < 3,
+                "the range was retried rather than handled as unavailable"
+            );
+        }
+
+        assert_eq!(recorder.transfer_blocks(), [15, 16, 17, 18]);
+        assert!(store.backfill_complete());
+        assert_eq!(oversized(typ, &deriver, "backfill") - before, 1.0);
+    }
+
+    // A range whose answers add up to more than one collection may hold is collected in smaller
+    // pieces, and none of its blocks is lost.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_range_over_the_collection_budget_is_collected_in_pieces() {
+        let typ = CannonType::ExecutionCanonicalNativeTransfers;
+        let node = cryo::tests::stub_node(1_000, transfer).await;
+        let store = iterator::tests::Store::new(None);
+        let block_bytes = transfer(0).to_string().len() as u64;
+        let deriver = ExecutionDeriver {
+            cryo: Arc::new(
+                cryo::Runner::new(
+                    crate::config::CryoConfig {
+                        max_collection_bytes: block_bytes * 3,
+                        ..crate::config::CryoConfig::default()
+                    },
+                    node.url.clone(),
+                    vec![datasets::ALL.iter().find(|d| d.cannon_type == typ).unwrap()],
+                )
+                .unwrap(),
+            ),
+            ..deriver(typ, &node, &store).await
+        };
+        let recorder = Arc::new(Recorder::default());
+        let output = Output::new(vec![recorder.clone()], "test".into());
+        let before = oversized(typ, &deriver, "head");
+        let position = Position {
+            from: 10,
+            to: 19,
+            direction: Direction::Head,
+        };
+
+        let whole = deriver.cryo.collect(deriver.dataset, 10, 19).await.err().unwrap();
+        assert!(whole.downcast_ref::<cryo::TooLarge>().is_some(), "{whole:#}");
+        let asked_whole = node.trace_calls.load(std::sync::atomic::Ordering::SeqCst);
+
+        deriver.step(&output, position).await.unwrap();
+
+        assert_eq!(recorder.transfer_blocks(), (10..=19).collect::<Vec<_>>());
+        assert_eq!(oversized(typ, &deriver, "head") - before, 0.0);
+        assert_eq!(store.marker().0, 19);
+        // The whole range once more and then its pieces, each block more than once.
+        assert!(node.trace_calls.load(std::sync::atomic::Ordering::SeqCst) - asked_whole > 20);
     }
 }

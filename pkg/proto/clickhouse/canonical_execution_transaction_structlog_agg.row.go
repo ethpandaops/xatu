@@ -40,6 +40,9 @@ type CanonicalExecutionTransactionStructlogAggRow struct {
 	GasRefund *uint64 `ch:"gas_refund" json:"gas_refund"`
 	IntrinsicGas *uint64 `ch:"intrinsic_gas" json:"intrinsic_gas"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	PrecompileSuccess *bool `ch:"precompile_success" json:"precompile_success"`
+	PrecompileInputSize *uint32 `ch:"precompile_input_size" json:"precompile_input_size"`
+	PrecompileInput *string `ch:"precompile_input" json:"precompile_input"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -87,5 +90,14 @@ func (r *CanonicalExecutionTransactionStructlogAggRow) ToProto() *CanonicalExecu
 		p.IntrinsicGas = wrapperspb.UInt64(*r.IntrinsicGas)
 	}
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.PrecompileSuccess != nil {
+		p.PrecompileSuccess = wrapperspb.Bool(*r.PrecompileSuccess)
+	}
+	if r.PrecompileInputSize != nil {
+		p.PrecompileInputSize = wrapperspb.UInt32(*r.PrecompileInputSize)
+	}
+	if r.PrecompileInput != nil {
+		p.PrecompileInput = wrapperspb.String(*r.PrecompileInput)
+	}
 	return p
 }

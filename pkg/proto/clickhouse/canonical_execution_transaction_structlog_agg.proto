@@ -61,6 +61,12 @@ message CanonicalExecutionTransactionStructlogAgg {
   google.protobuf.UInt64Value intrinsic_gas = 35;
   // Ethereum network name
   string meta_network_name = 36;
+  // Whether the call into the precompile succeeded: false when the precompile failed (invalid input, out of gas) or the call failed before it ran (call depth, insufficient balance). Summary row of a precompile frame only, NULL elsewhere
+  google.protobuf.BoolValue precompile_success = 37;
+  // Length of the input of the call into the precompile, in bytes. Summary row of a precompile frame only, NULL elsewhere
+  google.protobuf.UInt32Value precompile_input_size = 38;
+  // Input of a call into modexp (0x05) as 0x-prefixed hex, at most its first 3168 bytes (96 bytes of lengths and 1024 each of base, exponent and modulus, the most modexp reads from Osaka). NULL for other precompiles and for rows from a processor tracing over RPC
+  google.protobuf.StringValue precompile_input = 39;
 }
 
 // Request for listing canonical_execution_transaction_structlog_agg records
@@ -122,6 +128,12 @@ message ListCanonicalExecutionTransactionStructlogAggRequest {
   NullableUInt64Filter gas_refund = 25;
   // Filter by intrinsic_gas - Intrinsic gas (root summary row only, computed) (optional)
   NullableUInt64Filter intrinsic_gas = 26;
+  // Filter by precompile_success - Whether the call into the precompile succeeded: false when the precompile failed (invalid input, out of gas) or the call failed before it ran (call depth, insufficient balance). Summary row of a precompile frame only, NULL elsewhere (optional)
+  NullableBoolFilter precompile_success = 27;
+  // Filter by precompile_input_size - Length of the input of the call into the precompile, in bytes. Summary row of a precompile frame only, NULL elsewhere (optional)
+  NullableUInt32Filter precompile_input_size = 28;
+  // Filter by precompile_input - Input of a call into modexp (0x05) as 0x-prefixed hex, at most its first 3168 bytes (96 bytes of lengths and 1024 each of base, exponent and modulus, the most modexp reads from Osaka). NULL for other precompiles and for rows from a processor tracing over RPC (optional)
+  NullableStringFilter precompile_input = 29;
 
   // The maximum number of canonical_execution_transaction_structlog_agg to return.
   // If unspecified, at most 100 items will be returned.

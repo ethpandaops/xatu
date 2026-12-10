@@ -2649,7 +2649,7 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 [[package]]
 name = "cryo_freeze"
 version = "0.3.2"
-source = "git+https://github.com/ethpandaops/cryo?rev=b9fbd409d1d5ec32f7615d846e28afd86eb8cdf3#b9fbd409d1d5ec32f7615d846e28afd86eb8cdf3"
+source = "git+https://github.com/ethpandaops/cryo?rev=8dfe3ce7d6c28d96852dcf2ee0d4f9e5ae7e6c0b#8dfe3ce7d6c28d96852dcf2ee0d4f9e5ae7e6c0b"
 dependencies = [
  "alloy",
  "async-trait",
@@ -2677,7 +2677,7 @@ dependencies = [
 [[package]]
 name = "cryo_to_df"
 version = "0.3.2"
-source = "git+https://github.com/ethpandaops/cryo?rev=b9fbd409d1d5ec32f7615d846e28afd86eb8cdf3#b9fbd409d1d5ec32f7615d846e28afd86eb8cdf3"
+source = "git+https://github.com/ethpandaops/cryo?rev=8dfe3ce7d6c28d96852dcf2ee0d4f9e5ae7e6c0b#8dfe3ce7d6c28d96852dcf2ee0d4f9e5ae7e6c0b"
 dependencies = [
  "proc-macro2",
  "quote",

@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS canonical_beacon_block_execution_request_validator_pq
     `position_in_block` UInt32 COMMENT 'The index of the registration within the block validator PQ registration requests' CODEC(DoubleDelta, ZSTD(1)),
     `source_address` FixedString(42) COMMENT 'The source address that initiated the validator PQ registration request' CODEC(ZSTD(1)),
     `validator_pubkey` String COMMENT 'The public key of the validator registering PQ material' CODEC(ZSTD(1)),
-    `pq_data` String COMMENT 'The 64 bytes of PQ material being registered' CODEC(ZSTD(1)),
+    `pq_data` String COMMENT 'The 72 bytes of PQ material being registered' CODEC(ZSTD(1)),
     `meta_network_name` LowCardinality(String) COMMENT 'Ethereum network name'
 )
 ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}', updated_date_time)
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS canonical_beacon_block_execution_request_builder_pq_r
     `position_in_block` UInt32 COMMENT 'The index of the registration within the block builder PQ registration requests' CODEC(DoubleDelta, ZSTD(1)),
     `source_address` FixedString(42) COMMENT 'The source address that initiated the builder PQ registration request' CODEC(ZSTD(1)),
     `builder_pubkey` String COMMENT 'The public key of the builder registering PQ material' CODEC(ZSTD(1)),
-    `pq_data` FixedString(66) COMMENT 'The 32 bytes of PQ material being registered' CODEC(ZSTD(1)),
+    `pq_data` String COMMENT 'The 36 bytes of PQ material being registered' CODEC(ZSTD(1)),
     `meta_network_name` LowCardinality(String) COMMENT 'Ethereum network name'
 )
 ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}', updated_date_time)

@@ -126,10 +126,10 @@ fn heze_blocks_are_canonical_without_eth1_data_and_other_blocks_need_it() {
         .flatten_to(&gloas)
         .expect_err("gloas blocks need eth1 data");
     assert!(err.to_string().contains("nil Eth1Data"), "{err}");
-    let eth1 = json!({"deposit_root": format!("0x{}", "dd".repeat(32)), "deposit_count": "3", "block_hash": format!("0x{}", "ee".repeat(32))});
+    let eth1 = json!({"deposit_root": format!("0x{}", "dd".repeat(32)), "deposit_count": "3", "block_hash": format!("0x{}", "ee".repeat(36))});
     assert_columns(
         &row("canonical_beacon_block", &beacon_block("gloas", Some(eth1))),
-        &json!({"eth1_data_block_hash": format!("0x{}", "ee".repeat(32))}),
+        &json!({"eth1_data_block_hash": format!("0x{}", "ee".repeat(36))}),
     );
 }
 
@@ -163,7 +163,7 @@ fn heze_pq_registration_requests_write_their_tables() {
             "canonical_beacon_block_execution_request_validator_pq_registration",
             &request(
                 "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION",
-                json!({"source_address": address, "validator_pubkey": pubkey, "pq_data": format!("0x{}", "dd".repeat(64))}),
+                json!({"source_address": address, "validator_pubkey": pubkey, "pq_data": format!("0x{}", "dd".repeat(72))}),
             ),
         ),
         &json!({
@@ -173,7 +173,7 @@ fn heze_pq_registration_requests_write_their_tables() {
             "position_in_block": 1,
             "source_address": address,
             "validator_pubkey": pubkey,
-            "pq_data": format!("0x{}", "dd".repeat(64)),
+            "pq_data": format!("0x{}", "dd".repeat(72)),
             "meta_network_name": "hegota",
         }),
     );
@@ -182,13 +182,13 @@ fn heze_pq_registration_requests_write_their_tables() {
             "canonical_beacon_block_execution_request_builder_pq_registration",
             &request(
                 "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION",
-                json!({"source_address": address, "builder_pubkey": pubkey, "pq_data": format!("0x{}", "ee".repeat(32))}),
+                json!({"source_address": address, "builder_pubkey": pubkey, "pq_data": format!("0x{}", "ee".repeat(36))}),
             ),
         ),
         &json!({
             "block_hash": format!("0x{}", "bb".repeat(32)),
             "builder_pubkey": pubkey,
-            "pq_data": format!("0x{}", "ee".repeat(32)),
+            "pq_data": format!("0x{}", "ee".repeat(36)),
         }),
     );
 }

@@ -1,6 +1,6 @@
 {
- "root": "0x3608027a13b58107d9ce7fbf20b6d188baf5f1bcb5cad01675fd0aae6cd5bd4e",
- "ssz_len": 3136388,
+ "root": "0x50a7904265c21134832641a7a761b8aaef461a40747371b6cc77976db90c0616",
+ "ssz_len": 3136412,
  "value": {
   "builder_pending_payments": [
    {
@@ -583,12 +583,12 @@
   "builder_pending_withdrawals": [],
   "builder_pq_registrations": [
    {
-    "builder_pubkey": "0x6542214f144a5cb95aa2963a88d56897d5b0a43d98105659115105c2e9f03495579374a436d90d2607f95d788de386ab",
-    "pq_data": "0xefab0296e53dd91666be3514dfe0c36548fe3ed31c90df8c27ff34b7e7a79d4c"
+    "builder_pubkey": "0x98105659115105c2e9f03495579374a436d90d2607f95d788de386abefab0296e53dd91666be3514dfe0c36548fe3ed3",
+    "pq_data": "0x1c90df8c27ff34b7e7a79d4ccbaa79c5dd89f29c53e3f487a1b12988a20aefb35ab427ce"
    },
    {
-    "builder_pubkey": "0xcbaa79c5dd89f29c53e3f487a1b12988a20aefb35ab427cebe2ca4b4c755cee5116756873b3c240c0ef7ebe26bbd2800",
-    "pq_data": "0x43738fd10e2f087e6b28be9cb9d53aee904ff191323dca9ab1a902371ddd5ab2"
+    "builder_pubkey": "0x1b9db3c1a686f03f45bc414abb12a8734d77afdf6564c7e81e4339dee6505bce425ccda1a18426298daaa9462a02a611",
+    "pq_data": "0x1f985607154634dafa616795fdef70e59b18dfa4afe21c9496a3a25d2edd18bfdf7c83ac"
    }
   ],
   "builders": [
@@ -2675,12 +2675,12 @@
   "slot": 12450903817181746015,
   "validator_pq_registrations": [
    {
-    "pq_data": "0xfdea637c158bcccc635545930cdf4640daf10f285cd49a8c7bd1e0b875ac6bef5f980b8f7ef215591691d89a7a7de697894b3f1bbc77558c88c2a16b05190524",
+    "pq_data": "0xfdea637c158bcccc635545930cdf4640daf10f285cd49a8c7bd1e0b875ac6bef5f980b8f7ef215591691d89a7a7de697894b3f1bbc77558c88c2a16b051905245300251c4604962f",
     "validator_index": 10655760300193437606
    },
    {
-    "pq_data": "0x1c4604962f460651142faf54f41010627e7e18017fc575997a37a8a3a9bb688c5d813e8f4652d8bcbf061883a6f473fdfe0d8b3701d6a83fee538274ef1afaea",
-    "validator_index": 4882133673514694
+    "pq_data": "0x142faf54f41010627e7e18017fc575997a37a8a3a9bb688c5d813e8f4652d8bcbf061883a6f473fdfe0d8b3701d6a83fee538274ef1afaea5c6542214f144a5cb95aa2963a88d568",
+    "validator_index": 470347878428654700
    }
   ]
  }

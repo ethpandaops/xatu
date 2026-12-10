@@ -1,4 +1,4 @@
-"""Generates Heze SSZ fixtures from the consensus-specs pyspec at 02c6914d.
+"""Generates Heze SSZ fixtures from the consensus-specs pyspec at v1.7.0-beta.6 (dbc6c68e).
 
 Mirrors the ssz_static reference-test generator (tests/core/pyspec/.../ssz_static/test_ssz_static.py):
 random values from `random_value.get_random_ssz_object`, the `encode.encode` value, the SSZ
@@ -14,17 +14,15 @@ import snappy
 
 from eth_consensus_specs.debug import encode, random_value
 from eth_consensus_specs.heze import mainnet as spec
-from eth_consensus_specs.test.helpers.ssz import get_soft_list_length_limits
 from eth_consensus_specs.utils.ssz.ssz_impl import serialize
 
 OUT = Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
-LIMITS = get_soft_list_length_limits(spec)
 
 
 def random_object(typ, seed, mode=random_value.RandomizationMode.mode_random, max_list=4):
     rng = Random(seed)
-    return random_value.get_random_ssz_object(rng, typ, 64, max_list, mode, False, list_length_limits=LIMITS)
+    return random_value.get_random_ssz_object(rng, typ, 64, max_list, mode, False)
 
 
 def write(name, value):

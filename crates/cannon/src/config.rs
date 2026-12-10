@@ -167,9 +167,13 @@ pub struct CryoConfig {
     pub max_concurrent_requests: u64,
     /// How many collections all execution derivers run at once; 0 means no limit.
     pub max_concurrent_runs: u64,
-    /// The most response bytes one collection may receive from the execution node, which also
-    /// caps a single response. A range that needs more is collected in halves, and a block whose
-    /// answer is larger on its own is skipped; 0 means no limit.
+    /// The most response bytes one collection may receive from the execution node; 0 means no
+    /// limit. A range that needs more is collected in halves, and a block whose answer is larger
+    /// on its own is skipped. Over HTTP a response is counted as it arrives and this also caps a
+    /// single response; over WebSocket and IPC a response is counted once it has arrived whole.
+    /// Every execution deriver collects on a budget of its own, so the most a process holds is
+    /// about this times the collections it runs at once (`maxConcurrentRuns`), and twice that
+    /// while turning responses into rows.
     pub max_collection_bytes: u64,
     /// How long one collection may take before it is abandoned and its range retried.
     #[serde(with = "xatu_common::duration")]
@@ -188,10 +192,20 @@ impl Default for CryoConfig {
     }
 }
 
+/// 16 MiB, the smallest `maxCollectionBytes`: a busy mainnet block's traces run to tens of
+/// megabytes, so a smaller budget would skip ordinary blocks.
+const MIN_COLLECTION_BYTES: u64 = 16 << 20;
+
 impl CryoConfig {
     fn validate(&self) -> Result<()> {
         if self.timeout.is_zero() {
             bail!("cryo timeout must be positive");
+        }
+        if self.max_collection_bytes != 0 && self.max_collection_bytes < MIN_COLLECTION_BYTES {
+            bail!(
+                "cryo maxCollectionBytes must be 0 (no limit) or at least {MIN_COLLECTION_BYTES}, \
+                 since a smaller budget skips blocks a node serves without trouble"
+            );
         }
         Ok(())
     }

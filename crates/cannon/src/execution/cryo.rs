@@ -312,6 +312,7 @@ impl Runner {
                     max_concurrent_requests: nonzero(self.cfg.max_concurrent_requests)
                         .or(defaults.max_concurrent_requests),
                     max_response_bytes: nonzero(self.cfg.max_collection_bytes)
+                        .filter(|_| takes_response_cap(&self.rpc))
                         .map(|max| usize::try_from(max).unwrap_or(usize::MAX)),
                     ..defaults
                 };
@@ -381,8 +382,8 @@ fn share_of(dataset: &Dataset) -> &'static str {
     }
 }
 
-/// Awaits a collection, logging the range at debug as it starts and finishes and as a warning
-/// every [`STILL_COLLECTING`] it runs, with the response bytes the node has sent it so far.
+/// Awaits a collection, logging the range at debug as it starts and finishes and at info every
+/// [`STILL_COLLECTING`] it runs, with the response bytes the node has sent it so far.
 async fn reporting<T>(
     dataset: &str,
     from: u64,
@@ -393,11 +394,12 @@ async fn reporting<T>(
     let started = tokio::time::Instant::now();
     tracing::debug!(module = "cryo", dataset, from, to, "Collecting block range");
     let mut still = tokio::time::interval_at(started + STILL_COLLECTING, STILL_COLLECTING);
+    still.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut collection = std::pin::pin!(collection);
     let out = loop {
         tokio::select! {
             out = &mut collection => break out,
-            _ = still.tick() => tracing::warn!(
+            _ = still.tick() => tracing::info!(
                 module = "cryo",
                 dataset,
                 from,
@@ -538,6 +540,17 @@ fn failure(e: &cryo_freeze::CollectError, rpc: &str) -> anyhow::Error {
         cryo_freeze::CollectError::TooLarge(_) => anyhow::Error::new(TooLarge(message)),
         _ => anyhow!("{message}"),
     }
+}
+
+/// Whether cryo connects to `rpc` over HTTP, the only transport it caps a single response on. It
+/// refuses a cap for a WebSocket or IPC endpoint, and reads an address it does not recognise as
+/// HTTP.
+#[expect(
+    clippy::case_sensitive_file_extension_comparisons,
+    reason = "cryo tells an IPC path by this exact suffix"
+)]
+fn takes_response_cap(rpc: &str) -> bool {
+    !(rpc.starts_with("ws") || rpc.ends_with(".ipc"))
 }
 
 fn nonzero(value: u64) -> Option<u64> {
@@ -1154,24 +1167,28 @@ pub(crate) mod tests {
         pub(crate) bal_calls: Arc<std::sync::atomic::AtomicUsize>,
         /// `debug_traceBlockByNumber` calls the node has taken, none of which it ever answers.
         pub(crate) slow_calls: Arc<std::sync::atomic::AtomicUsize>,
+        pub(crate) trace_calls: Arc<std::sync::atomic::AtomicUsize>,
     }
 
-    /// A node whose `eth_getBlockAccessList` and `trace_block` answer for a block is what `bal`
-    /// returns for it, as an error when that has a `code`.
+    /// A node whose `eth_getBlockAccessList` and `trace_block` answer for a block is what
+    /// `answer_for` returns for it, as an error when that has a `code`.
     pub(crate) async fn stub_node(
         head: u64,
-        bal: impl Fn(u64) -> serde_json::Value + Clone + Send + Sync + 'static,
+        answer_for: impl Fn(u64) -> serde_json::Value + Clone + Send + Sync + 'static,
     ) -> StubNode {
         use axum::{Json, Router, routing::post};
         use serde_json::{Value, json};
         let bal_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let slow_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let trace_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let calls = Arc::clone(&bal_calls);
         let slow = Arc::clone(&slow_calls);
+        let traces = Arc::clone(&trace_calls);
         let answer = move |request: Value| {
             let calls = Arc::clone(&calls);
             let slow = Arc::clone(&slow);
-            let bal = bal.clone();
+            let traces = Arc::clone(&traces);
+            let answer_for = answer_for.clone();
             async move {
                 let id = request["id"].clone();
                 let block = request["params"][0]
@@ -1181,17 +1198,14 @@ pub(crate) mod tests {
                 let result = match request["method"].as_str().unwrap_or_default() {
                     "eth_chainId" => json!("0x7"),
                     "eth_blockNumber" => json!(format!("{head:#x}")),
-                    "eth_getBlockAccessList" => {
-                        calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                        tokio::time::sleep(Duration::from_millis(100)).await;
-                        let answer = bal(block);
-                        if answer.get("code").is_some() {
-                            return json!({"jsonrpc": "2.0", "id": id, "error": answer});
+                    method @ ("eth_getBlockAccessList" | "trace_block") => {
+                        if method == "trace_block" {
+                            traces.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        } else {
+                            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                            tokio::time::sleep(Duration::from_millis(100)).await;
                         }
-                        answer
-                    }
-                    "trace_block" => {
-                        let answer = bal(block);
+                        let answer = answer_for(block);
                         if answer.get("code").is_some() {
                             return json!({"jsonrpc": "2.0", "id": id, "error": answer});
                         }
@@ -1235,6 +1249,7 @@ pub(crate) mod tests {
             url,
             bal_calls,
             slow_calls,
+            trace_calls,
         }
     }
 

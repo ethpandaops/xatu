@@ -90,7 +90,11 @@ cryo:
   requestsPerSecond: 0
   maxConcurrentRequests: 0       # in-flight RPC requests per deriver (0 = cryo's 100)
   maxConcurrentRuns: 0           # collections all execution derivers run at once (0 = no limit)
-  maxCollectionBytes: 1073741824 # response bytes one collection may take; a range over it is split and a block over it skipped (0 = no limit)
+  # Response bytes one collection may take (0 = no limit, else at least 16 MiB). A range over it
+  # is collected in halves and a block over it on its own is skipped. Each deriver collects on its
+  # own budget, so a process holds up to about this x maxConcurrentRuns, twice that while it turns
+  # responses into rows: set maxConcurrentRuns so that fits the pod.
+  maxCollectionBytes: 1073741824
   timeout: 30m                   # a collection still going after this is abandoned and its range retried
 
 # Derivers are grouped by layer.

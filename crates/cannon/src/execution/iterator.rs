@@ -867,9 +867,13 @@ pub(crate) mod tests {
             }
         }
 
-        fn marker(&self) -> (u64, i64) {
+        pub(crate) fn marker(&self) -> (u64, i64) {
             let m = marker(self.location.lock().unwrap().as_ref().unwrap()).unwrap();
             (m.finalized_block, m.backfill_block)
+        }
+
+        pub(crate) fn location(&self) -> Option<CannonLocation> {
+            self.location.lock().unwrap().clone()
         }
 
         pub(crate) fn backfill_complete(&self) -> bool {

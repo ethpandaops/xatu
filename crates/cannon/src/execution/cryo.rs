@@ -1301,6 +1301,55 @@ pub(crate) mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_contract_carries_the_hash_of_its_init_code_and_the_hash_of_its_code() {
+        let node = stub_node(1_000, |block| {
+            serde_json::json!([{
+                "action": {
+                    "from": format!("0x{:040x}", 0xfac),
+                    "gas": "0x10000",
+                    "init": "0x3d602d80600a3d3981f3363d3d373d3d3d363d73fe02a32cbe0cb9ad9a945576a5bb53a3c123a3a35af43d82803e903d91602b57fd5bf3",
+                    "value": "0x0",
+                    "creationMethod": "create"
+                },
+                "blockHash": format!("0x{block:064x}"),
+                "blockNumber": block,
+                "result": {
+                    "address": format!("0x{:040x}", 0xc0de),
+                    "code": "0x363d3d373d3d3d363d73fe02a32cbe0cb9ad9a945576a5bb53a3c123a3a35af43d82803e903d91602b57fd5bf3",
+                    "gasUsed": "0x1"
+                },
+                "subtraces": 0,
+                "traceAddress": [],
+                "transactionHash": format!("0x{:064x}", 0x7a),
+                "transactionPosition": 0,
+                "type": "create"
+            }])
+        })
+        .await;
+        let contracts = dataset("contracts");
+        let runner = Runner::new(CryoConfig::default(), node.url.clone(), vec![contracts]).unwrap();
+
+        let frames = runner.collect(contracts, 10, 10).await.unwrap();
+
+        let rows = contracts.read(frames.get(contracts.cryo_name).unwrap()).unwrap();
+        let payloads = contracts.payloads(&rows, 100);
+        let [x::decorated_event::Data::ExecutionCanonicalContracts(payload)] = payloads.as_slice() else {
+            unreachable!("contracts payload");
+        };
+        let [contract] = payload.contracts.as_slice() else {
+            unreachable!("one contract");
+        };
+        assert_eq!(
+            contract.init_code_hash,
+            "0x269179116bc54c44db2053d1b6076ac2eacd45b921cf397525f967ff87095344"
+        );
+        assert_eq!(
+            contract.code_hash,
+            "0xf51217697e54d3e7c4d961223d0ec7a0f4962b08eb43d9e27c22df8e30b6b3e1"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn derivers_that_collect_a_range_together_count_as_one_collection_and_five_shared() {
         let node = stub_node(1_000, |_| serde_json::json!([])).await;
         let bal: Vec<&'static Dataset> = ALL

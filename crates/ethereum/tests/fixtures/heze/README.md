@@ -1,7 +1,7 @@
 # Heze SSZ fixtures
 
-Random Heze containers from the consensus-specs pyspec at commit
-[`02c6914d`](https://github.com/ethereum/consensus-specs/tree/02c6914d339734be9aacc6c1cb627970b27c4cd4),
+Random Heze containers from the consensus-specs pyspec at
+[`v1.7.0-beta.6`](https://github.com/ethereum/consensus-specs/tree/v1.7.0-beta.6) (`dbc6c68e`),
 the spec hegota-devnet-0 targets, with the mainnet preset. `generate.py` makes them the way the
 `ssz_static` reference-test generator does (`random_value.get_random_ssz_object`, `encode.encode`,
 `serialize`, `hash_tree_root`), and makes every request list xatu reads non-empty.
@@ -11,7 +11,7 @@ the spec hegota-devnet-0 targets, with the mainnet preset. `generate.py` makes t
   (for `beacon_state`, only the fields xatu reads).
 - `<name>.api.json`: the same value in the beacon API's JSON form, with integers as strings.
 
-Regenerate from a consensus-specs checkout at that commit after `make build`:
+Regenerate from a consensus-specs checkout at that tag after `make build`:
 
 ```sh
 PYTHONPATH=. uv run python /path/to/xatu/crates/ethereum/tests/fixtures/heze/generate.py /path/to/out

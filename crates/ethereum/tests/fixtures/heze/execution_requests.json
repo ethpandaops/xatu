@@ -1,29 +1,19 @@
 {
- "root": "0x735df1db134d164676f20e22da8ad0aced03c5cd2d1f62feae2f7f559080b95f",
- "ssz_len": 1360,
+ "root": "0x5a499bd29278063173fb7f759de42fc60c3a7eed673a0b56298e1d4df1937118",
+ "ssz_len": 1192,
  "value": {
   "builder_deposits": [],
   "builder_exits": [],
   "builder_pq_registrations": [
    {
-    "builder_pubkey": "0xf99b3ed542342c48258a33454f95c140d5ae72cadccfdaf92b8b5b7d6bdb1fc43592e1623448cf1be7ce061e91bf038b",
-    "pq_data": "0x4bf7acc2b9f9a62213805f92ce4f6f80ad5bc28752001f71b773594e8a6656c8",
-    "source_address": "0x8868e81ea94b473f60bf8f01f5308770940507a0"
+    "builder_pubkey": "0x8b5b7d6bdb1fc43592e1623448cf1be7ce061e91bf038b4bf7acc2b9f9a62213805f92ce4f6f80ad5bc28752001f71b7",
+    "pq_data": "0x73594e8a6656c8bbae927e1ca5ea6061348e00fe47a299b8e1bdd4ba8232fcec7699d584",
+    "source_address": "0x342c48258a33454f95c140d5ae72cadccfdaf92b"
    },
    {
-    "builder_pubkey": "0xba8232fcec7699d58468efbeb6fcfc4eb32b739eab87325c8600ad63946df86756dc9f95f9bbb3e5f7bf117efcbe3fa3",
-    "pq_data": "0xf7a64aa10568b8a127a2c7ef65c845d82dc412d0c69a0259e943ccb569dfaf8b",
-    "source_address": "0xbbae927e1ca5ea6061348e00fe47a299b8e1bdd4"
-   },
-   {
-    "builder_pubkey": "0x71052a81b5f229b01766a2b0469a4d3587353ce255441113b2d4e985a85e77828ebc0c2b4ca7bcb6ffd08e455b9cbd3b",
-    "pq_data": "0x648f662c7bca42dd9c54b73842f69cb43ed8a907dae6de9f6751ed6eeec23fc9",
-    "source_address": "0x4d2676d5427c2b77820b458219be976c115a11a8"
-   },
-   {
-    "builder_pubkey": "0x2923c723e4b7705c4fc0663d1db734b7ae4e111b3a65527eed19f42f0b0ecf9805e3c037ae087eb487d0b9f6e39c7157",
-    "pq_data": "0xa9d6461e9cb12c1838663b7e7360c02bf93b3cd148768c94633673b742547f97",
-    "source_address": "0x443012a0bb2adef9947194e9eeba259bf2437586"
+    "builder_pubkey": "0x6df86756dc9f95f9bbb3e5f7bf117efcbe3fa3f7a64aa10568b8a127a2c7ef65c845d82dc412d0c69a0259e943ccb569",
+    "pq_data": "0xdfaf8b4d2676d5427c2b77820b458219be976c115a11a871052a81b5f229b01766a2b046",
+    "source_address": "0x68efbeb6fcfc4eb32b739eab87325c8600ad6394"
    }
   ],
   "consolidations": [
@@ -44,19 +34,19 @@
   ],
   "validator_pq_registrations": [
    {
-    "pq_data": "0xfae48adeb078a95b422e8a354e323f5c14d14716fbc07217a693a456f03a63f74e0a532f51cad894e4eb4d3e55198b9c94ce98173e3805ce3e6612448dde12ba",
+    "pq_data": "0xfae48adeb078a95b422e8a354e323f5c14d14716fbc07217a693a456f03a63f74e0a532f51cad894e4eb4d3e55198b9c94ce98173e3805ce3e6612448dde12ba1305a2024ac0ca5b",
     "source_address": "0x1dd3e2ca0a303dc9fc966b291d732aae3d28bed8",
     "validator_pubkey": "0x1a6fe9f660cef88ae8d14b8c40b67a501935a6510a0602c9fbec4bb99851736450661010e951f899f8741c4037c89ec7"
    },
    {
-    "pq_data": "0xb6dcaa3f40c710aef672ce6e8c408a70d989740265d6562b427c06cba5ee6af992040fb15a942397202342fbd4466590662c9c163b7c012d875180e4a6eb70ee",
-    "source_address": "0x1305a2024ac0ca5b7e78dcdb271980c7cb531382",
-    "validator_pubkey": "0xf3aa2c2dc626fc24d2dd514e1bb583d5eb9a4b20e434248be9b808c750d2e79fcdace88dd7f1bffcb0342d4c6e89280c"
+    "pq_data": "0xf672ce6e8c408a70d989740265d6562b427c06cba5ee6af992040fb15a942397202342fbd4466590662c9c163b7c012d875180e4a6eb70eeafa3bb393d507eaf7af439b669568f9c",
+    "source_address": "0x7e78dcdb271980c7cb531382f3aa2c2dc626fc24",
+    "validator_pubkey": "0xd2dd514e1bb583d5eb9a4b20e434248be9b808c750d2e79fcdace88dd7f1bffcb0342d4c6e89280cb6dcaa3f40c710ae"
    },
    {
-    "pq_data": "0xc1c80d7eae64b7a3596283d82a8bbafe0a86fb17ce41a01944bce915f5f923f8c69dd7f7a8afb31471d9ec3df8d961f0cde76e652ae85370209fe87cf5361e6e",
-    "source_address": "0xafa3bb393d507eaf7af439b669568f9ce8baeaa7",
-    "validator_pubkey": "0x46f8a5380ceb12c382a5e05e2882c4cae2344f4cb14cd98d5f2ab3b3bc769815db1fe59bf58392602d27406d37f191b8"
+    "pq_data": "0x0a86fb17ce41a01944bce915f5f923f8c69dd7f7a8afb31471d9ec3df8d961f0cde76e652ae85370209fe87cf5361e6e998868e81ea94b473f60bf8f01f5308770940507a0f99b3e",
+    "source_address": "0xe8baeaa746f8a5380ceb12c382a5e05e2882c4ca",
+    "validator_pubkey": "0xe2344f4cb14cd98d5f2ab3b3bc769815db1fe59bf58392602d27406d37f191b8c1c80d7eae64b7a3596283d82a8bbafe"
    }
   ],
   "withdrawals": [

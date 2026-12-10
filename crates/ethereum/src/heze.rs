@@ -1,4 +1,4 @@
-//! Heze containers as consensus-specs 02c6914d defines them.
+//! Heze containers as consensus-specs v1.7.0-beta.6 defines them.
 //!
 //! Lighthouse's `Heze` variants follow an earlier draft (with FOCIL, `eth1_data` and `deposits`), so
 //! the containers Heze modifies are defined here over Lighthouse's Gloas field types. Heze changes
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use ssz_derive::{Decode, Encode};
 use ssz_types::{
     BitVector, FixedVector, ProgressiveVariableList,
-    typenum::{U64, U1024},
+    typenum::{U36, U72, U1024},
 };
 use tree_hash_derive::TreeHash;
 use types::{
@@ -34,7 +34,7 @@ pub struct ValidatorPqRegistrationRequest {
     pub source_address: Address,
     pub validator_pubkey: PublicKeyBytes,
     #[serde(with = "ssz_types::serde_utils::hex_fixed_vec")]
-    pub pq_data: FixedVector<u8, U64>,
+    pub pq_data: FixedVector<u8, U72>,
 }
 
 /// EIP-8483 builder PQ registration request, execution request type `0x06`.
@@ -42,21 +42,22 @@ pub struct ValidatorPqRegistrationRequest {
 pub struct BuilderPqRegistrationRequest {
     pub source_address: Address,
     pub builder_pubkey: PublicKeyBytes,
-    pub pq_data: Hash256,
+    #[serde(with = "ssz_types::serde_utils::hex_fixed_vec")]
+    pub pq_data: FixedVector<u8, U36>,
 }
 
 /// A validator's registered PQ material in the beacon state.
 #[derive(Debug, Clone, PartialEq, Encode, Decode, TreeHash)]
 pub struct ValidatorPqRegistration {
     pub validator_index: u64,
-    pub pq_data: FixedVector<u8, U64>,
+    pub pq_data: FixedVector<u8, U72>,
 }
 
 /// A builder's registered PQ material in the beacon state.
 #[derive(Debug, Clone, PartialEq, Encode, Decode, TreeHash)]
 pub struct BuilderPqRegistration {
     pub builder_pubkey: PublicKeyBytes,
-    pub pq_data: Hash256,
+    pub pq_data: FixedVector<u8, U36>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, Encode, Decode, TreeHash)]

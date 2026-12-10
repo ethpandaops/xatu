@@ -262,7 +262,7 @@ pub fn builder_pq_registration(
     ev1::HezeBuilderPqRegistrationRequest {
         source_address: sv(checksum(&r.source_address)),
         builder_pubkey: sv(hex0x(&r.builder_pubkey.serialize())),
-        pq_data: sv(root(&r.pq_data)),
+        pq_data: sv(hex0x(&r.pq_data)),
     }
 }
 

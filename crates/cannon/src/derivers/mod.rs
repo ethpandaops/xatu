@@ -871,7 +871,7 @@ pub(super) mod tests {
         let want: Vec<_> = requests
             .builder_pq_registrations
             .iter()
-            .map(|r| format!("{:#x}", r.pq_data))
+            .map(|r| alloy_primitives::hex::encode_prefixed(&r.pq_data[..]))
             .collect();
         assert_eq!(got, want);
     }

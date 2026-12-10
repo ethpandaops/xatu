@@ -57,7 +57,6 @@ pub struct ValidatorPqRegistration {
 #[derive(Debug, Clone, PartialEq, Encode, Decode, TreeHash)]
 pub struct BuilderPqRegistration {
     pub builder_pubkey: PublicKeyBytes,
-    #[serde(with = "ssz_types::serde_utils::hex_fixed_vec")]
     pub pq_data: FixedVector<u8, U36>,
 }
 

@@ -22,7 +22,7 @@ type CanonicalBeaconBlockExecutionRequestBuilderPqRegistrationRow struct {
 	PositionInBlock uint32 `ch:"position_in_block" json:"position_in_block"`
 	SourceAddress *string `ch:"source_address" json:"source_address"`
 	BuilderPubkey string `ch:"builder_pubkey" json:"builder_pubkey"`
-	PqData *string `ch:"pq_data" json:"pq_data"`
+	PqData string `ch:"pq_data" json:"pq_data"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 }
 
@@ -53,9 +53,7 @@ func (r *CanonicalBeaconBlockExecutionRequestBuilderPqRegistrationRow) ToProto()
 		p.SourceAddress = *r.SourceAddress
 	}
 	p.BuilderPubkey = r.BuilderPubkey
-	if r.PqData != nil {
-		p.PqData = *r.PqData
-	}
+	p.PqData = r.PqData
 	p.MetaNetworkName = r.MetaNetworkName
 	return p
 }

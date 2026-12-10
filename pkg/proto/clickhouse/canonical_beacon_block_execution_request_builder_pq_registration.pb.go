@@ -50,7 +50,7 @@ type CanonicalBeaconBlockExecutionRequestBuilderPqRegistration struct {
 	SourceAddress string `protobuf:"bytes,21,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
 	// The public key of the builder registering PQ material
 	BuilderPubkey string `protobuf:"bytes,22,opt,name=builder_pubkey,json=builderPubkey,proto3" json:"builder_pubkey,omitempty"`
-	// The 32 bytes of PQ material being registered
+	// The 36 bytes of PQ material being registered
 	PqData string `protobuf:"bytes,23,opt,name=pq_data,json=pqData,proto3" json:"pq_data,omitempty"`
 	// Ethereum network name
 	MetaNetworkName string `protobuf:"bytes,24,opt,name=meta_network_name,json=metaNetworkName,proto3" json:"meta_network_name,omitempty"`
@@ -218,7 +218,7 @@ type ListCanonicalBeaconBlockExecutionRequestBuilderPqRegistrationRequest struct
 	SourceAddress *StringFilter `protobuf:"bytes,12,opt,name=source_address,json=sourceAddress,proto3" json:"source_address,omitempty"`
 	// Filter by builder_pubkey - The public key of the builder registering PQ material (optional)
 	BuilderPubkey *StringFilter `protobuf:"bytes,13,opt,name=builder_pubkey,json=builderPubkey,proto3" json:"builder_pubkey,omitempty"`
-	// Filter by pq_data - The 32 bytes of PQ material being registered (optional)
+	// Filter by pq_data - The 36 bytes of PQ material being registered (optional)
 	PqData *StringFilter `protobuf:"bytes,14,opt,name=pq_data,json=pqData,proto3" json:"pq_data,omitempty"`
 	// The maximum number of canonical_beacon_block_execution_request_builder_pq_registration to return.
 	// If unspecified, at most 100 items will be returned.

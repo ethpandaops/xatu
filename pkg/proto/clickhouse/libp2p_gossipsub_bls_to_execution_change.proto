@@ -1,0 +1,189 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Signed BLS to execution changes received on the bls_to_execution_change gossipsub topic, before gossip validation.
+message Libp2pGossipsubBlsToExecutionChange {
+  // When this row was last updated
+  uint32 updated_date_time = 11;
+  // When the client received the message, with millisecond precision
+  int64 event_date_time = 12;
+  // Slot number of the wall clock when the message was received
+  uint32 wallclock_slot = 13;
+  // Start date and time of the wall clock slot when the message was received
+  uint32 wallclock_slot_start_date_time = 14;
+  // Epoch number of the wall clock when the message was received
+  uint32 wallclock_epoch = 15;
+  // Start date and time of the wall clock epoch when the message was received
+  uint32 wallclock_epoch_start_date_time = 16;
+  // Unique key associated with the identifier of the peer that sent the message
+  int64 peer_id_unique_key = 17;
+  // Identifier of the message
+  string message_id = 18;
+  // Size of the message in bytes
+  uint32 message_size = 19;
+  // Layer of the topic in the gossipsub protocol
+  string topic_layer = 20;
+  // Fork digest value of the topic
+  string topic_fork_digest_value = 21;
+  // Name of the topic
+  string topic_name = 22;
+  // Encoding used for the topic
+  string topic_encoding = 23;
+  // The validator index from the exchanging message
+  uint32 exchanging_message_validator_index = 24;
+  // The BLS public key from the exchanging message
+  string exchanging_message_from_bls_pubkey = 25;
+  // The execution address from the exchanging message
+  string exchanging_message_to_execution_address = 26;
+  // The signature for the exchanging message
+  string exchanging_signature = 27;
+  // Name of the client that generated the event
+  string meta_client_name = 28;
+  // Version of the client that generated the event
+  string meta_client_version = 29;
+  // Implementation of the client that generated the event
+  string meta_client_implementation = 30;
+  // Operating system of the client that generated the event
+  string meta_client_os = 31;
+  // IP address of the client that generated the event
+  google.protobuf.StringValue meta_client_ip = 32;
+  // City of the client that generated the event
+  string meta_client_geo_city = 33;
+  // Country of the client that generated the event
+  string meta_client_geo_country = 34;
+  // Country code of the client that generated the event
+  string meta_client_geo_country_code = 35;
+  // Continent code of the client that generated the event
+  string meta_client_geo_continent_code = 36;
+  // Longitude of the client that generated the event
+  google.protobuf.DoubleValue meta_client_geo_longitude = 37;
+  // Latitude of the client that generated the event
+  google.protobuf.DoubleValue meta_client_geo_latitude = 38;
+  // Autonomous system number of the client that generated the event
+  google.protobuf.UInt32Value meta_client_geo_autonomous_system_number = 39;
+  // Autonomous system organization of the client that generated the event
+  google.protobuf.StringValue meta_client_geo_autonomous_system_organization = 40;
+  // Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it
+  google.protobuf.Int64Value meta_client_clock_drift = 41;
+  // Ethereum network name
+  string meta_network_name = 42;
+}
+
+// Request for listing libp2p_gossipsub_bls_to_execution_change records
+message ListLibp2pGossipsubBlsToExecutionChangeRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by wallclock_slot_start_date_time - Start date and time of the wall clock slot when the message was received (ORDER BY column 2 - optional)
+  UInt32Filter wallclock_slot_start_date_time = 2;
+
+  // Filter by meta_client_name - Name of the client that generated the event (ORDER BY column 3 - optional)
+  StringFilter meta_client_name = 3;
+
+  // Filter by peer_id_unique_key - Unique key associated with the identifier of the peer that sent the message (ORDER BY column 4 - optional)
+  Int64Filter peer_id_unique_key = 4;
+
+  // Filter by message_id - Identifier of the message (ORDER BY column 5 - optional)
+  StringFilter message_id = 5;
+
+  // Filter by updated_date_time - When this row was last updated (optional)
+  UInt32Filter updated_date_time = 6;
+  // Filter by event_date_time - When the client received the message, with millisecond precision (optional)
+  Int64Filter event_date_time = 7;
+  // Filter by wallclock_slot - Slot number of the wall clock when the message was received (optional)
+  UInt32Filter wallclock_slot = 8;
+  // Filter by wallclock_epoch - Epoch number of the wall clock when the message was received (optional)
+  UInt32Filter wallclock_epoch = 9;
+  // Filter by wallclock_epoch_start_date_time - Start date and time of the wall clock epoch when the message was received (optional)
+  UInt32Filter wallclock_epoch_start_date_time = 10;
+  // Filter by message_size - Size of the message in bytes (optional)
+  UInt32Filter message_size = 11;
+  // Filter by topic_layer - Layer of the topic in the gossipsub protocol (optional)
+  StringFilter topic_layer = 12;
+  // Filter by topic_fork_digest_value - Fork digest value of the topic (optional)
+  StringFilter topic_fork_digest_value = 13;
+  // Filter by topic_name - Name of the topic (optional)
+  StringFilter topic_name = 14;
+  // Filter by topic_encoding - Encoding used for the topic (optional)
+  StringFilter topic_encoding = 15;
+  // Filter by exchanging_message_validator_index - The validator index from the exchanging message (optional)
+  UInt32Filter exchanging_message_validator_index = 16;
+  // Filter by exchanging_message_from_bls_pubkey - The BLS public key from the exchanging message (optional)
+  StringFilter exchanging_message_from_bls_pubkey = 17;
+  // Filter by exchanging_message_to_execution_address - The execution address from the exchanging message (optional)
+  StringFilter exchanging_message_to_execution_address = 18;
+  // Filter by exchanging_signature - The signature for the exchanging message (optional)
+  StringFilter exchanging_signature = 19;
+  // Filter by meta_client_version - Version of the client that generated the event (optional)
+  StringFilter meta_client_version = 20;
+  // Filter by meta_client_implementation - Implementation of the client that generated the event (optional)
+  StringFilter meta_client_implementation = 21;
+  // Filter by meta_client_os - Operating system of the client that generated the event (optional)
+  StringFilter meta_client_os = 22;
+  // Filter by meta_client_ip - IP address of the client that generated the event (optional)
+  NullableStringFilter meta_client_ip = 23;
+  // Filter by meta_client_geo_city - City of the client that generated the event (optional)
+  StringFilter meta_client_geo_city = 24;
+  // Filter by meta_client_geo_country - Country of the client that generated the event (optional)
+  StringFilter meta_client_geo_country = 25;
+  // Filter by meta_client_geo_country_code - Country code of the client that generated the event (optional)
+  StringFilter meta_client_geo_country_code = 26;
+  // Filter by meta_client_geo_continent_code - Continent code of the client that generated the event (optional)
+  StringFilter meta_client_geo_continent_code = 27;
+  // Filter by meta_client_geo_longitude - Longitude of the client that generated the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_longitude = 28;
+  // Filter by meta_client_geo_latitude - Latitude of the client that generated the event (optional)
+  google.protobuf.DoubleValue meta_client_geo_latitude = 29;
+  // Filter by meta_client_geo_autonomous_system_number - Autonomous system number of the client that generated the event (optional)
+  NullableUInt32Filter meta_client_geo_autonomous_system_number = 30;
+  // Filter by meta_client_geo_autonomous_system_organization - Autonomous system organization of the client that generated the event (optional)
+  NullableStringFilter meta_client_geo_autonomous_system_organization = 31;
+  // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the client added to its local clock for the event timestamps (corrected = local + offset), NULL when the client did not report it (optional)
+  NullableInt64Filter meta_client_clock_drift = 32;
+
+  // The maximum number of libp2p_gossipsub_bls_to_execution_change to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListLibp2pGossipsubBlsToExecutionChange` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing libp2p_gossipsub_bls_to_execution_change records
+message ListLibp2pGossipsubBlsToExecutionChangeResponse {
+  // The list of libp2p_gossipsub_bls_to_execution_change.
+  repeated Libp2pGossipsubBlsToExecutionChange libp2p_gossipsub_bls_to_execution_change = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single libp2p_gossipsub_bls_to_execution_change record by primary key
+message GetLibp2pGossipsubBlsToExecutionChangeRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single libp2p_gossipsub_bls_to_execution_change record
+message GetLibp2pGossipsubBlsToExecutionChangeResponse {
+  Libp2pGossipsubBlsToExecutionChange item = 1;
+}
+
+// Query libp2p_gossipsub_bls_to_execution_change data
+service Libp2pGossipsubBlsToExecutionChangeService {
+  // List records | Signed BLS to execution changes received on the bls_to_execution_change gossipsub topic, before gossip validation.
+  rpc List(ListLibp2pGossipsubBlsToExecutionChangeRequest) returns (ListLibp2pGossipsubBlsToExecutionChangeResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetLibp2pGossipsubBlsToExecutionChangeRequest) returns (GetLibp2pGossipsubBlsToExecutionChangeResponse);
+}

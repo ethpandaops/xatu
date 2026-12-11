@@ -228,11 +228,17 @@ fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
         N::Libp2pTraceGossipsubAggregateAndProof => {
             matches!(data, Some(Data::Libp2pTraceGossipsubAggregateAndProof(_)))
         }
+        N::Libp2pTraceGossipsubAttesterSlashing => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubAttesterSlashing(_)))
+        }
         N::Libp2pTraceGossipsubBeaconAttestation => {
             matches!(data, Some(Data::Libp2pTraceGossipsubBeaconAttestation(_)))
         }
         N::Libp2pTraceGossipsubBeaconBlock => matches!(data, Some(Data::Libp2pTraceGossipsubBeaconBlock(_))),
         N::Libp2pTraceGossipsubBlobSidecar => matches!(data, Some(Data::Libp2pTraceGossipsubBlobSidecar(_))),
+        N::Libp2pTraceGossipsubBlsToExecutionChange => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubBlsToExecutionChange(_)))
+        }
         N::Libp2pTraceGossipsubDataColumnSidecar => {
             matches!(data, Some(Data::Libp2pTraceGossipsubDataColumnSidecar(_)))
         }
@@ -256,6 +262,12 @@ fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
         }
         N::Libp2pTraceGossipsubProposerPreferences => {
             matches!(data, Some(Data::Libp2pTraceGossipsubProposerPreferences(_)))
+        }
+        N::Libp2pTraceGossipsubProposerSlashing => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubProposerSlashing(_)))
+        }
+        N::Libp2pTraceGossipsubVoluntaryExit => {
+            matches!(data, Some(Data::Libp2pTraceGossipsubVoluntaryExit(_)))
         }
         N::Libp2pTraceGraft => matches!(data, Some(Data::Libp2pTraceGraft(_))),
         N::Libp2pTraceHandleMetadata => matches!(data, Some(Data::Libp2pTraceHandleMetadata(_))),

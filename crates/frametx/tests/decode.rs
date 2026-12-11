@@ -1,7 +1,7 @@
 use alloy_primitives::{Address, B256, U256, hex, keccak256};
 use alloy_rlp::Header;
 use serde::Deserialize;
-use xatu_frametx::{Error, TX_TYPE, decode};
+use xatu_frametx::{Error, Fees, Frame, Limits, TX_TYPE, decode};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -138,6 +138,42 @@ fn proof_frame_transactions_match_the_eip_hash_vectors() {
         assert!(tx.signatures.is_none(), "{name}");
         assert_eq!(tx.size, raw.len() as u64, "{name}");
     }
+}
+
+#[test]
+fn proof_frame_floor_prices_every_frame_byte() {
+    let frame = Frame {
+        mode: 0,
+        flags: 0,
+        target: alloy_primitives::Bytes::new(),
+        limits: Limits {
+            execution: 21_000,
+            state: 0,
+        },
+        value: U256::ZERO,
+        data: vec![0u8; 2000].into(),
+    };
+    let fees = Fees {
+        max_fee: U256::from(10u64.pow(18)),
+        max_priority_fee_per_gas: U256::from(10u64.pow(9)),
+    };
+    let payload = rlp_list(&[
+        &alloy_rlp::encode(1u64),
+        &rlp_list(&[]),
+        &alloy_rlp::encode(7u64),
+        &alloy_rlp::encode(Address::repeat_byte(0x11)),
+        &alloy_rlp::encode(vec![frame]),
+        &alloy_rlp::encode(fees),
+        &rlp_list(&[]),
+    ]);
+    let mut raw = vec![TX_TYPE];
+    raw.extend_from_slice(&payload);
+    let tx = decode(&raw).unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(
+        format!("{:#x}", tx.hash),
+        "0x0fd8e93a6d7bf28df52b35acd7754f20537ce1fb33bc18c58c49af5b56e73659"
+    );
+    assert_eq!(tx.max_gas().ok(), Some(140_960));
 }
 
 #[test]

@@ -3,7 +3,7 @@
 //!
 //! [`decode`] reads two encodings:
 //!
-//! - the proof-frame encoding of [EIP-8141] at [`d44d2fd4`],
+//! - the proof-frame encoding of [EIP-8141] at [`4ac9c0fd`],
 //!   `[chain_id, nonce_keys, nonce, sender, frames, fees, blob_versioned_hashes]` with
 //!   `nonce_keys` reserved and empty, which carries signatures and other proofs in PROOF (mode 3)
 //!   frames and is identified by a hash binding the signature hash to the proofs;
@@ -19,7 +19,7 @@
 //! [EIP-8141]: https://eips.ethereum.org/EIPS/eip-8141
 //! [EIP-8250]: https://eips.ethereum.org/EIPS/eip-8250
 //! [EIP-7594]: https://eips.ethereum.org/EIPS/eip-7594
-//! [`d44d2fd4`]: https://github.com/ethereum/EIPs/blob/d44d2fd4d748a6b5620529e377349d865e9fc7f0/EIPS/eip-8141.md
+//! [`4ac9c0fd`]: https://github.com/ethereum/EIPs/blob/4ac9c0fd/EIPS/eip-8141.md
 //! [EIP-7906]: https://eips.ethereum.org/EIPS/eip-7906
 
 use alloy_consensus::TxEip8141;
@@ -276,7 +276,7 @@ impl FrameTransaction {
     fn proof_frame_max_gas(&self, frame_limits: u64) -> Result<u64, Error> {
         let mut base = FRAME_TX_INTRINSIC_COST;
         let mut tokens = 0u64;
-        let mut floor_bytes = 0u64;
+        let mut content_bytes = 0u64;
         let mut state = 0u64;
         for frame in &self.frames {
             base += FRAME_TX_PER_FRAME_COST;
@@ -294,12 +294,13 @@ impl FrameTransaction {
             } else {
                 tokens_in_calldata(&frame.data)
             };
-            floor_bytes += frame.data.len() as u64;
+            content_bytes += frame.length() as u64;
         }
         let standard = (base + FRAME_TX_DATA_TOKEN_STANDARD_COST * tokens)
             .checked_add(frame_limits)
             .ok_or(Error::GasOverflow)?;
-        let floor = (base + FRAME_TX_TOTAL_COST_FLOOR_PER_TOKEN * 4 * floor_bytes).wrapping_add(state);
+        let floor = (FRAME_TX_INTRINSIC_COST + FRAME_TX_TOTAL_COST_FLOOR_PER_TOKEN * 4 * content_bytes)
+            .wrapping_add(state);
         Ok(standard.max(floor))
     }
 

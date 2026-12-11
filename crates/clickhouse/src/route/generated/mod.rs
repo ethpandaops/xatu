@@ -126,9 +126,11 @@ pub(crate) mod libp2p_drop_rpc;
 pub(crate) mod libp2p_duplicate_message;
 pub(crate) mod libp2p_goodbye;
 pub(crate) mod libp2p_gossipsub_aggregate_and_proof;
+pub(crate) mod libp2p_gossipsub_attester_slashing;
 pub(crate) mod libp2p_gossipsub_beacon_attestation;
 pub(crate) mod libp2p_gossipsub_beacon_block;
 pub(crate) mod libp2p_gossipsub_blob_sidecar;
+pub(crate) mod libp2p_gossipsub_bls_to_execution_change;
 pub(crate) mod libp2p_gossipsub_data_column_sidecar;
 pub(crate) mod libp2p_gossipsub_execution_payload_bid;
 pub(crate) mod libp2p_gossipsub_execution_payload_envelope;
@@ -137,6 +139,8 @@ pub(crate) mod libp2p_gossipsub_partial_data_column;
 pub(crate) mod libp2p_gossipsub_partial_data_column_outcome;
 pub(crate) mod libp2p_gossipsub_payload_attestation_message;
 pub(crate) mod libp2p_gossipsub_proposer_preferences;
+pub(crate) mod libp2p_gossipsub_proposer_slashing;
+pub(crate) mod libp2p_gossipsub_voluntary_exit;
 pub(crate) mod libp2p_graft;
 pub(crate) mod libp2p_handle_metadata;
 pub(crate) mod libp2p_handle_status;
@@ -279,9 +283,11 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         libp2p_duplicate_message::route(),
         libp2p_goodbye::route(),
         libp2p_gossipsub_aggregate_and_proof::route(),
+        libp2p_gossipsub_attester_slashing::route(),
         libp2p_gossipsub_beacon_attestation::route(),
         libp2p_gossipsub_beacon_block::route(),
         libp2p_gossipsub_blob_sidecar::route(),
+        libp2p_gossipsub_bls_to_execution_change::route(),
         libp2p_gossipsub_data_column_sidecar::route(),
         libp2p_gossipsub_execution_payload_bid::route(),
         libp2p_gossipsub_execution_payload_envelope::route(),
@@ -290,6 +296,8 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         libp2p_gossipsub_partial_data_column_outcome::route(),
         libp2p_gossipsub_payload_attestation_message::route(),
         libp2p_gossipsub_proposer_preferences::route(),
+        libp2p_gossipsub_proposer_slashing::route(),
+        libp2p_gossipsub_voluntary_exit::route(),
         libp2p_graft::route(),
         libp2p_handle_metadata::route(),
         libp2p_handle_status::route(),

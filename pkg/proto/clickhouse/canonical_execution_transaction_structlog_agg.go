@@ -822,6 +822,90 @@ func BuildListCanonicalExecutionTransactionStructlogAggQuery(req *ListCanonicalE
 		}
 	}
 
+	// Add filter for column: precompile_success
+	if req.PrecompileSuccess != nil {
+		switch filter := req.PrecompileSuccess.Filter.(type) {
+		case *NullableBoolFilter_Eq:
+			qb.AddCondition("precompile_success", "=", filter.Eq)
+		case *NullableBoolFilter_Ne:
+			qb.AddCondition("precompile_success", "!=", filter.Ne)
+		case *NullableBoolFilter_IsNull:
+			qb.AddIsNullCondition("precompile_success")
+		case *NullableBoolFilter_IsNotNull:
+			qb.AddIsNotNullCondition("precompile_success")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: precompile_input_size
+	if req.PrecompileInputSize != nil {
+		switch filter := req.PrecompileInputSize.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("precompile_input_size", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("precompile_input_size", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("precompile_input_size", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("precompile_input_size", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("precompile_input_size", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("precompile_input_size", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("precompile_input_size", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("precompile_input_size", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("precompile_input_size", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("precompile_input_size")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("precompile_input_size")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: precompile_input
+	if req.PrecompileInput != nil {
+		switch filter := req.PrecompileInput.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("precompile_input", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("precompile_input", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("precompile_input", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("precompile_input", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("precompile_input", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("precompile_input", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("precompile_input", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("precompile_input", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("precompile_input", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("precompile_input")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("precompile_input")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -847,7 +931,7 @@ func BuildListCanonicalExecutionTransactionStructlogAggQuery(req *ListCanonicalE
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "transaction_hash", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name"}
+		validFields := []string{"updated_date_time", "block_number", "transaction_hash", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -859,7 +943,7 @@ func BuildListCanonicalExecutionTransactionStructlogAggQuery(req *ListCanonicalE
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input"}
 
 	return BuildParameterizedQuery("canonical_execution_transaction_structlog_agg", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -879,7 +963,7 @@ func BuildGetCanonicalExecutionTransactionStructlogAggQuery(req *GetCanonicalExe
 	orderByClause := " ORDER BY meta_network_name, block_number, transaction_hash, call_frame_id, operation"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "transaction_index", "call_frame_id", "parent_call_frame_id", "call_frame_path", "depth", "target_address", "call_type", "operation", "opcode_count", "error_count", "gas", "gas_cumulative", "min_depth", "max_depth", "memory_words_sum_before", "memory_words_sum_after", "memory_words_sq_sum_before", "memory_words_sq_sum_after", "memory_expansion_gas", "cold_access_count", "gas_refund", "intrinsic_gas", "meta_network_name", "precompile_success", "precompile_input_size", "precompile_input"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_execution_transaction_structlog_agg", columns, qb, orderByClause, 1, 0, options...)

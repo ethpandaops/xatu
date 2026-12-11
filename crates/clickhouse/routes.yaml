@@ -952,6 +952,21 @@ tables:
       committee_index: payload.message.aggregate.data.index
       attestation_data_index: payload.message.aggregate.data.original_data_index
       peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_attester_slashing:
+    events: [LIBP2P_TRACE_GOSSIPSUB_ATTESTER_SLASHING]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - additional.metadata.peer_id
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+      - payload.attestation_1.data.beacon_block_root
+      - payload.attestation_1.signature
+      - payload.attestation_2.data.beacon_block_root
+      - payload.attestation_2.signature
+    columns:
+      peer_id_unique_key: 'peer_key(str(additional.metadata.peer_id), network_name())'
   libp2p_gossipsub_beacon_attestation:
     events: [LIBP2P_TRACE_GOSSIPSUB_BEACON_ATTESTATION]
     additional_first: true
@@ -1000,6 +1015,23 @@ tables:
       - additional.wallclock_slot
     columns:
       blob_index: payload.index
+      peer_id_unique_key: 'peer_key(str(additional.metadata.peer_id), network_name())'
+  libp2p_gossipsub_bls_to_execution_change:
+    events: [LIBP2P_TRACE_GOSSIPSUB_BLS_TO_EXECUTION_CHANGE]
+    strip_prefix:
+      - exchanging_message_
+      - exchanging_
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - additional.metadata.peer_id
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+      - payload.message.from_bls_pubkey
+      - payload.message.to_execution_address
+      - payload.signature
+    columns:
       peer_id_unique_key: 'peer_key(str(additional.metadata.peer_id), network_name())'
   libp2p_gossipsub_data_column_sidecar:
     events: [LIBP2P_TRACE_GOSSIPSUB_DATA_COLUMN_SIDECAR]
@@ -1083,6 +1115,39 @@ tables:
       - topic: 'topic(str(additional.topic))'
     columns:
       peer_id_unique_key: 'when(is_set(additional), peer_key(str(additional.metadata.peer_id), network_name()))'
+  libp2p_gossipsub_proposer_slashing:
+    events: [LIBP2P_TRACE_GOSSIPSUB_PROPOSER_SLASHING]
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - additional.metadata.peer_id
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+      - payload.signed_header_1.message.body_root
+      - payload.signed_header_1.message.parent_root
+      - payload.signed_header_1.message.state_root
+      - payload.signed_header_1.signature
+      - payload.signed_header_2.message.body_root
+      - payload.signed_header_2.message.parent_root
+      - payload.signed_header_2.message.state_root
+      - payload.signed_header_2.signature
+    columns:
+      peer_id_unique_key: 'peer_key(str(additional.metadata.peer_id), network_name())'
+  libp2p_gossipsub_voluntary_exit:
+    events: [LIBP2P_TRACE_GOSSIPSUB_VOLUNTARY_EXIT]
+    strip_prefix:
+      - voluntary_exit_
+    additional_first: true
+    let:
+      - topic: 'topic(str(additional.topic))'
+    require:
+      - additional.metadata.peer_id
+      - additional.wallclock_epoch
+      - additional.wallclock_slot
+      - payload.signature
+    columns:
+      peer_id_unique_key: 'peer_key(str(additional.metadata.peer_id), network_name())'
   libp2p_graft:
     events: [LIBP2P_TRACE_GRAFT]
     let:

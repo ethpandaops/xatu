@@ -383,6 +383,86 @@ cases:
             event_date_time: "2024-01-15 12:00:02.000"
             meta_client_clock_drift: "7"
 
+  - name: attester slashing received over gossipsub
+    event:
+      event:
+        name: LIBP2P_TRACE_GOSSIPSUB_ATTESTER_SLASHING
+        date_time: "2024-01-15T12:00:03.125Z"
+        id: attester-slashing-1
+      meta:
+        client:
+          <<: *client
+          libp2p_trace_gossipsub_attester_slashing:
+            wallclock_epoch: { number: "250003", start_date_time: "2024-01-15T11:55:12Z" }
+            wallclock_slot: { number: "8000123", start_date_time: "2024-01-15T12:00:00Z" }
+            metadata: { peer_id: 16Uiu2HAmPeer1 }
+            topic: /eth2/6a95a1a9/attester_slashing/ssz_snappy
+            message_size: 1460
+            message_id: "0x0a0b"
+      libp2p_trace_gossipsub_attester_slashing:
+        attestation_1:
+          attesting_indices: ["101", "202"]
+          data:
+            slot: "8000090"
+            index: "0"
+            beacon_block_root: "0xb10c00000000000000000000000000000000000000000000000000000000000a"
+            source: { epoch: "250000", root: "0x5000000000000000000000000000000000000000000000000000000000000001" }
+            target: { epoch: "250002", root: "0x7000000000000000000000000000000000000000000000000000000000000001" }
+          signature: "0xa1"
+        attestation_2:
+          attesting_indices: ["202"]
+          data:
+            slot: "8000091"
+            index: "0"
+            beacon_block_root: "0xb10c00000000000000000000000000000000000000000000000000000000000b"
+            source: { epoch: "250000", root: "0x5000000000000000000000000000000000000000000000000000000000000001" }
+            target: { epoch: "250002", root: "0x7000000000000000000000000000000000000000000000000000000000000002" }
+          signature: "0xa2"
+    tables:
+      libp2p_gossipsub_attester_slashing:
+        - <<: [*client_columns, *no_server_columns]
+          event_date_time: 1705320003125
+          wallclock_slot: 8000123
+          wallclock_slot_start_date_time: 1705320000
+          wallclock_epoch: 250003
+          wallclock_epoch_start_date_time: 1705319712
+          peer_id_unique_key: 3152015577785134003
+          message_id: "0x0a0b"
+          message_size: 1460
+          topic_layer: eth2
+          topic_fork_digest_value: 6a95a1a9
+          topic_name: attester_slashing
+          topic_encoding: ssz_snappy
+          attestation_1_attesting_indices: [101, 202]
+          attestation_1_signature: "0xa1"
+          attestation_1_data_beacon_block_root: "0xb10c00000000000000000000000000000000000000000000000000000000000a"
+          attestation_1_data_slot: 8000090
+          attestation_1_data_index: 0
+          attestation_1_data_source_epoch: 250000
+          attestation_1_data_source_root: "0x5000000000000000000000000000000000000000000000000000000000000001"
+          attestation_1_data_target_epoch: 250002
+          attestation_1_data_target_root: "0x7000000000000000000000000000000000000000000000000000000000000001"
+          attestation_2_attesting_indices: [202]
+          attestation_2_signature: "0xa2"
+          attestation_2_data_beacon_block_root: "0xb10c00000000000000000000000000000000000000000000000000000000000b"
+          attestation_2_data_slot: 8000091
+          attestation_2_data_index: 0
+          attestation_2_data_source_epoch: 250000
+          attestation_2_data_source_root: "0x5000000000000000000000000000000000000000000000000000000000000001"
+          attestation_2_data_target_epoch: 250002
+          attestation_2_data_target_root: "0x7000000000000000000000000000000000000000000000000000000000000002"
+          meta_client_clock_drift: null
+    readback:
+      libp2p_gossipsub_attester_slashing:
+        order_by: message_id
+        rows:
+          - wallclock_slot_start_date_time: "2024-01-15 12:00:00"
+            event_date_time: "2024-01-15 12:00:03.125"
+            topic_name: attester_slashing
+            attestation_1_attesting_indices: "[101,202]"
+            attestation_2_attesting_indices: "[202]"
+            attestation_2_data_beacon_block_root: "0xb10c00000000000000000000000000000000000000000000000000000000000b"
+
   - name: canonical execution transactions, a legacy one and a type 4 with an access list
     event:
       event:

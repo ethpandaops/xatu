@@ -78,6 +78,23 @@ type OtelPqAggregateReceiveIncompleteRow struct {
 	MetaConsensusImplementation string `ch:"meta_consensus_implementation" json:"meta_consensus_implementation"`
 	MetaClientClockDrift *int64 `ch:"meta_client_clock_drift" json:"meta_client_clock_drift"`
 	RecordDigest string `ch:"record_digest" json:"record_digest"`
+	WapRequestsStartedDateTime *int64 `ch:"wap_requests_started_date_time" json:"wap_requests_started_date_time"`
+	WapRequestsStartedDateTimeUnixNano *int64 `ch:"wap_requests_started_date_time_unix_nano" json:"wap_requests_started_date_time_unix_nano"`
+	WapRequestsStartedMonoNs *uint64 `ch:"wap_requests_started_mono_ns" json:"wap_requests_started_mono_ns"`
+	WapRequestsStartedProcessId *string `ch:"wap_requests_started_process_id" json:"wap_requests_started_process_id"`
+	WapRequestsSample *string `ch:"wap_requests_sample" json:"wap_requests_sample"`
+	WapRequestsFirstAvailableUs []uint32 `ch:"wap_requests_first_available_us" json:"wap_requests_first_available_us"`
+	WapRequestsFirstAvailableUsMissing *string `ch:"wap_requests_first_available_us_missing" json:"wap_requests_first_available_us_missing"`
+	WapRequestsFirstRequestUs []uint32 `ch:"wap_requests_first_request_us" json:"wap_requests_first_request_us"`
+	WapRequestsFirstWriteUs []uint32 `ch:"wap_requests_first_write_us" json:"wap_requests_first_write_us"`
+	WapRequestsFirstWriteUsMissing *string `ch:"wap_requests_first_write_us_missing" json:"wap_requests_first_write_us_missing"`
+	WapRequestsProvidersAtRequest []uint32 `ch:"wap_requests_providers_at_request" json:"wap_requests_providers_at_request"`
+	WapRequestsProvidersAtRequestMissing *string `ch:"wap_requests_providers_at_request_missing" json:"wap_requests_providers_at_request_missing"`
+	WapRequestsRetries []uint32 `ch:"wap_requests_retries" json:"wap_requests_retries"`
+	WapRequestsRetriesMissing *string `ch:"wap_requests_retries_missing" json:"wap_requests_retries_missing"`
+	WapRequestsTimeouts []uint32 `ch:"wap_requests_timeouts" json:"wap_requests_timeouts"`
+	WapRequestsTimeoutsMissing *string `ch:"wap_requests_timeouts_missing" json:"wap_requests_timeouts_missing"`
+	WapRequestsFirstWriteTags []string `ch:"wap_requests_first_write_tags" json:"wap_requests_first_write_tags"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -197,5 +214,40 @@ func (r *OtelPqAggregateReceiveIncompleteRow) ToProto() *OtelPqAggregateReceiveI
 		p.MetaClientClockDrift = wrapperspb.Int64(*r.MetaClientClockDrift)
 	}
 	p.RecordDigest = r.RecordDigest
+	if r.WapRequestsStartedDateTime != nil {
+		p.WapRequestsStartedDateTime = wrapperspb.Int64(*r.WapRequestsStartedDateTime)
+	}
+	if r.WapRequestsStartedDateTimeUnixNano != nil { p.WapRequestsStartedDateTimeUnixNano = wrapperspb.Int64(*r.WapRequestsStartedDateTimeUnixNano) }
+	if r.WapRequestsStartedMonoNs != nil {
+		p.WapRequestsStartedMonoNs = wrapperspb.UInt64(*r.WapRequestsStartedMonoNs)
+	}
+	if r.WapRequestsStartedProcessId != nil {
+		p.WapRequestsStartedProcessId = wrapperspb.String(*r.WapRequestsStartedProcessId)
+	}
+	if r.WapRequestsSample != nil {
+		p.WapRequestsSample = wrapperspb.String(*r.WapRequestsSample)
+	}
+	p.WapRequestsFirstAvailableUs = r.WapRequestsFirstAvailableUs
+	if r.WapRequestsFirstAvailableUsMissing != nil {
+		p.WapRequestsFirstAvailableUsMissing = wrapperspb.String(*r.WapRequestsFirstAvailableUsMissing)
+	}
+	p.WapRequestsFirstRequestUs = r.WapRequestsFirstRequestUs
+	p.WapRequestsFirstWriteUs = r.WapRequestsFirstWriteUs
+	if r.WapRequestsFirstWriteUsMissing != nil {
+		p.WapRequestsFirstWriteUsMissing = wrapperspb.String(*r.WapRequestsFirstWriteUsMissing)
+	}
+	p.WapRequestsProvidersAtRequest = r.WapRequestsProvidersAtRequest
+	if r.WapRequestsProvidersAtRequestMissing != nil {
+		p.WapRequestsProvidersAtRequestMissing = wrapperspb.String(*r.WapRequestsProvidersAtRequestMissing)
+	}
+	p.WapRequestsRetries = r.WapRequestsRetries
+	if r.WapRequestsRetriesMissing != nil {
+		p.WapRequestsRetriesMissing = wrapperspb.String(*r.WapRequestsRetriesMissing)
+	}
+	p.WapRequestsTimeouts = r.WapRequestsTimeouts
+	if r.WapRequestsTimeoutsMissing != nil {
+		p.WapRequestsTimeoutsMissing = wrapperspb.String(*r.WapRequestsTimeoutsMissing)
+	}
+	p.WapRequestsFirstWriteTags = r.WapRequestsFirstWriteTags
 	return p
 }

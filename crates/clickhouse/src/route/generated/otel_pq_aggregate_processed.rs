@@ -110,6 +110,10 @@ pub(crate) struct Batch {
     pub(crate) message_aggregator_index: Nullable<Col<u64>>,
     pub(crate) message_woof_header_root: Nullable<FixedStr<66>>,
     pub(crate) record_digest: StrCol,
+    pub(crate) wap_suppression_ready_date_time: Nullable<DateTime64<9>>,
+    pub(crate) wap_suppression_ready_mono_ns: Nullable<Col<u64>>,
+    pub(crate) wap_suppression_ready_process_id: Nullable<StrCol>,
+    pub(crate) wap_suppression_ready_missing: Nullable<StrCol>,
     pub(crate) rows: usize,
 }
 
@@ -268,6 +272,10 @@ impl crate::route::GeneratedBatch for Batch {
         "message_aggregator_index",
         "message_woof_header_root",
         "record_digest",
+        "wap_suppression_ready_date_time",
+        "wap_suppression_ready_mono_ns",
+        "wap_suppression_ready_process_id",
+        "wap_suppression_ready_missing",
     ];
 
     fn rows(&self) -> usize {
@@ -415,6 +423,14 @@ impl crate::route::GeneratedBatch for Batch {
         self.message_woof_header_root
             .encode_into(&mut b, "message_woof_header_root")?;
         self.record_digest.encode_into(&mut b, "record_digest")?;
+        self.wap_suppression_ready_date_time
+            .encode_into(&mut b, "wap_suppression_ready_date_time")?;
+        self.wap_suppression_ready_mono_ns
+            .encode_into(&mut b, "wap_suppression_ready_mono_ns")?;
+        self.wap_suppression_ready_process_id
+            .encode_into(&mut b, "wap_suppression_ready_process_id")?;
+        self.wap_suppression_ready_missing
+            .encode_into(&mut b, "wap_suppression_ready_missing")?;
         Ok(b)
     }
 
@@ -606,6 +622,22 @@ impl crate::route::GeneratedBatch for Batch {
                     self.message_woof_header_root.snap(i),
                 );
                 r.insert("record_digest".into(), self.record_digest.snap(i));
+                r.insert(
+                    "wap_suppression_ready_date_time".into(),
+                    self.wap_suppression_ready_date_time.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_ready_mono_ns".into(),
+                    self.wap_suppression_ready_mono_ns.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_ready_process_id".into(),
+                    self.wap_suppression_ready_process_id.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_ready_missing".into(),
+                    self.wap_suppression_ready_missing.snap(i),
+                );
                 r
             })
             .collect()
@@ -669,6 +701,10 @@ impl Flatten for Batch {
             })
         }) || p.closed.as_ref().is_some_and(|x0| {
             x0.at
+                .as_ref()
+                .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+        }) || p.wap_suppression_ready.as_ref().is_some_and(|x0| {
+            x0.time
                 .as_ref()
                 .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
         }) {
@@ -982,6 +1018,31 @@ impl Flatten for Batch {
         ));
         self.record_digest
             .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
+        self.wap_suppression_ready_date_time.push(
+            p.wap_suppression_ready
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .map(|t| t.unix_ns.as_ref().map_or(0, |v| v.value))
+                .map(UnixNanos),
+        );
+        self.wap_suppression_ready_mono_ns.push(
+            p.wap_suppression_ready
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_suppression_ready_process_id.push(nonempty(
+            p.wap_suppression_ready
+                .as_ref()
+                .and_then(|x| x.time.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.wap_suppression_ready_missing.push(nonempty(
+            p.wap_suppression_ready
+                .as_ref()
+                .map_or("", |x| x.missing.as_str()),
+        ));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

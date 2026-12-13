@@ -157,6 +157,24 @@ message OtelPqDutyCompleted {
   repeated string reused_messages_woof_header_root = 83;
   // Digest of a wire 0.6 source record, empty for legacy records
   string record_digest = 84;
+  // Decisive committee duty suppression check, source UTC at nanosecond precision
+  google.protobuf.Int64Value wap_suppression_checked_date_time = 85;
+  // Decisive committee duty suppression check, source monotonic nanoseconds
+  google.protobuf.UInt64Value wap_suppression_checked_mono_ns = 86;
+  // Decisive committee duty suppression check, source clock process ID
+  google.protobuf.StringValue wap_suppression_checked_process_id = 87;
+  // Final suppression decision: suppress or proceed, NULL when absent
+  google.protobuf.StringValue wap_suppression_decision = 88;
+  // Full gossip topic of the native WOOF aggregate
+  google.protobuf.StringValue wap_suppression_covering_message_topic = 89;
+  // Native aggregate transport, waggle
+  google.protobuf.StringValue wap_suppression_covering_message_transport = 90;
+  // Slot in the native WOOF aggregate ID
+  google.protobuf.UInt64Value wap_suppression_covering_message_slot = 91;
+  // Aggregator index in the native WOOF aggregate ID
+  google.protobuf.UInt64Value wap_suppression_covering_message_aggregator_index = 92;
+  // SSZ tree root of the unsigned WOOF AggregateHeader
+  google.protobuf.StringValue wap_suppression_covering_message_woof_header_root = 93;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; terminal_date_time retains its legacy microsecond units.
@@ -175,6 +193,8 @@ message OtelPqDutyCompleted {
   // Element-aligned NULL bitmap for reused_messages_aggregator_index: true means NULL, not a measured zero.
   // Require equal lengths; an absent bitmap from an older producer means nullability is unknown.
   repeated bool reused_messages_aggregator_index_nulls = 100072;
+  // Exact signed Unix nanoseconds; wap_suppression_checked_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value wap_suppression_checked_date_time_unix_nano = 200075;
 }
 
 // Request for listing otel_pq_duty_completed records
@@ -334,6 +354,24 @@ message ListOtelPqDutyCompletedRequest {
   ArrayUInt64Filter reused_messages_aggregator_index = 73;
   // Filter by reused_messages_woof_header_root - Native WOOF header roots, parallel to reused_messages_topic with empty entries for GossipSub (optional)
   ArrayStringFilter reused_messages_woof_header_root = 74;
+  // Filter by wap_suppression_checked_date_time - Decisive committee duty suppression check, source UTC at nanosecond precision (optional)
+  NullableInt64Filter wap_suppression_checked_date_time = 84;
+  // Filter by wap_suppression_checked_mono_ns - Decisive committee duty suppression check, source monotonic nanoseconds (optional)
+  NullableUInt64Filter wap_suppression_checked_mono_ns = 76;
+  // Filter by wap_suppression_checked_process_id - Decisive committee duty suppression check, source clock process ID (optional)
+  NullableStringFilter wap_suppression_checked_process_id = 77;
+  // Filter by wap_suppression_decision - Final suppression decision: suppress or proceed, NULL when absent (optional)
+  NullableStringFilter wap_suppression_decision = 78;
+  // Filter by wap_suppression_covering_message_topic - Full gossip topic of the native WOOF aggregate (optional)
+  NullableStringFilter wap_suppression_covering_message_topic = 79;
+  // Filter by wap_suppression_covering_message_transport - Native aggregate transport, waggle (optional)
+  NullableStringFilter wap_suppression_covering_message_transport = 80;
+  // Filter by wap_suppression_covering_message_slot - Slot in the native WOOF aggregate ID (optional)
+  NullableUInt64Filter wap_suppression_covering_message_slot = 81;
+  // Filter by wap_suppression_covering_message_aggregator_index - Aggregator index in the native WOOF aggregate ID (optional)
+  NullableUInt64Filter wap_suppression_covering_message_aggregator_index = 82;
+  // Filter by wap_suppression_covering_message_woof_header_root - SSZ tree root of the unsigned WOOF AggregateHeader (optional)
+  NullableStringFilter wap_suppression_covering_message_woof_header_root = 83;
 
   // The maximum number of otel_pq_duty_completed to return.
   // If unspecified, at most 100 items will be returned.
@@ -364,6 +402,9 @@ message ListOtelPqDutyCompletedRequest {
 
   // Exact signed Unix nanosecond filter for deadline_date_time. Do not combine with its legacy microsecond filter.
   NullableInt64Filter deadline_date_time_unix_nano = 200068;
+
+  // Exact signed Unix nanosecond filter for wap_suppression_checked_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter wap_suppression_checked_date_time_unix_nano = 200075;
 }
 
 // Response for listing otel_pq_duty_completed records

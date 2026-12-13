@@ -2736,6 +2736,346 @@ func BuildListOtelPqContextQuery(req *ListOtelPqContextRequest, options ...Query
 		}
 	}
 
+	// Add filter for column: wap_requests_coverage
+	if req.WapRequestsCoverage != nil {
+		switch filter := req.WapRequestsCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_description
+	if req.WapRequestsDescription != nil {
+		switch filter := req.WapRequestsDescription.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_description", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_description", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_description", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_description", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_description", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_description", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_description", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_description")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_description")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_request_writes_coverage
+	if req.WapRequestWritesCoverage != nil {
+		switch filter := req.WapRequestWritesCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_request_writes_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_request_writes_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_request_writes_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_request_writes_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_request_writes_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_request_writes_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_request_writes_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_request_writes_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_request_writes_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_request_writes_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_request_writes_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_request_writes_description
+	if req.WapRequestWritesDescription != nil {
+		switch filter := req.WapRequestWritesDescription.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_request_writes_description", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_request_writes_description", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_request_writes_description", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_request_writes_description", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_request_writes_description", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_request_writes_description", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_request_writes_description", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_request_writes_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_request_writes_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_request_writes_description")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_request_writes_description")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_ready_coverage
+	if req.WapSuppressionReadyCoverage != nil {
+		switch filter := req.WapSuppressionReadyCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_ready_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_ready_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_ready_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_ready_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_ready_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_ready_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_ready_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_ready_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_ready_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_ready_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_ready_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_ready_description
+	if req.WapSuppressionReadyDescription != nil {
+		switch filter := req.WapSuppressionReadyDescription.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_ready_description", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_ready_description", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_ready_description", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_ready_description", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_ready_description", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_ready_description", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_ready_description", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_ready_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_ready_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_ready_description")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_ready_description")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_coverage
+	if req.WapSuppressionCoverage != nil {
+		switch filter := req.WapSuppressionCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_description
+	if req.WapSuppressionDescription != nil {
+		switch filter := req.WapSuppressionDescription.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_description", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_description", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_description", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_description", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_description", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_description", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_description", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_description")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_description")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_service_coverage
+	if req.WapServiceCoverage != nil {
+		switch filter := req.WapServiceCoverage.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_service_coverage", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_service_coverage", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_service_coverage", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_service_coverage", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_service_coverage", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_service_coverage", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_service_coverage", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_service_coverage", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_service_coverage", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_service_coverage")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_service_coverage")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_service_description
+	if req.WapServiceDescription != nil {
+		switch filter := req.WapServiceDescription.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_service_description", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_service_description", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_service_description", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_service_description", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_service_description", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_service_description", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_service_description", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_service_description", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_service_description", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_service_description")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_service_description")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2833,7 +3173,7 @@ func BuildListOtelPqContextQuery(req *ListOtelPqContextRequest, options ...Query
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_root", "genesis_date_time", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "genesis_root", "genesis_date_time", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest", "wap_requests_coverage", "wap_requests_description", "wap_request_writes_coverage", "wap_request_writes_description", "wap_suppression_ready_coverage", "wap_suppression_ready_description", "wap_suppression_coverage", "wap_suppression_description", "wap_service_coverage", "wap_service_description"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2847,7 +3187,7 @@ func BuildListOtelPqContextQuery(req *ListOtelPqContextRequest, options ...Query
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest", "wap_requests_coverage", "wap_requests_description", "wap_request_writes_coverage", "wap_request_writes_description", "wap_suppression_ready_coverage", "wap_suppression_ready_description", "wap_suppression_coverage", "wap_suppression_description", "wap_service_coverage", "wap_service_description"}
 
 	return BuildParameterizedQuery("otel_pq_context", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2867,7 +3207,7 @@ func BuildGetOtelPqContextQuery(req *GetOtelPqContextRequest, options ...QueryOp
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "network", "NULLIF(`genesis_root`, repeat('\x00', 66)) AS `genesis_root`", "toUnixTimestamp64Micro(`genesis_date_time`) AS `genesis_date_time`", "toUnixTimestamp64Nano(`_t`.`genesis_date_time`) AS `genesis_date_time_unix_nano`", "slot_ns", "client_commit", "prover_revision", "proof_parameters", "hardware_ref", "metrics_node_ref", "effective_prover_threads", "schedule_ref", "gossip_id_algorithm", "instrumentation_revision", "hooks_receipt_code_location", "hooks_receipt_decompression", "hooks_receipt_deduplication", "hooks_validation_start", "hooks_validation_finish", "hooks_usable", "hooks_publish", "hooks_backend_start", "hooks_backend_finish", "hooks_backend_scope", "hooks_caller_scope", "hooks_proof_verify_scope", "hooks_validation_batching", "hooks_validation_batch", "unavailable", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "aggregate_transports_gossipsub_identity_rule", "aggregate_transports_gossipsub_receipt_code_location", "aggregate_transports_gossipsub_receipt_decompression", "aggregate_transports_gossipsub_receipt_deduplication", "aggregate_transports_gossipsub_incomplete_receive_coverage", "aggregate_transports_gossipsub_incomplete_receive_code_location", "aggregate_transports_gossipsub_publish_code_location", "aggregate_transports_gossipsub_publish_acceptance", "aggregate_transports_gossipsub_publish_origin_dispatch", "aggregate_transports_waggle_identity_rule", "aggregate_transports_waggle_receipt_code_location", "aggregate_transports_waggle_receipt_decompression", "aggregate_transports_waggle_receipt_deduplication", "aggregate_transports_waggle_incomplete_receive_coverage", "aggregate_transports_waggle_incomplete_receive_code_location", "aggregate_transports_waggle_publish_code_location", "aggregate_transports_waggle_publish_acceptance", "aggregate_transports_waggle_publish_origin_dispatch", "aggregate_transports_waggle_reconstruction_coverage", "aggregate_transports_waggle_reconstruction_code_location", "aggregate_transports_waggle_reconstruction_condition", "aggregate_transports_waggle_piece_progress_coverage", "aggregate_transports_waggle_piece_progress_code_location", "aggregate_transports_waggle_piece_progress_sampling_policy", "aggregate_transports_waggle_piece_progress_format", "aggregate_transports_waggle_dissemination_policy_push_phase_ms_missing", "aggregate_transports_waggle_dissemination_policy_request_delay_ms_missing", "aggregate_transports_waggle_dissemination_policy_push_phase_ms", "aggregate_transports_waggle_dissemination_policy_request_delay_ms", "record_digest", "wap_requests_coverage", "wap_requests_description", "wap_request_writes_coverage", "wap_request_writes_description", "wap_suppression_ready_coverage", "wap_suppression_ready_description", "wap_suppression_coverage", "wap_suppression_description", "wap_service_coverage", "wap_service_description"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_context", columns, qb, orderByClause, 1, 0, options...)

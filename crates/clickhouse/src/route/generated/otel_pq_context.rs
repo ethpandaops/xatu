@@ -99,6 +99,16 @@ pub(crate) struct Batch {
     pub(crate) aggregate_transports_waggle_dissemination_policy_push_phase_ms: Nullable<Col<u32>>,
     pub(crate) aggregate_transports_waggle_dissemination_policy_request_delay_ms: Nullable<Col<u32>>,
     pub(crate) record_digest: StrCol,
+    pub(crate) wap_requests_coverage: Nullable<StrCol>,
+    pub(crate) wap_requests_description: Nullable<StrCol>,
+    pub(crate) wap_request_writes_coverage: Nullable<StrCol>,
+    pub(crate) wap_request_writes_description: Nullable<StrCol>,
+    pub(crate) wap_suppression_ready_coverage: Nullable<StrCol>,
+    pub(crate) wap_suppression_ready_description: Nullable<StrCol>,
+    pub(crate) wap_suppression_coverage: Nullable<StrCol>,
+    pub(crate) wap_suppression_description: Nullable<StrCol>,
+    pub(crate) wap_service_coverage: Nullable<StrCol>,
+    pub(crate) wap_service_description: Nullable<StrCol>,
     pub(crate) rows: usize,
 }
 
@@ -246,6 +256,16 @@ impl crate::route::GeneratedBatch for Batch {
         "aggregate_transports_waggle_dissemination_policy_push_phase_ms",
         "aggregate_transports_waggle_dissemination_policy_request_delay_ms",
         "record_digest",
+        "wap_requests_coverage",
+        "wap_requests_description",
+        "wap_request_writes_coverage",
+        "wap_request_writes_description",
+        "wap_suppression_ready_coverage",
+        "wap_suppression_ready_description",
+        "wap_suppression_coverage",
+        "wap_suppression_description",
+        "wap_service_coverage",
+        "wap_service_description",
     ];
 
     fn rows(&self) -> usize {
@@ -424,6 +444,26 @@ impl crate::route::GeneratedBatch for Batch {
                 "aggregate_transports_waggle_dissemination_policy_request_delay_ms",
             )?;
         self.record_digest.encode_into(&mut b, "record_digest")?;
+        self.wap_requests_coverage
+            .encode_into(&mut b, "wap_requests_coverage")?;
+        self.wap_requests_description
+            .encode_into(&mut b, "wap_requests_description")?;
+        self.wap_request_writes_coverage
+            .encode_into(&mut b, "wap_request_writes_coverage")?;
+        self.wap_request_writes_description
+            .encode_into(&mut b, "wap_request_writes_description")?;
+        self.wap_suppression_ready_coverage
+            .encode_into(&mut b, "wap_suppression_ready_coverage")?;
+        self.wap_suppression_ready_description
+            .encode_into(&mut b, "wap_suppression_ready_description")?;
+        self.wap_suppression_coverage
+            .encode_into(&mut b, "wap_suppression_coverage")?;
+        self.wap_suppression_description
+            .encode_into(&mut b, "wap_suppression_description")?;
+        self.wap_service_coverage
+            .encode_into(&mut b, "wap_service_coverage")?;
+        self.wap_service_description
+            .encode_into(&mut b, "wap_service_description")?;
         Ok(b)
     }
 
@@ -691,6 +731,40 @@ impl crate::route::GeneratedBatch for Batch {
                         .snap(i),
                 );
                 r.insert("record_digest".into(), self.record_digest.snap(i));
+                r.insert("wap_requests_coverage".into(), self.wap_requests_coverage.snap(i));
+                r.insert(
+                    "wap_requests_description".into(),
+                    self.wap_requests_description.snap(i),
+                );
+                r.insert(
+                    "wap_request_writes_coverage".into(),
+                    self.wap_request_writes_coverage.snap(i),
+                );
+                r.insert(
+                    "wap_request_writes_description".into(),
+                    self.wap_request_writes_description.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_ready_coverage".into(),
+                    self.wap_suppression_ready_coverage.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_ready_description".into(),
+                    self.wap_suppression_ready_description.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_coverage".into(),
+                    self.wap_suppression_coverage.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_description".into(),
+                    self.wap_suppression_description.snap(i),
+                );
+                r.insert("wap_service_coverage".into(), self.wap_service_coverage.snap(i));
+                r.insert(
+                    "wap_service_description".into(),
+                    self.wap_service_description.snap(i),
+                );
                 r
             })
             .collect()
@@ -1046,6 +1120,66 @@ impl Flatten for Batch {
             );
         self.record_digest
             .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
+        self.wap_requests_coverage.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.requests.as_ref())
+                .map_or("", |x| x.coverage.as_str()),
+        ));
+        self.wap_requests_description.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.requests.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        ));
+        self.wap_request_writes_coverage.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.request_writes.as_ref())
+                .map_or("", |x| x.coverage.as_str()),
+        ));
+        self.wap_request_writes_description.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.request_writes.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        ));
+        self.wap_suppression_ready_coverage.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.suppression_ready.as_ref())
+                .map_or("", |x| x.coverage.as_str()),
+        ));
+        self.wap_suppression_ready_description.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.suppression_ready.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        ));
+        self.wap_suppression_coverage.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.suppression.as_ref())
+                .map_or("", |x| x.coverage.as_str()),
+        ));
+        self.wap_suppression_description.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.suppression.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        ));
+        self.wap_service_coverage.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.service.as_ref())
+                .map_or("", |x| x.coverage.as_str()),
+        ));
+        self.wap_service_description.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.service.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        ));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

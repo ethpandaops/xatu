@@ -180,6 +180,7 @@ pub(crate) mod otel_pq_duty_scheduled;
 pub(crate) mod otel_pq_operation_admitted;
 pub(crate) mod otel_pq_operation_completed;
 pub(crate) mod otel_pq_validation_batch;
+pub(crate) mod otel_pq_wap_service;
 
 pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
     vec![
@@ -337,5 +338,6 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         otel_pq_operation_admitted::route(),
         otel_pq_operation_completed::route(),
         otel_pq_validation_batch::route(),
+        otel_pq_wap_service::route(),
     ]
 }

@@ -183,6 +183,26 @@ message OtelPqContext {
   google.protobuf.UInt32Value aggregate_transports_waggle_dissemination_policy_request_delay_ms = 96;
   // Digest of a wire 0.6 source record, empty for legacy records
   string record_digest = 97;
+  // Selected tracker request observations: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared
+  google.protobuf.StringValue wap_requests_coverage = 98;
+  // Selected tracker request observations: hook, sampling, gaps and any correlation scheme
+  google.protobuf.StringValue wap_requests_description = 99;
+  // Successful local request frame flushes: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared
+  google.protobuf.StringValue wap_request_writes_coverage = 100;
+  // Successful local request frame flushes: hook, sampling, gaps and any correlation scheme
+  google.protobuf.StringValue wap_request_writes_description = 101;
+  // Verified signer coverage visible to publication suppression: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared
+  google.protobuf.StringValue wap_suppression_ready_coverage = 102;
+  // Verified signer coverage visible to publication suppression: hook, sampling, gaps and any correlation scheme
+  google.protobuf.StringValue wap_suppression_ready_description = 103;
+  // Decisive committee duty suppression checks: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared
+  google.protobuf.StringValue wap_suppression_coverage = 104;
+  // Decisive committee duty suppression checks: hook, sampling, gaps and any correlation scheme
+  google.protobuf.StringValue wap_suppression_description = 105;
+  // Sampled provider request service: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared
+  google.protobuf.StringValue wap_service_coverage = 106;
+  // Sampled provider request service: hook, sampling, gaps and any correlation scheme
+  google.protobuf.StringValue wap_service_description = 107;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; genesis_date_time retains its legacy microsecond units.
@@ -372,6 +392,26 @@ message ListOtelPqContextRequest {
   NullableUInt32Filter aggregate_transports_waggle_dissemination_policy_push_phase_ms = 86;
   // Filter by aggregate_transports_waggle_dissemination_policy_request_delay_ms - Effective request delay in milliseconds, zero when immediate, NULL when unavailable or undeclared (optional)
   NullableUInt32Filter aggregate_transports_waggle_dissemination_policy_request_delay_ms = 87;
+  // Filter by wap_requests_coverage - Selected tracker request observations: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared (optional)
+  NullableStringFilter wap_requests_coverage = 98;
+  // Filter by wap_requests_description - Selected tracker request observations: hook, sampling, gaps and any correlation scheme (optional)
+  NullableStringFilter wap_requests_description = 89;
+  // Filter by wap_request_writes_coverage - Successful local request frame flushes: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared (optional)
+  NullableStringFilter wap_request_writes_coverage = 90;
+  // Filter by wap_request_writes_description - Successful local request frame flushes: hook, sampling, gaps and any correlation scheme (optional)
+  NullableStringFilter wap_request_writes_description = 91;
+  // Filter by wap_suppression_ready_coverage - Verified signer coverage visible to publication suppression: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared (optional)
+  NullableStringFilter wap_suppression_ready_coverage = 92;
+  // Filter by wap_suppression_ready_description - Verified signer coverage visible to publication suppression: hook, sampling, gaps and any correlation scheme (optional)
+  NullableStringFilter wap_suppression_ready_description = 93;
+  // Filter by wap_suppression_coverage - Decisive committee duty suppression checks: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared (optional)
+  NullableStringFilter wap_suppression_coverage = 94;
+  // Filter by wap_suppression_description - Decisive committee duty suppression checks: hook, sampling, gaps and any correlation scheme (optional)
+  NullableStringFilter wap_suppression_description = 95;
+  // Filter by wap_service_coverage - Sampled provider request service: observed, not_exposed, not_applicable or disabled, NULL when WAP is undeclared (optional)
+  NullableStringFilter wap_service_coverage = 96;
+  // Filter by wap_service_description - Sampled provider request service: hook, sampling, gaps and any correlation scheme (optional)
+  NullableStringFilter wap_service_description = 97;
 
   // The maximum number of otel_pq_context to return.
   // If unspecified, at most 100 items will be returned.

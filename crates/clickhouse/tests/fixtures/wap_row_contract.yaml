@@ -102,6 +102,9 @@ cases:
         order_by: event_seq
         rows:
           - wap_requests_sample: both
+            wap_acceleration_strategy: "NULL"
+            wap_acceleration_distinct_providers_used: "NULL"
+            wap_acceleration_max_concurrent_requests: "[]"
             wap_requests_started_date_time: "2027-01-15 08:00:10.225000000"
             waggle_progress_first_valid_piece_date_time: "2027-01-15 08:00:10.240000042"
             wap_requests_first_available_us: "[]"
@@ -123,13 +126,53 @@ cases:
         message: *wap_message
         wap_requests:
           <<: *wap_request_attachment
-          sample: ordinary
+          sample: duty
           first_write_us_missing: not_exposed
+        wap_acceleration:
+          strategy: parallel
+          duty_missing: not_exposed
+          committee_index: 0
+          eligible_at: { process_id: "44444444-4444-4444-8444-444444444444", unix_ns: "1800000010230000042", mono_ns: "230000042" }
+          activated_at: { process_id: "44444444-4444-4444-8444-444444444444", unix_ns: "1800000010231000042", mono_ns: "231000042" }
+          ended_at: { process_id: "44444444-4444-4444-8444-444444444444", unix_ns: "1800000010260000042", mono_ns: "260000042" }
+          termination: deadline
+          max_outstanding_per_peer: 4
+          pieces_remaining: 64
+          max_provider_coverage_at_eligibility: 0
+          pieces_remaining_at_activation: 63
+          max_provider_coverage_at_activation_missing: not_exposed
+          accelerated_requests: "0x0100000000000000"
+          redundant_requests: "0x0000000000000000"
+          distinct_providers_used: 1
+          first_request_batch_size: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          advertising_providers: [65535, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          max_concurrent_requests: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     readback:
       otel_pq_aggregate_receive_incomplete:
         order_by: event_seq
         rows:
-          - wap_requests_sample: ordinary
+          - wap_requests_sample: duty
+            wap_acceleration_strategy: parallel
+            wap_acceleration_duty_missing: not_exposed
+            wap_acceleration_duty_id: "NULL"
+            wap_acceleration_duty_revision: "NULL"
+            wap_acceleration_committee_index: "0"
+            wap_acceleration_eligible_at_date_time: "2027-01-15 08:00:10.230000042"
+            wap_acceleration_activated_at_mono_ns: "231000042"
+            wap_acceleration_ended_at_process_id: "44444444-4444-4444-8444-444444444444"
+            wap_acceleration_termination: deadline
+            wap_acceleration_max_outstanding_per_peer: "4"
+            wap_acceleration_pieces_remaining: "64"
+            wap_acceleration_max_provider_coverage_at_eligibility: "0"
+            wap_acceleration_pieces_remaining_at_activation: "63"
+            wap_acceleration_max_provider_coverage_at_activation: "NULL"
+            wap_acceleration_max_provider_coverage_at_activation_missing: not_exposed
+            wap_acceleration_accelerated_requests: "0x0100000000000000"
+            wap_acceleration_redundant_requests: "0x0000000000000000"
+            wap_acceleration_distinct_providers_used: "1"
+            wap_acceleration_first_request_batch_size: "[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]"
+            wap_acceleration_advertising_providers: "[65535,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]"
+            wap_acceleration_max_concurrent_requests: "[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]"
             wap_requests_first_write_us: "[]"
             wap_requests_first_write_us_missing: not_exposed
 
@@ -232,6 +275,7 @@ cases:
           suppression_ready: { coverage: observed, description: Cache update }
           suppression: { coverage: observed, description: Decisive committee check }
           service: { coverage: disabled, description: Optional provider hook disabled }
+          acceleration: { coverage: observed, description: Covering claims, strategies: [baseline, parallel] }
     readback:
       otel_pq_context:
         order_by: event_seq
@@ -243,3 +287,6 @@ cases:
             wap_suppression_ready_description: Cache update
             wap_suppression_coverage: observed
             wap_service_coverage: disabled
+            wap_acceleration_coverage: observed
+            wap_acceleration_description: Covering claims
+            wap_acceleration_strategies: "['baseline','parallel']"

@@ -203,6 +203,12 @@ message OtelPqContext {
   google.protobuf.StringValue wap_service_coverage = 106;
   // Sampled provider request service: hook, sampling, gaps and any correlation scheme
   google.protobuf.StringValue wap_service_description = 107;
+  // pq.context acceleration hook coverage, NULL when undeclared
+  google.protobuf.StringValue wap_acceleration_coverage = 108;
+  // Trigger, assignment, scheduling limits, activation, cutoff and gaps
+  google.protobuf.StringValue wap_acceleration_description = 109;
+  // Strategies available for observed coverage, empty otherwise
+  repeated string wap_acceleration_strategies = 110;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; genesis_date_time retains its legacy microsecond units.
@@ -412,6 +418,12 @@ message ListOtelPqContextRequest {
   NullableStringFilter wap_service_coverage = 96;
   // Filter by wap_service_description - Sampled provider request service: hook, sampling, gaps and any correlation scheme (optional)
   NullableStringFilter wap_service_description = 97;
+  // Filter by wap_acceleration_coverage - pq.context acceleration hook coverage, NULL when undeclared (optional)
+  NullableStringFilter wap_acceleration_coverage = 101;
+  // Filter by wap_acceleration_description - Trigger, assignment, scheduling limits, activation, cutoff and gaps (optional)
+  NullableStringFilter wap_acceleration_description = 99;
+  // Filter by wap_acceleration_strategies - Strategies available for observed coverage, empty otherwise (optional)
+  ArrayStringFilter wap_acceleration_strategies = 100;
 
   // The maximum number of otel_pq_context to return.
   // If unspecified, at most 100 items will be returned.

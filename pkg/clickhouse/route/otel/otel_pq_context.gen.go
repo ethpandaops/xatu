@@ -110,6 +110,9 @@ type otelPqContextBatch struct {
 	WapSuppressionDescription                                         *proto.ColNullable[string]
 	WapServiceCoverage                                                *proto.ColNullable[string]
 	WapServiceDescription                                             *proto.ColNullable[string]
+	WapAccelerationCoverage                                           *proto.ColNullable[string]
+	WapAccelerationDescription                                        *proto.ColNullable[string]
+	WapAccelerationStrategies                                         *proto.ColArr[string]
 	rows                                                              int
 }
 
@@ -166,6 +169,9 @@ func newotelPqContextBatch() *otelPqContextBatch {
 		WapSuppressionDescription:                                         new(proto.ColStr).Nullable(),
 		WapServiceCoverage:                                                new(proto.ColStr).Nullable(),
 		WapServiceDescription:                                             new(proto.ColStr).Nullable(),
+		WapAccelerationCoverage:                                           new(proto.ColStr).Nullable(),
+		WapAccelerationDescription:                                        new(proto.ColStr).Nullable(),
+		WapAccelerationStrategies:                                         proto.NewArray[string](new(proto.ColStr)),
 	}
 }
 
@@ -320,6 +326,9 @@ func (b *otelPqContextBatch) Input() proto.Input {
 		{Name: "wap_suppression_description", Data: b.WapSuppressionDescription},
 		{Name: "wap_service_coverage", Data: b.WapServiceCoverage},
 		{Name: "wap_service_description", Data: b.WapServiceDescription},
+		{Name: "wap_acceleration_coverage", Data: b.WapAccelerationCoverage},
+		{Name: "wap_acceleration_description", Data: b.WapAccelerationDescription},
+		{Name: "wap_acceleration_strategies", Data: b.WapAccelerationStrategies},
 	}
 }
 
@@ -421,6 +430,9 @@ func (b *otelPqContextBatch) Reset() {
 	b.WapSuppressionDescription.Reset()
 	b.WapServiceCoverage.Reset()
 	b.WapServiceDescription.Reset()
+	b.WapAccelerationCoverage.Reset()
+	b.WapAccelerationDescription.Reset()
+	b.WapAccelerationStrategies.Reset()
 	b.rows = 0
 }
 
@@ -429,7 +441,7 @@ func (b *otelPqContextBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 97)
+		row := make(map[string]any, 100)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -715,6 +727,17 @@ func (b *otelPqContextBatch) Snapshot() []map[string]any {
 		} else {
 			row["wap_service_description"] = nil
 		}
+		if v := b.WapAccelerationCoverage.Row(i); v.Set {
+			row["wap_acceleration_coverage"] = v.Value
+		} else {
+			row["wap_acceleration_coverage"] = nil
+		}
+		if v := b.WapAccelerationDescription.Row(i); v.Set {
+			row["wap_acceleration_description"] = v.Value
+		} else {
+			row["wap_acceleration_description"] = nil
+		}
+		row["wap_acceleration_strategies"] = b.WapAccelerationStrategies.Row(i)
 		out[i] = row
 	}
 

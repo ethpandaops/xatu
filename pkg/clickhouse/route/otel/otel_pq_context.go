@@ -104,6 +104,11 @@ func (b *otelPqContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.WapServiceCoverage.Append(nullString(wap.GetService().GetCoverage()))
 	b.WapServiceDescription.Append(nullString(wap.GetService().GetDescription()))
 
+	acceleration := wap.GetAcceleration()
+	b.WapAccelerationCoverage.Append(nullString(acceleration.GetCoverage()))
+	b.WapAccelerationDescription.Append(nullString(acceleration.GetDescription()))
+	b.WapAccelerationStrategies.Append(acceleration.GetStrategies())
+
 	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++

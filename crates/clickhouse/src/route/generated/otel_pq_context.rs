@@ -109,6 +109,9 @@ pub(crate) struct Batch {
     pub(crate) wap_suppression_description: Nullable<StrCol>,
     pub(crate) wap_service_coverage: Nullable<StrCol>,
     pub(crate) wap_service_description: Nullable<StrCol>,
+    pub(crate) wap_acceleration_coverage: Nullable<StrCol>,
+    pub(crate) wap_acceleration_description: Nullable<StrCol>,
+    pub(crate) wap_acceleration_strategies: Arr<String>,
     pub(crate) rows: usize,
 }
 
@@ -266,6 +269,9 @@ impl crate::route::GeneratedBatch for Batch {
         "wap_suppression_description",
         "wap_service_coverage",
         "wap_service_description",
+        "wap_acceleration_coverage",
+        "wap_acceleration_description",
+        "wap_acceleration_strategies",
     ];
 
     fn rows(&self) -> usize {
@@ -464,6 +470,12 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "wap_service_coverage")?;
         self.wap_service_description
             .encode_into(&mut b, "wap_service_description")?;
+        self.wap_acceleration_coverage
+            .encode_into(&mut b, "wap_acceleration_coverage")?;
+        self.wap_acceleration_description
+            .encode_into(&mut b, "wap_acceleration_description")?;
+        self.wap_acceleration_strategies
+            .encode_into(&mut b, "wap_acceleration_strategies")?;
         Ok(b)
     }
 
@@ -764,6 +776,18 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert(
                     "wap_service_description".into(),
                     self.wap_service_description.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_coverage".into(),
+                    self.wap_acceleration_coverage.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_description".into(),
+                    self.wap_acceleration_description.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_strategies".into(),
+                    self.wap_acceleration_strategies.snap(i),
                 );
                 r
             })
@@ -1180,6 +1204,24 @@ impl Flatten for Batch {
                 .and_then(|x| x.service.as_ref())
                 .map_or("", |x| x.description.as_str()),
         ));
+        self.wap_acceleration_coverage.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.acceleration.as_ref())
+                .map_or("", |x| x.coverage.as_str()),
+        ));
+        self.wap_acceleration_description.push(nonempty(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.acceleration.as_ref())
+                .map_or("", |x| x.description.as_str()),
+        ));
+        self.wap_acceleration_strategies.push(
+            p.wap
+                .as_ref()
+                .and_then(|x| x.acceleration.as_ref())
+                .map_or(&[][..], |x| x.strategies.as_slice()),
+        );
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

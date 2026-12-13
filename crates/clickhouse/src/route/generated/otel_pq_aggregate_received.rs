@@ -86,6 +86,37 @@ pub(crate) struct Batch {
     pub(crate) wap_requests_timeouts: Arr<u16>,
     pub(crate) wap_requests_timeouts_missing: Nullable<StrCol>,
     pub(crate) wap_requests_first_write_tags: Arr<String>,
+    pub(crate) wap_acceleration_strategy: Nullable<StrCol>,
+    pub(crate) wap_acceleration_duty_process_id: Nullable<StrCol>,
+    pub(crate) wap_acceleration_duty_id: Nullable<StrCol>,
+    pub(crate) wap_acceleration_duty_missing: Nullable<StrCol>,
+    pub(crate) wap_acceleration_duty_revision: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_committee_index: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_eligible_at_date_time: Nullable<DateTime64<9>>,
+    pub(crate) wap_acceleration_eligible_at_mono_ns: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_eligible_at_process_id: Nullable<StrCol>,
+    pub(crate) wap_acceleration_activated_at_date_time: Nullable<DateTime64<9>>,
+    pub(crate) wap_acceleration_activated_at_mono_ns: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_activated_at_process_id: Nullable<StrCol>,
+    pub(crate) wap_acceleration_ended_at_date_time: Nullable<DateTime64<9>>,
+    pub(crate) wap_acceleration_ended_at_mono_ns: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_ended_at_process_id: Nullable<StrCol>,
+    pub(crate) wap_acceleration_termination: Nullable<StrCol>,
+    pub(crate) wap_acceleration_max_outstanding_per_peer: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_pieces_remaining: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_max_provider_coverage_at_eligibility: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_max_provider_coverage_at_eligibility_missing: Nullable<StrCol>,
+    pub(crate) wap_acceleration_pieces_remaining_at_activation: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_max_provider_coverage_at_activation: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_max_provider_coverage_at_activation_missing: Nullable<StrCol>,
+    pub(crate) wap_acceleration_accelerated_requests: Nullable<StrCol>,
+    pub(crate) wap_acceleration_redundant_requests: Nullable<StrCol>,
+    pub(crate) wap_acceleration_distinct_providers_used: Nullable<Col<u64>>,
+    pub(crate) wap_acceleration_first_request_batch_size: Arr<u16>,
+    pub(crate) wap_acceleration_first_request_batch_size_missing: Nullable<StrCol>,
+    pub(crate) wap_acceleration_advertising_providers: Arr<u16>,
+    pub(crate) wap_acceleration_advertising_providers_missing: Nullable<StrCol>,
+    pub(crate) wap_acceleration_max_concurrent_requests: Arr<u16>,
     pub(crate) rows: usize,
 }
 
@@ -220,6 +251,37 @@ impl crate::route::GeneratedBatch for Batch {
         "wap_requests_timeouts",
         "wap_requests_timeouts_missing",
         "wap_requests_first_write_tags",
+        "wap_acceleration_strategy",
+        "wap_acceleration_duty_process_id",
+        "wap_acceleration_duty_id",
+        "wap_acceleration_duty_missing",
+        "wap_acceleration_duty_revision",
+        "wap_acceleration_committee_index",
+        "wap_acceleration_eligible_at_date_time",
+        "wap_acceleration_eligible_at_mono_ns",
+        "wap_acceleration_eligible_at_process_id",
+        "wap_acceleration_activated_at_date_time",
+        "wap_acceleration_activated_at_mono_ns",
+        "wap_acceleration_activated_at_process_id",
+        "wap_acceleration_ended_at_date_time",
+        "wap_acceleration_ended_at_mono_ns",
+        "wap_acceleration_ended_at_process_id",
+        "wap_acceleration_termination",
+        "wap_acceleration_max_outstanding_per_peer",
+        "wap_acceleration_pieces_remaining",
+        "wap_acceleration_max_provider_coverage_at_eligibility",
+        "wap_acceleration_max_provider_coverage_at_eligibility_missing",
+        "wap_acceleration_pieces_remaining_at_activation",
+        "wap_acceleration_max_provider_coverage_at_activation",
+        "wap_acceleration_max_provider_coverage_at_activation_missing",
+        "wap_acceleration_accelerated_requests",
+        "wap_acceleration_redundant_requests",
+        "wap_acceleration_distinct_providers_used",
+        "wap_acceleration_first_request_batch_size",
+        "wap_acceleration_first_request_batch_size_missing",
+        "wap_acceleration_advertising_providers",
+        "wap_acceleration_advertising_providers_missing",
+        "wap_acceleration_max_concurrent_requests",
     ];
 
     fn rows(&self) -> usize {
@@ -354,6 +416,74 @@ impl crate::route::GeneratedBatch for Batch {
             .encode_into(&mut b, "wap_requests_timeouts_missing")?;
         self.wap_requests_first_write_tags
             .encode_into(&mut b, "wap_requests_first_write_tags")?;
+        self.wap_acceleration_strategy
+            .encode_into(&mut b, "wap_acceleration_strategy")?;
+        self.wap_acceleration_duty_process_id
+            .encode_into(&mut b, "wap_acceleration_duty_process_id")?;
+        self.wap_acceleration_duty_id
+            .encode_into(&mut b, "wap_acceleration_duty_id")?;
+        self.wap_acceleration_duty_missing
+            .encode_into(&mut b, "wap_acceleration_duty_missing")?;
+        self.wap_acceleration_duty_revision
+            .encode_into(&mut b, "wap_acceleration_duty_revision")?;
+        self.wap_acceleration_committee_index
+            .encode_into(&mut b, "wap_acceleration_committee_index")?;
+        self.wap_acceleration_eligible_at_date_time
+            .encode_into(&mut b, "wap_acceleration_eligible_at_date_time")?;
+        self.wap_acceleration_eligible_at_mono_ns
+            .encode_into(&mut b, "wap_acceleration_eligible_at_mono_ns")?;
+        self.wap_acceleration_eligible_at_process_id
+            .encode_into(&mut b, "wap_acceleration_eligible_at_process_id")?;
+        self.wap_acceleration_activated_at_date_time
+            .encode_into(&mut b, "wap_acceleration_activated_at_date_time")?;
+        self.wap_acceleration_activated_at_mono_ns
+            .encode_into(&mut b, "wap_acceleration_activated_at_mono_ns")?;
+        self.wap_acceleration_activated_at_process_id
+            .encode_into(&mut b, "wap_acceleration_activated_at_process_id")?;
+        self.wap_acceleration_ended_at_date_time
+            .encode_into(&mut b, "wap_acceleration_ended_at_date_time")?;
+        self.wap_acceleration_ended_at_mono_ns
+            .encode_into(&mut b, "wap_acceleration_ended_at_mono_ns")?;
+        self.wap_acceleration_ended_at_process_id
+            .encode_into(&mut b, "wap_acceleration_ended_at_process_id")?;
+        self.wap_acceleration_termination
+            .encode_into(&mut b, "wap_acceleration_termination")?;
+        self.wap_acceleration_max_outstanding_per_peer
+            .encode_into(&mut b, "wap_acceleration_max_outstanding_per_peer")?;
+        self.wap_acceleration_pieces_remaining
+            .encode_into(&mut b, "wap_acceleration_pieces_remaining")?;
+        self.wap_acceleration_max_provider_coverage_at_eligibility
+            .encode_into(&mut b, "wap_acceleration_max_provider_coverage_at_eligibility")?;
+        self.wap_acceleration_max_provider_coverage_at_eligibility_missing
+            .encode_into(
+                &mut b,
+                "wap_acceleration_max_provider_coverage_at_eligibility_missing",
+            )?;
+        self.wap_acceleration_pieces_remaining_at_activation
+            .encode_into(&mut b, "wap_acceleration_pieces_remaining_at_activation")?;
+        self.wap_acceleration_max_provider_coverage_at_activation
+            .encode_into(&mut b, "wap_acceleration_max_provider_coverage_at_activation")?;
+        self.wap_acceleration_max_provider_coverage_at_activation_missing
+            .encode_into(
+                &mut b,
+                "wap_acceleration_max_provider_coverage_at_activation_missing",
+            )?;
+        self.wap_acceleration_accelerated_requests
+            .encode_into(&mut b, "wap_acceleration_accelerated_requests")?;
+        self.wap_acceleration_redundant_requests
+            .encode_into(&mut b, "wap_acceleration_redundant_requests")?;
+        self.wap_acceleration_distinct_providers_used
+            .encode_into(&mut b, "wap_acceleration_distinct_providers_used")?;
+        self.wap_acceleration_first_request_batch_size
+            .encode_into(&mut b, "wap_acceleration_first_request_batch_size")?;
+        self.wap_acceleration_first_request_batch_size_missing
+            .encode_into(&mut b, "wap_acceleration_first_request_batch_size_missing")?;
+        self.wap_acceleration_advertising_providers
+            .encode_into(&mut b, "wap_acceleration_advertising_providers")?;
+        self.wap_acceleration_advertising_providers_missing
+            .encode_into(&mut b, "wap_acceleration_advertising_providers_missing")?;
+        self.wap_acceleration_max_concurrent_requests
+            .encode_into(&mut b, "wap_acceleration_max_concurrent_requests")?;
         Ok(b)
     }
 
@@ -569,6 +699,132 @@ impl crate::route::GeneratedBatch for Batch {
                     "wap_requests_first_write_tags".into(),
                     self.wap_requests_first_write_tags.snap(i),
                 );
+                r.insert(
+                    "wap_acceleration_strategy".into(),
+                    self.wap_acceleration_strategy.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_duty_process_id".into(),
+                    self.wap_acceleration_duty_process_id.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_duty_id".into(),
+                    self.wap_acceleration_duty_id.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_duty_missing".into(),
+                    self.wap_acceleration_duty_missing.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_duty_revision".into(),
+                    self.wap_acceleration_duty_revision.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_committee_index".into(),
+                    self.wap_acceleration_committee_index.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_eligible_at_date_time".into(),
+                    self.wap_acceleration_eligible_at_date_time.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_eligible_at_mono_ns".into(),
+                    self.wap_acceleration_eligible_at_mono_ns.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_eligible_at_process_id".into(),
+                    self.wap_acceleration_eligible_at_process_id.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_activated_at_date_time".into(),
+                    self.wap_acceleration_activated_at_date_time.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_activated_at_mono_ns".into(),
+                    self.wap_acceleration_activated_at_mono_ns.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_activated_at_process_id".into(),
+                    self.wap_acceleration_activated_at_process_id.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_ended_at_date_time".into(),
+                    self.wap_acceleration_ended_at_date_time.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_ended_at_mono_ns".into(),
+                    self.wap_acceleration_ended_at_mono_ns.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_ended_at_process_id".into(),
+                    self.wap_acceleration_ended_at_process_id.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_termination".into(),
+                    self.wap_acceleration_termination.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_max_outstanding_per_peer".into(),
+                    self.wap_acceleration_max_outstanding_per_peer.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_pieces_remaining".into(),
+                    self.wap_acceleration_pieces_remaining.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_max_provider_coverage_at_eligibility".into(),
+                    self.wap_acceleration_max_provider_coverage_at_eligibility.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_max_provider_coverage_at_eligibility_missing".into(),
+                    self.wap_acceleration_max_provider_coverage_at_eligibility_missing
+                        .snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_pieces_remaining_at_activation".into(),
+                    self.wap_acceleration_pieces_remaining_at_activation.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_max_provider_coverage_at_activation".into(),
+                    self.wap_acceleration_max_provider_coverage_at_activation.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_max_provider_coverage_at_activation_missing".into(),
+                    self.wap_acceleration_max_provider_coverage_at_activation_missing
+                        .snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_accelerated_requests".into(),
+                    self.wap_acceleration_accelerated_requests.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_redundant_requests".into(),
+                    self.wap_acceleration_redundant_requests.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_distinct_providers_used".into(),
+                    self.wap_acceleration_distinct_providers_used.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_first_request_batch_size".into(),
+                    self.wap_acceleration_first_request_batch_size.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_first_request_batch_size_missing".into(),
+                    self.wap_acceleration_first_request_batch_size_missing.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_advertising_providers".into(),
+                    self.wap_acceleration_advertising_providers.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_advertising_providers_missing".into(),
+                    self.wap_acceleration_advertising_providers_missing.snap(i),
+                );
+                r.insert(
+                    "wap_acceleration_max_concurrent_requests".into(),
+                    self.wap_acceleration_max_concurrent_requests.snap(i),
+                );
                 r
             })
             .collect()
@@ -627,6 +883,19 @@ impl Flatten for Batch {
                 x0.started
                     .as_ref()
                     .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+            })
+            || p.wap_acceleration.as_ref().is_some_and(|x0| {
+                x0.eligible_at
+                    .as_ref()
+                    .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+                    || x0
+                        .activated_at
+                        .as_ref()
+                        .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+                    || x0
+                        .ended_at
+                        .as_ref()
+                        .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
             })
         {
             return Err(invalid("unix_ns beyond the DateTime64(9) range"));
@@ -880,6 +1149,193 @@ impl Flatten for Batch {
             p.wap_requests
                 .as_ref()
                 .map_or(&[][..], |x| x.first_write_tags.as_slice()),
+        );
+        self.wap_acceleration_strategy.push(nonempty(
+            p.wap_acceleration.as_ref().map_or("", |x| x.strategy.as_str()),
+        ));
+        self.wap_acceleration_duty_process_id.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.duty.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.wap_acceleration_duty_id.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.duty.as_ref())
+                .map_or("", |x| x.id.as_str()),
+        ));
+        self.wap_acceleration_duty_missing.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .map_or("", |x| x.duty_missing.as_str()),
+        ));
+        self.wap_acceleration_duty_revision.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.duty_revision.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_committee_index.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.committee_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_eligible_at_date_time.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.eligible_at.as_ref())
+                .and_then(|x| x.unix_ns.as_ref())
+                .map(|v| v.value)
+                .map(UnixNanos),
+        );
+        self.wap_acceleration_eligible_at_mono_ns.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.eligible_at.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_eligible_at_process_id.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.eligible_at.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.wap_acceleration_activated_at_date_time.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.activated_at.as_ref())
+                .and_then(|x| x.unix_ns.as_ref())
+                .map(|v| v.value)
+                .map(UnixNanos),
+        );
+        self.wap_acceleration_activated_at_mono_ns.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.activated_at.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_activated_at_process_id.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.activated_at.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.wap_acceleration_ended_at_date_time.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.ended_at.as_ref())
+                .and_then(|x| x.unix_ns.as_ref())
+                .map(|v| v.value)
+                .map(UnixNanos),
+        );
+        self.wap_acceleration_ended_at_mono_ns.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.ended_at.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_ended_at_process_id.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.ended_at.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.wap_acceleration_termination.push(nonempty(
+            p.wap_acceleration.as_ref().map_or("", |x| x.termination.as_str()),
+        ));
+        self.wap_acceleration_max_outstanding_per_peer.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.max_outstanding_per_peer.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_pieces_remaining.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.pieces_remaining.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_max_provider_coverage_at_eligibility.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.max_provider_coverage_at_eligibility.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_max_provider_coverage_at_eligibility_missing
+            .push(nonempty(p.wap_acceleration.as_ref().map_or("", |x| {
+                x.max_provider_coverage_at_eligibility_missing.as_str()
+            })));
+        self.wap_acceleration_pieces_remaining_at_activation.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.pieces_remaining_at_activation.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_max_provider_coverage_at_activation.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.max_provider_coverage_at_activation.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_max_provider_coverage_at_activation_missing
+            .push(nonempty(p.wap_acceleration.as_ref().map_or("", |x| {
+                x.max_provider_coverage_at_activation_missing.as_str()
+            })));
+        self.wap_acceleration_accelerated_requests.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .map_or("", |x| x.accelerated_requests.as_str()),
+        ));
+        self.wap_acceleration_redundant_requests.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .map_or("", |x| x.redundant_requests.as_str()),
+        ));
+        self.wap_acceleration_distinct_providers_used.push(
+            p.wap_acceleration
+                .as_ref()
+                .and_then(|x| x.distinct_providers_used.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_acceleration_first_request_batch_size.push(
+            p.wap_acceleration
+                .as_ref()
+                .map_or(&[][..], |x| x.first_request_batch_size.as_slice())
+                .iter()
+                .map(|v| *v as u16)
+                .collect::<Vec<_>>(),
+        );
+        self.wap_acceleration_first_request_batch_size_missing
+            .push(nonempty(
+                p.wap_acceleration
+                    .as_ref()
+                    .map_or("", |x| x.first_request_batch_size_missing.as_str()),
+            ));
+        self.wap_acceleration_advertising_providers.push(
+            p.wap_acceleration
+                .as_ref()
+                .map_or(&[][..], |x| x.advertising_providers.as_slice())
+                .iter()
+                .map(|v| *v as u16)
+                .collect::<Vec<_>>(),
+        );
+        self.wap_acceleration_advertising_providers_missing.push(nonempty(
+            p.wap_acceleration
+                .as_ref()
+                .map_or("", |x| x.advertising_providers_missing.as_str()),
+        ));
+        self.wap_acceleration_max_concurrent_requests.push(
+            p.wap_acceleration
+                .as_ref()
+                .map_or(&[][..], |x| x.max_concurrent_requests.as_slice())
+                .iter()
+                .map(|v| *v as u16)
+                .collect::<Vec<_>>(),
         );
         self.append_metadata(event);
         self.rows += 1;

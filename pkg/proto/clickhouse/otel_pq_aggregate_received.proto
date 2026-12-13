@@ -157,6 +157,68 @@ message OtelPqAggregateReceived {
   google.protobuf.StringValue wap_requests_timeouts_missing = 83;
   // Optional opaque experiment request tags in native piece order, empty element means untagged
   repeated string wap_requests_first_write_tags = 84;
+  // Assigned strategy for the first eligible local duty, including baseline and unactivated treatment, NULL without the attachment
+  google.protobuf.StringValue wap_acceleration_strategy = 85;
+  // Process that owns the exact committee duty
+  google.protobuf.StringValue wap_acceleration_duty_process_id = 86;
+  // Local committee duty ID in the owning process
+  google.protobuf.StringValue wap_acceleration_duty_id = 87;
+  // Explicit not_exposed marker when the exact duty reference or revision is unavailable
+  google.protobuf.StringValue wap_acceleration_duty_missing = 88;
+  // Exact revision in pq.duty_scheduled and pq.duty_completed, including zero
+  google.protobuf.UInt64Value wap_acceleration_duty_revision = 89;
+  // Matched local committee index at the message slot
+  google.protobuf.UInt64Value wap_acceleration_committee_index = 90;
+  // First observation of a signed covering claim with pieces missing for a pending duty, UTC with nanosecond precision
+  google.protobuf.Int64Value wap_acceleration_eligible_at_date_time = 91;
+  // First observation of a signed covering claim with pieces missing for a pending duty, monotonic nanoseconds
+  google.protobuf.UInt64Value wap_acceleration_eligible_at_mono_ns = 92;
+  // First observation of a signed covering claim with pieces missing for a pending duty, clock process ID
+  google.protobuf.StringValue wap_acceleration_eligible_at_process_id = 93;
+  // First policy application even without a reservation, NULL if never activated, UTC with nanosecond precision
+  google.protobuf.Int64Value wap_acceleration_activated_at_date_time = 94;
+  // First policy application even without a reservation, NULL if never activated, monotonic nanoseconds
+  google.protobuf.UInt64Value wap_acceleration_activated_at_mono_ns = 95;
+  // First policy application even without a reservation, NULL if never activated, clock process ID
+  google.protobuf.StringValue wap_acceleration_activated_at_process_id = 96;
+  // First episode end including baseline, independent of tracker closure, UTC with nanosecond precision
+  google.protobuf.Int64Value wap_acceleration_ended_at_date_time = 97;
+  // First episode end including baseline, independent of tracker closure, monotonic nanoseconds
+  google.protobuf.UInt64Value wap_acceleration_ended_at_mono_ns = 98;
+  // First episode end including baseline, independent of tracker closure, clock process ID
+  google.protobuf.StringValue wap_acceleration_ended_at_process_id = 99;
+  // Episode end reason, complete means final piece retention before reconstruction
+  google.protobuf.StringValue wap_acceleration_termination = 100;
+  // Assigned limit on outstanding pieces for this tracker and one peer
+  google.protobuf.UInt64Value wap_acceleration_max_outstanding_per_peer = 101;
+  // Missing pieces before reservations at eligibility
+  google.protobuf.UInt64Value wap_acceleration_pieces_remaining = 102;
+  // Most missing pieces advertised by one provider before capacity checks at eligibility, zero if none
+  google.protobuf.UInt64Value wap_acceleration_max_provider_coverage_at_eligibility = 103;
+  // Explicit not_exposed marker for the eligibility provider snapshot
+  google.protobuf.StringValue wap_acceleration_max_provider_coverage_at_eligibility_missing = 104;
+  // Missing pieces before reservations at activation
+  google.protobuf.UInt64Value wap_acceleration_pieces_remaining_at_activation = 105;
+  // Most missing pieces advertised by one provider before capacity checks at activation, zero if none
+  google.protobuf.UInt64Value wap_acceleration_max_provider_coverage_at_activation = 106;
+  // Explicit not_exposed marker for the activation provider snapshot
+  google.protobuf.StringValue wap_acceleration_max_provider_coverage_at_activation_missing = 107;
+  // Accelerated admissions including retries as an eight-byte hex bitmap, piece zero is the low bit of byte zero
+  google.protobuf.StringValue wap_acceleration_accelerated_requests = 108;
+  // Subset overlapping an outstanding request to another peer in the same bitmap order
+  google.protobuf.StringValue wap_acceleration_redundant_requests = 109;
+  // Distinct peers with accelerated admissions, zero without activation
+  google.protobuf.UInt64Value wap_acceleration_distinct_providers_used = 110;
+  // Distinct indices in the first admitted same-peer batch before coalescing, indexed by piece across the tracker lifetime, zero if never requested
+  repeated uint32 wap_acceleration_first_request_batch_size = 111;
+  // Explicit not_exposed marker for the whole vector
+  google.protobuf.StringValue wap_acceleration_first_request_batch_size_missing = 112;
+  // Advertisers at first admission before capacity checks, indexed by piece across the tracker lifetime, zero if never requested
+  repeated uint32 wap_acceleration_advertising_providers = 113;
+  // Explicit not_exposed marker for the whole vector
+  google.protobuf.StringValue wap_acceleration_advertising_providers_missing = 114;
+  // Peak concurrent outstanding requests, indexed by piece across the tracker lifetime, zero if never requested
+  repeated uint32 wap_acceleration_max_concurrent_requests = 115;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; received_date_time retains its legacy microsecond units.
@@ -169,6 +231,12 @@ message OtelPqAggregateReceived {
   google.protobuf.Int64Value waggle_progress_first_valid_piece_date_time_unix_nano = 200053;
   // Exact signed Unix nanoseconds; wap_requests_started_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value wap_requests_started_date_time_unix_nano = 200059;
+  // Exact signed Unix nanoseconds; wap_acceleration_eligible_at_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value wap_acceleration_eligible_at_date_time_unix_nano = 200081;
+  // Exact signed Unix nanoseconds; wap_acceleration_activated_at_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value wap_acceleration_activated_at_date_time_unix_nano = 200084;
+  // Exact signed Unix nanoseconds; wap_acceleration_ended_at_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value wap_acceleration_ended_at_date_time_unix_nano = 200087;
 }
 
 // Request for listing otel_pq_aggregate_received records
@@ -328,6 +396,68 @@ message ListOtelPqAggregateReceivedRequest {
   NullableStringFilter wap_requests_timeouts_missing = 73;
   // Filter by wap_requests_first_write_tags - Optional opaque experiment request tags in native piece order, empty element means untagged (optional)
   ArrayStringFilter wap_requests_first_write_tags = 74;
+  // Filter by wap_acceleration_strategy - Assigned strategy for the first eligible local duty, including baseline and unactivated treatment, NULL without the attachment (optional)
+  NullableStringFilter wap_acceleration_strategy = 106;
+  // Filter by wap_acceleration_duty_process_id - Process that owns the exact committee duty (optional)
+  NullableStringFilter wap_acceleration_duty_process_id = 76;
+  // Filter by wap_acceleration_duty_id - Local committee duty ID in the owning process (optional)
+  NullableStringFilter wap_acceleration_duty_id = 77;
+  // Filter by wap_acceleration_duty_missing - Explicit not_exposed marker when the exact duty reference or revision is unavailable (optional)
+  NullableStringFilter wap_acceleration_duty_missing = 78;
+  // Filter by wap_acceleration_duty_revision - Exact revision in pq.duty_scheduled and pq.duty_completed, including zero (optional)
+  NullableUInt64Filter wap_acceleration_duty_revision = 79;
+  // Filter by wap_acceleration_committee_index - Matched local committee index at the message slot (optional)
+  NullableUInt64Filter wap_acceleration_committee_index = 80;
+  // Filter by wap_acceleration_eligible_at_date_time - First observation of a signed covering claim with pieces missing for a pending duty, UTC with nanosecond precision (optional)
+  NullableInt64Filter wap_acceleration_eligible_at_date_time = 81;
+  // Filter by wap_acceleration_eligible_at_mono_ns - First observation of a signed covering claim with pieces missing for a pending duty, monotonic nanoseconds (optional)
+  NullableUInt64Filter wap_acceleration_eligible_at_mono_ns = 82;
+  // Filter by wap_acceleration_eligible_at_process_id - First observation of a signed covering claim with pieces missing for a pending duty, clock process ID (optional)
+  NullableStringFilter wap_acceleration_eligible_at_process_id = 83;
+  // Filter by wap_acceleration_activated_at_date_time - First policy application even without a reservation, NULL if never activated, UTC with nanosecond precision (optional)
+  NullableInt64Filter wap_acceleration_activated_at_date_time = 84;
+  // Filter by wap_acceleration_activated_at_mono_ns - First policy application even without a reservation, NULL if never activated, monotonic nanoseconds (optional)
+  NullableUInt64Filter wap_acceleration_activated_at_mono_ns = 85;
+  // Filter by wap_acceleration_activated_at_process_id - First policy application even without a reservation, NULL if never activated, clock process ID (optional)
+  NullableStringFilter wap_acceleration_activated_at_process_id = 86;
+  // Filter by wap_acceleration_ended_at_date_time - First episode end including baseline, independent of tracker closure, UTC with nanosecond precision (optional)
+  NullableInt64Filter wap_acceleration_ended_at_date_time = 87;
+  // Filter by wap_acceleration_ended_at_mono_ns - First episode end including baseline, independent of tracker closure, monotonic nanoseconds (optional)
+  NullableUInt64Filter wap_acceleration_ended_at_mono_ns = 88;
+  // Filter by wap_acceleration_ended_at_process_id - First episode end including baseline, independent of tracker closure, clock process ID (optional)
+  NullableStringFilter wap_acceleration_ended_at_process_id = 89;
+  // Filter by wap_acceleration_termination - Episode end reason, complete means final piece retention before reconstruction (optional)
+  NullableStringFilter wap_acceleration_termination = 90;
+  // Filter by wap_acceleration_max_outstanding_per_peer - Assigned limit on outstanding pieces for this tracker and one peer (optional)
+  NullableUInt64Filter wap_acceleration_max_outstanding_per_peer = 91;
+  // Filter by wap_acceleration_pieces_remaining - Missing pieces before reservations at eligibility (optional)
+  NullableUInt64Filter wap_acceleration_pieces_remaining = 92;
+  // Filter by wap_acceleration_max_provider_coverage_at_eligibility - Most missing pieces advertised by one provider before capacity checks at eligibility, zero if none (optional)
+  NullableUInt64Filter wap_acceleration_max_provider_coverage_at_eligibility = 93;
+  // Filter by wap_acceleration_max_provider_coverage_at_eligibility_missing - Explicit not_exposed marker for the eligibility provider snapshot (optional)
+  NullableStringFilter wap_acceleration_max_provider_coverage_at_eligibility_missing = 94;
+  // Filter by wap_acceleration_pieces_remaining_at_activation - Missing pieces before reservations at activation (optional)
+  NullableUInt64Filter wap_acceleration_pieces_remaining_at_activation = 95;
+  // Filter by wap_acceleration_max_provider_coverage_at_activation - Most missing pieces advertised by one provider before capacity checks at activation, zero if none (optional)
+  NullableUInt64Filter wap_acceleration_max_provider_coverage_at_activation = 96;
+  // Filter by wap_acceleration_max_provider_coverage_at_activation_missing - Explicit not_exposed marker for the activation provider snapshot (optional)
+  NullableStringFilter wap_acceleration_max_provider_coverage_at_activation_missing = 97;
+  // Filter by wap_acceleration_accelerated_requests - Accelerated admissions including retries as an eight-byte hex bitmap, piece zero is the low bit of byte zero (optional)
+  NullableStringFilter wap_acceleration_accelerated_requests = 98;
+  // Filter by wap_acceleration_redundant_requests - Subset overlapping an outstanding request to another peer in the same bitmap order (optional)
+  NullableStringFilter wap_acceleration_redundant_requests = 99;
+  // Filter by wap_acceleration_distinct_providers_used - Distinct peers with accelerated admissions, zero without activation (optional)
+  NullableUInt64Filter wap_acceleration_distinct_providers_used = 100;
+  // Filter by wap_acceleration_first_request_batch_size - Distinct indices in the first admitted same-peer batch before coalescing, indexed by piece across the tracker lifetime, zero if never requested (optional)
+  ArrayUInt32Filter wap_acceleration_first_request_batch_size = 101;
+  // Filter by wap_acceleration_first_request_batch_size_missing - Explicit not_exposed marker for the whole vector (optional)
+  NullableStringFilter wap_acceleration_first_request_batch_size_missing = 102;
+  // Filter by wap_acceleration_advertising_providers - Advertisers at first admission before capacity checks, indexed by piece across the tracker lifetime, zero if never requested (optional)
+  ArrayUInt32Filter wap_acceleration_advertising_providers = 103;
+  // Filter by wap_acceleration_advertising_providers_missing - Explicit not_exposed marker for the whole vector (optional)
+  NullableStringFilter wap_acceleration_advertising_providers_missing = 104;
+  // Filter by wap_acceleration_max_concurrent_requests - Peak concurrent outstanding requests, indexed by piece across the tracker lifetime, zero if never requested (optional)
+  ArrayUInt32Filter wap_acceleration_max_concurrent_requests = 105;
 
   // The maximum number of otel_pq_aggregate_received to return.
   // If unspecified, at most 100 items will be returned.
@@ -358,6 +488,15 @@ message ListOtelPqAggregateReceivedRequest {
 
   // Exact signed Unix nanosecond filter for wap_requests_started_date_time. Do not combine with its legacy microsecond filter.
   NullableInt64Filter wap_requests_started_date_time_unix_nano = 200059;
+
+  // Exact signed Unix nanosecond filter for wap_acceleration_eligible_at_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter wap_acceleration_eligible_at_date_time_unix_nano = 200081;
+
+  // Exact signed Unix nanosecond filter for wap_acceleration_activated_at_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter wap_acceleration_activated_at_date_time_unix_nano = 200084;
+
+  // Exact signed Unix nanosecond filter for wap_acceleration_ended_at_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter wap_acceleration_ended_at_date_time_unix_nano = 200087;
 }
 
 // Response for listing otel_pq_aggregate_received records

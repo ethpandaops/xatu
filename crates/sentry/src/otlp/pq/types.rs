@@ -149,7 +149,7 @@ fn missing_or<'a>(
     String::new()
 }
 
-fn uint_or_missing(o: &Object<'_>, key: &str, allowed: &[&str]) -> (Option<UInt64Value>, String) {
+pub(super) fn uint_or_missing(o: &Object<'_>, key: &str, allowed: &[&str]) -> (Option<UInt64Value>, String) {
     let mut n = None;
     let reason = missing_or(o, key, allowed, |path, v| {
         n = o.decoder().uint_value(path, Some(v));

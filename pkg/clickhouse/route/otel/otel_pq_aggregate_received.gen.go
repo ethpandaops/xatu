@@ -14,130 +14,192 @@ import (
 const otelPqAggregateReceivedTableName route.TableName = "otel_pq_aggregate_received"
 
 type otelPqAggregateReceivedBatch struct {
-	UpdatedDateTime                           proto.ColDateTime
-	EventDateTime                             proto.ColDateTime64
-	NodeID                                    proto.ColStr
-	ServiceName                               proto.ColStr
-	ProcessID                                 proto.ColStr
-	EventSeq                                  proto.ColUInt64
-	ContextID                                 proto.ColStr
-	Mode                                      proto.ColStr
-	SchemaVersion                             proto.ColStr
-	MessageTopic                              proto.ColStr
-	MessageGossipID                           proto.ColStr
-	AttemptProcessID                          proto.ColStr
-	AttemptID                                 proto.ColStr
-	ReceivedDateTime                          proto.ColDateTime64
-	ReceivedMonoNs                            proto.ColUInt64
-	ReceivedProcessID                         proto.ColStr
-	MetaClientName                            proto.ColStr
-	MetaClientVersion                         proto.ColStr
-	MetaClientImplementation                  proto.ColStr
-	MetaClientOS                              proto.ColStr
-	MetaClientIP                              *proto.ColNullable[proto.IPv6]
-	MetaClientGeoCity                         proto.ColStr
-	MetaClientGeoCountry                      proto.ColStr
-	MetaClientGeoCountryCode                  proto.ColStr
-	MetaClientGeoContinentCode                proto.ColStr
-	MetaClientGeoLongitude                    *proto.ColNullable[float64]
-	MetaClientGeoLatitude                     *proto.ColNullable[float64]
-	MetaClientGeoAutonomousSystemNumber       *proto.ColNullable[uint32]
-	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
-	MetaNetworkName                           proto.ColStr
-	MetaConsensusVersion                      proto.ColStr
-	MetaConsensusVersionMajor                 proto.ColStr
-	MetaConsensusVersionMinor                 proto.ColStr
-	MetaConsensusVersionPatch                 proto.ColStr
-	MetaConsensusImplementation               proto.ColStr
-	MetaClientClockDrift                      *proto.ColNullable[int64]
-	MessageTransport                          *proto.ColNullable[string]
-	MessageGossipMessageID                    *proto.ColNullable[string]
-	MessageSlot                               *proto.ColNullable[uint64]
-	MessageAggregatorIndex                    *proto.ColNullable[uint64]
-	MessageWoofHeaderRoot                     *proto.ColNullable[[]byte]
-	TrackingProcessID                         *proto.ColNullable[string]
-	TrackingID                                *proto.ColNullable[string]
-	ReconstructionReadyDateTime               *proto.ColNullable[time.Time]
-	ReconstructionReadyMonoNs                 *proto.ColNullable[uint64]
-	ReconstructionReadyProcessID              *proto.ColNullable[string]
-	ReconstructionReadyMissing                *proto.ColNullable[string]
-	WaggleProgressFormat                      *proto.ColNullable[string]
-	WaggleProgressHeaderReadyDateTime         *proto.ColNullable[time.Time]
-	WaggleProgressHeaderReadyMonoNs           *proto.ColNullable[uint64]
-	WaggleProgressHeaderReadyProcessID        *proto.ColNullable[string]
-	WaggleProgressHeaderReadyMissing          *proto.ColNullable[string]
-	WaggleProgressFirstValidPieceDateTime     *proto.ColNullable[time.Time]
-	WaggleProgressFirstValidPieceMonoNs       *proto.ColNullable[uint64]
-	WaggleProgressFirstValidPieceProcessID    *proto.ColNullable[string]
-	WaggleProgressFirstValidPieceMissing      *proto.ColNullable[string]
-	WaggleProgressPieceOffsetsUs              *proto.ColArr[uint32]
-	RecordDigest                              proto.ColStr
-	WapRequestsStartedDateTime                *proto.ColNullable[time.Time]
-	WapRequestsStartedMonoNs                  *proto.ColNullable[uint64]
-	WapRequestsStartedProcessID               *proto.ColNullable[string]
-	WapRequestsSample                         *proto.ColNullable[string]
-	WapRequestsFirstAvailableUs               *proto.ColArr[uint32]
-	WapRequestsFirstAvailableUsMissing        *proto.ColNullable[string]
-	WapRequestsFirstRequestUs                 *proto.ColArr[uint32]
-	WapRequestsFirstWriteUs                   *proto.ColArr[uint32]
-	WapRequestsFirstWriteUsMissing            *proto.ColNullable[string]
-	WapRequestsProvidersAtRequest             *proto.ColArr[uint16]
-	WapRequestsProvidersAtRequestMissing      *proto.ColNullable[string]
-	WapRequestsRetries                        *proto.ColArr[uint16]
-	WapRequestsRetriesMissing                 *proto.ColNullable[string]
-	WapRequestsTimeouts                       *proto.ColArr[uint16]
-	WapRequestsTimeoutsMissing                *proto.ColNullable[string]
-	WapRequestsFirstWriteTags                 *proto.ColArr[string]
-	rows                                      int
+	UpdatedDateTime                                        proto.ColDateTime
+	EventDateTime                                          proto.ColDateTime64
+	NodeID                                                 proto.ColStr
+	ServiceName                                            proto.ColStr
+	ProcessID                                              proto.ColStr
+	EventSeq                                               proto.ColUInt64
+	ContextID                                              proto.ColStr
+	Mode                                                   proto.ColStr
+	SchemaVersion                                          proto.ColStr
+	MessageTopic                                           proto.ColStr
+	MessageGossipID                                        proto.ColStr
+	AttemptProcessID                                       proto.ColStr
+	AttemptID                                              proto.ColStr
+	ReceivedDateTime                                       proto.ColDateTime64
+	ReceivedMonoNs                                         proto.ColUInt64
+	ReceivedProcessID                                      proto.ColStr
+	MetaClientName                                         proto.ColStr
+	MetaClientVersion                                      proto.ColStr
+	MetaClientImplementation                               proto.ColStr
+	MetaClientOS                                           proto.ColStr
+	MetaClientIP                                           *proto.ColNullable[proto.IPv6]
+	MetaClientGeoCity                                      proto.ColStr
+	MetaClientGeoCountry                                   proto.ColStr
+	MetaClientGeoCountryCode                               proto.ColStr
+	MetaClientGeoContinentCode                             proto.ColStr
+	MetaClientGeoLongitude                                 *proto.ColNullable[float64]
+	MetaClientGeoLatitude                                  *proto.ColNullable[float64]
+	MetaClientGeoAutonomousSystemNumber                    *proto.ColNullable[uint32]
+	MetaClientGeoAutonomousSystemOrganization              *proto.ColNullable[string]
+	MetaNetworkName                                        proto.ColStr
+	MetaConsensusVersion                                   proto.ColStr
+	MetaConsensusVersionMajor                              proto.ColStr
+	MetaConsensusVersionMinor                              proto.ColStr
+	MetaConsensusVersionPatch                              proto.ColStr
+	MetaConsensusImplementation                            proto.ColStr
+	MetaClientClockDrift                                   *proto.ColNullable[int64]
+	MessageTransport                                       *proto.ColNullable[string]
+	MessageGossipMessageID                                 *proto.ColNullable[string]
+	MessageSlot                                            *proto.ColNullable[uint64]
+	MessageAggregatorIndex                                 *proto.ColNullable[uint64]
+	MessageWoofHeaderRoot                                  *proto.ColNullable[[]byte]
+	TrackingProcessID                                      *proto.ColNullable[string]
+	TrackingID                                             *proto.ColNullable[string]
+	ReconstructionReadyDateTime                            *proto.ColNullable[time.Time]
+	ReconstructionReadyMonoNs                              *proto.ColNullable[uint64]
+	ReconstructionReadyProcessID                           *proto.ColNullable[string]
+	ReconstructionReadyMissing                             *proto.ColNullable[string]
+	WaggleProgressFormat                                   *proto.ColNullable[string]
+	WaggleProgressHeaderReadyDateTime                      *proto.ColNullable[time.Time]
+	WaggleProgressHeaderReadyMonoNs                        *proto.ColNullable[uint64]
+	WaggleProgressHeaderReadyProcessID                     *proto.ColNullable[string]
+	WaggleProgressHeaderReadyMissing                       *proto.ColNullable[string]
+	WaggleProgressFirstValidPieceDateTime                  *proto.ColNullable[time.Time]
+	WaggleProgressFirstValidPieceMonoNs                    *proto.ColNullable[uint64]
+	WaggleProgressFirstValidPieceProcessID                 *proto.ColNullable[string]
+	WaggleProgressFirstValidPieceMissing                   *proto.ColNullable[string]
+	WaggleProgressPieceOffsetsUs                           *proto.ColArr[uint32]
+	RecordDigest                                           proto.ColStr
+	WapRequestsStartedDateTime                             *proto.ColNullable[time.Time]
+	WapRequestsStartedMonoNs                               *proto.ColNullable[uint64]
+	WapRequestsStartedProcessID                            *proto.ColNullable[string]
+	WapRequestsSample                                      *proto.ColNullable[string]
+	WapRequestsFirstAvailableUs                            *proto.ColArr[uint32]
+	WapRequestsFirstAvailableUsMissing                     *proto.ColNullable[string]
+	WapRequestsFirstRequestUs                              *proto.ColArr[uint32]
+	WapRequestsFirstWriteUs                                *proto.ColArr[uint32]
+	WapRequestsFirstWriteUsMissing                         *proto.ColNullable[string]
+	WapRequestsProvidersAtRequest                          *proto.ColArr[uint16]
+	WapRequestsProvidersAtRequestMissing                   *proto.ColNullable[string]
+	WapRequestsRetries                                     *proto.ColArr[uint16]
+	WapRequestsRetriesMissing                              *proto.ColNullable[string]
+	WapRequestsTimeouts                                    *proto.ColArr[uint16]
+	WapRequestsTimeoutsMissing                             *proto.ColNullable[string]
+	WapRequestsFirstWriteTags                              *proto.ColArr[string]
+	WapAccelerationStrategy                                *proto.ColNullable[string]
+	WapAccelerationDutyProcessID                           *proto.ColNullable[string]
+	WapAccelerationDutyID                                  *proto.ColNullable[string]
+	WapAccelerationDutyMissing                             *proto.ColNullable[string]
+	WapAccelerationDutyRevision                            *proto.ColNullable[uint64]
+	WapAccelerationCommitteeIndex                          *proto.ColNullable[uint64]
+	WapAccelerationEligibleAtDateTime                      *proto.ColNullable[time.Time]
+	WapAccelerationEligibleAtMonoNs                        *proto.ColNullable[uint64]
+	WapAccelerationEligibleAtProcessID                     *proto.ColNullable[string]
+	WapAccelerationActivatedAtDateTime                     *proto.ColNullable[time.Time]
+	WapAccelerationActivatedAtMonoNs                       *proto.ColNullable[uint64]
+	WapAccelerationActivatedAtProcessID                    *proto.ColNullable[string]
+	WapAccelerationEndedAtDateTime                         *proto.ColNullable[time.Time]
+	WapAccelerationEndedAtMonoNs                           *proto.ColNullable[uint64]
+	WapAccelerationEndedAtProcessID                        *proto.ColNullable[string]
+	WapAccelerationTermination                             *proto.ColNullable[string]
+	WapAccelerationMaxOutstandingPerPeer                   *proto.ColNullable[uint64]
+	WapAccelerationPiecesRemaining                         *proto.ColNullable[uint64]
+	WapAccelerationMaxProviderCoverageAtEligibility        *proto.ColNullable[uint64]
+	WapAccelerationMaxProviderCoverageAtEligibilityMissing *proto.ColNullable[string]
+	WapAccelerationPiecesRemainingAtActivation             *proto.ColNullable[uint64]
+	WapAccelerationMaxProviderCoverageAtActivation         *proto.ColNullable[uint64]
+	WapAccelerationMaxProviderCoverageAtActivationMissing  *proto.ColNullable[string]
+	WapAccelerationAcceleratedRequests                     *proto.ColNullable[string]
+	WapAccelerationRedundantRequests                       *proto.ColNullable[string]
+	WapAccelerationDistinctProvidersUsed                   *proto.ColNullable[uint64]
+	WapAccelerationFirstRequestBatchSize                   *proto.ColArr[uint16]
+	WapAccelerationFirstRequestBatchSizeMissing            *proto.ColNullable[string]
+	WapAccelerationAdvertisingProviders                    *proto.ColArr[uint16]
+	WapAccelerationAdvertisingProvidersMissing             *proto.ColNullable[string]
+	WapAccelerationMaxConcurrentRequests                   *proto.ColArr[uint16]
+	rows                                                   int
 }
 
 func newotelPqAggregateReceivedBatch() *otelPqAggregateReceivedBatch {
 	return &otelPqAggregateReceivedBatch{
-		EventDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		ReceivedDateTime:                          func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		MetaClientIP:                              new(proto.ColIPv6).Nullable(),
-		MetaClientGeoLongitude:                    new(proto.ColFloat64).Nullable(),
-		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
-		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
-		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
-		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
-		MessageTransport:                          new(proto.ColStr).Nullable(),
-		MessageGossipMessageID:                    new(proto.ColStr).Nullable(),
-		MessageSlot:                               new(proto.ColUInt64).Nullable(),
-		MessageAggregatorIndex:                    new(proto.ColUInt64).Nullable(),
-		MessageWoofHeaderRoot:                     route.NewNullableFixedStr(66),
-		TrackingProcessID:                         new(proto.ColStr).Nullable(),
-		TrackingID:                                new(proto.ColStr).Nullable(),
-		ReconstructionReadyDateTime:               new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		ReconstructionReadyMonoNs:                 new(proto.ColUInt64).Nullable(),
-		ReconstructionReadyProcessID:              new(proto.ColStr).Nullable(),
-		ReconstructionReadyMissing:                new(proto.ColStr).Nullable(),
-		WaggleProgressFormat:                      new(proto.ColStr).Nullable(),
-		WaggleProgressHeaderReadyDateTime:         new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		WaggleProgressHeaderReadyMonoNs:           new(proto.ColUInt64).Nullable(),
-		WaggleProgressHeaderReadyProcessID:        new(proto.ColStr).Nullable(),
-		WaggleProgressHeaderReadyMissing:          new(proto.ColStr).Nullable(),
-		WaggleProgressFirstValidPieceDateTime:     new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		WaggleProgressFirstValidPieceMonoNs:       new(proto.ColUInt64).Nullable(),
-		WaggleProgressFirstValidPieceProcessID:    new(proto.ColStr).Nullable(),
-		WaggleProgressFirstValidPieceMissing:      new(proto.ColStr).Nullable(),
-		WaggleProgressPieceOffsetsUs:              proto.NewArray[uint32](new(proto.ColUInt32)),
-		WapRequestsStartedDateTime:                new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		WapRequestsStartedMonoNs:                  new(proto.ColUInt64).Nullable(),
-		WapRequestsStartedProcessID:               new(proto.ColStr).Nullable(),
-		WapRequestsSample:                         new(proto.ColStr).Nullable(),
-		WapRequestsFirstAvailableUs:               proto.NewArray[uint32](new(proto.ColUInt32)),
-		WapRequestsFirstAvailableUsMissing:        new(proto.ColStr).Nullable(),
-		WapRequestsFirstRequestUs:                 proto.NewArray[uint32](new(proto.ColUInt32)),
-		WapRequestsFirstWriteUs:                   proto.NewArray[uint32](new(proto.ColUInt32)),
-		WapRequestsFirstWriteUsMissing:            new(proto.ColStr).Nullable(),
-		WapRequestsProvidersAtRequest:             proto.NewArray[uint16](new(proto.ColUInt16)),
-		WapRequestsProvidersAtRequestMissing:      new(proto.ColStr).Nullable(),
-		WapRequestsRetries:                        proto.NewArray[uint16](new(proto.ColUInt16)),
-		WapRequestsRetriesMissing:                 new(proto.ColStr).Nullable(),
-		WapRequestsTimeouts:                       proto.NewArray[uint16](new(proto.ColUInt16)),
-		WapRequestsTimeoutsMissing:                new(proto.ColStr).Nullable(),
-		WapRequestsFirstWriteTags:                 proto.NewArray[string](new(proto.ColStr)),
+		EventDateTime:                                          func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		ReceivedDateTime:                                       func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		MetaClientIP:                                           new(proto.ColIPv6).Nullable(),
+		MetaClientGeoLongitude:                                 new(proto.ColFloat64).Nullable(),
+		MetaClientGeoLatitude:                                  new(proto.ColFloat64).Nullable(),
+		MetaClientGeoAutonomousSystemNumber:                    new(proto.ColUInt32).Nullable(),
+		MetaClientGeoAutonomousSystemOrganization:              new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                                   new(proto.ColInt64).Nullable(),
+		MessageTransport:                                       new(proto.ColStr).Nullable(),
+		MessageGossipMessageID:                                 new(proto.ColStr).Nullable(),
+		MessageSlot:                                            new(proto.ColUInt64).Nullable(),
+		MessageAggregatorIndex:                                 new(proto.ColUInt64).Nullable(),
+		MessageWoofHeaderRoot:                                  route.NewNullableFixedStr(66),
+		TrackingProcessID:                                      new(proto.ColStr).Nullable(),
+		TrackingID:                                             new(proto.ColStr).Nullable(),
+		ReconstructionReadyDateTime:                            new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		ReconstructionReadyMonoNs:                              new(proto.ColUInt64).Nullable(),
+		ReconstructionReadyProcessID:                           new(proto.ColStr).Nullable(),
+		ReconstructionReadyMissing:                             new(proto.ColStr).Nullable(),
+		WaggleProgressFormat:                                   new(proto.ColStr).Nullable(),
+		WaggleProgressHeaderReadyDateTime:                      new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WaggleProgressHeaderReadyMonoNs:                        new(proto.ColUInt64).Nullable(),
+		WaggleProgressHeaderReadyProcessID:                     new(proto.ColStr).Nullable(),
+		WaggleProgressHeaderReadyMissing:                       new(proto.ColStr).Nullable(),
+		WaggleProgressFirstValidPieceDateTime:                  new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WaggleProgressFirstValidPieceMonoNs:                    new(proto.ColUInt64).Nullable(),
+		WaggleProgressFirstValidPieceProcessID:                 new(proto.ColStr).Nullable(),
+		WaggleProgressFirstValidPieceMissing:                   new(proto.ColStr).Nullable(),
+		WaggleProgressPieceOffsetsUs:                           proto.NewArray[uint32](new(proto.ColUInt32)),
+		WapRequestsStartedDateTime:                             new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WapRequestsStartedMonoNs:                               new(proto.ColUInt64).Nullable(),
+		WapRequestsStartedProcessID:                            new(proto.ColStr).Nullable(),
+		WapRequestsSample:                                      new(proto.ColStr).Nullable(),
+		WapRequestsFirstAvailableUs:                            proto.NewArray[uint32](new(proto.ColUInt32)),
+		WapRequestsFirstAvailableUsMissing:                     new(proto.ColStr).Nullable(),
+		WapRequestsFirstRequestUs:                              proto.NewArray[uint32](new(proto.ColUInt32)),
+		WapRequestsFirstWriteUs:                                proto.NewArray[uint32](new(proto.ColUInt32)),
+		WapRequestsFirstWriteUsMissing:                         new(proto.ColStr).Nullable(),
+		WapRequestsProvidersAtRequest:                          proto.NewArray[uint16](new(proto.ColUInt16)),
+		WapRequestsProvidersAtRequestMissing:                   new(proto.ColStr).Nullable(),
+		WapRequestsRetries:                                     proto.NewArray[uint16](new(proto.ColUInt16)),
+		WapRequestsRetriesMissing:                              new(proto.ColStr).Nullable(),
+		WapRequestsTimeouts:                                    proto.NewArray[uint16](new(proto.ColUInt16)),
+		WapRequestsTimeoutsMissing:                             new(proto.ColStr).Nullable(),
+		WapRequestsFirstWriteTags:                              proto.NewArray[string](new(proto.ColStr)),
+		WapAccelerationStrategy:                                new(proto.ColStr).Nullable(),
+		WapAccelerationDutyProcessID:                           new(proto.ColStr).Nullable(),
+		WapAccelerationDutyID:                                  new(proto.ColStr).Nullable(),
+		WapAccelerationDutyMissing:                             new(proto.ColStr).Nullable(),
+		WapAccelerationDutyRevision:                            new(proto.ColUInt64).Nullable(),
+		WapAccelerationCommitteeIndex:                          new(proto.ColUInt64).Nullable(),
+		WapAccelerationEligibleAtDateTime:                      new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WapAccelerationEligibleAtMonoNs:                        new(proto.ColUInt64).Nullable(),
+		WapAccelerationEligibleAtProcessID:                     new(proto.ColStr).Nullable(),
+		WapAccelerationActivatedAtDateTime:                     new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WapAccelerationActivatedAtMonoNs:                       new(proto.ColUInt64).Nullable(),
+		WapAccelerationActivatedAtProcessID:                    new(proto.ColStr).Nullable(),
+		WapAccelerationEndedAtDateTime:                         new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WapAccelerationEndedAtMonoNs:                           new(proto.ColUInt64).Nullable(),
+		WapAccelerationEndedAtProcessID:                        new(proto.ColStr).Nullable(),
+		WapAccelerationTermination:                             new(proto.ColStr).Nullable(),
+		WapAccelerationMaxOutstandingPerPeer:                   new(proto.ColUInt64).Nullable(),
+		WapAccelerationPiecesRemaining:                         new(proto.ColUInt64).Nullable(),
+		WapAccelerationMaxProviderCoverageAtEligibility:        new(proto.ColUInt64).Nullable(),
+		WapAccelerationMaxProviderCoverageAtEligibilityMissing: new(proto.ColStr).Nullable(),
+		WapAccelerationPiecesRemainingAtActivation:             new(proto.ColUInt64).Nullable(),
+		WapAccelerationMaxProviderCoverageAtActivation:         new(proto.ColUInt64).Nullable(),
+		WapAccelerationMaxProviderCoverageAtActivationMissing:  new(proto.ColStr).Nullable(),
+		WapAccelerationAcceleratedRequests:                     new(proto.ColStr).Nullable(),
+		WapAccelerationRedundantRequests:                       new(proto.ColStr).Nullable(),
+		WapAccelerationDistinctProvidersUsed:                   new(proto.ColUInt64).Nullable(),
+		WapAccelerationFirstRequestBatchSize:                   proto.NewArray[uint16](new(proto.ColUInt16)),
+		WapAccelerationFirstRequestBatchSizeMissing:            new(proto.ColStr).Nullable(),
+		WapAccelerationAdvertisingProviders:                    proto.NewArray[uint16](new(proto.ColUInt16)),
+		WapAccelerationAdvertisingProvidersMissing:             new(proto.ColStr).Nullable(),
+		WapAccelerationMaxConcurrentRequests:                   proto.NewArray[uint16](new(proto.ColUInt16)),
 	}
 }
 
@@ -269,6 +331,37 @@ func (b *otelPqAggregateReceivedBatch) Input() proto.Input {
 		{Name: "wap_requests_timeouts", Data: b.WapRequestsTimeouts},
 		{Name: "wap_requests_timeouts_missing", Data: b.WapRequestsTimeoutsMissing},
 		{Name: "wap_requests_first_write_tags", Data: b.WapRequestsFirstWriteTags},
+		{Name: "wap_acceleration_strategy", Data: b.WapAccelerationStrategy},
+		{Name: "wap_acceleration_duty_process_id", Data: b.WapAccelerationDutyProcessID},
+		{Name: "wap_acceleration_duty_id", Data: b.WapAccelerationDutyID},
+		{Name: "wap_acceleration_duty_missing", Data: b.WapAccelerationDutyMissing},
+		{Name: "wap_acceleration_duty_revision", Data: b.WapAccelerationDutyRevision},
+		{Name: "wap_acceleration_committee_index", Data: b.WapAccelerationCommitteeIndex},
+		{Name: "wap_acceleration_eligible_at_date_time", Data: b.WapAccelerationEligibleAtDateTime},
+		{Name: "wap_acceleration_eligible_at_mono_ns", Data: b.WapAccelerationEligibleAtMonoNs},
+		{Name: "wap_acceleration_eligible_at_process_id", Data: b.WapAccelerationEligibleAtProcessID},
+		{Name: "wap_acceleration_activated_at_date_time", Data: b.WapAccelerationActivatedAtDateTime},
+		{Name: "wap_acceleration_activated_at_mono_ns", Data: b.WapAccelerationActivatedAtMonoNs},
+		{Name: "wap_acceleration_activated_at_process_id", Data: b.WapAccelerationActivatedAtProcessID},
+		{Name: "wap_acceleration_ended_at_date_time", Data: b.WapAccelerationEndedAtDateTime},
+		{Name: "wap_acceleration_ended_at_mono_ns", Data: b.WapAccelerationEndedAtMonoNs},
+		{Name: "wap_acceleration_ended_at_process_id", Data: b.WapAccelerationEndedAtProcessID},
+		{Name: "wap_acceleration_termination", Data: b.WapAccelerationTermination},
+		{Name: "wap_acceleration_max_outstanding_per_peer", Data: b.WapAccelerationMaxOutstandingPerPeer},
+		{Name: "wap_acceleration_pieces_remaining", Data: b.WapAccelerationPiecesRemaining},
+		{Name: "wap_acceleration_max_provider_coverage_at_eligibility", Data: b.WapAccelerationMaxProviderCoverageAtEligibility},
+		{Name: "wap_acceleration_max_provider_coverage_at_eligibility_missing", Data: b.WapAccelerationMaxProviderCoverageAtEligibilityMissing},
+		{Name: "wap_acceleration_pieces_remaining_at_activation", Data: b.WapAccelerationPiecesRemainingAtActivation},
+		{Name: "wap_acceleration_max_provider_coverage_at_activation", Data: b.WapAccelerationMaxProviderCoverageAtActivation},
+		{Name: "wap_acceleration_max_provider_coverage_at_activation_missing", Data: b.WapAccelerationMaxProviderCoverageAtActivationMissing},
+		{Name: "wap_acceleration_accelerated_requests", Data: b.WapAccelerationAcceleratedRequests},
+		{Name: "wap_acceleration_redundant_requests", Data: b.WapAccelerationRedundantRequests},
+		{Name: "wap_acceleration_distinct_providers_used", Data: b.WapAccelerationDistinctProvidersUsed},
+		{Name: "wap_acceleration_first_request_batch_size", Data: b.WapAccelerationFirstRequestBatchSize},
+		{Name: "wap_acceleration_first_request_batch_size_missing", Data: b.WapAccelerationFirstRequestBatchSizeMissing},
+		{Name: "wap_acceleration_advertising_providers", Data: b.WapAccelerationAdvertisingProviders},
+		{Name: "wap_acceleration_advertising_providers_missing", Data: b.WapAccelerationAdvertisingProvidersMissing},
+		{Name: "wap_acceleration_max_concurrent_requests", Data: b.WapAccelerationMaxConcurrentRequests},
 	}
 }
 
@@ -347,6 +440,37 @@ func (b *otelPqAggregateReceivedBatch) Reset() {
 	b.WapRequestsTimeouts.Reset()
 	b.WapRequestsTimeoutsMissing.Reset()
 	b.WapRequestsFirstWriteTags.Reset()
+	b.WapAccelerationStrategy.Reset()
+	b.WapAccelerationDutyProcessID.Reset()
+	b.WapAccelerationDutyID.Reset()
+	b.WapAccelerationDutyMissing.Reset()
+	b.WapAccelerationDutyRevision.Reset()
+	b.WapAccelerationCommitteeIndex.Reset()
+	b.WapAccelerationEligibleAtDateTime.Reset()
+	b.WapAccelerationEligibleAtMonoNs.Reset()
+	b.WapAccelerationEligibleAtProcessID.Reset()
+	b.WapAccelerationActivatedAtDateTime.Reset()
+	b.WapAccelerationActivatedAtMonoNs.Reset()
+	b.WapAccelerationActivatedAtProcessID.Reset()
+	b.WapAccelerationEndedAtDateTime.Reset()
+	b.WapAccelerationEndedAtMonoNs.Reset()
+	b.WapAccelerationEndedAtProcessID.Reset()
+	b.WapAccelerationTermination.Reset()
+	b.WapAccelerationMaxOutstandingPerPeer.Reset()
+	b.WapAccelerationPiecesRemaining.Reset()
+	b.WapAccelerationMaxProviderCoverageAtEligibility.Reset()
+	b.WapAccelerationMaxProviderCoverageAtEligibilityMissing.Reset()
+	b.WapAccelerationPiecesRemainingAtActivation.Reset()
+	b.WapAccelerationMaxProviderCoverageAtActivation.Reset()
+	b.WapAccelerationMaxProviderCoverageAtActivationMissing.Reset()
+	b.WapAccelerationAcceleratedRequests.Reset()
+	b.WapAccelerationRedundantRequests.Reset()
+	b.WapAccelerationDistinctProvidersUsed.Reset()
+	b.WapAccelerationFirstRequestBatchSize.Reset()
+	b.WapAccelerationFirstRequestBatchSizeMissing.Reset()
+	b.WapAccelerationAdvertisingProviders.Reset()
+	b.WapAccelerationAdvertisingProvidersMissing.Reset()
+	b.WapAccelerationMaxConcurrentRequests.Reset()
 	b.rows = 0
 }
 
@@ -355,7 +479,7 @@ func (b *otelPqAggregateReceivedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 74)
+		row := make(map[string]any, 105)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -570,6 +694,149 @@ func (b *otelPqAggregateReceivedBatch) Snapshot() []map[string]any {
 			row["wap_requests_timeouts_missing"] = nil
 		}
 		row["wap_requests_first_write_tags"] = b.WapRequestsFirstWriteTags.Row(i)
+		if v := b.WapAccelerationStrategy.Row(i); v.Set {
+			row["wap_acceleration_strategy"] = v.Value
+		} else {
+			row["wap_acceleration_strategy"] = nil
+		}
+		if v := b.WapAccelerationDutyProcessID.Row(i); v.Set {
+			row["wap_acceleration_duty_process_id"] = v.Value
+		} else {
+			row["wap_acceleration_duty_process_id"] = nil
+		}
+		if v := b.WapAccelerationDutyID.Row(i); v.Set {
+			row["wap_acceleration_duty_id"] = v.Value
+		} else {
+			row["wap_acceleration_duty_id"] = nil
+		}
+		if v := b.WapAccelerationDutyMissing.Row(i); v.Set {
+			row["wap_acceleration_duty_missing"] = v.Value
+		} else {
+			row["wap_acceleration_duty_missing"] = nil
+		}
+		if v := b.WapAccelerationDutyRevision.Row(i); v.Set {
+			row["wap_acceleration_duty_revision"] = v.Value
+		} else {
+			row["wap_acceleration_duty_revision"] = nil
+		}
+		if v := b.WapAccelerationCommitteeIndex.Row(i); v.Set {
+			row["wap_acceleration_committee_index"] = v.Value
+		} else {
+			row["wap_acceleration_committee_index"] = nil
+		}
+		if v := b.WapAccelerationEligibleAtDateTime.Row(i); v.Set {
+			row["wap_acceleration_eligible_at_date_time"] = v.Value.UnixNano()
+		} else {
+			row["wap_acceleration_eligible_at_date_time"] = nil
+		}
+		if v := b.WapAccelerationEligibleAtMonoNs.Row(i); v.Set {
+			row["wap_acceleration_eligible_at_mono_ns"] = v.Value
+		} else {
+			row["wap_acceleration_eligible_at_mono_ns"] = nil
+		}
+		if v := b.WapAccelerationEligibleAtProcessID.Row(i); v.Set {
+			row["wap_acceleration_eligible_at_process_id"] = v.Value
+		} else {
+			row["wap_acceleration_eligible_at_process_id"] = nil
+		}
+		if v := b.WapAccelerationActivatedAtDateTime.Row(i); v.Set {
+			row["wap_acceleration_activated_at_date_time"] = v.Value.UnixNano()
+		} else {
+			row["wap_acceleration_activated_at_date_time"] = nil
+		}
+		if v := b.WapAccelerationActivatedAtMonoNs.Row(i); v.Set {
+			row["wap_acceleration_activated_at_mono_ns"] = v.Value
+		} else {
+			row["wap_acceleration_activated_at_mono_ns"] = nil
+		}
+		if v := b.WapAccelerationActivatedAtProcessID.Row(i); v.Set {
+			row["wap_acceleration_activated_at_process_id"] = v.Value
+		} else {
+			row["wap_acceleration_activated_at_process_id"] = nil
+		}
+		if v := b.WapAccelerationEndedAtDateTime.Row(i); v.Set {
+			row["wap_acceleration_ended_at_date_time"] = v.Value.UnixNano()
+		} else {
+			row["wap_acceleration_ended_at_date_time"] = nil
+		}
+		if v := b.WapAccelerationEndedAtMonoNs.Row(i); v.Set {
+			row["wap_acceleration_ended_at_mono_ns"] = v.Value
+		} else {
+			row["wap_acceleration_ended_at_mono_ns"] = nil
+		}
+		if v := b.WapAccelerationEndedAtProcessID.Row(i); v.Set {
+			row["wap_acceleration_ended_at_process_id"] = v.Value
+		} else {
+			row["wap_acceleration_ended_at_process_id"] = nil
+		}
+		if v := b.WapAccelerationTermination.Row(i); v.Set {
+			row["wap_acceleration_termination"] = v.Value
+		} else {
+			row["wap_acceleration_termination"] = nil
+		}
+		if v := b.WapAccelerationMaxOutstandingPerPeer.Row(i); v.Set {
+			row["wap_acceleration_max_outstanding_per_peer"] = v.Value
+		} else {
+			row["wap_acceleration_max_outstanding_per_peer"] = nil
+		}
+		if v := b.WapAccelerationPiecesRemaining.Row(i); v.Set {
+			row["wap_acceleration_pieces_remaining"] = v.Value
+		} else {
+			row["wap_acceleration_pieces_remaining"] = nil
+		}
+		if v := b.WapAccelerationMaxProviderCoverageAtEligibility.Row(i); v.Set {
+			row["wap_acceleration_max_provider_coverage_at_eligibility"] = v.Value
+		} else {
+			row["wap_acceleration_max_provider_coverage_at_eligibility"] = nil
+		}
+		if v := b.WapAccelerationMaxProviderCoverageAtEligibilityMissing.Row(i); v.Set {
+			row["wap_acceleration_max_provider_coverage_at_eligibility_missing"] = v.Value
+		} else {
+			row["wap_acceleration_max_provider_coverage_at_eligibility_missing"] = nil
+		}
+		if v := b.WapAccelerationPiecesRemainingAtActivation.Row(i); v.Set {
+			row["wap_acceleration_pieces_remaining_at_activation"] = v.Value
+		} else {
+			row["wap_acceleration_pieces_remaining_at_activation"] = nil
+		}
+		if v := b.WapAccelerationMaxProviderCoverageAtActivation.Row(i); v.Set {
+			row["wap_acceleration_max_provider_coverage_at_activation"] = v.Value
+		} else {
+			row["wap_acceleration_max_provider_coverage_at_activation"] = nil
+		}
+		if v := b.WapAccelerationMaxProviderCoverageAtActivationMissing.Row(i); v.Set {
+			row["wap_acceleration_max_provider_coverage_at_activation_missing"] = v.Value
+		} else {
+			row["wap_acceleration_max_provider_coverage_at_activation_missing"] = nil
+		}
+		if v := b.WapAccelerationAcceleratedRequests.Row(i); v.Set {
+			row["wap_acceleration_accelerated_requests"] = v.Value
+		} else {
+			row["wap_acceleration_accelerated_requests"] = nil
+		}
+		if v := b.WapAccelerationRedundantRequests.Row(i); v.Set {
+			row["wap_acceleration_redundant_requests"] = v.Value
+		} else {
+			row["wap_acceleration_redundant_requests"] = nil
+		}
+		if v := b.WapAccelerationDistinctProvidersUsed.Row(i); v.Set {
+			row["wap_acceleration_distinct_providers_used"] = v.Value
+		} else {
+			row["wap_acceleration_distinct_providers_used"] = nil
+		}
+		row["wap_acceleration_first_request_batch_size"] = b.WapAccelerationFirstRequestBatchSize.Row(i)
+		if v := b.WapAccelerationFirstRequestBatchSizeMissing.Row(i); v.Set {
+			row["wap_acceleration_first_request_batch_size_missing"] = v.Value
+		} else {
+			row["wap_acceleration_first_request_batch_size_missing"] = nil
+		}
+		row["wap_acceleration_advertising_providers"] = b.WapAccelerationAdvertisingProviders.Row(i)
+		if v := b.WapAccelerationAdvertisingProvidersMissing.Row(i); v.Set {
+			row["wap_acceleration_advertising_providers_missing"] = v.Value
+		} else {
+			row["wap_acceleration_advertising_providers_missing"] = nil
+		}
+		row["wap_acceleration_max_concurrent_requests"] = b.WapAccelerationMaxConcurrentRequests.Row(i)
 		out[i] = row
 	}
 

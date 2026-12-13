@@ -406,7 +406,7 @@ async fn spec_fixtures_are_accepted_or_rejected_as_the_spec_says() {
             accepted += 1;
         }
     }
-    assert_eq!((accepted, rejected), (880, 204));
+    assert_eq!((accepted, rejected), (896, 243));
 }
 
 #[tokio::test]

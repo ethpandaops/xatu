@@ -17,7 +17,7 @@ xatu-proto.workspace = true
 alloy-consensus.workspace = true
 alloy-eips = { workspace = true, features = ["k256"] }
 alloy-primitives.workspace = true
-alloy-rlp.workspace = true
+alloy-rlp = { workspace = true, features = ["derive"] }
 anyhow.workspace = true
 arrow.workspace = true
 axum.workspace = true

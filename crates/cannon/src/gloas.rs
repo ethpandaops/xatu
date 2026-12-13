@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
-use alloy_eips::eip7928::AccountChanges;
-use alloy_primitives::{U256, keccak256};
-use alloy_rlp::Decodable;
+use alloy_eips::eip7928::{BalanceChange, NonceChange, SlotChanges};
+use alloy_primitives::{Address, B256, Bytes, U256, keccak256};
+use alloy_rlp::{Decodable, RlpDecodable};
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::{
@@ -458,6 +458,25 @@ pub(crate) fn builder_exits(
         .collect()
 }
 
+#[derive(Debug, RlpDecodable)]
+struct AccountChanges {
+    address: Address,
+    storage_changes: Vec<SlotChanges>,
+    storage_reads: Vec<U256>,
+    balance_changes: Vec<BalanceChange>,
+    nonce_changes: Vec<NonceChange>,
+    code_changes: Vec<CodeChange>,
+}
+
+/// An EIP-7928 code change, or under EIP-8298 `[index, b"", new_code_hash]` for adopted code.
+#[derive(Debug, RlpDecodable)]
+#[rlp(trailing)]
+struct CodeChange {
+    block_access_index: u64,
+    new_code: Bytes,
+    new_code_hash: Option<B256>,
+}
+
 fn decode_bal(raw: &[u8]) -> Result<Vec<AccountChanges>> {
     let mut buf = raw;
     let accounts = Vec::<AccountChanges>::decode(&mut buf).map_err(|e| anyhow!("rlp: {e}"))?;
@@ -593,12 +612,11 @@ pub(crate) fn access_list(
             ));
         }
         for c in &a.code_changes {
-            push(change(
-                "code",
-                Some(c.block_access_index.get()),
-                None,
-                Some(hex0x(c.new_code())),
-            ));
+            let (change_type, value) = match &c.new_code_hash {
+                Some(hash) => ("code_hash", hex0x(hash.as_slice())),
+                None => ("code", hex0x(&c.new_code)),
+            };
+            push(change(change_type, Some(c.block_access_index), None, Some(value)));
         }
         for r in &a.storage_reads {
             push(change("storage_read", None, Some(word(r)), None));
@@ -633,7 +651,30 @@ mod tests {
         assert_eq!(a.storage_reads, vec![U256::from(2), U256::from(3)]);
         assert_eq!(a.balance_changes[0].post_balance, U256::from(10_000_000_000u64));
         assert_eq!(a.nonce_changes[0].new_nonce, 9);
-        assert_eq!(&a.code_changes[0].new_code()[..], &[0xaa, 0xbb, 0xcc]);
+        assert_eq!(&a.code_changes[0].new_code[..], &[0xaa, 0xbb, 0xcc]);
+        assert_eq!(a.code_changes[0].new_code_hash, None);
         assert!(decode_bal(&[raw.clone(), vec![0x80]].concat()).is_err());
+    }
+
+    #[test]
+    fn decodes_eip8298_adopted_code_hash() {
+        let raw = alloy_primitives::hex::decode(
+            "f845f843940102030405060708090a0b0c0d0e0f1011121314c0c0c0c0e9e30180a0540102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1fc40282aabb",
+        )
+        .unwrap();
+        let accounts = decode_bal(&raw).unwrap();
+        let changes = &accounts[0].code_changes;
+        assert_eq!(changes.len(), 2);
+        assert_eq!(changes[0].block_access_index, 1);
+        assert!(changes[0].new_code.is_empty());
+        assert_eq!(
+            changes[0].new_code_hash,
+            Some(alloy_primitives::b256!(
+                "540102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+            ))
+        );
+        assert_eq!(changes[1].block_access_index, 2);
+        assert_eq!(&changes[1].new_code[..], &[0xaa, 0xbb]);
+        assert_eq!(changes[1].new_code_hash, None);
     }
 }

@@ -95,6 +95,40 @@ type OtelPqAggregateReceiveIncompleteRow struct {
 	WapRequestsTimeouts []uint32 `ch:"wap_requests_timeouts" json:"wap_requests_timeouts"`
 	WapRequestsTimeoutsMissing *string `ch:"wap_requests_timeouts_missing" json:"wap_requests_timeouts_missing"`
 	WapRequestsFirstWriteTags []string `ch:"wap_requests_first_write_tags" json:"wap_requests_first_write_tags"`
+	WapAccelerationStrategy *string `ch:"wap_acceleration_strategy" json:"wap_acceleration_strategy"`
+	WapAccelerationDutyProcessId *string `ch:"wap_acceleration_duty_process_id" json:"wap_acceleration_duty_process_id"`
+	WapAccelerationDutyId *string `ch:"wap_acceleration_duty_id" json:"wap_acceleration_duty_id"`
+	WapAccelerationDutyMissing *string `ch:"wap_acceleration_duty_missing" json:"wap_acceleration_duty_missing"`
+	WapAccelerationDutyRevision *uint64 `ch:"wap_acceleration_duty_revision" json:"wap_acceleration_duty_revision"`
+	WapAccelerationCommitteeIndex *uint64 `ch:"wap_acceleration_committee_index" json:"wap_acceleration_committee_index"`
+	WapAccelerationEligibleAtDateTime *int64 `ch:"wap_acceleration_eligible_at_date_time" json:"wap_acceleration_eligible_at_date_time"`
+	WapAccelerationEligibleAtDateTimeUnixNano *int64 `ch:"wap_acceleration_eligible_at_date_time_unix_nano" json:"wap_acceleration_eligible_at_date_time_unix_nano"`
+	WapAccelerationEligibleAtMonoNs *uint64 `ch:"wap_acceleration_eligible_at_mono_ns" json:"wap_acceleration_eligible_at_mono_ns"`
+	WapAccelerationEligibleAtProcessId *string `ch:"wap_acceleration_eligible_at_process_id" json:"wap_acceleration_eligible_at_process_id"`
+	WapAccelerationActivatedAtDateTime *int64 `ch:"wap_acceleration_activated_at_date_time" json:"wap_acceleration_activated_at_date_time"`
+	WapAccelerationActivatedAtDateTimeUnixNano *int64 `ch:"wap_acceleration_activated_at_date_time_unix_nano" json:"wap_acceleration_activated_at_date_time_unix_nano"`
+	WapAccelerationActivatedAtMonoNs *uint64 `ch:"wap_acceleration_activated_at_mono_ns" json:"wap_acceleration_activated_at_mono_ns"`
+	WapAccelerationActivatedAtProcessId *string `ch:"wap_acceleration_activated_at_process_id" json:"wap_acceleration_activated_at_process_id"`
+	WapAccelerationEndedAtDateTime *int64 `ch:"wap_acceleration_ended_at_date_time" json:"wap_acceleration_ended_at_date_time"`
+	WapAccelerationEndedAtDateTimeUnixNano *int64 `ch:"wap_acceleration_ended_at_date_time_unix_nano" json:"wap_acceleration_ended_at_date_time_unix_nano"`
+	WapAccelerationEndedAtMonoNs *uint64 `ch:"wap_acceleration_ended_at_mono_ns" json:"wap_acceleration_ended_at_mono_ns"`
+	WapAccelerationEndedAtProcessId *string `ch:"wap_acceleration_ended_at_process_id" json:"wap_acceleration_ended_at_process_id"`
+	WapAccelerationTermination *string `ch:"wap_acceleration_termination" json:"wap_acceleration_termination"`
+	WapAccelerationMaxOutstandingPerPeer *uint64 `ch:"wap_acceleration_max_outstanding_per_peer" json:"wap_acceleration_max_outstanding_per_peer"`
+	WapAccelerationPiecesRemaining *uint64 `ch:"wap_acceleration_pieces_remaining" json:"wap_acceleration_pieces_remaining"`
+	WapAccelerationMaxProviderCoverageAtEligibility *uint64 `ch:"wap_acceleration_max_provider_coverage_at_eligibility" json:"wap_acceleration_max_provider_coverage_at_eligibility"`
+	WapAccelerationMaxProviderCoverageAtEligibilityMissing *string `ch:"wap_acceleration_max_provider_coverage_at_eligibility_missing" json:"wap_acceleration_max_provider_coverage_at_eligibility_missing"`
+	WapAccelerationPiecesRemainingAtActivation *uint64 `ch:"wap_acceleration_pieces_remaining_at_activation" json:"wap_acceleration_pieces_remaining_at_activation"`
+	WapAccelerationMaxProviderCoverageAtActivation *uint64 `ch:"wap_acceleration_max_provider_coverage_at_activation" json:"wap_acceleration_max_provider_coverage_at_activation"`
+	WapAccelerationMaxProviderCoverageAtActivationMissing *string `ch:"wap_acceleration_max_provider_coverage_at_activation_missing" json:"wap_acceleration_max_provider_coverage_at_activation_missing"`
+	WapAccelerationAcceleratedRequests *string `ch:"wap_acceleration_accelerated_requests" json:"wap_acceleration_accelerated_requests"`
+	WapAccelerationRedundantRequests *string `ch:"wap_acceleration_redundant_requests" json:"wap_acceleration_redundant_requests"`
+	WapAccelerationDistinctProvidersUsed *uint64 `ch:"wap_acceleration_distinct_providers_used" json:"wap_acceleration_distinct_providers_used"`
+	WapAccelerationFirstRequestBatchSize []uint32 `ch:"wap_acceleration_first_request_batch_size" json:"wap_acceleration_first_request_batch_size"`
+	WapAccelerationFirstRequestBatchSizeMissing *string `ch:"wap_acceleration_first_request_batch_size_missing" json:"wap_acceleration_first_request_batch_size_missing"`
+	WapAccelerationAdvertisingProviders []uint32 `ch:"wap_acceleration_advertising_providers" json:"wap_acceleration_advertising_providers"`
+	WapAccelerationAdvertisingProvidersMissing *string `ch:"wap_acceleration_advertising_providers_missing" json:"wap_acceleration_advertising_providers_missing"`
+	WapAccelerationMaxConcurrentRequests []uint32 `ch:"wap_acceleration_max_concurrent_requests" json:"wap_acceleration_max_concurrent_requests"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -249,5 +283,95 @@ func (r *OtelPqAggregateReceiveIncompleteRow) ToProto() *OtelPqAggregateReceiveI
 		p.WapRequestsTimeoutsMissing = wrapperspb.String(*r.WapRequestsTimeoutsMissing)
 	}
 	p.WapRequestsFirstWriteTags = r.WapRequestsFirstWriteTags
+	if r.WapAccelerationStrategy != nil {
+		p.WapAccelerationStrategy = wrapperspb.String(*r.WapAccelerationStrategy)
+	}
+	if r.WapAccelerationDutyProcessId != nil {
+		p.WapAccelerationDutyProcessId = wrapperspb.String(*r.WapAccelerationDutyProcessId)
+	}
+	if r.WapAccelerationDutyId != nil {
+		p.WapAccelerationDutyId = wrapperspb.String(*r.WapAccelerationDutyId)
+	}
+	if r.WapAccelerationDutyMissing != nil {
+		p.WapAccelerationDutyMissing = wrapperspb.String(*r.WapAccelerationDutyMissing)
+	}
+	if r.WapAccelerationDutyRevision != nil {
+		p.WapAccelerationDutyRevision = wrapperspb.UInt64(*r.WapAccelerationDutyRevision)
+	}
+	if r.WapAccelerationCommitteeIndex != nil {
+		p.WapAccelerationCommitteeIndex = wrapperspb.UInt64(*r.WapAccelerationCommitteeIndex)
+	}
+	if r.WapAccelerationEligibleAtDateTime != nil {
+		p.WapAccelerationEligibleAtDateTime = wrapperspb.Int64(*r.WapAccelerationEligibleAtDateTime)
+	}
+	if r.WapAccelerationEligibleAtDateTimeUnixNano != nil { p.WapAccelerationEligibleAtDateTimeUnixNano = wrapperspb.Int64(*r.WapAccelerationEligibleAtDateTimeUnixNano) }
+	if r.WapAccelerationEligibleAtMonoNs != nil {
+		p.WapAccelerationEligibleAtMonoNs = wrapperspb.UInt64(*r.WapAccelerationEligibleAtMonoNs)
+	}
+	if r.WapAccelerationEligibleAtProcessId != nil {
+		p.WapAccelerationEligibleAtProcessId = wrapperspb.String(*r.WapAccelerationEligibleAtProcessId)
+	}
+	if r.WapAccelerationActivatedAtDateTime != nil {
+		p.WapAccelerationActivatedAtDateTime = wrapperspb.Int64(*r.WapAccelerationActivatedAtDateTime)
+	}
+	if r.WapAccelerationActivatedAtDateTimeUnixNano != nil { p.WapAccelerationActivatedAtDateTimeUnixNano = wrapperspb.Int64(*r.WapAccelerationActivatedAtDateTimeUnixNano) }
+	if r.WapAccelerationActivatedAtMonoNs != nil {
+		p.WapAccelerationActivatedAtMonoNs = wrapperspb.UInt64(*r.WapAccelerationActivatedAtMonoNs)
+	}
+	if r.WapAccelerationActivatedAtProcessId != nil {
+		p.WapAccelerationActivatedAtProcessId = wrapperspb.String(*r.WapAccelerationActivatedAtProcessId)
+	}
+	if r.WapAccelerationEndedAtDateTime != nil {
+		p.WapAccelerationEndedAtDateTime = wrapperspb.Int64(*r.WapAccelerationEndedAtDateTime)
+	}
+	if r.WapAccelerationEndedAtDateTimeUnixNano != nil { p.WapAccelerationEndedAtDateTimeUnixNano = wrapperspb.Int64(*r.WapAccelerationEndedAtDateTimeUnixNano) }
+	if r.WapAccelerationEndedAtMonoNs != nil {
+		p.WapAccelerationEndedAtMonoNs = wrapperspb.UInt64(*r.WapAccelerationEndedAtMonoNs)
+	}
+	if r.WapAccelerationEndedAtProcessId != nil {
+		p.WapAccelerationEndedAtProcessId = wrapperspb.String(*r.WapAccelerationEndedAtProcessId)
+	}
+	if r.WapAccelerationTermination != nil {
+		p.WapAccelerationTermination = wrapperspb.String(*r.WapAccelerationTermination)
+	}
+	if r.WapAccelerationMaxOutstandingPerPeer != nil {
+		p.WapAccelerationMaxOutstandingPerPeer = wrapperspb.UInt64(*r.WapAccelerationMaxOutstandingPerPeer)
+	}
+	if r.WapAccelerationPiecesRemaining != nil {
+		p.WapAccelerationPiecesRemaining = wrapperspb.UInt64(*r.WapAccelerationPiecesRemaining)
+	}
+	if r.WapAccelerationMaxProviderCoverageAtEligibility != nil {
+		p.WapAccelerationMaxProviderCoverageAtEligibility = wrapperspb.UInt64(*r.WapAccelerationMaxProviderCoverageAtEligibility)
+	}
+	if r.WapAccelerationMaxProviderCoverageAtEligibilityMissing != nil {
+		p.WapAccelerationMaxProviderCoverageAtEligibilityMissing = wrapperspb.String(*r.WapAccelerationMaxProviderCoverageAtEligibilityMissing)
+	}
+	if r.WapAccelerationPiecesRemainingAtActivation != nil {
+		p.WapAccelerationPiecesRemainingAtActivation = wrapperspb.UInt64(*r.WapAccelerationPiecesRemainingAtActivation)
+	}
+	if r.WapAccelerationMaxProviderCoverageAtActivation != nil {
+		p.WapAccelerationMaxProviderCoverageAtActivation = wrapperspb.UInt64(*r.WapAccelerationMaxProviderCoverageAtActivation)
+	}
+	if r.WapAccelerationMaxProviderCoverageAtActivationMissing != nil {
+		p.WapAccelerationMaxProviderCoverageAtActivationMissing = wrapperspb.String(*r.WapAccelerationMaxProviderCoverageAtActivationMissing)
+	}
+	if r.WapAccelerationAcceleratedRequests != nil {
+		p.WapAccelerationAcceleratedRequests = wrapperspb.String(*r.WapAccelerationAcceleratedRequests)
+	}
+	if r.WapAccelerationRedundantRequests != nil {
+		p.WapAccelerationRedundantRequests = wrapperspb.String(*r.WapAccelerationRedundantRequests)
+	}
+	if r.WapAccelerationDistinctProvidersUsed != nil {
+		p.WapAccelerationDistinctProvidersUsed = wrapperspb.UInt64(*r.WapAccelerationDistinctProvidersUsed)
+	}
+	p.WapAccelerationFirstRequestBatchSize = r.WapAccelerationFirstRequestBatchSize
+	if r.WapAccelerationFirstRequestBatchSizeMissing != nil {
+		p.WapAccelerationFirstRequestBatchSizeMissing = wrapperspb.String(*r.WapAccelerationFirstRequestBatchSizeMissing)
+	}
+	p.WapAccelerationAdvertisingProviders = r.WapAccelerationAdvertisingProviders
+	if r.WapAccelerationAdvertisingProvidersMissing != nil {
+		p.WapAccelerationAdvertisingProvidersMissing = wrapperspb.String(*r.WapAccelerationAdvertisingProvidersMissing)
+	}
+	p.WapAccelerationMaxConcurrentRequests = r.WapAccelerationMaxConcurrentRequests
 	return p
 }

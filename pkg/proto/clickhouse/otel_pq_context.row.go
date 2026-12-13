@@ -115,6 +115,9 @@ type OtelPqContextRow struct {
 	WapSuppressionDescription *string `ch:"wap_suppression_description" json:"wap_suppression_description"`
 	WapServiceCoverage *string `ch:"wap_service_coverage" json:"wap_service_coverage"`
 	WapServiceDescription *string `ch:"wap_service_description" json:"wap_service_description"`
+	WapAccelerationCoverage *string `ch:"wap_acceleration_coverage" json:"wap_acceleration_coverage"`
+	WapAccelerationDescription *string `ch:"wap_acceleration_description" json:"wap_acceleration_description"`
+	WapAccelerationStrategies []string `ch:"wap_acceleration_strategies" json:"wap_acceleration_strategies"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -321,5 +324,12 @@ func (r *OtelPqContextRow) ToProto() *OtelPqContext {
 	if r.WapServiceDescription != nil {
 		p.WapServiceDescription = wrapperspb.String(*r.WapServiceDescription)
 	}
+	if r.WapAccelerationCoverage != nil {
+		p.WapAccelerationCoverage = wrapperspb.String(*r.WapAccelerationCoverage)
+	}
+	if r.WapAccelerationDescription != nil {
+		p.WapAccelerationDescription = wrapperspb.String(*r.WapAccelerationDescription)
+	}
+	p.WapAccelerationStrategies = r.WapAccelerationStrategies
 	return p
 }

@@ -385,6 +385,7 @@ pub(super) fn aggregate_received(o: &Object<'_>, r: &Record<'_>) -> AggregateRec
         };
         check_readiness(o, &receive);
         e.wap_requests = wap::requests(o, &receive);
+        e.wap_acceleration = wap::acceleration(o, &receive, e.wap_requests.as_ref());
     }
     e
 }
@@ -436,6 +437,7 @@ pub(super) fn aggregate_receive_incomplete(o: &Object<'_>, r: &Record<'_>) -> Ag
         };
         check_readiness(o, &receive);
         e.wap_requests = wap::requests(o, &receive);
+        e.wap_acceleration = wap::acceleration(o, &receive, e.wap_requests.as_ref());
     }
     e
 }

@@ -281,6 +281,14 @@ message Wap {
   WapHook suppression_ready = 3 [ json_name = "suppression_ready" ];
   WapHook suppression = 4 [ json_name = "suppression" ];
   WapHook service = 5 [ json_name = "service" ];
+  WapAccelerationHook acceleration = 6 [ json_name = "acceleration" ];
+}
+
+// WapAccelerationHook lists available strategies only for observed coverage.
+message WapAccelerationHook {
+  string coverage = 1 [ json_name = "coverage" ];
+  string description = 2 [ json_name = "description" ];
+  repeated string strategies = 3 [ json_name = "strategies" ];
 }
 
 // WapRequests records selected tracker diagnostics in native piece index order.
@@ -301,6 +309,34 @@ message WapRequests {
   repeated uint32 timeouts = 12 [ json_name = "timeouts" ];
   string timeouts_missing = 13 [ json_name = "timeouts_missing" ];
   repeated string first_write_tags = 14 [ json_name = "first_write_tags" ];
+}
+
+// WapAcceleration captures one eligible duty on a complete or incomplete tracker.
+message WapAcceleration {
+  string strategy = 1 [ json_name = "strategy" ];
+  Ref duty = 2 [ json_name = "duty" ];
+  string duty_missing = 3 [ json_name = "duty_missing" ];
+  google.protobuf.UInt64Value duty_revision = 4 [ json_name = "duty_revision" ];
+  google.protobuf.UInt64Value committee_index = 5 [ json_name = "committee_index" ];
+  Time eligible_at = 6 [ json_name = "eligible_at" ];
+  Time activated_at = 7 [ json_name = "activated_at" ];
+  Time ended_at = 8 [ json_name = "ended_at" ];
+  string termination = 9 [ json_name = "termination" ];
+  google.protobuf.UInt64Value max_outstanding_per_peer = 10 [ json_name = "max_outstanding_per_peer" ];
+  google.protobuf.UInt64Value pieces_remaining = 11 [ json_name = "pieces_remaining" ];
+  google.protobuf.UInt64Value max_provider_coverage_at_eligibility = 12 [ json_name = "max_provider_coverage_at_eligibility" ];
+  string max_provider_coverage_at_eligibility_missing = 13 [ json_name = "max_provider_coverage_at_eligibility_missing" ];
+  google.protobuf.UInt64Value pieces_remaining_at_activation = 14 [ json_name = "pieces_remaining_at_activation" ];
+  google.protobuf.UInt64Value max_provider_coverage_at_activation = 15 [ json_name = "max_provider_coverage_at_activation" ];
+  string max_provider_coverage_at_activation_missing = 16 [ json_name = "max_provider_coverage_at_activation_missing" ];
+  string accelerated_requests = 17 [ json_name = "accelerated_requests" ];
+  string redundant_requests = 18 [ json_name = "redundant_requests" ];
+  google.protobuf.UInt64Value distinct_providers_used = 19 [ json_name = "distinct_providers_used" ];
+  repeated uint32 first_request_batch_size = 20 [ json_name = "first_request_batch_size" ];
+  string first_request_batch_size_missing = 21 [ json_name = "first_request_batch_size_missing" ];
+  repeated uint32 advertising_providers = 22 [ json_name = "advertising_providers" ];
+  string advertising_providers_missing = 23 [ json_name = "advertising_providers_missing" ];
+  repeated uint32 max_concurrent_requests = 24 [ json_name = "max_concurrent_requests" ];
 }
 
 // WapSuppression is the decisive check for a committee duty revision.
@@ -354,6 +390,7 @@ message AggregateReceived {
   Point reconstruction_ready = 6 [ json_name = "reconstruction_ready" ];
   WaggleProgress waggle_progress = 7 [ json_name = "waggle_progress" ];
   WapRequests wap_requests = 8 [ json_name = "wap_requests" ];
+  WapAcceleration wap_acceleration = 9 [ json_name = "wap_acceleration" ];
 }
 
 // AggregateReceiveIncomplete closes native tracking without a complete application delivery.
@@ -367,6 +404,7 @@ message AggregateReceiveIncomplete {
   Point reconstruction_ready = 7 [ json_name = "reconstruction_ready" ];
   WaggleProgress waggle_progress = 8 [ json_name = "waggle_progress" ];
   WapRequests wap_requests = 9 [ json_name = "wap_requests" ];
+  WapAcceleration wap_acceleration = 10 [ json_name = "wap_acceleration" ];
 }
 
 // AggregateProcessed is the pq.aggregate_processed event.

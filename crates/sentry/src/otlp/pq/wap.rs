@@ -1,3 +1,6 @@
+mod acceleration;
+
+pub(super) use acceleration::capture as acceleration;
 use opentelemetry_proto::tonic::common::v1::{AnyValue, any_value::Value};
 use xatu_proto::xatu::telemetry::pq::{
     AggregateProcessed, AggregateTransports, DutyCompleted, Message, Point, Time, Wap, WapHook, WapRequests,
@@ -16,6 +19,7 @@ use crate::otlp::{
 
 const UNREACHED: u32 = u32::MAX;
 const OBSERVED: &str = "observed";
+const COVERAGE: &[&str] = &[OBSERVED, NOT_EXPOSED, "not_applicable", "disabled"];
 const MAX_COUNT: u32 = u16::MAX as u32;
 
 pub(super) fn context(o: &Object<'_>, transports: Option<&AggregateTransports>) -> Option<Wap> {
@@ -26,6 +30,7 @@ pub(super) fn context(o: &Object<'_>, transports: Option<&AggregateTransports>) 
         suppression_ready: hook(&w, "suppression_ready"),
         suppression: hook(&w, "suppression"),
         service: hook(&w, "service"),
+        acceleration: acceleration::hook(&w),
     };
     w.done();
     let waggle = transports.and_then(|t| t.waggle.as_ref());
@@ -45,6 +50,14 @@ pub(super) fn context(o: &Object<'_>, transports: Option<&AggregateTransports>) 
     if observed(result.request_writes.as_ref()) && !observed(result.requests.as_ref()) {
         w.fail("request_writes", format_args!("requires observed requests"));
     }
+    if result
+        .acceleration
+        .as_ref()
+        .is_some_and(|h| h.coverage == OBSERVED)
+        && !observed(result.requests.as_ref())
+    {
+        w.fail("acceleration", format_args!("requires observed requests"));
+    }
     for (key, hook) in [
         ("suppression_ready", &result.suppression_ready),
         ("service", &result.service),
@@ -59,11 +72,7 @@ pub(super) fn context(o: &Object<'_>, transports: Option<&AggregateTransports>) 
 fn hook(o: &Object<'_>, key: &str) -> Option<WapHook> {
     let h = o.object(key, true)?;
     let hook = WapHook {
-        coverage: h.enumeration(
-            "coverage",
-            true,
-            &[OBSERVED, NOT_EXPOSED, "not_applicable", "disabled"],
-        ),
+        coverage: h.enumeration("coverage", true, COVERAGE),
         description: h.string("description", true),
     };
     h.done();

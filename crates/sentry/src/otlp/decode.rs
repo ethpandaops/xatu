@@ -78,6 +78,11 @@ pub(crate) static ROOT: Pattern = Pattern {
     matches: |s| hex_bytes(s, 32, 32),
 };
 
+pub(crate) static WAP_PIECE_BITMAP: Pattern = Pattern {
+    source: "^0x[0-9a-f]{16}$",
+    matches: |s| hex_bytes(s, 8, 8),
+};
+
 pub(crate) static WAP_REQUEST_TAG: Pattern = Pattern {
     source: "^0x[0-9a-f]{32}$",
     matches: |s| hex_bytes(s, 16, 16),

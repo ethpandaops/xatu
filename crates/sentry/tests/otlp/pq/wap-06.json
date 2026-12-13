@@ -1,0 +1,504 @@
+[
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "pq.context",
+    "node_id": "node-a",
+    "process_id": "33333333-3333-4333-8333-333333333333",
+    "event_seq": 101,
+    "context_id": "wap-woof-a",
+    "timestamp_unix_ns": "1800000010000000000",
+    "mode": "experiment",
+    "data": {
+      "network": "example-woof-devnet",
+      "genesis_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "genesis_unix_ns": "1799988000000000000",
+      "slot_ns": "12000000000",
+      "client_commit": "example-client-commit",
+      "prover_revision": "example-prover-revision",
+      "proof_parameters": {
+        "log_inverse_rate": 2
+      },
+      "hardware_ref": "deployment/node-a",
+      "metrics_node_ref": "node-a",
+      "effective_prover_threads": 8,
+      "schedule_ref": "deployment/schedule",
+      "instrumentation_revision": "example-instrumentation",
+      "hooks": {
+        "validation_start": "example:validation_worker_entry",
+        "validation_finish": "example:validation_result",
+        "usable": "example:proposal_pool_insert",
+        "backend_start": "example:backend_call",
+        "backend_finish": "example:backend_return",
+        "backend_scope": "One native lean_vm::aggregate invocation; includes internal lock wait, excludes wrapper conversion.",
+        "caller_scope": "Async submit to resolution, including worker queue and conversion; absent when synchronous.",
+        "proof_verify_scope": "Native verifier call elapsed, including internal waiting; not CPU time.",
+        "validation_batching": "individual",
+        "validation_batch": "Not applicable: illustrative individual validation path."
+      },
+      "unavailable": [],
+      "aggregate_transports": {
+        "waggle": {
+          "identity_rule": "woof-aggregate-id-v1",
+          "receipt": {
+            "code_location": "fixture:reconstruction_complete",
+            "decompression": "before",
+            "deduplication": "before"
+          },
+          "incomplete_receive": {
+            "coverage": "observed",
+            "code_location": "fixture:native_tracker_terminal"
+          },
+          "publish": {
+            "code_location": "fixture:adapter_handoff, origin_begin, origin_result",
+            "acceptance": "origin_admission",
+            "origin_dispatch": "fixture:first_peer_queue_accept"
+          },
+          "reconstruction": {
+            "coverage": "observed",
+            "code_location": "fixture:final_valid_chunk_retained",
+            "condition": "All 64 validated proof indices and validated signed header retained."
+          },
+          "piece_progress": {
+            "coverage": "observed",
+            "code_location": "fixture:header_and_chunk_retained",
+            "sampling_policy": "Fixture cohort, all receive trackers selected at creation.",
+            "format": "woof_all_64_v1"
+          },
+          "dissemination_policy": {
+            "push_phase_ms": 0,
+            "request_delay_ms": 0
+          }
+        }
+      },
+      "wap": {
+        "requests": {
+          "coverage": "observed",
+          "description": "Fixture tracker, all pulls selected."
+        },
+        "request_writes": {
+          "coverage": "observed",
+          "description": "Final frame flush."
+        },
+        "suppression_ready": {
+          "coverage": "observed",
+          "description": "Verified coverage cache update."
+        },
+        "suppression": {
+          "coverage": "observed",
+          "description": "Final coverage query."
+        },
+        "service": {
+          "coverage": "observed",
+          "description": "All fixture bitmaps, shared trace tag."
+        }
+      }
+    },
+    "service_name": "example-client-bn"
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "pq.context",
+    "node_id": "node-b",
+    "process_id": "44444444-4444-4444-8444-444444444444",
+    "event_seq": 101,
+    "context_id": "wap-woof-b",
+    "timestamp_unix_ns": "1800000010000000000",
+    "mode": "experiment",
+    "data": {
+      "network": "example-woof-devnet",
+      "genesis_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "genesis_unix_ns": "1799988000000000000",
+      "slot_ns": "12000000000",
+      "client_commit": "example-other-client-commit",
+      "prover_revision": "example-prover-revision",
+      "proof_parameters": {
+        "log_inverse_rate": 2
+      },
+      "hardware_ref": "deployment/node-b",
+      "metrics_node_ref": "node-b",
+      "effective_prover_threads": 8,
+      "schedule_ref": "deployment/schedule",
+      "instrumentation_revision": "example-other-instrumentation",
+      "hooks": {
+        "validation_start": "example:validation_worker_entry",
+        "validation_finish": "example:validation_result",
+        "usable": "example:proposal_pool_insert",
+        "backend_start": "example:backend_call",
+        "backend_finish": "example:backend_return",
+        "backend_scope": "One native lean_vm::aggregate invocation; includes internal lock wait, excludes wrapper conversion.",
+        "caller_scope": "Async submit to resolution, including worker queue and conversion; absent when synchronous.",
+        "proof_verify_scope": "Native verifier call elapsed, including internal waiting; not CPU time.",
+        "validation_batching": "individual",
+        "validation_batch": "Not applicable: illustrative individual validation path."
+      },
+      "unavailable": [],
+      "aggregate_transports": {
+        "waggle": {
+          "identity_rule": "woof-aggregate-id-v1",
+          "receipt": {
+            "code_location": "fixture:reconstruction_complete",
+            "decompression": "before",
+            "deduplication": "before"
+          },
+          "incomplete_receive": {
+            "coverage": "observed",
+            "code_location": "fixture:native_tracker_terminal"
+          },
+          "publish": {
+            "code_location": "fixture:adapter_handoff, origin_begin, origin_result",
+            "acceptance": "origin_admission",
+            "origin_dispatch": "fixture:first_peer_queue_accept"
+          },
+          "reconstruction": {
+            "coverage": "observed",
+            "code_location": "fixture:final_valid_chunk_retained",
+            "condition": "All 64 validated proof indices and validated signed header retained."
+          },
+          "piece_progress": {
+            "coverage": "observed",
+            "code_location": "fixture:header_and_chunk_retained",
+            "sampling_policy": "Fixture cohort, all receive trackers selected at creation.",
+            "format": "woof_all_64_v1"
+          },
+          "dissemination_policy": {
+            "push_phase_ms": 0,
+            "request_delay_ms": 0
+          }
+        }
+      },
+      "wap": {
+        "requests": {
+          "coverage": "observed",
+          "description": "Fixture tracker, all pulls selected."
+        },
+        "request_writes": {
+          "coverage": "observed",
+          "description": "Final frame flush."
+        },
+        "suppression_ready": {
+          "coverage": "observed",
+          "description": "Verified coverage cache update."
+        },
+        "suppression": {
+          "coverage": "observed",
+          "description": "Final coverage query."
+        },
+        "service": {
+          "coverage": "observed",
+          "description": "All fixture bitmaps, shared trace tag."
+        }
+      }
+    },
+    "service_name": "example-other-client-bn"
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "pq.aggregate_receive_incomplete",
+    "node_id": "node-b",
+    "process_id": "44444444-4444-4444-8444-444444444444",
+    "event_seq": 102,
+    "context_id": "wap-woof-b",
+    "timestamp_unix_ns": "1800000010270000000",
+    "mode": "experiment",
+    "data": {
+      "message": {
+        "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+        "transport": "waggle",
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
+      },
+      "tracking": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "id": "woof-track-1"
+      },
+      "terminal": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010270000000",
+        "mono_ns": "270000000"
+      },
+      "outcome": "failed",
+      "reason": "assembly_error",
+      "reconstruction_ready": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010250000000",
+        "mono_ns": "250000000"
+      },
+      "waggle_progress": {
+        "format": "woof_all_64_v1",
+        "header_ready": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010189000000",
+          "mono_ns": "189000000"
+        },
+        "first_valid_piece": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010190000000",
+          "mono_ns": "190000000"
+        },
+        "piece_offsets_us": [0, 10400, 0, 31200, 41600, 800, 11200, 21600, 32000, 42400, 1600, 12000, 22400, 32800, 43200, 2400, 12800, 60000, 33600, 44000, 3200, 13600, 24000, 34400, 44800, 4000, 14400, 24800, 35200, 45600, 4800, 15200, 25600, 36000, 46400, 5600, 16000, 26400, 36800, 47200, 6400, 16800, 27200, 37600, 48000, 7200, 17600, 28000, 38400, 48800, 8000, 18400, 28800, 39200, 49600, 8800, 19200, 29600, 40000, 50400, 9600, 20000, 30400, 40800]
+      },
+      "wap_requests": {
+        "started": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "mono_ns": "160000000",
+          "unix_ns": "1800000010160000000"
+        },
+        "sample": "ordinary",
+        "first_available_us": [0, 1000, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295],
+        "first_request_us": [2000, 2000, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295],
+        "first_write_us": [3000, 3000, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295],
+        "providers_at_request": [1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "retries": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "timeouts": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    },
+    "service_name": "example-other-client-bn"
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "pq.aggregate_received",
+    "node_id": "node-b",
+    "process_id": "44444444-4444-4444-8444-444444444444",
+    "event_seq": 103,
+    "context_id": "wap-woof-b",
+    "timestamp_unix_ns": "1800000010300000000",
+    "mode": "experiment",
+    "data": {
+      "message": {
+        "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+        "transport": "waggle",
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
+      },
+      "attempt": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "id": "woof-recv-1"
+      },
+      "received": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010300000000",
+        "mono_ns": "300000000"
+      },
+      "tracking": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "id": "woof-track-2"
+      },
+      "reconstruction_ready": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010295000000",
+        "mono_ns": "295000000"
+      },
+      "waggle_progress": {
+        "format": "woof_all_64_v1",
+        "header_ready": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010234000000",
+          "mono_ns": "234000000"
+        },
+        "first_valid_piece": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010235000000",
+          "mono_ns": "235000000"
+        },
+        "piece_offsets_us": [0, 10400, 0, 31200, 41600, 800, 11200, 21600, 32000, 42400, 1600, 12000, 22400, 32800, 43200, 2400, 12800, 60000, 33600, 44000, 3200, 13600, 24000, 34400, 44800, 4000, 14400, 24800, 35200, 45600, 4800, 15200, 25600, 36000, 46400, 5600, 16000, 26400, 36800, 47200, 6400, 16800, 27200, 37600, 48000, 7200, 17600, 28000, 38400, 48800, 8000, 18400, 28800, 39200, 49600, 8800, 19200, 29600, 40000, 50400, 9600, 20000, 30400, 40800]
+      },
+      "wap_requests": {
+        "started": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "mono_ns": "225000000",
+          "unix_ns": "1800000010225000000"
+        },
+        "sample": "both",
+        "first_available_us": [0, 1000, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295],
+        "first_request_us": [2000, 2000, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295],
+        "first_write_us": [3000, 3000, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295],
+        "providers_at_request": [1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "retries": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "timeouts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "first_write_tags": ["0xabababababababababababababababab", "0xabababababababababababababababab", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]
+      }
+    },
+    "service_name": "example-other-client-bn"
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "pq.wap_service",
+    "node_id": "node-a",
+    "process_id": "33333333-3333-4333-8333-333333333333",
+    "event_seq": 102,
+    "context_id": "wap-woof-a",
+    "timestamp_unix_ns": "1800000010232000000",
+    "mode": "experiment",
+    "data": {
+      "message": {
+        "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+        "transport": "waggle",
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
+      },
+      "request_tag": "0xabababababababababababababababab",
+      "request_received": {
+        "process_id": "33333333-3333-4333-8333-333333333333",
+        "mono_ns": "230000000",
+        "unix_ns": "1800000010230000000"
+      },
+      "requested_indices": [0, 1],
+      "response_offsets_us": [1000, 4294967295],
+      "terminal": {
+        "process_id": "33333333-3333-4333-8333-333333333333",
+        "mono_ns": "232000000",
+        "unix_ns": "1800000010232000000"
+      }
+    },
+    "service_name": "example-client-bn"
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "pq.duty_completed",
+    "node_id": "node-b",
+    "process_id": "44444444-4444-4444-8444-444444444444",
+    "event_seq": 105,
+    "context_id": "wap-woof-b",
+    "timestamp_unix_ns": "1800000010400000000",
+    "mode": "experiment",
+    "data": {
+      "duty": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "id": "later-wave"
+      },
+      "kind": "committee",
+      "slot": 1000,
+      "revision": 0,
+      "outcome": "suppressed",
+      "reason": "already_covered",
+      "collection_closed": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "mono_ns": "150000000",
+        "unix_ns": "1800000010150000000"
+      },
+      "terminal": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "mono_ns": "400000000",
+        "unix_ns": "1800000010400000000"
+      },
+      "wap_suppression": {
+        "checked": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "mono_ns": "375000000",
+          "unix_ns": "1800000010375000000"
+        },
+        "decision": "suppress",
+        "covering_message": {
+          "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+          "transport": "waggle",
+          "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+          "slot": 1000,
+          "aggregator_index": 42
+        }
+      }
+    },
+    "service_name": "example-other-client-bn"
+  },
+  {
+    "schema_version": "eth.telemetry/0.6",
+    "event_name": "pq.aggregate_processed",
+    "node_id": "node-b",
+    "process_id": "44444444-4444-4444-8444-444444444444",
+    "event_seq": 104,
+    "context_id": "wap-woof-b",
+    "timestamp_unix_ns": "1800000010334000000",
+    "mode": "experiment",
+    "data": {
+      "message": {
+        "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
+        "transport": "waggle",
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
+      },
+      "attempt": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "id": "woof-recv-1"
+      },
+      "receipt_attempt": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "id": "woof-recv-1"
+      },
+      "started": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010305000000",
+        "mono_ns": "305000000"
+      },
+      "finished": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010325000000",
+        "mono_ns": "325000000"
+      },
+      "usable": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010333000000",
+        "mono_ns": "333000000"
+      },
+      "pool_outcome": "inserted",
+      "reason": "none",
+      "proof_verify_ns": "15000000",
+      "proof_verify_scope": "backend",
+      "metadata_status": "decoded",
+      "vote": {
+        "slot": 1000,
+        "committee_index": 0,
+        "attestation_data_root": "0x3333333333333333333333333333333333333333333333333333333333333333",
+        "signers": 128,
+        "aggregation_bits": {
+          "bit_length": 128,
+          "ssz": "0xffffffffffffffffffffffffffffffff01"
+        },
+        "committee": {
+          "members": 128,
+          "state_root": "0x5555555555555555555555555555555555555555555555555555555555555555"
+        }
+      },
+      "sizes": {
+        "ssz_bytes": {
+          "missing": "not_exposed"
+        },
+        "compressed_payload_bytes": {
+          "missing": "not_exposed"
+        },
+        "proof_bytes": 180000
+      },
+      "decision_stage": "validation",
+      "outcome": "accepted",
+      "submitted": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010285000000",
+        "mono_ns": "285000000"
+      },
+      "admission": {
+        "outcome": "accepted",
+        "at": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010287000000",
+          "mono_ns": "287000000"
+        }
+      },
+      "closed": {
+        "cause": "resolved",
+        "at": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010334000000",
+          "mono_ns": "334000000"
+        }
+      },
+      "wap_suppression_ready": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "mono_ns": "324000000",
+        "unix_ns": "1800000010324000000"
+      }
+    },
+    "service_name": "example-other-client-bn"
+  }
+]

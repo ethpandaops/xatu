@@ -15,7 +15,7 @@ use xatu_proto::{
 use super::{
     events,
     types::{MISSING_KEY, NOT_EXPOSED, point, point_missing, point_time, reference, time_of, val},
-    wire05,
+    wap, wire05,
 };
 use crate::otlp::{
     decode::{Decoder, HEX, Object, ROOT, variant},
@@ -25,7 +25,7 @@ use crate::otlp::{
 const WAGGLE: &str = "waggle";
 const WOOF_RULE: &str = "woof-aggregate-id-v1";
 const PIECE_FORMAT: &str = "woof_all_64_v1";
-const PIECE_COUNT: usize = 64;
+pub(super) const PIECE_COUNT: usize = 64;
 const NOT_REACHED: &str = "not_reached";
 
 pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> Context {
@@ -37,6 +37,7 @@ pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> Context {
         hooks
     });
     context.aggregate_transports = aggregate_transports(o);
+    context.wap = wap::context(o, context.aggregate_transports.as_ref());
     context.unavailable = events::context_unavailable(o);
     for (field, present) in [
         (
@@ -53,7 +54,7 @@ pub(super) fn context(o: &Object<'_>, r: &Record<'_>) -> Context {
     context
 }
 
-fn message_fields(o: &Object<'_>, allow_not_created: bool) -> Message {
+pub(super) fn message_fields(o: &Object<'_>, allow_not_created: bool) -> Message {
     let mut m = Message {
         topic: o.string("topic", true),
         transport: o.enumeration("transport", true, &["gossipsub", WAGGLE]),
@@ -82,13 +83,16 @@ fn message(o: &Object<'_>, allow_not_created: bool) -> Option<Message> {
 }
 
 pub(super) fn aggregate_processed(o: &Object<'_>, r: &Record<'_>) -> AggregateProcessed {
-    let e = wire05::aggregate_processed_fields(o, r, message(o, false));
+    let mut e = wire05::aggregate_processed_fields(o, r, message(o, false));
+    e.wap_suppression_ready = wap::suppression_ready(o, &e);
     check_metadata(o, e.message.as_ref(), e.vote.as_ref(), e.sizes.as_ref());
     e
 }
 
 pub(super) fn duty_completed(o: &Object<'_>, r: &Record<'_>) -> DutyCompleted {
-    events::duty_completed_fields(o, r, |message| message_fields(message, false))
+    let mut e = events::duty_completed_fields(o, r, |message| message_fields(message, false));
+    e.wap_suppression = wap::suppression(o, &e);
+    e
 }
 
 pub(super) fn aggregate_publication(o: &Object<'_>, r: &Record<'_>) -> AggregatePublication {
@@ -311,7 +315,11 @@ fn duration_ms(o: &Object<'_>, key: &str) -> (Option<UInt32Value>, String) {
     }
 }
 
-fn uint32(d: &Decoder, path: &str, value: &opentelemetry_proto::tonic::common::v1::AnyValue) -> Option<u32> {
+pub(super) fn uint32(
+    d: &Decoder,
+    path: &str,
+    value: &opentelemetry_proto::tonic::common::v1::AnyValue,
+) -> Option<u32> {
     let Some(Value::IntValue(integer)) = variant(Some(value)) else {
         d.fail(path, format_args!("want an OTLP integer"));
         return None;
@@ -368,16 +376,15 @@ pub(super) fn aggregate_received(o: &Object<'_>, r: &Record<'_>) -> AggregateRec
                 format_args!("tracker and complete receipt identities must differ"),
             );
         }
-        check_readiness(
-            o,
-            &Receive {
-                tracking: e.tracking.as_ref(),
-                occurrence: e.received.as_ref(),
-                ready: e.reconstruction_ready.as_ref(),
-                progress: e.waggle_progress.as_ref(),
-                reached: true,
-            },
-        );
+        let receive = Receive {
+            tracking: e.tracking.as_ref(),
+            occurrence: e.received.as_ref(),
+            ready: e.reconstruction_ready.as_ref(),
+            progress: e.waggle_progress.as_ref(),
+            reached: true,
+        };
+        check_readiness(o, &receive);
+        e.wap_requests = wap::requests(o, &receive);
     }
     e
 }
@@ -420,21 +427,20 @@ pub(super) fn aggregate_receive_incomplete(o: &Object<'_>, r: &Record<'_>) -> Ag
         };
         e.reconstruction_ready = receive_point(o, "reconstruction_ready", allowed_missing);
         e.waggle_progress = waggle_progress(o);
-        check_readiness(
-            o,
-            &Receive {
-                tracking: e.tracking.as_ref(),
-                occurrence: e.terminal.as_ref(),
-                ready: e.reconstruction_ready.as_ref(),
-                progress: e.waggle_progress.as_ref(),
-                reached: assembly_error,
-            },
-        );
+        let receive = Receive {
+            tracking: e.tracking.as_ref(),
+            occurrence: e.terminal.as_ref(),
+            ready: e.reconstruction_ready.as_ref(),
+            progress: e.waggle_progress.as_ref(),
+            reached: assembly_error,
+        };
+        check_readiness(o, &receive);
+        e.wap_requests = wap::requests(o, &receive);
     }
     e
 }
 
-fn is_waggle(message: Option<&Message>) -> bool {
+pub(super) fn is_waggle(message: Option<&Message>) -> bool {
     message.is_some_and(|m| m.transport == WAGGLE)
 }
 
@@ -447,11 +453,11 @@ fn check_occurrence(o: &Object<'_>, r: &Record<'_>, key: &str, at: Option<&Time>
     }
 }
 
-struct Receive<'a> {
-    tracking: Option<&'a Ref>,
-    occurrence: Option<&'a Time>,
-    ready: Option<&'a Point>,
-    progress: Option<&'a WaggleProgress>,
+pub(super) struct Receive<'a> {
+    pub(super) tracking: Option<&'a Ref>,
+    pub(super) occurrence: Option<&'a Time>,
+    pub(super) ready: Option<&'a Point>,
+    pub(super) progress: Option<&'a WaggleProgress>,
     reached: bool,
 }
 
@@ -475,7 +481,7 @@ fn check_readiness(o: &Object<'_>, receive: &Receive<'_>) {
     }
 }
 
-fn mono(t: &Time) -> u64 {
+pub(super) fn mono(t: &Time) -> u64 {
     val(t.mono_ns.as_ref())
 }
 

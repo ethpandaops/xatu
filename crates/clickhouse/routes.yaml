@@ -1459,6 +1459,11 @@ tables:
       workload_vote_slots: payload.workload.vote_slots.slots
       workload_vote_slots_present: is_set(payload.workload.vote_slots)
       claims_present: is_set(payload.claims)
+  otel_pq_wap_service:
+    events: [OTEL_PQ_WAP_SERVICE]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
   otel_pq_validation_batch:
     events: [OTEL_PQ_VALIDATION_BATCH]
     telemetry: true

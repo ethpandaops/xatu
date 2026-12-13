@@ -72,6 +72,8 @@ func (b *otelPqAggregateProcessedBatch) FlattenTo(event *xatu.DecoratedEvent) er
 	b.MessageAggregatorIndex.Append(nullUInt(message.GetAggregatorIndex()))
 	b.MessageWoofHeaderRoot.Append(nullFixed(message.GetWoofHeaderRoot()))
 
+	appendPQNullablePoint(p.GetWapSuppressionReady(), b.WapSuppressionReadyDateTime, b.WapSuppressionReadyMonoNs, b.WapSuppressionReadyProcessID, b.WapSuppressionReadyMissing)
+
 	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++

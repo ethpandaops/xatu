@@ -2957,6 +2957,7 @@ message Event {
     OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE = 187;
     OTEL_CL_TRAFFIC_OBJECT_BYTES = 188;
     OTEL_CL_ATTESTATION_SUBSCRIPTION = 191;
+    OTEL_PQ_WAP_SERVICE = 192;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3852,6 +3853,8 @@ message DecoratedEvent {
         [ json_name = "OTEL_CL_TRAFFIC_OBJECT_BYTES" ];
     xatu.telemetry.cl.AttestationSubscription otel_cl_attestation_subscription = 312
         [ json_name = "OTEL_CL_ATTESTATION_SUBSCRIPTION" ];
+    xatu.telemetry.pq.WapService otel_pq_wap_service = 313
+        [ json_name = "OTEL_PQ_WAP_SERVICE" ];
   };
 }
 

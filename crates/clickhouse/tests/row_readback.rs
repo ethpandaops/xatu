@@ -41,20 +41,21 @@ fn one_copy() -> usize {
     1
 }
 
-fn fixture() -> anyhow::Result<Fixture> {
-    let mut yaml: serde_yaml::Value = serde_yaml::from_str(include_str!("fixtures/row_contract.yaml"))?;
+fn fixture(source: &str) -> anyhow::Result<Fixture> {
+    let mut yaml: serde_yaml::Value = serde_yaml::from_str(source)?;
     yaml.apply_merge()?;
     Ok(serde_yaml::from_value(yaml)?)
 }
 
 async fn write_and_read_back(
     dsn: &str,
+    cases: Vec<Case>,
 ) -> anyhow::Result<BTreeMap<String, (Expected, Vec<BTreeMap<String, String>>)>> {
     let admin = xatu_clickhouse::dsn::client(dsn)?;
     let schema = admin.database().to_string();
     let database = format!("xatu_row_readback_{}", uuid::Uuid::new_v4().simple());
     admin.execute(&format!("CREATE DATABASE {database}")).await?;
-    let result = write_and_read_back_into(dsn, &admin, &schema, &database).await;
+    let result = write_and_read_back_into(dsn, &admin, &schema, &database, cases).await;
     admin.execute(&format!("DROP DATABASE {database} SYNC")).await?;
     result
 }
@@ -64,10 +65,11 @@ async fn write_and_read_back_into(
     admin: &xatu_clickhouse::Client,
     schema: &str,
     database: &str,
+    cases: Vec<Case>,
 ) -> anyhow::Result<BTreeMap<String, (Expected, Vec<BTreeMap<String, String>>)>> {
     let mut expected: BTreeMap<String, Expected> = BTreeMap::new();
     let mut events = Vec::new();
-    for case in fixture()?.cases {
+    for case in cases {
         if case.readback.is_empty() {
             continue;
         }
@@ -166,14 +168,19 @@ async fn write_and_read_back_into(
 }
 
 async fn assert_rows_read_back(dsn: &str) -> anyhow::Result<()> {
-    let read = write_and_read_back(dsn).await?;
-    assert!(
-        read.len() >= 6,
-        "the fixture reads back at least six tables, got {:?}",
-        read.keys().collect::<Vec<_>>()
-    );
-    for (table, (want, got)) in read {
-        assert_eq!(got, want.rows, "{table}");
+    for source in [
+        include_str!("fixtures/row_contract.yaml"),
+        include_str!("fixtures/wap_row_contract.yaml"),
+    ] {
+        let read = write_and_read_back(dsn, fixture(source)?.cases).await?;
+        assert!(
+            read.len() >= 6,
+            "the fixture reads back at least six tables, got {:?}",
+            read.keys().collect::<Vec<_>>()
+        );
+        for (table, (want, got)) in read {
+            assert_eq!(got, want.rows, "{table}");
+        }
     }
     Ok(())
 }

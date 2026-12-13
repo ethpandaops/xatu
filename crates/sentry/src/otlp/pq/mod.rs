@@ -3,6 +3,7 @@
 
 mod events;
 mod types;
+mod wap;
 mod wire05;
 mod wire06;
 
@@ -71,6 +72,11 @@ pub(super) fn converters() -> Vec<Converter> {
             "pq.aggregate_receive_incomplete",
             OtelPqAggregateReceiveIncomplete,
             wire06::aggregate_receive_incomplete => [SCHEMA_VERSION_06],
+        ),
+        &converters!(
+            "pq.wap_service",
+            OtelPqWapService,
+            wap::service => [SCHEMA_VERSION_06],
         ),
         &converters!(
             "pq.validation_batch",

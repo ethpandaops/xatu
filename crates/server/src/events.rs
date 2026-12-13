@@ -226,6 +226,7 @@ telemetry! {
         "OTEL_PQ_CONTEXT" => OtelPqContext,
         "OTEL_PQ_AGGREGATE_RECEIVED" => OtelPqAggregateReceived,
         "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE" => OtelPqAggregateReceiveIncomplete,
+        "OTEL_PQ_WAP_SERVICE" => OtelPqWapService,
         "OTEL_PQ_AGGREGATE_PROCESSED" => OtelPqAggregateProcessed,
         "OTEL_PQ_AGGREGATE_PUBLISHED" => OtelPqAggregatePublished,
         "OTEL_PQ_VALIDATION_BATCH" => OtelPqValidationBatch,
@@ -629,6 +630,13 @@ mod tests {
             Err("OTEL_PQ_CONTEXT event failed validation: OTEL_PQ_CONTEXT telemetry envelope is missing process_id or event_seq".into())
         );
         assert!(validate("OTEL_PQ_CONTEXT", &DecoratedEvent::default()).is_err());
+
+        let wap_service = event(Data::OtelPqWapService(pq::WapService {
+            envelope: Some(envelope.clone()),
+            ..Default::default()
+        }));
+        assert!(validate("OTEL_PQ_WAP_SERVICE", &wap_service).is_ok());
+        assert!(validate("OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE", &wap_service).is_err());
 
         let object_bytes = event(Data::OtelClTrafficObjectBytes(cl::TrafficObjectBytes {
             envelope: Some(envelope.clone()),

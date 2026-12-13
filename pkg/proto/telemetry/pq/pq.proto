@@ -268,6 +268,59 @@ message WaggleProgress {
   repeated uint32 piece_offsets_us = 4 [ json_name = "piece_offsets_us" ];
 }
 
+// WapHook declares a capture boundary, its coverage and its sampling or correlation rule.
+message WapHook {
+  string coverage = 1 [ json_name = "coverage" ];
+  string description = 2 [ json_name = "description" ];
+}
+
+// Wap is the independent coverage declaration in pq.context.
+message Wap {
+  WapHook requests = 1 [ json_name = "requests" ];
+  WapHook request_writes = 2 [ json_name = "request_writes" ];
+  WapHook suppression_ready = 3 [ json_name = "suppression_ready" ];
+  WapHook suppression = 4 [ json_name = "suppression" ];
+  WapHook service = 5 [ json_name = "service" ];
+}
+
+// WapRequests records selected tracker diagnostics in native piece index order.
+message WapRequests {
+  Time started = 1 [ json_name = "started" ];
+  string sample = 2 [ json_name = "sample" ];
+  // Offsets are relative to Started. UInt32 max means unreached at closure.
+  repeated uint32 first_available_us = 3 [ json_name = "first_available_us" ];
+  string first_available_us_missing = 4 [ json_name = "first_available_us_missing" ];
+  repeated uint32 first_request_us = 5 [ json_name = "first_request_us" ];
+  repeated uint32 first_write_us = 6 [ json_name = "first_write_us" ];
+  string first_write_us_missing = 7 [ json_name = "first_write_us_missing" ];
+  // Empty vectors with a missing reason represent unavailable hooks.
+  repeated uint32 providers_at_request = 8 [ json_name = "providers_at_request" ];
+  string providers_at_request_missing = 9 [ json_name = "providers_at_request_missing" ];
+  repeated uint32 retries = 10 [ json_name = "retries" ];
+  string retries_missing = 11 [ json_name = "retries_missing" ];
+  repeated uint32 timeouts = 12 [ json_name = "timeouts" ];
+  string timeouts_missing = 13 [ json_name = "timeouts_missing" ];
+  repeated string first_write_tags = 14 [ json_name = "first_write_tags" ];
+}
+
+// WapSuppression is the decisive check for a committee duty revision.
+message WapSuppression {
+  Time checked = 1 [ json_name = "checked" ];
+  string decision = 2 [ json_name = "decision" ];
+  Message covering_message = 3 [ json_name = "covering_message" ];
+}
+
+// WapService describes one sampled provider-side request bitmap.
+message WapService {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Message message = 2 [ json_name = "message" ];
+  Time request_received = 3 [ json_name = "request_received" ];
+  repeated uint32 requested_indices = 4 [ json_name = "requested_indices" ];
+  repeated uint32 response_offsets_us = 5 [ json_name = "response_offsets_us" ];
+  string request_tag = 6 [ json_name = "request_tag" ];
+  Time terminal = 7 [ json_name = "terminal" ];
+}
+
 // Context is the pq.context event.
 message Context {
   xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
@@ -288,6 +341,7 @@ message Context {
   Hooks hooks = 15 [ json_name = "hooks" ];
   repeated string unavailable = 16 [ json_name = "unavailable" ];
   AggregateTransports aggregate_transports = 17 [ json_name = "aggregate_transports" ];
+  Wap wap = 18 [ json_name = "wap" ];
 }
 
 // AggregateReceived is the pq.aggregate_received event.
@@ -299,6 +353,7 @@ message AggregateReceived {
   Ref tracking = 5 [ json_name = "tracking" ];
   Point reconstruction_ready = 6 [ json_name = "reconstruction_ready" ];
   WaggleProgress waggle_progress = 7 [ json_name = "waggle_progress" ];
+  WapRequests wap_requests = 8 [ json_name = "wap_requests" ];
 }
 
 // AggregateReceiveIncomplete closes native tracking without a complete application delivery.
@@ -311,6 +366,7 @@ message AggregateReceiveIncomplete {
   string reason = 6 [ json_name = "reason" ];
   Point reconstruction_ready = 7 [ json_name = "reconstruction_ready" ];
   WaggleProgress waggle_progress = 8 [ json_name = "waggle_progress" ];
+  WapRequests wap_requests = 9 [ json_name = "wap_requests" ];
 }
 
 // AggregateProcessed is the pq.aggregate_processed event.
@@ -343,6 +399,7 @@ message AggregateProcessed {
   string decision_stage = 23 [ json_name = "decision_stage" ];
   string pool_reason = 24 [ json_name = "pool_reason" ];
   Closed closed = 25 [ json_name = "closed" ];
+  Point wap_suppression_ready = 26 [ json_name = "wap_suppression_ready" ];
 }
 
 // Admission is the queue disposition of a submission: accepted or rejected
@@ -508,6 +565,7 @@ message DutyCompleted {
   SlotClaimsList claims_by_slot = 20 [ json_name = "claims_by_slot" ];
   // Actual abandonment cutoff, present only for wire 0.4 missed_deadline.
   google.protobuf.UInt64Value deadline_unix_ns = 21 [ json_name = "deadline_unix_ns" ];
+  WapSuppression wap_suppression = 22 [ json_name = "wap_suppression" ];
 }
 
 // AggregateTraffic is the pq.aggregate_traffic event: one second of one

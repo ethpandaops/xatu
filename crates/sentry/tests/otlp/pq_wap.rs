@@ -446,6 +446,33 @@ async fn acceleration_keeps_eligible_controls_active_and_incomplete_trackers() {
 }
 
 #[tokio::test]
+async fn acceleration_preserves_activation_without_accelerated_admissions() {
+    let [_, _, mut row, _] = acceleration_rows();
+    let a = &mut row["data"]["wap_acceleration"];
+    a["strategy"] = json!("redundant");
+    a["duty_revision"] = json!(0);
+    a["max_provider_coverage_at_activation"] = json!({"missing": "not_exposed"});
+    a["accelerated_requests"] = json!("0x0000000000000000");
+    a["redundant_requests"] = json!("0x0000000000000000");
+    a["distinct_providers_used"] = json!(0);
+
+    let h = Harness::start().await;
+    let response = h.logs().await.export(batch(&[row])).await.unwrap().into_inner();
+    assert!(response.partial_success.is_none(), "{response:?}");
+    let [event] = h.take_events().try_into().unwrap();
+    let Some(EventData::OtelPqAggregateReceived(receipt)) = event.data else {
+        panic!("receipt")
+    };
+    let a = receipt.wap_acceleration.unwrap();
+    assert!(a.activated_at.is_some());
+    assert_eq!(a.duty_revision.unwrap().value, 0);
+    assert!(a.max_provider_coverage_at_activation.is_none());
+    assert_eq!(a.max_provider_coverage_at_activation_missing, "not_exposed");
+    assert_eq!(a.distinct_providers_used.unwrap().value, 0);
+    assert_eq!(a.max_concurrent_requests[1], 2);
+}
+
+#[tokio::test]
 async fn acceleration_rejects_only_inconsistent_records() {
     let [context, control, active, incomplete] = acceleration_rows();
     let mut bad = Vec::new();

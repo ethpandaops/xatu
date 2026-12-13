@@ -72,6 +72,22 @@ type otelPqAggregateReceivedBatch struct {
 	WaggleProgressFirstValidPieceMissing      *proto.ColNullable[string]
 	WaggleProgressPieceOffsetsUs              *proto.ColArr[uint32]
 	RecordDigest                              proto.ColStr
+	WapRequestsStartedDateTime                *proto.ColNullable[time.Time]
+	WapRequestsStartedMonoNs                  *proto.ColNullable[uint64]
+	WapRequestsStartedProcessID               *proto.ColNullable[string]
+	WapRequestsSample                         *proto.ColNullable[string]
+	WapRequestsFirstAvailableUs               *proto.ColArr[uint32]
+	WapRequestsFirstAvailableUsMissing        *proto.ColNullable[string]
+	WapRequestsFirstRequestUs                 *proto.ColArr[uint32]
+	WapRequestsFirstWriteUs                   *proto.ColArr[uint32]
+	WapRequestsFirstWriteUsMissing            *proto.ColNullable[string]
+	WapRequestsProvidersAtRequest             *proto.ColArr[uint16]
+	WapRequestsProvidersAtRequestMissing      *proto.ColNullable[string]
+	WapRequestsRetries                        *proto.ColArr[uint16]
+	WapRequestsRetriesMissing                 *proto.ColNullable[string]
+	WapRequestsTimeouts                       *proto.ColArr[uint16]
+	WapRequestsTimeoutsMissing                *proto.ColNullable[string]
+	WapRequestsFirstWriteTags                 *proto.ColArr[string]
 	rows                                      int
 }
 
@@ -106,6 +122,22 @@ func newotelPqAggregateReceivedBatch() *otelPqAggregateReceivedBatch {
 		WaggleProgressFirstValidPieceProcessID:    new(proto.ColStr).Nullable(),
 		WaggleProgressFirstValidPieceMissing:      new(proto.ColStr).Nullable(),
 		WaggleProgressPieceOffsetsUs:              proto.NewArray[uint32](new(proto.ColUInt32)),
+		WapRequestsStartedDateTime:                new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WapRequestsStartedMonoNs:                  new(proto.ColUInt64).Nullable(),
+		WapRequestsStartedProcessID:               new(proto.ColStr).Nullable(),
+		WapRequestsSample:                         new(proto.ColStr).Nullable(),
+		WapRequestsFirstAvailableUs:               proto.NewArray[uint32](new(proto.ColUInt32)),
+		WapRequestsFirstAvailableUsMissing:        new(proto.ColStr).Nullable(),
+		WapRequestsFirstRequestUs:                 proto.NewArray[uint32](new(proto.ColUInt32)),
+		WapRequestsFirstWriteUs:                   proto.NewArray[uint32](new(proto.ColUInt32)),
+		WapRequestsFirstWriteUsMissing:            new(proto.ColStr).Nullable(),
+		WapRequestsProvidersAtRequest:             proto.NewArray[uint16](new(proto.ColUInt16)),
+		WapRequestsProvidersAtRequestMissing:      new(proto.ColStr).Nullable(),
+		WapRequestsRetries:                        proto.NewArray[uint16](new(proto.ColUInt16)),
+		WapRequestsRetriesMissing:                 new(proto.ColStr).Nullable(),
+		WapRequestsTimeouts:                       proto.NewArray[uint16](new(proto.ColUInt16)),
+		WapRequestsTimeoutsMissing:                new(proto.ColStr).Nullable(),
+		WapRequestsFirstWriteTags:                 proto.NewArray[string](new(proto.ColStr)),
 	}
 }
 
@@ -221,6 +253,22 @@ func (b *otelPqAggregateReceivedBatch) Input() proto.Input {
 		{Name: "waggle_progress_first_valid_piece_missing", Data: b.WaggleProgressFirstValidPieceMissing},
 		{Name: "waggle_progress_piece_offsets_us", Data: b.WaggleProgressPieceOffsetsUs},
 		{Name: "record_digest", Data: &b.RecordDigest},
+		{Name: "wap_requests_started_date_time", Data: b.WapRequestsStartedDateTime},
+		{Name: "wap_requests_started_mono_ns", Data: b.WapRequestsStartedMonoNs},
+		{Name: "wap_requests_started_process_id", Data: b.WapRequestsStartedProcessID},
+		{Name: "wap_requests_sample", Data: b.WapRequestsSample},
+		{Name: "wap_requests_first_available_us", Data: b.WapRequestsFirstAvailableUs},
+		{Name: "wap_requests_first_available_us_missing", Data: b.WapRequestsFirstAvailableUsMissing},
+		{Name: "wap_requests_first_request_us", Data: b.WapRequestsFirstRequestUs},
+		{Name: "wap_requests_first_write_us", Data: b.WapRequestsFirstWriteUs},
+		{Name: "wap_requests_first_write_us_missing", Data: b.WapRequestsFirstWriteUsMissing},
+		{Name: "wap_requests_providers_at_request", Data: b.WapRequestsProvidersAtRequest},
+		{Name: "wap_requests_providers_at_request_missing", Data: b.WapRequestsProvidersAtRequestMissing},
+		{Name: "wap_requests_retries", Data: b.WapRequestsRetries},
+		{Name: "wap_requests_retries_missing", Data: b.WapRequestsRetriesMissing},
+		{Name: "wap_requests_timeouts", Data: b.WapRequestsTimeouts},
+		{Name: "wap_requests_timeouts_missing", Data: b.WapRequestsTimeoutsMissing},
+		{Name: "wap_requests_first_write_tags", Data: b.WapRequestsFirstWriteTags},
 	}
 }
 
@@ -283,6 +331,22 @@ func (b *otelPqAggregateReceivedBatch) Reset() {
 	b.WaggleProgressFirstValidPieceMissing.Reset()
 	b.WaggleProgressPieceOffsetsUs.Reset()
 	b.RecordDigest.Reset()
+	b.WapRequestsStartedDateTime.Reset()
+	b.WapRequestsStartedMonoNs.Reset()
+	b.WapRequestsStartedProcessID.Reset()
+	b.WapRequestsSample.Reset()
+	b.WapRequestsFirstAvailableUs.Reset()
+	b.WapRequestsFirstAvailableUsMissing.Reset()
+	b.WapRequestsFirstRequestUs.Reset()
+	b.WapRequestsFirstWriteUs.Reset()
+	b.WapRequestsFirstWriteUsMissing.Reset()
+	b.WapRequestsProvidersAtRequest.Reset()
+	b.WapRequestsProvidersAtRequestMissing.Reset()
+	b.WapRequestsRetries.Reset()
+	b.WapRequestsRetriesMissing.Reset()
+	b.WapRequestsTimeouts.Reset()
+	b.WapRequestsTimeoutsMissing.Reset()
+	b.WapRequestsFirstWriteTags.Reset()
 	b.rows = 0
 }
 
@@ -291,7 +355,7 @@ func (b *otelPqAggregateReceivedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 58)
+		row := make(map[string]any, 74)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -454,6 +518,58 @@ func (b *otelPqAggregateReceivedBatch) Snapshot() []map[string]any {
 		}
 		row["waggle_progress_piece_offsets_us"] = b.WaggleProgressPieceOffsetsUs.Row(i)
 		row["record_digest"] = b.RecordDigest.Row(i)
+		if v := b.WapRequestsStartedDateTime.Row(i); v.Set {
+			row["wap_requests_started_date_time"] = v.Value.UnixNano()
+		} else {
+			row["wap_requests_started_date_time"] = nil
+		}
+		if v := b.WapRequestsStartedMonoNs.Row(i); v.Set {
+			row["wap_requests_started_mono_ns"] = v.Value
+		} else {
+			row["wap_requests_started_mono_ns"] = nil
+		}
+		if v := b.WapRequestsStartedProcessID.Row(i); v.Set {
+			row["wap_requests_started_process_id"] = v.Value
+		} else {
+			row["wap_requests_started_process_id"] = nil
+		}
+		if v := b.WapRequestsSample.Row(i); v.Set {
+			row["wap_requests_sample"] = v.Value
+		} else {
+			row["wap_requests_sample"] = nil
+		}
+		row["wap_requests_first_available_us"] = b.WapRequestsFirstAvailableUs.Row(i)
+		if v := b.WapRequestsFirstAvailableUsMissing.Row(i); v.Set {
+			row["wap_requests_first_available_us_missing"] = v.Value
+		} else {
+			row["wap_requests_first_available_us_missing"] = nil
+		}
+		row["wap_requests_first_request_us"] = b.WapRequestsFirstRequestUs.Row(i)
+		row["wap_requests_first_write_us"] = b.WapRequestsFirstWriteUs.Row(i)
+		if v := b.WapRequestsFirstWriteUsMissing.Row(i); v.Set {
+			row["wap_requests_first_write_us_missing"] = v.Value
+		} else {
+			row["wap_requests_first_write_us_missing"] = nil
+		}
+		row["wap_requests_providers_at_request"] = b.WapRequestsProvidersAtRequest.Row(i)
+		if v := b.WapRequestsProvidersAtRequestMissing.Row(i); v.Set {
+			row["wap_requests_providers_at_request_missing"] = v.Value
+		} else {
+			row["wap_requests_providers_at_request_missing"] = nil
+		}
+		row["wap_requests_retries"] = b.WapRequestsRetries.Row(i)
+		if v := b.WapRequestsRetriesMissing.Row(i); v.Set {
+			row["wap_requests_retries_missing"] = v.Value
+		} else {
+			row["wap_requests_retries_missing"] = nil
+		}
+		row["wap_requests_timeouts"] = b.WapRequestsTimeouts.Row(i)
+		if v := b.WapRequestsTimeoutsMissing.Row(i); v.Set {
+			row["wap_requests_timeouts_missing"] = v.Value
+		} else {
+			row["wap_requests_timeouts_missing"] = nil
+		}
+		row["wap_requests_first_write_tags"] = b.WapRequestsFirstWriteTags.Row(i)
 		out[i] = row
 	}
 

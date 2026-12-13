@@ -112,6 +112,10 @@ type otelPqAggregateProcessedBatch struct {
 	MessageAggregatorIndex                    *proto.ColNullable[uint64]
 	MessageWoofHeaderRoot                     *proto.ColNullable[[]byte]
 	RecordDigest                              proto.ColStr
+	WapSuppressionReadyDateTime               *proto.ColNullable[time.Time]
+	WapSuppressionReadyMonoNs                 *proto.ColNullable[uint64]
+	WapSuppressionReadyProcessID              *proto.ColNullable[string]
+	WapSuppressionReadyMissing                *proto.ColNullable[string]
 	rows                                      int
 }
 
@@ -167,6 +171,10 @@ func newotelPqAggregateProcessedBatch() *otelPqAggregateProcessedBatch {
 		MessageSlot:                               new(proto.ColUInt64).Nullable(),
 		MessageAggregatorIndex:                    new(proto.ColUInt64).Nullable(),
 		MessageWoofHeaderRoot:                     route.NewNullableFixedStr(66),
+		WapSuppressionReadyDateTime:               new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WapSuppressionReadyMonoNs:                 new(proto.ColUInt64).Nullable(),
+		WapSuppressionReadyProcessID:              new(proto.ColStr).Nullable(),
+		WapSuppressionReadyMissing:                new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -322,6 +330,10 @@ func (b *otelPqAggregateProcessedBatch) Input() proto.Input {
 		{Name: "message_aggregator_index", Data: b.MessageAggregatorIndex},
 		{Name: "message_woof_header_root", Data: b.MessageWoofHeaderRoot},
 		{Name: "record_digest", Data: &b.RecordDigest},
+		{Name: "wap_suppression_ready_date_time", Data: b.WapSuppressionReadyDateTime},
+		{Name: "wap_suppression_ready_mono_ns", Data: b.WapSuppressionReadyMonoNs},
+		{Name: "wap_suppression_ready_process_id", Data: b.WapSuppressionReadyProcessID},
+		{Name: "wap_suppression_ready_missing", Data: b.WapSuppressionReadyMissing},
 	}
 }
 
@@ -424,6 +436,10 @@ func (b *otelPqAggregateProcessedBatch) Reset() {
 	b.MessageAggregatorIndex.Reset()
 	b.MessageWoofHeaderRoot.Reset()
 	b.RecordDigest.Reset()
+	b.WapSuppressionReadyDateTime.Reset()
+	b.WapSuppressionReadyMonoNs.Reset()
+	b.WapSuppressionReadyProcessID.Reset()
+	b.WapSuppressionReadyMissing.Reset()
 	b.rows = 0
 }
 
@@ -432,7 +448,7 @@ func (b *otelPqAggregateProcessedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 98)
+		row := make(map[string]any, 102)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -727,6 +743,26 @@ func (b *otelPqAggregateProcessedBatch) Snapshot() []map[string]any {
 			row["message_woof_header_root"] = nil
 		}
 		row["record_digest"] = b.RecordDigest.Row(i)
+		if v := b.WapSuppressionReadyDateTime.Row(i); v.Set {
+			row["wap_suppression_ready_date_time"] = v.Value.UnixNano()
+		} else {
+			row["wap_suppression_ready_date_time"] = nil
+		}
+		if v := b.WapSuppressionReadyMonoNs.Row(i); v.Set {
+			row["wap_suppression_ready_mono_ns"] = v.Value
+		} else {
+			row["wap_suppression_ready_mono_ns"] = nil
+		}
+		if v := b.WapSuppressionReadyProcessID.Row(i); v.Set {
+			row["wap_suppression_ready_process_id"] = v.Value
+		} else {
+			row["wap_suppression_ready_process_id"] = nil
+		}
+		if v := b.WapSuppressionReadyMissing.Row(i); v.Set {
+			row["wap_suppression_ready_missing"] = v.Value
+		} else {
+			row["wap_suppression_ready_missing"] = nil
+		}
 		out[i] = row
 	}
 

@@ -69,6 +69,22 @@ pub(crate) struct Batch {
     pub(crate) meta_consensus_implementation: StrCol,
     pub(crate) meta_client_clock_drift: Nullable<Col<i64>>,
     pub(crate) record_digest: StrCol,
+    pub(crate) wap_requests_started_date_time: Nullable<DateTime64<9>>,
+    pub(crate) wap_requests_started_mono_ns: Nullable<Col<u64>>,
+    pub(crate) wap_requests_started_process_id: Nullable<StrCol>,
+    pub(crate) wap_requests_sample: Nullable<StrCol>,
+    pub(crate) wap_requests_first_available_us: Arr<u32>,
+    pub(crate) wap_requests_first_available_us_missing: Nullable<StrCol>,
+    pub(crate) wap_requests_first_request_us: Arr<u32>,
+    pub(crate) wap_requests_first_write_us: Arr<u32>,
+    pub(crate) wap_requests_first_write_us_missing: Nullable<StrCol>,
+    pub(crate) wap_requests_providers_at_request: Arr<u16>,
+    pub(crate) wap_requests_providers_at_request_missing: Nullable<StrCol>,
+    pub(crate) wap_requests_retries: Arr<u16>,
+    pub(crate) wap_requests_retries_missing: Nullable<StrCol>,
+    pub(crate) wap_requests_timeouts: Arr<u16>,
+    pub(crate) wap_requests_timeouts_missing: Nullable<StrCol>,
+    pub(crate) wap_requests_first_write_tags: Arr<String>,
     pub(crate) rows: usize,
 }
 
@@ -186,6 +202,22 @@ impl crate::route::GeneratedBatch for Batch {
         "meta_consensus_implementation",
         "meta_client_clock_drift",
         "record_digest",
+        "wap_requests_started_date_time",
+        "wap_requests_started_mono_ns",
+        "wap_requests_started_process_id",
+        "wap_requests_sample",
+        "wap_requests_first_available_us",
+        "wap_requests_first_available_us_missing",
+        "wap_requests_first_request_us",
+        "wap_requests_first_write_us",
+        "wap_requests_first_write_us_missing",
+        "wap_requests_providers_at_request",
+        "wap_requests_providers_at_request_missing",
+        "wap_requests_retries",
+        "wap_requests_retries_missing",
+        "wap_requests_timeouts",
+        "wap_requests_timeouts_missing",
+        "wap_requests_first_write_tags",
     ];
 
     fn rows(&self) -> usize {
@@ -286,6 +318,38 @@ impl crate::route::GeneratedBatch for Batch {
         self.meta_client_clock_drift
             .encode_into(&mut b, "meta_client_clock_drift")?;
         self.record_digest.encode_into(&mut b, "record_digest")?;
+        self.wap_requests_started_date_time
+            .encode_into(&mut b, "wap_requests_started_date_time")?;
+        self.wap_requests_started_mono_ns
+            .encode_into(&mut b, "wap_requests_started_mono_ns")?;
+        self.wap_requests_started_process_id
+            .encode_into(&mut b, "wap_requests_started_process_id")?;
+        self.wap_requests_sample
+            .encode_into(&mut b, "wap_requests_sample")?;
+        self.wap_requests_first_available_us
+            .encode_into(&mut b, "wap_requests_first_available_us")?;
+        self.wap_requests_first_available_us_missing
+            .encode_into(&mut b, "wap_requests_first_available_us_missing")?;
+        self.wap_requests_first_request_us
+            .encode_into(&mut b, "wap_requests_first_request_us")?;
+        self.wap_requests_first_write_us
+            .encode_into(&mut b, "wap_requests_first_write_us")?;
+        self.wap_requests_first_write_us_missing
+            .encode_into(&mut b, "wap_requests_first_write_us_missing")?;
+        self.wap_requests_providers_at_request
+            .encode_into(&mut b, "wap_requests_providers_at_request")?;
+        self.wap_requests_providers_at_request_missing
+            .encode_into(&mut b, "wap_requests_providers_at_request_missing")?;
+        self.wap_requests_retries
+            .encode_into(&mut b, "wap_requests_retries")?;
+        self.wap_requests_retries_missing
+            .encode_into(&mut b, "wap_requests_retries_missing")?;
+        self.wap_requests_timeouts
+            .encode_into(&mut b, "wap_requests_timeouts")?;
+        self.wap_requests_timeouts_missing
+            .encode_into(&mut b, "wap_requests_timeouts_missing")?;
+        self.wap_requests_first_write_tags
+            .encode_into(&mut b, "wap_requests_first_write_tags")?;
         Ok(b)
     }
 
@@ -445,6 +509,61 @@ impl crate::route::GeneratedBatch for Batch {
                     self.meta_client_clock_drift.snap(i),
                 );
                 r.insert("record_digest".into(), self.record_digest.snap(i));
+                r.insert(
+                    "wap_requests_started_date_time".into(),
+                    self.wap_requests_started_date_time.snap(i),
+                );
+                r.insert(
+                    "wap_requests_started_mono_ns".into(),
+                    self.wap_requests_started_mono_ns.snap(i),
+                );
+                r.insert(
+                    "wap_requests_started_process_id".into(),
+                    self.wap_requests_started_process_id.snap(i),
+                );
+                r.insert("wap_requests_sample".into(), self.wap_requests_sample.snap(i));
+                r.insert(
+                    "wap_requests_first_available_us".into(),
+                    self.wap_requests_first_available_us.snap(i),
+                );
+                r.insert(
+                    "wap_requests_first_available_us_missing".into(),
+                    self.wap_requests_first_available_us_missing.snap(i),
+                );
+                r.insert(
+                    "wap_requests_first_request_us".into(),
+                    self.wap_requests_first_request_us.snap(i),
+                );
+                r.insert(
+                    "wap_requests_first_write_us".into(),
+                    self.wap_requests_first_write_us.snap(i),
+                );
+                r.insert(
+                    "wap_requests_first_write_us_missing".into(),
+                    self.wap_requests_first_write_us_missing.snap(i),
+                );
+                r.insert(
+                    "wap_requests_providers_at_request".into(),
+                    self.wap_requests_providers_at_request.snap(i),
+                );
+                r.insert(
+                    "wap_requests_providers_at_request_missing".into(),
+                    self.wap_requests_providers_at_request_missing.snap(i),
+                );
+                r.insert("wap_requests_retries".into(), self.wap_requests_retries.snap(i));
+                r.insert(
+                    "wap_requests_retries_missing".into(),
+                    self.wap_requests_retries_missing.snap(i),
+                );
+                r.insert("wap_requests_timeouts".into(), self.wap_requests_timeouts.snap(i));
+                r.insert(
+                    "wap_requests_timeouts_missing".into(),
+                    self.wap_requests_timeouts_missing.snap(i),
+                );
+                r.insert(
+                    "wap_requests_first_write_tags".into(),
+                    self.wap_requests_first_write_tags.snap(i),
+                );
                 r
             })
             .collect()
@@ -498,6 +617,11 @@ impl Flatten for Batch {
                         .as_ref()
                         .is_some_and(|x2| x2.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
                 })
+            })
+            || p.wap_requests.as_ref().is_some_and(|x0| {
+                x0.started
+                    .as_ref()
+                    .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
             })
         {
             return Err(invalid("unix_ns beyond the DateTime64(9) range"));
@@ -656,6 +780,97 @@ impl Flatten for Batch {
         );
         self.record_digest
             .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
+        self.wap_requests_started_date_time.push(
+            p.wap_requests
+                .as_ref()
+                .and_then(|x| x.started.as_ref())
+                .and_then(|x| x.unix_ns.as_ref())
+                .map(|v| v.value)
+                .map(UnixNanos),
+        );
+        self.wap_requests_started_mono_ns.push(
+            p.wap_requests
+                .as_ref()
+                .and_then(|x| x.started.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_requests_started_process_id.push(nonempty(
+            p.wap_requests
+                .as_ref()
+                .and_then(|x| x.started.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.wap_requests_sample.push(nonempty(
+            p.wap_requests.as_ref().map_or("", |x| x.sample.as_str()),
+        ));
+        self.wap_requests_first_available_us.push(
+            p.wap_requests
+                .as_ref()
+                .map_or(&[][..], |x| x.first_available_us.as_slice()),
+        );
+        self.wap_requests_first_available_us_missing.push(nonempty(
+            p.wap_requests
+                .as_ref()
+                .map_or("", |x| x.first_available_us_missing.as_str()),
+        ));
+        self.wap_requests_first_request_us.push(
+            p.wap_requests
+                .as_ref()
+                .map_or(&[][..], |x| x.first_request_us.as_slice()),
+        );
+        self.wap_requests_first_write_us.push(
+            p.wap_requests
+                .as_ref()
+                .map_or(&[][..], |x| x.first_write_us.as_slice()),
+        );
+        self.wap_requests_first_write_us_missing.push(nonempty(
+            p.wap_requests
+                .as_ref()
+                .map_or("", |x| x.first_write_us_missing.as_str()),
+        ));
+        self.wap_requests_providers_at_request.push(
+            p.wap_requests
+                .as_ref()
+                .map_or(&[][..], |x| x.providers_at_request.as_slice())
+                .iter()
+                .map(|v| *v as u16)
+                .collect::<Vec<_>>(),
+        );
+        self.wap_requests_providers_at_request_missing.push(nonempty(
+            p.wap_requests
+                .as_ref()
+                .map_or("", |x| x.providers_at_request_missing.as_str()),
+        ));
+        self.wap_requests_retries.push(
+            p.wap_requests
+                .as_ref()
+                .map_or(&[][..], |x| x.retries.as_slice())
+                .iter()
+                .map(|v| *v as u16)
+                .collect::<Vec<_>>(),
+        );
+        self.wap_requests_retries_missing.push(nonempty(
+            p.wap_requests.as_ref().map_or("", |x| x.retries_missing.as_str()),
+        ));
+        self.wap_requests_timeouts.push(
+            p.wap_requests
+                .as_ref()
+                .map_or(&[][..], |x| x.timeouts.as_slice())
+                .iter()
+                .map(|v| *v as u16)
+                .collect::<Vec<_>>(),
+        );
+        self.wap_requests_timeouts_missing.push(nonempty(
+            p.wap_requests
+                .as_ref()
+                .map_or("", |x| x.timeouts_missing.as_str()),
+        ));
+        self.wap_requests_first_write_tags.push(
+            p.wap_requests
+                .as_ref()
+                .map_or(&[][..], |x| x.first_write_tags.as_slice()),
+        );
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

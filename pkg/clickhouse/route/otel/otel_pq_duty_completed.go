@@ -89,6 +89,18 @@ func (b *otelPqDutyCompletedBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.ClaimsBySlotClaims.Append(counts)
 	b.ClaimsBySlotPresent.Append(p.GetClaimsBySlot() != nil)
 
+	wap := p.GetWapSuppression()
+	b.WapSuppressionCheckedDateTime.Append(nullDateTime(wap.GetChecked().GetUnixNs()))
+	b.WapSuppressionCheckedMonoNs.Append(nullUInt(wap.GetChecked().GetMonoNs()))
+	b.WapSuppressionCheckedProcessID.Append(nullString(wap.GetChecked().GetProcessId()))
+	b.WapSuppressionDecision.Append(nullString(wap.GetDecision()))
+	covering := wap.GetCoveringMessage()
+	b.WapSuppressionCoveringMessageTopic.Append(nullString(covering.GetTopic()))
+	b.WapSuppressionCoveringMessageTransport.Append(nullString(covering.GetTransport()))
+	b.WapSuppressionCoveringMessageSlot.Append(nullUInt(covering.GetSlot()))
+	b.WapSuppressionCoveringMessageAggregatorIndex.Append(nullUInt(covering.GetAggregatorIndex()))
+	b.WapSuppressionCoveringMessageWoofHeaderRoot.Append(nullFixed(covering.GetWoofHeaderRoot()))
+
 	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++

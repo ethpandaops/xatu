@@ -122,6 +122,11 @@ type OtelPqAggregateProcessedRow struct {
 	MessageAggregatorIndex *uint64 `ch:"message_aggregator_index" json:"message_aggregator_index"`
 	MessageWoofHeaderRoot *string `ch:"message_woof_header_root" json:"message_woof_header_root"`
 	RecordDigest string `ch:"record_digest" json:"record_digest"`
+	WapSuppressionReadyDateTime *int64 `ch:"wap_suppression_ready_date_time" json:"wap_suppression_ready_date_time"`
+	WapSuppressionReadyDateTimeUnixNano *int64 `ch:"wap_suppression_ready_date_time_unix_nano" json:"wap_suppression_ready_date_time_unix_nano"`
+	WapSuppressionReadyMonoNs *uint64 `ch:"wap_suppression_ready_mono_ns" json:"wap_suppression_ready_mono_ns"`
+	WapSuppressionReadyProcessId *string `ch:"wap_suppression_ready_process_id" json:"wap_suppression_ready_process_id"`
+	WapSuppressionReadyMissing *string `ch:"wap_suppression_ready_missing" json:"wap_suppression_ready_missing"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -337,5 +342,18 @@ func (r *OtelPqAggregateProcessedRow) ToProto() *OtelPqAggregateProcessed {
 		p.MessageWoofHeaderRoot = wrapperspb.String(*r.MessageWoofHeaderRoot)
 	}
 	p.RecordDigest = r.RecordDigest
+	if r.WapSuppressionReadyDateTime != nil {
+		p.WapSuppressionReadyDateTime = wrapperspb.Int64(*r.WapSuppressionReadyDateTime)
+	}
+	if r.WapSuppressionReadyDateTimeUnixNano != nil { p.WapSuppressionReadyDateTimeUnixNano = wrapperspb.Int64(*r.WapSuppressionReadyDateTimeUnixNano) }
+	if r.WapSuppressionReadyMonoNs != nil {
+		p.WapSuppressionReadyMonoNs = wrapperspb.UInt64(*r.WapSuppressionReadyMonoNs)
+	}
+	if r.WapSuppressionReadyProcessId != nil {
+		p.WapSuppressionReadyProcessId = wrapperspb.String(*r.WapSuppressionReadyProcessId)
+	}
+	if r.WapSuppressionReadyMissing != nil {
+		p.WapSuppressionReadyMissing = wrapperspb.String(*r.WapSuppressionReadyMissing)
+	}
 	return p
 }

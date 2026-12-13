@@ -14,116 +14,134 @@ import (
 const otelPqDutyCompletedTableName route.TableName = "otel_pq_duty_completed"
 
 type otelPqDutyCompletedBatch struct {
-	UpdatedDateTime                           proto.ColDateTime
-	EventDateTime                             proto.ColDateTime64
-	NodeID                                    proto.ColStr
-	ServiceName                               proto.ColStr
-	ProcessID                                 proto.ColStr
-	EventSeq                                  proto.ColUInt64
-	ContextID                                 proto.ColStr
-	Mode                                      proto.ColStr
-	SchemaVersion                             proto.ColStr
-	DutyProcessID                             proto.ColStr
-	DutyID                                    proto.ColStr
-	Revision                                  proto.ColUInt64
-	Kind                                      proto.ColStr
-	Slot                                      proto.ColUInt64
-	TerminalDateTime                          proto.ColDateTime64
-	TerminalMonoNs                            proto.ColUInt64
-	TerminalProcessID                         proto.ColStr
-	Outcome                                   proto.ColStr
-	Reason                                    proto.ColStr
-	Late                                      *proto.ColNullable[bool]
-	CollectionClosedDateTime                  *proto.ColNullable[time.Time]
-	CollectionClosedMonoNs                    *proto.ColNullable[uint64]
-	CollectionClosedProcessID                 proto.ColStr
-	CollectionClosedMissing                   proto.ColStr
-	AvailableSigners                          *proto.ColNullable[uint64]
-	SelectedSigners                           *proto.ColNullable[uint64]
-	SelectionTimeDateTime                     *proto.ColNullable[time.Time]
-	SelectionTimeMonoNs                       *proto.ColNullable[uint64]
-	SelectionTimeProcessID                    proto.ColStr
-	SelectionTimeMissing                      proto.ColStr
-	ParentRoot                                *proto.ColNullable[[]byte]
-	SelectedOperationsProcessID               *proto.ColArr[string]
-	SelectedOperationsID                      *proto.ColArr[string]
-	SelectedOperationsPresent                 proto.ColBool
-	ReusedMessagesTopic                       *proto.ColArr[string]
-	ReusedMessagesGossipID                    *proto.ColArr[string]
-	ReusedMessagesPresent                     proto.ColBool
-	PublicationProcessID                      proto.ColStr
-	PublicationID                             proto.ColStr
-	PublishedAtDateTime                       *proto.ColNullable[time.Time]
-	PublishedAtMonoNs                         *proto.ColNullable[uint64]
-	PublishedAtProcessID                      proto.ColStr
-	PublishedAtMissing                        proto.ColStr
-	AttestationRecords                        *proto.ColNullable[uint64]
-	ClaimsBySlotSlot                          *proto.ColArr[uint64]
-	ClaimsBySlotClaims                        *proto.ColArr[uint64]
-	ClaimsBySlotPresent                       proto.ColBool
-	MetaClientName                            proto.ColStr
-	MetaClientVersion                         proto.ColStr
-	MetaClientImplementation                  proto.ColStr
-	MetaClientOS                              proto.ColStr
-	MetaClientIP                              *proto.ColNullable[proto.IPv6]
-	MetaClientGeoCity                         proto.ColStr
-	MetaClientGeoCountry                      proto.ColStr
-	MetaClientGeoCountryCode                  proto.ColStr
-	MetaClientGeoContinentCode                proto.ColStr
-	MetaClientGeoLongitude                    *proto.ColNullable[float64]
-	MetaClientGeoLatitude                     *proto.ColNullable[float64]
-	MetaClientGeoAutonomousSystemNumber       *proto.ColNullable[uint32]
-	MetaClientGeoAutonomousSystemOrganization *proto.ColNullable[string]
-	MetaNetworkName                           proto.ColStr
-	MetaConsensusVersion                      proto.ColStr
-	MetaConsensusVersionMajor                 proto.ColStr
-	MetaConsensusVersionMinor                 proto.ColStr
-	MetaConsensusVersionPatch                 proto.ColStr
-	MetaConsensusImplementation               proto.ColStr
-	MetaClientClockDrift                      *proto.ColNullable[int64]
-	DeadlineDateTime                          *proto.ColNullable[time.Time]
-	ReusedMessagesTransport                   *proto.ColArr[string]
-	ReusedMessagesGossipMessageID             *proto.ColArr[string]
-	ReusedMessagesSlot                        *proto.ColArr[proto.Nullable[uint64]]
-	ReusedMessagesAggregatorIndex             *proto.ColArr[proto.Nullable[uint64]]
-	ReusedMessagesWoofHeaderRoot              *proto.ColArr[string]
-	RecordDigest                              proto.ColStr
-	rows                                      int
+	UpdatedDateTime                              proto.ColDateTime
+	EventDateTime                                proto.ColDateTime64
+	NodeID                                       proto.ColStr
+	ServiceName                                  proto.ColStr
+	ProcessID                                    proto.ColStr
+	EventSeq                                     proto.ColUInt64
+	ContextID                                    proto.ColStr
+	Mode                                         proto.ColStr
+	SchemaVersion                                proto.ColStr
+	DutyProcessID                                proto.ColStr
+	DutyID                                       proto.ColStr
+	Revision                                     proto.ColUInt64
+	Kind                                         proto.ColStr
+	Slot                                         proto.ColUInt64
+	TerminalDateTime                             proto.ColDateTime64
+	TerminalMonoNs                               proto.ColUInt64
+	TerminalProcessID                            proto.ColStr
+	Outcome                                      proto.ColStr
+	Reason                                       proto.ColStr
+	Late                                         *proto.ColNullable[bool]
+	CollectionClosedDateTime                     *proto.ColNullable[time.Time]
+	CollectionClosedMonoNs                       *proto.ColNullable[uint64]
+	CollectionClosedProcessID                    proto.ColStr
+	CollectionClosedMissing                      proto.ColStr
+	AvailableSigners                             *proto.ColNullable[uint64]
+	SelectedSigners                              *proto.ColNullable[uint64]
+	SelectionTimeDateTime                        *proto.ColNullable[time.Time]
+	SelectionTimeMonoNs                          *proto.ColNullable[uint64]
+	SelectionTimeProcessID                       proto.ColStr
+	SelectionTimeMissing                         proto.ColStr
+	ParentRoot                                   *proto.ColNullable[[]byte]
+	SelectedOperationsProcessID                  *proto.ColArr[string]
+	SelectedOperationsID                         *proto.ColArr[string]
+	SelectedOperationsPresent                    proto.ColBool
+	ReusedMessagesTopic                          *proto.ColArr[string]
+	ReusedMessagesGossipID                       *proto.ColArr[string]
+	ReusedMessagesPresent                        proto.ColBool
+	PublicationProcessID                         proto.ColStr
+	PublicationID                                proto.ColStr
+	PublishedAtDateTime                          *proto.ColNullable[time.Time]
+	PublishedAtMonoNs                            *proto.ColNullable[uint64]
+	PublishedAtProcessID                         proto.ColStr
+	PublishedAtMissing                           proto.ColStr
+	AttestationRecords                           *proto.ColNullable[uint64]
+	ClaimsBySlotSlot                             *proto.ColArr[uint64]
+	ClaimsBySlotClaims                           *proto.ColArr[uint64]
+	ClaimsBySlotPresent                          proto.ColBool
+	MetaClientName                               proto.ColStr
+	MetaClientVersion                            proto.ColStr
+	MetaClientImplementation                     proto.ColStr
+	MetaClientOS                                 proto.ColStr
+	MetaClientIP                                 *proto.ColNullable[proto.IPv6]
+	MetaClientGeoCity                            proto.ColStr
+	MetaClientGeoCountry                         proto.ColStr
+	MetaClientGeoCountryCode                     proto.ColStr
+	MetaClientGeoContinentCode                   proto.ColStr
+	MetaClientGeoLongitude                       *proto.ColNullable[float64]
+	MetaClientGeoLatitude                        *proto.ColNullable[float64]
+	MetaClientGeoAutonomousSystemNumber          *proto.ColNullable[uint32]
+	MetaClientGeoAutonomousSystemOrganization    *proto.ColNullable[string]
+	MetaNetworkName                              proto.ColStr
+	MetaConsensusVersion                         proto.ColStr
+	MetaConsensusVersionMajor                    proto.ColStr
+	MetaConsensusVersionMinor                    proto.ColStr
+	MetaConsensusVersionPatch                    proto.ColStr
+	MetaConsensusImplementation                  proto.ColStr
+	MetaClientClockDrift                         *proto.ColNullable[int64]
+	DeadlineDateTime                             *proto.ColNullable[time.Time]
+	ReusedMessagesTransport                      *proto.ColArr[string]
+	ReusedMessagesGossipMessageID                *proto.ColArr[string]
+	ReusedMessagesSlot                           *proto.ColArr[proto.Nullable[uint64]]
+	ReusedMessagesAggregatorIndex                *proto.ColArr[proto.Nullable[uint64]]
+	ReusedMessagesWoofHeaderRoot                 *proto.ColArr[string]
+	RecordDigest                                 proto.ColStr
+	WapSuppressionCheckedDateTime                *proto.ColNullable[time.Time]
+	WapSuppressionCheckedMonoNs                  *proto.ColNullable[uint64]
+	WapSuppressionCheckedProcessID               *proto.ColNullable[string]
+	WapSuppressionDecision                       *proto.ColNullable[string]
+	WapSuppressionCoveringMessageTopic           *proto.ColNullable[string]
+	WapSuppressionCoveringMessageTransport       *proto.ColNullable[string]
+	WapSuppressionCoveringMessageSlot            *proto.ColNullable[uint64]
+	WapSuppressionCoveringMessageAggregatorIndex *proto.ColNullable[uint64]
+	WapSuppressionCoveringMessageWoofHeaderRoot  *proto.ColNullable[[]byte]
+	rows                                         int
 }
 
 func newotelPqDutyCompletedBatch() *otelPqDutyCompletedBatch {
 	return &otelPqDutyCompletedBatch{
-		EventDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		TerminalDateTime:                          func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		Late:                                      new(proto.ColBool).Nullable(),
-		CollectionClosedDateTime:                  new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		CollectionClosedMonoNs:                    new(proto.ColUInt64).Nullable(),
-		AvailableSigners:                          new(proto.ColUInt64).Nullable(),
-		SelectedSigners:                           new(proto.ColUInt64).Nullable(),
-		SelectionTimeDateTime:                     new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		SelectionTimeMonoNs:                       new(proto.ColUInt64).Nullable(),
-		ParentRoot:                                route.NewNullableFixedStr(66),
-		SelectedOperationsProcessID:               proto.NewArray[string](new(proto.ColStr)),
-		SelectedOperationsID:                      proto.NewArray[string](new(proto.ColStr)),
-		ReusedMessagesTopic:                       proto.NewArray[string](new(proto.ColStr)),
-		ReusedMessagesGossipID:                    proto.NewArray[string](new(proto.ColStr)),
-		PublishedAtDateTime:                       new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		PublishedAtMonoNs:                         new(proto.ColUInt64).Nullable(),
-		AttestationRecords:                        new(proto.ColUInt64).Nullable(),
-		ClaimsBySlotSlot:                          proto.NewArray[uint64](new(proto.ColUInt64)),
-		ClaimsBySlotClaims:                        proto.NewArray[uint64](new(proto.ColUInt64)),
-		MetaClientIP:                              new(proto.ColIPv6).Nullable(),
-		MetaClientGeoLongitude:                    new(proto.ColFloat64).Nullable(),
-		MetaClientGeoLatitude:                     new(proto.ColFloat64).Nullable(),
-		MetaClientGeoAutonomousSystemNumber:       new(proto.ColUInt32).Nullable(),
-		MetaClientGeoAutonomousSystemOrganization: new(proto.ColStr).Nullable(),
-		MetaClientClockDrift:                      new(proto.ColInt64).Nullable(),
-		DeadlineDateTime:                          new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
-		ReusedMessagesTransport:                   proto.NewArray[string](new(proto.ColStr)),
-		ReusedMessagesGossipMessageID:             proto.NewArray[string](new(proto.ColStr)),
-		ReusedMessagesSlot:                        proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
-		ReusedMessagesAggregatorIndex:             proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
-		ReusedMessagesWoofHeaderRoot:              proto.NewArray[string](new(proto.ColStr)),
+		EventDateTime:                                func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		TerminalDateTime:                             func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		Late:                                         new(proto.ColBool).Nullable(),
+		CollectionClosedDateTime:                     new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		CollectionClosedMonoNs:                       new(proto.ColUInt64).Nullable(),
+		AvailableSigners:                             new(proto.ColUInt64).Nullable(),
+		SelectedSigners:                              new(proto.ColUInt64).Nullable(),
+		SelectionTimeDateTime:                        new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		SelectionTimeMonoNs:                          new(proto.ColUInt64).Nullable(),
+		ParentRoot:                                   route.NewNullableFixedStr(66),
+		SelectedOperationsProcessID:                  proto.NewArray[string](new(proto.ColStr)),
+		SelectedOperationsID:                         proto.NewArray[string](new(proto.ColStr)),
+		ReusedMessagesTopic:                          proto.NewArray[string](new(proto.ColStr)),
+		ReusedMessagesGossipID:                       proto.NewArray[string](new(proto.ColStr)),
+		PublishedAtDateTime:                          new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		PublishedAtMonoNs:                            new(proto.ColUInt64).Nullable(),
+		AttestationRecords:                           new(proto.ColUInt64).Nullable(),
+		ClaimsBySlotSlot:                             proto.NewArray[uint64](new(proto.ColUInt64)),
+		ClaimsBySlotClaims:                           proto.NewArray[uint64](new(proto.ColUInt64)),
+		MetaClientIP:                                 new(proto.ColIPv6).Nullable(),
+		MetaClientGeoLongitude:                       new(proto.ColFloat64).Nullable(),
+		MetaClientGeoLatitude:                        new(proto.ColFloat64).Nullable(),
+		MetaClientGeoAutonomousSystemNumber:          new(proto.ColUInt32).Nullable(),
+		MetaClientGeoAutonomousSystemOrganization:    new(proto.ColStr).Nullable(),
+		MetaClientClockDrift:                         new(proto.ColInt64).Nullable(),
+		DeadlineDateTime:                             new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		ReusedMessagesTransport:                      proto.NewArray[string](new(proto.ColStr)),
+		ReusedMessagesGossipMessageID:                proto.NewArray[string](new(proto.ColStr)),
+		ReusedMessagesSlot:                           proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
+		ReusedMessagesAggregatorIndex:                proto.NewArray[proto.Nullable[uint64]](new(proto.ColUInt64).Nullable()),
+		ReusedMessagesWoofHeaderRoot:                 proto.NewArray[string](new(proto.ColStr)),
+		WapSuppressionCheckedDateTime:                new(proto.ColDateTime64).WithPrecision(proto.Precision(9)).Nullable(),
+		WapSuppressionCheckedMonoNs:                  new(proto.ColUInt64).Nullable(),
+		WapSuppressionCheckedProcessID:               new(proto.ColStr).Nullable(),
+		WapSuppressionDecision:                       new(proto.ColStr).Nullable(),
+		WapSuppressionCoveringMessageTopic:           new(proto.ColStr).Nullable(),
+		WapSuppressionCoveringMessageTransport:       new(proto.ColStr).Nullable(),
+		WapSuppressionCoveringMessageSlot:            new(proto.ColUInt64).Nullable(),
+		WapSuppressionCoveringMessageAggregatorIndex: new(proto.ColUInt64).Nullable(),
+		WapSuppressionCoveringMessageWoofHeaderRoot:  route.NewNullableFixedStr(66),
 	}
 }
 
@@ -255,6 +273,15 @@ func (b *otelPqDutyCompletedBatch) Input() proto.Input {
 		{Name: "reused_messages_aggregator_index", Data: b.ReusedMessagesAggregatorIndex},
 		{Name: "reused_messages_woof_header_root", Data: b.ReusedMessagesWoofHeaderRoot},
 		{Name: "record_digest", Data: &b.RecordDigest},
+		{Name: "wap_suppression_checked_date_time", Data: b.WapSuppressionCheckedDateTime},
+		{Name: "wap_suppression_checked_mono_ns", Data: b.WapSuppressionCheckedMonoNs},
+		{Name: "wap_suppression_checked_process_id", Data: b.WapSuppressionCheckedProcessID},
+		{Name: "wap_suppression_decision", Data: b.WapSuppressionDecision},
+		{Name: "wap_suppression_covering_message_topic", Data: b.WapSuppressionCoveringMessageTopic},
+		{Name: "wap_suppression_covering_message_transport", Data: b.WapSuppressionCoveringMessageTransport},
+		{Name: "wap_suppression_covering_message_slot", Data: b.WapSuppressionCoveringMessageSlot},
+		{Name: "wap_suppression_covering_message_aggregator_index", Data: b.WapSuppressionCoveringMessageAggregatorIndex},
+		{Name: "wap_suppression_covering_message_woof_header_root", Data: b.WapSuppressionCoveringMessageWoofHeaderRoot},
 	}
 }
 
@@ -333,6 +360,15 @@ func (b *otelPqDutyCompletedBatch) Reset() {
 	b.ReusedMessagesAggregatorIndex.Reset()
 	b.ReusedMessagesWoofHeaderRoot.Reset()
 	b.RecordDigest.Reset()
+	b.WapSuppressionCheckedDateTime.Reset()
+	b.WapSuppressionCheckedMonoNs.Reset()
+	b.WapSuppressionCheckedProcessID.Reset()
+	b.WapSuppressionDecision.Reset()
+	b.WapSuppressionCoveringMessageTopic.Reset()
+	b.WapSuppressionCoveringMessageTransport.Reset()
+	b.WapSuppressionCoveringMessageSlot.Reset()
+	b.WapSuppressionCoveringMessageAggregatorIndex.Reset()
+	b.WapSuppressionCoveringMessageWoofHeaderRoot.Reset()
 	b.rows = 0
 }
 
@@ -341,7 +377,7 @@ func (b *otelPqDutyCompletedBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 74)
+		row := make(map[string]any, 83)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -488,6 +524,51 @@ func (b *otelPqDutyCompletedBatch) Snapshot() []map[string]any {
 		row["reused_messages_aggregator_index"] = route.NullableSliceToAny(b.ReusedMessagesAggregatorIndex.Row(i))
 		row["reused_messages_woof_header_root"] = b.ReusedMessagesWoofHeaderRoot.Row(i)
 		row["record_digest"] = b.RecordDigest.Row(i)
+		if v := b.WapSuppressionCheckedDateTime.Row(i); v.Set {
+			row["wap_suppression_checked_date_time"] = v.Value.UnixNano()
+		} else {
+			row["wap_suppression_checked_date_time"] = nil
+		}
+		if v := b.WapSuppressionCheckedMonoNs.Row(i); v.Set {
+			row["wap_suppression_checked_mono_ns"] = v.Value
+		} else {
+			row["wap_suppression_checked_mono_ns"] = nil
+		}
+		if v := b.WapSuppressionCheckedProcessID.Row(i); v.Set {
+			row["wap_suppression_checked_process_id"] = v.Value
+		} else {
+			row["wap_suppression_checked_process_id"] = nil
+		}
+		if v := b.WapSuppressionDecision.Row(i); v.Set {
+			row["wap_suppression_decision"] = v.Value
+		} else {
+			row["wap_suppression_decision"] = nil
+		}
+		if v := b.WapSuppressionCoveringMessageTopic.Row(i); v.Set {
+			row["wap_suppression_covering_message_topic"] = v.Value
+		} else {
+			row["wap_suppression_covering_message_topic"] = nil
+		}
+		if v := b.WapSuppressionCoveringMessageTransport.Row(i); v.Set {
+			row["wap_suppression_covering_message_transport"] = v.Value
+		} else {
+			row["wap_suppression_covering_message_transport"] = nil
+		}
+		if v := b.WapSuppressionCoveringMessageSlot.Row(i); v.Set {
+			row["wap_suppression_covering_message_slot"] = v.Value
+		} else {
+			row["wap_suppression_covering_message_slot"] = nil
+		}
+		if v := b.WapSuppressionCoveringMessageAggregatorIndex.Row(i); v.Set {
+			row["wap_suppression_covering_message_aggregator_index"] = v.Value
+		} else {
+			row["wap_suppression_covering_message_aggregator_index"] = nil
+		}
+		if v := b.WapSuppressionCoveringMessageWoofHeaderRoot.Row(i); v.Set {
+			row["wap_suppression_covering_message_woof_header_root"] = string(v.Value)
+		} else {
+			row["wap_suppression_covering_message_woof_header_root"] = nil
+		}
 		out[i] = row
 	}
 

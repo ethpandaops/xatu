@@ -162,3 +162,12 @@ func (a *pqTrafficArrays) set(i int, c *pq.TrafficCounts) {
 	a.messageCopies[i] = nullUInt(c.GetMessageCopies())
 	a.missing[i] = c.GetMissing()
 }
+
+func wapCounts(values []uint32) []uint16 {
+	counts := make([]uint16, len(values))
+	for i, value := range values {
+		counts[i] = uint16(value) //nolint:gosec // Sentry bounds WAP counts to UInt16.
+	}
+
+	return counts
+}

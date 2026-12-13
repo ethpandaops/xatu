@@ -92,6 +92,18 @@ func (b *otelPqContextBatch) FlattenTo(event *xatu.DecoratedEvent) error {
 	b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs.Append(nullUInt32(waggle.GetDisseminationPolicy().GetPushPhaseMs()))
 	b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs.Append(nullUInt32(waggle.GetDisseminationPolicy().GetRequestDelayMs()))
 
+	wap := p.GetWap()
+	b.WapRequestsCoverage.Append(nullString(wap.GetRequests().GetCoverage()))
+	b.WapRequestsDescription.Append(nullString(wap.GetRequests().GetDescription()))
+	b.WapRequestWritesCoverage.Append(nullString(wap.GetRequestWrites().GetCoverage()))
+	b.WapRequestWritesDescription.Append(nullString(wap.GetRequestWrites().GetDescription()))
+	b.WapSuppressionReadyCoverage.Append(nullString(wap.GetSuppressionReady().GetCoverage()))
+	b.WapSuppressionReadyDescription.Append(nullString(wap.GetSuppressionReady().GetDescription()))
+	b.WapSuppressionCoverage.Append(nullString(wap.GetSuppression().GetCoverage()))
+	b.WapSuppressionDescription.Append(nullString(wap.GetSuppression().GetDescription()))
+	b.WapServiceCoverage.Append(nullString(wap.GetService().GetCoverage()))
+	b.WapServiceDescription.Append(nullString(wap.GetService().GetDescription()))
+
 	b.RecordDigest.Append(p.GetEnvelope().GetRecordDigest())
 	b.appendMetadata(event)
 	b.rows++

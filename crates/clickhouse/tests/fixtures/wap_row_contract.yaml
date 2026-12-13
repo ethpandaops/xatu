@@ -1,0 +1,245 @@
+cases:
+  - name: provider WAP bitmap retry retains exact local timing
+    copies: 2
+    event:
+      event: &wap_service_event { name: OTEL_PQ_WAP_SERVICE, date_time: "2027-01-15T08:00:10.232000123Z" }
+      meta: &wap_meta
+        client:
+          ethereum:
+            network: { name: mainnet, id: "1" }
+      OTEL_PQ_WAP_SERVICE: &wap_service
+        envelope: &wap_service_envelope
+          node_id: fixture-bn
+          service_name: lighthouse-bn
+          process_id: "33333333-3333-4333-8333-333333333333"
+          event_seq: "102"
+          context_id: wap-woof-a
+          schema_version: eth.telemetry/0.6
+          record_digest: digest-identical
+        message: &wap_message
+          topic: /eth2/abcdef01/woof_aggregate/ssz
+          transport: waggle
+          slot: "1000"
+          aggregator_index: "0"
+          woof_header_root: "0xabababababababababababababababababababababababababababababababab"
+        request_received:
+          process_id: "33333333-3333-4333-8333-333333333333"
+          unix_ns: "1800000010230000000"
+          mono_ns: "230000000"
+        requested_indices: [0, 63]
+        response_offsets_us: [1000, 4294967295]
+        request_tag: "0xabababababababababababababababab"
+        terminal:
+          process_id: "33333333-3333-4333-8333-333333333333"
+          unix_ns: "1800000010232000123"
+          mono_ns: "232000123"
+    readback:
+      otel_pq_wap_service:
+        order_by: record_digest
+        final_rows: true
+        rows:
+          - &wap_service_readback
+            record_digest: digest-identical
+            event_date_time: "2027-01-15 08:00:10.232000123"
+            request_received_date_time: "2027-01-15 08:00:10.230000000"
+            terminal_date_time: "2027-01-15 08:00:10.232000123"
+            terminal_mono_ns: "232000123"
+            context_id: wap-woof-a
+            message_aggregator_index: "0"
+            requested_indices: "[0,63]"
+            response_offsets_us: "[1000,4294967295]"
+            request_tag: "0xabababababababababababababababab"
+
+  - name: conflicting provider source row survives replacing merge
+    event:
+      event: *wap_service_event
+      meta: *wap_meta
+      OTEL_PQ_WAP_SERVICE:
+        <<: *wap_service
+        envelope:
+          <<: *wap_service_envelope
+          record_digest: digest-variant
+        request_tag: ""
+        response_offsets_us: [0, 4294967295]
+    readback:
+      otel_pq_wap_service:
+        order_by: record_digest
+        final_rows: true
+        rows:
+          - <<: *wap_service_readback
+            record_digest: digest-variant
+            response_offsets_us: "[0,4294967295]"
+            request_tag: "NULL"
+
+  - name: WAP receipt attachments retain distinct timing anchors and missing vectors
+    event:
+      event: { name: OTEL_PQ_AGGREGATE_RECEIVED, date_time: "2027-01-15T08:00:10.300000000Z" }
+      meta: *wap_meta
+      OTEL_PQ_AGGREGATE_RECEIVED:
+        envelope: &wap_receiver
+          node_id: fixture-bn
+          service_name: lighthouse-bn
+          process_id: "44444444-4444-4444-8444-444444444444"
+          context_id: wap-woof-b
+          event_seq: "103"
+          schema_version: eth.telemetry/0.6
+          record_digest: digest-identical
+        message: *wap_message
+        waggle_progress:
+          format: woof_all_64_v1
+          first_valid_piece:
+            time: { process_id: "44444444-4444-4444-8444-444444444444", unix_ns: "1800000010240000042", mono_ns: "240000042" }
+        wap_requests: &wap_request_attachment
+          sample: both
+          started: { process_id: "44444444-4444-4444-8444-444444444444", unix_ns: "1800000010225000000", mono_ns: "225000000" }
+          first_available_us_missing: not_exposed
+          first_request_us: [0, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295]
+          providers_at_request: [65535, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          retries_missing: not_exposed
+          timeouts: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    readback:
+      otel_pq_aggregate_received:
+        order_by: event_seq
+        rows:
+          - wap_requests_sample: both
+            wap_requests_started_date_time: "2027-01-15 08:00:10.225000000"
+            waggle_progress_first_valid_piece_date_time: "2027-01-15 08:00:10.240000042"
+            wap_requests_first_available_us: "[]"
+            wap_requests_first_available_us_missing: not_exposed
+            wap_requests_first_request_us: "[0,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295]"
+            wap_requests_first_write_us_missing: "NULL"
+            wap_requests_providers_at_request: "[65535,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]"
+            wap_requests_retries_missing: not_exposed
+            wap_requests_timeouts: "[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]"
+
+  - name: incomplete WAP receipt retains explicit unavailable writes
+    event:
+      event: { name: OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE, date_time: "2027-01-15T08:00:10.270000000Z" }
+      meta: *wap_meta
+      OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE:
+        envelope:
+          <<: *wap_receiver
+          event_seq: "102"
+        message: *wap_message
+        wap_requests:
+          <<: *wap_request_attachment
+          sample: ordinary
+          first_write_us_missing: not_exposed
+    readback:
+      otel_pq_aggregate_receive_incomplete:
+        order_by: event_seq
+        rows:
+          - wap_requests_sample: ordinary
+            wap_requests_first_write_us: "[]"
+            wap_requests_first_write_us_missing: not_exposed
+
+  - name: pre-WAP processing row leaves suppression readiness nullable
+    event:
+      event: { name: OTEL_PQ_AGGREGATE_PROCESSED, date_time: "2027-01-15T08:00:10.334000000Z" }
+      meta: *wap_meta
+      OTEL_PQ_AGGREGATE_PROCESSED:
+        envelope:
+          <<: *wap_receiver
+          event_seq: "104"
+        message: *wap_message
+    readback:
+      otel_pq_aggregate_processed:
+        order_by: event_seq
+        rows:
+          - wap_suppression_ready_date_time: "NULL"
+            wap_suppression_ready_mono_ns: "NULL"
+            wap_suppression_ready_missing: "NULL"
+
+  - name: verified WAP coverage can precede and survive a pool error
+    event:
+      event: { name: OTEL_PQ_AGGREGATE_PROCESSED, date_time: "2027-01-15T08:00:10.335000000Z" }
+      meta: *wap_meta
+      OTEL_PQ_AGGREGATE_PROCESSED:
+        message: *wap_message
+        envelope:
+          <<: *wap_receiver
+          event_seq: "105"
+        pool_outcome: error
+        usable: { missing: not_reached }
+        wap_suppression_ready:
+          time: { process_id: "44444444-4444-4444-8444-444444444444", unix_ns: "1800000010324000007", mono_ns: "324000007" }
+    readback:
+      otel_pq_aggregate_processed:
+        order_by: event_seq
+        rows:
+          - wap_suppression_ready_date_time: "2027-01-15 08:00:10.324000007"
+            wap_suppression_ready_mono_ns: "324000007"
+            wap_suppression_ready_missing: "NULL"
+
+  - name: suppression readiness has an explicit missing point
+    event:
+      event: { name: OTEL_PQ_AGGREGATE_PROCESSED, date_time: "2027-01-15T08:00:10.336000000Z" }
+      meta: *wap_meta
+      OTEL_PQ_AGGREGATE_PROCESSED:
+        message: *wap_message
+        envelope:
+          <<: *wap_receiver
+          event_seq: "106"
+        wap_suppression_ready: { missing: not_reached }
+    readback:
+      otel_pq_aggregate_processed:
+        order_by: event_seq
+        rows:
+          - wap_suppression_ready_date_time: "NULL"
+            wap_suppression_ready_mono_ns: "NULL"
+            wap_suppression_ready_missing: not_reached
+
+  - name: decisive WAP check retains an optional covering WOOF proof
+    event:
+      event: { name: OTEL_PQ_DUTY_COMPLETED, date_time: "2027-01-15T08:00:10.400000000Z" }
+      meta: *wap_meta
+      OTEL_PQ_DUTY_COMPLETED:
+        envelope:
+          <<: *wap_receiver
+          event_seq: "107"
+        revision: "1"
+        kind: committee
+        outcome: suppressed
+        slot: "1000"
+        wap_suppression:
+          checked: { process_id: "44444444-4444-4444-8444-444444444444", unix_ns: "1800000010375000010", mono_ns: "375000010" }
+          decision: suppress
+          covering_message: *wap_message
+    readback:
+      otel_pq_duty_completed:
+        order_by: event_seq
+        rows:
+          - revision: "1"
+            wap_suppression_decision: suppress
+            wap_suppression_checked_date_time: "2027-01-15 08:00:10.375000010"
+            wap_suppression_covering_message_slot: "1000"
+            wap_suppression_covering_message_aggregator_index: "0"
+
+  - name: WAP context declares independent coverage even with zero dissemination settings
+    event:
+      event: { name: OTEL_PQ_CONTEXT, date_time: "2027-01-15T08:00:10.000000000Z" }
+      meta: *wap_meta
+      OTEL_PQ_CONTEXT:
+        envelope:
+          <<: *wap_receiver
+          event_seq: "101"
+        aggregate_transports:
+          waggle:
+            dissemination_policy: { push_phase_ms: 0, request_delay_ms: 0 }
+        wap:
+          requests: { coverage: observed, description: Fixture tracker }
+          request_writes: { coverage: not_exposed, description: No stream flush hook }
+          suppression_ready: { coverage: observed, description: Cache update }
+          suppression: { coverage: observed, description: Decisive committee check }
+          service: { coverage: disabled, description: Optional provider hook disabled }
+    readback:
+      otel_pq_context:
+        order_by: event_seq
+        rows:
+          - aggregate_transports_waggle_dissemination_policy_push_phase_ms: "0"
+            aggregate_transports_waggle_dissemination_policy_request_delay_ms: "0"
+            wap_requests_coverage: observed
+            wap_request_writes_coverage: not_exposed
+            wap_suppression_ready_description: Cache update
+            wap_suppression_coverage: observed
+            wap_service_coverage: disabled

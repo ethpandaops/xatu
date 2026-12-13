@@ -31,6 +31,9 @@ use xatu_proto::xatu::{
 };
 use xatu_sentry::otlp::{Admission, Config, Receiver};
 
+#[path = "otlp/pq_wap.rs"]
+mod pq_wap;
+
 const PROCESS_ID: &str = "6f1c1f4e-3a4b-4c55-8d2e-7b9a0c1d2e3f";
 
 #[derive(Default)]
@@ -403,7 +406,7 @@ async fn spec_fixtures_are_accepted_or_rejected_as_the_spec_says() {
             accepted += 1;
         }
     }
-    assert_eq!((accepted, rejected), (869, 204));
+    assert_eq!((accepted, rejected), (876, 204));
 }
 
 #[tokio::test]

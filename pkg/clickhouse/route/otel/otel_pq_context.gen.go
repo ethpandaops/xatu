@@ -100,21 +100,31 @@ type otelPqContextBatch struct {
 	AggregateTransportsWaggleDisseminationPolicyPushPhaseMs           *proto.ColNullable[uint32]
 	AggregateTransportsWaggleDisseminationPolicyRequestDelayMs        *proto.ColNullable[uint32]
 	RecordDigest                                                      proto.ColStr
+	WapRequestsCoverage                                               *proto.ColNullable[string]
+	WapRequestsDescription                                            *proto.ColNullable[string]
+	WapRequestWritesCoverage                                          *proto.ColNullable[string]
+	WapRequestWritesDescription                                       *proto.ColNullable[string]
+	WapSuppressionReadyCoverage                                       *proto.ColNullable[string]
+	WapSuppressionReadyDescription                                    *proto.ColNullable[string]
+	WapSuppressionCoverage                                            *proto.ColNullable[string]
+	WapSuppressionDescription                                         *proto.ColNullable[string]
+	WapServiceCoverage                                                *proto.ColNullable[string]
+	WapServiceDescription                                             *proto.ColNullable[string]
 	rows                                                              int
 }
 
 func newotelPqContextBatch() *otelPqContextBatch {
 	return &otelPqContextBatch{
-		EventDateTime:                       func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		GenesisRoot:                         func() route.SafeColFixedStr { var c route.SafeColFixedStr; c.SetSize(66); return c }(),
-		GenesisDateTime:                     func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
-		ProofParameters:                     new(proto.ColStr).Nullable(),
-		EffectiveProverThreads:              new(proto.ColUInt64).Nullable(),
-		Unavailable:                         proto.NewArray[string](new(proto.ColStr)),
-		MetaClientIP:                        new(proto.ColIPv6).Nullable(),
-		MetaClientGeoLongitude:              new(proto.ColFloat64).Nullable(),
-		MetaClientGeoLatitude:               new(proto.ColFloat64).Nullable(),
-		MetaClientGeoAutonomousSystemNumber: new(proto.ColUInt32).Nullable(),
+		EventDateTime:                                                     func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		GenesisRoot:                                                       func() route.SafeColFixedStr { var c route.SafeColFixedStr; c.SetSize(66); return c }(),
+		GenesisDateTime:                                                   func() proto.ColDateTime64 { var c proto.ColDateTime64; c.WithPrecision(proto.Precision(9)); return c }(),
+		ProofParameters:                                                   new(proto.ColStr).Nullable(),
+		EffectiveProverThreads:                                            new(proto.ColUInt64).Nullable(),
+		Unavailable:                                                       proto.NewArray[string](new(proto.ColStr)),
+		MetaClientIP:                                                      new(proto.ColIPv6).Nullable(),
+		MetaClientGeoLongitude:                                            new(proto.ColFloat64).Nullable(),
+		MetaClientGeoLatitude:                                             new(proto.ColFloat64).Nullable(),
+		MetaClientGeoAutonomousSystemNumber:                               new(proto.ColUInt32).Nullable(),
 		MetaClientGeoAutonomousSystemOrganization:                         new(proto.ColStr).Nullable(),
 		MetaClientClockDrift:                                              new(proto.ColInt64).Nullable(),
 		AggregateTransportsGossipsubIdentityRule:                          new(proto.ColStr).Nullable(),
@@ -146,6 +156,16 @@ func newotelPqContextBatch() *otelPqContextBatch {
 		AggregateTransportsWaggleDisseminationPolicyRequestDelayMsMissing: new(proto.ColStr).Nullable(),
 		AggregateTransportsWaggleDisseminationPolicyPushPhaseMs:           new(proto.ColUInt32).Nullable(),
 		AggregateTransportsWaggleDisseminationPolicyRequestDelayMs:        new(proto.ColUInt32).Nullable(),
+		WapRequestsCoverage:                                               new(proto.ColStr).Nullable(),
+		WapRequestsDescription:                                            new(proto.ColStr).Nullable(),
+		WapRequestWritesCoverage:                                          new(proto.ColStr).Nullable(),
+		WapRequestWritesDescription:                                       new(proto.ColStr).Nullable(),
+		WapSuppressionReadyCoverage:                                       new(proto.ColStr).Nullable(),
+		WapSuppressionReadyDescription:                                    new(proto.ColStr).Nullable(),
+		WapSuppressionCoverage:                                            new(proto.ColStr).Nullable(),
+		WapSuppressionDescription:                                         new(proto.ColStr).Nullable(),
+		WapServiceCoverage:                                                new(proto.ColStr).Nullable(),
+		WapServiceDescription:                                             new(proto.ColStr).Nullable(),
 	}
 }
 
@@ -290,6 +310,16 @@ func (b *otelPqContextBatch) Input() proto.Input {
 		{Name: "aggregate_transports_waggle_dissemination_policy_push_phase_ms", Data: b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs},
 		{Name: "aggregate_transports_waggle_dissemination_policy_request_delay_ms", Data: b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs},
 		{Name: "record_digest", Data: &b.RecordDigest},
+		{Name: "wap_requests_coverage", Data: b.WapRequestsCoverage},
+		{Name: "wap_requests_description", Data: b.WapRequestsDescription},
+		{Name: "wap_request_writes_coverage", Data: b.WapRequestWritesCoverage},
+		{Name: "wap_request_writes_description", Data: b.WapRequestWritesDescription},
+		{Name: "wap_suppression_ready_coverage", Data: b.WapSuppressionReadyCoverage},
+		{Name: "wap_suppression_ready_description", Data: b.WapSuppressionReadyDescription},
+		{Name: "wap_suppression_coverage", Data: b.WapSuppressionCoverage},
+		{Name: "wap_suppression_description", Data: b.WapSuppressionDescription},
+		{Name: "wap_service_coverage", Data: b.WapServiceCoverage},
+		{Name: "wap_service_description", Data: b.WapServiceDescription},
 	}
 }
 
@@ -381,6 +411,16 @@ func (b *otelPqContextBatch) Reset() {
 	b.AggregateTransportsWaggleDisseminationPolicyPushPhaseMs.Reset()
 	b.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs.Reset()
 	b.RecordDigest.Reset()
+	b.WapRequestsCoverage.Reset()
+	b.WapRequestsDescription.Reset()
+	b.WapRequestWritesCoverage.Reset()
+	b.WapRequestWritesDescription.Reset()
+	b.WapSuppressionReadyCoverage.Reset()
+	b.WapSuppressionReadyDescription.Reset()
+	b.WapSuppressionCoverage.Reset()
+	b.WapSuppressionDescription.Reset()
+	b.WapServiceCoverage.Reset()
+	b.WapServiceDescription.Reset()
 	b.rows = 0
 }
 
@@ -389,7 +429,7 @@ func (b *otelPqContextBatch) Snapshot() []map[string]any {
 	out := make([]map[string]any, n)
 
 	for i := 0; i < n; i++ {
-		row := make(map[string]any, 87)
+		row := make(map[string]any, 97)
 		row["updated_date_time"] = b.UpdatedDateTime.Row(i).Unix()
 		row["event_date_time"] = b.EventDateTime.Row(i).UnixNano()
 		row["node_id"] = b.NodeID.Row(i)
@@ -625,6 +665,56 @@ func (b *otelPqContextBatch) Snapshot() []map[string]any {
 			row["aggregate_transports_waggle_dissemination_policy_request_delay_ms"] = nil
 		}
 		row["record_digest"] = b.RecordDigest.Row(i)
+		if v := b.WapRequestsCoverage.Row(i); v.Set {
+			row["wap_requests_coverage"] = v.Value
+		} else {
+			row["wap_requests_coverage"] = nil
+		}
+		if v := b.WapRequestsDescription.Row(i); v.Set {
+			row["wap_requests_description"] = v.Value
+		} else {
+			row["wap_requests_description"] = nil
+		}
+		if v := b.WapRequestWritesCoverage.Row(i); v.Set {
+			row["wap_request_writes_coverage"] = v.Value
+		} else {
+			row["wap_request_writes_coverage"] = nil
+		}
+		if v := b.WapRequestWritesDescription.Row(i); v.Set {
+			row["wap_request_writes_description"] = v.Value
+		} else {
+			row["wap_request_writes_description"] = nil
+		}
+		if v := b.WapSuppressionReadyCoverage.Row(i); v.Set {
+			row["wap_suppression_ready_coverage"] = v.Value
+		} else {
+			row["wap_suppression_ready_coverage"] = nil
+		}
+		if v := b.WapSuppressionReadyDescription.Row(i); v.Set {
+			row["wap_suppression_ready_description"] = v.Value
+		} else {
+			row["wap_suppression_ready_description"] = nil
+		}
+		if v := b.WapSuppressionCoverage.Row(i); v.Set {
+			row["wap_suppression_coverage"] = v.Value
+		} else {
+			row["wap_suppression_coverage"] = nil
+		}
+		if v := b.WapSuppressionDescription.Row(i); v.Set {
+			row["wap_suppression_description"] = v.Value
+		} else {
+			row["wap_suppression_description"] = nil
+		}
+		if v := b.WapServiceCoverage.Row(i); v.Set {
+			row["wap_service_coverage"] = v.Value
+		} else {
+			row["wap_service_coverage"] = nil
+		}
+		if v := b.WapServiceDescription.Row(i); v.Set {
+			row["wap_service_description"] = v.Value
+		} else {
+			row["wap_service_description"] = nil
+		}
 		out[i] = row
 	}
 

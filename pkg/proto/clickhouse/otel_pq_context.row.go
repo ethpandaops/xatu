@@ -105,6 +105,16 @@ type OtelPqContextRow struct {
 	AggregateTransportsWaggleDisseminationPolicyPushPhaseMs *uint32 `ch:"aggregate_transports_waggle_dissemination_policy_push_phase_ms" json:"aggregate_transports_waggle_dissemination_policy_push_phase_ms"`
 	AggregateTransportsWaggleDisseminationPolicyRequestDelayMs *uint32 `ch:"aggregate_transports_waggle_dissemination_policy_request_delay_ms" json:"aggregate_transports_waggle_dissemination_policy_request_delay_ms"`
 	RecordDigest string `ch:"record_digest" json:"record_digest"`
+	WapRequestsCoverage *string `ch:"wap_requests_coverage" json:"wap_requests_coverage"`
+	WapRequestsDescription *string `ch:"wap_requests_description" json:"wap_requests_description"`
+	WapRequestWritesCoverage *string `ch:"wap_request_writes_coverage" json:"wap_request_writes_coverage"`
+	WapRequestWritesDescription *string `ch:"wap_request_writes_description" json:"wap_request_writes_description"`
+	WapSuppressionReadyCoverage *string `ch:"wap_suppression_ready_coverage" json:"wap_suppression_ready_coverage"`
+	WapSuppressionReadyDescription *string `ch:"wap_suppression_ready_description" json:"wap_suppression_ready_description"`
+	WapSuppressionCoverage *string `ch:"wap_suppression_coverage" json:"wap_suppression_coverage"`
+	WapSuppressionDescription *string `ch:"wap_suppression_description" json:"wap_suppression_description"`
+	WapServiceCoverage *string `ch:"wap_service_coverage" json:"wap_service_coverage"`
+	WapServiceDescription *string `ch:"wap_service_description" json:"wap_service_description"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -281,5 +291,35 @@ func (r *OtelPqContextRow) ToProto() *OtelPqContext {
 		p.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs = wrapperspb.UInt32(*r.AggregateTransportsWaggleDisseminationPolicyRequestDelayMs)
 	}
 	p.RecordDigest = r.RecordDigest
+	if r.WapRequestsCoverage != nil {
+		p.WapRequestsCoverage = wrapperspb.String(*r.WapRequestsCoverage)
+	}
+	if r.WapRequestsDescription != nil {
+		p.WapRequestsDescription = wrapperspb.String(*r.WapRequestsDescription)
+	}
+	if r.WapRequestWritesCoverage != nil {
+		p.WapRequestWritesCoverage = wrapperspb.String(*r.WapRequestWritesCoverage)
+	}
+	if r.WapRequestWritesDescription != nil {
+		p.WapRequestWritesDescription = wrapperspb.String(*r.WapRequestWritesDescription)
+	}
+	if r.WapSuppressionReadyCoverage != nil {
+		p.WapSuppressionReadyCoverage = wrapperspb.String(*r.WapSuppressionReadyCoverage)
+	}
+	if r.WapSuppressionReadyDescription != nil {
+		p.WapSuppressionReadyDescription = wrapperspb.String(*r.WapSuppressionReadyDescription)
+	}
+	if r.WapSuppressionCoverage != nil {
+		p.WapSuppressionCoverage = wrapperspb.String(*r.WapSuppressionCoverage)
+	}
+	if r.WapSuppressionDescription != nil {
+		p.WapSuppressionDescription = wrapperspb.String(*r.WapSuppressionDescription)
+	}
+	if r.WapServiceCoverage != nil {
+		p.WapServiceCoverage = wrapperspb.String(*r.WapServiceCoverage)
+	}
+	if r.WapServiceDescription != nil {
+		p.WapServiceDescription = wrapperspb.String(*r.WapServiceDescription)
+	}
 	return p
 }

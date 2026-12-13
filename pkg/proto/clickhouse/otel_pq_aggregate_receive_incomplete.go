@@ -1804,6 +1804,544 @@ func BuildListOtelPqAggregateReceiveIncompleteQuery(req *ListOtelPqAggregateRece
 		}
 	}
 
+	// Add filter for column: wap_requests_started_date_time
+	if req.WapRequestsStartedDateTime != nil {
+		switch filter := req.WapRequestsStartedDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("wap_requests_started_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_started_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("wap_requests_started_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("wap_requests_started_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("wap_requests_started_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("wap_requests_started_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("wap_requests_started_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("wap_requests_started_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("wap_requests_started_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("wap_requests_started_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("wap_requests_started_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_started_mono_ns
+	if req.WapRequestsStartedMonoNs != nil {
+		switch filter := req.WapRequestsStartedMonoNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("wap_requests_started_mono_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("wap_requests_started_mono_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("wap_requests_started_mono_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("wap_requests_started_mono_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("wap_requests_started_mono_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("wap_requests_started_mono_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("wap_requests_started_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_started_mono_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_started_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("wap_requests_started_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_started_mono_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_started_process_id
+	if req.WapRequestsStartedProcessId != nil {
+		switch filter := req.WapRequestsStartedProcessId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_started_process_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_started_process_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_started_process_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_started_process_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_started_process_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_started_process_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_started_process_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_started_process_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_started_process_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_started_process_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_started_process_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_sample
+	if req.WapRequestsSample != nil {
+		switch filter := req.WapRequestsSample.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_sample", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_sample", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_sample", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_sample", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_sample", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_sample", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_sample", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_sample", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_sample", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_sample")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_sample")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_first_available_us
+	if req.WapRequestsFirstAvailableUs != nil {
+		switch filter := req.WapRequestsFirstAvailableUs.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("wap_requests_first_available_us", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("wap_requests_first_available_us", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("wap_requests_first_available_us", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("wap_requests_first_available_us", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("wap_requests_first_available_us", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("wap_requests_first_available_us", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("wap_requests_first_available_us", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("wap_requests_first_available_us", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("wap_requests_first_available_us")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("wap_requests_first_available_us")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_first_available_us_missing
+	if req.WapRequestsFirstAvailableUsMissing != nil {
+		switch filter := req.WapRequestsFirstAvailableUsMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_first_available_us_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_first_available_us_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_first_available_us_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_first_available_us_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_first_available_us_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_first_available_us_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_first_available_us_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_first_available_us_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_first_available_us_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_first_available_us_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_first_available_us_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_first_request_us
+	if req.WapRequestsFirstRequestUs != nil {
+		switch filter := req.WapRequestsFirstRequestUs.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("wap_requests_first_request_us", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("wap_requests_first_request_us", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("wap_requests_first_request_us", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("wap_requests_first_request_us", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("wap_requests_first_request_us", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("wap_requests_first_request_us", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("wap_requests_first_request_us", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("wap_requests_first_request_us", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("wap_requests_first_request_us")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("wap_requests_first_request_us")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_first_write_us
+	if req.WapRequestsFirstWriteUs != nil {
+		switch filter := req.WapRequestsFirstWriteUs.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("wap_requests_first_write_us", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("wap_requests_first_write_us", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("wap_requests_first_write_us", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("wap_requests_first_write_us", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("wap_requests_first_write_us", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("wap_requests_first_write_us", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("wap_requests_first_write_us", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("wap_requests_first_write_us", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("wap_requests_first_write_us")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("wap_requests_first_write_us")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_first_write_us_missing
+	if req.WapRequestsFirstWriteUsMissing != nil {
+		switch filter := req.WapRequestsFirstWriteUsMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_first_write_us_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_first_write_us_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_first_write_us_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_first_write_us_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_first_write_us_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_first_write_us_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_first_write_us_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_first_write_us_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_first_write_us_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_first_write_us_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_first_write_us_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_providers_at_request
+	if req.WapRequestsProvidersAtRequest != nil {
+		switch filter := req.WapRequestsProvidersAtRequest.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("wap_requests_providers_at_request", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("wap_requests_providers_at_request", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("wap_requests_providers_at_request", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("wap_requests_providers_at_request", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("wap_requests_providers_at_request", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("wap_requests_providers_at_request", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("wap_requests_providers_at_request", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("wap_requests_providers_at_request", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("wap_requests_providers_at_request")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("wap_requests_providers_at_request")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_providers_at_request_missing
+	if req.WapRequestsProvidersAtRequestMissing != nil {
+		switch filter := req.WapRequestsProvidersAtRequestMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_providers_at_request_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_providers_at_request_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_providers_at_request_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_providers_at_request_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_providers_at_request_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_providers_at_request_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_providers_at_request_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_providers_at_request_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_providers_at_request_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_providers_at_request_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_providers_at_request_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_retries
+	if req.WapRequestsRetries != nil {
+		switch filter := req.WapRequestsRetries.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("wap_requests_retries", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("wap_requests_retries", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("wap_requests_retries", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("wap_requests_retries", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("wap_requests_retries", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("wap_requests_retries", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("wap_requests_retries", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("wap_requests_retries", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("wap_requests_retries")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("wap_requests_retries")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_retries_missing
+	if req.WapRequestsRetriesMissing != nil {
+		switch filter := req.WapRequestsRetriesMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_retries_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_retries_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_retries_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_retries_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_retries_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_retries_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_retries_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_retries_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_retries_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_retries_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_retries_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_timeouts
+	if req.WapRequestsTimeouts != nil {
+		switch filter := req.WapRequestsTimeouts.Filter.(type) {
+		case *ArrayUInt32Filter_Has:
+			qb.AddArrayHasCondition("wap_requests_timeouts", filter.Has)
+		case *ArrayUInt32Filter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("wap_requests_timeouts", UInt32SliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayUInt32Filter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("wap_requests_timeouts", UInt32SliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayUInt32Filter_LengthEq:
+			qb.AddArrayLengthCondition("wap_requests_timeouts", "=", filter.LengthEq)
+		case *ArrayUInt32Filter_LengthGt:
+			qb.AddArrayLengthCondition("wap_requests_timeouts", ">", filter.LengthGt)
+		case *ArrayUInt32Filter_LengthGte:
+			qb.AddArrayLengthCondition("wap_requests_timeouts", ">=", filter.LengthGte)
+		case *ArrayUInt32Filter_LengthLt:
+			qb.AddArrayLengthCondition("wap_requests_timeouts", "<", filter.LengthLt)
+		case *ArrayUInt32Filter_LengthLte:
+			qb.AddArrayLengthCondition("wap_requests_timeouts", "<=", filter.LengthLte)
+		case *ArrayUInt32Filter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("wap_requests_timeouts")
+		case *ArrayUInt32Filter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("wap_requests_timeouts")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_timeouts_missing
+	if req.WapRequestsTimeoutsMissing != nil {
+		switch filter := req.WapRequestsTimeoutsMissing.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_requests_timeouts_missing", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_requests_timeouts_missing", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_requests_timeouts_missing", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_requests_timeouts_missing", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_requests_timeouts_missing", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_requests_timeouts_missing", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_requests_timeouts_missing", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_requests_timeouts_missing", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_requests_timeouts_missing", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_requests_timeouts_missing")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_requests_timeouts_missing")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_requests_first_write_tags
+	if req.WapRequestsFirstWriteTags != nil {
+		switch filter := req.WapRequestsFirstWriteTags.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("wap_requests_first_write_tags", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("wap_requests_first_write_tags", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("wap_requests_first_write_tags", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("wap_requests_first_write_tags", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("wap_requests_first_write_tags", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("wap_requests_first_write_tags", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("wap_requests_first_write_tags", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("wap_requests_first_write_tags", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("wap_requests_first_write_tags")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("wap_requests_first_write_tags")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -1996,6 +2534,46 @@ func BuildListOtelPqAggregateReceiveIncompleteQuery(req *ListOtelPqAggregateRece
 			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
 		}
 	}
+	if req.WapRequestsStartedDateTimeUnixNano != nil {
+		if req.WapRequestsStartedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either wap_requests_started_date_time or wap_requests_started_date_time_unix_nano, not both") }
+		switch filter := req.WapRequestsStartedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("wap_requests_started_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("wap_requests_started_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("wap_requests_started_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("wap_requests_started_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("wap_requests_started_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("wap_requests_started_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("wap_requests_started_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("wap_requests_started_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("wap_requests_started_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.wap_requests_started_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.wap_requests_started_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -2021,7 +2599,7 @@ func BuildListOtelPqAggregateReceiveIncompleteQuery(req *ListOtelPqAggregateRece
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "message_woof_header_root", "tracking_process_id", "tracking_id", "terminal_date_time", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "reconstruction_ready_date_time", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "waggle_progress_header_ready_date_time", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "waggle_progress_first_valid_piece_date_time", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "message_woof_header_root", "tracking_process_id", "tracking_id", "terminal_date_time", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "reconstruction_ready_date_time", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "waggle_progress_header_ready_date_time", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "waggle_progress_first_valid_piece_date_time", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "wap_requests_started_date_time", "wap_requests_started_mono_ns", "wap_requests_started_process_id", "wap_requests_sample", "wap_requests_first_available_us", "wap_requests_first_available_us_missing", "wap_requests_first_request_us", "wap_requests_first_write_us", "wap_requests_first_write_us_missing", "wap_requests_providers_at_request", "wap_requests_providers_at_request_missing", "wap_requests_retries", "wap_requests_retries_missing", "wap_requests_timeouts", "wap_requests_timeouts_missing", "wap_requests_first_write_tags"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2031,6 +2609,7 @@ func BuildListOtelPqAggregateReceiveIncompleteQuery(req *ListOtelPqAggregateRece
 		for i := range orderFields { if orderFields[i].Field == "reconstruction_ready_date_time" { orderFields[i].Field = "_t.reconstruction_ready_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "waggle_progress_header_ready_date_time" { orderFields[i].Field = "_t.waggle_progress_header_ready_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "waggle_progress_first_valid_piece_date_time" { orderFields[i].Field = "_t.waggle_progress_first_valid_piece_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "wap_requests_started_date_time" { orderFields[i].Field = "_t.wap_requests_started_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
@@ -2038,7 +2617,7 @@ func BuildListOtelPqAggregateReceiveIncompleteQuery(req *ListOtelPqAggregateRece
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "NULLIF(`message_woof_header_root`, repeat('\x00', 66)) AS `message_woof_header_root`", "tracking_process_id", "tracking_id", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "toUnixTimestamp64Micro(`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time_unix_nano`", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "toUnixTimestamp64Micro(`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time_unix_nano`", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "toUnixTimestamp64Micro(`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time_unix_nano`", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "NULLIF(`message_woof_header_root`, repeat('\x00', 66)) AS `message_woof_header_root`", "tracking_process_id", "tracking_id", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "toUnixTimestamp64Micro(`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time_unix_nano`", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "toUnixTimestamp64Micro(`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time_unix_nano`", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "toUnixTimestamp64Micro(`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time_unix_nano`", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "toUnixTimestamp64Micro(`wap_requests_started_date_time`) AS `wap_requests_started_date_time`", "toUnixTimestamp64Nano(`_t`.`wap_requests_started_date_time`) AS `wap_requests_started_date_time_unix_nano`", "wap_requests_started_mono_ns", "wap_requests_started_process_id", "wap_requests_sample", "wap_requests_first_available_us", "wap_requests_first_available_us_missing", "wap_requests_first_request_us", "wap_requests_first_write_us", "wap_requests_first_write_us_missing", "arrayMap(x -> toUInt32(x), `wap_requests_providers_at_request`) AS `wap_requests_providers_at_request`", "wap_requests_providers_at_request_missing", "arrayMap(x -> toUInt32(x), `wap_requests_retries`) AS `wap_requests_retries`", "wap_requests_retries_missing", "arrayMap(x -> toUInt32(x), `wap_requests_timeouts`) AS `wap_requests_timeouts`", "wap_requests_timeouts_missing", "wap_requests_first_write_tags"}
 
 	return BuildParameterizedQuery("otel_pq_aggregate_receive_incomplete", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2058,7 +2637,7 @@ func BuildGetOtelPqAggregateReceiveIncompleteQuery(req *GetOtelPqAggregateReceiv
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "NULLIF(`message_woof_header_root`, repeat('\x00', 66)) AS `message_woof_header_root`", "tracking_process_id", "tracking_id", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "toUnixTimestamp64Micro(`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time_unix_nano`", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "toUnixTimestamp64Micro(`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time_unix_nano`", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "toUnixTimestamp64Micro(`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time_unix_nano`", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "message_topic", "message_transport", "message_gossip_message_id", "message_slot", "message_aggregator_index", "NULLIF(`message_woof_header_root`, repeat('\x00', 66)) AS `message_woof_header_root`", "tracking_process_id", "tracking_id", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "toUnixTimestamp64Micro(`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`reconstruction_ready_date_time`) AS `reconstruction_ready_date_time_unix_nano`", "reconstruction_ready_mono_ns", "reconstruction_ready_process_id", "reconstruction_ready_missing", "waggle_progress_format", "toUnixTimestamp64Micro(`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_header_ready_date_time`) AS `waggle_progress_header_ready_date_time_unix_nano`", "waggle_progress_header_ready_mono_ns", "waggle_progress_header_ready_process_id", "waggle_progress_header_ready_missing", "toUnixTimestamp64Micro(`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time`", "toUnixTimestamp64Nano(`_t`.`waggle_progress_first_valid_piece_date_time`) AS `waggle_progress_first_valid_piece_date_time_unix_nano`", "waggle_progress_first_valid_piece_mono_ns", "waggle_progress_first_valid_piece_process_id", "waggle_progress_first_valid_piece_missing", "waggle_progress_piece_offsets_us", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "record_digest", "toUnixTimestamp64Micro(`wap_requests_started_date_time`) AS `wap_requests_started_date_time`", "toUnixTimestamp64Nano(`_t`.`wap_requests_started_date_time`) AS `wap_requests_started_date_time_unix_nano`", "wap_requests_started_mono_ns", "wap_requests_started_process_id", "wap_requests_sample", "wap_requests_first_available_us", "wap_requests_first_available_us_missing", "wap_requests_first_request_us", "wap_requests_first_write_us", "wap_requests_first_write_us_missing", "arrayMap(x -> toUInt32(x), `wap_requests_providers_at_request`) AS `wap_requests_providers_at_request`", "wap_requests_providers_at_request_missing", "arrayMap(x -> toUInt32(x), `wap_requests_retries`) AS `wap_requests_retries`", "wap_requests_retries_missing", "arrayMap(x -> toUInt32(x), `wap_requests_timeouts`) AS `wap_requests_timeouts`", "wap_requests_timeouts_missing", "wap_requests_first_write_tags"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_aggregate_receive_incomplete", columns, qb, orderByClause, 1, 0, options...)

@@ -86,6 +86,15 @@ pub(crate) struct Batch {
     pub(crate) reused_messages_aggregator_index: Arr<Option<u64>>,
     pub(crate) reused_messages_woof_header_root: Arr<String>,
     pub(crate) record_digest: StrCol,
+    pub(crate) wap_suppression_checked_date_time: Nullable<DateTime64<9>>,
+    pub(crate) wap_suppression_checked_mono_ns: Nullable<Col<u64>>,
+    pub(crate) wap_suppression_checked_process_id: Nullable<StrCol>,
+    pub(crate) wap_suppression_decision: Nullable<StrCol>,
+    pub(crate) wap_suppression_covering_message_topic: Nullable<StrCol>,
+    pub(crate) wap_suppression_covering_message_transport: Nullable<StrCol>,
+    pub(crate) wap_suppression_covering_message_slot: Nullable<Col<u64>>,
+    pub(crate) wap_suppression_covering_message_aggregator_index: Nullable<Col<u64>>,
+    pub(crate) wap_suppression_covering_message_woof_header_root: Nullable<FixedStr<66>>,
     pub(crate) rows: usize,
 }
 
@@ -220,6 +229,15 @@ impl crate::route::GeneratedBatch for Batch {
         "reused_messages_aggregator_index",
         "reused_messages_woof_header_root",
         "record_digest",
+        "wap_suppression_checked_date_time",
+        "wap_suppression_checked_mono_ns",
+        "wap_suppression_checked_process_id",
+        "wap_suppression_decision",
+        "wap_suppression_covering_message_topic",
+        "wap_suppression_covering_message_transport",
+        "wap_suppression_covering_message_slot",
+        "wap_suppression_covering_message_aggregator_index",
+        "wap_suppression_covering_message_woof_header_root",
     ];
 
     fn rows(&self) -> usize {
@@ -348,6 +366,24 @@ impl crate::route::GeneratedBatch for Batch {
         self.reused_messages_woof_header_root
             .encode_into(&mut b, "reused_messages_woof_header_root")?;
         self.record_digest.encode_into(&mut b, "record_digest")?;
+        self.wap_suppression_checked_date_time
+            .encode_into(&mut b, "wap_suppression_checked_date_time")?;
+        self.wap_suppression_checked_mono_ns
+            .encode_into(&mut b, "wap_suppression_checked_mono_ns")?;
+        self.wap_suppression_checked_process_id
+            .encode_into(&mut b, "wap_suppression_checked_process_id")?;
+        self.wap_suppression_decision
+            .encode_into(&mut b, "wap_suppression_decision")?;
+        self.wap_suppression_covering_message_topic
+            .encode_into(&mut b, "wap_suppression_covering_message_topic")?;
+        self.wap_suppression_covering_message_transport
+            .encode_into(&mut b, "wap_suppression_covering_message_transport")?;
+        self.wap_suppression_covering_message_slot
+            .encode_into(&mut b, "wap_suppression_covering_message_slot")?;
+        self.wap_suppression_covering_message_aggregator_index
+            .encode_into(&mut b, "wap_suppression_covering_message_aggregator_index")?;
+        self.wap_suppression_covering_message_woof_header_root
+            .encode_into(&mut b, "wap_suppression_covering_message_woof_header_root")?;
         Ok(b)
     }
 
@@ -536,6 +572,42 @@ impl crate::route::GeneratedBatch for Batch {
                     self.reused_messages_woof_header_root.snap(i),
                 );
                 r.insert("record_digest".into(), self.record_digest.snap(i));
+                r.insert(
+                    "wap_suppression_checked_date_time".into(),
+                    self.wap_suppression_checked_date_time.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_checked_mono_ns".into(),
+                    self.wap_suppression_checked_mono_ns.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_checked_process_id".into(),
+                    self.wap_suppression_checked_process_id.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_decision".into(),
+                    self.wap_suppression_decision.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_covering_message_topic".into(),
+                    self.wap_suppression_covering_message_topic.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_covering_message_transport".into(),
+                    self.wap_suppression_covering_message_transport.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_covering_message_slot".into(),
+                    self.wap_suppression_covering_message_slot.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_covering_message_aggregator_index".into(),
+                    self.wap_suppression_covering_message_aggregator_index.snap(i),
+                );
+                r.insert(
+                    "wap_suppression_covering_message_woof_header_root".into(),
+                    self.wap_suppression_covering_message_woof_header_root.snap(i),
+                );
                 r
             })
             .collect()
@@ -592,6 +664,11 @@ impl Flatten for Batch {
             || p.deadline_unix_ns
                 .as_ref()
                 .is_some_and(|v| v.value > i64::MAX as u64)
+            || p.wap_suppression.as_ref().is_some_and(|x0| {
+                x0.checked
+                    .as_ref()
+                    .is_some_and(|x1| x1.unix_ns.as_ref().is_some_and(|v| v.value > i64::MAX as u64))
+            })
         {
             return Err(invalid("unix_ns beyond the DateTime64(9) range"));
         }
@@ -826,6 +903,63 @@ impl Flatten for Batch {
         );
         self.record_digest
             .push(p.envelope.as_ref().map_or("", |x| x.record_digest.as_str()));
+        self.wap_suppression_checked_date_time.push(
+            p.wap_suppression
+                .as_ref()
+                .and_then(|x| x.checked.as_ref())
+                .and_then(|x| x.unix_ns.as_ref())
+                .map(|v| v.value)
+                .map(UnixNanos),
+        );
+        self.wap_suppression_checked_mono_ns.push(
+            p.wap_suppression
+                .as_ref()
+                .and_then(|x| x.checked.as_ref())
+                .and_then(|x| x.mono_ns.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_suppression_checked_process_id.push(nonempty(
+            p.wap_suppression
+                .as_ref()
+                .and_then(|x| x.checked.as_ref())
+                .map_or("", |x| x.process_id.as_str()),
+        ));
+        self.wap_suppression_decision.push(nonempty(
+            p.wap_suppression.as_ref().map_or("", |x| x.decision.as_str()),
+        ));
+        self.wap_suppression_covering_message_topic.push(nonempty(
+            p.wap_suppression
+                .as_ref()
+                .and_then(|x| x.covering_message.as_ref())
+                .map_or("", |x| x.topic.as_str()),
+        ));
+        self.wap_suppression_covering_message_transport.push(nonempty(
+            p.wap_suppression
+                .as_ref()
+                .and_then(|x| x.covering_message.as_ref())
+                .map_or("", |x| x.transport.as_str()),
+        ));
+        self.wap_suppression_covering_message_slot.push(
+            p.wap_suppression
+                .as_ref()
+                .and_then(|x| x.covering_message.as_ref())
+                .and_then(|x| x.slot.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_suppression_covering_message_aggregator_index.push(
+            p.wap_suppression
+                .as_ref()
+                .and_then(|x| x.covering_message.as_ref())
+                .and_then(|x| x.aggregator_index.as_ref())
+                .map(|v| v.value),
+        );
+        self.wap_suppression_covering_message_woof_header_root
+            .push(nonempty(
+                p.wap_suppression
+                    .as_ref()
+                    .and_then(|x| x.covering_message.as_ref())
+                    .map_or("", |x| x.woof_header_root.as_str()),
+            ));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

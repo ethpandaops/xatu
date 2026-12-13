@@ -98,6 +98,16 @@ type OtelPqDutyCompletedRow struct {
 	ReusedMessagesAggregatorIndexNulls []uint8 `ch:"reused_messages_aggregator_index_nulls" json:"reused_messages_aggregator_index_nulls"`
 	ReusedMessagesWoofHeaderRoot []string `ch:"reused_messages_woof_header_root" json:"reused_messages_woof_header_root"`
 	RecordDigest string `ch:"record_digest" json:"record_digest"`
+	WapSuppressionCheckedDateTime *int64 `ch:"wap_suppression_checked_date_time" json:"wap_suppression_checked_date_time"`
+	WapSuppressionCheckedDateTimeUnixNano *int64 `ch:"wap_suppression_checked_date_time_unix_nano" json:"wap_suppression_checked_date_time_unix_nano"`
+	WapSuppressionCheckedMonoNs *uint64 `ch:"wap_suppression_checked_mono_ns" json:"wap_suppression_checked_mono_ns"`
+	WapSuppressionCheckedProcessId *string `ch:"wap_suppression_checked_process_id" json:"wap_suppression_checked_process_id"`
+	WapSuppressionDecision *string `ch:"wap_suppression_decision" json:"wap_suppression_decision"`
+	WapSuppressionCoveringMessageTopic *string `ch:"wap_suppression_covering_message_topic" json:"wap_suppression_covering_message_topic"`
+	WapSuppressionCoveringMessageTransport *string `ch:"wap_suppression_covering_message_transport" json:"wap_suppression_covering_message_transport"`
+	WapSuppressionCoveringMessageSlot *uint64 `ch:"wap_suppression_covering_message_slot" json:"wap_suppression_covering_message_slot"`
+	WapSuppressionCoveringMessageAggregatorIndex *uint64 `ch:"wap_suppression_covering_message_aggregator_index" json:"wap_suppression_covering_message_aggregator_index"`
+	WapSuppressionCoveringMessageWoofHeaderRoot *string `ch:"wap_suppression_covering_message_woof_header_root" json:"wap_suppression_covering_message_woof_header_root"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -229,5 +239,33 @@ func (r *OtelPqDutyCompletedRow) ToProto() *OtelPqDutyCompleted {
 	for i, value := range r.ReusedMessagesAggregatorIndexNulls { p.ReusedMessagesAggregatorIndexNulls[i] = value != 0 }
 	p.ReusedMessagesWoofHeaderRoot = r.ReusedMessagesWoofHeaderRoot
 	p.RecordDigest = r.RecordDigest
+	if r.WapSuppressionCheckedDateTime != nil {
+		p.WapSuppressionCheckedDateTime = wrapperspb.Int64(*r.WapSuppressionCheckedDateTime)
+	}
+	if r.WapSuppressionCheckedDateTimeUnixNano != nil { p.WapSuppressionCheckedDateTimeUnixNano = wrapperspb.Int64(*r.WapSuppressionCheckedDateTimeUnixNano) }
+	if r.WapSuppressionCheckedMonoNs != nil {
+		p.WapSuppressionCheckedMonoNs = wrapperspb.UInt64(*r.WapSuppressionCheckedMonoNs)
+	}
+	if r.WapSuppressionCheckedProcessId != nil {
+		p.WapSuppressionCheckedProcessId = wrapperspb.String(*r.WapSuppressionCheckedProcessId)
+	}
+	if r.WapSuppressionDecision != nil {
+		p.WapSuppressionDecision = wrapperspb.String(*r.WapSuppressionDecision)
+	}
+	if r.WapSuppressionCoveringMessageTopic != nil {
+		p.WapSuppressionCoveringMessageTopic = wrapperspb.String(*r.WapSuppressionCoveringMessageTopic)
+	}
+	if r.WapSuppressionCoveringMessageTransport != nil {
+		p.WapSuppressionCoveringMessageTransport = wrapperspb.String(*r.WapSuppressionCoveringMessageTransport)
+	}
+	if r.WapSuppressionCoveringMessageSlot != nil {
+		p.WapSuppressionCoveringMessageSlot = wrapperspb.UInt64(*r.WapSuppressionCoveringMessageSlot)
+	}
+	if r.WapSuppressionCoveringMessageAggregatorIndex != nil {
+		p.WapSuppressionCoveringMessageAggregatorIndex = wrapperspb.UInt64(*r.WapSuppressionCoveringMessageAggregatorIndex)
+	}
+	if r.WapSuppressionCoveringMessageWoofHeaderRoot != nil {
+		p.WapSuppressionCoveringMessageWoofHeaderRoot = wrapperspb.String(*r.WapSuppressionCoveringMessageWoofHeaderRoot)
+	}
 	return p
 }

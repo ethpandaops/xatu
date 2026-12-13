@@ -205,6 +205,14 @@ message OtelPqAggregateProcessed {
   google.protobuf.StringValue message_woof_header_root = 107;
   // Digest of a wire 0.6 source record, empty for legacy records
   string record_digest = 108;
+  // First verified signer coverage visible to the local suppression check for this attempt, source UTC at nanosecond precision
+  google.protobuf.Int64Value wap_suppression_ready_date_time = 109;
+  // First verified signer coverage visible to the local suppression check for this attempt, source monotonic nanoseconds
+  google.protobuf.UInt64Value wap_suppression_ready_mono_ns = 110;
+  // First verified signer coverage visible to the local suppression check for this attempt, source clock process ID
+  google.protobuf.StringValue wap_suppression_ready_process_id = 111;
+  // First verified signer coverage visible to the local suppression check for this attempt, not_reached, not_exposed or not_applicable when supplied
+  google.protobuf.StringValue wap_suppression_ready_missing = 112;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; queued_date_time retains its legacy microsecond units.
@@ -221,6 +229,8 @@ message OtelPqAggregateProcessed {
   google.protobuf.Int64Value admission_date_time_unix_nano = 200081;
   // Exact signed Unix nanoseconds; closed_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value closed_date_time_unix_nano = 200089;
+  // Exact signed Unix nanoseconds; wap_suppression_ready_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value wap_suppression_ready_date_time_unix_nano = 200099;
 }
 
 // Request for listing otel_pq_aggregate_processed records
@@ -428,6 +438,14 @@ message ListOtelPqAggregateProcessedRequest {
   NullableUInt64Filter message_aggregator_index = 97;
   // Filter by message_woof_header_root - SSZ tree root of the unsigned WOOF AggregateHeader (optional)
   NullableStringFilter message_woof_header_root = 98;
+  // Filter by wap_suppression_ready_date_time - First verified signer coverage visible to the local suppression check for this attempt, source UTC at nanosecond precision (optional)
+  NullableInt64Filter wap_suppression_ready_date_time = 103;
+  // Filter by wap_suppression_ready_mono_ns - First verified signer coverage visible to the local suppression check for this attempt, source monotonic nanoseconds (optional)
+  NullableUInt64Filter wap_suppression_ready_mono_ns = 100;
+  // Filter by wap_suppression_ready_process_id - First verified signer coverage visible to the local suppression check for this attempt, source clock process ID (optional)
+  NullableStringFilter wap_suppression_ready_process_id = 101;
+  // Filter by wap_suppression_ready_missing - First verified signer coverage visible to the local suppression check for this attempt, not_reached, not_exposed or not_applicable when supplied (optional)
+  NullableStringFilter wap_suppression_ready_missing = 102;
 
   // The maximum number of otel_pq_aggregate_processed to return.
   // If unspecified, at most 100 items will be returned.
@@ -464,6 +482,9 @@ message ListOtelPqAggregateProcessedRequest {
 
   // Exact signed Unix nanosecond filter for closed_date_time. Do not combine with its legacy microsecond filter.
   NullableInt64Filter closed_date_time_unix_nano = 200089;
+
+  // Exact signed Unix nanosecond filter for wap_suppression_ready_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter wap_suppression_ready_date_time_unix_nano = 200099;
 }
 
 // Response for listing otel_pq_aggregate_processed records

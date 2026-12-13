@@ -10,6 +10,7 @@ This sentry can output events to various sinks and it is **not** a hard requirem
 - [Requirements](#requirements)
 - [Configuration](#configuration)
   - [OTLP log admission](#otlp-log-admission)
+  - [WAP request and suppression timing](#wap-request-and-suppression-timing)
   - [`xatu` output](#output-xatu-configuration)
   - [`http` output](#output-http-configuration)
   - [Simple example](#simple-example)
@@ -103,6 +104,12 @@ Wire 0.6 rows retain a source record digest. Identical retries collapse under `F
 Resolve each publication, complete receipt, incomplete receive, or processing record against `otel_pq_context` by `(process_id, context_id)`. For coverage, count unresolved contexts per deduplicated event and recompute when late contexts appear. Use `(network, genesis_root, genesis_date_time, message_topic, transport, identity_rule, native_id)` for publication-to-receiver identity. For wire 0.5, treat `message_gossip_id` as the GossipSub native ID and resolve the legacy context's `gossip_id_algorithm` to the matching rule. Wire 0.6 uses `message_gossip_message_id` and the context's GossipSub rule, or `(message_slot, message_aggregator_index, message_woof_header_root)` under the Waggle rule. Effective Waggle push and request timing belongs to the comparison context. [PQ aggregate identity](https://github.com/ethDreamer/pq-measurement-spec/blob/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/spec/pq.md#pq-encoding-and-identity)
 
 Only complete receipts provide the `attempt_process_id` and `attempt_id` for processing joins. Read terminal tracking in `otel_pq_aggregate_receive_incomplete`. Both receive outcomes can have a Waggle readiness point and a sampled vector. Read the progress format to distinguish an omitted attachment from an observed tracker, and keep UInt32 max entries as unretained indices. Use `origin_dispatch_*` for the separately observed first peer dispatch. [PQ publication and receive semantics](https://github.com/ethDreamer/pq-measurement-spec/blob/2644078e0afb5e9f3d5de3f77cbd3767ea3882a4/spec/pq.md#aggregate-events)
+
+### WAP request and suppression timing
+
+Apply migration 050 and upgrade writers, event ingesters and Sentries before enabling `--telemetry-events=pq,wap`. Verify persisted canaries for each enabled hook. Registry 0.17.0 extends wire 0.6 with WAP coverage on PQ contexts, sampled request diagnostics on both receive outcomes, unsampled coverage visibility on Waggle processing attempts, and decisive suppression checks on committee duty revisions. Optional provider observations use `otel_pq_wap_service`. Include `OTEL_PQ_WAP_SERVICE` in applicable event allowlists when enabling that hook. [WAP contract](https://github.com/ethDreamer/pq-measurement-spec/blob/d3bbf2faba26687e9b56cf842416b4a1d21cb8f3/spec/wap.md)
+
+Join WAP rows to `otel_pq_context` on `(process_id, context_id)`. Track unresolved contexts and resolve coverage after both records arrive. Request offsets are anchored at tracker creation, piece retention offsets at first valid retention, and provider response offsets at provider-side request decode. Zero is observed and `4294967295` is unreached by closure. Absent attachments leave nullable columns NULL and arrays empty. Vector-level missing markers have separate nullable columns. Only join the optional opaque request tags under the declared correlation scheme, with matching experiment, native aggregate ID and requested index. Compare suppression visibility to the duty check on comparable clocks. Visibility may precede pool insertion and survive a pool failure.
 
 ### CL vote profiles and slot sampling
 

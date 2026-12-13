@@ -123,6 +123,38 @@ message OtelPqAggregateReceiveIncomplete {
   google.protobuf.Int64Value meta_client_clock_drift = 66;
   // Digest of a wire 0.6 source record, empty for legacy records
   string record_digest = 67;
+  // Tracker creation, source UTC at nanosecond precision
+  google.protobuf.Int64Value wap_requests_started_date_time = 68;
+  // Tracker creation, source monotonic nanoseconds
+  google.protobuf.UInt64Value wap_requests_started_mono_ns = 69;
+  // Tracker creation, source clock process ID
+  google.protobuf.StringValue wap_requests_started_process_id = 70;
+  // Ordinary, duty or both sampling cohort, NULL when attachment omitted
+  google.protobuf.StringValue wap_requests_sample = 71;
+  // First accepted advertisement, indexed by native piece, microseconds from tracker creation, UInt32 max means unreached, empty when absent or unavailable
+  repeated uint32 wap_requests_first_available_us = 72;
+  // Explicit not_exposed marker for the whole vector, NULL otherwise
+  google.protobuf.StringValue wap_requests_first_available_us_missing = 73;
+  // First local admitted request, indexed by native piece, microseconds from tracker creation, UInt32 max means unreached, empty when absent or unavailable
+  repeated uint32 wap_requests_first_request_us = 74;
+  // First successful local flush of a complete request frame, indexed by native piece, microseconds from tracker creation, UInt32 max means unreached, empty when absent or unavailable
+  repeated uint32 wap_requests_first_write_us = 75;
+  // Explicit not_exposed marker for the whole vector, NULL otherwise
+  google.protobuf.StringValue wap_requests_first_write_us_missing = 76;
+  // Eligible distinct providers immediately before first admission, indexed by native piece, empty when absent or unavailable
+  repeated uint32 wap_requests_providers_at_request = 77;
+  // Explicit not_exposed marker for the whole vector, NULL otherwise
+  google.protobuf.StringValue wap_requests_providers_at_request_missing = 78;
+  // Subsequent admissions, indexed by native piece, empty when absent or unavailable
+  repeated uint32 wap_requests_retries = 79;
+  // Explicit not_exposed marker for the whole vector, NULL otherwise
+  google.protobuf.StringValue wap_requests_retries_missing = 80;
+  // Admitted attempts whose deadline was observed to expire, indexed by native piece, empty when absent or unavailable
+  repeated uint32 wap_requests_timeouts = 81;
+  // Explicit not_exposed marker for the whole vector, NULL otherwise
+  google.protobuf.StringValue wap_requests_timeouts_missing = 82;
+  // Optional opaque experiment request tags in native piece order, empty element means untagged
+  repeated string wap_requests_first_write_tags = 83;
   // Exact signed Unix nanoseconds; event_date_time retains its legacy microsecond units.
   optional int64 event_date_time_unix_nano = 200002;
   // Exact signed Unix nanoseconds; terminal_date_time retains its legacy microsecond units.
@@ -133,6 +165,8 @@ message OtelPqAggregateReceiveIncomplete {
   google.protobuf.Int64Value waggle_progress_header_ready_date_time_unix_nano = 200028;
   // Exact signed Unix nanoseconds; waggle_progress_first_valid_piece_date_time retains its legacy microsecond units.
   google.protobuf.Int64Value waggle_progress_first_valid_piece_date_time_unix_nano = 200032;
+  // Exact signed Unix nanoseconds; wap_requests_started_date_time retains its legacy microsecond units.
+  google.protobuf.Int64Value wap_requests_started_date_time_unix_nano = 200058;
 }
 
 // Request for listing otel_pq_aggregate_receive_incomplete records
@@ -258,6 +292,38 @@ message ListOtelPqAggregateReceiveIncompleteRequest {
   StringFilter meta_consensus_implementation = 56;
   // Filter by meta_client_clock_drift - Signed NTP clock offset in milliseconds that the collector reported, NULL when unavailable (optional)
   NullableInt64Filter meta_client_clock_drift = 57;
+  // Filter by wap_requests_started_date_time - Tracker creation, source UTC at nanosecond precision (optional)
+  NullableInt64Filter wap_requests_started_date_time = 58;
+  // Filter by wap_requests_started_mono_ns - Tracker creation, source monotonic nanoseconds (optional)
+  NullableUInt64Filter wap_requests_started_mono_ns = 59;
+  // Filter by wap_requests_started_process_id - Tracker creation, source clock process ID (optional)
+  NullableStringFilter wap_requests_started_process_id = 60;
+  // Filter by wap_requests_sample - Ordinary, duty or both sampling cohort, NULL when attachment omitted (optional)
+  NullableStringFilter wap_requests_sample = 61;
+  // Filter by wap_requests_first_available_us - First accepted advertisement, indexed by native piece, microseconds from tracker creation, UInt32 max means unreached, empty when absent or unavailable (optional)
+  ArrayUInt32Filter wap_requests_first_available_us = 62;
+  // Filter by wap_requests_first_available_us_missing - Explicit not_exposed marker for the whole vector, NULL otherwise (optional)
+  NullableStringFilter wap_requests_first_available_us_missing = 63;
+  // Filter by wap_requests_first_request_us - First local admitted request, indexed by native piece, microseconds from tracker creation, UInt32 max means unreached, empty when absent or unavailable (optional)
+  ArrayUInt32Filter wap_requests_first_request_us = 64;
+  // Filter by wap_requests_first_write_us - First successful local flush of a complete request frame, indexed by native piece, microseconds from tracker creation, UInt32 max means unreached, empty when absent or unavailable (optional)
+  ArrayUInt32Filter wap_requests_first_write_us = 65;
+  // Filter by wap_requests_first_write_us_missing - Explicit not_exposed marker for the whole vector, NULL otherwise (optional)
+  NullableStringFilter wap_requests_first_write_us_missing = 66;
+  // Filter by wap_requests_providers_at_request - Eligible distinct providers immediately before first admission, indexed by native piece, empty when absent or unavailable (optional)
+  ArrayUInt32Filter wap_requests_providers_at_request = 67;
+  // Filter by wap_requests_providers_at_request_missing - Explicit not_exposed marker for the whole vector, NULL otherwise (optional)
+  NullableStringFilter wap_requests_providers_at_request_missing = 68;
+  // Filter by wap_requests_retries - Subsequent admissions, indexed by native piece, empty when absent or unavailable (optional)
+  ArrayUInt32Filter wap_requests_retries = 69;
+  // Filter by wap_requests_retries_missing - Explicit not_exposed marker for the whole vector, NULL otherwise (optional)
+  NullableStringFilter wap_requests_retries_missing = 70;
+  // Filter by wap_requests_timeouts - Admitted attempts whose deadline was observed to expire, indexed by native piece, empty when absent or unavailable (optional)
+  ArrayUInt32Filter wap_requests_timeouts = 71;
+  // Filter by wap_requests_timeouts_missing - Explicit not_exposed marker for the whole vector, NULL otherwise (optional)
+  NullableStringFilter wap_requests_timeouts_missing = 72;
+  // Filter by wap_requests_first_write_tags - Optional opaque experiment request tags in native piece order, empty element means untagged (optional)
+  ArrayStringFilter wap_requests_first_write_tags = 73;
 
   // The maximum number of otel_pq_aggregate_receive_incomplete to return.
   // If unspecified, at most 100 items will be returned.
@@ -285,6 +351,9 @@ message ListOtelPqAggregateReceiveIncompleteRequest {
 
   // Exact signed Unix nanosecond filter for waggle_progress_first_valid_piece_date_time. Do not combine with its legacy microsecond filter.
   NullableInt64Filter waggle_progress_first_valid_piece_date_time_unix_nano = 200032;
+
+  // Exact signed Unix nanosecond filter for wap_requests_started_date_time. Do not combine with its legacy microsecond filter.
+  NullableInt64Filter wap_requests_started_date_time_unix_nano = 200058;
 }
 
 // Response for listing otel_pq_aggregate_receive_incomplete records

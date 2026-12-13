@@ -2250,6 +2250,320 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 		}
 	}
 
+	// Add filter for column: wap_suppression_checked_date_time
+	if req.WapSuppressionCheckedDateTime != nil {
+		switch filter := req.WapSuppressionCheckedDateTime.Filter.(type) {
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_checked_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_checked_date_time")
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("wap_suppression_checked_date_time", "=", DateTime64Value{uint64(filter.Eq)})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("wap_suppression_checked_date_time", "!=", DateTime64Value{uint64(filter.Ne)})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("wap_suppression_checked_date_time", "<", DateTime64Value{uint64(filter.Lt)})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("wap_suppression_checked_date_time", "<=", DateTime64Value{uint64(filter.Lte)})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("wap_suppression_checked_date_time", ">", DateTime64Value{uint64(filter.Gt)})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("wap_suppression_checked_date_time", ">=", DateTime64Value{uint64(filter.Gte)})
+		case *NullableInt64Filter_Between:
+			qb.AddBetweenCondition("wap_suppression_checked_date_time", DateTime64Value{uint64(filter.Between.Min)}, DateTime64Value{uint64(filter.Between.Max.GetValue())})
+		case *NullableInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddInCondition("wap_suppression_checked_date_time", converted)
+			}
+		case *NullableInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTime64Value{uint64(v)}
+				}
+				qb.AddNotInCondition("wap_suppression_checked_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_checked_mono_ns
+	if req.WapSuppressionCheckedMonoNs != nil {
+		switch filter := req.WapSuppressionCheckedMonoNs.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("wap_suppression_checked_mono_ns", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("wap_suppression_checked_mono_ns", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("wap_suppression_checked_mono_ns", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("wap_suppression_checked_mono_ns", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("wap_suppression_checked_mono_ns", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("wap_suppression_checked_mono_ns", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("wap_suppression_checked_mono_ns", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_checked_mono_ns", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_checked_mono_ns", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_checked_mono_ns")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_checked_mono_ns")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_checked_process_id
+	if req.WapSuppressionCheckedProcessId != nil {
+		switch filter := req.WapSuppressionCheckedProcessId.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_checked_process_id", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_checked_process_id", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_checked_process_id", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_checked_process_id", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_checked_process_id", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_checked_process_id", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_checked_process_id", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_checked_process_id", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_checked_process_id", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_checked_process_id")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_checked_process_id")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_decision
+	if req.WapSuppressionDecision != nil {
+		switch filter := req.WapSuppressionDecision.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_decision", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_decision", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_decision", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_decision", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_decision", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_decision", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_decision", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_decision", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_decision", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_decision")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_decision")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_covering_message_topic
+	if req.WapSuppressionCoveringMessageTopic != nil {
+		switch filter := req.WapSuppressionCoveringMessageTopic.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_covering_message_topic", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_covering_message_topic", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_covering_message_topic", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_covering_message_topic", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_covering_message_topic", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_covering_message_topic", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_covering_message_topic", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_covering_message_topic", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_covering_message_topic", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_covering_message_topic")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_covering_message_topic")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_covering_message_transport
+	if req.WapSuppressionCoveringMessageTransport != nil {
+		switch filter := req.WapSuppressionCoveringMessageTransport.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_covering_message_transport", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_covering_message_transport", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_covering_message_transport", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_covering_message_transport", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_covering_message_transport", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_covering_message_transport", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_covering_message_transport", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_covering_message_transport", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_covering_message_transport", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_covering_message_transport")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_covering_message_transport")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_covering_message_slot
+	if req.WapSuppressionCoveringMessageSlot != nil {
+		switch filter := req.WapSuppressionCoveringMessageSlot.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("wap_suppression_covering_message_slot", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("wap_suppression_covering_message_slot", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("wap_suppression_covering_message_slot", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("wap_suppression_covering_message_slot", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("wap_suppression_covering_message_slot", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("wap_suppression_covering_message_slot", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("wap_suppression_covering_message_slot", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_covering_message_slot", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_covering_message_slot", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_covering_message_slot")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_covering_message_slot")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_covering_message_aggregator_index
+	if req.WapSuppressionCoveringMessageAggregatorIndex != nil {
+		switch filter := req.WapSuppressionCoveringMessageAggregatorIndex.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("wap_suppression_covering_message_aggregator_index", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("wap_suppression_covering_message_aggregator_index", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("wap_suppression_covering_message_aggregator_index", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("wap_suppression_covering_message_aggregator_index", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("wap_suppression_covering_message_aggregator_index", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("wap_suppression_covering_message_aggregator_index", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("wap_suppression_covering_message_aggregator_index", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_covering_message_aggregator_index", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_covering_message_aggregator_index", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_covering_message_aggregator_index")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_covering_message_aggregator_index")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: wap_suppression_covering_message_woof_header_root
+	if req.WapSuppressionCoveringMessageWoofHeaderRoot != nil {
+		switch filter := req.WapSuppressionCoveringMessageWoofHeaderRoot.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("wap_suppression_covering_message_woof_header_root", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("wap_suppression_covering_message_woof_header_root", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("wap_suppression_covering_message_woof_header_root", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("wap_suppression_covering_message_woof_header_root", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("wap_suppression_covering_message_woof_header_root", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("wap_suppression_covering_message_woof_header_root", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("wap_suppression_covering_message_woof_header_root", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("wap_suppression_covering_message_woof_header_root", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("wap_suppression_covering_message_woof_header_root", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("wap_suppression_covering_message_woof_header_root")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("wap_suppression_covering_message_woof_header_root")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	if req.EventDateTimeUnixNano != nil {
 		if req.EventDateTime != nil { return SQLQuery{}, fmt.Errorf("use either event_date_time or event_date_time_unix_nano, not both") }
 		switch filter := req.EventDateTimeUnixNano.Filter.(type) {
@@ -2482,6 +2796,46 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
 		}
 	}
+	if req.WapSuppressionCheckedDateTimeUnixNano != nil {
+		if req.WapSuppressionCheckedDateTime != nil { return SQLQuery{}, fmt.Errorf("use either wap_suppression_checked_date_time or wap_suppression_checked_date_time_unix_nano, not both") }
+		switch filter := req.WapSuppressionCheckedDateTimeUnixNano.Filter.(type) {
+		case *NullableInt64Filter_Eq:
+			qb.AddCondition("wap_suppression_checked_date_time", "=", DateTime64NanoValue{filter.Eq})
+		case *NullableInt64Filter_Ne:
+			qb.AddCondition("wap_suppression_checked_date_time", "!=", DateTime64NanoValue{filter.Ne})
+		case *NullableInt64Filter_Lt:
+			qb.AddCondition("wap_suppression_checked_date_time", "<", DateTime64NanoValue{filter.Lt})
+		case *NullableInt64Filter_Lte:
+			qb.AddCondition("wap_suppression_checked_date_time", "<=", DateTime64NanoValue{filter.Lte})
+		case *NullableInt64Filter_Gt:
+			qb.AddCondition("wap_suppression_checked_date_time", ">", DateTime64NanoValue{filter.Gt})
+		case *NullableInt64Filter_Gte:
+			qb.AddCondition("wap_suppression_checked_date_time", ">=", DateTime64NanoValue{filter.Gte})
+		case *NullableInt64Filter_Between:
+			if filter.Between == nil { return SQLQuery{}, fmt.Errorf("missing nanosecond range") }
+			max := filter.Between.Min
+			if filter.Between.Max != nil { max = filter.Between.Max.Value }
+			qb.AddBetweenCondition("wap_suppression_checked_date_time", DateTime64NanoValue{filter.Between.Min}, DateTime64NanoValue{max})
+		case *NullableInt64Filter_In:
+			if filter.In != nil {
+				values := make([]interface{}, len(filter.In.Values))
+				for i,v := range filter.In.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddInCondition("wap_suppression_checked_date_time", values)
+			}
+		case *NullableInt64Filter_NotIn:
+			if filter.NotIn != nil {
+				values := make([]interface{}, len(filter.NotIn.Values))
+				for i,v := range filter.NotIn.Values { values[i] = DateTime64NanoValue{v} }
+				qb.AddNotInCondition("wap_suppression_checked_date_time", values)
+			}
+		case *NullableInt64Filter_IsNull:
+			qb.AddIsNullCondition("_t.wap_suppression_checked_date_time")
+		case *NullableInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("_t.wap_suppression_checked_date_time")
+		default:
+			return SQLQuery{}, fmt.Errorf("empty nanosecond filter")
+		}
+	}
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -2507,7 +2861,7 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "terminal_date_time", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "collection_closed_date_time", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "selection_time_date_time", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "parent_root", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "published_at_date_time", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "deadline_date_time", "reused_messages_transport", "reused_messages_gossip_message_id", "reused_messages_slot", "reused_messages_aggregator_index", "reused_messages_woof_header_root", "record_digest"}
+		validFields := []string{"updated_date_time", "event_date_time", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "terminal_date_time", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "collection_closed_date_time", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "selection_time_date_time", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "parent_root", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "published_at_date_time", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "deadline_date_time", "reused_messages_transport", "reused_messages_gossip_message_id", "reused_messages_slot", "reused_messages_aggregator_index", "reused_messages_woof_header_root", "record_digest", "wap_suppression_checked_date_time", "wap_suppression_checked_mono_ns", "wap_suppression_checked_process_id", "wap_suppression_decision", "wap_suppression_covering_message_topic", "wap_suppression_covering_message_transport", "wap_suppression_covering_message_slot", "wap_suppression_covering_message_aggregator_index", "wap_suppression_covering_message_woof_header_root"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -2518,6 +2872,7 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 		for i := range orderFields { if orderFields[i].Field == "selection_time_date_time" { orderFields[i].Field = "_t.selection_time_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "published_at_date_time" { orderFields[i].Field = "_t.published_at_date_time" } }
 		for i := range orderFields { if orderFields[i].Field == "deadline_date_time" { orderFields[i].Field = "_t.deadline_date_time" } }
+		for i := range orderFields { if orderFields[i].Field == "wap_suppression_checked_date_time" { orderFields[i].Field = "_t.wap_suppression_checked_date_time" } }
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
@@ -2525,7 +2880,7 @@ func BuildListOtelPqDutyCompletedQuery(req *ListOtelPqDutyCompletedRequest, opti
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`", "reused_messages_transport", "reused_messages_gossip_message_id", "arrayMap(x -> coalesce(x, 0), `reused_messages_slot`) AS `reused_messages_slot`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_slot`) AS `reused_messages_slot_nulls`", "arrayMap(x -> coalesce(x, 0), `reused_messages_aggregator_index`) AS `reused_messages_aggregator_index`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_aggregator_index`) AS `reused_messages_aggregator_index_nulls`", "reused_messages_woof_header_root", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`", "reused_messages_transport", "reused_messages_gossip_message_id", "arrayMap(x -> coalesce(x, 0), `reused_messages_slot`) AS `reused_messages_slot`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_slot`) AS `reused_messages_slot_nulls`", "arrayMap(x -> coalesce(x, 0), `reused_messages_aggregator_index`) AS `reused_messages_aggregator_index`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_aggregator_index`) AS `reused_messages_aggregator_index_nulls`", "reused_messages_woof_header_root", "record_digest", "toUnixTimestamp64Micro(`wap_suppression_checked_date_time`) AS `wap_suppression_checked_date_time`", "toUnixTimestamp64Nano(`_t`.`wap_suppression_checked_date_time`) AS `wap_suppression_checked_date_time_unix_nano`", "wap_suppression_checked_mono_ns", "wap_suppression_checked_process_id", "wap_suppression_decision", "wap_suppression_covering_message_topic", "wap_suppression_covering_message_transport", "wap_suppression_covering_message_slot", "wap_suppression_covering_message_aggregator_index", "NULLIF(`wap_suppression_covering_message_woof_header_root`, repeat('\x00', 66)) AS `wap_suppression_covering_message_woof_header_root`"}
 
 	return BuildParameterizedQuery("otel_pq_duty_completed", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -2545,7 +2900,7 @@ func BuildGetOtelPqDutyCompletedQuery(req *GetOtelPqDutyCompletedRequest, option
 	orderByClause := " ORDER BY meta_network_name, _t.event_date_time, node_id, service_name, process_id, event_seq, record_digest"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`", "reused_messages_transport", "reused_messages_gossip_message_id", "arrayMap(x -> coalesce(x, 0), `reused_messages_slot`) AS `reused_messages_slot`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_slot`) AS `reused_messages_slot_nulls`", "arrayMap(x -> coalesce(x, 0), `reused_messages_aggregator_index`) AS `reused_messages_aggregator_index`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_aggregator_index`) AS `reused_messages_aggregator_index_nulls`", "reused_messages_woof_header_root", "record_digest"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "toUnixTimestamp64Nano(`_t`.`event_date_time`) AS `event_date_time_unix_nano`", "node_id", "service_name", "process_id", "event_seq", "context_id", "mode", "schema_version", "duty_process_id", "duty_id", "revision", "kind", "slot", "toUnixTimestamp64Micro(`terminal_date_time`) AS `terminal_date_time`", "toUnixTimestamp64Nano(`_t`.`terminal_date_time`) AS `terminal_date_time_unix_nano`", "terminal_mono_ns", "terminal_process_id", "outcome", "reason", "late", "toUnixTimestamp64Micro(`collection_closed_date_time`) AS `collection_closed_date_time`", "toUnixTimestamp64Nano(`_t`.`collection_closed_date_time`) AS `collection_closed_date_time_unix_nano`", "collection_closed_mono_ns", "collection_closed_process_id", "collection_closed_missing", "available_signers", "selected_signers", "toUnixTimestamp64Micro(`selection_time_date_time`) AS `selection_time_date_time`", "toUnixTimestamp64Nano(`_t`.`selection_time_date_time`) AS `selection_time_date_time_unix_nano`", "selection_time_mono_ns", "selection_time_process_id", "selection_time_missing", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "selected_operations_process_id", "selected_operations_id", "selected_operations_present", "reused_messages_topic", "reused_messages_gossip_id", "reused_messages_present", "publication_process_id", "publication_id", "toUnixTimestamp64Micro(`published_at_date_time`) AS `published_at_date_time`", "toUnixTimestamp64Nano(`_t`.`published_at_date_time`) AS `published_at_date_time_unix_nano`", "published_at_mono_ns", "published_at_process_id", "published_at_missing", "attestation_records", "claims_by_slot_slot", "claims_by_slot_claims", "claims_by_slot_present", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation", "meta_client_clock_drift", "toUnixTimestamp64Micro(`deadline_date_time`) AS `deadline_date_time`", "toUnixTimestamp64Nano(`_t`.`deadline_date_time`) AS `deadline_date_time_unix_nano`", "reused_messages_transport", "reused_messages_gossip_message_id", "arrayMap(x -> coalesce(x, 0), `reused_messages_slot`) AS `reused_messages_slot`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_slot`) AS `reused_messages_slot_nulls`", "arrayMap(x -> coalesce(x, 0), `reused_messages_aggregator_index`) AS `reused_messages_aggregator_index`", "arrayMap(x -> isNull(x), `_t`.`reused_messages_aggregator_index`) AS `reused_messages_aggregator_index_nulls`", "reused_messages_woof_header_root", "record_digest", "toUnixTimestamp64Micro(`wap_suppression_checked_date_time`) AS `wap_suppression_checked_date_time`", "toUnixTimestamp64Nano(`_t`.`wap_suppression_checked_date_time`) AS `wap_suppression_checked_date_time_unix_nano`", "wap_suppression_checked_mono_ns", "wap_suppression_checked_process_id", "wap_suppression_decision", "wap_suppression_covering_message_topic", "wap_suppression_covering_message_transport", "wap_suppression_covering_message_slot", "wap_suppression_covering_message_aggregator_index", "NULLIF(`wap_suppression_covering_message_woof_header_root`, repeat('\x00', 66)) AS `wap_suppression_covering_message_woof_header_root`"}
 
 	// Return single record
 	return BuildParameterizedQuery("otel_pq_duty_completed", columns, qb, orderByClause, 1, 0, options...)

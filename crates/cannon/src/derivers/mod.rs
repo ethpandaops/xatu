@@ -593,7 +593,11 @@ pub(super) mod tests {
         envelope: EnvelopeReply,
         network: &str,
     ) -> Deriver {
-        deriver_with(cannon_type, gloas_node_without_blobs(blocks, envelope, network).await).await
+        deriver_with(
+            cannon_type,
+            gloas_node_without_blobs(blocks, envelope, network).await,
+        )
+        .await
     }
 
     async fn deriver_with(cannon_type: CannonType, beacon: Arc<crate::beacon::BeaconNode>) -> Deriver {

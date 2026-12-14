@@ -22,6 +22,7 @@ xatu-relay-monitor = { path = "crates/relay-monitor" }
 xatu-consumoor = { path = "crates/consumoor" }
 xatu-clickhouse = { path = "crates/clickhouse" }
 xatu-cl-mimicry = { path = "crates/cl-mimicry" }
+xatu-frametx = { path = "crates/frametx" }
 xatu-run = { path = "crates/run", default-features = false }
 xatu-testutil = { path = "crates/testutil" }
 

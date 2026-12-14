@@ -5,10 +5,9 @@ use eth2::{
     mixin::RequestAccept,
     types::{Accept, BlockId, GenericResponse},
 };
-use ssz::Decode;
-use types::{ForkName, Hash256, SignedBeaconBlock, SignedExecutionPayloadEnvelope};
+use types::{ForkName, Hash256, SignedExecutionPayloadEnvelope};
 use xatu_ethereum::{
-    beacon::{self as eth_beacon, error, is_status},
+    beacon::{self as eth_beacon, error},
     beacon_block::{SignedBlock, SignedEnvelope},
     heze,
 };
@@ -74,18 +73,18 @@ impl BeaconNode {
                 .map(|r| SignedEnvelope::Gloas(r.data))
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
         };
-        if envelope.message.beacon_block_root != block.root {
+        if envelope.beacon_block_root() != block.root {
             bail!(
                 "envelope commits to block {:?}, not {:?}",
-                envelope.message.beacon_block_root,
+                envelope.beacon_block_root(),
                 block.root
             );
         }
         let bid = gloas_bid(&block.block)?;
-        if envelope.message.payload.block_hash != bid.block_hash {
+        if envelope.payload().block_hash != bid.block_hash {
             bail!(
                 "envelope payload hash {:?} does not match bid block hash {:?}",
-                envelope.message.payload.block_hash.into_root(),
+                envelope.payload().block_hash.into_root(),
                 bid.block_hash.into_root()
             );
         }

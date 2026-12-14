@@ -462,13 +462,13 @@ pub(super) mod tests {
         envelope: EnvelopeReply,
         network: &str,
     ) -> Arc<crate::beacon::BeaconNode> {
-        node_without_blobs("gloas", blocks, envelope_ssz(), None, network).await
+        node_without_blobs("gloas", blocks, envelope, None, network).await
     }
 
     async fn node_without_blobs(
         fork: &'static str,
         blocks: HashMap<u64, Vec<u8>>,
-        envelope: Vec<u8>,
+        envelope: EnvelopeReply,
         state: Option<Vec<u8>>,
         network: &str,
     ) -> Arc<crate::beacon::BeaconNode> {
@@ -792,7 +792,7 @@ pub(super) mod tests {
         let node = node_without_blobs(
             "heze",
             blocks,
-            envelope.as_ssz_bytes(),
+            Ok(envelope.as_ssz_bytes()),
             Some(state.as_ssz_bytes()),
             network,
         )

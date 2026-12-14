@@ -45,13 +45,13 @@ fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> 
         payload_present: envelope.and_then(|e| boolv(e.is_some())),
         execution_payload: envelope
             .and_then(Option::as_ref)
-            .map(|e| gloas_payload_summary(&e.message.payload)),
+            .map(|e| gloas_payload_summary(e.payload())),
         ..Default::default()
     };
     let transactions: Option<Vec<&[u8]>> = match envelope {
         Some(e) => e
             .as_ref()
-            .map(|e| e.message.payload.transactions.iter().map(|t| &t[..]).collect()),
+            .map(|e| e.payload().transactions.iter().map(|t| &t[..]).collect()),
         None if b.fork_name_unchecked().bellatrix_enabled() => Some(
             payload_parts(b)
                 .ok_or_else(|| anyhow!("failed to get execution transactions"))?

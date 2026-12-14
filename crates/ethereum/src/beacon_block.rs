@@ -8,8 +8,8 @@ use types::{
     BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockRef, BuilderDepositRequest, BuilderExitRequest,
     ConsolidationRequest, Deposit, DepositRequest, Eth1Data, EthSpec, ExecutionPayloadGloas,
     ExecutionRequestsElectra, ExecutionRequestsGloas, Hash256, IndexedAttestationRef, KzgCommitment,
-    PayloadAttestation, PayloadAttestationData, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBidGloas, SignedVoluntaryExit, SyncAggregate, Withdrawal, WithdrawalRequest,
+    PayloadAttestation, PayloadAttestationData, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas,
+    SignedVoluntaryExit, SyncAggregate, Withdrawal, WithdrawalRequest,
 };
 use xatu_proto::{
     wrappers::{sv, u64v},

@@ -1,0 +1,80 @@
+{
+ "root": "0x735df1db134d164676f20e22da8ad0aced03c5cd2d1f62feae2f7f559080b95f",
+ "ssz_len": 1360,
+ "value": {
+  "builder_deposits": [],
+  "builder_exits": [],
+  "builder_pq_registrations": [
+   {
+    "builder_pubkey": "0xf99b3ed542342c48258a33454f95c140d5ae72cadccfdaf92b8b5b7d6bdb1fc43592e1623448cf1be7ce061e91bf038b",
+    "pq_data": "0x4bf7acc2b9f9a62213805f92ce4f6f80ad5bc28752001f71b773594e8a6656c8",
+    "source_address": "0x8868e81ea94b473f60bf8f01f5308770940507a0"
+   },
+   {
+    "builder_pubkey": "0xba8232fcec7699d58468efbeb6fcfc4eb32b739eab87325c8600ad63946df86756dc9f95f9bbb3e5f7bf117efcbe3fa3",
+    "pq_data": "0xf7a64aa10568b8a127a2c7ef65c845d82dc412d0c69a0259e943ccb569dfaf8b",
+    "source_address": "0xbbae927e1ca5ea6061348e00fe47a299b8e1bdd4"
+   },
+   {
+    "builder_pubkey": "0x71052a81b5f229b01766a2b0469a4d3587353ce255441113b2d4e985a85e77828ebc0c2b4ca7bcb6ffd08e455b9cbd3b",
+    "pq_data": "0x648f662c7bca42dd9c54b73842f69cb43ed8a907dae6de9f6751ed6eeec23fc9",
+    "source_address": "0x4d2676d5427c2b77820b458219be976c115a11a8"
+   },
+   {
+    "builder_pubkey": "0x2923c723e4b7705c4fc0663d1db734b7ae4e111b3a65527eed19f42f0b0ecf9805e3c037ae087eb487d0b9f6e39c7157",
+    "pq_data": "0xa9d6461e9cb12c1838663b7e7360c02bf93b3cd148768c94633673b742547f97",
+    "source_address": "0x443012a0bb2adef9947194e9eeba259bf2437586"
+   }
+  ],
+  "consolidations": [
+   {
+    "source_address": "0x9cdf66e648042833db53cffc90c822566d3644ac",
+    "source_pubkey": "0x18d661ee8c58eae1d6af887cc4fc883c10b90a15222b2ae9893644c2559981d7415e56571d4a3cdef19ac7f4b7e37d22",
+    "target_pubkey": "0x948dc51a520a681261ddfdc925d420571d9d96c8ed6013928c399014f3445de44b9088ec1d75e5461bc90bd34b039dab"
+   }
+  ],
+  "deposits": [
+   {
+    "amount": 15863213620688087021,
+    "index": 13455058590201385605,
+    "pubkey": "0x91d8cdc310411e7ec27378a661c935187c07e4d5636e9bc3c400b27244b8cd3a97f11ae651070506a68a02f0e161af37",
+    "signature": "0x1ebe55e5b8f9b680eff76c81d4e9ab304d4896f9e17fd8f0816496da087a3ebecc676aaa2c5d8ce1b3c6acbc5f1670a9821bc72985d7645e7dbb07780b4eb4d9fb9d979464a52b2b803afb03c5338aebdc8c3b678358f3d8935a75e844a88c9b",
+    "withdrawal_credentials": "0xf86cb9078738c370f07e8d3b583bad38c275f34aed056ad6ea8eeca4192fa1fe"
+   }
+  ],
+  "validator_pq_registrations": [
+   {
+    "pq_data": "0xfae48adeb078a95b422e8a354e323f5c14d14716fbc07217a693a456f03a63f74e0a532f51cad894e4eb4d3e55198b9c94ce98173e3805ce3e6612448dde12ba",
+    "source_address": "0x1dd3e2ca0a303dc9fc966b291d732aae3d28bed8",
+    "validator_pubkey": "0x1a6fe9f660cef88ae8d14b8c40b67a501935a6510a0602c9fbec4bb99851736450661010e951f899f8741c4037c89ec7"
+   },
+   {
+    "pq_data": "0xb6dcaa3f40c710aef672ce6e8c408a70d989740265d6562b427c06cba5ee6af992040fb15a942397202342fbd4466590662c9c163b7c012d875180e4a6eb70ee",
+    "source_address": "0x1305a2024ac0ca5b7e78dcdb271980c7cb531382",
+    "validator_pubkey": "0xf3aa2c2dc626fc24d2dd514e1bb583d5eb9a4b20e434248be9b808c750d2e79fcdace88dd7f1bffcb0342d4c6e89280c"
+   },
+   {
+    "pq_data": "0xc1c80d7eae64b7a3596283d82a8bbafe0a86fb17ce41a01944bce915f5f923f8c69dd7f7a8afb31471d9ec3df8d961f0cde76e652ae85370209fe87cf5361e6e",
+    "source_address": "0xafa3bb393d507eaf7af439b669568f9ce8baeaa7",
+    "validator_pubkey": "0x46f8a5380ceb12c382a5e05e2882c4cae2344f4cb14cd98d5f2ab3b3bc769815db1fe59bf58392602d27406d37f191b8"
+   }
+  ],
+  "withdrawals": [
+   {
+    "amount": 5187163166335705732,
+    "source_address": "0xc8dbd2f4e2f0bd83cf2184c78f346df30e7bde5d",
+    "validator_pubkey": "0x918d33f081697cd05b6a5800898a9fc99c54759907cd3aa22d8c952edc17cc8dccd9d1ee4108d7f1ac1215de047303c1"
+   },
+   {
+    "amount": 566320113964581975,
+    "source_address": "0x441ccc9f2f584a112a284187f32ba845a5b64b74",
+    "validator_pubkey": "0xb3527f791d064f62576bcb30421b40e6ba82fa35f79b6ed1f9053904652509b8f52972b481ad6d8bd538faf9a1ccb184"
+   },
+   {
+    "amount": 9219681257658330672,
+    "source_address": "0xac93cd52a8a16d0fbc4c20f736e00c4e12db134f",
+    "validator_pubkey": "0xeaf04cbe286a904021028fe0d90997d137f6e691752bd3dedef9c7b49f8209603358193492ace56e97317e1af0aa634b"
+   }
+  ]
+ }
+}

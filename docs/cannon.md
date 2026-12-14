@@ -93,6 +93,8 @@ Cannon requires a single `yaml` config file. An example file can be found [here]
 | derivers.voluntaryExit.headSlotLag | int | `5` | The number of slots to lag behind the head                                                                                                 |
 | derivers.consensus.executionRequestBuilderDeposit.enabled | bool | `true` | Enable the EIP-8282 builder deposit request deriver (activates at Gloas)                                                                   |
 | derivers.consensus.executionRequestBuilderExit.enabled | bool | `true` | Enable the EIP-8282 builder exit request deriver (activates at Gloas)                                                                      |
+| derivers.consensus.executionRequestValidatorPqRegistration.enabled | bool | `true` | Enable the EIP-8483 validator PQ registration request deriver (activates at Gloas; Heze payloads carry the requests)                      |
+| derivers.consensus.executionRequestBuilderPqRegistration.enabled | bool | `true` | Enable the EIP-8483 builder PQ registration request deriver (activates at Gloas; Heze payloads carry the requests)                          |
 | derivers.consensus.blockAccessListSummary.enabled | bool | `true` | Enable the per-block EIP-7928 block access list summary deriver (activates at Gloas)                                                       |
 | derivers.consensus.&lt;deriver&gt;.iterator.backfill.enabled | bool | `false` | Also walk the deriver's history downward from where it started, once the head is caught up |
 | derivers.consensus.&lt;deriver&gt;.iterator.backfill.toEpoch | int | `0` | The lowest epoch to backfill; never earlier than the deriver's activation fork |

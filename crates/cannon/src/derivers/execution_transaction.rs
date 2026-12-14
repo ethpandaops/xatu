@@ -139,7 +139,7 @@ impl Deriver {
             bail!("failed to get chain ID from beacon node metadata");
         }
         let (transactions, base_fee, excess_blob_gas): (Vec<&[u8]>, _, _) = if let Some(e) = &envelope {
-            let p = &e.message.payload;
+            let p = e.payload();
             (
                 p.transactions.iter().map(|t| &t[..]).collect(),
                 p.base_fee_per_gas,

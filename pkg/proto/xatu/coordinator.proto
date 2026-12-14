@@ -259,6 +259,10 @@ enum CannonType {
   EXECUTION_CANONICAL_RECEIPTS = 63;
   EXECUTION_CANONICAL_WITHDRAWALS = 64;
   EXECUTION_CANONICAL_TRANSACTION_GAS = 65;
+
+  // EIP-8483 (Heze) PQ registration execution requests.
+  BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION = 66;
+  BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION = 67;
 }
 
 message BackfillingCheckpointMarker {
@@ -371,6 +375,15 @@ message CannonLocationEthV2BeaconBlockExecutionRequestBuilderDeposit {
 }
 
 message CannonLocationEthV2BeaconBlockExecutionRequestBuilderExit {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+// EIP-8483 PQ registration execution request cannon location types
+message CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration {
   BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
 }
 
@@ -636,6 +649,12 @@ message CannonLocation {
         [ json_name = "EXECUTION_CANONICAL_WITHDRAWALS" ];
     CannonLocationExecutionCanonicalTransactionGas execution_canonical_transaction_gas = 68
         [ json_name = "EXECUTION_CANONICAL_TRANSACTION_GAS" ];
+
+    // EIP-8483 (Heze) PQ registration execution requests.
+    CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration eth_v2_beacon_block_execution_request_validator_pq_registration = 69
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION" ];
+    CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration eth_v2_beacon_block_execution_request_builder_pq_registration = 70
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION" ];
   }
 }
 

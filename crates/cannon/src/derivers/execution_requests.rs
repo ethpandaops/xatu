@@ -8,11 +8,7 @@ use xatu_proto::xatu::{
 };
 
 use super::Deriver;
-use crate::{
-    beacon::Block,
-    convert::{execution_requests, gloas_execution_requests},
-    util::u64v,
-};
+use crate::{beacon::Block, convert::execution_requests, util::u64v};
 
 impl Deriver {
     async fn execution_requests(
@@ -26,14 +22,12 @@ impl Deriver {
                 .envelope(slot)
                 .await
                 .context(what)?
-                .map(|e| gloas_execution_requests(&e.message.execution_requests)))
+                .map(|e| e.execution_requests()))
         } else {
             Ok(block
                 .block
-                .message()
-                .body()
-                .execution_requests()
-                .ok()
+                .lighthouse()
+                .and_then(|b| b.message().body().execution_requests().ok())
                 .map(execution_requests))
         }
     }

@@ -28,7 +28,7 @@ use crate::{
     block,
     events::{ChainReorg, Converted, Stamp, attestation_data, decorate},
     forkchoice::{Snapshot, reorg_converted},
-    produce_block_v4,
+    produce_block_v4::{self, ProposedBlock},
     sentry::Sentry,
 };
 use xatu_common::{bytes::hex0x, duration};
@@ -179,20 +179,23 @@ impl Sentry {
             .wallclock()
             .ok_or_else(|| anyhow!("wallclock is not available"))?
             .clone();
-        let gloas = self
-            .beacon
-            .spec()
-            .ok_or_else(|| anyhow!("failed to get spec"))?
-            .gloas_active_at(w.epoch_of_slot(slot))
+        let spec = self.beacon.spec().ok_or_else(|| anyhow!("failed to get spec"))?;
+        let epoch = w.epoch_of_slot(slot);
+        let gloas = spec
+            .gloas_active_at(epoch)
             .map_err(|e| anyhow!("failed to get fork at slot {slot}: {e}"))?;
         let (data, execution_value, consensus_value) = if gloas {
-            let p = produce_block_v4::produce(&self.beacon, slot, &hex0x(&INFINITY_RANDAO_REVEAL))
+            let fork = spec
+                .fork_at(epoch)
+                .map_err(|e| anyhow!("failed to get fork at slot {slot}: {e}"))?;
+            let p = produce_block_v4::produce(&self.beacon, slot, &hex0x(&INFINITY_RANDAO_REVEAL), fork)
                 .await
                 .inspect_err(|e| tracing::error!(module = "sentry", error = %e, "Failed to get proposal"))?;
-            let mut data = block::convert_gloas_proposal(&p.block)?;
-            data.transactions = p.envelope.map_or_else(Vec::new, |e| {
-                e.payload.transactions.iter().map(|t| t.to_vec()).collect()
-            });
+            let mut data = match &p.block {
+                ProposedBlock::Gloas(b) => block::convert_gloas_proposal(b)?,
+                ProposedBlock::Heze(b) => block::convert_heze_proposal(b),
+            };
+            data.transactions = p.transactions;
             (data, p.execution_value, p.consensus_value)
         } else {
             let randao =

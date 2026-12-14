@@ -1,6 +1,7 @@
 use axum::{
     Json, Router,
     extract::{Path, Query},
+    response::IntoResponse,
     routing::get,
 };
 use serde_json::json;
@@ -98,18 +99,49 @@ pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
         )
         .route(
             "/eth/v2/beacon/blocks/{block_id}",
-            get(|| async {
+            get(|Path(block_id): Path<String>| async move {
+                if let Some((header, slot)) = heze_block(&block_id) {
+                    let mut response = Json(heze_block_json(slot)).into_response();
+                    if header {
+                        response
+                            .headers_mut()
+                            .insert("Eth-Consensus-Version", "heze".parse().unwrap());
+                    }
+                    return response;
+                }
                 let block = types::SignedBeaconBlock::<Spec>::from_block(
                     types::BeaconBlock::empty(&types::ChainSpec::mainnet()),
                     bls::Signature::empty(),
                 );
                 Json(json!({"version": "phase0", "execution_optimistic": false, "finalized": false, "data": block}))
+                    .into_response()
             }),
         );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await });
     format!("http://{addr}")
+}
+
+pub(crate) const HEZE_BLOCK_WITH_HEADER: &str =
+    "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+pub(crate) const HEZE_BLOCK_WITHOUT_HEADER: &str =
+    "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef";
+
+fn heze_block(block_id: &str) -> Option<(bool, u64)> {
+    match block_id {
+        HEZE_BLOCK_WITH_HEADER => Some((true, 1)),
+        HEZE_BLOCK_WITHOUT_HEADER => Some((false, 2)),
+        _ => None,
+    }
+}
+
+pub(crate) fn heze_block_json(slot: u64) -> serde_json::Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../ethereum/tests/fixtures/heze/signed_beacon_block.api.json");
+    let mut doc: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    doc["data"]["message"]["slot"] = json!(slot.to_string());
+    doc
 }
 
 #[tokio::test(start_paused = true)]

@@ -147,7 +147,7 @@ impl Deriver {
             }
             blocks.push(block);
         }
-        let refs: Vec<&SignedBeaconBlock<E>> = blocks.iter().map(|b| &b.block).collect();
+        let refs: Vec<&SignedBeaconBlock<E>> = blocks.iter().filter_map(|b| b.block.lighthouse()).collect();
         let rewards = phase0::block_rewards(
             &refs,
             spe,

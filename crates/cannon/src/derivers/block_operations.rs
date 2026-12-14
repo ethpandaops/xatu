@@ -1,5 +1,6 @@
-use anyhow::{Result, anyhow, bail};
-use types::{BeaconBlockBodyRef, IndexedAttestationRef, SignedBeaconBlock};
+use anyhow::{Result, anyhow};
+use types::IndexedAttestationRef;
+use xatu_ethereum::beacon_block::SignedBlock;
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -31,9 +32,9 @@ pub(super) fn attester_slashing_events(ctx: &Ctx, block: &Block) -> Vec<Decorate
         .collect()
 }
 
-pub(super) fn proposer_slashing_events(ctx: &Ctx, block: &Block) -> Result<Vec<DecoratedEvent>> {
+pub(super) fn proposer_slashing_events(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
     let id = || ctx.block_identifier(block);
-    Ok(proposer_slashings(&block.block)?
+    proposer_slashings(&block.block)
         .into_iter()
         .map(|s| {
             ctx.event(
@@ -44,12 +45,12 @@ pub(super) fn proposer_slashing_events(ctx: &Ctx, block: &Block) -> Result<Vec<D
                 }),
             )
         })
-        .collect())
+        .collect()
 }
 
-pub(super) fn voluntary_exit_events(ctx: &Ctx, block: &Block) -> Result<Vec<DecoratedEvent>> {
+pub(super) fn voluntary_exit_events(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
     let id = || ctx.block_identifier(block);
-    Ok(voluntary_exits(&block.block)?
+    voluntary_exits(&block.block)
         .into_iter()
         .map(|e| {
             ctx.event(
@@ -60,12 +61,12 @@ pub(super) fn voluntary_exit_events(ctx: &Ctx, block: &Block) -> Result<Vec<Deco
                 }),
             )
         })
-        .collect())
+        .collect()
 }
 
-pub(super) fn deposit_events(ctx: &Ctx, block: &Block) -> Result<Vec<DecoratedEvent>> {
+pub(super) fn deposit_events(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
     let id = || ctx.block_identifier(block);
-    Ok(deposits(&block.block)?
+    deposits(&block.block)
         .into_iter()
         .map(|d| {
             ctx.event(
@@ -74,7 +75,7 @@ pub(super) fn deposit_events(ctx: &Ctx, block: &Block) -> Result<Vec<DecoratedEv
                 AD::EthV2BeaconBlockDeposit(cm::AdditionalEthV2BeaconBlockDepositData { block: Some(id()) }),
             )
         })
-        .collect())
+        .collect()
 }
 
 pub(super) fn bls_to_execution_change_events(ctx: &Ctx, block: &Block) -> Result<Vec<DecoratedEvent>> {
@@ -93,7 +94,7 @@ pub(super) fn bls_to_execution_change_events(ctx: &Ctx, block: &Block) -> Result
         .collect())
 }
 
-fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
+fn attester_slashings(b: &SignedBlock<E>) -> Vec<v1::AttesterSlashingV2> {
     #[expect(
         clippy::unnecessary_wraps,
         reason = "optional proto message fields take an Option"
@@ -119,9 +120,8 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
             signature: ssz_hex(a.signature()),
         })
     }
-    b.message()
-        .body()
-        .attester_slashings()
+    b.attester_slashings()
+        .into_iter()
         .map(|s| v1::AttesterSlashingV2 {
             attestation_1: conv(s.attestation_1()),
             attestation_2: conv(s.attestation_2()),
@@ -129,14 +129,7 @@ fn attester_slashings(b: &SignedBeaconBlock<E>) -> Vec<v1::AttesterSlashingV2> {
         .collect()
 }
 
-fn body(b: &SignedBeaconBlock<E>) -> Result<BeaconBlockBodyRef<'_, E>> {
-    if let SignedBeaconBlock::Heze(_) = b {
-        bail!("unsupported block version {}", b.fork_name_unchecked());
-    }
-    Ok(b.message().body())
-}
-
-fn proposer_slashings(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::ProposerSlashingV2>> {
+fn proposer_slashings(b: &SignedBlock<E>) -> Vec<v1::ProposerSlashingV2> {
     let header = |h: &types::SignedBeaconBlockHeader| {
         Some(v1::SignedBeaconBlockHeaderV2 {
             message: Some(v1::BeaconBlockHeaderV2 {
@@ -149,19 +142,17 @@ fn proposer_slashings(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::ProposerSlashi
             signature: ssz_hex(&h.signature),
         })
     };
-    Ok(body(b)?
-        .proposer_slashings()
+    b.proposer_slashings()
         .iter()
         .map(|s| v1::ProposerSlashingV2 {
             signed_header_1: header(&s.signed_header_1),
             signed_header_2: header(&s.signed_header_2),
         })
-        .collect())
+        .collect()
 }
 
-fn voluntary_exits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::SignedVoluntaryExitV2>> {
-    Ok(body(b)?
-        .voluntary_exits()
+fn voluntary_exits(b: &SignedBlock<E>) -> Vec<v1::SignedVoluntaryExitV2> {
+    b.voluntary_exits()
         .iter()
         .map(|e| v1::SignedVoluntaryExitV2 {
             message: Some(v1::VoluntaryExitV2 {
@@ -170,12 +161,11 @@ fn voluntary_exits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::SignedVoluntaryEx
             }),
             signature: ssz_hex(&e.signature),
         })
-        .collect())
+        .collect()
 }
 
-fn deposits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::DepositV2>> {
-    Ok(body(b)?
-        .deposits()
+fn deposits(b: &SignedBlock<E>) -> Vec<v1::DepositV2> {
+    b.deposits()
         .iter()
         .map(|d| v1::DepositV2 {
             proof: d.proof.iter().map(root).collect(),
@@ -186,19 +176,16 @@ fn deposits(b: &SignedBeaconBlock<E>) -> Result<Vec<v1::DepositV2>> {
                 signature: ssz_hex(&d.data.signature),
             }),
         })
-        .collect())
+        .collect()
 }
 
-fn bls_changes(b: &SignedBeaconBlock<E>) -> Result<Vec<v2::SignedBlsToExecutionChangeV2>> {
-    let changes = body(b)
-        .ok()
-        .and_then(|body| body.bls_to_execution_changes().ok())
-        .ok_or_else(|| {
-            anyhow!(
-                "failed to obtain BLS to execution changes: unsupported block version {}",
-                b.fork_name_unchecked()
-            )
-        })?;
+fn bls_changes(b: &SignedBlock<E>) -> Result<Vec<v2::SignedBlsToExecutionChangeV2>> {
+    let changes = b.bls_to_execution_changes().ok_or_else(|| {
+        anyhow!(
+            "failed to obtain BLS to execution changes: unsupported block version {}",
+            b.fork_name_unchecked()
+        )
+    })?;
     Ok(changes
         .iter()
         .map(|c| v2::SignedBlsToExecutionChangeV2 {

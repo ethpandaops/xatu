@@ -31,10 +31,27 @@ sensitive_url = { workspace = true, optional = true }
 slot_clock = { workspace = true, optional = true }
 types = { workspace = true, optional = true }
 ethereum_ssz = { workspace = true, optional = true }
+ethereum_ssz_derive = { workspace = true, optional = true }
+bls = { workspace = true, optional = true }
+ethereum_serde_utils = { workspace = true, optional = true }
+milhouse = { workspace = true, optional = true }
+ssz_types = { workspace = true, optional = true }
+tree_hash = { workspace = true, optional = true }
+tree_hash_derive = { workspace = true, optional = true }
 
 [features]
 beacon = ["dep:eth2", "dep:sensitive_url"]
-beacon-block = ["dep:types", "dep:ethereum_ssz"]
+beacon-block = [
+    "dep:types",
+    "dep:bls",
+    "dep:ethereum_ssz",
+    "dep:ethereum_ssz_derive",
+    "dep:ethereum_serde_utils",
+    "dep:milhouse",
+    "dep:ssz_types",
+    "dep:tree_hash",
+    "dep:tree_hash_derive",
+]
 devp2p = ["rpcbootstrap", "dep:alloy-primitives", "dep:alloy-rlp", "dep:reth-eth-wire"]
 rpcbootstrap = [
     "dep:alloy-consensus",
@@ -48,6 +65,7 @@ rpcbootstrap = [
 wallclock = ["dep:slot_clock"]
 
 [dev-dependencies]
+snap.workspace = true
 xatu-testutil.workspace = true
 axum.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

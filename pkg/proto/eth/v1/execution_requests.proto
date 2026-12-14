@@ -15,6 +15,22 @@ message ElectraExecutionRequests {
   // requests list alongside the Electra types. Empty pre-Gloas.
   repeated GloasBuilderDepositRequest builder_deposits = 4 [json_name = "builder_deposits"];
   repeated GloasBuilderExitRequest builder_exits = 5 [json_name = "builder_exits"];
+  // EIP-8483 (Heze): post-quantum material registration requests (request
+  // types 0x05 and 0x06). Empty pre-Heze.
+  repeated HezeValidatorPqRegistrationRequest validator_pq_registrations = 6 [json_name = "validator_pq_registrations"];
+  repeated HezeBuilderPqRegistrationRequest builder_pq_registrations = 7 [json_name = "builder_pq_registrations"];
+}
+
+message HezeValidatorPqRegistrationRequest {
+    google.protobuf.StringValue source_address = 1 [json_name = "source_address"];
+    google.protobuf.StringValue validator_pubkey = 2 [json_name = "validator_pubkey"];
+    google.protobuf.StringValue pq_data = 3 [json_name = "pq_data"];
+}
+
+message HezeBuilderPqRegistrationRequest {
+    google.protobuf.StringValue source_address = 1 [json_name = "source_address"];
+    google.protobuf.StringValue builder_pubkey = 2 [json_name = "builder_pubkey"];
+    google.protobuf.StringValue pq_data = 3 [json_name = "pq_data"];
 }
 
 message GloasBuilderDepositRequest {

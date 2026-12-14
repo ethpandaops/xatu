@@ -1,6 +1,7 @@
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::SignedBeaconBlock;
+use xatu_ethereum::beacon_block::SignedBlock;
 use xatu_proto::xatu::{
     DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
@@ -44,13 +45,13 @@ fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> 
         payload_present: envelope.and_then(|e| boolv(e.is_some())),
         execution_payload: envelope
             .and_then(Option::as_ref)
-            .map(|e| gloas_payload_summary(&e.message.payload)),
+            .map(|e| gloas_payload_summary(e.payload())),
         ..Default::default()
     };
     let transactions: Option<Vec<&[u8]>> = match envelope {
         Some(e) => e
             .as_ref()
-            .map(|e| e.message.payload.transactions.iter().map(|t| &t[..]).collect()),
+            .map(|e| e.payload().transactions.iter().map(|t| &t[..]).collect()),
         None if b.fork_name_unchecked().bellatrix_enabled() => Some(
             payload_parts(b)
                 .ok_or_else(|| anyhow!("failed to get execution transactions"))?
@@ -77,7 +78,11 @@ fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> 
 fn snappy_len(data: &[u8]) -> Result<u64> {
     Ok(snap::raw::Encoder::new().compress_vec(data)?.len() as u64)
 }
-fn message_ssz(b: &SignedBeaconBlock<E>) -> Result<Vec<u8>> {
+fn message_ssz(b: &SignedBlock<E>) -> Result<Vec<u8>> {
+    let b = match b {
+        SignedBlock::Lighthouse(b) => b,
+        SignedBlock::Heze(b) => return Ok(b.message.as_ssz_bytes()),
+    };
     Ok(match b {
         SignedBeaconBlock::Base(b) => b.message.as_ssz_bytes(),
         SignedBeaconBlock::Altair(b) => b.message.as_ssz_bytes(),

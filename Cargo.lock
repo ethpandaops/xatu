@@ -11825,6 +11825,7 @@ dependencies = [
  "xatu-clickhouse",
  "xatu-common",
  "xatu-ethereum",
+ "xatu-frametx",
  "xatu-proto",
  "xatu-testutil",
 ]
@@ -12049,8 +12050,12 @@ dependencies = [
  "alloy-rlp",
  "anyhow",
  "axum",
+ "bls",
  "eth2",
+ "ethereum_serde_utils",
  "ethereum_ssz",
+ "ethereum_ssz_derive",
+ "milhouse",
  "parking_lot",
  "regex",
  "reqwest 0.12.28",
@@ -12060,11 +12065,28 @@ dependencies = [
  "serde",
  "serde_json",
  "slot_clock",
+ "snap",
+ "ssz_types",
  "tokio",
+ "tree_hash",
+ "tree_hash_derive",
  "types",
  "xatu-common",
  "xatu-proto",
  "xatu-testutil",
+]
+
+[[package]]
+name = "xatu-frametx"
+version = "0.1.0"
+dependencies = [
+ "alloy-consensus",
+ "alloy-eips",
+ "alloy-primitives",
+ "alloy-rlp",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -12104,6 +12126,7 @@ dependencies = [
  "uuid",
  "xatu-common",
  "xatu-ethereum",
+ "xatu-frametx",
  "xatu-proto",
  "xatu-testutil",
 ]

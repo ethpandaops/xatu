@@ -97,7 +97,7 @@ fn signature_list_transactions_match_the_execution_client() {
             "{position}"
         );
         assert_eq!(
-            tx.gas_price(base_fee).ok(),
+            tx.gas_price(base_fee, U256::ZERO).ok(),
             Some(quantity(&want.gas_price)),
             "{position}"
         );
@@ -138,6 +138,32 @@ fn proof_frame_transactions_match_the_eip_hash_vectors() {
         assert!(tx.signatures.is_none(), "{name}");
         assert_eq!(tx.size, raw.len() as u64, "{name}");
     }
+}
+
+#[test]
+fn blob_gas_is_paid_from_the_fee_budget_before_the_tip() {
+    let vectors: Vec<HashVector> =
+        serde_json::from_str(include_str!("data/eip8141-transaction-hash-vectors.json"))
+            .unwrap_or_else(|e| unreachable!("{e}"));
+    let mixed = vectors
+        .iter()
+        .find(|v| v.name == "mixed")
+        .unwrap_or_else(|| unreachable!("mixed vector"));
+    let tx = decode(&bytes(&mixed.raw_transaction)).unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(tx.blob_gas(), 131_072);
+    let base_fee = U256::from(7);
+    assert_eq!(
+        tx.gas_price(base_fee, U256::from(1)).ok(),
+        Some(U256::from(1_000_000_007u64))
+    );
+    assert_eq!(
+        tx.gas_price(base_fee, U256::from(7_628_586_369_402u64)).ok(),
+        Some(U256::from(753_331_079u64))
+    );
+    assert!(matches!(
+        tx.gas_price(base_fee, U256::from(7_700_000_000_000u64)),
+        Err(Error::MaxFeeBelowRequired)
+    ));
 }
 
 #[test]

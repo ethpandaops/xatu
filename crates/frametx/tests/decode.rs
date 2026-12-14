@@ -1,7 +1,7 @@
 use alloy_primitives::{Address, B256, U256, hex, keccak256};
 use alloy_rlp::Header;
 use serde::Deserialize;
-use xatu_frametx::{Error, TX_TYPE, decode};
+use xatu_frametx::{Error, Fees, Frame, Limits, TX_TYPE, decode};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -120,8 +120,8 @@ fn proof_frame_transactions_match_the_eip_hash_vectors() {
         ("no-proofs", 123_050),
         ("empty-proof", 131_793),
         ("mixed", 140_612),
-        ("replace-uncommitted", 140_612),
-        ("replace-committed", 140_612),
+        ("replace-sighash-proof", 140_612),
+        ("replace-explicit-proof", 140_612),
     ];
     assert_eq!(vectors.len(), max_gas.len());
     for (vector, (name, gas)) in vectors.iter().zip(max_gas) {
@@ -134,10 +134,46 @@ fn proof_frame_transactions_match_the_eip_hash_vectors() {
         assert_eq!(tx.chain_id, U256::from(1), "{name}");
         assert_eq!(tx.nonce_seq, 7, "{name}");
         assert_eq!(tx.sender, Address::repeat_byte(0x11), "{name}");
-        assert_eq!(tx.nonce_keys, None, "{name}");
+        assert_eq!(tx.nonce_keys, Some(Vec::new()), "{name}");
         assert!(tx.signatures.is_none(), "{name}");
         assert_eq!(tx.size, raw.len() as u64, "{name}");
     }
+}
+
+#[test]
+fn proof_frame_floor_prices_every_frame_byte() {
+    let frame = Frame {
+        mode: 0,
+        flags: 0,
+        target: alloy_primitives::Bytes::new(),
+        limits: Limits {
+            execution: 21_000,
+            state: 0,
+        },
+        value: U256::ZERO,
+        data: vec![0u8; 2000].into(),
+    };
+    let fees = Fees {
+        max_fee: U256::from(10u64.pow(18)),
+        max_priority_fee_per_gas: U256::from(10u64.pow(9)),
+    };
+    let payload = rlp_list(&[
+        &alloy_rlp::encode(1u64),
+        &rlp_list(&[]),
+        &alloy_rlp::encode(7u64),
+        &alloy_rlp::encode(Address::repeat_byte(0x11)),
+        &alloy_rlp::encode(vec![frame]),
+        &alloy_rlp::encode(fees),
+        &rlp_list(&[]),
+    ]);
+    let mut raw = vec![TX_TYPE];
+    raw.extend_from_slice(&payload);
+    let tx = decode(&raw).unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(
+        format!("{:#x}", tx.hash),
+        "0x0fd8e93a6d7bf28df52b35acd7754f20537ce1fb33bc18c58c49af5b56e73659"
+    );
+    assert_eq!(tx.max_gas().ok(), Some(140_960));
 }
 
 #[test]
@@ -167,13 +203,9 @@ fn blob_gas_is_paid_from_the_fee_budget_before_the_tip() {
 }
 
 #[test]
-fn proof_frame_encoding_has_no_nonce_keys() {
-    for raw in [
-        "0x06f901c88501a5cdc305c2050903941111111111111111111111111111111111111111f90197f8c30308942222222222222222222222222222222222222222c4821f408080b8a4000000000000000000000000abababababababababababababababababababab5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c00000000000000000000000000000000000000000000000000000000000000000000000000000000f8870380942222222222222222222222222222222222222222c48223288080b868000000000000000000000000abababababababababababababababababababab000000000000000000000000000000000000000000000000000000000000000000070007000700070007000700070007000700070007000700070007000700070007000700070007ce010380c4824e2080808400010203f8380280943333333333333333333333333333333333333333c6827530821388880de0b6b3a76400009000000000000000000000ffffffffffffcd87038d7ea4c680008477359400c0",
-        "0x06f9015901c007941111111111111111111111111111111111111111f9012ef8a00380942222222222222222222222222222222222222222c4821f408080b881000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000004444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444ca028080c4827530808080f87f0480943333333333333333333333333333333333333333c48275308080b8605a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0000000000000000000000000000000000000000000000000000000000000000ce880de0b6b3a7640000843b9aca00c0",
-    ] {
-        assert!(matches!(decode(&bytes(raw)), Err(Error::FieldCount(7))));
-    }
+fn proof_frame_nonce_keys_must_be_empty() {
+    let raw = "0x06f901c88501a5cdc305c2050903941111111111111111111111111111111111111111f90197f8c30308942222222222222222222222222222222222222222c4821f408080b8a4000000000000000000000000abababababababababababababababababababab5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c00000000000000000000000000000000000000000000000000000000000000000000000000000000f8870380942222222222222222222222222222222222222222c48223288080b868000000000000000000000000abababababababababababababababababababab000000000000000000000000000000000000000000000000000000000000000000070007000700070007000700070007000700070007000700070007000700070007000700070007ce010380c4824e2080808400010203f8380280943333333333333333333333333333333333333333c6827530821388880de0b6b3a76400009000000000000000000000ffffffffffffcd87038d7ea4c680008477359400c0";
+    assert!(matches!(decode(&bytes(raw)), Err(Error::FieldCount(7))));
 }
 
 #[test]

@@ -497,7 +497,7 @@ func BuildListCanonicalBeaconBlockExecutionRequestBuilderPqRegistrationQuery(req
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "position_in_block", "NULLIF(`source_address`, repeat('\x00', 42)) AS `source_address`", "builder_pubkey", "NULLIF(`pq_data`, repeat('\x00', 66)) AS `pq_data`", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "position_in_block", "NULLIF(`source_address`, repeat('\x00', 42)) AS `source_address`", "builder_pubkey", "pq_data", "meta_network_name"}
 
 	return BuildParameterizedQuery("canonical_beacon_block_execution_request_builder_pq_registration", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -517,7 +517,7 @@ func BuildGetCanonicalBeaconBlockExecutionRequestBuilderPqRegistrationQuery(req 
 	orderByClause := " ORDER BY meta_network_name, slot_start_date_time, block_root, position_in_block"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "position_in_block", "NULLIF(`source_address`, repeat('\x00', 42)) AS `source_address`", "builder_pubkey", "NULLIF(`pq_data`, repeat('\x00', 66)) AS `pq_data`", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "position_in_block", "NULLIF(`source_address`, repeat('\x00', 42)) AS `source_address`", "builder_pubkey", "pq_data", "meta_network_name"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_beacon_block_execution_request_builder_pq_registration", columns, qb, orderByClause, 1, 0, options...)

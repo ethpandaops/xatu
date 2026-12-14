@@ -264,7 +264,7 @@ fn heze_envelopes_expose_their_pq_registration_requests() {
         requests["validator_pq_registrations"].as_array().unwrap().len()
     );
     assert_eq!(
-        format!("{:#x}", envelope.builder_pq_registrations()[0].pq_data),
+        xatu_common::bytes::hex0x(&envelope.builder_pq_registrations()[0].pq_data),
         str_at(requests, "/builder_pq_registrations/0/pq_data")
     );
     assert_eq!(

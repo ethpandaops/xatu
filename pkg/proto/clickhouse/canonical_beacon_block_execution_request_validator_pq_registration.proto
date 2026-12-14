@@ -32,7 +32,7 @@ message CanonicalBeaconBlockExecutionRequestValidatorPqRegistration {
   string source_address = 21;
   // The public key of the validator registering PQ material
   string validator_pubkey = 22;
-  // The 64 bytes of PQ material being registered
+  // The 72 bytes of PQ material being registered
   string pq_data = 23;
   // Ethereum network name
   string meta_network_name = 24;
@@ -70,7 +70,7 @@ message ListCanonicalBeaconBlockExecutionRequestValidatorPqRegistrationRequest {
   StringFilter source_address = 12;
   // Filter by validator_pubkey - The public key of the validator registering PQ material (optional)
   StringFilter validator_pubkey = 13;
-  // Filter by pq_data - The 64 bytes of PQ material being registered (optional)
+  // Filter by pq_data - The 72 bytes of PQ material being registered (optional)
   StringFilter pq_data = 14;
 
   // The maximum number of canonical_beacon_block_execution_request_validator_pq_registration to return.

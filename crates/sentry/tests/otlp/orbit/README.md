@@ -16,3 +16,13 @@ so the request bytes are concatenated without re-encoding. Capture the
 requests by setting `ETH_TELEMETRY_ORBIT_CAPTURE_DIR` when running the test.
 The fixture exercises eight Orbit records across the five event types and
 56 CL records.
+
+`cases.json` holds single-record mutations of the registry 0.19.0 example
+records, grouped by the rule they exercise: the `error.type` match, context
+clock ownership, signature subcaps, schedule `duty` and `known` ownership,
+`published_at` for published, failed and missed-deadline duties, packing
+outcome consistency and verification timing gaps. The reference checker
+(schema, `check_record` and the `otlp.py` round trip) accepts the 11 records
+under `valid` and rejects the 27 under `invalid`. `field` names the payload
+field the Sentry rejects. A present `error_type` replaces the `error.type`
+attribute that the outcome would otherwise derive, and `null` removes it.

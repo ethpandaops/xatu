@@ -2,6 +2,7 @@ use super::*;
 
 const SPEC_EXAMPLES: &[u8] = include_bytes!("orbit/examples.pb");
 const SPEC_INVALID: &[u8] = include_bytes!("orbit/invalid.pb");
+const RULE_CASES: &str = include_str!("orbit/cases.json");
 const VC: &str = "7c777777-7777-4777-8777-777777777777";
 const BN: &str = "8b888888-8888-4888-8888-888888888888";
 const VERIFIER: &str = "9c999999-9999-4999-8999-999999999999";
@@ -255,6 +256,57 @@ async fn orbit_reference_rejections_and_invalid_otlp_shapes_are_reported() {
             .contains("Orbit attribute on a different event family")
     );
     assert_eq!(h.take_events(), [] as [DecoratedEvent; 0]);
+}
+
+#[tokio::test]
+async fn orbit_rule_cases_match_the_reference_verdicts() {
+    let h = Harness::start().await;
+    let mut rpc = h.logs().await;
+    let cases: Json = serde_json::from_str(RULE_CASES).unwrap();
+    let mut counts = [0, 0];
+    for (list, valid) in [("valid", true), ("invalid", false)] {
+        for case in cases[list].as_array().unwrap() {
+            let record = &case["record"];
+            let name = record["event_name"].as_str().unwrap();
+            let what = format!("{list} {}: {}", case["rule"], case["case"]);
+            let mut request = logs_request(record);
+            if let Some(error_type) = case.get("error_type") {
+                let log = first_log(&mut request);
+                log.attributes.retain(|kv| kv.key != "error.type");
+                if let Some(error_type) = error_type.as_str() {
+                    log.attributes.push(string("error.type", error_type));
+                }
+            }
+            let response = rpc.export(request).await.unwrap().into_inner();
+            let events = h.take_events();
+            if valid {
+                assert!(response.partial_success.is_none(), "{what}: {response:?}");
+                let [event] = events.as_slice() else {
+                    panic!("{what}: {} events", events.len());
+                };
+                let want = format!(
+                    "OTEL_{}",
+                    name.trim_start_matches("eth.").replace('.', "_").to_uppercase()
+                );
+                let got = Name::try_from(event.event.as_ref().unwrap().name).unwrap();
+                assert_eq!(got.as_str_name(), want, "{what}");
+            } else {
+                let rejected = response.partial_success.unwrap_or_default();
+                assert_eq!(rejected.rejected_log_records, 1, "{what}: accepted");
+                let field = case["field"].as_str().unwrap();
+                assert!(
+                    rejected
+                        .error_message
+                        .starts_with(&format!("{name}: {name}: orbit.{field}: ")),
+                    "{what}: {}",
+                    rejected.error_message
+                );
+                assert_eq!(events, [] as [DecoratedEvent; 0], "{what}");
+            }
+            counts[usize::from(!valid)] += 1;
+        }
+    }
+    assert_eq!(counts, [11, 27]);
 }
 
 #[tokio::test]

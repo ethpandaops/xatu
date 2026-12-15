@@ -19,6 +19,7 @@ const ATTRIBUTE_EVENT_SEQ: &str = "eth.telemetry.event_seq";
 const ATTRIBUTE_CONTEXT_ID: &str = "eth.telemetry.context_id";
 const ATTRIBUTE_MODE: &str = "eth.telemetry.mode";
 const ENVELOPE_ATTRIBUTE_PREFIX: &str = "eth.telemetry.";
+pub(super) const ORBIT_PREFIX: &str = "eth.orbit.";
 pub(super) const ERROR_TYPE_ATTRIBUTE: &str = "error.type";
 
 /// One OTLP log record carrying a client telemetry event.
@@ -83,7 +84,15 @@ pub(crate) fn new_record<'a>(
 
     let mut payload = Vec::with_capacity(record.attributes.len());
     for kv in &record.attributes {
-        if !kv.key.starts_with(ENVELOPE_ATTRIBUTE_PREFIX) {
+        if envelope.schema_version == SCHEMA_VERSION_06
+            && kv.key.starts_with(ORBIT_PREFIX)
+            && !record.event_name.starts_with(ORBIT_PREFIX)
+        {
+            attrs.fail(
+                &kv.key,
+                format_args!("Orbit attribute on a different event family"),
+            );
+        } else if !kv.key.starts_with(ENVELOPE_ATTRIBUTE_PREFIX) {
             payload.push(kv);
         } else if !attrs.is_used(&kv.key) {
             attrs.fail(&kv.key, format_args!("unknown envelope attribute"));
@@ -107,6 +116,7 @@ fn record_digest(record: &LogRecord) -> String {
     let prefix = match record.event_name.as_str() {
         "eth.cl.traffic_context" | "eth.cl.traffic_object_bytes" => "eth.cl.traffic.",
         event if event.starts_with("eth.cl.") => "eth.cl.",
+        event if event.starts_with(ORBIT_PREFIX) => ORBIT_PREFIX,
         _ => "pq.",
     };
     let mut attributes: Vec<_> = record

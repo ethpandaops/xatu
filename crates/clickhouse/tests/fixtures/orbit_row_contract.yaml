@@ -1,0 +1,275 @@
+cases:
+  - event:
+      event: {name: OTEL_ORBIT_CONTEXT, date_time: "2027-01-15T08:00:00.000000813Z"}
+      meta: &meta
+        client:
+          ethereum:
+            network: {name: orb-devnet-0}
+      OTEL_ORBIT_CONTEXT:
+        envelope: &vc_envelope
+          node_id: fixture-node
+          service_name: lighthouse-vc
+          process_id: "7c777777-7777-4777-8777-777777777777"
+          event_seq: "0"
+          context_id: fixture-context
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: context
+        chain:
+          genesis_validators_root: "0x0101010101010101010101010101010101010101010101010101010101010101"
+          genesis_time_unix_seconds: "1799999004"
+          slot_duration_ns: "12000000000"
+        fork_digest: "0x00000001"
+        client_revision: fixture-client
+        instrumentation_revision: spec-0.19
+        deployment_ref: fixture-deployment
+        clock:
+          source_process_id: "7c777777-7777-4777-8777-777777777777"
+          wall_resolution_ns: "1000"
+          monotonic_resolution_ns: "1"
+          monotonic_origin: process_start
+        hooks:
+          duty: {status: available, description: "Local duty closure"}
+          packing: {status: not_applicable, description: "Proposer VC"}
+          verification: {status: not_exposed, description: "No exposed decision"}
+        signature_limits:
+          total: "1024"
+          orbit: "128"
+          attester_slashing: "0"
+          xmss_signature_bytes: "2264"
+    readback:
+      otel_orbit_context:
+        order_by: event_seq
+        rows:
+          - meta_network_name: orb-devnet-0
+            node_id: fixture-node
+            event_date_time: "2027-01-15 08:00:00.000000813"
+            context_id: fixture-context
+            mode: production
+            event_seq: "0"
+            chain_slot_duration_ns: "12000000000"
+            fork_digest: "0x00000001"
+            clock_source_process_id: "7c777777-7777-4777-8777-777777777777"
+            clock_monotonic_resolution_ns: "1"
+            duty_hook_description: Local duty closure
+            packing_hook_status: not_applicable
+            verification_hook_status: not_exposed
+            signature_limits_total: "1024"
+            signature_limits_attester_slashing: "0"
+
+  - event:
+      event: {name: OTEL_ORBIT_DUTY_SCHEDULED, date_time: "2027-01-15T08:00:01.000000813Z"}
+      meta: *meta
+      OTEL_ORBIT_DUTY_SCHEDULED:
+        envelope: {<<: *vc_envelope, event_seq: "1", record_digest: schedule}
+        duty: &duty {process_id: "7c777777-7777-4777-8777-777777777777", id: fixture-duty}
+        revision: "0"
+        slot: "83"
+        proposer_index: "0"
+        known:
+          process_id: "7c777777-7777-4777-8777-777777777777"
+          unix_ns: "1800000001000000813"
+          mono_ns: "9007199254740993"
+        scheduled_publish_unix_ns: "1800000000999999999"
+    readback:
+      otel_orbit_duty_scheduled:
+        order_by: event_seq
+        rows:
+          - event_date_time: "2027-01-15 08:00:01.000000813"
+            known_date_time: "2027-01-15 08:00:01.000000813"
+            known_mono_ns: "9007199254740993"
+            scheduled_publish_date_time: "2027-01-15 08:00:00.999999999"
+            duty_id: fixture-duty
+            duty_process_id: "7c777777-7777-4777-8777-777777777777"
+            revision: "0"
+            slot: "83"
+            proposer_index: "0"
+
+  - event:
+      event: {name: OTEL_ORBIT_DUTY_COMPLETED, date_time: "2027-01-15T08:00:01.000001101Z"}
+      meta: *meta
+      OTEL_ORBIT_DUTY_COMPLETED:
+        envelope: {<<: *vc_envelope, event_seq: "2", record_digest: completion}
+        duty: *duty
+        revision: "0"
+        slot: "83"
+        proposer_index: "0"
+        closed:
+          cause: resolved
+          at:
+            process_id: "7c777777-7777-4777-8777-777777777777"
+            unix_ns: "1800000001000001101"
+            mono_ns: "9007199254741281"
+        outcome: published
+        reason: none
+        proposal_attempt:
+          reference: &attempt {process_id: "8b888888-8888-4888-8888-888888888888", id: fixture-proposal}
+        block_root:
+          root: "0x0404040404040404040404040404040404040404040404040404040404040404"
+        published_at:
+          time:
+            process_id: "8b888888-8888-4888-8888-888888888888"
+            unix_ns: "1800000001000000023"
+            mono_ns: "810023"
+        cl_publication:
+          reference: {process_id: "8b888888-8888-4888-8888-888888888888", id: fixture-cl-publication}
+    readback:
+      otel_orbit_duty_completed:
+        order_by: event_seq
+        rows:
+          - closed_date_time: "2027-01-15 08:00:01.000001101"
+            closed_cause: resolved
+            outcome: published
+            error_type: "NULL"
+            published_at_date_time: "2027-01-15 08:00:01.000000023"
+            published_at_mono_ns: "810023"
+            published_at_process_id: "8b888888-8888-4888-8888-888888888888"
+            published_at_missing: "NULL"
+            proposal_attempt_id: fixture-proposal
+            cl_publication_id: fixture-cl-publication
+            cl_publication_process_id: "8b888888-8888-4888-8888-888888888888"
+            deadline_date_time: "NULL"
+
+  - copies: 2
+    event:
+      event: &proposal_event {name: OTEL_ORBIT_PROPOSAL_ATTEMPT, date_time: "2027-01-15T08:00:01.000000023Z"}
+      meta: *meta
+      OTEL_ORBIT_PROPOSAL_ATTEMPT: &proposal
+        envelope: &bn_envelope
+          node_id: fixture-node
+          service_name: lighthouse-bn
+          process_id: "8b888888-8888-4888-8888-888888888888"
+          event_seq: "1"
+          context_id: fixture-context
+          record_digest: original
+          mode: experiment
+          schema_version: eth.telemetry/0.6
+        attempt: *attempt
+        duty: {duty: *duty, revision: "0"}
+        slot: "83"
+        proposer_index: "0"
+        closed:
+          cause: resolved
+          at:
+            process_id: "8b888888-8888-4888-8888-888888888888"
+            unix_ns: "1800000001000000023"
+            mono_ns: "810023"
+        outcome: built
+        reason: none
+        parent_root:
+          root: "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        candidate_root:
+          root: "0x0404040404040404040404040404040404040404040404040404040404040404"
+        packing:
+          selection_cut: {missing: not_applicable}
+          started:
+            time:
+              process_id: "8b888888-8888-4888-8888-888888888888"
+              unix_ns: "1800000001000000001"
+              mono_ns: "810001"
+          finished:
+            time:
+              process_id: "8b888888-8888-4888-8888-888888888888"
+              unix_ns: "1800000001000000019"
+              mono_ns: "810019"
+          outcome: completed
+          eligible: {scope: examined, core: {count: "225"}, orbit: {missing: not_exposed}}
+          selected: {core: {count: "224"}, orbit: {count: "0"}}
+          attester_slashing: {selected: {count: "0"}, reserved: {count: "4"}}
+          ordinary_limit: {count: "1020"}
+    readback:
+      otel_orbit_proposal_attempt:
+        order_by: record_digest
+        final_rows: true
+        rows:
+          - &proposal_read
+            record_digest: original
+            event_date_time: "2027-01-15 08:00:01.000000023"
+            attempt_id: fixture-proposal
+            attempt_process_id: "8b888888-8888-4888-8888-888888888888"
+            duty_id: fixture-duty
+            duty_process_id: "7c777777-7777-4777-8777-777777777777"
+            duty_revision: "0"
+            duty_missing: "NULL"
+            mode: experiment
+            parent_root: "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+            parent_root_missing: "NULL"
+            candidate_root: "0x0404040404040404040404040404040404040404040404040404040404040404"
+            packing_selection_cut_missing: not_applicable
+            packing_started_date_time: "2027-01-15 08:00:01.000000001"
+            packing_finished_date_time: "2027-01-15 08:00:01.000000019"
+            packing_eligible_scope: examined
+            packing_eligible_orbit: "NULL"
+            packing_eligible_orbit_missing: not_exposed
+            packing_selected_orbit: "0"
+            packing_selected_orbit_missing: "NULL"
+            packing_ordinary_limit: "1020"
+            packing_attester_slashing_selected: "0"
+            packing_attester_slashing_reserved: "4"
+
+  - event:
+      event: *proposal_event
+      meta: *meta
+      OTEL_ORBIT_PROPOSAL_ATTEMPT:
+        <<: *proposal
+        envelope: {<<: *bn_envelope, record_digest: variant}
+        parent_root: {missing: not_exposed}
+    readback:
+      otel_orbit_proposal_attempt:
+        order_by: record_digest
+        final_rows: true
+        rows:
+          - <<: *proposal_read
+            record_digest: variant
+            parent_root: "NULL"
+            parent_root_missing: not_exposed
+
+  - event:
+      event: {name: OTEL_ORBIT_BLOCK_VERIFICATION, date_time: "2027-01-15T08:00:01.000000813Z"}
+      meta: *meta
+      OTEL_ORBIT_BLOCK_VERIFICATION:
+        envelope: {<<: *bn_envelope, event_seq: "2", record_digest: verification, mode: replay}
+        attempt: {process_id: "8b888888-8888-4888-8888-888888888888", id: verify-1}
+        slot: "83"
+        block_root:
+          root: "0x0404040404040404040404040404040404040404040404040404040404040404"
+        cl_processing: {missing: not_exposed}
+        closed:
+          cause: resolved
+          at:
+            process_id: "8b888888-8888-4888-8888-888888888888"
+            unix_ns: "1800000001000000813"
+            mono_ns: "3513"
+        outcome: invalid
+        reason: invalid_signature
+        error_type: invalid_signature
+        started:
+          time:
+            process_id: "8b888888-8888-4888-8888-888888888888"
+            unix_ns: "1800000001000000603"
+            mono_ns: "3303"
+        finished:
+          time:
+            process_id: "8b888888-8888-4888-8888-888888888888"
+            unix_ns: "1800000001000000809"
+            mono_ns: "3509"
+        counts_coverage: partial
+        input_signatures: {count: "224"}
+        fresh_verifications: {count: "7"}
+        cache_hits: {missing: not_exposed}
+    readback:
+      otel_orbit_block_verification:
+        order_by: event_seq
+        rows:
+          - mode: replay
+            error_type: invalid_signature
+            outcome: invalid
+            cl_processing_id: "NULL"
+            cl_processing_missing: not_exposed
+            started_date_time: "2027-01-15 08:00:01.000000603"
+            finished_date_time: "2027-01-15 08:00:01.000000809"
+            input_signatures: "224"
+            counts_coverage: partial
+            fresh_verifications: "7"
+            cache_hits: "NULL"
+            cache_hits_missing: not_exposed

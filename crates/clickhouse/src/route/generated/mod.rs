@@ -168,6 +168,11 @@ pub(crate) mod otel_cl_traffic_object_bytes;
 pub(crate) mod otel_metrics_gauge;
 pub(crate) mod otel_metrics_histogram;
 pub(crate) mod otel_metrics_sum;
+pub(crate) mod otel_orbit_block_verification;
+pub(crate) mod otel_orbit_context;
+pub(crate) mod otel_orbit_duty_completed;
+pub(crate) mod otel_orbit_duty_scheduled;
+pub(crate) mod otel_orbit_proposal_attempt;
 pub(crate) mod otel_pq_aggregate_processed;
 pub(crate) mod otel_pq_aggregate_publication;
 pub(crate) mod otel_pq_aggregate_published;
@@ -326,6 +331,11 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         otel_metrics_gauge::route(),
         otel_metrics_histogram::route(),
         otel_metrics_sum::route(),
+        otel_orbit_block_verification::route(),
+        otel_orbit_context::route(),
+        otel_orbit_duty_completed::route(),
+        otel_orbit_duty_scheduled::route(),
+        otel_orbit_proposal_attempt::route(),
         otel_pq_aggregate_processed::route(),
         otel_pq_aggregate_publication::route(),
         otel_pq_aggregate_published::route(),

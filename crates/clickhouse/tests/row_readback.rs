@@ -168,14 +168,15 @@ async fn write_and_read_back_into(
 }
 
 async fn assert_rows_read_back(dsn: &str) -> anyhow::Result<()> {
-    for source in [
-        include_str!("fixtures/row_contract.yaml"),
-        include_str!("fixtures/wap_row_contract.yaml"),
+    for (source, minimum_tables) in [
+        (include_str!("fixtures/row_contract.yaml"), 6),
+        (include_str!("fixtures/wap_row_contract.yaml"), 6),
+        (include_str!("fixtures/orbit_row_contract.yaml"), 5),
     ] {
         let read = write_and_read_back(dsn, fixture(source)?.cases).await?;
         assert!(
-            read.len() >= 6,
-            "the fixture reads back at least six tables, got {:?}",
+            read.len() >= minimum_tables,
+            "the fixture reads back at least {minimum_tables} tables, got {:?}",
             read.keys().collect::<Vec<_>>()
         );
         for (table, (want, got)) in read {

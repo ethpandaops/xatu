@@ -61,6 +61,10 @@ pub mod xatu {
             include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.metrics.rs"));
             include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.metrics.serde.rs"));
         }
+        pub mod orbit {
+            include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.orbit.rs"));
+            include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.orbit.serde.rs"));
+        }
         pub mod pq {
             include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.pq.rs"));
             include!(concat!(env!("OUT_DIR"), "/xatu.telemetry.pq.serde.rs"));

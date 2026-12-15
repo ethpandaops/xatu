@@ -113,6 +113,12 @@ For registry 0.18.0 apply migration 051 and upgrade the same components before e
 
 Join WAP rows to `otel_pq_context` on `(process_id, context_id)`. Track unresolved contexts and resolve coverage after both records arrive. Request offsets are anchored at tracker creation, piece retention offsets at first valid retention, and provider response offsets at provider-side request decode. Zero is observed and `4294967295` is unreached by closure. Absent attachments leave nullable columns NULL and arrays empty. Vector-level missing markers have separate nullable columns. Only join the optional opaque request tags under the declared correlation scheme, with matching experiment, native aggregate ID and requested index. Compare suppression visibility to the duty check on comparable clocks. Visibility may precede pool insertion and survive a pool failure.
 
+### Orbit proposer and verifier events
+
+Apply migration 052 and upgrade event writers, ingesters and Sentries before enabling `--telemetry-events=orbit` or `--telemetry-events=cl,orbit`. Add the applicable `OTEL_ORBIT_CONTEXT`, `OTEL_ORBIT_DUTY_SCHEDULED`, `OTEL_ORBIT_DUTY_COMPLETED`, `OTEL_ORBIT_PROPOSAL_ATTEMPT` and `OTEL_ORBIT_BLOCK_VERIFICATION` names to event allowlists and verify persisted canaries on the enabled hooks. [Orbit contract](https://github.com/ethDreamer/pq-measurement-spec/blob/fbd01887e8869c4a4c8415082b25b15324648a5e/spec/orbit.md)
+
+The five `otel_orbit_*` tables preserve the source clock process for each observed point, and leave a missing value NULL with its explicit reason in the corresponding `*_missing` column. Resolve the immutable context on `(process_id, context_id)` and use the owning process in duty revisions and attempt references. Scope queries to the network and keep production, experiment and replay modes separate. Query `FINAL` to collapse exact retries, and retain distinct source digests when records conflict.
+
 ### CL vote profiles and slot sampling
 
 Apply migration 049 and upgrade the writers, event ingesters and Sentries before enabling `cl-ptc` or `cl-attestation`. Wire 0.6 carries both profiles through `otel_cl_context`, `otel_cl_object_publication` and `otel_cl_object_received`. Attestation membership snapshots and changes use `otel_cl_attestation_subscription`. Verify a persisted canary for each enabled profile. [Vote sampling contract](https://github.com/ethDreamer/pq-measurement-spec/blob/16faded61af4ca9f8073154cb8d1a0fc7c1a4bff/spec/cl.md#vote-slot-sampling)

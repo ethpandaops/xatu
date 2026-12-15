@@ -41,6 +41,7 @@ import "pkg/proto/libp2p/gossipsub/eth.proto";
 
 import "pkg/proto/telemetry/cl/cl.proto";
 import "pkg/proto/telemetry/metrics/metrics.proto";
+import "pkg/proto/telemetry/orbit/orbit.proto";
 import "pkg/proto/telemetry/pq/pq.proto";
 
 import "pkg/proto/noderecord/consensus.proto";
@@ -2958,6 +2959,11 @@ message Event {
     OTEL_CL_TRAFFIC_OBJECT_BYTES = 188;
     OTEL_CL_ATTESTATION_SUBSCRIPTION = 191;
     OTEL_PQ_WAP_SERVICE = 192;
+    OTEL_ORBIT_CONTEXT = 193;
+    OTEL_ORBIT_DUTY_SCHEDULED = 194;
+    OTEL_ORBIT_DUTY_COMPLETED = 195;
+    OTEL_ORBIT_PROPOSAL_ATTEMPT = 196;
+    OTEL_ORBIT_BLOCK_VERIFICATION = 197;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -3855,6 +3861,16 @@ message DecoratedEvent {
         [ json_name = "OTEL_CL_ATTESTATION_SUBSCRIPTION" ];
     xatu.telemetry.pq.WapService otel_pq_wap_service = 313
         [ json_name = "OTEL_PQ_WAP_SERVICE" ];
+    xatu.telemetry.orbit.Context otel_orbit_context = 314
+        [ json_name = "OTEL_ORBIT_CONTEXT" ];
+    xatu.telemetry.orbit.DutyScheduled otel_orbit_duty_scheduled = 315
+        [ json_name = "OTEL_ORBIT_DUTY_SCHEDULED" ];
+    xatu.telemetry.orbit.DutyCompleted otel_orbit_duty_completed = 316
+        [ json_name = "OTEL_ORBIT_DUTY_COMPLETED" ];
+    xatu.telemetry.orbit.ProposalAttempt otel_orbit_proposal_attempt = 317
+        [ json_name = "OTEL_ORBIT_PROPOSAL_ATTEMPT" ];
+    xatu.telemetry.orbit.BlockVerification otel_orbit_block_verification = 318
+        [ json_name = "OTEL_ORBIT_BLOCK_VERIFICATION" ];
   };
 }
 

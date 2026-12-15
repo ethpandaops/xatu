@@ -8,6 +8,7 @@ mod datapoints;
 mod decode;
 mod http;
 mod isprint;
+mod orbit;
 mod pq;
 mod record;
 
@@ -242,7 +243,11 @@ impl Receiver {
     /// `xatu_sentry_otlp_*` metrics.
     pub fn new(config: Config, meta: MetaFn, emit: EmitFn) -> Result<Self> {
         let mut converters = HashMap::new();
-        for c in pq::converters().into_iter().chain(cl::converters()) {
+        for c in pq::converters()
+            .into_iter()
+            .chain(cl::converters())
+            .chain(orbit::converters())
+        {
             if converters.insert((c.event_name, c.schema_version), c).is_some() {
                 bail!("duplicate converter for {} {}", c.event_name, c.schema_version);
             }

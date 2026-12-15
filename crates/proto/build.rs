@@ -14,6 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "telemetry",
         "telemetry/cl",
         "telemetry/metrics",
+        "telemetry/orbit",
         "telemetry/pq",
         "xatu",
     ] {

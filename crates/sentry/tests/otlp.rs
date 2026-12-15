@@ -31,6 +31,9 @@ use xatu_proto::xatu::{
 };
 use xatu_sentry::otlp::{Admission, Config, Receiver};
 
+#[path = "otlp/orbit.rs"]
+mod orbit;
+
 #[path = "otlp/pq_wap.rs"]
 mod pq_wap;
 

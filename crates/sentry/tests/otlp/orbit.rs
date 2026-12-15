@@ -297,7 +297,7 @@ async fn orbit_rule_cases_match_the_reference_verdicts() {
                 assert!(
                     rejected
                         .error_message
-                        .starts_with(&format!("{name}: orbit.{field}: ")),
+                        .starts_with(&format!("{name}: {name}: orbit.{field}: ")),
                     "{what}: {}",
                     rejected.error_message
                 );

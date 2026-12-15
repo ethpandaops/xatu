@@ -234,6 +234,9 @@ fn error_type(record: &Json) -> Option<String> {
         }
         ("pq.validation_batch", _) if v06 => of(data, &["failed"]),
         ("pq.duty_completed", _) if v06 => of(data, &["failed", "unavailable", "missed_deadline"]),
+        ("eth.orbit.duty_completed", _) => of(data, &["failed", "missed_deadline"]),
+        ("eth.orbit.proposal_attempt", _) => of(data, &["failed"]),
+        ("eth.orbit.block_verification", _) => of(data, &["invalid", "failed"]),
         _ => None,
     }
 }
@@ -243,6 +246,7 @@ fn log_record(record: &Json) -> LogRecord {
     let prefix = match name {
         "eth.cl.traffic_context" | "eth.cl.traffic_object_bytes" => "eth.cl.traffic.",
         n if n.starts_with("eth.cl.") => "eth.cl.",
+        n if n.starts_with("eth.orbit.") => "eth.orbit.",
         _ => "pq.",
     };
     let mut attributes = vec![

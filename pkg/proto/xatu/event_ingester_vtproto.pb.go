@@ -24701,12 +24701,24 @@ func (m *DecoratedEvent_OtelOrbitContext) MarshalToVT(dAtA []byte) (int, error) 
 func (m *DecoratedEvent_OtelOrbitContext) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.OtelOrbitContext != nil {
-		size, err := m.OtelOrbitContext.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
+		if vtmsg, ok := interface{}(m.OtelOrbitContext).(interface {
+			MarshalToSizedBufferVT([]byte) (int, error)
+		}); ok {
+			size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		} else {
+			encoded, err := proto.Marshal(m.OtelOrbitContext)
+			if err != nil {
+				return 0, err
+			}
+			i -= len(encoded)
+			copy(dAtA[i:], encoded)
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
 		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
 		i--
 		dAtA[i] = 0x13
 		i--
@@ -24722,12 +24734,24 @@ func (m *DecoratedEvent_OtelOrbitDutyScheduled) MarshalToVT(dAtA []byte) (int, e
 func (m *DecoratedEvent_OtelOrbitDutyScheduled) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.OtelOrbitDutyScheduled != nil {
-		size, err := m.OtelOrbitDutyScheduled.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
+		if vtmsg, ok := interface{}(m.OtelOrbitDutyScheduled).(interface {
+			MarshalToSizedBufferVT([]byte) (int, error)
+		}); ok {
+			size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		} else {
+			encoded, err := proto.Marshal(m.OtelOrbitDutyScheduled)
+			if err != nil {
+				return 0, err
+			}
+			i -= len(encoded)
+			copy(dAtA[i:], encoded)
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
 		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
 		i--
 		dAtA[i] = 0x13
 		i--
@@ -24743,12 +24767,24 @@ func (m *DecoratedEvent_OtelOrbitDutyCompleted) MarshalToVT(dAtA []byte) (int, e
 func (m *DecoratedEvent_OtelOrbitDutyCompleted) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.OtelOrbitDutyCompleted != nil {
-		size, err := m.OtelOrbitDutyCompleted.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
+		if vtmsg, ok := interface{}(m.OtelOrbitDutyCompleted).(interface {
+			MarshalToSizedBufferVT([]byte) (int, error)
+		}); ok {
+			size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		} else {
+			encoded, err := proto.Marshal(m.OtelOrbitDutyCompleted)
+			if err != nil {
+				return 0, err
+			}
+			i -= len(encoded)
+			copy(dAtA[i:], encoded)
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
 		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
 		i--
 		dAtA[i] = 0x13
 		i--
@@ -24764,12 +24800,24 @@ func (m *DecoratedEvent_OtelOrbitProposalAttempt) MarshalToVT(dAtA []byte) (int,
 func (m *DecoratedEvent_OtelOrbitProposalAttempt) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.OtelOrbitProposalAttempt != nil {
-		size, err := m.OtelOrbitProposalAttempt.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
+		if vtmsg, ok := interface{}(m.OtelOrbitProposalAttempt).(interface {
+			MarshalToSizedBufferVT([]byte) (int, error)
+		}); ok {
+			size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		} else {
+			encoded, err := proto.Marshal(m.OtelOrbitProposalAttempt)
+			if err != nil {
+				return 0, err
+			}
+			i -= len(encoded)
+			copy(dAtA[i:], encoded)
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
 		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
 		i--
 		dAtA[i] = 0x13
 		i--
@@ -24785,12 +24833,24 @@ func (m *DecoratedEvent_OtelOrbitBlockVerification) MarshalToVT(dAtA []byte) (in
 func (m *DecoratedEvent_OtelOrbitBlockVerification) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.OtelOrbitBlockVerification != nil {
-		size, err := m.OtelOrbitBlockVerification.MarshalToSizedBufferVT(dAtA[:i])
-		if err != nil {
-			return 0, err
+		if vtmsg, ok := interface{}(m.OtelOrbitBlockVerification).(interface {
+			MarshalToSizedBufferVT([]byte) (int, error)
+		}); ok {
+			size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		} else {
+			encoded, err := proto.Marshal(m.OtelOrbitBlockVerification)
+			if err != nil {
+				return 0, err
+			}
+			i -= len(encoded)
+			copy(dAtA[i:], encoded)
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
 		}
-		i -= size
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
 		i--
 		dAtA[i] = 0x13
 		i--
@@ -41883,7 +41943,13 @@ func (m *DecoratedEvent_OtelOrbitContext) SizeVT() (n int) {
 	var l int
 	_ = l
 	if m.OtelOrbitContext != nil {
-		l = m.OtelOrbitContext.SizeVT()
+		if size, ok := interface{}(m.OtelOrbitContext).(interface {
+			SizeVT() int
+		}); ok {
+			l = size.SizeVT()
+		} else {
+			l = proto.Size(m.OtelOrbitContext)
+		}
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	return n
@@ -41895,7 +41961,13 @@ func (m *DecoratedEvent_OtelOrbitDutyScheduled) SizeVT() (n int) {
 	var l int
 	_ = l
 	if m.OtelOrbitDutyScheduled != nil {
-		l = m.OtelOrbitDutyScheduled.SizeVT()
+		if size, ok := interface{}(m.OtelOrbitDutyScheduled).(interface {
+			SizeVT() int
+		}); ok {
+			l = size.SizeVT()
+		} else {
+			l = proto.Size(m.OtelOrbitDutyScheduled)
+		}
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	return n
@@ -41907,7 +41979,13 @@ func (m *DecoratedEvent_OtelOrbitDutyCompleted) SizeVT() (n int) {
 	var l int
 	_ = l
 	if m.OtelOrbitDutyCompleted != nil {
-		l = m.OtelOrbitDutyCompleted.SizeVT()
+		if size, ok := interface{}(m.OtelOrbitDutyCompleted).(interface {
+			SizeVT() int
+		}); ok {
+			l = size.SizeVT()
+		} else {
+			l = proto.Size(m.OtelOrbitDutyCompleted)
+		}
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	return n
@@ -41919,7 +41997,13 @@ func (m *DecoratedEvent_OtelOrbitProposalAttempt) SizeVT() (n int) {
 	var l int
 	_ = l
 	if m.OtelOrbitProposalAttempt != nil {
-		l = m.OtelOrbitProposalAttempt.SizeVT()
+		if size, ok := interface{}(m.OtelOrbitProposalAttempt).(interface {
+			SizeVT() int
+		}); ok {
+			l = size.SizeVT()
+		} else {
+			l = proto.Size(m.OtelOrbitProposalAttempt)
+		}
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	return n
@@ -41931,7 +42015,13 @@ func (m *DecoratedEvent_OtelOrbitBlockVerification) SizeVT() (n int) {
 	var l int
 	_ = l
 	if m.OtelOrbitBlockVerification != nil {
-		l = m.OtelOrbitBlockVerification.SizeVT()
+		if size, ok := interface{}(m.OtelOrbitBlockVerification).(interface {
+			SizeVT() int
+		}); ok {
+			l = size.SizeVT()
+		} else {
+			l = proto.Size(m.OtelOrbitBlockVerification)
+		}
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	return n
@@ -100516,13 +100606,29 @@ func (m *DecoratedEvent) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if oneof, ok := m.Data.(*DecoratedEvent_OtelOrbitContext); ok {
-				if err := oneof.OtelOrbitContext.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(oneof.OtelOrbitContext).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], oneof.OtelOrbitContext); err != nil {
+						return err
+					}
 				}
 			} else {
 				v := orbit.ContextFromVTPool()
-				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(v).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], v); err != nil {
+						return err
+					}
 				}
 				m.Data = &DecoratedEvent_OtelOrbitContext{OtelOrbitContext: v}
 			}
@@ -100557,13 +100663,29 @@ func (m *DecoratedEvent) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if oneof, ok := m.Data.(*DecoratedEvent_OtelOrbitDutyScheduled); ok {
-				if err := oneof.OtelOrbitDutyScheduled.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(oneof.OtelOrbitDutyScheduled).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], oneof.OtelOrbitDutyScheduled); err != nil {
+						return err
+					}
 				}
 			} else {
 				v := orbit.DutyScheduledFromVTPool()
-				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(v).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], v); err != nil {
+						return err
+					}
 				}
 				m.Data = &DecoratedEvent_OtelOrbitDutyScheduled{OtelOrbitDutyScheduled: v}
 			}
@@ -100598,13 +100720,29 @@ func (m *DecoratedEvent) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if oneof, ok := m.Data.(*DecoratedEvent_OtelOrbitDutyCompleted); ok {
-				if err := oneof.OtelOrbitDutyCompleted.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(oneof.OtelOrbitDutyCompleted).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], oneof.OtelOrbitDutyCompleted); err != nil {
+						return err
+					}
 				}
 			} else {
 				v := orbit.DutyCompletedFromVTPool()
-				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(v).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], v); err != nil {
+						return err
+					}
 				}
 				m.Data = &DecoratedEvent_OtelOrbitDutyCompleted{OtelOrbitDutyCompleted: v}
 			}
@@ -100639,13 +100777,29 @@ func (m *DecoratedEvent) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if oneof, ok := m.Data.(*DecoratedEvent_OtelOrbitProposalAttempt); ok {
-				if err := oneof.OtelOrbitProposalAttempt.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(oneof.OtelOrbitProposalAttempt).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], oneof.OtelOrbitProposalAttempt); err != nil {
+						return err
+					}
 				}
 			} else {
 				v := orbit.ProposalAttemptFromVTPool()
-				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(v).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], v); err != nil {
+						return err
+					}
 				}
 				m.Data = &DecoratedEvent_OtelOrbitProposalAttempt{OtelOrbitProposalAttempt: v}
 			}
@@ -100680,13 +100834,29 @@ func (m *DecoratedEvent) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if oneof, ok := m.Data.(*DecoratedEvent_OtelOrbitBlockVerification); ok {
-				if err := oneof.OtelOrbitBlockVerification.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(oneof.OtelOrbitBlockVerification).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], oneof.OtelOrbitBlockVerification); err != nil {
+						return err
+					}
 				}
 			} else {
 				v := orbit.BlockVerificationFromVTPool()
-				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
+				if unmarshal, ok := interface{}(v).(interface {
+					UnmarshalVT([]byte) error
+				}); ok {
+					if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+						return err
+					}
+				} else {
+					if err := proto.Unmarshal(dAtA[iNdEx:postIndex], v); err != nil {
+						return err
+					}
 				}
 				m.Data = &DecoratedEvent_OtelOrbitBlockVerification{OtelOrbitBlockVerification: v}
 			}

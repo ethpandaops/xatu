@@ -836,3 +836,89 @@ fn an_attesting_set_writes_its_summary_and_one_row_per_listed_member() {
         }),
     );
 }
+
+#[test]
+fn pq_attestation_signatures_write_their_roles_and_block_summary() {
+    let block = json!({
+        "slot": {"number": "321", "start_date_time": "2027-01-15T09:04:12Z"},
+        "epoch": {"number": "10", "start_date_time": "2027-01-15T09:04:00Z"},
+        "version": "pq",
+        "root": format!("0x{}", "aa".repeat(32))
+    });
+    let summary = event(json!({
+        "event": {"name": "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY", "date_time": "2027-01-15T09:05:00Z"},
+        "meta": {"client": {
+            "name": "cannon-1",
+            "ethereum": {"network": {"name": "orbnet"}},
+            "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY": {"block": block}
+        }},
+        "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY": {
+            "attestation_count": "2",
+            "signature_count": "3",
+            "core_signature_count": "2",
+            "orbit_signature_count": "1",
+            "attester_slashing_signature_count": "0",
+            "core_inclusion_delay_min": "1",
+            "core_inclusion_delay_max": "4",
+            "core_inclusion_delay_sum": "5",
+            "orbit_inclusion_delay_sum": "0"
+        }
+    }));
+    assert_columns(
+        &row("canonical_beacon_block_pq_attestation_summary", &summary),
+        &json!({
+            "slot": 321,
+            "epoch": 10,
+            "block_version": "pq",
+            "signature_count": 3,
+            "core_signature_count": 2,
+            "orbit_signature_count": 1,
+            "core_inclusion_delay_min": 1,
+            "core_inclusion_delay_max": 4,
+            "core_inclusion_delay_sum": 5,
+            "orbit_inclusion_delay_min": null,
+            "orbit_inclusion_delay_sum": 0,
+        }),
+    );
+
+    let checkpoint = |epoch: &str| json!({"epoch": epoch, "root": format!("0x{}", "bb".repeat(32))});
+    let epoch =
+        |number: &str| json!({"epoch": {"number": number, "start_date_time": "2027-01-15T09:04:00Z"}});
+    let elaborated = event(json!({
+        "event": {"name": "BEACON_API_ETH_V2_BEACON_BLOCK_ELABORATED_ATTESTATION", "date_time": "2027-01-15T09:05:00Z"},
+        "meta": {"client": {
+            "name": "cannon-1",
+            "ethereum": {"network": {"name": "orbnet"}},
+            "BEACON_API_ETH_V2_BEACON_BLOCK_ELABORATED_ATTESTATION": {
+                "block": block,
+                "position_in_block": "0",
+                "slot": {"number": "320", "start_date_time": "2027-01-15T09:04:06Z"},
+                "epoch": {"number": "10", "start_date_time": "2027-01-15T09:04:00Z"},
+                "source": epoch("9"),
+                "target": epoch("10")
+            }
+        }},
+        "BEACON_API_ETH_V2_BEACON_BLOCK_ELABORATED_ATTESTATION": {
+            "data": {
+                "slot": "320",
+                "index": "0",
+                "beacon_block_root": format!("0x{}", "cc".repeat(32)),
+                "source": checkpoint("9"),
+                "target": checkpoint("10")
+            },
+            "validator_indexes": ["90", "6"],
+            "validator_roles": ["core", "orbit"],
+            "signature_count": "3",
+            "committee_bits": "0x0100000000000000"
+        }
+    }));
+    assert_columns(
+        &row("canonical_beacon_elaborated_attestation", &elaborated),
+        &json!({
+            "validators": [90, 6],
+            "validator_roles": ["core", "orbit"],
+            "attestation_signature_count": 3,
+            "attestation_committee_bits": "0x0100000000000000",
+        }),
+    );
+}

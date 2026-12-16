@@ -720,6 +720,106 @@ func BuildListCanonicalBeaconElaboratedAttestationQuery(req *ListCanonicalBeacon
 		}
 	}
 
+	// Add filter for column: validator_roles
+	if req.ValidatorRoles != nil {
+		switch filter := req.ValidatorRoles.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("validator_roles", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("validator_roles", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("validator_roles", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("validator_roles", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("validator_roles", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("validator_roles", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("validator_roles", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("validator_roles", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("validator_roles")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("validator_roles")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_signature_count
+	if req.AttestationSignatureCount != nil {
+		switch filter := req.AttestationSignatureCount.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("attestation_signature_count", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("attestation_signature_count", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("attestation_signature_count", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("attestation_signature_count", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("attestation_signature_count", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("attestation_signature_count", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("attestation_signature_count", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_signature_count", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_signature_count", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("attestation_signature_count")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("attestation_signature_count")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: attestation_committee_bits
+	if req.AttestationCommitteeBits != nil {
+		switch filter := req.AttestationCommitteeBits.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("attestation_committee_bits", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("attestation_committee_bits", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("attestation_committee_bits", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("attestation_committee_bits", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("attestation_committee_bits", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("attestation_committee_bits", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("attestation_committee_bits", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("attestation_committee_bits", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("attestation_committee_bits", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("attestation_committee_bits")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("attestation_committee_bits")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -745,7 +845,7 @@ func BuildListCanonicalBeaconElaboratedAttestationQuery(req *ListCanonicalBeacon
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_slot", "block_slot_start_date_time", "block_epoch", "block_epoch_start_date_time", "position_in_block", "block_root", "validators", "committee_index", "beacon_block_root", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "source_epoch", "source_epoch_start_date_time", "source_root", "target_epoch", "target_epoch_start_date_time", "target_root", "meta_network_name", "payload_present"}
+		validFields := []string{"updated_date_time", "block_slot", "block_slot_start_date_time", "block_epoch", "block_epoch_start_date_time", "position_in_block", "block_root", "validators", "committee_index", "beacon_block_root", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "source_epoch", "source_epoch_start_date_time", "source_root", "target_epoch", "target_epoch_start_date_time", "target_root", "meta_network_name", "payload_present", "validator_roles", "attestation_signature_count", "attestation_committee_bits"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -757,7 +857,7 @@ func BuildListCanonicalBeaconElaboratedAttestationQuery(req *ListCanonicalBeacon
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_slot", "toUnixTimestamp(`block_slot_start_date_time`) AS `block_slot_start_date_time`", "block_epoch", "toUnixTimestamp(`block_epoch_start_date_time`) AS `block_epoch_start_date_time`", "position_in_block", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "validators", "committee_index", "NULLIF(`beacon_block_root`, repeat('\x00', 66)) AS `beacon_block_root`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "source_epoch", "toUnixTimestamp(`source_epoch_start_date_time`) AS `source_epoch_start_date_time`", "NULLIF(`source_root`, repeat('\x00', 66)) AS `source_root`", "target_epoch", "toUnixTimestamp(`target_epoch_start_date_time`) AS `target_epoch_start_date_time`", "NULLIF(`target_root`, repeat('\x00', 66)) AS `target_root`", "meta_network_name", "payload_present"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_slot", "toUnixTimestamp(`block_slot_start_date_time`) AS `block_slot_start_date_time`", "block_epoch", "toUnixTimestamp(`block_epoch_start_date_time`) AS `block_epoch_start_date_time`", "position_in_block", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "validators", "committee_index", "NULLIF(`beacon_block_root`, repeat('\x00', 66)) AS `beacon_block_root`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "source_epoch", "toUnixTimestamp(`source_epoch_start_date_time`) AS `source_epoch_start_date_time`", "NULLIF(`source_root`, repeat('\x00', 66)) AS `source_root`", "target_epoch", "toUnixTimestamp(`target_epoch_start_date_time`) AS `target_epoch_start_date_time`", "NULLIF(`target_root`, repeat('\x00', 66)) AS `target_root`", "meta_network_name", "payload_present", "validator_roles", "attestation_signature_count", "attestation_committee_bits"}
 
 	return BuildParameterizedQuery("canonical_beacon_elaborated_attestation", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -777,7 +877,7 @@ func BuildGetCanonicalBeaconElaboratedAttestationQuery(req *GetCanonicalBeaconEl
 	orderByClause := " ORDER BY meta_network_name, slot_start_date_time, block_root, block_slot, position_in_block, beacon_block_root, slot, committee_index, source_root, target_root"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_slot", "toUnixTimestamp(`block_slot_start_date_time`) AS `block_slot_start_date_time`", "block_epoch", "toUnixTimestamp(`block_epoch_start_date_time`) AS `block_epoch_start_date_time`", "position_in_block", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "validators", "committee_index", "NULLIF(`beacon_block_root`, repeat('\x00', 66)) AS `beacon_block_root`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "source_epoch", "toUnixTimestamp(`source_epoch_start_date_time`) AS `source_epoch_start_date_time`", "NULLIF(`source_root`, repeat('\x00', 66)) AS `source_root`", "target_epoch", "toUnixTimestamp(`target_epoch_start_date_time`) AS `target_epoch_start_date_time`", "NULLIF(`target_root`, repeat('\x00', 66)) AS `target_root`", "meta_network_name", "payload_present"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_slot", "toUnixTimestamp(`block_slot_start_date_time`) AS `block_slot_start_date_time`", "block_epoch", "toUnixTimestamp(`block_epoch_start_date_time`) AS `block_epoch_start_date_time`", "position_in_block", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "validators", "committee_index", "NULLIF(`beacon_block_root`, repeat('\x00', 66)) AS `beacon_block_root`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "source_epoch", "toUnixTimestamp(`source_epoch_start_date_time`) AS `source_epoch_start_date_time`", "NULLIF(`source_root`, repeat('\x00', 66)) AS `source_root`", "target_epoch", "toUnixTimestamp(`target_epoch_start_date_time`) AS `target_epoch_start_date_time`", "NULLIF(`target_root`, repeat('\x00', 66)) AS `target_root`", "meta_network_name", "payload_present", "validator_roles", "attestation_signature_count", "attestation_committee_bits"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_beacon_elaborated_attestation", columns, qb, orderByClause, 1, 0, options...)

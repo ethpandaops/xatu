@@ -31,6 +31,9 @@ pub(crate) struct Batch {
     pub(crate) target_root: FixedStr<66>,
     pub(crate) meta_network_name: StrCol,
     pub(crate) payload_present: Nullable<Col<bool>>,
+    pub(crate) validator_roles: Arr<String>,
+    pub(crate) attestation_signature_count: Nullable<Col<u32>>,
+    pub(crate) attestation_committee_bits: Nullable<StrCol>,
     pub(crate) rows: usize,
 }
 
@@ -69,6 +72,9 @@ impl crate::route::GeneratedBatch for Batch {
         "target_root",
         "meta_network_name",
         "payload_present",
+        "validator_roles",
+        "attestation_signature_count",
+        "attestation_committee_bits",
     ];
 
     fn rows(&self) -> usize {
@@ -104,6 +110,11 @@ impl crate::route::GeneratedBatch for Batch {
         self.target_root.encode_into(&mut b, "target_root")?;
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
         self.payload_present.encode_into(&mut b, "payload_present")?;
+        self.validator_roles.encode_into(&mut b, "validator_roles")?;
+        self.attestation_signature_count
+            .encode_into(&mut b, "attestation_signature_count")?;
+        self.attestation_committee_bits
+            .encode_into(&mut b, "attestation_committee_bits")?;
         Ok(b)
     }
 
@@ -147,6 +158,15 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("target_root".into(), self.target_root.snap(i));
                 r.insert("meta_network_name".into(), self.meta_network_name.snap(i));
                 r.insert("payload_present".into(), self.payload_present.snap(i));
+                r.insert("validator_roles".into(), self.validator_roles.snap(i));
+                r.insert(
+                    "attestation_signature_count".into(),
+                    self.attestation_signature_count.snap(i),
+                );
+                r.insert(
+                    "attestation_committee_bits".into(),
+                    self.attestation_committee_bits.snap(i),
+                );
                 r
             })
             .collect()
@@ -325,6 +345,11 @@ impl Flatten for Batch {
         );
         self.payload_present
             .push(p.payload_present.as_ref().map(|v| v.value));
+        self.validator_roles.push(p.validator_roles.as_slice());
+        self.attestation_signature_count
+            .push(p.signature_count.as_ref().map(|v| v.value).map(|v| v as u32));
+        self.attestation_committee_bits
+            .push(nonempty(p.committee_bits.as_str()));
         self.append_metadata(event);
         self.rows += 1;
         Ok(())

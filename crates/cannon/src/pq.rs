@@ -54,11 +54,38 @@ impl PqEpochState {
         self.attesting_sets.iter().find(|set| set.epoch == epoch)
     }
 
+    pub(crate) fn roles(&self, epoch: u64) -> Option<Roles> {
+        self.attesting_set(epoch).map(|set| Roles {
+            core: set.core.iter().copied().collect(),
+            orbit: set.orbit.iter().copied().collect(),
+        })
+    }
+
     fn effective_balance(&self, index: u64) -> Result<u64> {
         usize::try_from(index)
             .ok()
             .and_then(|i| self.effective_balances.get(i).copied())
             .ok_or_else(|| anyhow!("attesting set validator {index} is not in the registry"))
+    }
+}
+
+pub(crate) struct Roles {
+    core: HashSet<u64>,
+    orbit: HashSet<u64>,
+}
+
+impl Roles {
+    pub(crate) const CORE: &'static str = "core";
+    pub(crate) const ORBIT: &'static str = "orbit";
+
+    pub(crate) fn role(&self, validator: u64) -> Option<&'static str> {
+        if self.core.contains(&validator) {
+            Some(Self::CORE)
+        } else if self.orbit.contains(&validator) {
+            Some(Self::ORBIT)
+        } else {
+            None
+        }
     }
 }
 
@@ -117,7 +144,7 @@ fn attesting_set_data(state: &PqEpochState, epoch: u64) -> Result<x::AttestingSe
         if core_listed {
             members.push(x::AttestingSetMember {
                 validator_index: u64v(index),
-                role: "core".to_string(),
+                role: Roles::CORE.to_string(),
                 core_rank: u64v(rank as u64),
                 effective_balance: u64v(effective_balance),
             });
@@ -130,7 +157,7 @@ fn attesting_set_data(state: &PqEpochState, epoch: u64) -> Result<x::AttestingSe
         if orbit_listed {
             members.push(x::AttestingSetMember {
                 validator_index: u64v(index),
-                role: "orbit".to_string(),
+                role: Roles::ORBIT.to_string(),
                 core_rank: None,
                 effective_balance: u64v(effective_balance),
             });

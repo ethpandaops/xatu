@@ -526,6 +526,32 @@ func (m *ElaboratedAttestation) MarshalToSizedBufferVT(dAtA []byte) (int, error)
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if len(m.CommitteeBits) > 0 {
+		i -= len(m.CommitteeBits)
+		copy(dAtA[i:], m.CommitteeBits)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.CommitteeBits)))
+		i--
+		dAtA[i] = 0x3a
+	}
+	if m.SignatureCount != nil {
+		size, err := (*wrapperspb.UInt64Value)(m.SignatureCount).MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x32
+	}
+	if len(m.ValidatorRoles) > 0 {
+		for iNdEx := len(m.ValidatorRoles) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.ValidatorRoles[iNdEx])
+			copy(dAtA[i:], m.ValidatorRoles[iNdEx])
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.ValidatorRoles[iNdEx])))
+			i--
+			dAtA[i] = 0x2a
+		}
+	}
 	if m.PayloadPresent != nil {
 		size, err := (*wrapperspb.BoolValue)(m.PayloadPresent).MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -759,8 +785,10 @@ func (m *ElaboratedAttestation) ResetVT() {
 			mm.Reset()
 		}
 		f0 := m.ValidatorIndexes[:0]
+		f1 := m.ValidatorRoles[:0]
 		m.Reset()
 		m.ValidatorIndexes = f0
+		m.ValidatorRoles = f1
 	}
 }
 func (m *ElaboratedAttestation) ReturnToVTPool() {
@@ -971,6 +999,20 @@ func (m *ElaboratedAttestation) SizeVT() (n int) {
 	}
 	if m.PayloadPresent != nil {
 		l = (*wrapperspb.BoolValue)(m.PayloadPresent).SizeVT()
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if len(m.ValidatorRoles) > 0 {
+		for _, s := range m.ValidatorRoles {
+			l = len(s)
+			n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+		}
+	}
+	if m.SignatureCount != nil {
+		l = (*wrapperspb.UInt64Value)(m.SignatureCount).SizeVT()
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	l = len(m.CommitteeBits)
+	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	n += len(m.unknownFields)
@@ -2375,6 +2417,106 @@ func (m *ElaboratedAttestation) UnmarshalVT(dAtA []byte) error {
 			if err := (*wrapperspb.BoolValue)(m.PayloadPresent).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
+			iNdEx = postIndex
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ValidatorRoles", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.ValidatorRoles = append(m.ValidatorRoles, string(dAtA[iNdEx:postIndex]))
+			iNdEx = postIndex
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SignatureCount", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.SignatureCount == nil {
+				m.SignatureCount = &wrapperspb1.UInt64Value{}
+			}
+			if err := (*wrapperspb.UInt64Value)(m.SignatureCount).UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field CommitteeBits", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.CommitteeBits = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex

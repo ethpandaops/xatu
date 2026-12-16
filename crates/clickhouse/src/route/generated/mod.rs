@@ -61,6 +61,7 @@ pub(crate) mod canonical_beacon_block_execution_request_withdrawal;
 pub(crate) mod canonical_beacon_block_execution_transaction;
 pub(crate) mod canonical_beacon_block_graffiti;
 pub(crate) mod canonical_beacon_block_payload_attestation;
+pub(crate) mod canonical_beacon_block_pq_attestation_summary;
 pub(crate) mod canonical_beacon_block_proposer_slashing;
 pub(crate) mod canonical_beacon_block_reward;
 pub(crate) mod canonical_beacon_block_sync_aggregate;
@@ -252,6 +253,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_block_execution_transaction::route(),
         canonical_beacon_block_graffiti::route(),
         canonical_beacon_block_payload_attestation::route(),
+        canonical_beacon_block_pq_attestation_summary::route(),
         canonical_beacon_block_proposer_slashing::route(),
         canonical_beacon_block_reward::route(),
         canonical_beacon_block_sync_aggregate::route(),

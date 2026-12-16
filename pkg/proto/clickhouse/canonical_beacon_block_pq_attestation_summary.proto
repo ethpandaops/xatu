@@ -1,0 +1,135 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains the XMSS signatures carried by the attestations and attester slashings of each PQ beacon block, by the attesting set role of the attester, with the inclusion delay of each role.
+message CanonicalBeaconBlockPqAttestationSummary {
+  // When this row was last updated
+  uint32 updated_date_time = 11;
+  // The slot number from beacon block payload
+  uint32 slot = 12;
+  // The wall clock time when the slot started
+  uint32 slot_start_date_time = 13;
+  // The epoch number from beacon block payload
+  uint32 epoch = 14;
+  // The wall clock time when the epoch started
+  uint32 epoch_start_date_time = 15;
+  // The root hash of the beacon block
+  string block_root = 16;
+  // The version of the beacon block
+  string block_version = 17;
+  // The number of attestations in the block
+  uint32 attestation_count = 18;
+  // The number of XMSS signatures in the attestations of the block
+  uint32 signature_count = 19;
+  // The number of those signatures by validators in the core of their attestation target epoch
+  uint32 core_signature_count = 20;
+  // The number of those signatures by validators in the orbit of their attestation target epoch (get_orbit_attestation_signature_count)
+  uint32 orbit_signature_count = 21;
+  // The number of XMSS signatures in both indexed attestations of each attester slashing of the block (get_attester_slashing_signature_count)
+  uint32 attester_slashing_signature_count = 22;
+  // The smallest inclusion delay (block slot minus attestation slot) of a core signature, NULL without core signatures
+  google.protobuf.UInt32Value core_inclusion_delay_min = 23;
+  // The largest inclusion delay of a core signature, NULL without core signatures
+  google.protobuf.UInt32Value core_inclusion_delay_max = 24;
+  // The sum of the inclusion delays of the core signatures, which divided by core_signature_count gives their mean
+  uint64 core_inclusion_delay_sum = 25;
+  // The smallest inclusion delay of an orbit signature, NULL without orbit signatures
+  google.protobuf.UInt32Value orbit_inclusion_delay_min = 26;
+  // The largest inclusion delay of an orbit signature, NULL without orbit signatures
+  google.protobuf.UInt32Value orbit_inclusion_delay_max = 27;
+  // The sum of the inclusion delays of the orbit signatures, which divided by orbit_signature_count gives their mean
+  uint64 orbit_inclusion_delay_sum = 28;
+  // Ethereum network name
+  string meta_network_name = 29;
+}
+
+// Request for listing canonical_beacon_block_pq_attestation_summary records
+message ListCanonicalBeaconBlockPqAttestationSummaryRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by slot_start_date_time - The wall clock time when the slot started (ORDER BY column 2 - optional)
+  UInt32Filter slot_start_date_time = 2;
+
+  // Filter by block_root - The root hash of the beacon block (ORDER BY column 3 - optional)
+  StringFilter block_root = 3;
+
+  // Filter by updated_date_time - When this row was last updated (optional)
+  UInt32Filter updated_date_time = 4;
+  // Filter by slot - The slot number from beacon block payload (optional)
+  UInt32Filter slot = 5;
+  // Filter by epoch - The epoch number from beacon block payload (optional)
+  UInt32Filter epoch = 6;
+  // Filter by epoch_start_date_time - The wall clock time when the epoch started (optional)
+  UInt32Filter epoch_start_date_time = 7;
+  // Filter by block_version - The version of the beacon block (optional)
+  StringFilter block_version = 8;
+  // Filter by attestation_count - The number of attestations in the block (optional)
+  UInt32Filter attestation_count = 9;
+  // Filter by signature_count - The number of XMSS signatures in the attestations of the block (optional)
+  UInt32Filter signature_count = 10;
+  // Filter by core_signature_count - The number of those signatures by validators in the core of their attestation target epoch (optional)
+  UInt32Filter core_signature_count = 11;
+  // Filter by orbit_signature_count - The number of those signatures by validators in the orbit of their attestation target epoch (get_orbit_attestation_signature_count) (optional)
+  UInt32Filter orbit_signature_count = 12;
+  // Filter by attester_slashing_signature_count - The number of XMSS signatures in both indexed attestations of each attester slashing of the block (get_attester_slashing_signature_count) (optional)
+  UInt32Filter attester_slashing_signature_count = 13;
+  // Filter by core_inclusion_delay_min - The smallest inclusion delay (block slot minus attestation slot) of a core signature, NULL without core signatures (optional)
+  NullableUInt32Filter core_inclusion_delay_min = 14;
+  // Filter by core_inclusion_delay_max - The largest inclusion delay of a core signature, NULL without core signatures (optional)
+  NullableUInt32Filter core_inclusion_delay_max = 15;
+  // Filter by core_inclusion_delay_sum - The sum of the inclusion delays of the core signatures, which divided by core_signature_count gives their mean (optional)
+  UInt64Filter core_inclusion_delay_sum = 16;
+  // Filter by orbit_inclusion_delay_min - The smallest inclusion delay of an orbit signature, NULL without orbit signatures (optional)
+  NullableUInt32Filter orbit_inclusion_delay_min = 17;
+  // Filter by orbit_inclusion_delay_max - The largest inclusion delay of an orbit signature, NULL without orbit signatures (optional)
+  NullableUInt32Filter orbit_inclusion_delay_max = 18;
+  // Filter by orbit_inclusion_delay_sum - The sum of the inclusion delays of the orbit signatures, which divided by orbit_signature_count gives their mean (optional)
+  UInt64Filter orbit_inclusion_delay_sum = 19;
+
+  // The maximum number of canonical_beacon_block_pq_attestation_summary to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListCanonicalBeaconBlockPqAttestationSummary` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing canonical_beacon_block_pq_attestation_summary records
+message ListCanonicalBeaconBlockPqAttestationSummaryResponse {
+  // The list of canonical_beacon_block_pq_attestation_summary.
+  repeated CanonicalBeaconBlockPqAttestationSummary canonical_beacon_block_pq_attestation_summary = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single canonical_beacon_block_pq_attestation_summary record by primary key
+message GetCanonicalBeaconBlockPqAttestationSummaryRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single canonical_beacon_block_pq_attestation_summary record
+message GetCanonicalBeaconBlockPqAttestationSummaryResponse {
+  CanonicalBeaconBlockPqAttestationSummary item = 1;
+}
+
+// Query canonical_beacon_block_pq_attestation_summary data
+service CanonicalBeaconBlockPqAttestationSummaryService {
+  // List records | Contains the XMSS signatures carried by the attestations and attester slashings of each PQ beacon block, by the attesting set role of the attester, with the inclusion delay of each role.
+  rpc List(ListCanonicalBeaconBlockPqAttestationSummaryRequest) returns (ListCanonicalBeaconBlockPqAttestationSummaryResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetCanonicalBeaconBlockPqAttestationSummaryRequest) returns (GetCanonicalBeaconBlockPqAttestationSummaryResponse);
+}

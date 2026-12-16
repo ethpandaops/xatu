@@ -361,6 +361,33 @@ pub(crate) const DERIVERS: &[Spec] = &[
         },
     },
     Spec {
+        config_key: "pqAttestationSummary",
+        cannon_type: T::BeaconApiEthV2BeaconBlockPqAttestationSummary,
+        module: "cannon/event/beacon/eth/v2/pq_attestation_summary",
+        label: Some("PQ attestation summary"),
+        fork: "pq",
+        iterator_look_ahead: 3,
+        iterator_start: IteratorStart::AtFork,
+        single_epoch: false,
+        logs_failed_epoch: false,
+        start_log_name: None,
+        derive: Derive::Epochs {
+            events: Events::Slots(|d, block, _| d.pq_attestation_summary(block).boxed()),
+            look_ahead: LookAhead::Blocks,
+        },
+        location: |marker| {
+            Data::EthV2BeaconBlockPqAttestationSummary(
+                x::CannonLocationEthV2BeaconBlockPqAttestationSummary {
+                    backfilling_checkpoint_marker: marker,
+                },
+            )
+        },
+        marker: |data| match data {
+            Data::EthV2BeaconBlockPqAttestationSummary(d) => d.backfilling_checkpoint_marker,
+            _ => None,
+        },
+    },
+    Spec {
         config_key: "beaconValidators",
         cannon_type: T::BeaconApiEthV1BeaconValidators,
         module: "cannon/event/beacon/eth/v1/validators",

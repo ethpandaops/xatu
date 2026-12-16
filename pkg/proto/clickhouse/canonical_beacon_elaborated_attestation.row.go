@@ -36,6 +36,9 @@ type CanonicalBeaconElaboratedAttestationRow struct {
 	TargetRoot *string `ch:"target_root" json:"target_root"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
 	PayloadPresent *bool `ch:"payload_present" json:"payload_present"`
+	ValidatorRoles []string `ch:"validator_roles" json:"validator_roles"`
+	AttestationSignatureCount *uint32 `ch:"attestation_signature_count" json:"attestation_signature_count"`
+	AttestationCommitteeBits *string `ch:"attestation_committee_bits" json:"attestation_committee_bits"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -78,6 +81,13 @@ func (r *CanonicalBeaconElaboratedAttestationRow) ToProto() *CanonicalBeaconElab
 	p.MetaNetworkName = r.MetaNetworkName
 	if r.PayloadPresent != nil {
 		p.PayloadPresent = wrapperspb.Bool(*r.PayloadPresent)
+	}
+	p.ValidatorRoles = r.ValidatorRoles
+	if r.AttestationSignatureCount != nil {
+		p.AttestationSignatureCount = wrapperspb.UInt32(*r.AttestationSignatureCount)
+	}
+	if r.AttestationCommitteeBits != nil {
+		p.AttestationCommitteeBits = wrapperspb.String(*r.AttestationCommitteeBits)
 	}
 	return p
 }

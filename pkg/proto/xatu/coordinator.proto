@@ -263,6 +263,9 @@ enum CannonType {
   // EIP-8483 (Heze) PQ registration execution requests.
   BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION = 66;
   BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION = 67;
+
+  // Orbit (PQ) attesting sets.
+  BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET = 68;
 }
 
 message BackfillingCheckpointMarker {
@@ -384,6 +387,10 @@ message CannonLocationEthV2BeaconBlockExecutionRequestValidatorPqRegistration {
 }
 
 message CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV1BeaconStateAttestingSet {
   BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
 }
 
@@ -655,6 +662,10 @@ message CannonLocation {
         [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION" ];
     CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration eth_v2_beacon_block_execution_request_builder_pq_registration = 70
         [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION" ];
+
+    // Orbit (PQ) attesting sets.
+    CannonLocationEthV1BeaconStateAttestingSet eth_v1_beacon_state_attesting_set = 71
+        [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET" ];
   }
 }
 

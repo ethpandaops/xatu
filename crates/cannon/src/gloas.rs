@@ -28,6 +28,7 @@ use crate::{
     beacon::{Block, E},
     convert::{root, ssz_hex},
     events::Ctx,
+    pq::PqEpochState,
     util::{boolv, hex0x, strv, u32v, u64v},
 };
 
@@ -43,6 +44,7 @@ pub(crate) struct GloasEpochState {
     builder_pending_payments: Vec<BuilderPendingPayment>,
     builder_pending_withdrawals: Vec<BuilderPendingWithdrawal>,
     execution_payload_availability: Vec<u8>,
+    pub(crate) pq: Option<PqEpochState>,
 }
 
 macro_rules! epoch_state {
@@ -56,6 +58,7 @@ macro_rules! epoch_state {
             builder_pending_payments: $s.builder_pending_payments.iter().cloned().collect(),
             builder_pending_withdrawals: $s.builder_pending_withdrawals.iter().cloned().collect(),
             execution_payload_availability: $s.execution_payload_availability.as_ssz_bytes(),
+            pq: None,
         }
     };
 }
@@ -64,7 +67,10 @@ impl GloasEpochState {
     pub(crate) fn new(state: &BeaconState<E>) -> Result<Self> {
         match state {
             BeaconState::Gloas(s) => Ok(epoch_state!(s)),
-            BeaconState::Pq(s) => Ok(epoch_state!(s)),
+            BeaconState::Pq(s) => Ok(GloasEpochState {
+                pq: PqEpochState::new(state),
+                ..epoch_state!(s)
+            }),
             _ => bail!(
                 "beacon state is {}, expected gloas or pq",
                 state.fork_name_unchecked()

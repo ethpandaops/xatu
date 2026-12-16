@@ -71,6 +71,8 @@ pub(crate) mod canonical_beacon_elaborated_attestation;
 pub(crate) mod canonical_beacon_phase0_attestation_reward;
 pub(crate) mod canonical_beacon_phase0_block_reward;
 pub(crate) mod canonical_beacon_proposer_duty;
+pub(crate) mod canonical_beacon_state_attesting_set;
+pub(crate) mod canonical_beacon_state_attesting_set_member;
 pub(crate) mod canonical_beacon_state_builder;
 pub(crate) mod canonical_beacon_state_builder_pending_payment;
 pub(crate) mod canonical_beacon_state_builder_pending_withdrawal;
@@ -260,6 +262,8 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_phase0_attestation_reward::route(),
         canonical_beacon_phase0_block_reward::route(),
         canonical_beacon_proposer_duty::route(),
+        canonical_beacon_state_attesting_set::route(),
+        canonical_beacon_state_attesting_set_member::route(),
         canonical_beacon_state_builder::route(),
         canonical_beacon_state_builder_pending_payment::route(),
         canonical_beacon_state_builder_pending_withdrawal::route(),

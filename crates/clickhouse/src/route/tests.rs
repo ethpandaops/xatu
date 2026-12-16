@@ -773,3 +773,66 @@ fn heze_pq_registration_requests_write_their_tables() {
         }),
     );
 }
+
+#[test]
+fn an_attesting_set_writes_its_summary_and_one_row_per_listed_member() {
+    let attesting_set = event(json!({
+        "event": {"name": "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET", "date_time": "2027-01-15T08:00:00Z"},
+        "meta": {"client": {
+            "name": "cannon-1",
+            "ethereum": {"network": {"name": "orbnet"}},
+            "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET": {
+                "epoch": {"number": "12", "start_date_time": "2027-01-15T08:00:00Z"},
+                "state_id": "384"
+            }
+        }},
+        "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET": {
+            "core_size": "2",
+            "orbit_size": "1",
+            "orbit_candidate_count": "5",
+            "core_entry_balance": "64000000000",
+            "core_effective_balance": "96000000000",
+            "orbit_effective_balance": "32000000000",
+            "core_entered": "1",
+            "core_left": "1",
+            "orbit_entered": "0",
+            "orbit_left": "0",
+            "core_reranked": false,
+            "has_previous": true,
+            "core_listed": true,
+            "orbit_listed": false,
+            "members": [
+                {"validator_index": "7", "role": "core", "core_rank": "0", "effective_balance": "64000000000"},
+                {"validator_index": "3", "role": "core", "core_rank": "1", "effective_balance": "32000000000"}
+            ]
+        }
+    }));
+    assert_columns(
+        &row("canonical_beacon_state_attesting_set", &attesting_set),
+        &json!({
+            "epoch": 12,
+            "state_id": "384",
+            "core_size": 2,
+            "orbit_size": 1,
+            "orbit_candidate_count": 5,
+            "core_entry_balance": 64_000_000_000u64,
+            "core_entered": 1,
+            "core_reranked": false,
+            "core_listed": true,
+            "orbit_listed": false,
+            "meta_network_name": "orbnet",
+        }),
+    );
+    let members = flatten("canonical_beacon_state_attesting_set_member", &attesting_set).unwrap();
+    assert_eq!(members.len(), 2);
+    assert_columns(
+        &members[1],
+        &json!({
+            "epoch": 12,
+            "role": "core",
+            "validator_index": 3,
+            "core_rank": 1,
+            "effective_balance": 32_000_000_000u64,
+        }),
+    );
+}

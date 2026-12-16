@@ -9,7 +9,7 @@ use xatu_proto::xatu::{
 use super::{
     Deriver, beacon_committee, beacon_state, block_operations, graffiti, proposer_duty, rewards, withdrawal,
 };
-use crate::{beacon::Block, events::Ctx, gloas};
+use crate::{beacon::Block, events::Ctx, gloas, pq};
 
 pub(crate) type SlotEvents =
     for<'a> fn(&'a Deriver, &'a Block, u64) -> BoxFuture<'a, Result<Vec<DecoratedEvent>>>;
@@ -810,6 +810,31 @@ pub(crate) const DERIVERS: &[Spec] = &[
         },
         marker: |data| match data {
             Data::EthV1BeaconStatePtcMember(d) => d.backfilling_checkpoint_marker,
+            _ => None,
+        },
+    },
+    Spec {
+        config_key: "beaconStateAttestingSet",
+        cannon_type: T::BeaconApiEthV1BeaconStateAttestingSet,
+        module: "cannon/event/beacon/eth/v1/beacon_state_attesting_set",
+        label: None,
+        fork: "pq",
+        iterator_look_ahead: 2,
+        iterator_start: IteratorStart::AtFork,
+        single_epoch: true,
+        logs_failed_epoch: true,
+        start_log_name: None,
+        derive: Derive::Epochs {
+            events: Events::GloasState(pq::attesting_set),
+            look_ahead: LookAhead::None,
+        },
+        location: |marker| {
+            Data::EthV1BeaconStateAttestingSet(x::CannonLocationEthV1BeaconStateAttestingSet {
+                backfilling_checkpoint_marker: marker,
+            })
+        },
+        marker: |data| match data {
+            Data::EthV1BeaconStateAttestingSet(d) => d.backfilling_checkpoint_marker,
             _ => None,
         },
     },

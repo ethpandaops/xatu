@@ -181,6 +181,9 @@ derivers:
     beaconStateBuilderPendingPayment:        { enabled: true }   # non-empty entries only
     beaconStateBuilderPendingWithdrawal:     { enabled: true }
     beaconStateExecutionPayloadAvailability: { enabled: true }   # 32 rows/epoch, lags the state by two epochs
+    # ── PQ (EIP-8558) Orbit beacon state ──
+    # Reads the same per-epoch beacon state download as the Gloas state derivers.
+    beaconStateAttestingSet:                 { enabled: true }   # one summary row per epoch, plus the core and orbit when they change
     # ── Gloas (EIP-7928) block access lists ──
     # Busy networks produce tens of thousands of rows per slot, so an epoch is
     # sent to the outputs in batches of at most maxRowsPerBatch rows. The

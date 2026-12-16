@@ -457,6 +457,24 @@ tables:
       - payload.validator_index
       - additional.epoch.start_date_time
       - additional.slot.start_date_time
+  canonical_beacon_state_attesting_set:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET]
+    require:
+      - additional.epoch.number
+      - payload.core_size
+      - payload.orbit_size
+  canonical_beacon_state_attesting_set_member:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET]
+    each: payload.members
+    require:
+      - additional.epoch.number
+      - item.validator_index
+      - item.role
+    columns:
+      role: item.role
+      validator_index: item.validator_index
+      core_rank: item.core_rank
+      effective_balance: item.effective_balance
   canonical_beacon_state_builder:
     events: [BEACON_API_ETH_V1_BEACON_STATE_BUILDER]
     require:

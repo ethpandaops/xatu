@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
-use types::BeaconState;
+use types::{BeaconState, pubkey_xmss_bytes};
 use xatu_ethereum::beacon_block::SignedEnvelope;
 use xatu_proto::xatu::{
     self as x, BlockIdentifier, DecoratedEvent,
@@ -40,6 +40,13 @@ pub(crate) struct PqEpochState {
     pub(crate) effective_balances: Vec<u64>,
     pub(crate) validator_preregistrations: Vec<Preregistration>,
     pub(crate) builder_preregistrations: Vec<Preregistration>,
+    pub(crate) validator_keys: Vec<ValidatorKey>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ValidatorKey {
+    pub(crate) xmss_pubkey: String,
+    pub(crate) vrf_root: String,
 }
 
 impl PqEpochState {
@@ -60,6 +67,14 @@ impl PqEpochState {
                 .collect(),
             core_entry_balance: s.core_entry_balance,
             effective_balances: s.validators.iter().map(|v| v.effective_balance).collect(),
+            validator_keys: s
+                .validators
+                .iter()
+                .map(|v| ValidatorKey {
+                    xmss_pubkey: hex0x(pubkey_xmss_bytes(&v.pubkey).as_bytes()),
+                    vrf_root: hex0x(v.vrf_root.as_slice()),
+                })
+                .collect(),
             validator_preregistrations: s
                 .validator_preregistrations
                 .iter()
@@ -306,6 +321,46 @@ pub(crate) fn builder_preregistration_requests(
     )
 }
 
+fn changed_validator_keys<'a>(
+    current: &'a [ValidatorKey],
+    previous: &[ValidatorKey],
+) -> impl Iterator<Item = (usize, &'a ValidatorKey)> {
+    current
+        .iter()
+        .enumerate()
+        .filter(move |(index, key)| previous.get(*index) != Some(*key))
+}
+
+pub(crate) fn validator_pq_keys(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec<DecoratedEvent>> {
+    let state = input
+        .state
+        .pq
+        .as_ref()
+        .ok_or_else(|| anyhow!("beacon state {} is not a pq state", input.state_id))?;
+    let previous = input
+        .previous
+        .and_then(|(_, previous)| previous.pq.as_ref())
+        .map_or(&[][..], |p| &p.validator_keys[..]);
+    let validators: Vec<x::ValidatorPqKey> = changed_validator_keys(&state.validator_keys, previous)
+        .map(|(index, key)| x::ValidatorPqKey {
+            index: u64v(index as u64),
+            xmss_pubkey: key.xmss_pubkey.clone(),
+            vrf_root: key.vrf_root.clone(),
+        })
+        .collect();
+    if validators.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(vec![ctx.event(
+        Name::BeaconApiEthV1BeaconStateValidatorPqKey,
+        D::EthV1BeaconStateValidatorPqKey(x::ValidatorPqKeysData { validators }),
+        AD::EthV1BeaconStateValidatorPqKey(cm::AdditionalEthV1BeaconStateValidatorPqKeysData {
+            epoch: ctx.epoch_v2(input.epoch),
+            state_id: input.state_id.to_string(),
+        }),
+    )])
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct PreregistrationChange<'a> {
     kind: &'static str,
@@ -422,6 +477,7 @@ mod tests {
             effective_balances: (0..10).map(|i| (32 + i) * GWEI).collect(),
             validator_preregistrations: Vec::new(),
             builder_preregistrations: Vec::new(),
+            validator_keys: Vec::new(),
         }
     }
 
@@ -544,5 +600,22 @@ mod tests {
             preregistration_changes("builder", 10, &current, &current).len(),
             0
         );
+    }
+
+    #[test]
+    fn validator_keys_are_listed_when_new_or_changed() {
+        let key = |k: u8, v: u8| ValidatorKey {
+            xmss_pubkey: format!("0x{}", format!("{k:02x}").repeat(40)),
+            vrf_root: format!("0x{}", format!("{v:02x}").repeat(40)),
+        };
+        let previous = [key(1, 1), key(2, 2), key(3, 3)];
+        let current = [key(1, 1), key(2, 9), key(3, 3), key(4, 4)];
+
+        let changed: Vec<usize> = changed_validator_keys(&current, &previous)
+            .map(|(i, _)| i)
+            .collect();
+
+        assert_eq!(changed, [1, 3]);
+        assert_eq!(changed_validator_keys(&current, &[]).count(), 4);
     }
 }

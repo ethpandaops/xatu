@@ -1126,6 +1126,108 @@ func BuildListCanonicalBeaconBlockQuery(req *ListCanonicalBeaconBlockRequest, op
 		}
 	}
 
+	// Add filter for column: randao_reveal_size
+	if req.RandaoRevealSize != nil {
+		switch filter := req.RandaoRevealSize.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("randao_reveal_size", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("randao_reveal_size", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("randao_reveal_size", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("randao_reveal_size", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("randao_reveal_size", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("randao_reveal_size", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("randao_reveal_size", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("randao_reveal_size", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("randao_reveal_size", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("randao_reveal_size")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("randao_reveal_size")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: vrf_value
+	if req.VrfValue != nil {
+		switch filter := req.VrfValue.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("vrf_value", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("vrf_value", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("vrf_value", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("vrf_value", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("vrf_value", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("vrf_value", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("vrf_value", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("vrf_value", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("vrf_value", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("vrf_value")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("vrf_value")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: randao_mix
+	if req.RandaoMix != nil {
+		switch filter := req.RandaoMix.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("randao_mix", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("randao_mix", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("randao_mix", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("randao_mix", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("randao_mix", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("randao_mix", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("randao_mix", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("randao_mix", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("randao_mix", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("randao_mix")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("randao_mix")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -1151,7 +1253,7 @@ func BuildListCanonicalBeaconBlockQuery(req *ListCanonicalBeaconBlockRequest, op
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "block_root", "block_version", "block_total_bytes", "block_total_bytes_compressed", "parent_root", "state_root", "proposer_index", "eth1_data_block_hash", "eth1_data_deposit_root", "execution_payload_block_hash", "execution_payload_block_number", "execution_payload_fee_recipient", "execution_payload_base_fee_per_gas", "execution_payload_blob_gas_used", "execution_payload_excess_blob_gas", "execution_payload_slot_number", "execution_payload_block_access_list_root", "builder_index", "bid_value", "execution_payment", "payload_present", "execution_payload_gas_limit", "execution_payload_gas_used", "execution_payload_state_root", "execution_payload_parent_hash", "execution_payload_transactions_count", "execution_payload_transactions_total_bytes", "execution_payload_transactions_total_bytes_compressed", "meta_network_name"}
+		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "block_root", "block_version", "block_total_bytes", "block_total_bytes_compressed", "parent_root", "state_root", "proposer_index", "eth1_data_block_hash", "eth1_data_deposit_root", "execution_payload_block_hash", "execution_payload_block_number", "execution_payload_fee_recipient", "execution_payload_base_fee_per_gas", "execution_payload_blob_gas_used", "execution_payload_excess_blob_gas", "execution_payload_slot_number", "execution_payload_block_access_list_root", "builder_index", "bid_value", "execution_payment", "payload_present", "execution_payload_gas_limit", "execution_payload_gas_used", "execution_payload_state_root", "execution_payload_parent_hash", "execution_payload_transactions_count", "execution_payload_transactions_total_bytes", "execution_payload_transactions_total_bytes_compressed", "meta_network_name", "randao_reveal_size", "vrf_value", "randao_mix"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1163,7 +1265,7 @@ func BuildListCanonicalBeaconBlockQuery(req *ListCanonicalBeaconBlockRequest, op
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_total_bytes", "block_total_bytes_compressed", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "proposer_index", "NULLIF(`eth1_data_block_hash`, repeat('\x00', 66)) AS `eth1_data_block_hash`", "NULLIF(`eth1_data_deposit_root`, repeat('\x00', 66)) AS `eth1_data_deposit_root`", "NULLIF(`execution_payload_block_hash`, repeat('\x00', 66)) AS `execution_payload_block_hash`", "execution_payload_block_number", "execution_payload_fee_recipient", "toString(`execution_payload_base_fee_per_gas`) AS `execution_payload_base_fee_per_gas`", "execution_payload_blob_gas_used", "execution_payload_excess_blob_gas", "execution_payload_slot_number", "NULLIF(`execution_payload_block_access_list_root`, repeat('\x00', 66)) AS `execution_payload_block_access_list_root`", "builder_index", "bid_value", "execution_payment", "payload_present", "execution_payload_gas_limit", "execution_payload_gas_used", "NULLIF(`execution_payload_state_root`, repeat('\x00', 66)) AS `execution_payload_state_root`", "NULLIF(`execution_payload_parent_hash`, repeat('\x00', 66)) AS `execution_payload_parent_hash`", "execution_payload_transactions_count", "execution_payload_transactions_total_bytes", "execution_payload_transactions_total_bytes_compressed", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_total_bytes", "block_total_bytes_compressed", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "proposer_index", "NULLIF(`eth1_data_block_hash`, repeat('\x00', 66)) AS `eth1_data_block_hash`", "NULLIF(`eth1_data_deposit_root`, repeat('\x00', 66)) AS `eth1_data_deposit_root`", "NULLIF(`execution_payload_block_hash`, repeat('\x00', 66)) AS `execution_payload_block_hash`", "execution_payload_block_number", "execution_payload_fee_recipient", "toString(`execution_payload_base_fee_per_gas`) AS `execution_payload_base_fee_per_gas`", "execution_payload_blob_gas_used", "execution_payload_excess_blob_gas", "execution_payload_slot_number", "NULLIF(`execution_payload_block_access_list_root`, repeat('\x00', 66)) AS `execution_payload_block_access_list_root`", "builder_index", "bid_value", "execution_payment", "payload_present", "execution_payload_gas_limit", "execution_payload_gas_used", "NULLIF(`execution_payload_state_root`, repeat('\x00', 66)) AS `execution_payload_state_root`", "NULLIF(`execution_payload_parent_hash`, repeat('\x00', 66)) AS `execution_payload_parent_hash`", "execution_payload_transactions_count", "execution_payload_transactions_total_bytes", "execution_payload_transactions_total_bytes_compressed", "meta_network_name", "randao_reveal_size", "vrf_value", "NULLIF(`randao_mix`, repeat('\x00', 66)) AS `randao_mix`"}
 
 	return BuildParameterizedQuery("canonical_beacon_block", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1183,7 +1285,7 @@ func BuildGetCanonicalBeaconBlockQuery(req *GetCanonicalBeaconBlockRequest, opti
 	orderByClause := " ORDER BY meta_network_name, slot_start_date_time"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_total_bytes", "block_total_bytes_compressed", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "proposer_index", "NULLIF(`eth1_data_block_hash`, repeat('\x00', 66)) AS `eth1_data_block_hash`", "NULLIF(`eth1_data_deposit_root`, repeat('\x00', 66)) AS `eth1_data_deposit_root`", "NULLIF(`execution_payload_block_hash`, repeat('\x00', 66)) AS `execution_payload_block_hash`", "execution_payload_block_number", "execution_payload_fee_recipient", "toString(`execution_payload_base_fee_per_gas`) AS `execution_payload_base_fee_per_gas`", "execution_payload_blob_gas_used", "execution_payload_excess_blob_gas", "execution_payload_slot_number", "NULLIF(`execution_payload_block_access_list_root`, repeat('\x00', 66)) AS `execution_payload_block_access_list_root`", "builder_index", "bid_value", "execution_payment", "payload_present", "execution_payload_gas_limit", "execution_payload_gas_used", "NULLIF(`execution_payload_state_root`, repeat('\x00', 66)) AS `execution_payload_state_root`", "NULLIF(`execution_payload_parent_hash`, repeat('\x00', 66)) AS `execution_payload_parent_hash`", "execution_payload_transactions_count", "execution_payload_transactions_total_bytes", "execution_payload_transactions_total_bytes_compressed", "meta_network_name"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "NULLIF(`block_root`, repeat('\x00', 66)) AS `block_root`", "block_version", "block_total_bytes", "block_total_bytes_compressed", "NULLIF(`parent_root`, repeat('\x00', 66)) AS `parent_root`", "NULLIF(`state_root`, repeat('\x00', 66)) AS `state_root`", "proposer_index", "NULLIF(`eth1_data_block_hash`, repeat('\x00', 66)) AS `eth1_data_block_hash`", "NULLIF(`eth1_data_deposit_root`, repeat('\x00', 66)) AS `eth1_data_deposit_root`", "NULLIF(`execution_payload_block_hash`, repeat('\x00', 66)) AS `execution_payload_block_hash`", "execution_payload_block_number", "execution_payload_fee_recipient", "toString(`execution_payload_base_fee_per_gas`) AS `execution_payload_base_fee_per_gas`", "execution_payload_blob_gas_used", "execution_payload_excess_blob_gas", "execution_payload_slot_number", "NULLIF(`execution_payload_block_access_list_root`, repeat('\x00', 66)) AS `execution_payload_block_access_list_root`", "builder_index", "bid_value", "execution_payment", "payload_present", "execution_payload_gas_limit", "execution_payload_gas_used", "NULLIF(`execution_payload_state_root`, repeat('\x00', 66)) AS `execution_payload_state_root`", "NULLIF(`execution_payload_parent_hash`, repeat('\x00', 66)) AS `execution_payload_parent_hash`", "execution_payload_transactions_count", "execution_payload_transactions_total_bytes", "execution_payload_transactions_total_bytes_compressed", "meta_network_name", "randao_reveal_size", "vrf_value", "NULLIF(`randao_mix`, repeat('\x00', 66)) AS `randao_mix`"}
 
 	// Return single record
 	return BuildParameterizedQuery("canonical_beacon_block", columns, qb, orderByClause, 1, 0, options...)

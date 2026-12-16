@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains the XMSS public key and VRF root of each PQ validator, written in the first epoch the validator or a change to them is seen.
+message CanonicalBeaconValidatorsPqKeys {
+  // When this row was last updated
+  uint32 updated_date_time = 11;
+  // The epoch at whose first slot the key was read
+  uint32 epoch = 12;
+  // The wall clock time when the epoch started
+  uint32 epoch_start_date_time = 13;
+  // The index of the validator
+  uint32 index = 14;
+  // The 40-byte XMSS public key of the validator (canonical_beacon_validators_pubkeys holds the 48-byte form the beacon API serves: eight zero bytes and this key)
+  string xmss_pubkey = 15;
+  // The 40-byte root of the validator VRF tree, which its RANDAO reveals are proofs against
+  string vrf_root = 16;
+  // Ethereum network name
+  string meta_network_name = 17;
+}
+
+// Request for listing canonical_beacon_validators_pq_keys records
+message ListCanonicalBeaconValidatorsPqKeysRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by index - The index of the validator (ORDER BY column 2 - optional)
+  UInt32Filter index = 2;
+
+  // Filter by xmss_pubkey - The 40-byte XMSS public key of the validator (canonical_beacon_validators_pubkeys holds the 48-byte form the beacon API serves: eight zero bytes and this key) (ORDER BY column 3 - optional)
+  StringFilter xmss_pubkey = 3;
+
+  // Filter by vrf_root - The 40-byte root of the validator VRF tree, which its RANDAO reveals are proofs against (ORDER BY column 4 - optional)
+  StringFilter vrf_root = 4;
+
+  // Filter by updated_date_time - When this row was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by epoch - The epoch at whose first slot the key was read (optional)
+  UInt32Filter epoch = 6;
+  // Filter by epoch_start_date_time - The wall clock time when the epoch started (optional)
+  UInt32Filter epoch_start_date_time = 7;
+
+  // The maximum number of canonical_beacon_validators_pq_keys to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListCanonicalBeaconValidatorsPqKeys` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing canonical_beacon_validators_pq_keys records
+message ListCanonicalBeaconValidatorsPqKeysResponse {
+  // The list of canonical_beacon_validators_pq_keys.
+  repeated CanonicalBeaconValidatorsPqKeys canonical_beacon_validators_pq_keys = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single canonical_beacon_validators_pq_keys record by primary key
+message GetCanonicalBeaconValidatorsPqKeysRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single canonical_beacon_validators_pq_keys record
+message GetCanonicalBeaconValidatorsPqKeysResponse {
+  CanonicalBeaconValidatorsPqKeys item = 1;
+}
+
+// Query canonical_beacon_validators_pq_keys data
+service CanonicalBeaconValidatorsPqKeysService {
+  // List records | Contains the XMSS public key and VRF root of each PQ validator, written in the first epoch the validator or a change to them is seen.
+  rpc List(ListCanonicalBeaconValidatorsPqKeysRequest) returns (ListCanonicalBeaconValidatorsPqKeysResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetCanonicalBeaconValidatorsPqKeysRequest) returns (GetCanonicalBeaconValidatorsPqKeysResponse);
+}

@@ -43,6 +43,9 @@ pub(crate) struct Batch {
     pub(crate) execution_payload_transactions_total_bytes: Nullable<Col<u32>>,
     pub(crate) execution_payload_transactions_total_bytes_compressed: Nullable<Col<u32>>,
     pub(crate) meta_network_name: StrCol,
+    pub(crate) randao_reveal_size: Nullable<Col<u32>>,
+    pub(crate) vrf_value: Nullable<StrCol>,
+    pub(crate) randao_mix: Nullable<FixedStr<66>>,
     pub(crate) rows: usize,
 }
 
@@ -93,6 +96,9 @@ impl crate::route::GeneratedBatch for Batch {
         "execution_payload_transactions_total_bytes",
         "execution_payload_transactions_total_bytes_compressed",
         "meta_network_name",
+        "randao_reveal_size",
+        "vrf_value",
+        "randao_mix",
     ];
 
     fn rows(&self) -> usize {
@@ -154,6 +160,10 @@ impl crate::route::GeneratedBatch for Batch {
         self.execution_payload_transactions_total_bytes_compressed
             .encode_into(&mut b, "execution_payload_transactions_total_bytes_compressed")?;
         self.meta_network_name.encode_into(&mut b, "meta_network_name")?;
+        self.randao_reveal_size
+            .encode_into(&mut b, "randao_reveal_size")?;
+        self.vrf_value.encode_into(&mut b, "vrf_value")?;
+        self.randao_mix.encode_into(&mut b, "randao_mix")?;
         Ok(b)
     }
 
@@ -248,6 +258,9 @@ impl crate::route::GeneratedBatch for Batch {
                     self.execution_payload_transactions_total_bytes_compressed.snap(i),
                 );
                 r.insert("meta_network_name".into(), self.meta_network_name.snap(i));
+                r.insert("randao_reveal_size".into(), self.randao_reveal_size.snap(i));
+                r.insert("vrf_value".into(), self.vrf_value.snap(i));
+                r.insert("randao_mix".into(), self.randao_mix.snap(i));
                 r
             })
             .collect()

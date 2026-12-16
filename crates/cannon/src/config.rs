@@ -663,6 +663,7 @@ pub struct ConsensusConfig {
     pub beacon_state_ptc_member: BlockDeriverConfig,
     pub beacon_state_attesting_set: BlockDeriverConfig,
     pub beacon_state_preregistration: BlockDeriverConfig,
+    pub beacon_state_validator_pq_key: BlockDeriverConfig,
     pub beacon_state_builder: BlockDeriverConfig,
     pub beacon_state_builder_pending_payment: BlockDeriverConfig,
     pub beacon_state_builder_pending_withdrawal: BlockDeriverConfig,
@@ -741,6 +742,10 @@ impl ConsensusConfig {
             (
                 "beaconStatePreregistration",
                 self.beacon_state_preregistration.runtime(),
+            ),
+            (
+                "beaconStateValidatorPqKey",
+                self.beacon_state_validator_pq_key.runtime(),
             ),
             ("beaconStateBuilder", self.beacon_state_builder.runtime()),
             (

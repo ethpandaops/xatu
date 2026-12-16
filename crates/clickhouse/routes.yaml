@@ -630,6 +630,18 @@ tables:
       activation_eligibility_epoch: 'some(or_default(item.data.activation_eligibility_epoch))'
       exit_epoch: 'some(or_default(item.data.exit_epoch))'
       withdrawable_epoch: 'some(or_default(item.data.withdrawable_epoch))'
+  canonical_beacon_validators_pq_keys:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY]
+    each: payload.validators
+    require:
+      - additional.epoch.number
+      - item.index
+      - item.xmss_pubkey
+      - item.vrf_root
+    columns:
+      index: item.index
+      xmss_pubkey: item.xmss_pubkey
+      vrf_root: item.vrf_root
   canonical_beacon_validators_pubkeys:
     events: [BEACON_API_ETH_V1_BEACON_VALIDATORS]
     payload: eth_v1_validators

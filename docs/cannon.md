@@ -98,6 +98,9 @@ Cannon requires a single `yaml` config file. An example file can be found [here]
 | derivers.consensus.executionRequestBuilderExit.enabled | bool | `true` | Enable the EIP-8282 builder exit request deriver (activates at Gloas)                                                                      |
 | derivers.consensus.executionRequestValidatorPqRegistration.enabled | bool | `true` | Enable the EIP-8483 validator PQ registration request deriver (activates at Gloas; Heze payloads carry the requests)                      |
 | derivers.consensus.executionRequestBuilderPqRegistration.enabled | bool | `true` | Enable the EIP-8483 builder PQ registration request deriver (activates at Gloas; Heze payloads carry the requests)                          |
+| derivers.consensus.executionRequestVoluntaryExit.enabled | bool | `true` | Enable the EIP-8531 voluntary exit request deriver (activates at PQ, where voluntary exits are execution requests in the payload envelope) |
+| derivers.consensus.executionRequestValidatorPreregistration.enabled | bool | `true` | Enable the EIP-8205 validator preregistration request deriver (activates at PQ; PQ payload envelopes carry the requests) |
+| derivers.consensus.executionRequestBuilderPreregistration.enabled | bool | `true` | Enable the EIP-8205 builder preregistration request deriver (activates at PQ; PQ payload envelopes carry the requests) |
 | derivers.consensus.blockAccessListSummary.enabled | bool | `true` | Enable the per-block EIP-7928 block access list summary deriver (activates at Gloas)                                                       |
 | derivers.consensus.&lt;deriver&gt;.iterator.backfill.enabled | bool | `false` | Also walk the deriver's history downward from where it started, once the head is caught up |
 | derivers.consensus.&lt;deriver&gt;.iterator.backfill.toEpoch | int | `0` | The lowest epoch to backfill; never earlier than the deriver's activation fork |

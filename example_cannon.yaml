@@ -202,6 +202,10 @@ derivers:
     # ── Heze (EIP-8483) PQ registration execution requests (from the payload envelope) ──
     executionRequestValidatorPqRegistration: { enabled: true }
     executionRequestBuilderPqRegistration:   { enabled: true }
+    # PQ (EIP-8531) voluntary exits and (EIP-8205) preregistrations, from PQ envelopes
+    executionRequestVoluntaryExit:           { enabled: true }
+    executionRequestValidatorPreregistration: { enabled: true }
+    executionRequestBuilderPreregistration:  { enabled: true }
 
   # ── Execution layer — canonical_execution_* datasets via cryo ──
   # maxRangeSize is tuned from benchmarking at block 20M: throughput rises with

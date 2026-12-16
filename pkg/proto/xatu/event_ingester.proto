@@ -14,6 +14,7 @@ import "pkg/proto/eth/v1/committee.proto";
 import "pkg/proto/eth/v1/duties.proto";
 import "pkg/proto/eth/v2/events.proto";
 import "pkg/proto/eth/v2/withdrawals.proto";
+import "pkg/proto/eth/v2/beacon_block.proto";
 import "pkg/proto/eth/v1/fork_choice.proto";
 import "pkg/proto/eth/v1/beacon_block.proto";
 import "pkg/proto/eth/v1/execution_engine.proto";
@@ -1235,6 +1236,26 @@ message ClientMeta {
     // PreviousStateID is the state ID they were compared with, the first slot
     // of the previous epoch. Empty when there is no previous PQ state.
     string previous_state_id = 3 [ json_name = "previous_state_id" ];
+  }
+
+  // AdditionalEthV2BeaconBlockPqExecutionRequestData contains additional data
+  // on a PQ execution request (EIP-8205 preregistrations, EIP-8531 voluntary
+  // exits) of the execution payload envelope of a beacon block.
+  message AdditionalEthV2BeaconBlockPqExecutionRequestData {
+    // Block contains the information about the block whose payload carried
+    // the request.
+    BlockIdentifier block = 1;
+
+    // PositionInBlock is the index of the request within the payload's
+    // requests of its type.
+    google.protobuf.UInt64Value position_in_block = 2
+        [ json_name = "position_in_block" ];
+
+    // Execution block number from the execution payload.
+    google.protobuf.UInt64Value block_number = 3 [ json_name = "block_number" ];
+
+    // Execution block hash from the execution payload (hex encoded).
+    string block_hash = 4 [ json_name = "block_hash" ];
   }
 
   // AdditionalEthV1BeaconStatePtcMemberData contains additional data about a
@@ -2862,6 +2883,11 @@ message ClientMeta {
 
     // PQ (EIP-8205) validator and builder preregistrations.
     AdditionalEthV1BeaconStatePreregistrationData eth_v1_beacon_state_preregistration = 150 [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION" ];
+
+    // PQ (EIP-8205, EIP-8531) execution requests.
+    AdditionalEthV2BeaconBlockPqExecutionRequestData eth_v2_beacon_block_execution_request_voluntary_exit = 151 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VOLUNTARY_EXIT" ];
+    AdditionalEthV2BeaconBlockPqExecutionRequestData eth_v2_beacon_block_execution_request_validator_preregistration = 152 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PREREGISTRATION" ];
+    AdditionalEthV2BeaconBlockPqExecutionRequestData eth_v2_beacon_block_execution_request_builder_preregistration = 153 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PREREGISTRATION" ];
   }
 
   // ModuleName contains the name of the module that sent the event.
@@ -3208,6 +3234,9 @@ message Event {
     BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET = 208;
     BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY = 209;
     BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION = 210;
+    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VOLUNTARY_EXIT = 211;
+    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PREREGISTRATION = 212;
+    BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PREREGISTRATION = 213;
     OTEL_CL_CONTEXT = 174;
     OTEL_CL_OBJECT_PUBLISHED = 175;
     OTEL_CL_OBJECT_RECEIVED = 176;
@@ -4370,6 +4399,12 @@ message DecoratedEvent {
         [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY" ];
     PreregistrationData eth_v1_beacon_state_preregistration = 331
         [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION" ];
+    xatu.eth.v2.VoluntaryExitRequestPq eth_v2_beacon_block_execution_request_voluntary_exit = 332
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VOLUNTARY_EXIT" ];
+    xatu.eth.v2.ValidatorPreregistrationRequestPq eth_v2_beacon_block_execution_request_validator_preregistration = 333
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PREREGISTRATION" ];
+    xatu.eth.v2.BuilderPreregistrationRequestPq eth_v2_beacon_block_execution_request_builder_preregistration = 334
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PREREGISTRATION" ];
     xatu.telemetry.cl.Context otel_cl_context = 295
         [ json_name = "OTEL_CL_CONTEXT" ];
     xatu.telemetry.cl.ObjectPublished otel_cl_object_published = 296

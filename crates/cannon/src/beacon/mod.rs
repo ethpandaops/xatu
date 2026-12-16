@@ -8,7 +8,7 @@ mod tests;
 mod validators;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     str::FromStr,
     sync::{Arc, OnceLock, RwLock},
     time::Duration,
@@ -17,7 +17,7 @@ use std::{
 use anyhow::{Result, anyhow, bail};
 use eth2::{
     BeaconNodeHttpClient,
-    types::{CommitteeData, FinalityCheckpointsData, GenesisData, StateId, SyncingData, ValidatorData},
+    types::{CommitteeData, FinalityCheckpointsData, GenesisData, StateId, SyncingData},
 };
 use moka::{future::Cache, policy::EvictionPolicy};
 use prometheus::{CounterVec, GaugeVec, HistogramVec};
@@ -40,13 +40,17 @@ use crate::{
     gloas::GloasEpochState,
 };
 
+#[cfg(test)]
+pub(crate) use self::validators::Validator;
 use self::{
     archive::canonical_block,
+    blocks::SlotGap,
     validators::{COMMITTEE_CACHE_BYTES, committee_weight},
 };
 pub(crate) use self::{
     blocks::{block_root, get_block_ssz},
     envelopes::gloas_bid,
+    validators::ValidatorData,
 };
 
 pub(crate) type E = MainnetEthSpec;
@@ -124,6 +128,7 @@ fn set_fork_epochs(spec: &mut ChainSpec, raw: &HashMap<String, Value>) {
     spec.electra_fork_epoch = fork("ELECTRA");
     spec.fulu_fork_epoch = fork("FULU");
     spec.gloas_fork_epoch = fork("GLOAS");
+    spec.pq_fork_epoch = fork("PQ");
     spec.heze_fork_epoch = fork("HEZE");
 }
 
@@ -216,6 +221,7 @@ pub(crate) struct BeaconNode {
     metrics: Metrics,
     archive: Option<Arc<Archive>>,
     archive_network: String,
+    slot_gaps: std::sync::Mutex<VecDeque<SlotGap>>,
     tasks: TaskTracker,
     stopping: CancellationToken,
 }
@@ -310,6 +316,7 @@ impl BeaconNode {
             metrics: Metrics::new(),
             archive,
             archive_network,
+            slot_gaps: std::sync::Mutex::new(VecDeque::new()),
             tasks: TaskTracker::new(),
             stopping: CancellationToken::new(),
         }))

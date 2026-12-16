@@ -4,7 +4,7 @@ pub(crate) use xatu_proto::xatu::{
     server_meta::AdditionalData as ServerAdditionalData,
 };
 
-pub(crate) use crate::route::column::{Column, Push};
+pub(crate) use crate::route::column::{Column, Push, UnixNanos};
 pub(crate) use crate::route::convert::{
     boolv, decode_graffiti, fee_cap, i64v, normalize_ip_to_ipv6, nullable_builder_index, parse_u64_strict,
     parse_u128, parse_u256, seahash_i64, seahash64, strv, u32v, u64v,

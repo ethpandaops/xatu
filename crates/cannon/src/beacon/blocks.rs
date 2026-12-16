@@ -11,6 +11,14 @@ use xatu_ethereum::{beacon::error, beacon_block::SignedBlock};
 
 use super::{BeaconNode, Block, E, SharedBlock};
 
+const MAX_SLOT_GAPS: usize = 32;
+
+#[derive(Clone, Copy)]
+pub(super) struct SlotGap {
+    after: u64,
+    next: u64,
+}
+
 impl BeaconNode {
     pub(crate) async fn lazy_load_block(&self, slot: u64) {
         if self.blocks.contains_key(&slot) {
@@ -68,38 +76,119 @@ impl BeaconNode {
     }
 
     async fn confirm_missed_slot(&self, slot: u64) -> Result<()> {
+        let (_, next, parent_slot) = self.next_canonical_block(slot).await?;
+        if parent_slot >= slot {
+            bail!(
+                "beacon node has no block at slot {slot}, but the block at slot {next} builds on a block at slot {parent_slot}"
+            );
+        }
+        Ok(())
+    }
+
+    pub(super) async fn next_canonical_block(&self, slot: u64) -> Result<(Arc<Block>, u64, u64)> {
+        if let Some(gap) = self.known_slot_gap(slot)
+            && let Some(block) = self.fetch_slot_block(gap.next).await?
+        {
+            return Ok((block, gap.next, gap.after));
+        }
         let lookahead = 2 * self.meta()?.slots_per_epoch;
         for next in slot + 1..=slot + lookahead {
-            let Some(block) = self.fetch_block(next).await.with_context(|| {
-                format!("failed to get block at slot {next} to confirm slot {slot} is empty")
-            })?
+            let Some(block) = self
+                .fetch_slot_block(next)
+                .await
+                .with_context(|| format!("failed to get block at slot {next} after slot {slot}"))?
             else {
                 continue;
             };
-            let parent_root = block.block.parent_root();
-            self.blocks.insert(next, Some(block)).await;
-            let parent = self
-                .client
-                .get_beacon_headers_block_id(BlockId::Root(parent_root))
-                .await
-                .map_err(error)
-                .with_context(|| format!("failed to fetch block header {parent_root:?}"))?;
-            let Some(parent) = parent else {
+            let Some(parent) = self
+                .block_header(BlockId::Root(block.block.parent_root()))
+                .await?
+            else {
                 bail!(
                     "beacon node has no block at slot {slot} nor the parent of the block at slot {next}: its block history does not reach slot {slot}"
                 );
             };
-            let parent_slot = parent.data.header.message.slot.as_u64();
-            if parent_slot >= slot {
-                bail!(
-                    "beacon node has no block at slot {slot}, but the block at slot {next} builds on a block at slot {parent_slot}"
-                );
-            }
-            return Ok(());
+            return Ok((block, next, parent.slot.as_u64()));
         }
-        bail!(
-            "beacon node has no block at slot {slot} nor in the {lookahead} slots after it to confirm the slot is empty"
-        )
+        let head = self
+            .block_header(BlockId::Head)
+            .await?
+            .ok_or_else(|| anyhow!("beacon node has no head block"))?
+            .slot
+            .as_u64();
+        let mut probe = slot + 2 * lookahead;
+        while probe <= head + lookahead {
+            let at = probe.min(head);
+            probe += lookahead;
+            let Some(block) = self
+                .fetch_slot_block(at)
+                .await
+                .with_context(|| format!("failed to get block at slot {at} after slot {slot}"))?
+            else {
+                continue;
+            };
+            let mut child = block.block.slot().as_u64();
+            let mut parent_root = block.block.parent_root();
+            loop {
+                let Some(parent) = self.block_header(BlockId::Root(parent_root)).await? else {
+                    bail!(
+                        "beacon node has no block at slot {slot} nor the parent of the block at slot {child}: its block history does not reach slot {slot}"
+                    );
+                };
+                let parent_slot = parent.slot.as_u64();
+                if parent_slot <= slot {
+                    self.record_slot_gap(SlotGap {
+                        after: parent_slot,
+                        next: child,
+                    });
+                    let first = self.fetch_slot_block(child).await?.ok_or_else(|| {
+                        anyhow!("beacon node has no block at slot {child}, the child of the block at slot {parent_slot}")
+                    })?;
+                    return Ok((first, child, parent_slot));
+                }
+                child = parent_slot;
+                parent_root = parent.parent_root;
+            }
+        }
+        bail!("beacon node has no block after slot {slot} up to its head at slot {head}")
+    }
+
+    fn known_slot_gap(&self, slot: u64) -> Option<SlotGap> {
+        let gaps = self.slot_gaps.lock().ok()?;
+        gaps.iter().find(|g| g.after <= slot && slot < g.next).copied()
+    }
+
+    fn record_slot_gap(&self, gap: SlotGap) {
+        if let Ok(mut gaps) = self.slot_gaps.lock() {
+            gaps.push_back(gap);
+            if gaps.len() > MAX_SLOT_GAPS {
+                gaps.pop_front();
+            }
+        }
+    }
+
+    async fn fetch_slot_block(&self, slot: u64) -> Result<SharedBlock> {
+        if let Some(block) = self.blocks.get(&slot).await {
+            return Ok(block);
+        }
+        if let Some(content) = self.archive_slot(slot).await {
+            return Ok(content.block);
+        }
+        let block = self.fetch_block(slot).await?;
+        if block.is_some() {
+            self.blocks.insert(slot, block.clone()).await;
+        }
+        Ok(block)
+    }
+
+    async fn block_header(&self, id: BlockId) -> Result<Option<types::BeaconBlockHeader>> {
+        Ok(self
+            .client
+            .get_beacon_headers_block_id(id)
+            .await
+            .map_err(error)
+            .with_context(|| format!("failed to fetch block header {id}"))?
+            .map(|h| h.data.header.message))
     }
 }
 

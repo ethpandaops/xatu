@@ -421,7 +421,7 @@ impl Flatten for Batch {
         self.ip.push(
             (!p.ip.as_ref().map(|v| v.value.as_str()).unwrap_or("").is_empty())
                 .then(|| p.ip.as_ref().map(|v| v.value.as_str()).unwrap_or(""))
-                .map(|v| normalize_ip_to_ipv6(v)),
+                .map(normalize_ip_to_ipv6),
         );
         self.tcp.push(p.tcp.as_ref().map(|v| v.value).map(|v| v as u16));
         self.udp.push(p.udp.as_ref().map(|v| v.value).map(|v| v as u16));

@@ -1,6 +1,6 @@
 # Events and the rows their routes must write. Every expected value is
 # written by hand from the event; `updated_date_time` is the insert time and is
-# not compared. A row lists every other column of its table.
+# not compared. A snapshot row lists every other column of its table.
 #
 # Values follow the route snapshot encoding: DateTime as Unix seconds,
 # DateTime64(3) as Unix milliseconds, (U)Int128 and UInt256 as decimal strings,
@@ -628,3 +628,1185 @@ cases:
             value: "0"
             input: "NULL"
             success: "false"
+
+  - name: wire 0.6 complete Waggle receipt with precise readiness
+    event:
+      event:
+        name: OTEL_PQ_AGGREGATE_RECEIVED
+        date_time: '2027-01-15T08:00:10.300Z'
+        id: bd89fb01-44b6-4c76-aee0-762014fa5096
+      meta:
+        client:
+          name: test-sentry
+      OTEL_PQ_AGGREGATE_RECEIVED:
+        envelope:
+          node_id: node-b
+          service_name: example-other-client-bn
+          process_id: 44444444-4444-4444-8444-444444444444
+          event_seq: '3'
+          context_id: woof-b
+          mode: experiment
+          schema_version: eth.telemetry/0.6
+          record_digest: e74fcb2f0b909e52ed6f501085fd03c08dd74e5cb7cb3b2a66a5fee0a86b6d1f
+        message:
+          topic: "/example/fork-12345678/beacon_aggregate_and_proof"
+          transport: waggle
+          slot: '1000'
+          aggregator_index: '42'
+          woof_header_root: '0xabababababababababababababababababababababababababababababababab'
+        attempt:
+          process_id: 44444444-4444-4444-8444-444444444444
+          id: woof-recv-1
+        received:
+          process_id: 44444444-4444-4444-8444-444444444444
+          unix_ns: '1800000010300000000'
+          mono_ns: '300000000'
+        tracking:
+          process_id: 44444444-4444-4444-8444-444444444444
+          id: woof-track-2
+        reconstruction_ready:
+          time:
+            process_id: 44444444-4444-4444-8444-444444444444
+            unix_ns: '1800000010295000813'
+            mono_ns: '295000813'
+        waggle_progress:
+          format: woof_all_64_v1
+          header_ready:
+            time:
+              process_id: 44444444-4444-4444-8444-444444444444
+              unix_ns: '1800000010234000000'
+              mono_ns: '234000000'
+          first_valid_piece:
+            time:
+              process_id: 44444444-4444-4444-8444-444444444444
+              unix_ns: '1800000010235000000'
+              mono_ns: '235000000'
+          piece_offsets_us:
+          - 0
+          - 10400
+          - 0
+          - 31200
+          - 41600
+          - 800
+          - 11200
+          - 21600
+          - 32000
+          - 42400
+          - 1600
+          - 12000
+          - 22400
+          - 32800
+          - 43200
+          - 2400
+          - 12800
+          - 60000
+          - 33600
+          - 44000
+          - 3200
+          - 13600
+          - 24000
+          - 34400
+          - 44800
+          - 4000
+          - 14400
+          - 24800
+          - 35200
+          - 45600
+          - 4800
+          - 15200
+          - 25600
+          - 36000
+          - 46400
+          - 5600
+          - 16000
+          - 26400
+          - 36800
+          - 47200
+          - 6400
+          - 16800
+          - 27200
+          - 37600
+          - 48000
+          - 7200
+          - 17600
+          - 28000
+          - 38400
+          - 48800
+          - 8000
+          - 18400
+          - 28800
+          - 39200
+          - 49600
+          - 8800
+          - 19200
+          - 29600
+          - 40000
+          - 50400
+          - 9600
+          - 20000
+          - 30400
+          - 40800
+    copies: 2
+    readback:
+      otel_pq_aggregate_received:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: e74fcb2f0b909e52ed6f501085fd03c08dd74e5cb7cb3b2a66a5fee0a86b6d1f
+          event_seq: '3'
+          message_transport: waggle
+          message_slot: '1000'
+          message_aggregator_index: '42'
+          reconstruction_ready_date_time: '2027-01-15 08:00:10.295000813'
+          reconstruction_ready_mono_ns: '295000813'
+          reconstruction_ready_missing: 'NULL'
+          waggle_progress_format: woof_all_64_v1
+          waggle_progress_piece_offsets_us: "[0,10400,0,31200,41600,800,11200,21600,32000,42400,1600,12000,22400,32800,43200,2400,12800,60000,33600,44000,3200,13600,24000,34400,44800,4000,14400,24800,35200,45600,4800,15200,25600,36000,46400,5600,16000,26400,36800,47200,6400,16800,27200,37600,48000,7200,17600,28000,38400,48800,8000,18400,28800,39200,49600,8800,19200,29600,40000,50400,9600,20000,30400,40800]"
+  - name: wire 0.6 incomplete Waggle receipt with all offsets unretained
+    event:
+      event:
+        name: OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE
+        date_time: '2027-01-15T08:00:10.270Z'
+        id: da0fc4a2-f8c4-46de-839c-e40a2d58de8f
+      meta:
+        client:
+          name: test-sentry
+      OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE:
+        envelope:
+          node_id: node-b
+          service_name: example-other-client-bn
+          process_id: 44444444-4444-4444-8444-444444444444
+          event_seq: '102'
+          context_id: woof-b
+          mode: experiment
+          schema_version: eth.telemetry/0.6
+          record_digest: 4a3ec5781ccd1f7e4eefd4da640262fd681203d1f00b5749ca763ba69866a8e8
+        message:
+          topic: "/example/fork-12345678/beacon_aggregate_and_proof"
+          transport: waggle
+          slot: '1000'
+          aggregator_index: '42'
+          woof_header_root: '0xabababababababababababababababababababababababababababababababab'
+        tracking:
+          process_id: 44444444-4444-4444-8444-444444444444
+          id: probe-empty
+        terminal:
+          process_id: 44444444-4444-4444-8444-444444444444
+          unix_ns: '1800000010270000000'
+          mono_ns: '270000000'
+        outcome: expired
+        reason: timeout
+        reconstruction_ready:
+          missing: not_reached
+        waggle_progress:
+          format: woof_all_64_v1
+          header_ready:
+            missing: not_exposed
+          first_valid_piece:
+            missing: not_reached
+          piece_offsets_us:
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+          - 4294967295
+    copies: 2
+    readback:
+      otel_pq_aggregate_receive_incomplete:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: 4a3ec5781ccd1f7e4eefd4da640262fd681203d1f00b5749ca763ba69866a8e8
+          event_seq: '102'
+          message_transport: waggle
+          message_slot: '1000'
+          message_aggregator_index: '42'
+          reason: timeout
+          tracking_id: probe-empty
+          reconstruction_ready_date_time: 'NULL'
+          reconstruction_ready_mono_ns: 'NULL'
+          reconstruction_ready_missing: not_reached
+          waggle_progress_format: woof_all_64_v1
+          waggle_progress_piece_offsets_us: "[4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295,4294967295]"
+          waggle_progress_first_valid_piece_missing: not_reached
+  - name: wire 0.6 incomplete Waggle receipt without progress
+    event:
+      event:
+        name: OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE
+        date_time: '2027-01-15T08:00:10.270Z'
+        id: ef227b8e-805f-477a-8d0e-b740aa598399
+      meta:
+        client:
+          name: test-sentry
+      OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE:
+        envelope:
+          node_id: node-b
+          service_name: example-other-client-bn
+          process_id: 44444444-4444-4444-8444-444444444444
+          event_seq: '103'
+          context_id: woof-b
+          mode: experiment
+          schema_version: eth.telemetry/0.6
+          record_digest: b0bff121a2f41b6bfdae557344a6df4ca0822a3d1b36da21df654aa7ca1edf3d
+        message:
+          topic: "/example/fork-12345678/beacon_aggregate_and_proof"
+          transport: waggle
+          slot: '1000'
+          aggregator_index: '42'
+          woof_header_root: '0xabababababababababababababababababababababababababababababababab'
+        tracking:
+          process_id: 44444444-4444-4444-8444-444444444444
+          id: probe-omitted
+        terminal:
+          process_id: 44444444-4444-4444-8444-444444444444
+          unix_ns: '1800000010270000000'
+          mono_ns: '270000000'
+        outcome: expired
+        reason: evicted
+        reconstruction_ready:
+          missing: not_reached
+    copies: 2
+    readback:
+      otel_pq_aggregate_receive_incomplete:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: b0bff121a2f41b6bfdae557344a6df4ca0822a3d1b36da21df654aa7ca1edf3d
+          event_seq: '103'
+          message_transport: waggle
+          message_slot: '1000'
+          message_aggregator_index: '42'
+          reason: evicted
+          tracking_id: probe-omitted
+          reconstruction_ready_date_time: 'NULL'
+          reconstruction_ready_mono_ns: 'NULL'
+          reconstruction_ready_missing: not_reached
+          waggle_progress_format: 'NULL'
+          waggle_progress_piece_offsets_us: "[]"
+          waggle_progress_first_valid_piece_missing: 'NULL'
+  - name: wire 0.6 conflicting retry without progress
+    event:
+      event:
+        name: OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE
+        date_time: '2027-01-15T08:00:10.270Z'
+        id: 44f56cb7-2bf6-49bf-802e-57ab14b758ae
+      meta:
+        client:
+          name: test-sentry
+      OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE:
+        envelope:
+          node_id: node-b
+          service_name: example-other-client-bn
+          process_id: 44444444-4444-4444-8444-444444444444
+          event_seq: '103'
+          context_id: woof-b
+          mode: experiment
+          schema_version: eth.telemetry/0.6
+          record_digest: f29daa658762009d6b53675e1459b36969cd95ac99a9d513808e994ec4ab9444
+        message:
+          topic: "/example/fork-12345678/beacon_aggregate_and_proof"
+          transport: waggle
+          slot: '1000'
+          aggregator_index: '42'
+          woof_header_root: '0xabababababababababababababababababababababababababababababababab'
+        tracking:
+          process_id: 44444444-4444-4444-8444-444444444444
+          id: probe-omitted
+        terminal:
+          process_id: 44444444-4444-4444-8444-444444444444
+          unix_ns: '1800000010270000000'
+          mono_ns: '270000000'
+        outcome: expired
+        reason: timeout
+        reconstruction_ready:
+          missing: not_reached
+    copies: 2
+    readback:
+      otel_pq_aggregate_receive_incomplete:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: f29daa658762009d6b53675e1459b36969cd95ac99a9d513808e994ec4ab9444
+          event_seq: '103'
+          message_transport: waggle
+          message_slot: '1000'
+          message_aggregator_index: '42'
+          reason: timeout
+          tracking_id: probe-omitted
+          reconstruction_ready_date_time: 'NULL'
+          reconstruction_ready_mono_ns: 'NULL'
+          reconstruction_ready_missing: not_reached
+          waggle_progress_format: 'NULL'
+          waggle_progress_piece_offsets_us: "[]"
+          waggle_progress_first_valid_piece_missing: 'NULL'
+  - name: object bandwidth reordered conflicting retry
+    event:
+      event:
+        name: OTEL_CL_TRAFFIC_OBJECT_BYTES
+        date_time: '2027-01-15T08:00:30.000000813Z'
+        id: b4367763-4451-5e02-a2b0-818b6d20e42e
+      meta:
+        client:
+          name: test-sentry
+      OTEL_CL_TRAFFIC_OBJECT_BYTES:
+        envelope:
+          node_id: fixture-node
+          service_name: fixture-bn
+          process_id: 55555555-5555-4555-8555-555555555560
+          event_seq: '1'
+          context_id: traffic-protocol
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: 0696e8754181d23909acf85fbb71b2e4cd1da15387a8d6a046c8e939ff1cf72e
+        protocol: gossipsub
+        direction: transmit
+        window_start_unix_ns: '1800000000000000000'
+        window_end_unix_ns: '1800000030000000000'
+        batch:
+          index: 0
+          rows:
+          - kind: data_column_partial
+            topic: /eth2/aabbccdd/data_column_sidecar_10/ssz_snappy
+            native_id: '0xcc'
+            bytes:
+              data_bytes: '14'
+              control_bytes: '3'
+              framing_bytes: '2'
+          - kind: data_column_full
+            topic: /eth2/aabbccdd/data_column_sidecar_10/ssz_snappy
+            native_id: '0xbb'
+            bytes:
+              data_bytes: '30'
+              control_bytes: '0'
+              framing_bytes: '0'
+            alias:
+              rule: da-column-v1
+              commitment: '0x2222222222222222222222222222222222222222222222222222222222222222'
+              slot: '1'
+              column_index: '42'
+              provenance: validated typed sidecar or verified group binding
+              evidence: verified_typed_object
+          - kind: aggregate
+            topic: /eth2/aabbccdd/beacon_aggregate_and_proof/ssz_snappy
+            native_id: '0xaa'
+            bytes:
+              data_bytes: '9007199254740993'
+              control_bytes: '0'
+              framing_bytes: '16'
+    copies: 2
+    readback:
+      otel_cl_traffic_object_bytes:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: 0696e8754181d23909acf85fbb71b2e4cd1da15387a8d6a046c8e939ff1cf72e
+          event_date_time: '2027-01-15 08:00:30.000000813'
+          event_seq: '1'
+          protocol: gossipsub
+          direction: transmit
+          window_start_unix_ns: '1800000000000000000'
+          window_end_unix_ns: '1800000030000000000'
+          clock_uncertain_since_unix_ns: 'NULL'
+          batch_index: '0'
+          seal_status: 'NULL'
+          seal_batch_count: 'NULL'
+          seal_capture_lost_bytes: 'NULL'
+          seal_unresolved_bytes: 'NULL'
+          row_native_id: '[''0xcc'',''0xbb'',''0xaa'']'
+          row_data_bytes: '[14,30,9007199254740993]'
+          row_control_bytes: '[3,0,0]'
+          row_reference_bytes: '[NULL,NULL,NULL]'
+          row_alias_rule: '[NULL,''da-column-v1'',NULL]'
+          row_alias_slot: '[NULL,1,NULL]'
+          row_alias_column_index: '[NULL,42,NULL]'
+  - name: object bandwidth maximum exact integer
+    event:
+      event:
+        name: OTEL_CL_TRAFFIC_OBJECT_BYTES
+        date_time: '2027-01-15T08:00:30.000000813Z'
+        id: 59c05fbb-23c1-5340-acaf-923f55ad967b
+      meta:
+        client:
+          name: test-sentry
+      OTEL_CL_TRAFFIC_OBJECT_BYTES:
+        envelope:
+          node_id: fixture-node
+          service_name: fixture-bn
+          process_id: 55555555-5555-4555-8555-555555555560
+          event_seq: '23'
+          context_id: traffic-protocol
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: 2996664176a722563c19b0b9ebe69f137d0ea060ea3c12c49850d70488a3e602
+        protocol: gossipsub
+        direction: transmit
+        window_start_unix_ns: '1800000000000000000'
+        window_end_unix_ns: '1800000030000000000'
+        batch:
+          index: 0
+          rows:
+          - kind: aggregate
+            topic: /eth2/aabbccdd/beacon_aggregate_and_proof/ssz_snappy
+            native_id: '0xaa'
+            bytes:
+              data_bytes: '9223372036854775807'
+              control_bytes: '0'
+              framing_bytes: '0'
+    copies: 2
+    readback:
+      otel_cl_traffic_object_bytes:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: 2996664176a722563c19b0b9ebe69f137d0ea060ea3c12c49850d70488a3e602
+          event_date_time: '2027-01-15 08:00:30.000000813'
+          event_seq: '23'
+          protocol: gossipsub
+          direction: transmit
+          window_start_unix_ns: '1800000000000000000'
+          window_end_unix_ns: '1800000030000000000'
+          clock_uncertain_since_unix_ns: 'NULL'
+          batch_index: '0'
+          seal_status: 'NULL'
+          seal_batch_count: 'NULL'
+          seal_capture_lost_bytes: 'NULL'
+          seal_unresolved_bytes: 'NULL'
+          row_native_id: '[''0xaa'']'
+          row_data_bytes: '[9223372036854775807]'
+          row_control_bytes: '[0]'
+          row_reference_bytes: '[NULL]'
+          row_alias_rule: '[NULL]'
+          row_alias_slot: '[NULL]'
+          row_alias_column_index: '[NULL]'
+  - name: object bandwidth backward source clock with unknown loss
+    event:
+      event:
+        name: OTEL_CL_TRAFFIC_OBJECT_BYTES
+        date_time: '2027-01-15T08:01:57.000000123Z'
+        id: 7159e4fd-6841-55fd-a2da-ec90b919e183
+      meta:
+        client:
+          name: test-sentry
+      OTEL_CL_TRAFFIC_OBJECT_BYTES:
+        envelope:
+          node_id: fixture-node
+          service_name: fixture-bn
+          process_id: 55555555-5555-4555-8555-555555555560
+          event_seq: '22'
+          context_id: traffic-protocol
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: 467eabc79cd56e83dc6021989e3444f76a97fedffff4b57ba7f7bf27e75a1153
+        protocol: gossipsub
+        direction: transmit
+        window_start_unix_ns: '1800000120000000000'
+        window_end_unix_ns: '1800000150000000000'
+        clock_uncertain_since_unix_ns: '0'
+        seal:
+          batch_count: 0
+          status: partial
+          unresolved_bytes: '0'
+    copies: 2
+    readback:
+      otel_cl_traffic_object_bytes:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: 467eabc79cd56e83dc6021989e3444f76a97fedffff4b57ba7f7bf27e75a1153
+          event_date_time: '2027-01-15 08:01:57.000000123'
+          event_seq: '22'
+          protocol: gossipsub
+          direction: transmit
+          window_start_unix_ns: '1800000120000000000'
+          window_end_unix_ns: '1800000150000000000'
+          clock_uncertain_since_unix_ns: '0'
+          batch_index: 'NULL'
+          seal_status: partial
+          seal_batch_count: '0'
+          seal_capture_lost_bytes: 'NULL'
+          seal_unresolved_bytes: '0'
+          row_native_id: '[]'
+          row_data_bytes: '[]'
+          row_control_bytes: '[]'
+          row_reference_bytes: '[]'
+          row_alias_rule: '[]'
+          row_alias_slot: '[]'
+          row_alias_column_index: '[]'
+  - name: object bandwidth identical retry and stable order
+    event:
+      event:
+        name: OTEL_CL_TRAFFIC_OBJECT_BYTES
+        date_time: '2027-01-15T08:00:30.000000813Z'
+        id: 2bc52d41-99aa-5282-b4b3-35da37459c3d
+      meta:
+        client:
+          name: test-sentry
+      OTEL_CL_TRAFFIC_OBJECT_BYTES:
+        envelope:
+          node_id: fixture-node
+          service_name: fixture-bn
+          process_id: 55555555-5555-4555-8555-555555555560
+          event_seq: '1'
+          context_id: traffic-protocol
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: 62cee60ff04aa9f8cd8eea1deea9c8aa1a3669edd70af81a0490c93c90e0e7d2
+        protocol: gossipsub
+        direction: transmit
+        window_start_unix_ns: '1800000000000000000'
+        window_end_unix_ns: '1800000030000000000'
+        batch:
+          index: 0
+          rows:
+          - kind: aggregate
+            topic: /eth2/aabbccdd/beacon_aggregate_and_proof/ssz_snappy
+            native_id: '0xaa'
+            bytes:
+              data_bytes: '9007199254740993'
+              control_bytes: '0'
+              framing_bytes: '16'
+          - kind: data_column_full
+            topic: /eth2/aabbccdd/data_column_sidecar_10/ssz_snappy
+            native_id: '0xbb'
+            bytes:
+              data_bytes: '30'
+              control_bytes: '0'
+              framing_bytes: '0'
+            alias:
+              rule: da-column-v1
+              commitment: '0x2222222222222222222222222222222222222222222222222222222222222222'
+              slot: '1'
+              column_index: '42'
+              provenance: validated typed sidecar or verified group binding
+              evidence: verified_typed_object
+          - kind: data_column_partial
+            topic: /eth2/aabbccdd/data_column_sidecar_10/ssz_snappy
+            native_id: '0xcc'
+            bytes:
+              data_bytes: '14'
+              control_bytes: '3'
+              framing_bytes: '2'
+    copies: 2
+    readback:
+      otel_cl_traffic_object_bytes:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: 62cee60ff04aa9f8cd8eea1deea9c8aa1a3669edd70af81a0490c93c90e0e7d2
+          event_date_time: '2027-01-15 08:00:30.000000813'
+          event_seq: '1'
+          protocol: gossipsub
+          direction: transmit
+          window_start_unix_ns: '1800000000000000000'
+          window_end_unix_ns: '1800000030000000000'
+          clock_uncertain_since_unix_ns: 'NULL'
+          batch_index: '0'
+          seal_status: 'NULL'
+          seal_batch_count: 'NULL'
+          seal_capture_lost_bytes: 'NULL'
+          seal_unresolved_bytes: 'NULL'
+          row_native_id: '[''0xaa'',''0xbb'',''0xcc'']'
+          row_data_bytes: '[9007199254740993,30,14]'
+          row_control_bytes: '[0,0,3]'
+          row_reference_bytes: '[NULL,NULL,NULL]'
+          row_alias_rule: '[NULL,''da-column-v1'',NULL]'
+          row_alias_slot: '[NULL,1,NULL]'
+          row_alias_column_index: '[NULL,42,NULL]'
+  - name: object bandwidth idle seal with explicit zero loss
+    event:
+      event:
+        name: OTEL_CL_TRAFFIC_OBJECT_BYTES
+        date_time: '2027-01-15T08:01:30Z'
+        id: 65d7aadb-8bde-51a0-9c20-793f8785e380
+      meta:
+        client:
+          name: test-sentry
+      OTEL_CL_TRAFFIC_OBJECT_BYTES:
+        envelope:
+          node_id: fixture-node
+          service_name: fixture-bn
+          process_id: 55555555-5555-4555-8555-555555555560
+          event_seq: '5'
+          context_id: traffic-protocol
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: a0cb43bf6b50a5bc37b878d7d79f189dd7e145c4d77f31d447362b7958ebec9a
+        protocol: gossipsub
+        direction: transmit
+        window_start_unix_ns: '1800000060000000000'
+        window_end_unix_ns: '1800000090000000000'
+        seal:
+          batch_count: 0
+          status: complete
+          unresolved_bytes: '0'
+          capture_lost_bytes: '0'
+    copies: 2
+    readback:
+      otel_cl_traffic_object_bytes:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: a0cb43bf6b50a5bc37b878d7d79f189dd7e145c4d77f31d447362b7958ebec9a
+          event_date_time: '2027-01-15 08:01:30.000000000'
+          event_seq: '5'
+          protocol: gossipsub
+          direction: transmit
+          window_start_unix_ns: '1800000060000000000'
+          window_end_unix_ns: '1800000090000000000'
+          clock_uncertain_since_unix_ns: 'NULL'
+          batch_index: 'NULL'
+          seal_status: complete
+          seal_batch_count: '0'
+          seal_capture_lost_bytes: '0'
+          seal_unresolved_bytes: '0'
+          row_native_id: '[]'
+          row_data_bytes: '[]'
+          row_control_bytes: '[]'
+          row_reference_bytes: '[]'
+          row_alias_rule: '[]'
+          row_alias_slot: '[]'
+          row_alias_column_index: '[]'
+  - name: object bandwidth late aliases with omitted bytes
+    event:
+      event:
+        name: OTEL_CL_TRAFFIC_OBJECT_BYTES
+        date_time: '2027-01-15T08:01:00Z'
+        id: 09554b23-306c-505d-a4fe-ecf466b778fa
+      meta:
+        client:
+          name: test-sentry
+      OTEL_CL_TRAFFIC_OBJECT_BYTES:
+        envelope:
+          node_id: fixture-node
+          service_name: fixture-bn
+          process_id: 55555555-5555-4555-8555-555555555560
+          event_seq: '3'
+          context_id: traffic-protocol
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: a6b1789c282e7d00911ec5eb2b6879f4e720a16b4ce6edbc63158bdc3adc4944
+        protocol: gossipsub
+        direction: transmit
+        window_start_unix_ns: '1800000030000000000'
+        window_end_unix_ns: '1800000060000000000'
+        batch:
+          index: 0
+          rows:
+          - kind: data_column_partial
+            topic: /eth2/aabbccdd/data_column_sidecar_10/ssz_snappy
+            native_id: '0xcc'
+            alias:
+              rule: da-column-v1
+              commitment: '0x2222222222222222222222222222222222222222222222222222222222222222'
+              slot: '1'
+              column_index: '42'
+              provenance: validated typed sidecar or verified group binding
+              evidence: verified_native_binding
+          - kind: aggregate
+            topic: /eth2/aabbccdd/beacon_aggregate_and_proof/ssz_snappy
+            native_id: '0xaa'
+            alias:
+              rule: fixture-signed-aggregate-v1
+              commitment: '0x1111111111111111111111111111111111111111111111111111111111111111'
+              slot: '4'
+              provenance: verified fixture aggregate publication
+              evidence: verified_typed_object
+    copies: 2
+    readback:
+      otel_cl_traffic_object_bytes:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - record_digest: a6b1789c282e7d00911ec5eb2b6879f4e720a16b4ce6edbc63158bdc3adc4944
+          event_date_time: '2027-01-15 08:01:00.000000000'
+          event_seq: '3'
+          protocol: gossipsub
+          direction: transmit
+          window_start_unix_ns: '1800000030000000000'
+          window_end_unix_ns: '1800000060000000000'
+          clock_uncertain_since_unix_ns: 'NULL'
+          batch_index: '0'
+          seal_status: 'NULL'
+          seal_batch_count: 'NULL'
+          seal_capture_lost_bytes: 'NULL'
+          seal_unresolved_bytes: 'NULL'
+          row_native_id: '[''0xcc'',''0xaa'']'
+          row_data_bytes: '[NULL,NULL]'
+          row_control_bytes: '[NULL,NULL]'
+          row_reference_bytes: '[NULL,NULL]'
+          row_alias_rule: '[''da-column-v1'',''fixture-signed-aggregate-v1'']'
+          row_alias_slot: '[1,4]'
+          row_alias_column_index: '[42,NULL]'
+  - name: wire 0.6 traffic context declares protocol coverage
+    event:
+      event:
+        name: OTEL_CL_TRAFFIC_CONTEXT
+        date_time: '2027-01-15T08:00:00Z'
+        id: be5630a7-6d53-5927-8385-41a5308b1f2b
+      meta:
+        client:
+          name: test-sentry
+      OTEL_CL_TRAFFIC_CONTEXT:
+        envelope:
+          node_id: fixture-node
+          service_name: fixture-bn
+          process_id: 55555555-5555-4555-8555-555555555560
+          event_seq: '24'
+          context_id: traffic-protocol
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: 31a6bf8b0724fdc64eaa64e97e6565f5b3d7b0090e0b656ef13ddee513807b8b
+        network: fixture-net
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        genesis_time_unix_ns: '1700000000000000000'
+        slot_duration_ns: '12000000000'
+        client_version: fixture
+        network_library_revision: fixture-revision
+        instrumentation_revision: registry0.7.0-fixture
+        deployment_ref: fixture-deployment
+        subscription_config_ref: fixture-subscriptions
+        protocol_io:
+          gossipsub_negotiated_ids:
+          - /meshsub/1.3.0
+          - /meshsub/1.2.0
+          waggle_negotiated_ids:
+          - /waggle/1.0
+          directions:
+          - protocol: gossipsub
+            direction: receive
+            total:
+              status: observed
+              hook: selected substream I/O
+              dispatch_before_hook: framing
+            partition:
+              status: observed
+              hook: selected substream I/O
+              dispatch_before_hook: framing
+            objects: {}
+          - protocol: gossipsub
+            direction: transmit
+            total:
+              status: observed
+              hook: selected substream I/O
+              dispatch_before_hook: framing
+            partition:
+              status: not_exposed
+              hook: selected substream I/O
+              dispatch_before_hook: framing
+            objects:
+              hook:
+                hook: native encoded span and accepted prefix
+                dispatch_before_hook: framing
+              followup_ns: '70000000000'
+              max_window_ns: '30000000000'
+              max_rows_per_window: 128
+              max_pending_windows: 2
+          - protocol: waggle
+            direction: receive
+            total:
+              status: not_exposed
+              hook: selected substream I/O
+              dispatch_before_hook: framing
+          - protocol: waggle
+            direction: transmit
+            total:
+              status: observed
+              hook: selected substream I/O
+              dispatch_before_hook: framing
+            objects:
+              hook:
+                hook: native encoded span and accepted prefix
+                dispatch_before_hook: framing
+              followup_ns: '70000000000'
+              max_window_ns: '30000000000'
+              max_rows_per_window: 128
+              max_pending_windows: 2
+          categories:
+          - protocol: gossipsub
+            direction: receive
+            category: attestation
+            status: not_exposed
+          - protocol: gossipsub
+            direction: receive
+            category: aggregate
+            status: observed
+          - protocol: gossipsub
+            direction: receive
+            category: ptc
+            status: observed
+          - protocol: gossipsub
+            direction: receive
+            category: proposer_preferences
+            status: observed
+          object_kinds:
+          - protocol: gossipsub
+            direction: receive
+            kind: aggregate
+            owned_frames: not_exposed
+          - protocol: gossipsub
+            direction: transmit
+            kind: aggregate
+            owned_frames: observed
+            reference_control: not_exposed
+            id_rule: meshsub-fixture-v1
+            id_scope: network
+          - protocol: gossipsub
+            direction: transmit
+            kind: ptc
+            owned_frames: not_exposed
+            reference_control: not_exposed
+          - protocol: gossipsub
+            direction: transmit
+            kind: attestation
+            owned_frames: not_exposed
+          - protocol: gossipsub
+            direction: transmit
+            kind: beacon_block
+            owned_frames: not_applicable
+          - protocol: gossipsub
+            direction: transmit
+            kind: execution_payload_envelope
+            owned_frames: not_exposed
+          - protocol: gossipsub
+            direction: transmit
+            kind: data_column_full
+            owned_frames: observed
+            reference_control: not_exposed
+            id_rule: meshsub-fixture-v1
+            id_scope: network
+          - protocol: gossipsub
+            direction: transmit
+            kind: data_column_partial
+            owned_frames: observed
+            reference_control: not_exposed
+            id_rule: partial-group-fixture-v1
+            id_scope: network
+          - protocol: waggle
+            direction: transmit
+            kind: aggregate
+            owned_frames: observed
+            reference_control: not_applicable
+            id_rule: woof-aggregate-id-v1
+            id_scope: network
+    readback:
+      otel_cl_traffic_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - context_id: traffic-protocol
+          protocol_io_present: 'true'
+          protocol_waggle_negotiated_ids: '[''/waggle/1.0'']'
+          protocol_direction_direction: '[''receive'',''transmit'',''receive'',''transmit'']'
+          protocol_direction_partition_status: '[''observed'',''not_exposed'',NULL,NULL]'
+          protocol_category_category: '[''attestation'',''aggregate'',''ptc'',''proposer_preferences'']'
+          protocol_object_reference_control: '[NULL,''not_exposed'',''not_exposed'',NULL,NULL,NULL,''not_exposed'',''not_exposed'',''not_applicable'']'
+  - name: wire 0.6 traffic context omits protocol coverage
+    event:
+      event:
+        name: OTEL_CL_TRAFFIC_CONTEXT
+        date_time: '2027-01-15T08:00:00Z'
+        id: a94c6fab-e239-5268-879f-a7e2357ab9f4
+      meta:
+        client:
+          name: test-sentry
+      OTEL_CL_TRAFFIC_CONTEXT:
+        envelope:
+          node_id: fixture-node
+          service_name: fixture-bn
+          process_id: 55555555-5555-4555-8555-555555555557
+          event_seq: '0'
+          context_id: traffic-stream-rpc
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: 26cf2b00510ca56149c7306001c64842903dc824358156db0c9905413cf29771
+        network: fixture-net
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        genesis_time_unix_ns: '1700000000000000000'
+        slot_duration_ns: '12000000000'
+        client_version: fixture
+        network_library_revision: fixture-revision
+        instrumentation_revision: registry0.7.0-fixture
+        deployment_ref: fixture-deployment
+        subscription_config_ref: fixture-subscriptions
+    readback:
+      otel_cl_traffic_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - context_id: traffic-stream-rpc
+          protocol_io_present: 'false'
+          protocol_waggle_negotiated_ids: '[]'
+          protocol_direction_direction: '[]'
+          protocol_direction_partition_status: '[]'
+          protocol_category_category: '[]'
+          protocol_object_reference_control: '[]'
+  - name: PTC receipt across an epoch boundary and its exact retry
+    event:
+      event: {name: OTEL_CL_OBJECT_RECEIVED, date_time: '2027-01-15T08:02:36.000000813Z'}
+      OTEL_CL_OBJECT_RECEIVED: &late_ptc_receipt
+        envelope: &vote_receiver
+          node_id: vote-receiver
+          service_name: beacon
+          process_id: '23232323-2323-4323-8323-232323232323'
+          event_seq: '1'
+          context_id: ptc-explicit
+          mode: production
+          schema_version: eth.telemetry/0.6
+          record_digest: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        receipt_id: ptc-receipt
+        object_kind: payload_attestation_message
+        source: gossip
+        received: {unix_ns: '1800000156000000813', mono_ns: '156000000813'}
+        object: &late_ptc_vote
+          slot: '83'
+          beacon_block_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+          fork_digest: '0x01020304'
+          validator_index: '18446744073709551615'
+          payload_present: false
+          blob_data_available: true
+    copies: 2
+    readback:
+      otel_cl_object_received:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - &late_ptc_row
+          record_digest: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          received_date_time: '2027-01-15 08:02:36.000000813'
+          object_slot: '83'
+          object_fork_digest: '0x01020304'
+          object_validator_index: '18446744073709551615'
+          object_payload_present: 'false'
+          object_blob_data_available: 'true'
+          object_committee_index: 'NULL'
+          attestation_subnet: 'NULL'
+  - name: conflicting PTC receipt at the same source identity
+    event:
+      event: {name: OTEL_CL_OBJECT_RECEIVED, date_time: '2027-01-15T08:02:36.000000813Z'}
+      OTEL_CL_OBJECT_RECEIVED:
+        <<: *late_ptc_receipt
+        envelope:
+          <<: *vote_receiver
+          record_digest: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+        object:
+          <<: *late_ptc_vote
+          payload_present: true
+    readback:
+      otel_cl_object_received:
+        order_by: record_digest
+        final_rows: true
+        rows:
+        - <<: *late_ptc_row
+          record_digest: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+          object_payload_present: 'true'
+  - name: PTC context declaring explicit sampled positions
+    event:
+      event: {name: OTEL_CL_CONTEXT, date_time: '2027-01-15T08:00:00Z'}
+      OTEL_CL_CONTEXT:
+        envelope: {<<: *vote_receiver, event_seq: '0'}
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        genesis_time_unix_seconds: '1799999004'
+        slot_duration_ns: '12000000000'
+        instrumentation_revision: registry-0.16.0-fixture
+        coverage:
+        - object_kind: payload_attestation_message
+          receipt_identity: gossip_id
+          receipt: {status: available, description: complete delivery}
+          receive_sources: [gossip]
+        ptc_sampling: {slots_per_epoch: 32, slot_positions: [0, 19, 31]}
+    readback:
+      otel_cl_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - &ptc_explicit_row
+          context_id: ptc-explicit
+          vote_kind: payload_attestation_message
+          vote_receipt_identity: gossip_id
+          ptc_sampling_slots_per_epoch: '32'
+          ptc_sampling_slot_positions: '[0,19,31]'
+          attestation_sampling_slots_per_epoch: 'NULL'
+          attestation_sampling_slot_positions: '[]'
+          attestation_rotating_sampling_slots_per_epoch: 'NULL'
+          attestation_rotating_sampling_slots_sampled: 'NULL'
+          attestation_rotating_sampling_seed: 'NULL'
+  - name: PTC context without a declared policy
+    event:
+      event: {name: OTEL_CL_CONTEXT, date_time: '2027-01-15T08:00:00Z'}
+      OTEL_CL_CONTEXT:
+        envelope: {<<: *vote_receiver, event_seq: '2', context_id: ptc-undeclared}
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        instrumentation_revision: unknown-producer-revision
+        coverage:
+        - object_kind: payload_attestation_message
+          receipt_identity: gossip_id
+    readback:
+      otel_cl_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - <<: *ptc_explicit_row
+          context_id: ptc-undeclared
+          ptc_sampling_slots_per_epoch: 'NULL'
+          ptc_sampling_slot_positions: '[]'
+  - name: Attestation context declaring an explicit all-slot policy
+    event:
+      event: {name: OTEL_CL_CONTEXT, date_time: '2027-01-15T08:00:00Z'}
+      OTEL_CL_CONTEXT:
+        envelope: {<<: *vote_receiver, event_seq: '3', context_id: vote-attestation-all}
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        instrumentation_revision: registry-0.16.0-fixture
+        coverage: [{object_kind: single_attestation, receipt_identity: signed_vote_root}]
+        attestation_sampling: {slots_per_epoch: 4, slot_positions: [0, 1, 2, 3]}
+        attestation_subscriptions: {status: available, description: effective membership}
+    readback:
+      otel_cl_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - &attestation_explicit_row
+          context_id: vote-attestation-all
+          vote_kind: single_attestation
+          vote_receipt_identity: signed_vote_root
+          ptc_sampling_slots_per_epoch: 'NULL'
+          ptc_sampling_slot_positions: '[]'
+          attestation_sampling_slots_per_epoch: '4'
+          attestation_sampling_slot_positions: '[0,1,2,3]'
+          attestation_rotating_sampling_slots_per_epoch: 'NULL'
+          attestation_rotating_sampling_slots_sampled: 'NULL'
+          attestation_rotating_sampling_seed: 'NULL'
+  - name: Attestation context retaining its original rotating policy
+    event:
+      event: {name: OTEL_CL_CONTEXT, date_time: '2027-01-15T08:01:00Z'}
+      OTEL_CL_CONTEXT:
+        envelope: {<<: *vote_receiver, event_seq: '4', context_id: vote-attestation-seeded}
+        genesis_validators_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+        instrumentation_revision: registry-0.15.0-fixture
+        coverage: [{object_kind: single_attestation, receipt_identity: signed_vote_root}]
+        attestation_rotating_sampling:
+          slots_per_epoch: 32
+          slots_sampled: 4
+          seed: '0x4242424242424242424242424242424242424242424242424242424242424242'
+    readback:
+      otel_cl_context:
+        order_by: context_id
+        final_rows: true
+        rows:
+        - <<: *attestation_explicit_row
+          context_id: vote-attestation-seeded
+          attestation_sampling_slots_per_epoch: 'NULL'
+          attestation_sampling_slot_positions: '[]'
+          attestation_rotating_sampling_slots_per_epoch: '32'
+          attestation_rotating_sampling_slots_sampled: '4'
+          attestation_rotating_sampling_seed: '0x4242424242424242424242424242424242424242424242424242424242424242'
+  - name: Attestation publication on subnet zero
+    event:
+      event: {name: OTEL_CL_OBJECT_PUBLICATION, date_time: '2027-01-15T08:00:00Z'}
+      OTEL_CL_OBJECT_PUBLICATION:
+        envelope: {<<: *vote_receiver, event_seq: '5', context_id: vote-attestation-all}
+        publication_id: single-attestation-publication
+        object_kind: single_attestation
+        role: api_submission
+        origin_basis: unknown
+        attestation_subnet: 0
+        object:
+          slot: '0'
+          beacon_block_root: '0x1111111111111111111111111111111111111111111111111111111111111111'
+          committee_index: '0'
+          attester_index: '7'
+          fork_digest: '0x01020304'
+          signed_vote_root: '0x2222222222222222222222222222222222222222222222222222222222222222'
+    readback:
+      otel_cl_object_publication:
+        order_by: publication_id
+        final_rows: true
+        rows:
+        - publication_id: single-attestation-publication
+          attestation_subnet: '0'
+          object_slot: '0'
+          object_committee_index: '0'
+          object_attester_index: '7'
+          object_validator_index: 'NULL'
+          object_payload_present: 'NULL'
+          object_signed_vote_root: '0x2222222222222222222222222222222222222222222222222222222222222222'
+  - name: Effective empty membership snapshot and its exact retry
+    event:
+      event: {name: OTEL_CL_ATTESTATION_SUBSCRIPTION, date_time: '2027-01-15T08:00:00.000000013Z'}
+      OTEL_CL_ATTESTATION_SUBSCRIPTION:
+        envelope: {<<: *vote_receiver, event_seq: '6', context_id: vote-attestation-all}
+        fork_digest: '0x01020304'
+        subscription_seq: '0'
+        operation: snapshot
+        subnets: []
+        observed: {unix_ns: '1800000000000000013', mono_ns: '13'}
+    copies: 2
+    readback:
+      otel_cl_attestation_subscription:
+        order_by: subscription_seq
+        final_rows: true
+        rows:
+        - subscription_seq: '0'
+          operation: snapshot
+          subnets: '[]'
+          fork_digest: '0x01020304'
+          observed_date_time: '2027-01-15 08:00:00.000000013'
+          observed_mono_ns: '13'

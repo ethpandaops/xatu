@@ -28,10 +28,18 @@
 //! server's additional data for the event), `event`, `meta`, `client`, `item`
 //! or a `$let`; string and integer literals; and calls to the transform
 //! library in `funcs.rs` (`some`, `when`, `or`, `or_default`, `pluck`,
-//! `is_set`, `enum_short`, plus the named helpers in `route/transform.rs`).
+//! `pluck_opt`, `last_where`, `is_set`, `enum_short`, `nanos`, plus the named
+//! helpers in `route/transform.rs`).
 //! `require` lists paths that make the event invalid when nil or empty;
-//! `a?.b` only checks `b` when `a` is present, and `path => text` replaces
-//! the default `nil path` error text.
+//! `a?.b` only checks `b` when `a` is present, `path => text` replaces the
+//! default `nil path` error text, and `a unless cond` only checks `a` when
+//! `cond` is false.
+//!
+//! `telemetry` tables (client telemetry received over OTLP) flatten events
+//! without the `event` envelope check, reject any `*unix_ns` wrapper beyond the
+//! `DateTime64(9)` range, look through `time` and `at` as well as `message` and
+//! `data`, and resolve `X_date_time` columns from the telemetry time `X` or the
+//! `X_unix_ns` wrapper.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -62,6 +70,7 @@ const PREFIXES: &[&str] = &[
     "libp2p_",
     "mev_",
     "node_record_",
+    "otel_",
 ];
 
 const EXCLUDED_TABLES: &[&str] = &[
@@ -257,6 +266,8 @@ fn resolve(t: &str) -> Kind {
         let inner = unwrap(inner, "LowCardinality").unwrap_or(inner);
         let elem = if let Some(nested) = unwrap(inner, "Array") {
             format!("Vec<{}>", scalar(base_name(nested)).unwrap_or("String"))
+        } else if let Some(nullable) = unwrap(inner, "Nullable") {
+            format!("Option<{}>", scalar(base_name(nullable)).unwrap_or("String"))
         } else if base_name(inner) == "FixedString" {
             format!("FixedOwned<{}>", fixed_size(inner))
         } else if base_name(inner) == "UInt256" {
@@ -656,9 +667,10 @@ async fn main() -> Result<()> {
              clippy::redundant_closure,\n    \
              clippy::unnecessary_lazy_evaluations,\n    \
              clippy::wildcard_imports,\n    \
+             clippy::struct_field_names,\n    \
              deprecated,\n    \
-             reason = \"generated getter chains apply null-safe accessors and type conversions uniformly \
-             and still read deprecated fields the schema stores\"\n\
+             reason = \"generated fields follow the table columns, getter chains apply null-safe accessors and type \
+             conversions uniformly, and they still read deprecated fields the schema stores\"\n\
          )]\n\n",
     );
     for (table, src) in &outputs {

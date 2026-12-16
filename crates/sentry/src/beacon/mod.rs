@@ -44,6 +44,7 @@ const FORK_ORDER: &[&str] = &[
     "electra",
     "fulu",
     "gloas",
+    "pq",
     "heze",
 ];
 
@@ -107,6 +108,13 @@ struct Metadata {
     identity: bool,
 }
 
+/// A proposer's public key as the beacon node reports it. Lighthouse widens a 32-byte XMSS key to the BLS width
+/// with 16 leading zero bytes, which a compressed BLS key never has (its first byte sets the compression flag).
+pub(crate) fn duty_pubkey(key: &bls::PublicKeyBytes) -> String {
+    let bytes = key.serialize();
+    xatu_common::bytes::hex0x(bytes.strip_prefix(&[0u8; 16][..]).unwrap_or(&bytes))
+}
+
 pub(crate) struct BeaconNode {
     pub(crate) client: BeaconNodeHttpClient,
     pub(crate) http: reqwest::Client,
@@ -124,6 +132,7 @@ pub(crate) struct BeaconNode {
     stopping: CancellationToken,
     committees_enabled: bool,
     proposers_enabled: bool,
+    committees_unsupported: AtomicBool,
     committees: Duties<EpochCommittees>,
     proposers: Duties<Vec<ProposerData>>,
     committee_lock: Mutex<()>,
@@ -182,6 +191,7 @@ impl BeaconNode {
                 stopping: CancellationToken::new(),
                 committees_enabled,
                 proposers_enabled,
+                committees_unsupported: AtomicBool::new(false),
                 committees: duties(),
                 proposers: duties(),
                 committee_lock: Mutex::new(()),
@@ -569,7 +579,11 @@ impl BeaconNode {
             let mut backoff = Backoff::new();
             loop {
                 let res = async {
-                    self.fetch_required_epoch_duties(false).await?;
+                    if let Err(e) = self.fetch_required_epoch_duties(false).await
+                        && !self.committees_unsupported.load(Ordering::Relaxed)
+                    {
+                        return Err(e);
+                    }
                     self.fetch_current_proposer_duties().await;
                     self.fetch_nice_to_have_epoch_duties().await;
                     self.duties_ready()

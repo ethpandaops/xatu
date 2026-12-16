@@ -39,6 +39,11 @@ import "pkg/proto/libp2p/peer.proto";
 import "pkg/proto/libp2p/trace.proto";
 import "pkg/proto/libp2p/gossipsub/eth.proto";
 
+import "pkg/proto/telemetry/cl/cl.proto";
+import "pkg/proto/telemetry/metrics/metrics.proto";
+import "pkg/proto/telemetry/orbit/orbit.proto";
+import "pkg/proto/telemetry/pq/pq.proto";
+
 import "pkg/proto/noderecord/consensus.proto";
 import "pkg/proto/noderecord/execution.proto";
 
@@ -3033,6 +3038,46 @@ message Event {
     // EIP-8483 (Heze) PQ registration execution requests.
     BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION = 189;
     BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION = 190;
+
+    // Client telemetry events received over OTLP logs: OTEL_<FAMILY>_<NAME>
+    // for the registered event <family>.<name>.
+    OTEL_PQ_CONTEXT = 198;
+    OTEL_PQ_AGGREGATE_RECEIVED = 199;
+    OTEL_PQ_AGGREGATE_PROCESSED = 200;
+    OTEL_PQ_AGGREGATE_PUBLISHED = 201;
+    OTEL_PQ_VALIDATION_BATCH = 202;
+    OTEL_PQ_OPERATION_ADMITTED = 203;
+    OTEL_PQ_OPERATION_COMPLETED = 204;
+    OTEL_PQ_DUTY_SCHEDULED = 205;
+    OTEL_PQ_DUTY_COMPLETED = 206;
+    OTEL_PQ_AGGREGATE_TRAFFIC = 207;
+    OTEL_CL_CONTEXT = 174;
+    OTEL_CL_OBJECT_PUBLISHED = 175;
+    OTEL_CL_OBJECT_RECEIVED = 176;
+    OTEL_CL_OBJECT_PROCESSED = 177;
+    OTEL_CL_OBJECT_STAGE = 178;
+    OTEL_CL_TRAFFIC_CONTEXT = 179;
+
+    // Client metric data points received over OTLP metrics, one event per
+    // data point of an allowlisted metric.
+    OTEL_METRICS_SUM = 180;
+    OTEL_METRICS_GAUGE = 181;
+    OTEL_METRICS_HISTOGRAM = 182;
+
+    // Events renamed by telemetry wire 0.5.
+    OTEL_PQ_AGGREGATE_PUBLICATION = 185;
+    OTEL_CL_OBJECT_PUBLICATION = 186;
+
+    // Native incomplete receive added in telemetry wire 0.6.
+    OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE = 187;
+    OTEL_CL_TRAFFIC_OBJECT_BYTES = 188;
+    OTEL_CL_ATTESTATION_SUBSCRIPTION = 191;
+    OTEL_PQ_WAP_SERVICE = 192;
+    OTEL_ORBIT_CONTEXT = 193;
+    OTEL_ORBIT_DUTY_SCHEDULED = 194;
+    OTEL_ORBIT_DUTY_COMPLETED = 195;
+    OTEL_ORBIT_PROPOSAL_ATTEMPT = 196;
+    OTEL_ORBIT_BLOCK_VERIFICATION = 197;
   }
   // Name is the name of the event.
   Name name = 1;
@@ -4141,6 +4186,69 @@ message DecoratedEvent {
         [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION" ];
     xatu.eth.v1.HezeBuilderPqRegistrationRequest eth_v2_beacon_block_execution_request_builder_pq_registration = 311
         [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION" ];
+
+    xatu.telemetry.pq.Context otel_pq_context = 319
+        [ json_name = "OTEL_PQ_CONTEXT" ];
+    xatu.telemetry.pq.AggregateReceived otel_pq_aggregate_received = 320
+        [ json_name = "OTEL_PQ_AGGREGATE_RECEIVED" ];
+    xatu.telemetry.pq.AggregateProcessed otel_pq_aggregate_processed = 321
+        [ json_name = "OTEL_PQ_AGGREGATE_PROCESSED" ];
+    xatu.telemetry.pq.AggregatePublished otel_pq_aggregate_published = 322
+        [ json_name = "OTEL_PQ_AGGREGATE_PUBLISHED" ];
+    xatu.telemetry.pq.ValidationBatch otel_pq_validation_batch = 323
+        [ json_name = "OTEL_PQ_VALIDATION_BATCH" ];
+    xatu.telemetry.pq.OperationAdmitted otel_pq_operation_admitted = 324
+        [ json_name = "OTEL_PQ_OPERATION_ADMITTED" ];
+    xatu.telemetry.pq.OperationCompleted otel_pq_operation_completed = 325
+        [ json_name = "OTEL_PQ_OPERATION_COMPLETED" ];
+    xatu.telemetry.pq.DutyScheduled otel_pq_duty_scheduled = 326
+        [ json_name = "OTEL_PQ_DUTY_SCHEDULED" ];
+    xatu.telemetry.pq.DutyCompleted otel_pq_duty_completed = 327
+        [ json_name = "OTEL_PQ_DUTY_COMPLETED" ];
+    xatu.telemetry.pq.AggregateTraffic otel_pq_aggregate_traffic = 328
+        [ json_name = "OTEL_PQ_AGGREGATE_TRAFFIC" ];
+    xatu.telemetry.cl.Context otel_cl_context = 295
+        [ json_name = "OTEL_CL_CONTEXT" ];
+    xatu.telemetry.cl.ObjectPublished otel_cl_object_published = 296
+        [ json_name = "OTEL_CL_OBJECT_PUBLISHED" ];
+    xatu.telemetry.cl.ObjectReceived otel_cl_object_received = 297
+        [ json_name = "OTEL_CL_OBJECT_RECEIVED" ];
+    xatu.telemetry.cl.ObjectProcessed otel_cl_object_processed = 298
+        [ json_name = "OTEL_CL_OBJECT_PROCESSED" ];
+    xatu.telemetry.cl.ObjectStage otel_cl_object_stage = 299
+        [ json_name = "OTEL_CL_OBJECT_STAGE" ];
+    xatu.telemetry.cl.TrafficContext otel_cl_traffic_context = 300
+        [ json_name = "OTEL_CL_TRAFFIC_CONTEXT" ];
+
+    xatu.telemetry.metrics.Sum otel_metrics_sum = 301
+        [ json_name = "OTEL_METRICS_SUM" ];
+    xatu.telemetry.metrics.Gauge otel_metrics_gauge = 302
+        [ json_name = "OTEL_METRICS_GAUGE" ];
+    xatu.telemetry.metrics.Histogram otel_metrics_histogram = 303
+        [ json_name = "OTEL_METRICS_HISTOGRAM" ];
+
+    xatu.telemetry.pq.AggregatePublication otel_pq_aggregate_publication = 306
+        [ json_name = "OTEL_PQ_AGGREGATE_PUBLICATION" ];
+    xatu.telemetry.cl.ObjectPublication otel_cl_object_publication = 307
+        [ json_name = "OTEL_CL_OBJECT_PUBLICATION" ];
+    xatu.telemetry.pq.AggregateReceiveIncomplete otel_pq_aggregate_receive_incomplete = 308
+        [ json_name = "OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE" ];
+    xatu.telemetry.cl.TrafficObjectBytes otel_cl_traffic_object_bytes = 309
+        [ json_name = "OTEL_CL_TRAFFIC_OBJECT_BYTES" ];
+    xatu.telemetry.cl.AttestationSubscription otel_cl_attestation_subscription = 312
+        [ json_name = "OTEL_CL_ATTESTATION_SUBSCRIPTION" ];
+    xatu.telemetry.pq.WapService otel_pq_wap_service = 313
+        [ json_name = "OTEL_PQ_WAP_SERVICE" ];
+    xatu.telemetry.orbit.Context otel_orbit_context = 314
+        [ json_name = "OTEL_ORBIT_CONTEXT" ];
+    xatu.telemetry.orbit.DutyScheduled otel_orbit_duty_scheduled = 315
+        [ json_name = "OTEL_ORBIT_DUTY_SCHEDULED" ];
+    xatu.telemetry.orbit.DutyCompleted otel_orbit_duty_completed = 316
+        [ json_name = "OTEL_ORBIT_DUTY_COMPLETED" ];
+    xatu.telemetry.orbit.ProposalAttempt otel_orbit_proposal_attempt = 317
+        [ json_name = "OTEL_ORBIT_PROPOSAL_ATTEMPT" ];
+    xatu.telemetry.orbit.BlockVerification otel_orbit_block_verification = 318
+        [ json_name = "OTEL_ORBIT_BLOCK_VERIFICATION" ];
   };
 }
 

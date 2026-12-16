@@ -4,7 +4,7 @@ use alloy_primitives::U256;
 use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
-use types::{BeaconBlockGloas, ExecutionPayloadEnvelope};
+use types::{BeaconBlockGloas, ExecutionPayloadEnvelopeGloas};
 use xatu_ethereum::heze;
 
 use crate::beacon::{BeaconNode, Spec};
@@ -99,7 +99,7 @@ pub(crate) fn decode(body: &[u8]) -> Result<Proposal> {
         )
     } else {
         let (block, envelope) =
-            contents::<BeaconBlockGloas<Spec>, ExecutionPayloadEnvelope<Spec>>(data, included)?;
+            contents::<BeaconBlockGloas<Spec>, ExecutionPayloadEnvelopeGloas<Spec>>(data, included)?;
         (
             ProposedBlock::Gloas(block),
             envelope.map_or_else(Vec::new, |e| transactions(&e.payload)),

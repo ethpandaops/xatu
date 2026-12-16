@@ -3,14 +3,39 @@ use std::{str::FromStr, sync::Arc};
 use anyhow::{Context, Result, anyhow};
 use eth2::{
     mixin::{RequestAccept, ResponseOptional},
-    types::{Accept, CommitteeData, GenericResponse, StateId, ValidatorData},
+    types::{Accept, CommitteeData, GenericResponse, StateId, ValidatorStatus},
 };
 use futures::TryStreamExt;
 use tokio_util::io::{StreamReader, SyncIoBridge};
-use types::{Epoch, Slot};
+use types::{Epoch, Hash256, Slot};
 use xatu_ethereum::beacon::{self as eth_beacon, error};
 
 use super::BeaconNode;
+
+// `types::Validator` holds the PQ registry entry, so validators are read with the beacon API's own fields: a
+// 48-byte BLS public key, or a 32-byte XMSS key from the PQ fork.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct ValidatorData {
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub(crate) index: u64,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub(crate) balance: u64,
+    pub(crate) status: ValidatorStatus,
+    pub(crate) validator: Validator,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct Validator {
+    pub(crate) pubkey: String,
+    pub(crate) withdrawal_credentials: Hash256,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub(crate) effective_balance: u64,
+    pub(crate) slashed: bool,
+    pub(crate) activation_eligibility_epoch: Epoch,
+    pub(crate) activation_epoch: Epoch,
+    pub(crate) exit_epoch: Epoch,
+    pub(crate) withdrawable_epoch: Epoch,
+}
 
 pub(super) const COMMITTEE_CACHE_BYTES: u64 = 512 << 20;
 const COMMITTEE_CACHE_EPOCHS: u64 = 256;

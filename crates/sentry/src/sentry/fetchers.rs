@@ -143,8 +143,8 @@ impl Sentry {
                 return;
             }
         };
-        let commitments: &[types::KzgCommitment] = if let Some(bid) = signed.signed_execution_payload_bid() {
-            &bid.message.blob_kzg_commitments
+        let commitments: &[types::KzgCommitment] = if let Some(bid) = signed.execution_payload_bid() {
+            &bid.blob_kzg_commitments
         } else if let Some(c) = signed
             .lighthouse()
             .and_then(|b| b.message().body().blob_kzg_commitments().ok())
@@ -251,7 +251,7 @@ impl Sentry {
                 name: Name::BeaconApiEthV1ProposerDuty,
                 data: Data::EthV1ProposerDuty(ev1::ProposerDuty {
                     slot: Some(UInt64Value { value: slot }),
-                    pubkey: hex0x(&duty.pubkey.serialize()),
+                    pubkey: crate::beacon::duty_pubkey(&duty.pubkey),
                     validator_index: Some(UInt64Value {
                         value: duty.validator_index,
                     }),

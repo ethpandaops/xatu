@@ -43,7 +43,7 @@ pub(super) fn check_anchor(
             "{file}: no block at indexed slot {anchor}"
         )));
     };
-    let got_sig = got.block.signature().serialize().to_vec();
+    let got_sig = got.block.signature_bytes();
     if got.root != want.root || got_sig != want.signature {
         return Err(FetchError::NotCanonical(format!(
             "{file} has block {:?} signed {} at slot {anchor}, the beacon node {:?} signed {}",

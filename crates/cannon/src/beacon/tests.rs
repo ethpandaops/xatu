@@ -1,6 +1,6 @@
-use bls::Signature;
 use eth2::Timeouts;
 use sensitive_url::SensitiveUrl;
+use ssz::Encode;
 use types::{BeaconBlock, EthSpec, ForkName, SignedBeaconBlock, Slot, Transactions};
 
 use super::{blobs::fetch_blobs, blocks::transactions_mut, states::MAX_BEACON_STATE_SSZ_SIZE, *};
@@ -250,7 +250,7 @@ fn block_root_matches_canonical_root_for_every_fork() {
     ];
     for fork in ForkName::list_all() {
         let spec = fork.make_genesis_spec(ChainSpec::mainnet());
-        let mut block = SignedBeaconBlock::from_block(BeaconBlock::<E>::empty(&spec), Signature::empty());
+        let mut block = SignedBeaconBlock::with_empty_signature(BeaconBlock::<E>::empty(&spec));
         if let Some(list) = transactions_mut(&mut block) {
             *list =
                 Transactions::<E>::new(txs.iter().map(|t| t.clone().try_into().unwrap()).collect()).unwrap();
@@ -291,4 +291,137 @@ async fn a_full_envelope_cache_keeps_the_archive_window_just_read() {
             .count();
         assert_eq!(cached, 256, "window {window}");
     }
+}
+
+struct StallNode {
+    blocks: HashMap<u64, Vec<u8>>,
+    headers: HashMap<String, (u64, Hash256)>,
+}
+
+async fn stall_node(state: StallNode) -> Arc<BeaconNode> {
+    use axum::{
+        Router,
+        extract::{Path, State},
+        http::{StatusCode, header},
+        response::IntoResponse,
+        routing::get,
+    };
+    fn not_found() -> axum::response::Response {
+        (StatusCode::NOT_FOUND, r#"{"code":404,"message":"not found"}"#).into_response()
+    }
+    let app = Router::new()
+        .route(
+            "/eth/v2/beacon/blocks/{id}",
+            get(
+                |State(s): State<Arc<StallNode>>, Path(id): Path<String>| async move {
+                    match id.parse().ok().and_then(|slot: u64| s.blocks.get(&slot)) {
+                        Some(ssz) => (
+                            [
+                                (header::CONTENT_TYPE.as_str(), "application/octet-stream"),
+                                ("Eth-Consensus-Version", "phase0"),
+                            ],
+                            ssz.clone(),
+                        )
+                            .into_response(),
+                        None => not_found(),
+                    }
+                },
+            ),
+        )
+        .route(
+            "/eth/v1/beacon/headers/{id}",
+            get(
+                |State(s): State<Arc<StallNode>>, Path(id): Path<String>| async move {
+                    let Some((slot, parent)) = s.headers.get(&id) else {
+                        return not_found();
+                    };
+                    let body = serde_json::json!({"data": {
+                        "root": format!("{:?}", Hash256::ZERO),
+                        "canonical": true,
+                        "header": {
+                            "message": {
+                                "slot": slot.to_string(),
+                                "proposer_index": "0",
+                                "parent_root": format!("{parent:?}"),
+                                "state_root": format!("{:?}", Hash256::ZERO),
+                                "body_root": format!("{:?}", Hash256::ZERO),
+                            },
+                            "signature": format!("0x{}", "00".repeat(96)),
+                        },
+                    }});
+                    axum::Json(body).into_response()
+                },
+            ),
+        )
+        .with_state(Arc::new(state));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let cfg = BeaconConfig {
+        address: format!("http://{addr}"),
+        ..BeaconConfig::default()
+    };
+    let node = BeaconNode::new("test", &cfg, &BlockArchiveConfig::default(), "test").unwrap();
+    *node.meta.write().unwrap() = Some(Arc::new(Metadata {
+        spec: Arc::new(ChainSpec::mainnet()),
+        raw: HashMap::new(),
+        slots_per_epoch: 32,
+        epochs_per_sync_committee_period: 256,
+        sync_committee_size: 512,
+        deposit_chain_id: 1,
+    }));
+    node
+}
+
+fn stall_block(slot: u64, parent: Hash256) -> SignedBeaconBlock<E> {
+    let mut message = BeaconBlock::<E>::empty(&ChainSpec::mainnet());
+    *message.slot_mut() = Slot::new(slot);
+    *message.parent_root_mut() = parent;
+    SignedBeaconBlock::with_empty_signature(message)
+}
+
+#[tokio::test]
+async fn missed_slots_are_confirmed_across_a_chain_stall() {
+    let before_gap = Hash256::repeat_byte(1);
+    let first_after = stall_block(500, before_gap);
+    let later = stall_block(520, first_after.canonical_root());
+    let node = stall_node(StallNode {
+        blocks: HashMap::from([(500, first_after.as_ssz_bytes()), (520, later.as_ssz_bytes())]),
+        headers: HashMap::from([
+            (format!("{before_gap:?}"), (100, Hash256::ZERO)),
+            (format!("{:?}", first_after.canonical_root()), (500, before_gap)),
+            ("head".to_string(), (520, first_after.canonical_root())),
+        ]),
+    })
+    .await;
+    for slot in [101, 300, 499] {
+        assert!(
+            node.get_block(slot, false).await.unwrap().is_none(),
+            "slot {slot}"
+        );
+    }
+    let (next, next_slot, parent_slot) = node.next_canonical_block(100).await.unwrap();
+    assert_eq!((next_slot, parent_slot), (500, 100));
+    assert_eq!(next.block, SignedBlock::Lighthouse(first_after.clone()));
+    assert_eq!(
+        node.get_block(500, false).await.unwrap().map(|b| b.root),
+        Some(first_after.canonical_root())
+    );
+}
+
+#[tokio::test]
+async fn a_slot_is_not_missed_when_the_next_block_builds_on_a_later_one() {
+    let node = stall_node(StallNode {
+        blocks: HashMap::from([(102, stall_block(102, Hash256::repeat_byte(7)).as_ssz_bytes())]),
+        headers: HashMap::from([(format!("{:?}", Hash256::repeat_byte(7)), (101, Hash256::ZERO))]),
+    })
+    .await;
+    let Err(err) = node.get_block(101, false).await else {
+        panic!("slot 101 confirmed missed");
+    };
+    let err = err.to_string();
+    assert!(
+        err.contains("the block at slot 102 builds on a block at slot 101"),
+        "{err}"
+    );
 }

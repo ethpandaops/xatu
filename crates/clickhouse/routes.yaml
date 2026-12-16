@@ -207,9 +207,9 @@ tables:
     events: [BEACON_API_ETH_V2_BEACON_BLOCK_ATTESTER_SLASHING]
     require:
       - payload.attestation_1.data.beacon_block_root
-      - payload.attestation_1.signature
+      - 'payload.attestation_1.signature unless eq(additional.block.version, "pq")'
       - payload.attestation_2.data.beacon_block_root
-      - payload.attestation_2.signature
+      - 'payload.attestation_2.signature unless eq(additional.block.version, "pq")'
       - additional.block.epoch.start_date_time
       - additional.block.root
       - additional.block.slot.start_date_time
@@ -1435,3 +1435,433 @@ tables:
       geo_latitude: 'some($geo.latitude)'
       geo_autonomous_system_number: 'some($geo.autonomous_system_number)'
       geo_autonomous_system_organization: 'some($geo.autonomous_system_organization)'
+  otel_cl_attestation_subscription:
+    events: [OTEL_CL_ATTESTATION_SUBSCRIPTION]
+    telemetry: true
+    roots: [payload.envelope]
+    require:
+      - event.date_time
+      - payload.envelope.process_id
+      - payload.envelope.event_seq
+  otel_cl_context:
+    events: [OTEL_CL_CONTEXT]
+    telemetry: true
+    roots: [payload.envelope]
+    let:
+      - block: 'last_where(payload.coverage, object_kind, "beacon_block")'
+      - envelope: 'last_where(payload.coverage, object_kind, "execution_payload_envelope")'
+      - vote: 'last_where(payload.coverage, object_kind, "payload_attestation_message", "single_attestation")'
+    require: &telemetry
+      - event.date_time
+      - payload.envelope.process_id
+      - payload.envelope.event_seq
+    columns:
+      genesis_date_time: payload.genesis_time_unix_seconds
+      block_import_status: $block.import_hook.status
+      block_import_description: $block.import_hook.description
+      envelope_import_status: $envelope.import_hook.status
+      envelope_import_description: $envelope.import_hook.description
+      vote_kind: $vote.object_kind
+      vote_import_status: $vote.import_hook.status
+      vote_import_description: $vote.import_hook.description
+  otel_cl_object_processed:
+    events: [OTEL_CL_OBJECT_PROCESSED]
+    telemetry: true
+    roots: [payload.envelope]
+    strip_prefix: [readiness_]
+    require: *telemetry
+    columns:
+      submitted_date_time: nanos(payload.submitted.time)
+      admission_date_time: nanos(payload.admission.at.time)
+      readiness_gap_import: payload.import_gap
+      readiness_gap_data_availability: payload.data_availability_gap
+      readiness_gap_execution: payload.execution_gap
+  otel_cl_object_publication:
+    events: [OTEL_CL_OBJECT_PUBLICATION]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_cl_object_published:
+    events: [OTEL_CL_OBJECT_PUBLISHED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_cl_object_received:
+    events: [OTEL_CL_OBJECT_RECEIVED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_cl_object_stage:
+    events: [OTEL_CL_OBJECT_STAGE]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_cl_traffic_context:
+    events: [OTEL_CL_TRAFFIC_CONTEXT]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      genesis_date_time: nanos(payload.genesis_time_unix_ns)
+      descriptor_id: pluck(payload.descriptors, id)
+      descriptor_category: pluck(payload.descriptors, category)
+      descriptor_protocol: pluck(payload.descriptors, protocol)
+      descriptor_representation: pluck(payload.descriptors, representation)
+      descriptor_encoding: pluck(payload.descriptors, encoding)
+      descriptor_rx_status: pluck(payload.descriptors, rx.status)
+      descriptor_rx_hook: pluck(payload.descriptors, rx.hook)
+      descriptor_rx_dispatch_before_hook: pluck(payload.descriptors, rx.dispatch_before_hook)
+      descriptor_tx_status: pluck(payload.descriptors, tx.status)
+      descriptor_tx_hook: pluck(payload.descriptors, tx.hook)
+      descriptor_tx_dispatch_before_hook: pluck(payload.descriptors, tx.dispatch_before_hook)
+      rpc_io_method: pluck(payload.rpc_io.methods, method)
+      rpc_io_rx_status: pluck(payload.rpc_io.methods, rx)
+      rpc_io_tx_status: pluck(payload.rpc_io.methods, tx)
+      protocol_io_present: is_set(payload.protocol_io)
+      protocol_gossipsub_negotiated_ids: payload.protocol_io.gossipsub_negotiated_ids
+      protocol_waggle_negotiated_ids: payload.protocol_io.waggle_negotiated_ids
+      protocol_direction_protocol: pluck(payload.protocol_io.directions, protocol)
+      protocol_direction_direction: pluck(payload.protocol_io.directions, direction)
+      protocol_direction_total_status: pluck_opt(payload.protocol_io.directions, total.status)
+      protocol_direction_total_hook: pluck_opt(payload.protocol_io.directions, total.hook)
+      protocol_direction_total_dispatch_before_hook: pluck_opt(payload.protocol_io.directions, total.dispatch_before_hook)
+      protocol_direction_partition_status: pluck_opt(payload.protocol_io.directions, partition.status)
+      protocol_direction_partition_hook: pluck_opt(payload.protocol_io.directions, partition.hook)
+      protocol_direction_partition_dispatch_before_hook: pluck_opt(payload.protocol_io.directions, partition.dispatch_before_hook)
+      protocol_direction_id_topic_resolution_max_entries: pluck_opt(payload.protocol_io.directions, id_topic_resolution.max_entries)
+      protocol_direction_id_topic_resolution_max_age_ns: pluck_opt(payload.protocol_io.directions, id_topic_resolution.max_age_ns)
+      protocol_direction_id_topic_resolution_evidence: pluck_opt(payload.protocol_io.directions, id_topic_resolution.evidence)
+      protocol_direction_objects_hook_hook: pluck_opt(payload.protocol_io.directions, objects.hook.hook)
+      protocol_direction_objects_hook_dispatch_before_hook: pluck_opt(payload.protocol_io.directions, objects.hook.dispatch_before_hook)
+      protocol_direction_objects_followup_ns: pluck_opt(payload.protocol_io.directions, objects.followup_ns)
+      protocol_direction_objects_max_window_ns: pluck_opt(payload.protocol_io.directions, objects.max_window_ns)
+      protocol_direction_objects_max_rows_per_window: pluck_opt(payload.protocol_io.directions, objects.max_rows_per_window)
+      protocol_direction_objects_max_pending_windows: pluck_opt(payload.protocol_io.directions, objects.max_pending_windows)
+      protocol_category_protocol: pluck(payload.protocol_io.categories, protocol)
+      protocol_category_direction: pluck(payload.protocol_io.categories, direction)
+      protocol_category_category: pluck(payload.protocol_io.categories, category)
+      protocol_category_status: pluck(payload.protocol_io.categories, status)
+      protocol_object_protocol: pluck(payload.protocol_io.object_kinds, protocol)
+      protocol_object_direction: pluck(payload.protocol_io.object_kinds, direction)
+      protocol_object_kind: pluck(payload.protocol_io.object_kinds, kind)
+      protocol_object_owned_frames: pluck_opt(payload.protocol_io.object_kinds, owned_frames)
+      protocol_object_reference_control: pluck_opt(payload.protocol_io.object_kinds, reference_control)
+      protocol_object_id_rule: pluck_opt(payload.protocol_io.object_kinds, id_rule)
+      protocol_object_id_scope: pluck_opt(payload.protocol_io.object_kinds, id_scope)
+  otel_cl_traffic_object_bytes:
+    events: [OTEL_CL_TRAFFIC_OBJECT_BYTES]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      batch_index: payload.batch.index
+      seal_batch_count: payload.seal.batch_count
+      seal_status: payload.seal.status
+      seal_unresolved_bytes: payload.seal.unresolved_bytes
+      seal_capture_lost_bytes: payload.seal.capture_lost_bytes
+      row_kind: pluck(payload.batch.rows, kind)
+      row_topic: pluck(payload.batch.rows, topic)
+      row_native_id: pluck(payload.batch.rows, native_id)
+      row_data_bytes: pluck_opt(payload.batch.rows, bytes.data_bytes)
+      row_control_bytes: pluck_opt(payload.batch.rows, bytes.control_bytes)
+      row_framing_bytes: pluck_opt(payload.batch.rows, bytes.framing_bytes)
+      row_reference_bytes: pluck_opt(payload.batch.rows, bytes.reference_bytes)
+      row_alias_rule: pluck_opt(payload.batch.rows, alias.rule)
+      row_alias_commitment: pluck_opt(payload.batch.rows, alias.commitment)
+      row_alias_slot: pluck_opt(payload.batch.rows, alias.slot)
+      row_alias_column_index: pluck_opt(payload.batch.rows, alias.column_index)
+      row_alias_provenance: pluck_opt(payload.batch.rows, alias.provenance)
+      row_alias_evidence: pluck_opt(payload.batch.rows, alias.evidence)
+  otel_metrics_gauge:
+    events: [OTEL_METRICS_GAUGE]
+    telemetry: true
+    roots: [payload.metric]
+    require: &metric
+      - event.date_time
+      - payload.metric.process_id
+      - payload.metric.time_unix_ns
+    columns:
+      event_date_time: nanos(payload.metric.time_unix_ns)
+      start_date_time: nanos(payload.metric.start_time_unix_ns)
+      value: gauge_value(payload)
+  otel_metrics_histogram:
+    events: [OTEL_METRICS_HISTOGRAM]
+    telemetry: true
+    roots: [payload.metric]
+    require: *metric
+    columns:
+      event_date_time: nanos(payload.metric.time_unix_ns)
+      start_date_time: nanos(payload.metric.start_time_unix_ns)
+  otel_metrics_sum:
+    events: [OTEL_METRICS_SUM]
+    telemetry: true
+    roots: [payload.metric]
+    require: *metric
+    columns:
+      event_date_time: nanos(payload.metric.time_unix_ns)
+      start_date_time: nanos(payload.metric.start_time_unix_ns)
+      value: sum_value(payload)
+      value_int: sum_value_int(payload)
+  otel_pq_aggregate_processed:
+    events: [OTEL_PQ_AGGREGATE_PROCESSED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      submitted_date_time: nanos(payload.submitted.time)
+      admission_date_time: nanos(payload.admission.at.time)
+  otel_pq_aggregate_publication:
+    events: [OTEL_PQ_AGGREGATE_PUBLICATION]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_aggregate_published:
+    events: [OTEL_PQ_AGGREGATE_PUBLISHED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_aggregate_receive_incomplete:
+    events: [OTEL_PQ_AGGREGATE_RECEIVE_INCOMPLETE]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_aggregate_received:
+    events: [OTEL_PQ_AGGREGATE_RECEIVED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_aggregate_traffic:
+    events: [OTEL_PQ_AGGREGATE_TRAFFIC]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      buckets_rx_payload_bytes: pluck_opt(payload.buckets, rx.payload_bytes)
+      buckets_rx_message_copies: pluck_opt(payload.buckets, rx.message_copies)
+      buckets_rx_missing: pluck(payload.buckets, rx.missing)
+      buckets_tx_payload_bytes: pluck_opt(payload.buckets, tx.payload_bytes)
+      buckets_tx_message_copies: pluck_opt(payload.buckets, tx.message_copies)
+      buckets_tx_missing: pluck(payload.buckets, tx.missing)
+  otel_pq_context:
+    events: [OTEL_PQ_CONTEXT]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_duty_completed:
+    events: [OTEL_PQ_DUTY_COMPLETED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      late: 'when(eq(payload.envelope.schema_version, "eth.telemetry/0.3"), payload.late)'
+      selected_operations_process_id: pluck(payload.selected_operations.refs, process_id)
+      selected_operations_id: pluck(payload.selected_operations.refs, id)
+      selected_operations_present: is_set(payload.selected_operations)
+      reused_messages_topic: pluck(payload.reused_messages.messages, topic)
+      reused_messages_gossip_id: pluck(payload.reused_messages.messages, gossip_id)
+      reused_messages_transport: pluck(payload.reused_messages.messages, transport)
+      reused_messages_gossip_message_id: pluck(payload.reused_messages.messages, gossip_message_id)
+      reused_messages_slot: pluck_opt(payload.reused_messages.messages, slot)
+      reused_messages_aggregator_index: pluck_opt(payload.reused_messages.messages, aggregator_index)
+      reused_messages_woof_header_root: pluck(payload.reused_messages.messages, woof_header_root)
+      reused_messages_present: is_set(payload.reused_messages)
+      claims_by_slot_slot: pluck(payload.claims_by_slot.slot_claims, slot)
+      claims_by_slot_claims: pluck(payload.claims_by_slot.slot_claims, claims)
+      claims_by_slot_present: is_set(payload.claims_by_slot)
+  otel_pq_duty_scheduled:
+    events: [OTEL_PQ_DUTY_SCHEDULED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_operation_admitted:
+    events: [OTEL_PQ_OPERATION_ADMITTED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      workload_vote_slots: payload.workload.vote_slots.slots
+      workload_vote_slots_present: is_set(payload.workload.vote_slots)
+  otel_pq_operation_completed:
+    events: [OTEL_PQ_OPERATION_COMPLETED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      workload_vote_slots: payload.workload.vote_slots.slots
+      workload_vote_slots_present: is_set(payload.workload.vote_slots)
+      claims_present: is_set(payload.claims)
+  otel_pq_wap_service:
+    events: [OTEL_PQ_WAP_SERVICE]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+  otel_pq_validation_batch:
+    events: [OTEL_PQ_VALIDATION_BATCH]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      members_process_id: pluck(payload.members, process_id)
+      members_id: pluck(payload.members, id)
+  otel_orbit_context:
+    events: [OTEL_ORBIT_CONTEXT]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      chain_genesis_validators_root: payload.chain.genesis_validators_root
+      chain_genesis_time_unix_seconds: payload.chain.genesis_time_unix_seconds
+      chain_slot_duration_ns: payload.chain.slot_duration_ns
+      fork_digest: payload.fork_digest
+      client_revision: payload.client_revision
+      instrumentation_revision: payload.instrumentation_revision
+      deployment_ref: payload.deployment_ref
+      clock_source_process_id: payload.clock.source_process_id
+      clock_wall_resolution_ns: payload.clock.wall_resolution_ns
+      clock_monotonic_resolution_ns: payload.clock.monotonic_resolution_ns
+      clock_monotonic_origin: payload.clock.monotonic_origin
+      duty_hook_status: payload.hooks.duty.status
+      duty_hook_description: payload.hooks.duty.description
+      packing_hook_status: payload.hooks.packing.status
+      packing_hook_description: payload.hooks.packing.description
+      verification_hook_status: payload.hooks.verification.status
+      verification_hook_description: payload.hooks.verification.description
+      signature_limits_total: payload.signature_limits.total
+      signature_limits_orbit: payload.signature_limits.orbit
+      signature_limits_attester_slashing: payload.signature_limits.attester_slashing
+      signature_limits_xmss_signature_bytes: payload.signature_limits.xmss_signature_bytes
+  otel_orbit_duty_scheduled:
+    events: [OTEL_ORBIT_DUTY_SCHEDULED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      duty_process_id: payload.duty.process_id
+      duty_id: payload.duty.id
+      revision: payload.revision
+      slot: payload.slot
+      proposer_index: payload.proposer_index
+      known_date_time: nanos(payload.known.unix_ns)
+      known_mono_ns: payload.known.mono_ns
+      known_process_id: payload.known.process_id
+      scheduled_publish_date_time: nanos(payload.scheduled_publish_unix_ns)
+  otel_orbit_duty_completed:
+    events: [OTEL_ORBIT_DUTY_COMPLETED]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      duty_process_id: payload.duty.process_id
+      duty_id: payload.duty.id
+      revision: payload.revision
+      slot: payload.slot
+      proposer_index: payload.proposer_index
+      closed_date_time: nanos(payload.closed.at.unix_ns)
+      closed_mono_ns: payload.closed.at.mono_ns
+      closed_process_id: payload.closed.at.process_id
+      closed_cause: payload.closed.cause
+      outcome: payload.outcome
+      reason: payload.reason
+      error_type: payload.error_type
+      proposal_attempt_process_id: payload.proposal_attempt.reference.process_id
+      proposal_attempt_id: payload.proposal_attempt.reference.id
+      proposal_attempt_missing: payload.proposal_attempt.missing
+      block_root: payload.block_root.root
+      block_root_missing: payload.block_root.missing
+      cl_publication_process_id: payload.cl_publication.reference.process_id
+      cl_publication_id: payload.cl_publication.reference.id
+      cl_publication_missing: payload.cl_publication.missing
+      published_at_date_time: nanos(payload.published_at.time.unix_ns)
+      published_at_mono_ns: payload.published_at.time.mono_ns
+      published_at_process_id: payload.published_at.time.process_id
+      published_at_missing: payload.published_at.missing
+      deadline_date_time: nanos(payload.deadline_unix_ns)
+  otel_orbit_proposal_attempt:
+    events: [OTEL_ORBIT_PROPOSAL_ATTEMPT]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      attempt_process_id: payload.attempt.process_id
+      attempt_id: payload.attempt.id
+      duty_process_id: payload.duty.duty.process_id
+      duty_id: payload.duty.duty.id
+      duty_missing: payload.duty.missing
+      duty_revision: payload.duty.revision
+      slot: payload.slot
+      proposer_index: payload.proposer_index
+      closed_date_time: nanos(payload.closed.at.unix_ns)
+      closed_mono_ns: payload.closed.at.mono_ns
+      closed_process_id: payload.closed.at.process_id
+      closed_cause: payload.closed.cause
+      outcome: payload.outcome
+      reason: payload.reason
+      error_type: payload.error_type
+      parent_root: payload.parent_root.root
+      parent_root_missing: payload.parent_root.missing
+      candidate_root: payload.candidate_root.root
+      candidate_root_missing: payload.candidate_root.missing
+      packing_selection_cut_date_time: nanos(payload.packing.selection_cut.time.unix_ns)
+      packing_selection_cut_mono_ns: payload.packing.selection_cut.time.mono_ns
+      packing_selection_cut_process_id: payload.packing.selection_cut.time.process_id
+      packing_selection_cut_missing: payload.packing.selection_cut.missing
+      packing_started_date_time: nanos(payload.packing.started.time.unix_ns)
+      packing_started_mono_ns: payload.packing.started.time.mono_ns
+      packing_started_process_id: payload.packing.started.time.process_id
+      packing_started_missing: payload.packing.started.missing
+      packing_finished_date_time: nanos(payload.packing.finished.time.unix_ns)
+      packing_finished_mono_ns: payload.packing.finished.time.mono_ns
+      packing_finished_process_id: payload.packing.finished.time.process_id
+      packing_finished_missing: payload.packing.finished.missing
+      packing_outcome: payload.packing.outcome
+      packing_eligible_scope: payload.packing.eligible.scope
+      packing_eligible_core: payload.packing.eligible.core.count
+      packing_eligible_core_missing: payload.packing.eligible.core.missing
+      packing_eligible_orbit: payload.packing.eligible.orbit.count
+      packing_eligible_orbit_missing: payload.packing.eligible.orbit.missing
+      packing_selected_core: payload.packing.selected.core.count
+      packing_selected_core_missing: payload.packing.selected.core.missing
+      packing_selected_orbit: payload.packing.selected.orbit.count
+      packing_selected_orbit_missing: payload.packing.selected.orbit.missing
+      packing_attester_slashing_selected: payload.packing.attester_slashing.selected.count
+      packing_attester_slashing_selected_missing: payload.packing.attester_slashing.selected.missing
+      packing_attester_slashing_reserved: payload.packing.attester_slashing.reserved.count
+      packing_attester_slashing_reserved_missing: payload.packing.attester_slashing.reserved.missing
+      packing_ordinary_limit: payload.packing.ordinary_limit.count
+      packing_ordinary_limit_missing: payload.packing.ordinary_limit.missing
+  otel_orbit_block_verification:
+    events: [OTEL_ORBIT_BLOCK_VERIFICATION]
+    telemetry: true
+    roots: [payload.envelope]
+    require: *telemetry
+    columns:
+      attempt_process_id: payload.attempt.process_id
+      attempt_id: payload.attempt.id
+      slot: payload.slot
+      block_root: payload.block_root.root
+      block_root_missing: payload.block_root.missing
+      cl_processing_process_id: payload.cl_processing.reference.process_id
+      cl_processing_id: payload.cl_processing.reference.id
+      cl_processing_missing: payload.cl_processing.missing
+      closed_date_time: nanos(payload.closed.at.unix_ns)
+      closed_mono_ns: payload.closed.at.mono_ns
+      closed_process_id: payload.closed.at.process_id
+      closed_cause: payload.closed.cause
+      outcome: payload.outcome
+      reason: payload.reason
+      error_type: payload.error_type
+      started_date_time: nanos(payload.started.time.unix_ns)
+      started_mono_ns: payload.started.time.mono_ns
+      started_process_id: payload.started.time.process_id
+      started_missing: payload.started.missing
+      finished_date_time: nanos(payload.finished.time.unix_ns)
+      finished_mono_ns: payload.finished.time.mono_ns
+      finished_process_id: payload.finished.time.process_id
+      finished_missing: payload.finished.missing
+      counts_coverage: payload.counts_coverage
+      input_signatures: payload.input_signatures.count
+      input_signatures_missing: payload.input_signatures.missing
+      fresh_verifications: payload.fresh_verifications.count
+      fresh_verifications_missing: payload.fresh_verifications.missing
+      cache_hits: payload.cache_hits.count
+      cache_hits_missing: payload.cache_hits.missing

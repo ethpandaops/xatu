@@ -90,7 +90,7 @@ async fn main() {
         #[cfg(feature = "server")]
         Command::Server(args) => xatu_server::run(args, log).await,
         #[cfg(feature = "sentry")]
-        Command::Sentry(args) => xatu_sentry::run(args, log).await,
+        Command::Sentry(args) => Box::pin(xatu_sentry::run(args, log)).await,
         #[cfg(feature = "cannon")]
         Command::Cannon(args) => xatu_cannon::run(args, log).await,
         #[cfg(feature = "mimicry")]

@@ -1,5 +1,5 @@
 use anyhow::{Result, anyhow};
-use types::IndexedAttestationRef;
+use types::{IndexedAttestationRef, SignedBeaconBlock};
 use xatu_ethereum::beacon_block::SignedBlock;
 use xatu_proto::xatu::{
     DecoratedEvent,
@@ -13,7 +13,7 @@ use crate::{
     beacon::{Block, E},
     convert::{address, root, ssz_hex},
     events::Ctx,
-    util::u64v,
+    util::{hex0x, u64v},
 };
 
 pub(super) fn attester_slashing_events(ctx: &Ctx, block: &Block) -> Vec<DecoratedEvent> {
@@ -117,7 +117,7 @@ fn attester_slashings(b: &SignedBlock<E>) -> Vec<v1::AttesterSlashingV2> {
                 }),
                 original_data_index: None,
             }),
-            signature: ssz_hex(a.signature()),
+            signature: a.signature().map_or_else(|_| String::new(), ssz_hex),
         })
     }
     b.attester_slashings()
@@ -129,24 +129,38 @@ fn attester_slashings(b: &SignedBlock<E>) -> Vec<v1::AttesterSlashingV2> {
         .collect()
 }
 
+const ZERO_BLS_SIGNATURE: [u8; 96] = [0; 96];
+
 fn proposer_slashings(b: &SignedBlock<E>) -> Vec<v1::ProposerSlashingV2> {
-    let header = |h: &types::SignedBeaconBlockHeader| {
+    let header = |h: &types::BeaconBlockHeader, signature: String| {
         Some(v1::SignedBeaconBlockHeaderV2 {
             message: Some(v1::BeaconBlockHeaderV2 {
-                slot: u64v(h.message.slot.as_u64()),
-                proposer_index: u64v(h.message.proposer_index),
-                parent_root: root(&h.message.parent_root),
-                state_root: root(&h.message.state_root),
-                body_root: root(&h.message.body_root),
+                slot: u64v(h.slot.as_u64()),
+                proposer_index: u64v(h.proposer_index),
+                parent_root: root(&h.parent_root),
+                state_root: root(&h.state_root),
+                body_root: root(&h.body_root),
             }),
-            signature: ssz_hex(&h.signature),
+            signature,
         })
     };
+    if let SignedBlock::Lighthouse(SignedBeaconBlock::Pq(b)) = b {
+        return b
+            .message
+            .body
+            .proposer_slashings
+            .iter()
+            .map(|s| v1::ProposerSlashingV2 {
+                signed_header_1: header(&s.signed_header_1.message, hex0x(&ZERO_BLS_SIGNATURE)),
+                signed_header_2: header(&s.signed_header_2.message, hex0x(&ZERO_BLS_SIGNATURE)),
+            })
+            .collect();
+    }
     b.proposer_slashings()
         .iter()
         .map(|s| v1::ProposerSlashingV2 {
-            signed_header_1: header(&s.signed_header_1),
-            signed_header_2: header(&s.signed_header_2),
+            signed_header_1: header(&s.signed_header_1.message, ssz_hex(&s.signed_header_1.signature)),
+            signed_header_2: header(&s.signed_header_2.message, ssz_hex(&s.signed_header_2.signature)),
         })
         .collect()
 }

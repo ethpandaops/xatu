@@ -46,6 +46,7 @@ fn block_data(block: BeaconBlockRef<'_, Spec>, event: ev2::EventBlockV2) -> Bloc
         BeaconBlockRef::Electra(m) => ssz(m, &m.body),
         BeaconBlockRef::Fulu(m) => ssz(m, &m.body),
         BeaconBlockRef::Gloas(m) => ssz(m, &m.body),
+        BeaconBlockRef::Pq(m) => ssz(m, &m.body),
         BeaconBlockRef::Heze(m) => ssz(m, &m.body),
     };
     let transactions = block
@@ -158,4 +159,57 @@ pub(crate) async fn fetch(
         .map(|r| SignedBlock::Lighthouse(r.data))
     };
     block.map(Some).map_err(eth2::Error::InvalidJson)
+}
+
+#[cfg(test)]
+mod tests {
+    use types::SignedBeaconBlockPq;
+    use xatu_proto::xatu::eth::v2::{BlockVersion, event_block_v2::Message};
+
+    use super::*;
+
+    #[test]
+    fn pq_blocks_convert_with_their_xmss_signatures_and_proof() {
+        let raw = include_str!("../../../pkg/proto/eth/testdata/pq_signed_beacon_block.json");
+        let json: serde_json::Value = serde_json::from_str(raw).unwrap();
+        let block = SignedBlock::Lighthouse(SignedBeaconBlock::Pq(
+            serde_json::from_str::<SignedBeaconBlockPq<Spec>>(raw).unwrap(),
+        ));
+        let data = convert(&block).unwrap();
+        assert_eq!((data.version, data.slot), (ForkName::Pq, 10617));
+        assert_eq!(data.event.version, BlockVersion::Pq as i32);
+        assert_eq!(data.event.signature, json["signature"].as_str().unwrap());
+        let Some(Message::PqBlock(m)) = data.event.message else {
+            panic!("not a pq block");
+        };
+        let body = m.body.unwrap();
+        let want = &json["message"]["body"];
+        assert_eq!(body.proof, want["proof"].as_str().unwrap());
+        assert_eq!(body.attestations[0].signature, "");
+        assert_eq!(
+            body.proposer_slashings[0]
+                .signed_header_2
+                .as_ref()
+                .unwrap()
+                .signature,
+            want["proposer_slashings"][0]["signed_header_2"]["signature"]
+                .as_str()
+                .unwrap()
+        );
+        assert_eq!(
+            body.attester_slashings[0].attestation_2.as_ref().unwrap().proof,
+            "0x0304"
+        );
+        assert_eq!(
+            body.signed_execution_payload_bid.unwrap().signature,
+            want["signed_execution_payload_bid"]["signature"]
+                .as_str()
+                .unwrap()
+        );
+        let requests = body.parent_execution_requests.unwrap();
+        assert_eq!(
+            requests.voluntary_exits[0].pubkey.as_ref().unwrap().value,
+            format!("0x{}", "66".repeat(32))
+        );
+    }
 }

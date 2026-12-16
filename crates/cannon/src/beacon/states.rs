@@ -71,7 +71,7 @@ impl BeaconNode {
             .try_get_with(state_id.to_string(), async {
                 let _permit = self.state_sem.acquire().await?;
                 let start = Instant::now();
-                let reduced = match self.fetch_state_ssz(state_id, &["gloas", "heze"]).await? {
+                let reduced = match self.fetch_state_ssz(state_id, &["gloas", "pq", "heze"]).await? {
                     (version, bytes) if version == "heze" => heze::BeaconState::<E>::from_ssz_bytes(&bytes)
                         .map(|s| GloasEpochState::from_heze(&s))
                         .map_err(|e| anyhow!("failed to decode beacon state {state_id}: {e:?}"))?,

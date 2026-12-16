@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 use tracing::Instrument;
 use types::{PayloadAttestationMessage, SignedExecutionPayloadBidGloas, SignedProposerPreferences};
 use xatu_common::output::{Sink, SinkErrorLimiter};
-use xatu_proto::xatu::{DecoratedEvent, event::Name};
+use xatu_proto::xatu::{ClientMeta, DecoratedEvent, event::Name};
 
 use super::Sentry;
 use crate::{
@@ -78,10 +78,17 @@ impl Dispatcher {
     }
 
     async fn send(&self, event: DecoratedEvent) {
-        let network = event
-            .meta
-            .as_ref()
-            .and_then(|m| m.client.as_ref())
+        let event_type = self.record(&event, event.meta.as_ref().and_then(|m| m.client.as_ref()));
+        let event = Arc::new(event);
+        for (i, sink) in self.sinks.iter().enumerate() {
+            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await {
+                self.log_sink_error(i, event_type, &e);
+            }
+        }
+    }
+
+    pub(super) fn record(&self, event: &DecoratedEvent, client: Option<&ClientMeta>) -> i32 {
+        let network = client
             .and_then(|c| c.ethereum.as_ref())
             .and_then(|e| e.network.as_ref())
             .map_or(0, |n| n.id);
@@ -94,21 +101,24 @@ impl Dispatcher {
         let name = Name::try_from(event_type).map_or(NETWORK_NAME_UNKNOWN, |n| n.as_str_name());
         self.decorated.with_label_values(&[name, &network]).inc();
         self.exported.fetch_add(1, Ordering::Relaxed);
-        let event = Arc::new(event);
-        for (i, sink) in self.sinks.iter().enumerate() {
-            if let Err(e) = sink.handle_new_decorated_event(event.clone()).await
-                && let Some(suppressed) = self.sink_suppress[i].allow()
-            {
-                tracing::error!(
-                    module = "sentry",
-                    error = %e,
-                    sink = sink.sink_type(),
-                    event_type = event_type,
-                    suppressed,
-                    "Failed to send event to sink"
-                );
-            }
+        event_type
+    }
+
+    pub(super) fn log_sink_error(&self, i: usize, event_type: i32, e: &anyhow::Error) {
+        if let Some(suppressed) = self.sink_suppress[i].allow() {
+            tracing::error!(
+                module = "sentry",
+                error = %e,
+                sink = self.sinks[i].sink_type(),
+                event_type = event_type,
+                suppressed,
+                "Failed to send event to sink"
+            );
         }
+    }
+
+    pub(super) fn sinks(&self) -> &[Arc<dyn Sink>] {
+        &self.sinks
     }
 
     fn stream_counter(&self, topic: &str) -> Arc<AtomicU64> {
@@ -459,7 +469,7 @@ impl Sentry {
                     let (root, slot) = (b.block, b.slot.as_u64());
                     self.spawn_task(async move {
                         tokio::time::sleep(Duration::from_secs(1)).await;
-                        me.fetch_and_emit_beacon_blobs(root, slot).await;
+                        Box::pin(me.fetch_and_emit_beacon_blobs(root, slot)).await;
                     });
                 }
                 let converted = events::block(&w, now, b);
@@ -468,7 +478,7 @@ impl Sentry {
                 let root = b.block;
                 self.spawn_task(async move {
                     tokio::time::sleep(Duration::from_secs(1)).await;
-                    me.fetch_and_emit_block(root, stamp).await;
+                    Box::pin(me.fetch_and_emit_block(root, stamp)).await;
                 });
                 return Ok(());
             }

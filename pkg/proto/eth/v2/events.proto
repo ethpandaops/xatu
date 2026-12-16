@@ -27,6 +27,8 @@ enum BlockVersion {
 
   GLOAS = 8;
 
+  PQ = 9;
+
   // Heze blocks are carried in the Gloas block message, without eth1_data
   // and deposits (EIP-8015).
   HEZE = 10;
@@ -73,6 +75,8 @@ message EventBlockV2 {
     v2.BeaconBlockFulu fulu_block = 9 [ json_name = "FULU" ];
 
     v2.BeaconBlockGloas gloas_block = 10 [ json_name = "GLOAS" ];
+
+    v2.BeaconBlockPq pq_block = 11 [ json_name = "PQ" ];
   }
 
   string signature = 5;

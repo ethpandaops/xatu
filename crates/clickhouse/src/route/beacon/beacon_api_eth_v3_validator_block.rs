@@ -1,4 +1,4 @@
-use xatu_proto::xatu::eth::v2::BlockVersion;
+use xatu_proto::xatu::eth::v2::{BlockVersion, event_block_v2::Message};
 
 use crate::route::blocks::{Exec, view};
 use crate::route::generated::beacon_api_eth_v3_validator_block::Batch;
@@ -27,7 +27,8 @@ impl Flatten for Batch {
         let Some(Data::EthV3ValidatorBlock(p)) = &event.data else {
             return Err(invalid("nil eth_v3_validator_block payload"));
         };
-        let Some(block) = view(p.message.as_ref()) else {
+        let message = p.message.as_ref().filter(|m| !matches!(m, Message::PqBlock(_)));
+        let Some(block) = view(message) else {
             return Err(invalid("nil Message"));
         };
         self.updated_date_time.push(now_secs());

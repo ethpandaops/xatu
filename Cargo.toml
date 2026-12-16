@@ -26,16 +26,16 @@ xatu-frametx = { path = "crates/frametx" }
 xatu-run = { path = "crates/run", default-features = false }
 xatu-testutil = { path = "crates/testutil" }
 
-eth2 = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
-types = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
-slot_clock = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
+eth2 = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
+types = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
+slot_clock = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
 # Xatu re-encodes BLS keys and signatures but never verifies them. fake_crypto keeps them as their
 # compressed bytes, where the blst backend decompresses and curve-checks every point on decode. Every
 # crate that links Lighthouse's types depends on bls directly, so that a standalone build of one
 # crate gets the same backend as the xatu binary instead of whatever feature unification picks.
-bls = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3", features = ["fake_crypto"] }
-state_processing = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
-kzg = { git = "https://github.com/sigp/lighthouse", tag = "v8.3.3" }
+bls = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31", features = ["fake_crypto"] }
+state_processing = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
+kzg = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
 discv5 = "0.12"
 ethereum_ssz = "0.10"
 tree_hash = "0.12"
@@ -95,7 +95,7 @@ opentelemetry = { version = "0.33.1", default-features = false, features = ["tra
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "gzip-http", "internal-logs"] }
 opentelemetry-http = { version = "0.33.1", default-features = false }
-opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic-messages", "trace"] }
+opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic", "gen-tonic-messages", "trace", "logs", "metrics"] }
 uuid = { version = "1.18", features = ["v4"] }
 zstd = "0.13"
 alloy-rlp = "0.3.12"

@@ -26,7 +26,9 @@ impl Deriver {
             .beacon
             .sync_committee_state_epoch(position.next)
             .context("failed to get sync committee period boundary")?;
-        let process = position.next == boundary || position.direction == Direction::Backfill;
+        let sync_committees_removed = meta.fork_epoch("pq").is_some_and(|pq| boundary >= pq);
+        let process = (position.next == boundary || position.direction == Direction::Backfill)
+            && !sync_committees_removed;
         if process {
             let period = boundary / per;
             let committee = ctx

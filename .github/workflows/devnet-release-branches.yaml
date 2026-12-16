@@ -8,7 +8,9 @@ name: Devnet release branches
 #
 # A devnet's network is <class>-<dir>, or just <dir> when it already starts
 # with <class>-, for each kubernetes/<dir> in a non-archived
-# ethpandaops/<class>-devnets repo (template-devnets excluded).
+# ethpandaops/<class>-devnets repo (template-devnets excluded), and
+# <family>-<name> for each networks/<family>/<name>/network.yaml in
+# ethpandaops/ethereum-devnets, which holds every family in one repo.
 #
 # A missing branch is cut from master.
 #
@@ -23,7 +25,10 @@ name: Devnet release branches
 # workflows. Everything else runs with GITHUB_TOKEN, which lists the org's
 # public repos only; the private *-devnets repos (lean-devnets,
 # forkchoice-devnets) have no kubernetes/ directory, so no networks are
-# missed. The App token is only requested when a branch is missing.
+# missed. ethereum-devnets is private, so it is read with a second App token
+# scoped to it with contents read only; without that token (the App isn't
+# installed on it) the job fails after creating the other branches. The write
+# token is only requested when a branch is missing.
 on:
   schedule:
     - cron: '23 * * * *'
@@ -46,10 +51,22 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Get ethereum-devnets read token
+        id: devnets-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          owner: ethpandaops
+          repositories: ethereum-devnets
+          permission-contents: read
+
       - name: Find missing release branches
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          DEVNETS_TOKEN: ${{ steps.devnets-token.outputs.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -58,7 +75,7 @@ jobs:
 
           repos=$(gh api --paginate "orgs/${org}/repos?per_page=100" --jq '.[]
             | select(.name | endswith("-devnets")) | select(.archived | not)
-            | select(.name != "template-devnets") | .name' | sort)
+            | select(.name != "template-devnets") | select(.name != "ethereum-devnets") | .name' | sort)
 
           existing=$(gh api --paginate "repos/${REPO}/git/matching-refs/heads/release/" --jq '.[].ref')
           master=$(gh api "repos/${REPO}/git/ref/heads/master" --jq '.object.sha')
@@ -87,6 +104,26 @@ jobs:
               echo "${class} ${network}" >> "$RUNNER_TEMP/networks.txt"
             done
           done
+
+          # ethereum-devnets: networks/<family>/<name>/network.yaml is the
+          # network <family>-<name>.
+          if [[ -z ${DEVNETS_TOKEN:-} ]]; then
+            echo "::error::ethereum-devnets: no read token; is the ethpandaops-ci App installed on it?"
+            failed=1
+          elif ! tree=$(GH_TOKEN=$DEVNETS_TOKEN gh api "repos/${org}/ethereum-devnets/git/trees/HEAD?recursive=1" \
+              --jq 'if .truncated then error("tree truncated") else .tree[].path end' 2>&1); then
+            echo "::error::ethereum-devnets: ${tree}"
+            failed=1
+          else
+            while IFS=/ read -r _ family name _; do
+              network="${family}-${name}"
+              if [[ ! $network =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
+                echo "::warning::ethereum-devnets: skipping networks/${family}/${name}, ${network} is not a valid network name"
+                continue
+              fi
+              echo "${family} ${network}" >> "$RUNNER_TEMP/networks.txt"
+            done < <(grep -E '^networks/[^/]+/[^/]+/network\.yaml$' <<<"$tree" || true)
+          fi
 
           all_networks=$(cat "$RUNNER_TEMP/networks.txt")
           : > "$RUNNER_TEMP/plan.tsv"

@@ -425,10 +425,6 @@ pub(super) mod tests {
         SignedBeaconBlock::with_empty_signature(block)
     }
 
-    fn block_ssz(spec: &ChainSpec, slot: u64, builds_on: u8, payload: u8) -> Vec<u8> {
-        block(spec, slot, builds_on, payload).as_ssz_bytes()
-    }
-
     fn chain(spec: &ChainSpec, next_builds_on: Option<u8>) -> HashMap<u64, Vec<u8>> {
         let first = block(spec, SLOT, PARENT_PAYLOAD, PAYLOAD);
         let mut blocks = HashMap::from([(SLOT, first.as_ssz_bytes())]);
@@ -478,16 +474,15 @@ pub(super) mod tests {
         network: &str,
     ) -> Arc<crate::beacon::BeaconNode> {
         let block_fork = if fork == "heze" {
-            types::ForkName::Heze
+            ForkName::Heze
         } else {
-            types::ForkName::Gloas
+            ForkName::Gloas
         };
         let headers: HashMap<String, (u64, types::Hash256)> = blocks
             .values()
             .map(|bytes| {
                 let block = crate::beacon::Block::new(
-                    xatu_ethereum::beacon_block::SignedBlock::from_ssz_bytes_by_fork(bytes, block_fork)
-                        .unwrap(),
+                    SignedBlock::from_ssz_bytes_by_fork(bytes, block_fork).unwrap(),
                 );
                 (
                     format!("{:?}", block.root),

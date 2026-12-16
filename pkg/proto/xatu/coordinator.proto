@@ -269,6 +269,9 @@ enum CannonType {
 
   // PQ (EIP-8558) attestation signatures per block.
   BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY = 69;
+
+  // PQ (EIP-8205) validator and builder preregistrations.
+  BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION = 70;
 }
 
 message BackfillingCheckpointMarker {
@@ -398,6 +401,10 @@ message CannonLocationEthV1BeaconStateAttestingSet {
 }
 
 message CannonLocationEthV2BeaconBlockPqAttestationSummary {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV1BeaconStatePreregistration {
   BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
 }
 
@@ -677,6 +684,10 @@ message CannonLocation {
     // PQ (EIP-8558) attestation signatures per block.
     CannonLocationEthV2BeaconBlockPqAttestationSummary eth_v2_beacon_block_pq_attestation_summary = 72
         [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY" ];
+
+    // PQ (EIP-8205) validator and builder preregistrations.
+    CannonLocationEthV1BeaconStatePreregistration eth_v1_beacon_state_preregistration = 73
+        [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION" ];
   }
 }
 

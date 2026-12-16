@@ -292,7 +292,12 @@ impl Deriver {
         let slot_events = match source {
             Events::Slots(slot_events) => slot_events,
             Events::Api(epoch_events) => return epoch_events(&self.ctx, epoch).await,
-            Events::GloasState(state_events) => return self.gloas_state_events(epoch, state_events).await,
+            Events::GloasState(state_events) => {
+                return self.gloas_state_events(epoch, state_events, false).await;
+            }
+            Events::GloasStateWithPrevious(state_events) => {
+                return self.gloas_state_events(epoch, state_events, true).await;
+            }
         };
         let spe = self.ctx.slots_per_epoch();
         let mut all = Vec::new();

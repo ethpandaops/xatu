@@ -185,6 +185,7 @@ derivers:
     # ── PQ (EIP-8558) Orbit beacon state ──
     # Reads the same per-epoch beacon state download as the Gloas state derivers.
     beaconStateAttestingSet:                 { enabled: true }   # one summary row per epoch, plus the core and orbit when they change
+    beaconStatePreregistration:              { enabled: true }   # changes only; also reads the previous epoch's state
     # ── Gloas (EIP-7928) block access lists ──
     # Busy networks produce tens of thousands of rows per slot, so an epoch is
     # sent to the outputs in batches of at most maxRowsPerBatch rows. The

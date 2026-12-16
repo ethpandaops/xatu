@@ -557,6 +557,15 @@ tables:
       - payload.withdrawable_epoch
       - additional.epoch.number
       - additional.position_in_queue
+  canonical_beacon_state_preregistration:
+    events: [BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION]
+    require:
+      - additional.epoch.number
+      - payload.kind
+      - payload.change
+      - payload.pubkey
+      - payload.withdrawal_credentials
+      - payload.expiry_epoch
   canonical_beacon_state_ptc_member:
     events: [BEACON_API_ETH_V1_BEACON_STATE_PTC_MEMBER]
     require:

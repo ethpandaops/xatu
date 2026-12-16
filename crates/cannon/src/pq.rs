@@ -11,9 +11,10 @@ use xatu_proto::xatu::{
 
 use crate::{
     beacon::E,
+    convert::root,
     events::Ctx,
     gloas::StateInput,
-    util::{boolv, u64v},
+    util::{boolv, hex0x, u64v},
 };
 
 pub(crate) struct AttestingSet {
@@ -23,10 +24,20 @@ pub(crate) struct AttestingSet {
     pub(crate) orbit_candidate_count: u64,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Preregistration {
+    pub(crate) pubkey: String,
+    pub(crate) withdrawal_credentials: String,
+    pub(crate) vrf_root: String,
+    pub(crate) expiry_epoch: u64,
+}
+
 pub(crate) struct PqEpochState {
     pub(crate) attesting_sets: Vec<AttestingSet>,
     pub(crate) core_entry_balance: u64,
     pub(crate) effective_balances: Vec<u64>,
+    pub(crate) validator_preregistrations: Vec<Preregistration>,
+    pub(crate) builder_preregistrations: Vec<Preregistration>,
 }
 
 impl PqEpochState {
@@ -47,6 +58,26 @@ impl PqEpochState {
                 .collect(),
             core_entry_balance: s.core_entry_balance,
             effective_balances: s.validators.iter().map(|v| v.effective_balance).collect(),
+            validator_preregistrations: s
+                .validator_preregistrations
+                .iter()
+                .map(|p| Preregistration {
+                    pubkey: hex0x(p.pubkey.as_bytes()),
+                    withdrawal_credentials: root(&p.withdrawal_credentials),
+                    vrf_root: hex0x(p.vrf_root.as_slice()),
+                    expiry_epoch: p.expiry_epoch.as_u64(),
+                })
+                .collect(),
+            builder_preregistrations: s
+                .builder_preregistrations
+                .iter()
+                .map(|p| Preregistration {
+                    pubkey: hex0x(p.pubkey.as_bytes()),
+                    withdrawal_credentials: root(&p.withdrawal_credentials),
+                    vrf_root: String::new(),
+                    expiry_epoch: p.expiry_epoch.as_u64(),
+                })
+                .collect(),
         })
     }
 
@@ -183,6 +214,100 @@ fn attesting_set_data(state: &PqEpochState, epoch: u64) -> Result<x::AttestingSe
     })
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct PreregistrationChange<'a> {
+    kind: &'static str,
+    change: &'static str,
+    position: usize,
+    preregistration: &'a Preregistration,
+}
+
+fn preregistration_changes<'a>(
+    kind: &'static str,
+    epoch: u64,
+    current: &'a [Preregistration],
+    previous: &'a [Preregistration],
+) -> Vec<PreregistrationChange<'a>> {
+    let now: HashSet<&Preregistration> = current.iter().collect();
+    let before: HashSet<&Preregistration> = previous.iter().collect();
+    let removed = previous
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !now.contains(p))
+        .map(|(position, p)| PreregistrationChange {
+            kind,
+            change: if p.expiry_epoch <= epoch {
+                "expired"
+            } else {
+                "consumed"
+            },
+            position,
+            preregistration: p,
+        });
+    let added = current
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !before.contains(p))
+        .map(|(position, p)| PreregistrationChange {
+            kind,
+            change: "added",
+            position,
+            preregistration: p,
+        });
+    removed.chain(added).collect()
+}
+
+pub(crate) fn preregistrations(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec<DecoratedEvent>> {
+    let state = input
+        .state
+        .pq
+        .as_ref()
+        .ok_or_else(|| anyhow!("beacon state {} is not a pq state", input.state_id))?;
+    let (previous_id, previous) = match input.previous {
+        Some((id, previous)) => (id, previous.pq.as_ref()),
+        None => ("", None),
+    };
+    let none = Vec::new();
+    let (previous_validators, previous_builders) = previous.map_or((&none, &none), |p| {
+        (&p.validator_preregistrations, &p.builder_preregistrations)
+    });
+    let epoch = input.epoch;
+    let changes = preregistration_changes(
+        "validator",
+        epoch,
+        &state.validator_preregistrations,
+        previous_validators,
+    )
+    .into_iter()
+    .chain(preregistration_changes(
+        "builder",
+        epoch,
+        &state.builder_preregistrations,
+        previous_builders,
+    ));
+    Ok(changes
+        .map(|c| {
+            ctx.event(
+                Name::BeaconApiEthV1BeaconStatePreregistration,
+                D::EthV1BeaconStatePreregistration(x::PreregistrationData {
+                    kind: c.kind.to_string(),
+                    change: c.change.to_string(),
+                    pubkey: c.preregistration.pubkey.clone(),
+                    withdrawal_credentials: c.preregistration.withdrawal_credentials.clone(),
+                    vrf_root: c.preregistration.vrf_root.clone(),
+                    expiry_epoch: u64v(c.preregistration.expiry_epoch),
+                    position: u64v(c.position as u64),
+                }),
+                AD::EthV1BeaconStatePreregistration(cm::AdditionalEthV1BeaconStatePreregistrationData {
+                    epoch: ctx.epoch_v2(epoch),
+                    state_id: input.state_id.to_string(),
+                    previous_state_id: previous_id.to_string(),
+                }),
+            )
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,6 +328,8 @@ mod tests {
             attesting_sets: sets,
             core_entry_balance: 7 * GWEI,
             effective_balances: (0..10).map(|i| (32 + i) * GWEI).collect(),
+            validator_preregistrations: Vec::new(),
+            builder_preregistrations: Vec::new(),
         }
     }
 
@@ -296,5 +423,34 @@ mod tests {
     fn an_epoch_whose_set_the_state_does_not_hold_or_a_member_outside_the_registry_fails() {
         assert!(attesting_set_data(&state(vec![set(3, &[1], &[])]), 4).is_err());
         assert!(attesting_set_data(&state(vec![set(3, &[11], &[])]), 3).is_err());
+    }
+
+    fn prereg(key: u8, expiry_epoch: u64) -> Preregistration {
+        Preregistration {
+            pubkey: format!("0x{}", format!("{key:02x}").repeat(40)),
+            withdrawal_credentials: format!("0x{}", "01".repeat(32)),
+            vrf_root: format!("0x{}", "02".repeat(40)),
+            expiry_epoch,
+        }
+    }
+
+    #[test]
+    fn preregistrations_removed_before_their_expiry_were_consumed_and_after_it_expired() {
+        let previous = [prereg(1, 9), prereg(2, 30), prereg(3, 40)];
+        let current = [prereg(3, 40), prereg(4, 50)];
+
+        let changes: Vec<_> = preregistration_changes("validator", 10, &current, &previous)
+            .into_iter()
+            .map(|c| (c.change, c.position, c.preregistration.expiry_epoch))
+            .collect();
+
+        assert_eq!(
+            changes,
+            [("expired", 0, 9), ("consumed", 1, 30), ("added", 1, 50)]
+        );
+        assert_eq!(
+            preregistration_changes("builder", 10, &current, &current).len(),
+            0
+        );
     }
 }

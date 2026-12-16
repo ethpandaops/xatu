@@ -44,8 +44,8 @@ const FORK_ORDER: &[&str] = &[
     "electra",
     "fulu",
     "gloas",
-    "pq",
     "heze",
+    "pq",
 ];
 
 #[derive(Debug, Clone)]
@@ -106,13 +106,6 @@ struct Metadata {
     node_version: String,
     node_id_hash: String,
     identity: bool,
-}
-
-/// A proposer's public key as the beacon node reports it. Lighthouse widens a 32-byte XMSS key to the BLS width
-/// with 16 leading zero bytes, which a compressed BLS key never has (its first byte sets the compression flag).
-pub(crate) fn duty_pubkey(key: &bls::PublicKeyBytes) -> String {
-    let bytes = key.serialize();
-    xatu_common::bytes::hex0x(bytes.strip_prefix(&[0u8; 16][..]).unwrap_or(&bytes))
 }
 
 pub(crate) struct BeaconNode {

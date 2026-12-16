@@ -368,7 +368,6 @@ fn pq_block(name: &str, finalized: bool) -> DecoratedEvent {
                 "parent_root": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 "state_root": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
                 "body": {
-                    "eth1_data": {"block_hash": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "deposit_root": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
                     "graffiti": "0x6e696d6275732d676574682d3200000000000000000000000000000000000000",
                     "signed_execution_payload_bid": {"message": {"builder_index": "5", "value": "100", "execution_payment": "7"}}
                 }
@@ -403,7 +402,7 @@ fn pq_blocks_fill_the_block_tables_from_their_bid() {
         &json!({
             "slot": 10617,
             "state_root": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-            "eth1_data_block_hash": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "eth1_data_block_hash": "\0".repeat(66),
             "builder_index": 5,
             "payload_present": true,
         }),

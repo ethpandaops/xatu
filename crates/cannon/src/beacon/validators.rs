@@ -12,8 +12,8 @@ use xatu_ethereum::beacon::{self as eth_beacon, error};
 
 use super::BeaconNode;
 
-// `types::Validator` holds the PQ registry entry, so validators are read with the beacon API's own fields: a
-// 48-byte BLS public key, or a 32-byte XMSS key from the PQ fork.
+// Validators are read with the beacon API's own fields and the key kept as the beacon node serves it, since PQ
+// nodes serve XMSS keys in more than one form.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct ValidatorData {
     #[serde(with = "serde_utils::quoted_u64")]

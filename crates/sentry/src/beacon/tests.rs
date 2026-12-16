@@ -5,6 +5,7 @@ use axum::{
     routing::get,
 };
 use serde_json::json;
+use xatu_common::bytes::hex0x;
 
 use super::*;
 
@@ -125,9 +126,9 @@ fn mock_routes(genesis_time: u64) -> Router {
                     }
                     return response;
                 }
-                let block = types::SignedBeaconBlock::<Spec>::with_empty_signature(types::BeaconBlock::empty(
+                let block = types::SignedBeaconBlock::<Spec>::from_block(types::BeaconBlock::empty(
                     &types::ChainSpec::mainnet(),
-                ));
+                ), bls::Signature::empty()).unwrap();
                 Json(json!({"version": "phase0", "execution_optimistic": false, "finalized": false, "data": block}))
                     .into_response()
             }),
@@ -283,7 +284,8 @@ async fn duties_are_ready_when_the_node_has_no_committees_endpoint() {
 
 #[tokio::test]
 async fn proposer_duties_keep_the_keys_the_node_reports() {
-    let xmss = "0xFCF7A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C4C59";
+    let xmss =
+        "0x0000000000000000FCF7A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C4C590123456789ABCDEF";
     let bls =
         "0x93247f2209abcacf57b75a51dafae777f9dd38bc7053d1af526f220a7489a6d3a2753e5f3e8b1cfe39b56f43611df74a";
     let app = mock_routes(genesis_an_hour_ago()).route(
@@ -302,7 +304,7 @@ async fn proposer_duties_keep_the_keys_the_node_reports() {
         .proposer_duties(7)
         .unwrap()
         .iter()
-        .map(|d| (d.slot.as_u64(), d.validator_index, duty_pubkey(&d.pubkey)))
+        .map(|d| (d.slot.as_u64(), d.validator_index, hex0x(&d.pubkey.serialize())))
         .collect();
     assert_eq!(
         duties,

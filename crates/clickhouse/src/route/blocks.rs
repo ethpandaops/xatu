@@ -66,7 +66,10 @@ macro_rules! exec_view {
 }
 
 macro_rules! header {
-    ($b:expr, $body:ident => $exec:expr) => {{
+    ($b:expr, $body:ident => $exec:expr) => {
+        header!($b, $body => $exec, eth1: |x| x.eth1_data.as_ref())
+    };
+    ($b:expr, $body:ident => $exec:expr, eth1: $eth1:expr) => {{
         let b = $b;
         let $body = b.body.as_ref();
         let body = $body;
@@ -75,7 +78,7 @@ macro_rules! header {
             proposer_index: b.proposer_index.as_ref(),
             parent_root: &b.parent_root,
             state_root: &b.state_root,
-            eth1_data: body.and_then(|x| x.eth1_data.as_ref()),
+            eth1_data: body.and_then($eth1),
             graffiti: body.map_or("", |x| x.graffiti.as_str()),
             exec: $exec,
         }
@@ -106,6 +109,6 @@ pub(crate) fn view(message: Option<&Message>) -> Option<BlockView<'_>> {
         )),
         Message::PqBlock(b) => header!(b, body => Exec::Bid(
             body.and_then(|x| x.signed_execution_payload_bid.as_ref())
-        )),
+        ), eth1: |_| None),
     })
 }

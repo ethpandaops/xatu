@@ -71,7 +71,7 @@ impl BeaconNode {
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
         } else if fork == ForkName::Pq {
             serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopePq<E>>>(&bytes)
-                .map(|r| SignedEnvelope::from(r.data))
+                .map(|r| SignedEnvelope::Pq(r.data))
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
         } else {
             serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopeGloas<E>>>(&bytes)
@@ -142,7 +142,7 @@ impl BeaconNode {
     }
 }
 
-pub(crate) fn gloas_bid(block: &SignedBlock<E>) -> Result<&types::ExecutionPayloadBidGloas<E>> {
+pub(crate) fn gloas_bid(block: &SignedBlock<E>) -> Result<&types::ExecutionPayloadBid<E>> {
     match block.execution_payload_bid() {
         Some(b) => Ok(b),
         None if !block.fork_name_unchecked().gloas_enabled() => {

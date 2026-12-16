@@ -973,7 +973,9 @@ pub(crate) mod tests {
             panic!("expected a bellatrix block");
         };
         bellatrix.body.execution_payload.execution_payload.block_number = execution_block;
-        SignedBeaconBlock::with_empty_signature(block).as_ssz_bytes()
+        SignedBeaconBlock::from_block(block, bls::Signature::empty())
+            .unwrap()
+            .as_ssz_bytes()
     }
 
     pub(crate) async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {

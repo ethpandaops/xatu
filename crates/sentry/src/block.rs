@@ -169,7 +169,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pq_blocks_convert_with_their_xmss_signatures_and_proof() {
+    fn pq_blocks_convert_with_their_xmss_signatures() {
         let raw = include_str!("../../../pkg/proto/eth/testdata/pq_signed_beacon_block.json");
         let json: serde_json::Value = serde_json::from_str(raw).unwrap();
         let block = SignedBlock::Lighthouse(SignedBeaconBlock::Pq(
@@ -184,8 +184,10 @@ mod tests {
         };
         let body = m.body.unwrap();
         let want = &json["message"]["body"];
-        assert_eq!(body.proof, want["proof"].as_str().unwrap());
-        assert_eq!(body.attestations[0].signature, "");
+        assert_eq!(
+            body.attestations[0].signature[1],
+            want["attestations"][0]["signature"][1].as_str().unwrap()
+        );
         assert_eq!(
             body.proposer_slashings[0]
                 .signed_header_2
@@ -197,8 +199,14 @@ mod tests {
                 .unwrap()
         );
         assert_eq!(
-            body.attester_slashings[0].attestation_2.as_ref().unwrap().proof,
-            "0x0304"
+            body.attester_slashings[0]
+                .attestation_2
+                .as_ref()
+                .unwrap()
+                .signature[0],
+            want["attester_slashings"][0]["attestation_2"]["signature"][0]
+                .as_str()
+                .unwrap()
         );
         assert_eq!(
             body.signed_execution_payload_bid.unwrap().signature,
@@ -209,7 +217,7 @@ mod tests {
         let requests = body.parent_execution_requests.unwrap();
         assert_eq!(
             requests.voluntary_exits[0].pubkey.as_ref().unwrap().value,
-            format!("0x{}", "66".repeat(32))
+            format!("0x{}", "66".repeat(40))
         );
     }
 }

@@ -190,8 +190,10 @@ impl<E: EthSpec> SignedBlock<E> {
         }
     }
 
+    /// The block's BLS to execution changes, from Capella. PQ blocks have none (EIP-8530).
     pub fn bls_to_execution_changes(&self) -> Option<&[SignedBlsToExecutionChange]> {
         match self {
+            Self::Lighthouse(SignedBeaconBlock::Pq(_)) => Some(&[]),
             Self::Lighthouse(b) => b
                 .message()
                 .body()

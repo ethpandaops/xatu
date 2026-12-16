@@ -91,6 +91,7 @@ pub(crate) mod canonical_beacon_state_randao;
 pub(crate) mod canonical_beacon_sync_committee;
 pub(crate) mod canonical_beacon_sync_committee_reward;
 pub(crate) mod canonical_beacon_validators;
+pub(crate) mod canonical_beacon_validators_pq_keys;
 pub(crate) mod canonical_beacon_validators_pubkeys;
 pub(crate) mod canonical_beacon_validators_withdrawal_credentials;
 pub(crate) mod canonical_execution_address_appearances;
@@ -287,6 +288,7 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         canonical_beacon_sync_committee::route(),
         canonical_beacon_sync_committee_reward::route(),
         canonical_beacon_validators::route(),
+        canonical_beacon_validators_pq_keys::route(),
         canonical_beacon_validators_pubkeys::route(),
         canonical_beacon_validators_withdrawal_credentials::route(),
         canonical_execution_address_appearances::route(),

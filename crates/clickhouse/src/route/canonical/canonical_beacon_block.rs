@@ -199,6 +199,12 @@ impl Flatten for Batch {
             .push(u32_opt(a.transactions_total_bytes.as_ref()));
         self.execution_payload_transactions_total_bytes_compressed
             .push(u32_opt(a.transactions_total_bytes_compressed.as_ref()));
+        self.randao_reveal_size
+            .push(u32_opt(a.randao_reveal_size.as_ref()));
+        self.vrf_value
+            .push((!a.vrf_value.is_empty()).then_some(a.vrf_value.as_str()));
+        self.randao_mix
+            .push((!a.randao_mix.is_empty()).then_some(a.randao_mix.as_str()));
         self.rows += 1;
         Ok(())
     }

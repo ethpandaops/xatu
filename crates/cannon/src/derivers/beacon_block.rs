@@ -14,7 +14,7 @@ use crate::{
     beacon::{Block, E, SharedEnvelope},
     convert::{event_block_v2, gloas_payload_summary, root},
     events::Ctx,
-    util::{boolv, u64v},
+    util::{boolv, hex0x, u64v},
 };
 
 impl Deriver {
@@ -62,6 +62,26 @@ fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> 
         ),
         None => None,
     };
+    if let SignedBlock::Lighthouse(SignedBeaconBlock::Pq(pq)) = b
+        && slot != GENESIS_SLOT
+    {
+        let body = &pq.message.body;
+        let vrf_value = body
+            .randao_reveal
+            .first()
+            .ok_or_else(|| anyhow!("pq block at slot {slot} has an empty VRF proof"))?;
+        let prev_randao = body.signed_execution_payload_bid.message.prev_randao;
+        extra.randao_reveal_size = u64v(body.randao_reveal.as_ssz_bytes().len() as u64);
+        extra.vrf_value = hex0x(vrf_value.as_slice());
+        extra.randao_mix = hex0x(&randao_mix(prev_randao.as_slice(), vrf_value.as_slice()));
+    } else if let SignedBlock::Lighthouse(lighthouse) = b {
+        extra.randao_reveal_size = lighthouse
+            .message()
+            .body()
+            .randao_reveal()
+            .ok()
+            .and_then(|r| u64v(r.as_ssz_bytes().len() as u64));
+    }
     if let Some(txs) = transactions {
         let bytes = txs.concat();
         extra.transactions_count = u64v(txs.len() as u64);
@@ -73,6 +93,19 @@ fn beacon_block(ctx: &Ctx, block: &Block, envelope: Option<&SharedEnvelope>) -> 
         D::EthV2BeaconBlockV2(data),
         AD::EthV2BeaconBlockV2(extra),
     ))
+}
+
+const DOMAIN_RANDAO: [u8; 4] = [2, 0, 0, 0];
+const GENESIS_SLOT: u64 = 0;
+
+fn randao_mix(prev_randao: &[u8], vrf_value: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::new()
+        .chain_update(prev_randao)
+        .chain_update(vrf_value)
+        .chain_update(DOMAIN_RANDAO)
+        .finalize()
+        .into()
 }
 
 fn snappy_len(data: &[u8]) -> Result<u64> {
@@ -97,4 +130,23 @@ fn message_ssz(b: &SignedBlock<E>) -> Result<Vec<u8>> {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use alloy_primitives::hex;
+
+    use super::randao_mix;
+
+    #[test]
+    fn the_randao_mix_is_the_one_the_next_block_bids_on() {
+        let prev_randao = hex!("a70b6f6ab7d67a9bcabbbe4760b52a4831e91779efa59905b2c17d9004129776");
+        let vrf_value =
+            hex!("c53daa19fb47ddc834443ee0435629d48521864308f34ebea7e31939ac039ff21902bb923584aa04");
+
+        assert_eq!(
+            randao_mix(&prev_randao, &vrf_value),
+            hex!("1ee6b66350da975639f44876d39488b8ea15a8c6fecada80bfb56185d3877679")
+        );
+    }
 }

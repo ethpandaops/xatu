@@ -48,6 +48,9 @@ type CanonicalBeaconBlockRow struct {
 	ExecutionPayloadTransactionsTotalBytes *uint32 `ch:"execution_payload_transactions_total_bytes" json:"execution_payload_transactions_total_bytes"`
 	ExecutionPayloadTransactionsTotalBytesCompressed *uint32 `ch:"execution_payload_transactions_total_bytes_compressed" json:"execution_payload_transactions_total_bytes_compressed"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	RandaoRevealSize *uint32 `ch:"randao_reveal_size" json:"randao_reveal_size"`
+	VrfValue *string `ch:"vrf_value" json:"vrf_value"`
+	RandaoMix *string `ch:"randao_mix" json:"randao_mix"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -145,5 +148,14 @@ func (r *CanonicalBeaconBlockRow) ToProto() *CanonicalBeaconBlock {
 		p.ExecutionPayloadTransactionsTotalBytesCompressed = wrapperspb.UInt32(*r.ExecutionPayloadTransactionsTotalBytesCompressed)
 	}
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.RandaoRevealSize != nil {
+		p.RandaoRevealSize = wrapperspb.UInt32(*r.RandaoRevealSize)
+	}
+	if r.VrfValue != nil {
+		p.VrfValue = wrapperspb.String(*r.VrfValue)
+	}
+	if r.RandaoMix != nil {
+		p.RandaoMix = wrapperspb.String(*r.RandaoMix)
+	}
 	return p
 }

@@ -120,6 +120,9 @@ impl Sentry {
             }),
             payload_present: None,
             execution_payload: None,
+            randao_reveal_size: None,
+            vrf_value: String::new(),
+            randao_mix: String::new(),
         };
         let c = Converted {
             name: Name::BeaconApiEthV2BeaconBlockV2,

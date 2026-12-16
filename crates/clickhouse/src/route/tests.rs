@@ -355,6 +355,9 @@ fn pq_block(name: &str, finalized: bool) -> DecoratedEvent {
                     "block_root": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
                     "finalized_when_requested": finalized,
                     "payload_present": true,
+                    "randao_reveal_size": "1320",
+                    "vrf_value": format!("0x{}", "dd".repeat(40)),
+                    "randao_mix": format!("0x{}", "ee".repeat(32)),
                     "slot": {"number": "10617", "start_date_time": "2027-01-15T07:59:48Z"},
                     "epoch": {"number": "331", "start_date_time": "2027-01-15T07:58:00Z"}
                 }
@@ -405,6 +408,9 @@ fn pq_blocks_fill_the_block_tables_from_their_bid() {
             "eth1_data_block_hash": "\0".repeat(66),
             "builder_index": 5,
             "payload_present": true,
+            "randao_reveal_size": 1320,
+            "vrf_value": format!("0x{}", "dd".repeat(40)),
+            "randao_mix": format!("0x{}", "ee".repeat(32)),
         }),
     );
 }
@@ -1014,5 +1020,35 @@ fn pq_execution_requests_write_their_tables() {
             ),
         ),
         &json!({"block_hash": format!("0x{}", "bb".repeat(32)), "pubkey": pubkey, "withdrawal_credentials": credentials}),
+    );
+}
+
+#[test]
+fn validator_pq_keys_write_one_row_per_listed_validator() {
+    let keys = event(json!({
+        "event": {"name": "BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY", "date_time": "2027-01-15T09:05:00Z"},
+        "meta": {"client": {
+            "name": "cannon-1",
+            "ethereum": {"network": {"name": "orbnet"}},
+            "BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY": {
+                "epoch": {"number": "0", "start_date_time": "2027-01-15T09:04:00Z"},
+                "state_id": "0"
+            }
+        }},
+        "BEACON_API_ETH_V1_BEACON_STATE_VALIDATOR_PQ_KEY": {"validators": [
+            {"index": "0", "xmss_pubkey": format!("0x{}", "aa".repeat(40)), "vrf_root": format!("0x{}", "bb".repeat(40))},
+            {"index": "7", "xmss_pubkey": format!("0x{}", "cc".repeat(40)), "vrf_root": format!("0x{}", "dd".repeat(40))}
+        ]}
+    }));
+    let rows = flatten("canonical_beacon_validators_pq_keys", &keys).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_columns(
+        &rows[1],
+        &json!({
+            "epoch": 0,
+            "index": 7,
+            "xmss_pubkey": format!("0x{}", "cc".repeat(40)),
+            "vrf_root": format!("0x{}", "dd".repeat(40)),
+        }),
     );
 }

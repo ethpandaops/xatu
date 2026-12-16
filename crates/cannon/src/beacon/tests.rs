@@ -250,7 +250,13 @@ fn block_root_matches_canonical_root_for_every_fork() {
     ];
     for fork in ForkName::list_all() {
         let spec = fork.make_genesis_spec(ChainSpec::mainnet());
-        let mut block = SignedBeaconBlock::with_empty_signature(BeaconBlock::<E>::empty(&spec));
+        let message = BeaconBlock::<E>::empty(&spec);
+        let mut block = if fork == ForkName::Pq {
+            SignedBeaconBlock::from_block_pq(message, types::XmssSignature::empty())
+        } else {
+            SignedBeaconBlock::from_block(message, bls::Signature::empty())
+        }
+        .unwrap();
         if let Some(list) = transactions_mut(&mut block) {
             *list =
                 Transactions::<E>::new(txs.iter().map(|t| t.clone().try_into().unwrap()).collect()).unwrap();
@@ -377,7 +383,7 @@ fn stall_block(slot: u64, parent: Hash256) -> SignedBeaconBlock<E> {
     let mut message = BeaconBlock::<E>::empty(&ChainSpec::mainnet());
     *message.slot_mut() = Slot::new(slot);
     *message.parent_root_mut() = parent;
-    SignedBeaconBlock::with_empty_signature(message)
+    SignedBeaconBlock::from_block(message, bls::Signature::empty()).unwrap()
 }
 
 #[tokio::test]

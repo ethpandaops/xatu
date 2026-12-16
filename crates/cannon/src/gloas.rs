@@ -6,13 +6,13 @@ use alloy_rlp::Decodable;
 use anyhow::{Result, anyhow, bail};
 use ssz::Encode;
 use types::{
-    Address, BeaconState, BeaconStateError, BuilderPendingPayment, BuilderPendingWithdrawal,
+    BeaconState, BeaconStateError, Builder, BuilderPendingPayment, BuilderPendingWithdrawal,
     ExecutionBlockHash, PayloadAttestation, SignedBeaconBlock,
 };
 use xatu_ethereum::{
     beacon_block::{
-        SignedBlock, SignedEnvelope, builder_deposit, builder_exit, builder_pq_registration,
-        payload_attestation_data, signed_bid, signed_bid_pq, validator_pq_registration,
+        SignedBlock, SignedEnvelope, builder_deposit, builder_exit, payload_attestation_data, signed_bid,
+        signed_bid_pq,
     },
     heze,
 };
@@ -34,49 +34,12 @@ use crate::{
 const FAR_FUTURE_EPOCH: u64 = u64::MAX;
 const AVAILABILITY_EPOCH_LAG: u64 = 2;
 
-struct StateBuilder {
-    pubkey: Vec<u8>,
-    version: u8,
-    execution_address: Address,
-    balance: u64,
-    deposit_epoch: u64,
-    withdrawable_epoch: u64,
-}
-
-impl From<&types::Builder> for StateBuilder {
-    fn from(b: &types::Builder) -> Self {
-        Self {
-            // A builder's XMSS key is widened to the 48 bytes the builders table holds with 16 leading zero
-            // bytes, the deposit key form of the PQ beacon API.
-            pubkey: [&[0u8; 16][..], b.pubkey.as_bytes()].concat(),
-            version: b.version,
-            execution_address: b.execution_address,
-            balance: b.balance,
-            deposit_epoch: b.deposit_epoch.as_u64(),
-            withdrawable_epoch: b.withdrawable_epoch.as_u64(),
-        }
-    }
-}
-
-impl From<&heze::Builder> for StateBuilder {
-    fn from(b: &heze::Builder) -> Self {
-        Self {
-            pubkey: b.pubkey.serialize().to_vec(),
-            version: b.version,
-            execution_address: b.execution_address,
-            balance: b.balance,
-            deposit_epoch: b.deposit_epoch.as_u64(),
-            withdrawable_epoch: b.withdrawable_epoch.as_u64(),
-        }
-    }
-}
-
 pub(crate) struct GloasEpochState {
     pub(crate) slot: u64,
     latest_block_header_slot: u64,
     finalized_epoch: u64,
     ptc_window: Vec<Vec<u64>>,
-    builders: Vec<StateBuilder>,
+    builders: Vec<Builder>,
     builder_pending_payments: Vec<BuilderPendingPayment>,
     builder_pending_withdrawals: Vec<BuilderPendingWithdrawal>,
     execution_payload_availability: Vec<u8>,
@@ -89,7 +52,7 @@ macro_rules! epoch_state {
             latest_block_header_slot: $s.latest_block_header.slot.as_u64(),
             finalized_epoch: $s.finalized_checkpoint.epoch.as_u64(),
             ptc_window: $s.ptc_window.iter().map(|c| c.to_vec()).collect(),
-            builders: $s.builders.iter().map(StateBuilder::from).collect(),
+            builders: $s.builders.iter().map(|b| Builder::clone(b)).collect(),
             builder_pending_payments: $s.builder_pending_payments.iter().cloned().collect(),
             builder_pending_withdrawals: $s.builder_pending_withdrawals.iter().cloned().collect(),
             execution_payload_availability: $s.execution_payload_availability.as_ssz_bytes(),
@@ -199,10 +162,10 @@ pub(crate) fn ptc_members(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec<Decor
     Ok(events)
 }
 
-fn builder_status(builder: &StateBuilder, finalized_epoch: u64) -> &'static str {
-    if builder.withdrawable_epoch != FAR_FUTURE_EPOCH {
+fn builder_status(builder: &Builder, finalized_epoch: u64) -> &'static str {
+    if builder.withdrawable_epoch.as_u64() != FAR_FUTURE_EPOCH {
         "exited"
-    } else if builder.deposit_epoch < finalized_epoch {
+    } else if builder.deposit_epoch.as_u64() < finalized_epoch {
         "active"
     } else {
         "pending"
@@ -220,12 +183,12 @@ pub(crate) fn builders(ctx: &Ctx, input: &StateInput<'_>) -> Vec<DecoratedEvent>
                 Name::BeaconApiEthV1BeaconStateBuilder,
                 D::EthV1BeaconStateBuilder(x::BuilderData {
                     index: u64v(index as u64),
-                    pubkey: hex0x(&b.pubkey),
+                    pubkey: hex0x(&b.pubkey.serialize()),
                     version: u32v(u32::from(b.version)),
                     execution_address: hex0x(b.execution_address.as_slice()),
                     balance: u64v(b.balance),
-                    deposit_epoch: u64v(b.deposit_epoch),
-                    withdrawable_epoch: u64v(b.withdrawable_epoch),
+                    deposit_epoch: u64v(b.deposit_epoch.as_u64()),
+                    withdrawable_epoch: u64v(b.withdrawable_epoch.as_u64()),
                     status: builder_status(b, input.state.finalized_epoch).to_string(),
                 }),
                 AD::EthV1BeaconStateBuilder(cm::AdditionalEthV1BeaconStateBuilderData {
@@ -481,13 +444,14 @@ pub(crate) fn validator_pq_registrations(
 ) -> Vec<DecoratedEvent> {
     let (number, hash) = payload_identity(envelope);
     envelope
-        .validator_pq_registrations()
-        .iter()
+        .execution_requests()
+        .validator_pq_registrations
+        .into_iter()
         .enumerate()
         .map(|(position, r)| {
             ctx.event(
                 Name::BeaconApiEthV2BeaconBlockExecutionRequestValidatorPqRegistration,
-                D::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(validator_pq_registration(r)),
+                D::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(r),
                 AD::EthV2BeaconBlockExecutionRequestValidatorPqRegistration(
                     cm::AdditionalEthV2BeaconBlockExecutionRequestValidatorPqRegistrationData {
                         block: Some(id.clone()),
@@ -508,13 +472,14 @@ pub(crate) fn builder_pq_registrations(
 ) -> Vec<DecoratedEvent> {
     let (number, hash) = payload_identity(envelope);
     envelope
-        .builder_pq_registrations()
-        .iter()
+        .execution_requests()
+        .builder_pq_registrations
+        .into_iter()
         .enumerate()
         .map(|(position, r)| {
             ctx.event(
                 Name::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPqRegistration,
-                D::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(builder_pq_registration(r)),
+                D::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(r),
                 AD::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(
                     cm::AdditionalEthV2BeaconBlockExecutionRequestBuilderPqRegistrationData {
                         block: Some(id.clone()),

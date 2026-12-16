@@ -422,7 +422,7 @@ pub(super) mod tests {
         bid.blob_kzg_commitments = commitments().try_into().unwrap();
         bid.parent_block_hash = ExecutionBlockHash::repeat_byte(builds_on);
         bid.block_hash = ExecutionBlockHash::repeat_byte(payload);
-        SignedBeaconBlock::with_empty_signature(block)
+        SignedBeaconBlock::from_block(block, Signature::empty()).unwrap()
     }
 
     fn chain(spec: &ChainSpec, next_builds_on: Option<u8>) -> HashMap<u64, Vec<u8>> {

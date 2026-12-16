@@ -260,11 +260,15 @@ fn heze_envelopes_expose_their_pq_registration_requests() {
     );
     let requests = &v["execution_requests"];
     assert_eq!(
-        envelope.validator_pq_registrations().len(),
+        envelope.execution_requests().validator_pq_registrations.len(),
         requests["validator_pq_registrations"].as_array().unwrap().len()
     );
     assert_eq!(
-        xatu_common::bytes::hex0x(&envelope.builder_pq_registrations()[0].pq_data),
+        envelope.execution_requests().builder_pq_registrations[0]
+            .pq_data
+            .as_ref()
+            .unwrap()
+            .value,
         str_at(requests, "/builder_pq_registrations/0/pq_data")
     );
     assert_eq!(

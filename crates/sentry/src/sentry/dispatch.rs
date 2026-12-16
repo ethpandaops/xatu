@@ -14,7 +14,7 @@ use parking_lot::Mutex;
 use prometheus::CounterVec;
 use tokio::sync::mpsc;
 use tracing::Instrument;
-use types::{PayloadAttestationMessage, SignedExecutionPayloadBidGloas, SignedProposerPreferences};
+use types::{PayloadAttestationMessage, SignedExecutionPayloadBid, SignedProposerPreferences};
 use xatu_common::output::{Sink, SinkErrorLimiter};
 use xatu_proto::xatu::{ClientMeta, DecoratedEvent, event::Name};
 
@@ -603,7 +603,7 @@ impl Sentry {
                 return Ok(());
             }
             "execution_payload_bid" => {
-                let b: SignedExecutionPayloadBidGloas<Spec> = events::versioned(data)?;
+                let b: SignedExecutionPayloadBid<Spec> = events::versioned(data)?;
                 if c.execution_payload_bid.seen_bytes(data.as_bytes()) {
                     return Ok(());
                 }

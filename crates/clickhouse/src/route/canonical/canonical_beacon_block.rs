@@ -78,11 +78,13 @@ impl Flatten for Batch {
         let Some(block) = view(p.message.as_ref()) else {
             return Err(invalid("unknown block version"));
         };
-        let heze =
-            matches!(additional(event), Some(AdditionalData::EthV2BeaconBlockV2(a)) if a.version == "heze");
+        let without_eth1 = matches!(
+            additional(event),
+            Some(AdditionalData::EthV2BeaconBlockV2(a)) if a.version == "heze" || a.version == "pq"
+        );
         let eth1 = match block.eth1_data {
             Some(eth1) => Some(eth1),
-            None if heze => None,
+            None if without_eth1 => None,
             None => return Err(invalid("nil Eth1Data")),
         };
         if block.parent_root.is_empty() {

@@ -17,8 +17,8 @@ use xatu_ethereum::{beacon, wallclock::Wallclock};
 
 use crate::config::EthereumConfig;
 
-// Lighthouse's `ValidatorData` decodes the key as the BLS or PQ key of the build xatu links, so only
-// the fields the relay monitor uses are read, with the key as the beacon node serves it.
+// Only the fields the relay monitor uses are read, with the key as the beacon node serves it, since PQ nodes
+// serve XMSS keys in more than one form.
 #[derive(Deserialize)]
 struct ActiveValidators {
     data: Vec<ActiveValidator>,

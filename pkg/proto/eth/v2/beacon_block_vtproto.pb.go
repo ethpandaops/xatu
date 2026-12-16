@@ -4377,13 +4377,6 @@ func (m *BeaconBlockBodyPq) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
-	if len(m.Proof) > 0 {
-		i -= len(m.Proof)
-		copy(dAtA[i:], m.Proof)
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.Proof)))
-		i--
-		dAtA[i] = 0x52
-	}
 	if m.ParentExecutionRequests != nil {
 		size, err := m.ParentExecutionRequests.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -4416,50 +4409,14 @@ func (m *BeaconBlockBodyPq) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x42
 	}
-	if len(m.Deposits) > 0 {
-		for iNdEx := len(m.Deposits) - 1; iNdEx >= 0; iNdEx-- {
-			if vtmsg, ok := interface{}(m.Deposits[iNdEx]).(interface {
-				MarshalToSizedBufferVT([]byte) (int, error)
-			}); ok {
-				size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
-				if err != nil {
-					return 0, err
-				}
-				i -= size
-				i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
-			} else {
-				encoded, err := proto.Marshal(m.Deposits[iNdEx])
-				if err != nil {
-					return 0, err
-				}
-				i -= len(encoded)
-				copy(dAtA[i:], encoded)
-				i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
-			}
-			i--
-			dAtA[i] = 0x3a
-		}
-	}
 	if len(m.Attestations) > 0 {
 		for iNdEx := len(m.Attestations) - 1; iNdEx >= 0; iNdEx-- {
-			if vtmsg, ok := interface{}(m.Attestations[iNdEx]).(interface {
-				MarshalToSizedBufferVT([]byte) (int, error)
-			}); ok {
-				size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
-				if err != nil {
-					return 0, err
-				}
-				i -= size
-				i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
-			} else {
-				encoded, err := proto.Marshal(m.Attestations[iNdEx])
-				if err != nil {
-					return 0, err
-				}
-				i -= len(encoded)
-				copy(dAtA[i:], encoded)
-				i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
+			size, err := m.Attestations[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
 			}
+			i -= size
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
 			i--
 			dAtA[i] = 0x32
 		}
@@ -4507,8 +4464,64 @@ func (m *BeaconBlockBodyPq) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x1a
 	}
-	if m.Eth1Data != nil {
-		if vtmsg, ok := interface{}(m.Eth1Data).(interface {
+	if len(m.RandaoReveal) > 0 {
+		i -= len(m.RandaoReveal)
+		copy(dAtA[i:], m.RandaoReveal)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.RandaoReveal)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *AttestationPq) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *AttestationPq) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *AttestationPq) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i -= len(m.unknownFields)
+		copy(dAtA[i:], m.unknownFields)
+	}
+	if len(m.CommitteeBits) > 0 {
+		i -= len(m.CommitteeBits)
+		copy(dAtA[i:], m.CommitteeBits)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.CommitteeBits)))
+		i--
+		dAtA[i] = 0x22
+	}
+	if len(m.Signature) > 0 {
+		for iNdEx := len(m.Signature) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.Signature[iNdEx])
+			copy(dAtA[i:], m.Signature[iNdEx])
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.Signature[iNdEx])))
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	if m.Data != nil {
+		if vtmsg, ok := interface{}(m.Data).(interface {
 			MarshalToSizedBufferVT([]byte) (int, error)
 		}); ok {
 			size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
@@ -4518,7 +4531,7 @@ func (m *BeaconBlockBodyPq) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 			i -= size
 			i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
 		} else {
-			encoded, err := proto.Marshal(m.Eth1Data)
+			encoded, err := proto.Marshal(m.Data)
 			if err != nil {
 				return 0, err
 			}
@@ -4529,10 +4542,10 @@ func (m *BeaconBlockBodyPq) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x12
 	}
-	if len(m.RandaoReveal) > 0 {
-		i -= len(m.RandaoReveal)
-		copy(dAtA[i:], m.RandaoReveal)
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.RandaoReveal)))
+	if len(m.AggregationBits) > 0 {
+		i -= len(m.AggregationBits)
+		copy(dAtA[i:], m.AggregationBits)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.AggregationBits)))
 		i--
 		dAtA[i] = 0xa
 	}
@@ -4569,12 +4582,14 @@ func (m *IndexedAttestationPq) MarshalToSizedBufferVT(dAtA []byte) (int, error) 
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
-	if len(m.Proof) > 0 {
-		i -= len(m.Proof)
-		copy(dAtA[i:], m.Proof)
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.Proof)))
-		i--
-		dAtA[i] = 0x1a
+	if len(m.Signature) > 0 {
+		for iNdEx := len(m.Signature) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.Signature[iNdEx])
+			copy(dAtA[i:], m.Signature[iNdEx])
+			i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.Signature[iNdEx])))
+			i--
+			dAtA[i] = 0x22
+		}
 	}
 	if m.Data != nil {
 		if vtmsg, ok := interface{}(m.Data).(interface {
@@ -4703,6 +4718,54 @@ func (m *ExecutionRequestsPq) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
+	}
+	if len(m.BuilderPqRegistrations) > 0 {
+		for iNdEx := len(m.BuilderPqRegistrations) - 1; iNdEx >= 0; iNdEx-- {
+			if vtmsg, ok := interface{}(m.BuilderPqRegistrations[iNdEx]).(interface {
+				MarshalToSizedBufferVT([]byte) (int, error)
+			}); ok {
+				size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+			} else {
+				encoded, err := proto.Marshal(m.BuilderPqRegistrations[iNdEx])
+				if err != nil {
+					return 0, err
+				}
+				i -= len(encoded)
+				copy(dAtA[i:], encoded)
+				i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
+			}
+			i--
+			dAtA[i] = 0x52
+		}
+	}
+	if len(m.ValidatorPqRegistrations) > 0 {
+		for iNdEx := len(m.ValidatorPqRegistrations) - 1; iNdEx >= 0; iNdEx-- {
+			if vtmsg, ok := interface{}(m.ValidatorPqRegistrations[iNdEx]).(interface {
+				MarshalToSizedBufferVT([]byte) (int, error)
+			}); ok {
+				size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = protohelpers.EncodeVarint(dAtA, i, uint64(size))
+			} else {
+				encoded, err := proto.Marshal(m.ValidatorPqRegistrations[iNdEx])
+				if err != nil {
+					return 0, err
+				}
+				i -= len(encoded)
+				copy(dAtA[i:], encoded)
+				i = protohelpers.EncodeVarint(dAtA, i, uint64(len(encoded)))
+			}
+			i--
+			dAtA[i] = 0x4a
+		}
 	}
 	if len(m.VoluntaryExits) > 0 {
 		for iNdEx := len(m.VoluntaryExits) - 1; iNdEx >= 0; iNdEx-- {
@@ -7114,7 +7177,6 @@ var vtprotoPool_BeaconBlockBodyPq = sync.Pool{
 
 func (m *BeaconBlockBodyPq) ResetVT() {
 	if m != nil {
-		m.Eth1Data.ReturnToVTPool()
 		for _, mm := range m.ProposerSlashings {
 			mm.ResetVT()
 		}
@@ -7127,17 +7189,12 @@ func (m *BeaconBlockBodyPq) ResetVT() {
 			mm.ResetVT()
 		}
 		f2 := m.Attestations[:0]
-		for _, mm := range m.Deposits {
-			mm.ResetVT()
-		}
-		f3 := m.Deposits[:0]
 		m.SignedExecutionPayloadBid.ReturnToVTPool()
 		m.ParentExecutionRequests.ReturnToVTPool()
 		m.Reset()
 		m.ProposerSlashings = f0
 		m.AttesterSlashings = f1
 		m.Attestations = f2
-		m.Deposits = f3
 	}
 }
 func (m *BeaconBlockBodyPq) ReturnToVTPool() {
@@ -7150,6 +7207,30 @@ func BeaconBlockBodyPqFromVTPool() *BeaconBlockBodyPq {
 	return vtprotoPool_BeaconBlockBodyPq.Get().(*BeaconBlockBodyPq)
 }
 
+var vtprotoPool_AttestationPq = sync.Pool{
+	New: func() interface{} {
+		return &AttestationPq{}
+	},
+}
+
+func (m *AttestationPq) ResetVT() {
+	if m != nil {
+		m.Data.ReturnToVTPool()
+		f0 := m.Signature[:0]
+		m.Reset()
+		m.Signature = f0
+	}
+}
+func (m *AttestationPq) ReturnToVTPool() {
+	if m != nil {
+		m.ResetVT()
+		vtprotoPool_AttestationPq.Put(m)
+	}
+}
+func AttestationPqFromVTPool() *AttestationPq {
+	return vtprotoPool_AttestationPq.Get().(*AttestationPq)
+}
+
 var vtprotoPool_IndexedAttestationPq = sync.Pool{
 	New: func() interface{} {
 		return &IndexedAttestationPq{}
@@ -7160,8 +7241,10 @@ func (m *IndexedAttestationPq) ResetVT() {
 	if m != nil {
 		f0 := m.AttestingIndices[:0]
 		m.Data.ReturnToVTPool()
+		f1 := m.Signature[:0]
 		m.Reset()
 		m.AttestingIndices = f0
+		m.Signature = f1
 	}
 }
 func (m *IndexedAttestationPq) ReturnToVTPool() {
@@ -7237,6 +7320,14 @@ func (m *ExecutionRequestsPq) ResetVT() {
 			mm.ResetVT()
 		}
 		f7 := m.VoluntaryExits[:0]
+		for _, mm := range m.ValidatorPqRegistrations {
+			mm.ResetVT()
+		}
+		f8 := m.ValidatorPqRegistrations[:0]
+		for _, mm := range m.BuilderPqRegistrations {
+			mm.ResetVT()
+		}
+		f9 := m.BuilderPqRegistrations[:0]
 		m.Reset()
 		m.Deposits = f0
 		m.Withdrawals = f1
@@ -7246,6 +7337,8 @@ func (m *ExecutionRequestsPq) ResetVT() {
 		m.ValidatorPreregistrations = f5
 		m.BuilderPreregistrations = f6
 		m.VoluntaryExits = f7
+		m.ValidatorPqRegistrations = f8
+		m.BuilderPqRegistrations = f9
 	}
 }
 func (m *ExecutionRequestsPq) ReturnToVTPool() {
@@ -9402,16 +9495,6 @@ func (m *BeaconBlockBodyPq) SizeVT() (n int) {
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
-	if m.Eth1Data != nil {
-		if size, ok := interface{}(m.Eth1Data).(interface {
-			SizeVT() int
-		}); ok {
-			l = size.SizeVT()
-		} else {
-			l = proto.Size(m.Eth1Data)
-		}
-		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
-	}
 	l = len(m.Graffiti)
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
@@ -9436,25 +9519,7 @@ func (m *BeaconBlockBodyPq) SizeVT() (n int) {
 	}
 	if len(m.Attestations) > 0 {
 		for _, e := range m.Attestations {
-			if size, ok := interface{}(e).(interface {
-				SizeVT() int
-			}); ok {
-				l = size.SizeVT()
-			} else {
-				l = proto.Size(e)
-			}
-			n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
-		}
-	}
-	if len(m.Deposits) > 0 {
-		for _, e := range m.Deposits {
-			if size, ok := interface{}(e).(interface {
-				SizeVT() int
-			}); ok {
-				l = size.SizeVT()
-			} else {
-				l = proto.Size(e)
-			}
+			l = e.SizeVT()
 			n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 		}
 	}
@@ -9472,7 +9537,37 @@ func (m *BeaconBlockBodyPq) SizeVT() (n int) {
 		l = m.ParentExecutionRequests.SizeVT()
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
-	l = len(m.Proof)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *AttestationPq) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.AggregationBits)
+	if l > 0 {
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.Data != nil {
+		if size, ok := interface{}(m.Data).(interface {
+			SizeVT() int
+		}); ok {
+			l = size.SizeVT()
+		} else {
+			l = proto.Size(m.Data)
+		}
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if len(m.Signature) > 0 {
+		for _, s := range m.Signature {
+			l = len(s)
+			n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+		}
+	}
+	l = len(m.CommitteeBits)
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
@@ -9503,9 +9598,11 @@ func (m *IndexedAttestationPq) SizeVT() (n int) {
 		}
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
-	l = len(m.Proof)
-	if l > 0 {
-		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	if len(m.Signature) > 0 {
+		for _, s := range m.Signature {
+			l = len(s)
+			n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+		}
 	}
 	n += len(m.unknownFields)
 	return n
@@ -9610,6 +9707,30 @@ func (m *ExecutionRequestsPq) SizeVT() (n int) {
 	if len(m.VoluntaryExits) > 0 {
 		for _, e := range m.VoluntaryExits {
 			l = e.SizeVT()
+			n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+		}
+	}
+	if len(m.ValidatorPqRegistrations) > 0 {
+		for _, e := range m.ValidatorPqRegistrations {
+			if size, ok := interface{}(e).(interface {
+				SizeVT() int
+			}); ok {
+				l = size.SizeVT()
+			} else {
+				l = proto.Size(e)
+			}
+			n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+		}
+	}
+	if len(m.BuilderPqRegistrations) > 0 {
+		for _, e := range m.BuilderPqRegistrations {
+			if size, ok := interface{}(e).(interface {
+				SizeVT() int
+			}); ok {
+				l = size.SizeVT()
+			} else {
+				l = proto.Size(e)
+			}
 			n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 		}
 	}
@@ -20440,50 +20561,6 @@ func (m *BeaconBlockBodyPq) UnmarshalVT(dAtA []byte) error {
 			}
 			m.RandaoReveal = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
-		case 2:
-			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Eth1Data", wireType)
-			}
-			var msglen int
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return protohelpers.ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				msglen |= int(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
-			}
-			if msglen < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			postIndex := iNdEx + msglen
-			if postIndex < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			if m.Eth1Data == nil {
-				m.Eth1Data = v1.Eth1DataFromVTPool()
-			}
-			if unmarshal, ok := interface{}(m.Eth1Data).(interface {
-				UnmarshalVT([]byte) error
-			}); ok {
-				if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
-				}
-			} else {
-				if err := proto.Unmarshal(dAtA[iNdEx:postIndex], m.Eth1Data); err != nil {
-					return err
-				}
-			}
-			iNdEx = postIndex
 		case 3:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field Graffiti", wireType)
@@ -20636,72 +20713,15 @@ func (m *BeaconBlockBodyPq) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if len(m.Attestations) == cap(m.Attestations) {
-				m.Attestations = append(m.Attestations, &v1.Attestation{})
+				m.Attestations = append(m.Attestations, &AttestationPq{})
 			} else {
 				m.Attestations = m.Attestations[:len(m.Attestations)+1]
 				if m.Attestations[len(m.Attestations)-1] == nil {
-					m.Attestations[len(m.Attestations)-1] = &v1.Attestation{}
+					m.Attestations[len(m.Attestations)-1] = &AttestationPq{}
 				}
 			}
-			if unmarshal, ok := interface{}(m.Attestations[len(m.Attestations)-1]).(interface {
-				UnmarshalVT([]byte) error
-			}); ok {
-				if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
-				}
-			} else {
-				if err := proto.Unmarshal(dAtA[iNdEx:postIndex], m.Attestations[len(m.Attestations)-1]); err != nil {
-					return err
-				}
-			}
-			iNdEx = postIndex
-		case 7:
-			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Deposits", wireType)
-			}
-			var msglen int
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return protohelpers.ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				msglen |= int(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
-			}
-			if msglen < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			postIndex := iNdEx + msglen
-			if postIndex < 0 {
-				return protohelpers.ErrInvalidLength
-			}
-			if postIndex > l {
-				return io.ErrUnexpectedEOF
-			}
-			if len(m.Deposits) == cap(m.Deposits) {
-				m.Deposits = append(m.Deposits, &v1.Deposit{})
-			} else {
-				m.Deposits = m.Deposits[:len(m.Deposits)+1]
-				if m.Deposits[len(m.Deposits)-1] == nil {
-					m.Deposits[len(m.Deposits)-1] = &v1.Deposit{}
-				}
-			}
-			if unmarshal, ok := interface{}(m.Deposits[len(m.Deposits)-1]).(interface {
-				UnmarshalVT([]byte) error
-			}); ok {
-				if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
-					return err
-				}
-			} else {
-				if err := proto.Unmarshal(dAtA[iNdEx:postIndex], m.Deposits[len(m.Deposits)-1]); err != nil {
-					return err
-				}
+			if err := m.Attestations[len(m.Attestations)-1].UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+				return err
 			}
 			iNdEx = postIndex
 		case 8:
@@ -20784,9 +20804,60 @@ func (m *BeaconBlockBodyPq) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
-		case 10:
+		default:
+			iNdEx = preIndex
+			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *AttestationPq) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return protohelpers.ErrIntOverflow
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: AttestationPq: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: AttestationPq: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Proof", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field AggregationBits", wireType)
 			}
 			var stringLen uint64
 			for shift := uint(0); ; shift += 7 {
@@ -20814,7 +20885,115 @@ func (m *BeaconBlockBodyPq) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.Proof = string(dAtA[iNdEx:postIndex])
+			m.AggregationBits = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Data", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Data == nil {
+				m.Data = v1.AttestationDataFromVTPool()
+			}
+			if unmarshal, ok := interface{}(m.Data).(interface {
+				UnmarshalVT([]byte) error
+			}); ok {
+				if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				if err := proto.Unmarshal(dAtA[iNdEx:postIndex], m.Data); err != nil {
+					return err
+				}
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Signature", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Signature = append(m.Signature, string(dAtA[iNdEx:postIndex]))
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field CommitteeBits", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.CommitteeBits = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
@@ -20987,9 +21166,9 @@ func (m *IndexedAttestationPq) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 			iNdEx = postIndex
-		case 3:
+		case 4:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Proof", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field Signature", wireType)
 			}
 			var stringLen uint64
 			for shift := uint(0); ; shift += 7 {
@@ -21017,7 +21196,7 @@ func (m *IndexedAttestationPq) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.Proof = string(dAtA[iNdEx:postIndex])
+			m.Signature = append(m.Signature, string(dAtA[iNdEx:postIndex]))
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
@@ -21559,6 +21738,104 @@ func (m *ExecutionRequestsPq) UnmarshalVT(dAtA []byte) error {
 			}
 			if err := m.VoluntaryExits[len(m.VoluntaryExits)-1].UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
+			}
+			iNdEx = postIndex
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ValidatorPqRegistrations", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if len(m.ValidatorPqRegistrations) == cap(m.ValidatorPqRegistrations) {
+				m.ValidatorPqRegistrations = append(m.ValidatorPqRegistrations, &v1.HezeValidatorPqRegistrationRequest{})
+			} else {
+				m.ValidatorPqRegistrations = m.ValidatorPqRegistrations[:len(m.ValidatorPqRegistrations)+1]
+				if m.ValidatorPqRegistrations[len(m.ValidatorPqRegistrations)-1] == nil {
+					m.ValidatorPqRegistrations[len(m.ValidatorPqRegistrations)-1] = &v1.HezeValidatorPqRegistrationRequest{}
+				}
+			}
+			if unmarshal, ok := interface{}(m.ValidatorPqRegistrations[len(m.ValidatorPqRegistrations)-1]).(interface {
+				UnmarshalVT([]byte) error
+			}); ok {
+				if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				if err := proto.Unmarshal(dAtA[iNdEx:postIndex], m.ValidatorPqRegistrations[len(m.ValidatorPqRegistrations)-1]); err != nil {
+					return err
+				}
+			}
+			iNdEx = postIndex
+		case 10:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BuilderPqRegistrations", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if len(m.BuilderPqRegistrations) == cap(m.BuilderPqRegistrations) {
+				m.BuilderPqRegistrations = append(m.BuilderPqRegistrations, &v1.HezeBuilderPqRegistrationRequest{})
+			} else {
+				m.BuilderPqRegistrations = m.BuilderPqRegistrations[:len(m.BuilderPqRegistrations)+1]
+				if m.BuilderPqRegistrations[len(m.BuilderPqRegistrations)-1] == nil {
+					m.BuilderPqRegistrations[len(m.BuilderPqRegistrations)-1] = &v1.HezeBuilderPqRegistrationRequest{}
+				}
+			}
+			if unmarshal, ok := interface{}(m.BuilderPqRegistrations[len(m.BuilderPqRegistrations)-1]).(interface {
+				UnmarshalVT([]byte) error
+			}); ok {
+				if err := unmarshal.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				if err := proto.Unmarshal(dAtA[iNdEx:postIndex], m.BuilderPqRegistrations[len(m.BuilderPqRegistrations)-1]); err != nil {
+					return err
+				}
 			}
 			iNdEx = postIndex
 		default:

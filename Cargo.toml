@@ -26,16 +26,16 @@ xatu-frametx = { path = "crates/frametx" }
 xatu-run = { path = "crates/run", default-features = false }
 xatu-testutil = { path = "crates/testutil" }
 
-eth2 = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
-types = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
-slot_clock = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
+eth2 = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
+types = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
+slot_clock = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
 # Xatu re-encodes BLS keys and signatures but never verifies them. fake_crypto keeps them as their
 # compressed bytes, where the blst backend decompresses and curve-checks every point on decode. Every
 # crate that links Lighthouse's types depends on bls directly, so that a standalone build of one
 # crate gets the same backend as the xatu binary instead of whatever feature unification picks.
-bls = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31", features = ["fake_crypto"] }
-state_processing = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
-kzg = { git = "https://github.com/sigp/lighthouse", rev = "03b4792415c50fc3c70fa9c59f230d9b59cf8e31" }
+bls = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7", features = ["fake_crypto"] }
+state_processing = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
+kzg = { git = "https://github.com/sigp/lighthouse", rev = "e39992a6fd12e2b89dbdfe620bbfae80c66d2fc7" }
 discv5 = "0.12"
 ethereum_ssz = "0.10"
 tree_hash = "0.12"
@@ -178,7 +178,7 @@ too_many_lines = "allow"
 similar_names = "allow"
 
 [patch.crates-io]
-ssz_types = { git = "https://github.com/sigp/ssz_types", rev = "8955d22edc7633f26fe3b5ac933facb5121d717a" }
+ssz_types = { git = "https://github.com/sigp/ssz_types", rev = "b721193399d065fd863e9e05c06d39a9b9a9b105" }
 milhouse = { git = "https://github.com/sigp/milhouse", rev = "d67aabd2a7c405b3c16f4aaff159b137dc5b5e38" }
 ethereum_ssz = { git = "https://github.com/sigp/ethereum_ssz", rev = "974f78f421fbf70cba4e8f84e0fa28c23ad54f34" }
 ethereum_ssz_derive = { git = "https://github.com/sigp/ethereum_ssz", rev = "974f78f421fbf70cba4e8f84e0fa28c23ad54f34" }

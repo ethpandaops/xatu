@@ -600,15 +600,16 @@ message BeaconBlockBodyGloas {
       [ json_name = "parent_execution_requests" ];
 }
 
-// BeaconBlockBodyPq mirrors the PQ devnet BeaconBlockBody: the Gloas ePBS
-// body with XMSS signatures, a VRF proof as the RANDAO reveal, a single
-// aggregated STARK proof for the attestations, and no sync aggregate, BLS
-// changes or payload attestations. Voluntary exits are execution requests.
+// BeaconBlockBodyPq mirrors the PQ (Orbit) BeaconBlockBody: the Gloas ePBS
+// body with XMSS signatures and a VRF proof as the RANDAO reveal, and no
+// eth1 data, deposits, voluntary exits, sync aggregate, BLS changes or
+// payload attestations. Voluntary exits are execution requests.
 message BeaconBlockBodyPq {
-  // VRF proof: 32 roots, hex encoded as one string.
-  string randao_reveal = 1 [ json_name = "randao_reveal" ];
+  reserved 2, 7, 10;
+  reserved "eth1_data", "deposits", "proof";
 
-  v1.Eth1Data eth1_data = 2 [ json_name = "eth1_data" ];
+  // VRF proof: its secret and Merkle branch, hex encoded as one string.
+  string randao_reveal = 1 [ json_name = "randao_reveal" ];
 
   string graffiti = 3;
 
@@ -619,10 +620,7 @@ message BeaconBlockBodyPq {
   repeated AttesterSlashingPq attester_slashings = 5
       [ json_name = "attester_slashings" ];
 
-  // PQ attestations carry no signature; the block's proof covers them.
-  repeated v1.Attestation attestations = 6;
-
-  repeated v1.Deposit deposits = 7;
+  repeated AttestationPq attestations = 6;
 
   // The bid signature is an XMSS signature.
   v1.SignedExecutionPayloadBid signed_execution_payload_bid = 8
@@ -630,16 +628,31 @@ message BeaconBlockBodyPq {
 
   ExecutionRequestsPq parent_execution_requests = 9
       [ json_name = "parent_execution_requests" ];
-
-  string proof = 10;
 }
 
+// AttestationPq carries the XMSS signature of each participant, in the order
+// of their validator indices.
+message AttestationPq {
+  string aggregation_bits = 1 [ json_name = "aggregation_bits" ];
+
+  v1.AttestationData data = 2;
+
+  repeated string signature = 3;
+
+  string committee_bits = 4 [ json_name = "committee_bits" ];
+}
+
+// IndexedAttestationPq carries the XMSS signature of each attesting index,
+// in the same order.
 message IndexedAttestationPq {
+  reserved 3;
+  reserved "proof";
+
   repeated uint64 attesting_indices = 1 [ json_name = "attesting_indices" ];
 
   v1.AttestationData data = 2;
 
-  string proof = 3;
+  repeated string signature = 4;
 }
 
 message AttesterSlashingPq {
@@ -669,6 +682,12 @@ message ExecutionRequestsPq {
 
   repeated VoluntaryExitRequestPq voluntary_exits = 8
       [ json_name = "voluntary_exits" ];
+
+  repeated v1.HezeValidatorPqRegistrationRequest validator_pq_registrations = 9
+      [ json_name = "validator_pq_registrations" ];
+
+  repeated v1.HezeBuilderPqRegistrationRequest builder_pq_registrations = 10
+      [ json_name = "builder_pq_registrations" ];
 }
 
 message ValidatorPreregistrationRequestPq {

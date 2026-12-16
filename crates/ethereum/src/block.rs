@@ -5,16 +5,16 @@ use bls::Signature;
 use ssz::{Decode, DecodeError};
 use types::{
     AttestationRef, AttesterSlashingRef, BuilderDepositRequest, BuilderExitRequest, ChainSpec, Deposit,
-    EthSpec, ExecutionPayloadBidGloas, ExecutionPayloadGloas, ForkName, Graffiti, Hash256, ListRef,
-    PayloadAttestation, ProposerSlashingBase, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq,
+    EthSpec, ExecutionPayloadBid, ExecutionPayloadGloas, ForkName, Graffiti, Hash256, ListRef,
+    PayloadAttestation, ProposerSlashing, SignedBeaconBlock, SignedBlsToExecutionChange,
+    SignedExecutionPayloadBid, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq,
     SignedVoluntaryExit, Slot, SyncAggregate,
 };
 use xatu_proto::xatu::eth::v1 as ev1;
 
 use crate::{
-    beacon_block::{gloas_execution_requests, heze_execution_requests},
-    heze::{self, BuilderPqRegistrationRequest, ValidatorPqRegistrationRequest},
+    beacon_block::{gloas_execution_requests, heze_execution_requests, pq_envelope_execution_requests},
+    heze,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -49,7 +49,7 @@ fn message_slot(bytes: &[u8]) -> Result<Slot, DecodeError> {
 impl<E: EthSpec> SignedBlock<E> {
     /// SSZ decode, with the fork given by the block's slot.
     pub fn from_ssz_bytes(bytes: &[u8], spec: &ChainSpec) -> Result<Self, DecodeError> {
-        if message_slot(bytes).is_ok_and(|slot| spec.fork_name_at_slot::<E>(slot).heze_enabled()) {
+        if message_slot(bytes).is_ok_and(|slot| spec.fork_name_at_slot::<E>(slot) == ForkName::Heze) {
             return Self::heze_from_ssz_bytes(bytes);
         }
         SignedBeaconBlock::from_ssz_bytes(bytes, spec).map(Self::Lighthouse)
@@ -57,7 +57,7 @@ impl<E: EthSpec> SignedBlock<E> {
 
     /// SSZ decode as the given fork.
     pub fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, DecodeError> {
-        if fork.heze_enabled() {
+        if fork == ForkName::Heze {
             return Self::heze_from_ssz_bytes(bytes);
         }
         <SignedBeaconBlock<E> as types::ForkVersionDecode>::from_ssz_bytes_by_fork(bytes, fork)
@@ -156,7 +156,7 @@ impl<E: EthSpec> SignedBlock<E> {
 
     /// The block's BLS-signed proposer slashings. PQ blocks carry XMSS-signed ones instead and
     /// report none here.
-    pub fn proposer_slashings(&self) -> &[ProposerSlashingBase] {
+    pub fn proposer_slashings(&self) -> &[ProposerSlashing] {
         match self {
             Self::Lighthouse(b) => b
                 .message()
@@ -179,10 +179,10 @@ impl<E: EthSpec> SignedBlock<E> {
         }
     }
 
-    /// The block's deposits. Heze blocks have none (EIP-8015).
+    /// The block's deposits. Heze and PQ blocks have none (EIP-8015).
     pub fn deposits(&self) -> &[Deposit] {
         match self {
-            Self::Lighthouse(b) => b.message().body().deposits().as_slice(),
+            Self::Lighthouse(b) => b.message().body().deposits(),
             Self::Heze(_) => &[],
         }
     }
@@ -200,7 +200,7 @@ impl<E: EthSpec> SignedBlock<E> {
     }
 
     /// The execution payload bid of a Gloas or Heze block.
-    pub fn signed_execution_payload_bid(&self) -> Option<&SignedExecutionPayloadBidGloas<E>> {
+    pub fn signed_execution_payload_bid(&self) -> Option<&SignedExecutionPayloadBid<E>> {
         match self {
             Self::Lighthouse(SignedBeaconBlock::Gloas(b)) => {
                 Some(&b.message.body.signed_execution_payload_bid)
@@ -211,7 +211,7 @@ impl<E: EthSpec> SignedBlock<E> {
     }
 
     /// The execution payload bid of a Gloas, PQ or Heze block.
-    pub fn execution_payload_bid(&self) -> Option<&ExecutionPayloadBidGloas<E>> {
+    pub fn execution_payload_bid(&self) -> Option<&ExecutionPayloadBid<E>> {
         match self {
             Self::Lighthouse(SignedBeaconBlock::Pq(b)) => {
                 Some(&b.message.body.signed_execution_payload_bid.message)
@@ -229,28 +229,23 @@ impl<E: EthSpec> SignedBlock<E> {
     }
 }
 
-impl<E: EthSpec> From<SignedExecutionPayloadEnvelopePq<E>> for SignedEnvelope<E> {
-    fn from(e: SignedExecutionPayloadEnvelopePq<E>) -> Self {
-        Self::Gloas(e.into_projection().0)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "PQ envelopes carry their XMSS signature inline; envelopes are decoded once and shared behind an Arc"
+)]
 pub enum SignedEnvelope<E: EthSpec> {
     Gloas(SignedExecutionPayloadEnvelopeGloas<E>),
+    Pq(SignedExecutionPayloadEnvelopePq<E>),
     Heze(heze::SignedExecutionPayloadEnvelope<E>),
 }
 
 impl<E: EthSpec> SignedEnvelope<E> {
-    /// SSZ decode as the given fork, which is Gloas or later. A PQ envelope is kept as its Gloas
-    /// projection: the payload and the execution requests Gloas also has, without its XMSS signature
-    /// and PQ-only requests.
+    /// SSZ decode as the given fork, which is Gloas or later.
     pub fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, DecodeError> {
         match fork {
-            ForkName::Pq => SignedExecutionPayloadEnvelopePq::from_ssz_bytes(bytes).map(Self::from),
-            fork if fork.heze_enabled() => {
-                heze::SignedExecutionPayloadEnvelope::from_ssz_bytes(bytes).map(Self::Heze)
-            }
+            ForkName::Pq => SignedExecutionPayloadEnvelopePq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::Heze => heze::SignedExecutionPayloadEnvelope::from_ssz_bytes(bytes).map(Self::Heze),
             _ => SignedExecutionPayloadEnvelopeGloas::from_ssz_bytes(bytes).map(Self::Gloas),
         }
     }
@@ -258,6 +253,7 @@ impl<E: EthSpec> SignedEnvelope<E> {
     pub fn payload(&self) -> &ExecutionPayloadGloas<E> {
         match self {
             Self::Gloas(e) => &e.message.payload,
+            Self::Pq(e) => &e.message.payload,
             Self::Heze(e) => &e.message.payload,
         }
     }
@@ -265,13 +261,17 @@ impl<E: EthSpec> SignedEnvelope<E> {
     pub fn beacon_block_root(&self) -> Hash256 {
         match self {
             Self::Gloas(e) => e.message.beacon_block_root,
+            Self::Pq(e) => e.message.beacon_block_root,
             Self::Heze(e) => e.message.beacon_block_root,
         }
     }
 
+    /// The envelope's execution requests, including the EIP-8483 PQ registration requests that
+    /// Heze and PQ envelopes carry.
     pub fn execution_requests(&self) -> ev1::ElectraExecutionRequests {
         match self {
             Self::Gloas(e) => gloas_execution_requests(&e.message.execution_requests),
+            Self::Pq(e) => pq_envelope_execution_requests(&e.message.execution_requests),
             Self::Heze(e) => heze_execution_requests(&e.message.execution_requests),
         }
     }
@@ -279,6 +279,7 @@ impl<E: EthSpec> SignedEnvelope<E> {
     pub fn builder_deposits(&self) -> &[BuilderDepositRequest] {
         match self {
             Self::Gloas(e) => &e.message.execution_requests.builder_deposits,
+            Self::Pq(e) => &e.message.execution_requests.builder_deposits,
             Self::Heze(e) => &e.message.execution_requests.builder_deposits,
         }
     }
@@ -286,23 +287,8 @@ impl<E: EthSpec> SignedEnvelope<E> {
     pub fn builder_exits(&self) -> &[BuilderExitRequest] {
         match self {
             Self::Gloas(e) => &e.message.execution_requests.builder_exits,
+            Self::Pq(e) => &e.message.execution_requests.builder_exits,
             Self::Heze(e) => &e.message.execution_requests.builder_exits,
-        }
-    }
-
-    /// The EIP-8483 validator PQ registration requests, which only Heze envelopes carry.
-    pub fn validator_pq_registrations(&self) -> &[ValidatorPqRegistrationRequest] {
-        match self {
-            Self::Gloas(_) => &[],
-            Self::Heze(e) => &e.message.execution_requests.validator_pq_registrations,
-        }
-    }
-
-    /// The EIP-8483 builder PQ registration requests, which only Heze envelopes carry.
-    pub fn builder_pq_registrations(&self) -> &[BuilderPqRegistrationRequest] {
-        match self {
-            Self::Gloas(_) => &[],
-            Self::Heze(e) => &e.message.execution_requests.builder_pq_registrations,
         }
     }
 }

@@ -251,7 +251,7 @@ impl Sentry {
                 name: Name::BeaconApiEthV1ProposerDuty,
                 data: Data::EthV1ProposerDuty(ev1::ProposerDuty {
                     slot: Some(UInt64Value { value: slot }),
-                    pubkey: crate::beacon::duty_pubkey(&duty.pubkey),
+                    pubkey: hex0x(&duty.pubkey.serialize()),
                     validator_index: Some(UInt64Value {
                         value: duty.validator_index,
                     }),

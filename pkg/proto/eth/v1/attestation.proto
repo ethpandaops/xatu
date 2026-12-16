@@ -89,4 +89,16 @@ message ElaboratedAttestation {
 
   // PayloadPresent is the Gloas+ payload vote (attestation data index 1).
   google.protobuf.BoolValue payload_present = 4 [ json_name = "payload_present" ];
+
+  // ValidatorRoles is the PQ (EIP-8558) attesting set role of each of
+  // validator_indexes, in the same order: "core" or "orbit". Empty before PQ.
+  repeated string validator_roles = 5 [ json_name = "validator_roles" ];
+
+  // SignatureCount is the number of XMSS signatures the whole attestation
+  // carries, one for each attester of all its committees. Unset before PQ.
+  google.protobuf.UInt64Value signature_count = 6 [ json_name = "signature_count" ];
+
+  // CommitteeBits is the committee bits of the whole attestation, as hex of
+  // their SSZ bytes. Empty before Electra.
+  string committee_bits = 7 [ json_name = "committee_bits" ];
 }

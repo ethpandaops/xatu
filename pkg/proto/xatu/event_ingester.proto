@@ -412,6 +412,35 @@ message AttestingSetMember {
   google.protobuf.UInt64Value effective_balance = 4 [ json_name = "effective_balance" ];
 }
 
+// PqAttestationSummaryData contains the XMSS signatures that the attestations
+// and attester slashings of a PQ beacon block carry (EIP-8558), split by the
+// attesting set role of each attester at its attestation's target epoch, and
+// the inclusion delay (block slot minus attestation slot) of each role.
+message PqAttestationSummaryData {
+  // AttestationCount is the number of attestations in the block.
+  google.protobuf.UInt64Value attestation_count = 1 [ json_name = "attestation_count" ];
+  // SignatureCount is the number of XMSS signatures in the attestations.
+  google.protobuf.UInt64Value signature_count = 2 [ json_name = "signature_count" ];
+  // CoreSignatureCount is the number of those signatures by core validators.
+  google.protobuf.UInt64Value core_signature_count = 3 [ json_name = "core_signature_count" ];
+  // OrbitSignatureCount is the number of those signatures by orbit
+  // validators (get_orbit_attestation_signature_count).
+  google.protobuf.UInt64Value orbit_signature_count = 4 [ json_name = "orbit_signature_count" ];
+  // AttesterSlashingSignatureCount is the number of XMSS signatures in both
+  // indexed attestations of each attester slashing
+  // (get_attester_slashing_signature_count).
+  google.protobuf.UInt64Value attester_slashing_signature_count = 5 [ json_name = "attester_slashing_signature_count" ];
+  // CoreInclusionDelayMin, Max and Sum summarise the inclusion delay of each
+  // core signature; Sum divided by CoreSignatureCount is the mean.
+  google.protobuf.UInt64Value core_inclusion_delay_min = 6 [ json_name = "core_inclusion_delay_min" ];
+  google.protobuf.UInt64Value core_inclusion_delay_max = 7 [ json_name = "core_inclusion_delay_max" ];
+  google.protobuf.UInt64Value core_inclusion_delay_sum = 8 [ json_name = "core_inclusion_delay_sum" ];
+  // OrbitInclusionDelayMin, Max and Sum do the same for orbit signatures.
+  google.protobuf.UInt64Value orbit_inclusion_delay_min = 9 [ json_name = "orbit_inclusion_delay_min" ];
+  google.protobuf.UInt64Value orbit_inclusion_delay_max = 10 [ json_name = "orbit_inclusion_delay_max" ];
+  google.protobuf.UInt64Value orbit_inclusion_delay_sum = 11 [ json_name = "orbit_inclusion_delay_sum" ];
+}
+
 message BlockIdentifier {
   // Epoch contains the epoch information for the block.
   EpochV2 epoch = 1;
@@ -1159,6 +1188,13 @@ message ClientMeta {
 
     // StateID is the state ID the attesting set was read from.
     string state_id = 2 [ json_name = "state_id" ];
+  }
+
+  // AdditionalEthV2BeaconBlockPqAttestationSummaryData contains additional
+  // data about the attestation signatures of a PQ beacon block.
+  message AdditionalEthV2BeaconBlockPqAttestationSummaryData {
+    // Block contains the information about the block.
+    BlockIdentifier block = 1;
   }
 
   // AdditionalEthV1BeaconStatePtcMemberData contains additional data about a
@@ -2780,6 +2816,9 @@ message ClientMeta {
 
     // Orbit (PQ) attesting sets.
     AdditionalEthV1BeaconStateAttestingSetData eth_v1_beacon_state_attesting_set = 148 [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET" ];
+
+    // PQ (EIP-8558) attestation signatures per block.
+    AdditionalEthV2BeaconBlockPqAttestationSummaryData eth_v2_beacon_block_pq_attestation_summary = 149 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY" ];
   }
 
   // ModuleName contains the name of the module that sent the event.
@@ -3124,6 +3163,7 @@ message Event {
     OTEL_PQ_DUTY_COMPLETED = 206;
     OTEL_PQ_AGGREGATE_TRAFFIC = 207;
     BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET = 208;
+    BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY = 209;
     OTEL_CL_CONTEXT = 174;
     OTEL_CL_OBJECT_PUBLISHED = 175;
     OTEL_CL_OBJECT_RECEIVED = 176;
@@ -4282,6 +4322,8 @@ message DecoratedEvent {
         [ json_name = "OTEL_PQ_AGGREGATE_TRAFFIC" ];
     AttestingSetData eth_v1_beacon_state_attesting_set = 329
         [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET" ];
+    PqAttestationSummaryData eth_v2_beacon_block_pq_attestation_summary = 330
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY" ];
     xatu.telemetry.cl.Context otel_cl_context = 295
         [ json_name = "OTEL_CL_CONTEXT" ];
     xatu.telemetry.cl.ObjectPublished otel_cl_object_published = 296

@@ -343,6 +343,12 @@ tables:
       - additional.block
     columns:
       graffiti_text: 'graffiti_text_invalid(payload.graffiti)'
+  canonical_beacon_block_pq_attestation_summary:
+    events: [BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY]
+    require:
+      - payload.attestation_count
+      - payload.signature_count
+      - additional.block
   canonical_beacon_block_payload_attestation:
     events: [BEACON_API_ETH_V2_BEACON_BLOCK_PAYLOAD_ATTESTATION]
     columns:
@@ -426,6 +432,9 @@ tables:
       target_epoch: payload.data.target.epoch
       validators: 'u32s(payload.validator_indexes)'
       committee_index: payload.data.index
+      validator_roles: payload.validator_roles
+      attestation_signature_count: payload.signature_count
+      attestation_committee_bits: payload.committee_bits
   canonical_beacon_phase0_attestation_reward:
     events: [BEACON_API_ETH_V1_BEACON_PHASE0_ATTESTATION_REWARD]
     require:

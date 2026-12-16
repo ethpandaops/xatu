@@ -266,6 +266,9 @@ enum CannonType {
 
   // Orbit (PQ) attesting sets.
   BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET = 68;
+
+  // PQ (EIP-8558) attestation signatures per block.
+  BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY = 69;
 }
 
 message BackfillingCheckpointMarker {
@@ -391,6 +394,10 @@ message CannonLocationEthV2BeaconBlockExecutionRequestBuilderPqRegistration {
 }
 
 message CannonLocationEthV1BeaconStateAttestingSet {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV2BeaconBlockPqAttestationSummary {
   BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
 }
 
@@ -666,6 +673,10 @@ message CannonLocation {
     // Orbit (PQ) attesting sets.
     CannonLocationEthV1BeaconStateAttestingSet eth_v1_beacon_state_attesting_set = 71
         [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET" ];
+
+    // PQ (EIP-8558) attestation signatures per block.
+    CannonLocationEthV2BeaconBlockPqAttestationSummary eth_v2_beacon_block_pq_attestation_summary = 72
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY" ];
   }
 }
 

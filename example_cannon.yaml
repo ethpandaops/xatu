@@ -121,6 +121,7 @@ derivers:
     beaconBlobSidecar:     { enabled: true }
     proposerDuty:          { enabled: true }
     elaboratedAttestation: { enabled: true }
+    pqAttestationSummary:  { enabled: true }   # PQ: one row per block, XMSS signatures by attesting set role
     beaconValidators:      { enabled: true }
     beaconCommittee:       { enabled: true }
     beaconSyncCommittee:

@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains the validators of the Orbit core and orbit, listed only for epochs where they differ from the previous epoch (see core_listed and orbit_listed in canonical_beacon_state_attesting_set): the set of an epoch is the latest listed core and orbit at or before it.
+message CanonicalBeaconStateAttestingSetMember {
+  // When this row was last updated
+  uint32 updated_date_time = 11;
+  // The epoch of the listed attesting set
+  uint32 epoch = 12;
+  // The wall clock time when the epoch started
+  uint32 epoch_start_date_time = 13;
+  // The state ID the attesting set was read from, the first slot of the epoch
+  string state_id = 14;
+  // The role of the validator in the attesting set: core or orbit
+  string role = 15;
+  // The index of the validator
+  uint32 validator_index = 16;
+  // The position of a core validator in the core, 0 for the best ranked, NULL for orbit validators
+  google.protobuf.UInt32Value core_rank = 17;
+  // The effective balance of the validator in gwei at the first slot of the epoch
+  uint64 effective_balance = 18;
+  // Ethereum network name
+  string meta_network_name = 19;
+}
+
+// Request for listing canonical_beacon_state_attesting_set_member records
+message ListCanonicalBeaconStateAttestingSetMemberRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by epoch_start_date_time - The wall clock time when the epoch started (ORDER BY column 2 - optional)
+  UInt32Filter epoch_start_date_time = 2;
+
+  // Filter by epoch - The epoch of the listed attesting set (ORDER BY column 3 - optional)
+  UInt32Filter epoch = 3;
+
+  // Filter by role - The role of the validator in the attesting set: core or orbit (ORDER BY column 4 - optional)
+  StringFilter role = 4;
+
+  // Filter by validator_index - The index of the validator (ORDER BY column 5 - optional)
+  UInt32Filter validator_index = 5;
+
+  // Filter by updated_date_time - When this row was last updated (optional)
+  UInt32Filter updated_date_time = 6;
+  // Filter by state_id - The state ID the attesting set was read from, the first slot of the epoch (optional)
+  StringFilter state_id = 7;
+  // Filter by core_rank - The position of a core validator in the core, 0 for the best ranked, NULL for orbit validators (optional)
+  NullableUInt32Filter core_rank = 8;
+  // Filter by effective_balance - The effective balance of the validator in gwei at the first slot of the epoch (optional)
+  UInt64Filter effective_balance = 9;
+
+  // The maximum number of canonical_beacon_state_attesting_set_member to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListCanonicalBeaconStateAttestingSetMember` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing canonical_beacon_state_attesting_set_member records
+message ListCanonicalBeaconStateAttestingSetMemberResponse {
+  // The list of canonical_beacon_state_attesting_set_member.
+  repeated CanonicalBeaconStateAttestingSetMember canonical_beacon_state_attesting_set_member = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single canonical_beacon_state_attesting_set_member record by primary key
+message GetCanonicalBeaconStateAttestingSetMemberRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single canonical_beacon_state_attesting_set_member record
+message GetCanonicalBeaconStateAttestingSetMemberResponse {
+  CanonicalBeaconStateAttestingSetMember item = 1;
+}
+
+// Query canonical_beacon_state_attesting_set_member data
+service CanonicalBeaconStateAttestingSetMemberService {
+  // List records | Contains the validators of the Orbit core and orbit, listed only for epochs where they differ from the previous epoch (see core_listed and orbit_listed in canonical_beacon_state_attesting_set): the set of an epoch is the latest listed core and orbit at or before it.
+  rpc List(ListCanonicalBeaconStateAttestingSetMemberRequest) returns (ListCanonicalBeaconStateAttestingSetMemberResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetCanonicalBeaconStateAttestingSetMemberRequest) returns (GetCanonicalBeaconStateAttestingSetMemberResponse);
+}

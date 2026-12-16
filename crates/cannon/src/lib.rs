@@ -14,6 +14,7 @@ mod iterator;
 mod location;
 mod output;
 mod phase0;
+mod pq;
 mod steps;
 mod util;
 

@@ -353,6 +353,65 @@ message BeaconBlockGraffitiData {
   string graffiti = 2 [ json_name = "graffiti" ];
 }
 
+// AttestingSetData contains the Orbit attesting set (EIP-8558) of an epoch,
+// read from BeaconState.attesting_sets of the state at the start of that epoch,
+// with the changes against the previous epoch's set, which the same state holds.
+// Members lists the core only when the core or its rank order differs from the
+// previous epoch's, and the orbit only when it differs, so the full set of an
+// epoch is the latest listed core and orbit at or before it.
+message AttestingSetData {
+  // CoreSize is the number of validators in the core.
+  google.protobuf.UInt64Value core_size = 1 [ json_name = "core_size" ];
+  // OrbitSize is the number of validators in the orbit.
+  google.protobuf.UInt64Value orbit_size = 2 [ json_name = "orbit_size" ];
+  // OrbitCandidateCount is the number of candidates the orbit was drawn from.
+  google.protobuf.UInt64Value orbit_candidate_count = 3 [ json_name = "orbit_candidate_count" ];
+  // CoreEntryBalance is BeaconState.core_entry_balance: the entry budget in
+  // gwei carried for waiting core entrants.
+  google.protobuf.UInt64Value core_entry_balance = 4 [ json_name = "core_entry_balance" ];
+  // CoreEffectiveBalance is the combined effective balance of the core in gwei.
+  google.protobuf.UInt64Value core_effective_balance = 5 [ json_name = "core_effective_balance" ];
+  // OrbitEffectiveBalance is the combined effective balance of the orbit in gwei.
+  google.protobuf.UInt64Value orbit_effective_balance = 6 [ json_name = "orbit_effective_balance" ];
+  // CoreEntered is the number of core validators that were not in the previous
+  // epoch's core.
+  google.protobuf.UInt64Value core_entered = 7 [ json_name = "core_entered" ];
+  // CoreLeft is the number of the previous epoch's core validators that left
+  // the core.
+  google.protobuf.UInt64Value core_left = 8 [ json_name = "core_left" ];
+  // OrbitEntered is the number of orbit validators that were not in the
+  // previous epoch's orbit.
+  google.protobuf.UInt64Value orbit_entered = 9 [ json_name = "orbit_entered" ];
+  // OrbitLeft is the number of the previous epoch's orbit validators that are
+  // not in this orbit.
+  google.protobuf.UInt64Value orbit_left = 10 [ json_name = "orbit_left" ];
+  // CoreReranked is true when the core has the previous epoch's members in
+  // another rank order.
+  google.protobuf.BoolValue core_reranked = 11 [ json_name = "core_reranked" ];
+  // HasPrevious is false when the state holds no attesting set of the
+  // previous epoch, so the changes are counted against an empty set.
+  google.protobuf.BoolValue has_previous = 12 [ json_name = "has_previous" ];
+  // CoreListed is true when Members lists the core.
+  google.protobuf.BoolValue core_listed = 13 [ json_name = "core_listed" ];
+  // OrbitListed is true when Members lists the orbit.
+  google.protobuf.BoolValue orbit_listed = 14 [ json_name = "orbit_listed" ];
+  // Members are the listed validators of the set.
+  repeated AttestingSetMember members = 15 [ json_name = "members" ];
+}
+
+// AttestingSetMember is one validator of an attesting set.
+message AttestingSetMember {
+  // ValidatorIndex is the index of the validator.
+  google.protobuf.UInt64Value validator_index = 1 [ json_name = "validator_index" ];
+  // Role is "core" or "orbit".
+  string role = 2 [ json_name = "role" ];
+  // CoreRank is the position of a core validator in the core, best first.
+  // Unset for orbit validators.
+  google.protobuf.UInt64Value core_rank = 3 [ json_name = "core_rank" ];
+  // EffectiveBalance is the validator's effective balance in gwei.
+  google.protobuf.UInt64Value effective_balance = 4 [ json_name = "effective_balance" ];
+}
+
 message BlockIdentifier {
   // Epoch contains the epoch information for the block.
   EpochV2 epoch = 1;
@@ -1090,6 +1149,16 @@ message ClientMeta {
     // consolidations queue.
     google.protobuf.UInt64Value position_in_queue = 3
         [ json_name = "position_in_queue" ];
+  }
+
+  // AdditionalEthV1BeaconStateAttestingSetData contains additional data about
+  // an Orbit attesting set.
+  message AdditionalEthV1BeaconStateAttestingSetData {
+    // Epoch contains the epoch of the attesting set.
+    EpochV2 epoch = 1;
+
+    // StateID is the state ID the attesting set was read from.
+    string state_id = 2 [ json_name = "state_id" ];
   }
 
   // AdditionalEthV1BeaconStatePtcMemberData contains additional data about a
@@ -2708,6 +2777,9 @@ message ClientMeta {
     // EIP-8483 (Heze) PQ registration execution requests.
     AdditionalEthV2BeaconBlockExecutionRequestValidatorPqRegistrationData eth_v2_beacon_block_execution_request_validator_pq_registration = 146 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PQ_REGISTRATION" ];
     AdditionalEthV2BeaconBlockExecutionRequestBuilderPqRegistrationData eth_v2_beacon_block_execution_request_builder_pq_registration = 147 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PQ_REGISTRATION" ];
+
+    // Orbit (PQ) attesting sets.
+    AdditionalEthV1BeaconStateAttestingSetData eth_v1_beacon_state_attesting_set = 148 [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET" ];
   }
 
   // ModuleName contains the name of the module that sent the event.
@@ -3051,6 +3123,7 @@ message Event {
     OTEL_PQ_DUTY_SCHEDULED = 205;
     OTEL_PQ_DUTY_COMPLETED = 206;
     OTEL_PQ_AGGREGATE_TRAFFIC = 207;
+    BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET = 208;
     OTEL_CL_CONTEXT = 174;
     OTEL_CL_OBJECT_PUBLISHED = 175;
     OTEL_CL_OBJECT_RECEIVED = 176;
@@ -4207,6 +4280,8 @@ message DecoratedEvent {
         [ json_name = "OTEL_PQ_DUTY_COMPLETED" ];
     xatu.telemetry.pq.AggregateTraffic otel_pq_aggregate_traffic = 328
         [ json_name = "OTEL_PQ_AGGREGATE_TRAFFIC" ];
+    AttestingSetData eth_v1_beacon_state_attesting_set = 329
+        [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET" ];
     xatu.telemetry.cl.Context otel_cl_context = 295
         [ json_name = "OTEL_CL_CONTEXT" ];
     xatu.telemetry.cl.ObjectPublished otel_cl_object_published = 296

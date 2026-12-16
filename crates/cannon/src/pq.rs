@@ -1,0 +1,273 @@
+use std::collections::HashSet;
+
+use anyhow::{Result, anyhow, bail};
+use types::BeaconState;
+use xatu_proto::xatu::{
+    self as x, DecoratedEvent,
+    client_meta::{self as cm, AdditionalData as AD},
+    decorated_event::Data as D,
+    event::Name,
+};
+
+use crate::{
+    beacon::E,
+    events::Ctx,
+    gloas::StateInput,
+    util::{boolv, u64v},
+};
+
+pub(crate) struct AttestingSet {
+    pub(crate) epoch: u64,
+    pub(crate) core: Vec<u64>,
+    pub(crate) orbit: Vec<u64>,
+    pub(crate) orbit_candidate_count: u64,
+}
+
+pub(crate) struct PqEpochState {
+    pub(crate) attesting_sets: Vec<AttestingSet>,
+    pub(crate) core_entry_balance: u64,
+    pub(crate) effective_balances: Vec<u64>,
+}
+
+impl PqEpochState {
+    pub(crate) fn new(state: &BeaconState<E>) -> Option<Self> {
+        let BeaconState::Pq(s) = state else {
+            return None;
+        };
+        Some(Self {
+            attesting_sets: s
+                .attesting_sets
+                .iter()
+                .map(|set| AttestingSet {
+                    epoch: set.epoch.as_u64(),
+                    core: set.core().iter().copied().collect(),
+                    orbit: set.orbit().iter().copied().collect(),
+                    orbit_candidate_count: set.orbit_candidate_count,
+                })
+                .collect(),
+            core_entry_balance: s.core_entry_balance,
+            effective_balances: s.validators.iter().map(|v| v.effective_balance).collect(),
+        })
+    }
+
+    fn attesting_set(&self, epoch: u64) -> Option<&AttestingSet> {
+        self.attesting_sets.iter().find(|set| set.epoch == epoch)
+    }
+
+    fn effective_balance(&self, index: u64) -> Result<u64> {
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.effective_balances.get(i).copied())
+            .ok_or_else(|| anyhow!("attesting set validator {index} is not in the registry"))
+    }
+}
+
+struct Changes {
+    entered: u64,
+    left: u64,
+}
+
+fn changes(current: &[u64], previous: &[u64]) -> Changes {
+    let now: HashSet<u64> = current.iter().copied().collect();
+    let before: HashSet<u64> = previous.iter().copied().collect();
+    Changes {
+        entered: now.difference(&before).count() as u64,
+        left: before.difference(&now).count() as u64,
+    }
+}
+
+pub(crate) fn attesting_set(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec<DecoratedEvent>> {
+    let state = input
+        .state
+        .pq
+        .as_ref()
+        .ok_or_else(|| anyhow!("beacon state {} is not a pq state", input.state_id))?;
+    let data = attesting_set_data(state, input.epoch)
+        .map_err(|e| anyhow!("beacon state {}: {e:#}", input.state_id))?;
+    Ok(vec![ctx.event(
+        Name::BeaconApiEthV1BeaconStateAttestingSet,
+        D::EthV1BeaconStateAttestingSet(data),
+        AD::EthV1BeaconStateAttestingSet(cm::AdditionalEthV1BeaconStateAttestingSetData {
+            epoch: ctx.epoch_v2(input.epoch),
+            state_id: input.state_id.to_string(),
+        }),
+    )])
+}
+
+fn attesting_set_data(state: &PqEpochState, epoch: u64) -> Result<x::AttestingSetData> {
+    let Some(current) = state.attesting_set(epoch) else {
+        bail!("no attesting set of epoch {epoch}");
+    };
+    let previous = epoch
+        .checked_sub(1)
+        .and_then(|previous| state.attesting_set(previous));
+    let (previous_core, previous_orbit) =
+        previous.map_or((&[][..], &[][..]), |p| (&p.core[..], &p.orbit[..]));
+    let core = changes(&current.core, previous_core);
+    let orbit = changes(&current.orbit, previous_orbit);
+    let core_listed = previous.is_none() || current.core != previous_core;
+    let orbit_listed = previous.is_none() || current.orbit != previous_orbit;
+    let core_reranked = previous.is_some() && core.entered == 0 && core.left == 0 && core_listed;
+
+    let mut core_effective_balance = 0u64;
+    let mut members = Vec::new();
+    for (rank, &index) in current.core.iter().enumerate() {
+        let effective_balance = state.effective_balance(index)?;
+        core_effective_balance = core_effective_balance.saturating_add(effective_balance);
+        if core_listed {
+            members.push(x::AttestingSetMember {
+                validator_index: u64v(index),
+                role: "core".to_string(),
+                core_rank: u64v(rank as u64),
+                effective_balance: u64v(effective_balance),
+            });
+        }
+    }
+    let mut orbit_effective_balance = 0u64;
+    for &index in &current.orbit {
+        let effective_balance = state.effective_balance(index)?;
+        orbit_effective_balance = orbit_effective_balance.saturating_add(effective_balance);
+        if orbit_listed {
+            members.push(x::AttestingSetMember {
+                validator_index: u64v(index),
+                role: "orbit".to_string(),
+                core_rank: None,
+                effective_balance: u64v(effective_balance),
+            });
+        }
+    }
+
+    Ok(x::AttestingSetData {
+        core_size: u64v(current.core.len() as u64),
+        orbit_size: u64v(current.orbit.len() as u64),
+        orbit_candidate_count: u64v(current.orbit_candidate_count),
+        core_entry_balance: u64v(state.core_entry_balance),
+        core_effective_balance: u64v(core_effective_balance),
+        orbit_effective_balance: u64v(orbit_effective_balance),
+        core_entered: u64v(core.entered),
+        core_left: u64v(core.left),
+        orbit_entered: u64v(orbit.entered),
+        orbit_left: u64v(orbit.left),
+        core_reranked: boolv(core_reranked),
+        has_previous: boolv(previous.is_some()),
+        core_listed: boolv(core_listed),
+        orbit_listed: boolv(orbit_listed),
+        members,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GWEI: u64 = 1_000_000_000;
+
+    fn set(epoch: u64, core: &[u64], orbit: &[u64]) -> AttestingSet {
+        AttestingSet {
+            epoch,
+            core: core.to_vec(),
+            orbit: orbit.to_vec(),
+            orbit_candidate_count: 9,
+        }
+    }
+
+    fn state(sets: Vec<AttestingSet>) -> PqEpochState {
+        PqEpochState {
+            attesting_sets: sets,
+            core_entry_balance: 7 * GWEI,
+            effective_balances: (0..10).map(|i| (32 + i) * GWEI).collect(),
+        }
+    }
+
+    fn listed(data: &x::AttestingSetData) -> Vec<(u64, &str, Option<u64>, u64)> {
+        data.members
+            .iter()
+            .map(|m| {
+                (
+                    m.validator_index.unwrap().value,
+                    m.role.as_str(),
+                    m.core_rank.map(|r| r.value),
+                    m.effective_balance.unwrap().value / GWEI,
+                )
+            })
+            .collect()
+    }
+
+    fn counts(data: &x::AttestingSetData) -> [u64; 4] {
+        [
+            data.core_entered.unwrap().value,
+            data.core_left.unwrap().value,
+            data.orbit_entered.unwrap().value,
+            data.orbit_left.unwrap().value,
+        ]
+    }
+
+    #[test]
+    fn a_reranked_core_is_listed_in_its_new_rank_order_and_an_unchanged_orbit_is_not() {
+        let state = state(vec![
+            set(4, &[3, 1, 5], &[0, 8]),
+            set(5, &[5, 3, 1], &[0, 8]),
+            set(6, &[5, 3, 1], &[2, 7]),
+        ]);
+
+        let data = attesting_set_data(&state, 5).unwrap();
+
+        assert_eq!(
+            listed(&data),
+            [
+                (5, "core", Some(0), 37),
+                (3, "core", Some(1), 35),
+                (1, "core", Some(2), 33)
+            ]
+        );
+        assert_eq!(counts(&data), [0, 0, 0, 0]);
+        assert!(data.core_reranked.unwrap().value);
+        assert!(data.core_listed.unwrap().value);
+        assert!(!data.orbit_listed.unwrap().value);
+        assert_eq!(data.core_effective_balance.unwrap().value, (37 + 35 + 33) * GWEI);
+        assert_eq!(data.orbit_effective_balance.unwrap().value, (32 + 40) * GWEI);
+        assert_eq!(data.core_entry_balance.unwrap().value, 7 * GWEI);
+        assert_eq!(data.orbit_candidate_count.unwrap().value, 9);
+    }
+
+    #[test]
+    fn membership_changes_count_entries_and_exits_against_the_previous_epoch() {
+        let state = state(vec![set(9, &[3, 1, 5], &[0, 8]), set(10, &[3, 6, 1], &[2, 8])]);
+
+        let data = attesting_set_data(&state, 10).unwrap();
+
+        assert_eq!(counts(&data), [1, 1, 1, 1]);
+        assert!(!data.core_reranked.unwrap().value);
+        assert_eq!(
+            listed(&data),
+            [
+                (3, "core", Some(0), 35),
+                (6, "core", Some(1), 38),
+                (1, "core", Some(2), 33),
+                (2, "orbit", None, 34),
+                (8, "orbit", None, 40),
+            ]
+        );
+    }
+
+    #[test]
+    fn without_the_previous_set_the_whole_set_is_listed_and_counted_as_entered() {
+        let state = state(vec![set(0, &[3, 1], &[0]), set(1, &[3, 1], &[2])]);
+
+        let data = attesting_set_data(&state, 0).unwrap();
+
+        assert!(!data.has_previous.unwrap().value);
+        assert_eq!(counts(&data), [2, 0, 1, 0]);
+        assert_eq!(listed(&data).len(), 3);
+
+        let unchanged = attesting_set_data(&state, 1).unwrap();
+        assert!(unchanged.has_previous.unwrap().value);
+        assert_eq!(listed(&unchanged), [(2, "orbit", None, 34)]);
+    }
+
+    #[test]
+    fn an_epoch_whose_set_the_state_does_not_hold_or_a_member_outside_the_registry_fails() {
+        assert!(attesting_set_data(&state(vec![set(3, &[1], &[])]), 4).is_err());
+        assert!(attesting_set_data(&state(vec![set(3, &[11], &[])]), 3).is_err());
+    }
+}

@@ -1,0 +1,134 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains the size, entry budget and changes of the Orbit attesting set (core and orbit) of each epoch, read from BeaconState.attesting_sets.
+message CanonicalBeaconStateAttestingSet {
+  // When this row was last updated
+  uint32 updated_date_time = 11;
+  // The epoch the attesting set attests at
+  uint32 epoch = 12;
+  // The wall clock time when the epoch started
+  uint32 epoch_start_date_time = 13;
+  // The state ID the attesting set was read from, the first slot of the epoch
+  string state_id = 14;
+  // The number of validators in the core
+  uint32 core_size = 15;
+  // The number of validators in the orbit
+  uint32 orbit_size = 16;
+  // The number of candidates the orbit was drawn from (orbit_candidate_count)
+  uint32 orbit_candidate_count = 17;
+  // BeaconState.core_entry_balance in gwei at the first slot of the epoch: the entry budget carried for waiting core entrants after the set of the next epoch was fixed
+  uint64 core_entry_balance = 18;
+  // The combined effective balance of the core in gwei
+  uint64 core_effective_balance = 19;
+  // The combined effective balance of the orbit in gwei
+  uint64 orbit_effective_balance = 20;
+  // The number of core validators that were not in the core of the previous epoch
+  uint32 core_entered = 21;
+  // The number of core validators of the previous epoch that are not in this core
+  uint32 core_left = 22;
+  // The number of orbit validators that were not in the orbit of the previous epoch
+  uint32 orbit_entered = 23;
+  // The number of orbit validators of the previous epoch that are not in this orbit
+  uint32 orbit_left = 24;
+  // Whether the core holds the validators of the previous epoch in another rank order
+  bool core_reranked = 25;
+  // Whether the state held the attesting set of the previous epoch (when false the changes count against an empty set)
+  bool has_previous = 26;
+  // Whether canonical_beacon_state_attesting_set_member lists the core for this epoch, which it does when the core or its rank order differs from the previous epoch
+  bool core_listed = 27;
+  // Whether canonical_beacon_state_attesting_set_member lists the orbit for this epoch, which it does when the orbit differs from the previous epoch
+  bool orbit_listed = 28;
+  // Ethereum network name
+  string meta_network_name = 29;
+}
+
+// Request for listing canonical_beacon_state_attesting_set records
+message ListCanonicalBeaconStateAttestingSetRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by epoch_start_date_time - The wall clock time when the epoch started (ORDER BY column 2 - optional)
+  UInt32Filter epoch_start_date_time = 2;
+
+  // Filter by epoch - The epoch the attesting set attests at (ORDER BY column 3 - optional)
+  UInt32Filter epoch = 3;
+
+  // Filter by updated_date_time - When this row was last updated (optional)
+  UInt32Filter updated_date_time = 4;
+  // Filter by state_id - The state ID the attesting set was read from, the first slot of the epoch (optional)
+  StringFilter state_id = 5;
+  // Filter by core_size - The number of validators in the core (optional)
+  UInt32Filter core_size = 6;
+  // Filter by orbit_size - The number of validators in the orbit (optional)
+  UInt32Filter orbit_size = 7;
+  // Filter by orbit_candidate_count - The number of candidates the orbit was drawn from (orbit_candidate_count) (optional)
+  UInt32Filter orbit_candidate_count = 8;
+  // Filter by core_entry_balance - BeaconState.core_entry_balance in gwei at the first slot of the epoch: the entry budget carried for waiting core entrants after the set of the next epoch was fixed (optional)
+  UInt64Filter core_entry_balance = 9;
+  // Filter by core_effective_balance - The combined effective balance of the core in gwei (optional)
+  UInt64Filter core_effective_balance = 10;
+  // Filter by orbit_effective_balance - The combined effective balance of the orbit in gwei (optional)
+  UInt64Filter orbit_effective_balance = 11;
+  // Filter by core_entered - The number of core validators that were not in the core of the previous epoch (optional)
+  UInt32Filter core_entered = 12;
+  // Filter by core_left - The number of core validators of the previous epoch that are not in this core (optional)
+  UInt32Filter core_left = 13;
+  // Filter by orbit_entered - The number of orbit validators that were not in the orbit of the previous epoch (optional)
+  UInt32Filter orbit_entered = 14;
+  // Filter by orbit_left - The number of orbit validators of the previous epoch that are not in this orbit (optional)
+  UInt32Filter orbit_left = 15;
+  // Filter by core_reranked - Whether the core holds the validators of the previous epoch in another rank order (optional)
+  BoolFilter core_reranked = 16;
+  // Filter by has_previous - Whether the state held the attesting set of the previous epoch (when false the changes count against an empty set) (optional)
+  BoolFilter has_previous = 17;
+  // Filter by core_listed - Whether canonical_beacon_state_attesting_set_member lists the core for this epoch, which it does when the core or its rank order differs from the previous epoch (optional)
+  BoolFilter core_listed = 18;
+  // Filter by orbit_listed - Whether canonical_beacon_state_attesting_set_member lists the orbit for this epoch, which it does when the orbit differs from the previous epoch (optional)
+  BoolFilter orbit_listed = 19;
+
+  // The maximum number of canonical_beacon_state_attesting_set to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListCanonicalBeaconStateAttestingSet` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing canonical_beacon_state_attesting_set records
+message ListCanonicalBeaconStateAttestingSetResponse {
+  // The list of canonical_beacon_state_attesting_set.
+  repeated CanonicalBeaconStateAttestingSet canonical_beacon_state_attesting_set = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single canonical_beacon_state_attesting_set record by primary key
+message GetCanonicalBeaconStateAttestingSetRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single canonical_beacon_state_attesting_set record
+message GetCanonicalBeaconStateAttestingSetResponse {
+  CanonicalBeaconStateAttestingSet item = 1;
+}
+
+// Query canonical_beacon_state_attesting_set data
+service CanonicalBeaconStateAttestingSetService {
+  // List records | Contains the size, entry budget and changes of the Orbit attesting set (core and orbit) of each epoch, read from BeaconState.attesting_sets.
+  rpc List(ListCanonicalBeaconStateAttestingSetRequest) returns (ListCanonicalBeaconStateAttestingSetResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetCanonicalBeaconStateAttestingSetRequest) returns (GetCanonicalBeaconStateAttestingSetResponse);
+}

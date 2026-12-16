@@ -63,6 +63,9 @@ fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
         N::BeaconApiEthV1BeaconPhase0BlockReward => {
             matches!(data, Some(Data::EthV1BeaconPhase0BlockReward(_)))
         }
+        N::BeaconApiEthV1BeaconStateAttestingSet => {
+            matches!(data, Some(Data::EthV1BeaconStateAttestingSet(_)))
+        }
         N::BeaconApiEthV1BeaconStateBuilder => matches!(data, Some(Data::EthV1BeaconStateBuilder(_))),
         N::BeaconApiEthV1BeaconStateBuilderPendingPayment => {
             matches!(data, Some(Data::EthV1BeaconStateBuilderPendingPayment(_)))

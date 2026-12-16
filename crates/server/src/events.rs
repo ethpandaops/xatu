@@ -179,6 +179,21 @@ fn payload_matches(name: event::Name, data: Option<&Data>) -> Option<bool> {
         N::BeaconApiEthV2BeaconBlockExecutionRequestBuilderExit => {
             matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestBuilderExit(_)))
         }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestVoluntaryExit => {
+            matches!(data, Some(Data::EthV2BeaconBlockExecutionRequestVoluntaryExit(_)))
+        }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestValidatorPreregistration => {
+            matches!(
+                data,
+                Some(Data::EthV2BeaconBlockExecutionRequestValidatorPreregistration(_))
+            )
+        }
+        N::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPreregistration => {
+            matches!(
+                data,
+                Some(Data::EthV2BeaconBlockExecutionRequestBuilderPreregistration(_))
+            )
+        }
         N::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPqRegistration => matches!(
             data,
             Some(Data::EthV2BeaconBlockExecutionRequestBuilderPqRegistration(_))

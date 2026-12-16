@@ -2,10 +2,12 @@ use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
 use types::BeaconState;
+use xatu_ethereum::beacon_block::SignedEnvelope;
 use xatu_proto::xatu::{
-    self as x, DecoratedEvent,
+    self as x, BlockIdentifier, DecoratedEvent,
     client_meta::{self as cm, AdditionalData as AD},
     decorated_event::Data as D,
+    eth::v2 as ev2,
     event::Name,
 };
 
@@ -212,6 +214,96 @@ fn attesting_set_data(state: &PqEpochState, epoch: u64) -> Result<x::AttestingSe
         orbit_listed: boolv(orbit_listed),
         members,
     })
+}
+
+fn pq_execution_request_events<T>(
+    ctx: &Ctx,
+    id: &BlockIdentifier,
+    envelope: &SignedEnvelope<E>,
+    requests: impl FnOnce(ev2::ExecutionRequestsPq) -> Vec<T>,
+    event: impl Fn(T, cm::AdditionalEthV2BeaconBlockPqExecutionRequestData) -> (Name, D, AD),
+) -> Vec<DecoratedEvent> {
+    let Some(all) = envelope.pq_execution_requests() else {
+        return Vec::new();
+    };
+    let payload = envelope.payload();
+    let block_hash = root(&payload.block_hash.into_root());
+    requests(all)
+        .into_iter()
+        .enumerate()
+        .map(|(position, request)| {
+            let (name, data, extra) = event(
+                request,
+                cm::AdditionalEthV2BeaconBlockPqExecutionRequestData {
+                    block: Some(id.clone()),
+                    position_in_block: u64v(position as u64),
+                    block_number: u64v(payload.block_number),
+                    block_hash: block_hash.clone(),
+                },
+            );
+            ctx.event(name, data, extra)
+        })
+        .collect()
+}
+
+pub(crate) fn voluntary_exit_requests(
+    ctx: &Ctx,
+    id: &BlockIdentifier,
+    envelope: &SignedEnvelope<E>,
+) -> Vec<DecoratedEvent> {
+    pq_execution_request_events(
+        ctx,
+        id,
+        envelope,
+        |r| r.voluntary_exits,
+        |request, extra| {
+            (
+                Name::BeaconApiEthV2BeaconBlockExecutionRequestVoluntaryExit,
+                D::EthV2BeaconBlockExecutionRequestVoluntaryExit(request),
+                AD::EthV2BeaconBlockExecutionRequestVoluntaryExit(extra),
+            )
+        },
+    )
+}
+
+pub(crate) fn validator_preregistration_requests(
+    ctx: &Ctx,
+    id: &BlockIdentifier,
+    envelope: &SignedEnvelope<E>,
+) -> Vec<DecoratedEvent> {
+    pq_execution_request_events(
+        ctx,
+        id,
+        envelope,
+        |r| r.validator_preregistrations,
+        |request, extra| {
+            (
+                Name::BeaconApiEthV2BeaconBlockExecutionRequestValidatorPreregistration,
+                D::EthV2BeaconBlockExecutionRequestValidatorPreregistration(request),
+                AD::EthV2BeaconBlockExecutionRequestValidatorPreregistration(extra),
+            )
+        },
+    )
+}
+
+pub(crate) fn builder_preregistration_requests(
+    ctx: &Ctx,
+    id: &BlockIdentifier,
+    envelope: &SignedEnvelope<E>,
+) -> Vec<DecoratedEvent> {
+    pq_execution_request_events(
+        ctx,
+        id,
+        envelope,
+        |r| r.builder_preregistrations,
+        |request, extra| {
+            (
+                Name::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPreregistration,
+                D::EthV2BeaconBlockExecutionRequestBuilderPreregistration(request),
+                AD::EthV2BeaconBlockExecutionRequestBuilderPreregistration(extra),
+            )
+        },
+    )
 }
 
 #[derive(Debug, PartialEq, Eq)]

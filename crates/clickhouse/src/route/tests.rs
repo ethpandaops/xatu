@@ -959,3 +959,60 @@ fn a_preregistration_change_writes_one_row() {
         }),
     );
 }
+
+#[test]
+fn pq_execution_requests_write_their_tables() {
+    let request = |name: &str, payload: Value| {
+        event(json!({
+            "event": {"name": name, "date_time": "2027-01-15T08:00:00Z"},
+            "meta": {"client": {
+                "name": "cannon-1",
+                "ethereum": {"network": {"name": "orbnet"}},
+                name: {
+                    "block": {
+                        "slot": {"number": "65", "start_date_time": "2027-01-15T08:00:12Z"},
+                        "epoch": {"number": "2", "start_date_time": "2027-01-15T08:00:00Z"},
+                        "version": "pq",
+                        "root": format!("0x{}", "aa".repeat(32))
+                    },
+                    "position_in_block": "3",
+                    "block_number": "900",
+                    "block_hash": format!("0x{}", "bb".repeat(32))
+                }
+            }},
+            name: payload
+        }))
+    };
+    let pubkey = format!("0x{}", "cc".repeat(40));
+    let credentials = format!("0x{}", "01".repeat(32));
+    assert_columns(
+        &row(
+            "canonical_beacon_block_execution_request_voluntary_exit",
+            &request(
+                "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VOLUNTARY_EXIT",
+                json!({"pubkey": pubkey}),
+            ),
+        ),
+        &json!({"slot": 65, "block_version": "pq", "block_number": 900, "position_in_block": 3, "pubkey": pubkey}),
+    );
+    assert_columns(
+        &row(
+            "canonical_beacon_block_execution_request_validator_preregistration",
+            &request(
+                "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PREREGISTRATION",
+                json!({"pubkey": pubkey, "withdrawal_credentials": credentials, "vrf_root": format!("0x{}", "dd".repeat(40))}),
+            ),
+        ),
+        &json!({"pubkey": pubkey, "withdrawal_credentials": credentials, "vrf_root": format!("0x{}", "dd".repeat(40))}),
+    );
+    assert_columns(
+        &row(
+            "canonical_beacon_block_execution_request_builder_preregistration",
+            &request(
+                "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PREREGISTRATION",
+                json!({"pubkey": pubkey, "withdrawal_credentials": credentials}),
+            ),
+        ),
+        &json!({"block_hash": format!("0x{}", "bb".repeat(32)), "pubkey": pubkey, "withdrawal_credentials": credentials}),
+    );
+}

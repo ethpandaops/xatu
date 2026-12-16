@@ -272,6 +272,11 @@ enum CannonType {
 
   // PQ (EIP-8205) validator and builder preregistrations.
   BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION = 70;
+
+  // PQ (EIP-8205, EIP-8531) execution requests.
+  BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VOLUNTARY_EXIT = 71;
+  BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PREREGISTRATION = 72;
+  BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PREREGISTRATION = 73;
 }
 
 message BackfillingCheckpointMarker {
@@ -405,6 +410,18 @@ message CannonLocationEthV2BeaconBlockPqAttestationSummary {
 }
 
 message CannonLocationEthV1BeaconStatePreregistration {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV2BeaconBlockExecutionRequestVoluntaryExit {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV2BeaconBlockExecutionRequestValidatorPreregistration {
+  BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
+}
+
+message CannonLocationEthV2BeaconBlockExecutionRequestBuilderPreregistration {
   BackfillingCheckpointMarker backfilling_checkpoint_marker = 1;
 }
 
@@ -688,6 +705,14 @@ message CannonLocation {
     // PQ (EIP-8205) validator and builder preregistrations.
     CannonLocationEthV1BeaconStatePreregistration eth_v1_beacon_state_preregistration = 73
         [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION" ];
+
+    // PQ (EIP-8205, EIP-8531) execution requests.
+    CannonLocationEthV2BeaconBlockExecutionRequestVoluntaryExit eth_v2_beacon_block_execution_request_voluntary_exit = 74
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VOLUNTARY_EXIT" ];
+    CannonLocationEthV2BeaconBlockExecutionRequestValidatorPreregistration eth_v2_beacon_block_execution_request_validator_preregistration = 75
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_VALIDATOR_PREREGISTRATION" ];
+    CannonLocationEthV2BeaconBlockExecutionRequestBuilderPreregistration eth_v2_beacon_block_execution_request_builder_preregistration = 76
+        [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_EXECUTION_REQUEST_BUILDER_PREREGISTRATION" ];
   }
 }
 

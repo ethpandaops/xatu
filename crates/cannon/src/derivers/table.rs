@@ -1209,6 +1209,106 @@ pub(crate) const DERIVERS: &[Spec] = &[
         },
     },
     Spec {
+        config_key: "executionRequestVoluntaryExit",
+        cannon_type: T::BeaconApiEthV2BeaconBlockExecutionRequestVoluntaryExit,
+        module: "cannon/event/beacon/eth/v2/execution_request_voluntary_exit",
+        label: Some("Execution request voluntary exit"),
+        fork: "pq",
+        iterator_look_ahead: 3,
+        iterator_start: IteratorStart::AtFork,
+        single_epoch: false,
+        logs_failed_epoch: false,
+        start_log_name: None,
+        derive: Derive::Epochs {
+            events: Events::Slots(|d, block, slot| {
+                d.envelope_events(block, slot, |ctx, id, _, envelope| {
+                    Ok(pq::voluntary_exit_requests(ctx, id, envelope))
+                })
+                .boxed()
+            }),
+            look_ahead: LookAhead::Blocks,
+        },
+        location: |marker| {
+            Data::EthV2BeaconBlockExecutionRequestVoluntaryExit(
+                x::CannonLocationEthV2BeaconBlockExecutionRequestVoluntaryExit {
+                    backfilling_checkpoint_marker: marker,
+                },
+            )
+        },
+        marker: |data| match data {
+            Data::EthV2BeaconBlockExecutionRequestVoluntaryExit(d) => d.backfilling_checkpoint_marker,
+            _ => None,
+        },
+    },
+    Spec {
+        config_key: "executionRequestValidatorPreregistration",
+        cannon_type: T::BeaconApiEthV2BeaconBlockExecutionRequestValidatorPreregistration,
+        module: "cannon/event/beacon/eth/v2/execution_request_validator_preregistration",
+        label: Some("Execution request validator preregistration"),
+        fork: "pq",
+        iterator_look_ahead: 3,
+        iterator_start: IteratorStart::AtFork,
+        single_epoch: false,
+        logs_failed_epoch: false,
+        start_log_name: None,
+        derive: Derive::Epochs {
+            events: Events::Slots(|d, block, slot| {
+                d.envelope_events(block, slot, |ctx, id, _, envelope| {
+                    Ok(pq::validator_preregistration_requests(ctx, id, envelope))
+                })
+                .boxed()
+            }),
+            look_ahead: LookAhead::Blocks,
+        },
+        location: |marker| {
+            Data::EthV2BeaconBlockExecutionRequestValidatorPreregistration(
+                x::CannonLocationEthV2BeaconBlockExecutionRequestValidatorPreregistration {
+                    backfilling_checkpoint_marker: marker,
+                },
+            )
+        },
+        marker: |data| match data {
+            Data::EthV2BeaconBlockExecutionRequestValidatorPreregistration(d) => {
+                d.backfilling_checkpoint_marker
+            }
+            _ => None,
+        },
+    },
+    Spec {
+        config_key: "executionRequestBuilderPreregistration",
+        cannon_type: T::BeaconApiEthV2BeaconBlockExecutionRequestBuilderPreregistration,
+        module: "cannon/event/beacon/eth/v2/execution_request_builder_preregistration",
+        label: Some("Execution request builder preregistration"),
+        fork: "pq",
+        iterator_look_ahead: 3,
+        iterator_start: IteratorStart::AtFork,
+        single_epoch: false,
+        logs_failed_epoch: false,
+        start_log_name: None,
+        derive: Derive::Epochs {
+            events: Events::Slots(|d, block, slot| {
+                d.envelope_events(block, slot, |ctx, id, _, envelope| {
+                    Ok(pq::builder_preregistration_requests(ctx, id, envelope))
+                })
+                .boxed()
+            }),
+            look_ahead: LookAhead::Blocks,
+        },
+        location: |marker| {
+            Data::EthV2BeaconBlockExecutionRequestBuilderPreregistration(
+                x::CannonLocationEthV2BeaconBlockExecutionRequestBuilderPreregistration {
+                    backfilling_checkpoint_marker: marker,
+                },
+            )
+        },
+        marker: |data| match data {
+            Data::EthV2BeaconBlockExecutionRequestBuilderPreregistration(d) => {
+                d.backfilling_checkpoint_marker
+            }
+            _ => None,
+        },
+    },
+    Spec {
         config_key: "blockAccessListSummary",
         cannon_type: T::BeaconApiEthV2BeaconBlockAccessListSummary,
         module: "cannon/event/beacon/eth/v2/block_access_list_summary",

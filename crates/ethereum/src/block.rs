@@ -10,10 +10,13 @@ use types::{
     SignedExecutionPayloadBid, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq,
     SignedVoluntaryExit, Slot, SyncAggregate,
 };
-use xatu_proto::xatu::eth::v1 as ev1;
+use xatu_proto::xatu::eth::{v1 as ev1, v2 as ev2};
 
 use crate::{
-    beacon_block::{gloas_execution_requests, heze_execution_requests, pq_envelope_execution_requests},
+    beacon_block::{
+        gloas_execution_requests, heze_execution_requests, pq_envelope_execution_requests,
+        pq_execution_requests,
+    },
     heze,
 };
 
@@ -276,6 +279,15 @@ impl<E: EthSpec> SignedEnvelope<E> {
         }
     }
 
+    /// The preregistration and voluntary exit requests of a PQ envelope (EIP-8205, EIP-8531),
+    /// which earlier envelopes cannot carry.
+    pub fn pq_execution_requests(&self) -> Option<ev2::ExecutionRequestsPq> {
+        match self {
+            Self::Pq(e) => Some(pq_execution_requests(&e.message.execution_requests)),
+            Self::Gloas(_) | Self::Heze(_) => None,
+        }
+    }
+
     pub fn builder_deposits(&self) -> &[BuilderDepositRequest] {
         match self {
             Self::Gloas(e) => &e.message.execution_requests.builder_deposits,
@@ -290,5 +302,55 @@ impl<E: EthSpec> SignedEnvelope<E> {
             Self::Pq(e) => &e.message.execution_requests.builder_exits,
             Self::Heze(e) => &e.message.execution_requests.builder_exits,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use types::{
+        ExecutionPayloadEnvelopePq, Hash256, MainnetEthSpec, SignedExecutionPayloadEnvelopePq,
+        ValidatorPreregistrationRequest, VoluntaryExitRequest, XmssPublicKey, XmssSignature,
+    };
+
+    use super::SignedEnvelope;
+
+    #[test]
+    fn pq_envelopes_report_their_voluntary_exit_and_preregistration_requests_with_40_byte_keys() {
+        let mut envelope = SignedExecutionPayloadEnvelopePq::<MainnetEthSpec> {
+            message: ExecutionPayloadEnvelopePq::empty(),
+            signature: XmssSignature::empty(),
+        };
+        let requests = &mut envelope.message.execution_requests;
+        requests
+            .voluntary_exits
+            .push(VoluntaryExitRequest {
+                pubkey: XmssPublicKey::from([0xab; 40]),
+            })
+            .unwrap();
+        requests
+            .validator_preregistrations
+            .push(ValidatorPreregistrationRequest {
+                pubkey: XmssPublicKey::from([0xcd; 40]),
+                withdrawal_credentials: Hash256::repeat_byte(0x01),
+                vrf_root: [0xef; 40].into(),
+            })
+            .unwrap();
+
+        let pq = SignedEnvelope::Pq(envelope).pq_execution_requests().unwrap();
+
+        assert_eq!(
+            pq.voluntary_exits[0].pubkey.as_ref().unwrap().value,
+            format!("0x{}", "ab".repeat(40))
+        );
+        let preregistration = &pq.validator_preregistrations[0];
+        assert_eq!(
+            preregistration.pubkey.as_ref().unwrap().value,
+            format!("0x{}", "cd".repeat(40))
+        );
+        assert_eq!(
+            preregistration.vrf_root.as_ref().unwrap().value,
+            format!("0x{}", "ef".repeat(40))
+        );
+        assert_eq!(pq.builder_preregistrations.len(), 0);
     }
 }

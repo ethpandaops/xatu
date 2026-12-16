@@ -26,6 +26,9 @@ fn str_() -> VK {
 fn u64_() -> VK {
     VK::Num("u64")
 }
+fn f64_() -> VK {
+    VK::Num("f64")
+}
 fn u32_() -> VK {
     VK::Num("u32")
 }
@@ -43,6 +46,9 @@ fn raw() -> VK {
 }
 fn opt_u32() -> VK {
     VK::Opt(Box::new(VK::Num("u32")))
+}
+fn opt_i64() -> VK {
+    VK::Opt(Box::new(VK::Num("i64")))
 }
 fn opt_u64() -> VK {
     VK::Opt(Box::new(VK::Num("u64")))
@@ -110,6 +116,7 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
     Some(match name {
         "str" => f(&[P::Str], str_, false, "{0}"),
         "eq_fold" => f(&[P::Str, P::Str], bool_, false, "{0}.eq_ignore_ascii_case({1})"),
+        "eq" => f(&[P::Str, P::Str], bool_, false, "{0}.eq({1})"),
         "not" => f(&[P::Bool], bool_, false, "!{0}"),
         "first_nonempty" => f(&[P::Str, P::Str], str_, false, "first_nonempty({0}, {1})"),
         "u128" => f(&[P::Str], u128_, true, "parse_u128({0})"),
@@ -144,6 +151,9 @@ pub(crate) fn lookup(name: &str) -> Option<Func> {
             "fee_cap({0}, {1}, {2})",
         ),
         "seahash" => f(&[P::Str], i64_, false, "seahash_i64({0})"),
+        "sum_value" => f(&[P::Any], f64_, false, "sum_value({0})"),
+        "sum_value_int" => f(&[P::Any], opt_i64, false, "sum_value_int({0})"),
+        "gauge_value" => f(&[P::Any], f64_, false, "gauge_value({0})"),
         "peer_key" => f(&[P::Str, P::Str], i64_, false, "peer_key({0}, {1})"),
         "network_name" => f(&[], str_, false, "network_name(event)"),
         "topic" => f(&[P::Str], topic, false, "parse_topic({0})"),

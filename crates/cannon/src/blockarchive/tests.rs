@@ -14,8 +14,8 @@ use axum::{
 use bls::Signature;
 use ssz::Encode;
 use types::{
-    BeaconBlock, ExecutionBlockHash, ExecutionPayloadEnvelope, ForkName, Hash256, SignedBeaconBlock,
-    SignedExecutionPayloadEnvelope,
+    BeaconBlock, ExecutionBlockHash, ExecutionPayloadEnvelopeGloas, ForkName, Hash256, SignedBeaconBlock,
+    SignedExecutionPayloadEnvelopeGloas,
 };
 
 use super::*;
@@ -61,15 +61,15 @@ fn chain(spec: &ChainSpec, slots: &[u64], withheld: &[u64]) -> Vec<TestBlock> {
                     head = payload_hash(slot);
                 }
             }
-            let mut block = SignedBeaconBlock::from_block(message, signature(slot));
+            let mut block = SignedBeaconBlock::from_block(message, signature(slot)).unwrap();
             let gloas = block.fork_name_unchecked().gloas_enabled();
             let root = block_root(&mut block);
             parent = root;
             let envelope = (gloas && applied).then(|| {
-                let mut message = ExecutionPayloadEnvelope::<E>::empty();
+                let mut message = ExecutionPayloadEnvelopeGloas::<E>::empty();
                 message.payload.block_hash = payload_hash(slot);
                 message.beacon_block_root = root;
-                SignedExecutionPayloadEnvelope {
+                SignedExecutionPayloadEnvelopeGloas {
                     message,
                     signature: Signature::empty(),
                 }

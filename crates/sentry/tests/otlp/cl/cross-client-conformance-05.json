@@ -1,0 +1,849 @@
+{
+  "valid": [
+    {
+      "name": "validation_spans_decode",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {
+            "kind": "execution_payload_envelope",
+            "slot": 83,
+            "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000017",
+            "builder_index": "7",
+            "execution_block_hash": "0x000000000000000000000000000000000000000000000000000000000000007b",
+            "signed_envelope_root": {"missing": "not_exposed"}
+          },
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001820000000", "mono_ns": "1820000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"},
+          "reason": "none",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "accepted",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "serialized_validation_rejects_before_decode",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"missing": "not_reached"},
+          "decode_finished": {"missing": "not_reached"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001820000000", "mono_ns": "1820000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"},
+          "reason": "invalid",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "rejected",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "preflight_gate_before_decode_and_validation",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"missing": "not_reached"},
+          "decode_finished": {"missing": "not_reached"},
+          "validation_started": {"missing": "not_reached"},
+          "validation_finished": {"missing": "not_reached"},
+          "reason": "none",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "ignored",
+          "submitted": {"missing": "not_reached"},
+          "admission": {"outcome": "not_reached"},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "decode_fails_during_validation",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001820000000", "mono_ns": "1820000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "inline_validation_defers_at_holding_store",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 2,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001050000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_receipt"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x000000000000000000000000000000000000000000000000000000000000000b", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0x0000000000000000000000000000000000000001"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001020000000", "mono_ns": "1020000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001025000000", "mono_ns": "1025000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001030000000", "mono_ns": "1030000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001040000000", "mono_ns": "1040000000"},
+          "reason": "unknown_parent",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_applicable", "execution": "not_applicable"},
+          "outcome": "deferred",
+          "submitted": {"missing": "not_applicable"},
+          "admission": {"outcome": "not_applicable"},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001050000000", "mono_ns": "1050000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "inline_validation_dropped_at_holding_store",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 2,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001050000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_receipt"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x000000000000000000000000000000000000000000000000000000000000000b", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0x0000000000000000000000000000000000000001"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001020000000", "mono_ns": "1020000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001025000000", "mono_ns": "1025000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001030000000", "mono_ns": "1030000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001040000000", "mono_ns": "1040000000"},
+          "reason": "queue_full",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_applicable", "execution": "not_applicable"},
+          "outcome": "dropped",
+          "submitted": {"missing": "not_applicable"},
+          "admission": {"outcome": "not_applicable"},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001050000000", "mono_ns": "1050000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "holding_store_dispatches_real_retry",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 3,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001230000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "retry_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_receipt"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x000000000000000000000000000000000000000000000000000000000000000b", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0x0000000000000000000000000000000000000001"},
+          "decode_started": {"missing": "not_applicable"},
+          "decode_finished": {"missing": "not_applicable"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001210000000", "mono_ns": "1210000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001230000000", "mono_ns": "1230000000"},
+          "reason": "none",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_applicable", "execution": "not_applicable"},
+          "outcome": "accepted",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001035000000", "mono_ns": "1035000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001035000000", "mono_ns": "1035000000"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001230000000", "mono_ns": "1230000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "publication_zero_recipients",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_publication",
+        "node_id": "publisher",
+        "service_name": "example-bn",
+        "process_id": "33333333-3333-4333-8333-333333333333",
+        "event_seq": 10,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1799999999999999999",
+        "mode": "production",
+        "data": {
+          "publication": {"process_id": "33333333-3333-4333-8333-333333333333", "id": "publication-10"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0xabababababababababababababababababababab"},
+          "role": "originator",
+          "origin": {"basis": "local_duty", "reference": "duty-0"},
+          "handoff": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1800000000000000000", "mono_ns": "1000000000"},
+          "invoked": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1800000000001000000", "mono_ns": "1001000000"},
+          "result": {
+            "stage": "network",
+            "outcome": "accepted",
+            "at": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1800000000000000000", "mono_ns": "25000000003"},
+            "reason": "accepted_zero_recipients"
+          },
+          "closed": {"at": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1799999999999999999", "mono_ns": "25000000003"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "publication_reported_no_peers",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_publication",
+        "node_id": "publisher",
+        "service_name": "example-bn",
+        "process_id": "33333333-3333-4333-8333-333333333333",
+        "event_seq": 12,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1799999999999999999",
+        "mode": "production",
+        "data": {
+          "publication": {"process_id": "33333333-3333-4333-8333-333333333333", "id": "publication-12"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0xabababababababababababababababababababab"},
+          "role": "originator",
+          "origin": {"basis": "local_duty", "reference": "duty-0"},
+          "handoff": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1800000000000000000", "mono_ns": "1000000000"},
+          "invoked": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1800000000001000000", "mono_ns": "1001000000"},
+          "result": {
+            "stage": "network",
+            "outcome": "failed",
+            "at": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1800000000000000000", "mono_ns": "25000000003"},
+            "reason": "no_peers"
+          },
+          "closed": {"at": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1799999999999999999", "mono_ns": "25000000003"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "publication_unknown_result",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_publication",
+        "node_id": "publisher",
+        "service_name": "example-bn",
+        "process_id": "33333333-3333-4333-8333-333333333333",
+        "event_seq": 6,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1799999999999999999",
+        "mode": "production",
+        "data": {
+          "publication": {"process_id": "33333333-3333-4333-8333-333333333333", "id": "publication-6"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0xabababababababababababababababababababab"},
+          "role": "originator",
+          "origin": {"basis": "local_duty", "reference": "duty-0"},
+          "handoff": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1800000000000000000", "mono_ns": "1000000000"},
+          "invoked": {"missing": "not_exposed"},
+          "result": {"outcome": "unknown"},
+          "closed": {"at": {"process_id": "33333333-3333-4333-8333-333333333333", "unix_ns": "1799999999999999999", "mono_ns": "1000000001"}, "cause": "interrupted"}
+        }
+      }
+    },
+    {
+      "name": "execution_invalid_invalid_object",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_stage",
+        "node_id": "receiver",
+        "service_name": "example-bn",
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "event_seq": 10,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1800000032000000000",
+        "mode": "production",
+        "data": {
+          "stage_id": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "stage-10"},
+          "object_kind": "execution_payload_envelope",
+          "object": {
+            "kind": "execution_payload_envelope",
+            "slot": 83,
+            "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "builder_index": "7",
+            "execution_block_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "signed_envelope_root": {"missing": "not_exposed"}
+          },
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"},
+          "related_receipt": {"missing": "not_exposed"},
+          "related_attempt": {"missing": "not_exposed"},
+          "stage": "execution",
+          "observed": {"process_id": "44444444-4444-4444-8444-444444444444", "unix_ns": "1800000032000000000", "mono_ns": "33000000000"},
+          "outcome": "invalid",
+          "reason": "invalid_object"
+        }
+      }
+    },
+    {
+      "name": "import_error_invalid_object",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_stage",
+        "node_id": "receiver",
+        "service_name": "example-bn",
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "event_seq": 5,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1800000000900000000",
+        "mode": "production",
+        "data": {
+          "stage_id": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "stage-5"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0xabababababababababababababababababababab"},
+          "related_receipt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "recv-0"},
+          "related_attempt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "attempt-0"},
+          "stage": "import",
+          "observed": {"process_id": "44444444-4444-4444-8444-444444444444", "unix_ns": "1800000000900000000", "mono_ns": "1900000000"},
+          "outcome": "error",
+          "reason": "invalid_object"
+        }
+      }
+    },
+    {
+      "name": "data_availability_error_invalid_object",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_stage",
+        "node_id": "receiver",
+        "service_name": "example-bn",
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "event_seq": 6,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1800000001320000000",
+        "mode": "production",
+        "data": {
+          "stage_id": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "stage-6"},
+          "object_kind": "execution_payload_envelope",
+          "object": {
+            "kind": "execution_payload_envelope",
+            "slot": 83,
+            "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "builder_index": "7",
+            "execution_block_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "signed_envelope_root": {"missing": "not_exposed"}
+          },
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"},
+          "related_receipt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "recv-1"},
+          "related_attempt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "attempt-1"},
+          "stage": "data_availability",
+          "observed": {"process_id": "44444444-4444-4444-8444-444444444444", "unix_ns": "1800000001320000000", "mono_ns": "2320000000"},
+          "outcome": "error",
+          "reason": "invalid_object"
+        }
+      }
+    },
+    {
+      "name": "decode_failure_with_unexposed_validation_started",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"missing": "not_exposed"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "decode_failure_with_unexposed_validation_finished",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001820000000", "mono_ns": "1820000000"},
+          "validation_finished": {"missing": "not_exposed"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "decode_failure_without_validation_start",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"missing": "not_reached"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "decode_failure_without_validation_finish",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001820000000", "mono_ns": "1820000000"},
+          "validation_finished": {"missing": "not_reached"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "failed_decode_validation_start_after_decode_finished",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000001", "mono_ns": "1822000001"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "decode_failure_with_decoded_identity",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {
+            "kind": "execution_payload_envelope",
+            "slot": 83,
+            "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000017",
+            "builder_index": "7",
+            "execution_block_hash": "0x000000000000000000000000000000000000000000000000000000000000007b",
+            "signed_envelope_root": {"missing": "not_exposed"}
+          },
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001820000000", "mono_ns": "1820000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "holding_store_mislabeled_as_queue_refusal",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 2,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001050000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_receipt"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x000000000000000000000000000000000000000000000000000000000000000b", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0x0000000000000000000000000000000000000001"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001020000000", "mono_ns": "1020000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001025000000", "mono_ns": "1025000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001030000000", "mono_ns": "1030000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001040000000", "mono_ns": "1040000000"},
+          "reason": "queue_full",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_applicable", "execution": "not_applicable"},
+          "outcome": "dropped",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001035000000", "mono_ns": "1035000000"},
+          "admission": {
+            "outcome": "rejected",
+            "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001035000000", "mono_ns": "1035000000"},
+            "reason": "queue_full"
+          },
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001050000000", "mono_ns": "1050000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "holding_store_admission_after_validation_started",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 2,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001050000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "deferred_receipt"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x000000000000000000000000000000000000000000000000000000000000000b", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0x0000000000000000000000000000000000000001"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001020000000", "mono_ns": "1020000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001025000000", "mono_ns": "1025000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001030000000", "mono_ns": "1030000000"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001040000000", "mono_ns": "1040000000"},
+          "reason": "queue_full",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_applicable", "execution": "not_applicable"},
+          "outcome": "dropped",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001035000000", "mono_ns": "1035000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001035000000", "mono_ns": "1035000000"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001050000000", "mono_ns": "1050000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "import_success_invalid_object",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_stage",
+        "node_id": "receiver",
+        "service_name": "example-bn",
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "event_seq": 5,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1800000000900000000",
+        "mode": "production",
+        "data": {
+          "stage_id": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "stage-5"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0xabababababababababababababababababababab"},
+          "related_receipt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "recv-0"},
+          "related_attempt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "attempt-0"},
+          "stage": "import",
+          "observed": {"process_id": "44444444-4444-4444-8444-444444444444", "unix_ns": "1800000000900000000", "mono_ns": "1900000000"},
+          "outcome": "success",
+          "reason": "invalid_object"
+        }
+      }
+    },
+    {
+      "name": "data_availability_invalid_invalid_object",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_stage",
+        "node_id": "receiver",
+        "service_name": "example-bn",
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "event_seq": 6,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1800000001320000000",
+        "mode": "production",
+        "data": {
+          "stage_id": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "stage-6"},
+          "object_kind": "execution_payload_envelope",
+          "object": {
+            "kind": "execution_payload_envelope",
+            "slot": 83,
+            "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "builder_index": "7",
+            "execution_block_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "signed_envelope_root": {"missing": "not_exposed"}
+          },
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"},
+          "related_receipt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "recv-1"},
+          "related_attempt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "attempt-1"},
+          "stage": "data_availability",
+          "observed": {"process_id": "44444444-4444-4444-8444-444444444444", "unix_ns": "1800000001320000000", "mono_ns": "2320000000"},
+          "outcome": "invalid",
+          "reason": "invalid_object"
+        }
+      }
+    },
+    {
+      "name": "execution_error_invalid_object",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_stage",
+        "node_id": "receiver",
+        "service_name": "example-bn",
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "event_seq": 10,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1800000032000000000",
+        "mode": "production",
+        "data": {
+          "stage_id": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "stage-10"},
+          "object_kind": "execution_payload_envelope",
+          "object": {
+            "kind": "execution_payload_envelope",
+            "slot": 83,
+            "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "builder_index": "7",
+            "execution_block_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "signed_envelope_root": {"missing": "not_exposed"}
+          },
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"},
+          "related_receipt": {"missing": "not_exposed"},
+          "related_attempt": {"missing": "not_exposed"},
+          "stage": "execution",
+          "observed": {"process_id": "44444444-4444-4444-8444-444444444444", "unix_ns": "1800000032000000000", "mono_ns": "33000000000"},
+          "outcome": "error",
+          "reason": "invalid_object"
+        }
+      }
+    },
+    {
+      "name": "import_error_invalid_block_hash",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_stage",
+        "node_id": "receiver",
+        "service_name": "example-bn",
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "event_seq": 5,
+        "context_id": "cl-context-1",
+        "timestamp_unix_ns": "1800000000900000000",
+        "mode": "production",
+        "data": {
+          "stage_id": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "stage-5"},
+          "object_kind": "beacon_block",
+          "object": {"kind": "beacon_block", "slot": 83, "beacon_block_root": "0x0000000000000000000000000000000000000000000000000000000000000002", "proposer_index": 4},
+          "message": {"topic": "/eth2/00000001/beacon_block/ssz_snappy", "gossip_id": "0xabababababababababababababababababababab"},
+          "related_receipt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "recv-0"},
+          "related_attempt": {"process_id": "44444444-4444-4444-8444-444444444444", "id": "attempt-0"},
+          "stage": "import",
+          "observed": {"process_id": "44444444-4444-4444-8444-444444444444", "unix_ns": "1800000000900000000", "mono_ns": "1900000000"},
+          "outcome": "error",
+          "reason": "invalid_block_hash"
+        }
+      }
+    },
+    {
+      "name": "failed_decode_validation_start_after_decode_began",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000001", "mono_ns": "1821000001"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    },
+    {
+      "name": "decode_failure_validation_start_inapplicable",
+      "record": {
+        "schema_version": "eth.telemetry/0.5",
+        "event_name": "eth.cl.object_processed",
+        "node_id": "fixture-observer",
+        "service_name": "example-bn",
+        "process_id": "e5f0c1f0-0000-4000-8000-000000000001",
+        "event_seq": 14,
+        "context_id": "cl-lifecycle-fixture",
+        "timestamp_unix_ns": "1800000001840000000",
+        "mode": "production",
+        "data": {
+          "attempt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_attempt"},
+          "receipt": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "id": "partial_receipt"},
+          "object_kind": "execution_payload_envelope",
+          "object": {"missing": "not_decoded"},
+          "message": {"topic": "/eth2/00000001/execution_payload/ssz_snappy", "gossip_id": "0x000000000000000000000000000000000000000d"},
+          "decode_started": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001821000000", "mono_ns": "1821000000"},
+          "decode_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "validation_started": {"missing": "not_applicable"},
+          "validation_finished": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001822000000", "mono_ns": "1822000000"},
+          "reason": "decode_error",
+          "readiness_gaps": {"import": "not_exposed", "data_availability": "not_exposed", "execution": "not_reached"},
+          "outcome": "decode_error",
+          "submitted": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001810000000", "mono_ns": "1810000000"},
+          "admission": {"outcome": "accepted", "at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001819999999", "mono_ns": "1819999999"}},
+          "closed": {"at": {"process_id": "e5f0c1f0-0000-4000-8000-000000000001", "unix_ns": "1800000001840000000", "mono_ns": "1840000000"}, "cause": "resolved"}
+        }
+      }
+    }
+  ]
+}

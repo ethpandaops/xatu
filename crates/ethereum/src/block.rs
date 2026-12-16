@@ -5,9 +5,10 @@ use bls::Signature;
 use ssz::{Decode, DecodeError};
 use types::{
     AttestationRef, AttesterSlashingRef, BuilderDepositRequest, BuilderExitRequest, ChainSpec, Deposit,
-    EthSpec, ExecutionPayloadGloas, ForkName, Graffiti, Hash256, ListRef, PayloadAttestation,
-    ProposerSlashing, SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas,
-    SignedExecutionPayloadEnvelope, SignedVoluntaryExit, Slot, SyncAggregate,
+    EthSpec, ExecutionPayloadBidGloas, ExecutionPayloadGloas, ForkName, Graffiti, Hash256, ListRef,
+    PayloadAttestation, ProposerSlashingBase, SignedBeaconBlock, SignedBlsToExecutionChange,
+    SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq,
+    SignedVoluntaryExit, Slot, SyncAggregate,
 };
 use xatu_proto::xatu::eth::v1 as ev1;
 
@@ -17,6 +18,10 @@ use crate::{
 };
 
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "PQ blocks carry their XMSS signature inline; blocks are decoded once and shared behind an Arc"
+)]
 pub enum SignedBlock<E: EthSpec> {
     Lighthouse(SignedBeaconBlock<E>),
     Heze(heze::SignedBeaconBlock<E>),
@@ -98,10 +103,14 @@ impl<E: EthSpec> SignedBlock<E> {
         }
     }
 
-    pub fn signature(&self) -> &Signature {
+    /// The proposer's signature as its SSZ bytes: a BLS signature, or an XMSS signature for PQ blocks.
+    pub fn signature_bytes(&self) -> Vec<u8> {
         match self {
-            Self::Lighthouse(b) => b.signature(),
-            Self::Heze(b) => &b.signature,
+            Self::Lighthouse(SignedBeaconBlock::Pq(b)) => b.signature.as_bytes().to_vec(),
+            Self::Lighthouse(b) => b
+                .signature()
+                .map_or_else(|_| Vec::new(), |s| s.serialize().to_vec()),
+            Self::Heze(b) => b.signature.serialize().to_vec(),
         }
     }
 
@@ -145,16 +154,27 @@ impl<E: EthSpec> SignedBlock<E> {
         }
     }
 
-    pub fn proposer_slashings(&self) -> &[ProposerSlashing] {
+    /// The block's BLS-signed proposer slashings. PQ blocks carry XMSS-signed ones instead and
+    /// report none here.
+    pub fn proposer_slashings(&self) -> &[ProposerSlashingBase] {
         match self {
-            Self::Lighthouse(b) => b.message().body().proposer_slashings().as_slice(),
+            Self::Lighthouse(b) => b
+                .message()
+                .body()
+                .proposer_slashings()
+                .map_or(&[], ListRef::as_slice),
             Self::Heze(b) => &b.message.body.proposer_slashings,
         }
     }
 
+    /// The block's voluntary exits. PQ blocks carry them as execution requests and report none here.
     pub fn voluntary_exits(&self) -> &[SignedVoluntaryExit] {
         match self {
-            Self::Lighthouse(b) => b.message().body().voluntary_exits().as_slice(),
+            Self::Lighthouse(b) => b
+                .message()
+                .body()
+                .voluntary_exits()
+                .map_or(&[], ListRef::as_slice),
             Self::Heze(b) => &b.message.body.voluntary_exits,
         }
     }
@@ -190,6 +210,16 @@ impl<E: EthSpec> SignedBlock<E> {
         }
     }
 
+    /// The execution payload bid of a Gloas, PQ or Heze block.
+    pub fn execution_payload_bid(&self) -> Option<&ExecutionPayloadBidGloas<E>> {
+        match self {
+            Self::Lighthouse(SignedBeaconBlock::Pq(b)) => {
+                Some(&b.message.body.signed_execution_payload_bid.message)
+            }
+            other => other.signed_execution_payload_bid().map(|b| &b.message),
+        }
+    }
+
     pub fn payload_attestations(&self) -> &[PayloadAttestation<E>] {
         match self {
             Self::Lighthouse(SignedBeaconBlock::Gloas(b)) => &b.message.body.payload_attestations,
@@ -199,19 +229,29 @@ impl<E: EthSpec> SignedBlock<E> {
     }
 }
 
+impl<E: EthSpec> From<SignedExecutionPayloadEnvelopePq<E>> for SignedEnvelope<E> {
+    fn from(e: SignedExecutionPayloadEnvelopePq<E>) -> Self {
+        Self::Gloas(e.into_projection().0)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum SignedEnvelope<E: EthSpec> {
-    Gloas(SignedExecutionPayloadEnvelope<E>),
+    Gloas(SignedExecutionPayloadEnvelopeGloas<E>),
     Heze(heze::SignedExecutionPayloadEnvelope<E>),
 }
 
 impl<E: EthSpec> SignedEnvelope<E> {
-    /// SSZ decode as the given fork, which is Gloas or later.
+    /// SSZ decode as the given fork, which is Gloas or later. A PQ envelope is kept as its Gloas
+    /// projection: the payload and the execution requests Gloas also has, without its XMSS signature
+    /// and PQ-only requests.
     pub fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, DecodeError> {
-        if fork.heze_enabled() {
-            heze::SignedExecutionPayloadEnvelope::from_ssz_bytes(bytes).map(Self::Heze)
-        } else {
-            SignedExecutionPayloadEnvelope::from_ssz_bytes(bytes).map(Self::Gloas)
+        match fork {
+            ForkName::Pq => SignedExecutionPayloadEnvelopePq::from_ssz_bytes(bytes).map(Self::from),
+            fork if fork.heze_enabled() => {
+                heze::SignedExecutionPayloadEnvelope::from_ssz_bytes(bytes).map(Self::Heze)
+            }
+            _ => SignedExecutionPayloadEnvelopeGloas::from_ssz_bytes(bytes).map(Self::Gloas),
         }
     }
 

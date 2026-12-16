@@ -12,6 +12,16 @@ import (
 
 const SinkType = "xatu"
 
+// Admission describes the result of a single event at this output's queue.
+type Admission uint8
+
+const (
+	AdmissionUnknown Admission = iota
+	AdmissionAdmitted
+	AdmissionFiltered
+	AdmissionRejected
+)
+
 type Xatu struct {
 	name     string
 	config   *Config
@@ -19,6 +29,7 @@ type Xatu struct {
 	proc     *processor.BatchItemProcessor[xatu.DecoratedEvent]
 	exporter *ItemExporter
 	filter   xatu.EventFilter
+	async    bool
 }
 
 func New(name string, config *Config, log observability.ContextualLogger, filterConfig *xatu.EventFilterConfig, shippingMethod processor.ShippingMethod) (*Xatu, error) {
@@ -61,6 +72,7 @@ func New(name string, config *Config, log observability.ContextualLogger, filter
 		log:      log,
 		proc:     proc,
 		filter:   filter,
+		async:    shippingMethod == processor.ShippingMethodAsync,
 	}, nil
 }
 
@@ -83,16 +95,37 @@ func (h *Xatu) Stop(ctx context.Context) error {
 }
 
 func (h *Xatu) HandleNewDecoratedEvent(ctx context.Context, event *xatu.DecoratedEvent) error {
+	_, err := h.AdmitDecoratedEvent(ctx, event)
+
+	return err
+}
+
+// AdmitDecoratedEvent distinguishes filtering and queue rejection from a handoff.
+// A synchronous write can fail after enqueueing, so its export result is opaque
+// to callers accounting for queue admission.
+func (h *Xatu) AdmitDecoratedEvent(ctx context.Context, event *xatu.DecoratedEvent) (Admission, error) {
 	shouldBeDropped, err := h.filter.ShouldBeDropped(event)
 	if err != nil {
-		return err
+		return AdmissionRejected, err
 	}
 
 	if shouldBeDropped {
-		return nil
+		return AdmissionFiltered, nil
 	}
 
-	return h.proc.Write(ctx, []*xatu.DecoratedEvent{event})
+	if err := h.proc.Write(ctx, []*xatu.DecoratedEvent{event}); err != nil {
+		if h.async || errors.Is(err, processor.ErrQueueFull) || errors.Is(err, processor.ErrShuttingDown) {
+			return AdmissionRejected, err
+		}
+
+		return AdmissionUnknown, err
+	}
+
+	if h.async {
+		return AdmissionAdmitted, nil
+	}
+
+	return AdmissionUnknown, nil
 }
 
 func (h *Xatu) HandleNewDecoratedEvents(ctx context.Context, events []*xatu.DecoratedEvent) error {

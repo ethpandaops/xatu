@@ -46,6 +46,11 @@ rand.workspace = true
 memchr.workspace = true
 moka = { workspace = true, features = ["sync"] }
 parking_lot.workspace = true
+opentelemetry-proto.workspace = true
+tonic.workspace = true
+prost.workspace = true
+flate2.workspace = true
+http-body-util.workspace = true
 
 [dev-dependencies]
 xatu-testutil.workspace = true

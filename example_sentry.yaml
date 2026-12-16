@@ -108,6 +108,25 @@ validatorBlock:
 beaconBlob:
   enabled: false
 
+# Receive client telemetry events (OTLP logs, for example the pq.* events
+# clients emit with --telemetry-events=pq) and send each as a Xatu event.
+otlp:
+  enabled: false
+  grpcAddr: ":4317"
+  httpAddr: ":4318"
+  # Send OTLP events without an event ID. Only enable it when the receiving
+  # server produces Kafka messages without a key for events without an ID.
+  # omitEventIds: false
+  # metricNamePrefixes:
+  #   - eth.cl.gossip.
+  #   - eth.cl.waggle.io
+  #   - eth.cl.waggle.messages
+  #   - eth.cl.p2p.stream.io
+  #   - eth.cl.p2p.rpc.io
+  #   - eth.cl.p2p.protocol.io
+  #   - eth.cl.p2p.protocol.topic.io
+  #   - eth.cl.p2p.protocol.remainder.io
+
 outputs:
 - name: http-sink
   type: http

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use eth2::types::{ValidatorData, ValidatorStatus};
+use eth2::types::ValidatorStatus;
 use types::Epoch;
 use xatu_proto::xatu::{
     self as x, DecoratedEvent,
@@ -11,7 +11,8 @@ use xatu_proto::xatu::{
 
 use super::Deriver;
 use crate::{
-    convert::{root, ssz_hex},
+    beacon::ValidatorData,
+    convert::root,
     iterator::Position,
     output::Output,
     util::{boolv, u64v},
@@ -58,7 +59,7 @@ impl Deriver {
                     balance: u64v(v.balance),
                     status: crate::util::strv(spec_status(v, Epoch::new(epoch)).to_string()),
                     data: Some(v1::ValidatorData {
-                        pubkey: crate::util::strv(ssz_hex(&v.validator.pubkey)),
+                        pubkey: crate::util::strv(v.validator.pubkey.to_lowercase()),
                         withdrawal_credentials: crate::util::strv(root(&v.validator.withdrawal_credentials)),
                         effective_balance: u64v(v.validator.effective_balance),
                         slashed: boolv(v.validator.slashed),
@@ -114,12 +115,11 @@ fn spec_status(v: &ValidatorData, epoch: Epoch) -> ValidatorStatus {
 
 #[cfg(test)]
 mod tests {
-    use bls::PublicKeyBytes;
-    use types::{Hash256, Validator};
+    use types::Hash256;
     use xatu_proto::xatu::{CannonType, decorated_event::Data};
 
     use super::*;
-    use crate::derivers::tests::deriver;
+    use crate::{beacon::Validator, derivers::tests::deriver};
 
     const EPOCH: u64 = 300;
 
@@ -141,7 +141,7 @@ mod tests {
             balance,
             status: ValidatorStatus::WithdrawalDone,
             validator: Validator {
-                pubkey: PublicKeyBytes::empty(),
+                pubkey: format!("0x{}", "00".repeat(48)),
                 withdrawal_credentials: Hash256::ZERO,
                 effective_balance,
                 slashed,

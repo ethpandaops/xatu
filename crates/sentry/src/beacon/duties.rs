@@ -1,4 +1,8 @@
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{Arc, atomic::Ordering},
+    time::Duration,
+};
 
 use anyhow::{Result, anyhow, bail};
 use eth2::types::{CommitteeData, ProposerData, StateId};
@@ -43,7 +47,7 @@ pub(super) fn duties<V: Send + Sync + 'static>() -> Duties<V> {
 
 impl BeaconNode {
     pub(crate) fn duties_ready(&self) -> Result<()> {
-        if !self.committees_enabled {
+        if !self.committees_enabled || self.committees_unsupported.load(Ordering::Relaxed) {
             return Ok(());
         }
         let epoch = self.wallclock().map_or(0, |w| w.current_epoch());
@@ -226,8 +230,20 @@ impl BeaconNode {
             .map_err(|e| {
                 tracing::error!(module = "sentry/ethereum/duties", error = %e, "Failed to fetch beacon committees");
                 anyhow!(e)
-            })?
-            .ok_or_else(|| anyhow!("beacon committees not found"))?;
+            })?;
+        // A beacon node without the committees endpoint (ethlambda) answers 404: the duties are ready without
+        // committees, and unaggregated attestations go out without their validator index.
+        let Some(rsp) = rsp else {
+            if !self.committees_unsupported.swap(true, Ordering::Relaxed) {
+                tracing::warn!(
+                    module = "sentry/ethereum/duties",
+                    error = "beacon committees not found",
+                    "Beacon node does not serve beacon committees, continuing without them"
+                );
+            }
+            bail!("beacon committees not found");
+        };
+        self.committees_unsupported.store(false, Ordering::Relaxed);
         let committees = Arc::new(EpochCommittees::new(rsp.data));
         self.committees.insert(epoch, committees.clone());
         Ok(committees)
@@ -245,7 +261,7 @@ impl BeaconNode {
         }
     }
 
-    async fn fetch_proposer_duties(&self, epoch: u64, announce: bool) -> Result<()> {
+    pub(super) async fn fetch_proposer_duties(&self, epoch: u64, announce: bool) -> Result<()> {
         if self.proposers.get(&epoch).is_some() {
             return Ok(());
         }

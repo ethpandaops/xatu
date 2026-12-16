@@ -3,7 +3,9 @@
 //! Lighthouse's `Heze` variants follow an earlier draft (with FOCIL, `eth1_data` and `deposits`), so
 //! the containers Heze modifies are defined here over Lighthouse's Gloas field types. Heze changes
 //! `BeaconBlockBody` (EIP-8015 removes `eth1_data` and `deposits`), `ExecutionRequests` (EIP-8483
-//! adds the PQ registration requests) and `BeaconState`; every other container is Gloas's.
+//! adds the PQ registration requests) and `BeaconState`; every other container is Gloas's. The
+//! Lighthouse build xatu links holds PQ registry entries in its `Validator` and `Builder`, so the
+//! Gloas versions of those two are defined here as well.
 
 use bls::{PublicKeyBytes, Signature};
 use milhouse::{List, ProgressiveList, Vector};
@@ -15,13 +17,13 @@ use ssz_types::{
 };
 use tree_hash_derive::TreeHash;
 use types::{
-    Address, AttestationGloas, AttesterSlashingGloas, BeaconBlockHeader, Builder, BuilderDepositRequest,
+    Address, AttestationGloas, AttesterSlashingGloas, BeaconBlockHeader, BuilderDepositRequest,
     BuilderExitRequest, BuilderPendingPayment, BuilderPendingWithdrawal, Checkpoint, ConsolidationRequest,
     DepositRequest, Epoch, EthSpec, ExecutionBlockHash, ExecutionPayloadBidGloas, ExecutionPayloadGloas,
     Fork, Graffiti, Hash256, HistoricalSummary, ParticipationFlags, PayloadAttestation, PendingConsolidation,
-    PendingDeposit, PendingPartialWithdrawal, ProposerSlashing, SignedBlsToExecutionChange,
-    SignedExecutionPayloadBidGloas, SignedVoluntaryExit, Slot, SyncAggregate, SyncCommittee, Validator,
-    Withdrawal, WithdrawalRequest,
+    PendingDeposit, PendingPartialWithdrawal, ProposerSlashingBase, SignedBlsToExecutionChange,
+    SignedExecutionPayloadBidGloas, SignedVoluntaryExit, Slot, SyncAggregate, SyncCommittee, Withdrawal,
+    WithdrawalRequest,
 };
 
 /// `MAX_VALIDATOR_PQ_REGISTRATION_REQUESTS_PER_PAYLOAD` and
@@ -44,6 +46,30 @@ pub struct BuilderPqRegistrationRequest {
     pub builder_pubkey: PublicKeyBytes,
     #[serde(with = "ssz_types::serde_utils::hex_fixed_vec")]
     pub pq_data: FixedVector<u8, U36>,
+}
+
+/// The Gloas validator registry entry, with a BLS public key.
+#[derive(Debug, Clone, PartialEq, Encode, Decode, TreeHash)]
+pub struct Validator {
+    pub pubkey: PublicKeyBytes,
+    pub withdrawal_credentials: Hash256,
+    pub effective_balance: u64,
+    pub slashed: bool,
+    pub activation_eligibility_epoch: Epoch,
+    pub activation_epoch: Epoch,
+    pub exit_epoch: Epoch,
+    pub withdrawable_epoch: Epoch,
+}
+
+/// The Gloas builder registry entry, with a BLS public key.
+#[derive(Debug, Clone, PartialEq, Encode, Decode, TreeHash)]
+pub struct Builder {
+    pub pubkey: PublicKeyBytes,
+    pub version: u8,
+    pub execution_address: Address,
+    pub balance: u64,
+    pub deposit_epoch: Epoch,
+    pub withdrawable_epoch: Epoch,
 }
 
 /// A validator's registered PQ material in the beacon state.
@@ -88,7 +114,7 @@ pub struct ExecutionRequests<E: EthSpec> {
 pub struct BeaconBlockBody<E: EthSpec> {
     pub randao_reveal: Signature,
     pub graffiti: Graffiti,
-    pub proposer_slashings: ProgressiveVariableList<ProposerSlashing, E::MaxProposerSlashings>,
+    pub proposer_slashings: ProgressiveVariableList<ProposerSlashingBase, E::MaxProposerSlashings>,
     pub attester_slashings: ProgressiveVariableList<AttesterSlashingGloas<E>, E::MaxAttesterSlashingsElectra>,
     pub attestations: ProgressiveVariableList<AttestationGloas<E>, E::MaxAttestationsElectra>,
     pub voluntary_exits: ProgressiveVariableList<SignedVoluntaryExit, E::MaxVoluntaryExits>,

@@ -369,8 +369,8 @@ pub(super) mod tests {
     use serde_json::json;
     use ssz::Encode;
     use types::{
-        BeaconBlock, ChainSpec, ExecutionBlockHash, ExecutionPayloadEnvelope, KzgCommitment,
-        SignedBeaconBlock, SignedExecutionPayloadEnvelope, Slot,
+        BeaconBlock, ChainSpec, ExecutionBlockHash, ExecutionPayloadEnvelopeGloas, KzgCommitment,
+        SignedBeaconBlock, SignedExecutionPayloadEnvelopeGloas, Slot,
     };
     use xatu_proto::xatu::{CannonType, ClientMeta, client_meta::AdditionalData, decorated_event::Data};
 
@@ -422,29 +422,30 @@ pub(super) mod tests {
         bid.blob_kzg_commitments = commitments().try_into().unwrap();
         bid.parent_block_hash = ExecutionBlockHash::repeat_byte(builds_on);
         bid.block_hash = ExecutionBlockHash::repeat_byte(payload);
-        SignedBeaconBlock::from_block(block, Signature::empty())
-    }
-
-    fn block_ssz(spec: &ChainSpec, slot: u64, builds_on: u8, payload: u8) -> Vec<u8> {
-        block(spec, slot, builds_on, payload).as_ssz_bytes()
+        SignedBeaconBlock::with_empty_signature(block)
     }
 
     fn chain(spec: &ChainSpec, next_builds_on: Option<u8>) -> HashMap<u64, Vec<u8>> {
-        let mut blocks = HashMap::from([(SLOT, block_ssz(spec, SLOT, PARENT_PAYLOAD, PAYLOAD))]);
+        let first = block(spec, SLOT, PARENT_PAYLOAD, PAYLOAD);
+        let mut blocks = HashMap::from([(SLOT, first.as_ssz_bytes())]);
         if let Some(builds_on) = next_builds_on {
-            blocks.insert(SLOT + 1, block_ssz(spec, SLOT + 1, builds_on, PAYLOAD + 1));
+            let mut next = block(spec, SLOT + 1, builds_on, PAYLOAD + 1);
+            if let SignedBeaconBlock::Gloas(b) = &mut next {
+                b.message.parent_root = first.canonical_root();
+            }
+            blocks.insert(SLOT + 1, next.as_ssz_bytes());
         }
         blocks
     }
 
     fn envelope_ssz(spec: &ChainSpec, payload: u8) -> Vec<u8> {
-        let mut message = ExecutionPayloadEnvelope::<E>::empty();
+        let mut message = ExecutionPayloadEnvelopeGloas::<E>::empty();
         message.beacon_block_root = block(spec, SLOT, PARENT_PAYLOAD, PAYLOAD).canonical_root();
         message.payload.block_hash = ExecutionBlockHash::repeat_byte(payload);
         message.payload.parent_hash = ExecutionBlockHash::repeat_byte(PARENT_PAYLOAD);
         message.payload.block_number = PAYLOAD_BLOCK_NUMBER;
         message.payload.transactions = vec![blob_transaction().try_into().unwrap()].try_into().unwrap();
-        SignedExecutionPayloadEnvelope {
+        SignedExecutionPayloadEnvelopeGloas {
             message,
             signature: Signature::empty(),
         }
@@ -472,6 +473,23 @@ pub(super) mod tests {
         state: Option<Vec<u8>>,
         network: &str,
     ) -> Arc<crate::beacon::BeaconNode> {
+        let block_fork = if fork == "heze" {
+            ForkName::Heze
+        } else {
+            ForkName::Gloas
+        };
+        let headers: HashMap<String, (u64, types::Hash256)> = blocks
+            .values()
+            .map(|bytes| {
+                let block = crate::beacon::Block::new(
+                    SignedBlock::from_ssz_bytes_by_fork(bytes, block_fork).unwrap(),
+                );
+                (
+                    format!("{:?}", block.root),
+                    (block.block.slot().as_u64(), block.block.parent_root()),
+                )
+            })
+            .collect();
         let blocks = Arc::new(blocks);
         let genesis_time = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -531,6 +549,32 @@ pub(super) mod tests {
                         .ok()
                         .and_then(|slot: u64| blocks.get(&slot).cloned());
                     async move { block.map_or_else(|| StatusCode::NOT_FOUND.into_response(), ssz) }
+                }),
+            )
+            .route(
+                "/eth/v1/beacon/headers/{block_id}",
+                get(move |Path(block_id): Path<String>| {
+                    let header = headers.get(&block_id).copied();
+                    async move {
+                        let Some((slot, parent)) = header else {
+                            return StatusCode::NOT_FOUND.into_response();
+                        };
+                        Json(json!({ "data": {
+                            "root": block_id,
+                            "canonical": true,
+                            "header": {
+                                "message": {
+                                    "slot": slot.to_string(),
+                                    "proposer_index": "0",
+                                    "parent_root": format!("{parent:?}"),
+                                    "state_root": format!("{:?}", types::Hash256::ZERO),
+                                    "body_root": format!("{:?}", types::Hash256::ZERO),
+                                },
+                                "signature": format!("0x{}", "00".repeat(96)),
+                            },
+                        }}))
+                        .into_response()
+                    }
                 }),
             )
             .route(
@@ -785,10 +829,9 @@ pub(super) mod tests {
         envelope.message.payload.block_hash = ExecutionBlockHash::repeat_byte(PAYLOAD);
         let mut state: heze::BeaconState<E> = heze_fixture("beacon_state");
         state.slot = Slot::new(SLOT / 32 * 32);
-        let blocks = HashMap::from([
-            (SLOT, block.as_ssz_bytes()),
-            (SLOT + 1, block_at(SLOT + 1, PAYLOAD, PAYLOAD + 1).as_ssz_bytes()),
-        ]);
+        let mut next = block_at(SLOT + 1, PAYLOAD, PAYLOAD + 1);
+        next.message.parent_root = root;
+        let blocks = HashMap::from([(SLOT, block.as_ssz_bytes()), (SLOT + 1, next.as_ssz_bytes())]);
         let node = node_without_blobs(
             "heze",
             blocks,

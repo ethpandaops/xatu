@@ -21,18 +21,44 @@ pub(crate) fn clock_after_genesis(since_genesis: Duration) -> (Clock, u64) {
 }
 
 pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
+    serve(
+        mock_routes(genesis_time)
+            .route(
+                "/eth/v1/beacon/states/head/committees",
+                get(|Query(q): Query<HashMap<String, String>>| async move {
+                    let epoch: u64 = q["epoch"].parse().unwrap();
+                    let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
+                        .map(|slot| json!({"index": "0", "slot": slot.to_string(), "validators": [slot.to_string()]}))
+                        .collect();
+                    Json(json!({"execution_optimistic": false, "finalized": false, "data": data}))
+                }),
+            )
+        .route(
+                "/eth/v1/validator/duties/proposer/{epoch}",
+                get(|Path(epoch): Path<u64>| async move {
+                    let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
+                        .map(|slot| json!({"pubkey": format!("0x{}", "aa".repeat(48)), "validator_index": slot.to_string(), "slot": slot.to_string()}))
+                        .collect();
+                    Json(json!({"dependent_root": format!("0x{}", "22".repeat(32)), "execution_optimistic": false, "data": data}))
+                }),
+            )
+    )
+    .await
+}
+
+async fn serve(app: Router) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    format!("http://{addr}")
+}
+
+fn mock_routes(genesis_time: u64) -> Router {
     let enr = enr::Enr::builder()
         .build(&enr::k256::ecdsa::SigningKey::from_slice(&[7; 32]).unwrap())
         .unwrap()
         .to_base64();
-    let committees = |Query(q): Query<HashMap<String, String>>| async move {
-        let epoch: u64 = q["epoch"].parse().unwrap();
-        let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
-            .map(|slot| json!({"index": "0", "slot": slot.to_string(), "validators": [slot.to_string()]}))
-            .collect();
-        Json(json!({"execution_optimistic": false, "finalized": false, "data": data}))
-    };
-    let app = Router::new()
+    Router::new()
         .route(
             "/eth/v1/config/spec",
             get(|| async {
@@ -71,7 +97,6 @@ pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
             "/eth/v1/node/identity",
             get(move || async move { Json(json!({"data": {"enr": enr}})) }),
         )
-        .route("/eth/v1/beacon/states/head/committees", get(committees))
         .route(
             "/eth/v3/validator/blocks/{slot}",
             get(|| async {
@@ -89,15 +114,6 @@ pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
             }),
         )
         .route(
-            "/eth/v1/validator/duties/proposer/{epoch}",
-            get(|Path(epoch): Path<u64>| async move {
-                let data: Vec<serde_json::Value> = (epoch * SLOTS_PER_EPOCH..(epoch + 1) * SLOTS_PER_EPOCH)
-                    .map(|slot| json!({"pubkey": format!("0x{}", "aa".repeat(48)), "validator_index": slot.to_string(), "slot": slot.to_string()}))
-                    .collect();
-                Json(json!({"dependent_root": format!("0x{}", "22".repeat(32)), "execution_optimistic": false, "data": data}))
-            }),
-        )
-        .route(
             "/eth/v2/beacon/blocks/{block_id}",
             get(|Path(block_id): Path<String>| async move {
                 if let Some((header, slot)) = heze_block(&block_id) {
@@ -109,18 +125,13 @@ pub(crate) async fn mock_beacon(genesis_time: u64) -> String {
                     }
                     return response;
                 }
-                let block = types::SignedBeaconBlock::<Spec>::from_block(
-                    types::BeaconBlock::empty(&types::ChainSpec::mainnet()),
-                    bls::Signature::empty(),
-                );
+                let block = types::SignedBeaconBlock::<Spec>::with_empty_signature(types::BeaconBlock::empty(
+                    &types::ChainSpec::mainnet(),
+                ));
                 Json(json!({"version": "phase0", "execution_optimistic": false, "finalized": false, "data": block}))
                     .into_response()
             }),
-        );
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await });
-    format!("http://{addr}")
+        )
 }
 
 pub(crate) const HEZE_BLOCK_WITH_HEADER: &str =
@@ -230,4 +241,71 @@ fn spec_parses_beacon_api_strings() {
     assert_eq!(s.fork_epochs.get("electra"), Some(&364_032));
     assert!(!s.gloas_active_at(400_000).unwrap());
     assert_eq!(s.gloas_active_at(1).unwrap_err().to_string(), "no active fork");
+}
+
+fn genesis_an_hour_ago() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        - 3600
+}
+
+async fn started(app: Router, committees: bool, proposers: bool) -> (Arc<BeaconNode>, bool) {
+    let config = EthereumConfig {
+        beacon_node_address: serve(app).await,
+        override_network_name: "mocknet".to_string(),
+        ..Default::default()
+    };
+    let (beacon, _duties) = BeaconNode::new(&config, committees, proposers).unwrap();
+    beacon.bootstrap().await;
+    beacon.spawn_pollers();
+    let ready = tokio::time::timeout(Duration::from_secs(3), beacon.start_services())
+        .await
+        .is_ok_and(|r| r.is_ok());
+    (beacon, ready)
+}
+
+#[tokio::test]
+async fn duties_are_ready_when_the_node_has_no_committees_endpoint() {
+    let (beacon, ready) = started(mock_routes(genesis_an_hour_ago()), true, false).await;
+    assert!(ready, "duties did not become ready without a committees endpoint");
+    assert!(beacon.synced().is_ok());
+
+    let failing = mock_routes(genesis_an_hour_ago()).route(
+        "/eth/v1/beacon/states/head/committees",
+        get(|| async { axum::http::StatusCode::SERVICE_UNAVAILABLE }),
+    );
+    let (beacon, ready) = started(failing, true, false).await;
+    assert!(!ready, "duties became ready while committees were failing");
+    assert!(beacon.duties_ready().is_err());
+}
+
+#[tokio::test]
+async fn proposer_duties_keep_the_keys_the_node_reports() {
+    let xmss = "0xFCF7A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C4C59";
+    let bls =
+        "0x93247f2209abcacf57b75a51dafae777f9dd38bc7053d1af526f220a7489a6d3a2753e5f3e8b1cfe39b56f43611df74a";
+    let app = mock_routes(genesis_an_hour_ago()).route(
+        "/eth/v1/validator/duties/proposer/{epoch}",
+        get(move || async move {
+            Json(json!({"dependent_root": format!("0x{}", "00".repeat(32)), "execution_optimistic": false, "data": [
+                {"pubkey": xmss, "validator_index": "7", "slot": "229"},
+                {"pubkey": bls, "validator_index": "9001", "slot": "230"},
+            ]}))
+        }),
+    );
+    let (beacon, ready) = started(app, false, true).await;
+    assert!(ready);
+    beacon.fetch_proposer_duties(7, false).await.unwrap();
+    let duties: Vec<(u64, u64, String)> = beacon
+        .proposer_duties(7)
+        .unwrap()
+        .iter()
+        .map(|d| (d.slot.as_u64(), d.validator_index, duty_pubkey(&d.pubkey)))
+        .collect();
+    assert_eq!(
+        duties,
+        [(229, 7, xmss.to_lowercase()), (230, 9001, bls.to_string())]
+    );
 }

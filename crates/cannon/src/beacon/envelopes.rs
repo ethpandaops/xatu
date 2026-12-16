@@ -5,7 +5,7 @@ use eth2::{
     mixin::RequestAccept,
     types::{Accept, BlockId, GenericResponse},
 };
-use types::{ForkName, Hash256, SignedExecutionPayloadEnvelope};
+use types::{ForkName, Hash256, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq};
 use xatu_ethereum::{
     beacon::{self as eth_beacon, error},
     beacon_block::{SignedBlock, SignedEnvelope},
@@ -56,6 +56,7 @@ impl BeaconNode {
         let version = eth_beacon::consensus_version(&response);
         let fork = match version.as_str() {
             "gloas" => ForkName::Gloas,
+            "pq" => ForkName::Pq,
             "heze" => ForkName::Heze,
             _ => bail!("execution payload envelope not available for block version {version}"),
         };
@@ -68,8 +69,12 @@ impl BeaconNode {
             serde_json::from_slice::<GenericResponse<heze::SignedExecutionPayloadEnvelope<E>>>(&bytes)
                 .map(|r| SignedEnvelope::Heze(r.data))
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
+        } else if fork == ForkName::Pq {
+            serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopePq<E>>>(&bytes)
+                .map(|r| SignedEnvelope::from(r.data))
+                .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
         } else {
-            serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelope<E>>>(&bytes)
+            serde_json::from_slice::<GenericResponse<SignedExecutionPayloadEnvelopeGloas<E>>>(&bytes)
                 .map(|r| SignedEnvelope::Gloas(r.data))
                 .map_err(|e| anyhow!("failed to decode {version} signed execution payload envelope: {e}"))?
         };
@@ -117,36 +122,29 @@ impl BeaconNode {
             .with_context(|| format!("failed to get block {block_id}"))?
             .ok_or_else(|| anyhow!("no canonical block for id {block_id}"))?;
         let bid = gloas_bid(&block.block)?;
-        let lookahead = 2 * self.meta()?.slots_per_epoch;
-        for next in slot + 1..=slot + lookahead {
-            let Some(next_block) = self
-                .get_block(next, false)
-                .await
-                .with_context(|| format!("failed to get block at slot {next}"))?
-            else {
-                continue;
-            };
-            let next_bid = gloas_bid(&next_block.block)?;
-            if next_bid.parent_block_hash == bid.block_hash {
-                return Ok(Some(block));
-            }
-            if next_bid.parent_block_hash == bid.parent_block_hash {
-                return Ok(None);
-            }
-            bail!(
-                "next bid parent block hash {:?} matches neither promised block hash {:?} nor parent {:?}",
-                next_bid.parent_block_hash.into_root(),
-                bid.block_hash.into_root(),
-                bid.parent_block_hash.into_root()
-            );
+        let (next_block, _, _) = self
+            .next_canonical_block(slot)
+            .await
+            .with_context(|| format!("failed to get the canonical block after slot {slot}"))?;
+        let next_bid = gloas_bid(&next_block.block)?;
+        if next_bid.parent_block_hash == bid.block_hash {
+            return Ok(Some(block));
         }
-        bail!("no canonical block within {lookahead} slots after slot {slot}")
+        if next_bid.parent_block_hash == bid.parent_block_hash {
+            return Ok(None);
+        }
+        bail!(
+            "next bid parent block hash {:?} matches neither promised block hash {:?} nor parent {:?}",
+            next_bid.parent_block_hash.into_root(),
+            bid.block_hash.into_root(),
+            bid.parent_block_hash.into_root()
+        )
     }
 }
 
 pub(crate) fn gloas_bid(block: &SignedBlock<E>) -> Result<&types::ExecutionPayloadBidGloas<E>> {
-    match block.signed_execution_payload_bid() {
-        Some(b) => Ok(&b.message),
+    match block.execution_payload_bid() {
+        Some(b) => Ok(b),
         None if !block.fork_name_unchecked().gloas_enabled() => {
             bail!("block version {} predates gloas", block.fork_name_unchecked())
         }

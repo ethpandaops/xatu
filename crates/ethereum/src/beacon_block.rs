@@ -5,11 +5,13 @@ use ssz::Encode;
 use types::{
     Address, AttestationRef, AttesterSlashingRef, BeaconBlockBodyAltair, BeaconBlockBodyBase,
     BeaconBlockBodyBellatrix, BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyElectra,
-    BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockRef, BuilderDepositRequest, BuilderExitRequest,
-    ConsolidationRequest, Deposit, DepositRequest, Eth1Data, EthSpec, ExecutionPayloadGloas,
-    ExecutionRequestsElectra, ExecutionRequestsGloas, Hash256, IndexedAttestationRef, KzgCommitment,
-    PayloadAttestation, PayloadAttestationData, SignedBlsToExecutionChange, SignedExecutionPayloadBidGloas,
-    SignedVoluntaryExit, SyncAggregate, Withdrawal, WithdrawalRequest,
+    BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockBodyPq, BeaconBlockRef, BuilderDepositRequest,
+    BuilderExitRequest, ConsolidationRequest, Deposit, DepositRequest, Eth1Data, EthSpec,
+    ExecutionPayloadBidGloas, ExecutionPayloadGloas, ExecutionRequestsElectra, ExecutionRequestsGloas,
+    ExecutionRequestsPq, Hash256, IndexedAttestationPq, IndexedAttestationRef, KzgCommitment,
+    PayloadAttestation, PayloadAttestationData, SignedBeaconBlockHeaderPq, SignedBlsToExecutionChange,
+    SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidPq, SignedVoluntaryExit, SyncAggregate,
+    Withdrawal, WithdrawalRequest,
 };
 use xatu_proto::{
     wrappers::{sv, u64v},
@@ -62,7 +64,9 @@ fn indexed<E: EthSpec>(a: IndexedAttestationRef<'_, E>) -> ev1::IndexedAttestati
     ev1::IndexedAttestation {
         attesting_indices: a.attesting_indices_iter().copied().collect(),
         data: att_data(a.data()),
-        signature: hex0x(&a.signature().serialize()),
+        signature: a
+            .signature()
+            .map_or_else(|_| String::new(), |s| hex0x(&s.serialize())),
     }
 }
 
@@ -82,6 +86,7 @@ fn aggregation_bits<E: EthSpec>(a: AttestationRef<'_, E>) -> Vec<u8> {
         AttestationRef::Base(a) => a.aggregation_bits.as_ssz_bytes(),
         AttestationRef::Electra(a) => a.aggregation_bits.as_ssz_bytes(),
         AttestationRef::Gloas(a) => a.aggregation_bits.as_ssz_bytes(),
+        AttestationRef::Pq(a) => a.aggregation_bits.as_ssz_bytes(),
     }
 }
 
@@ -91,7 +96,9 @@ fn attestations<'a, E: EthSpec>(
     list.map(Into::into)
         .map(|a| ev1::Attestation {
             aggregation_bits: hex0x(&aggregation_bits(a)),
-            signature: hex0x(&a.signature().serialize()),
+            signature: a
+                .signature()
+                .map_or_else(|_| String::new(), |s| hex0x(&s.serialize())),
             data: att_data(a.data()),
         })
         .collect()
@@ -286,7 +293,15 @@ pub fn builder_exit(e: &BuilderExitRequest) -> ev1::GloasBuilderExitRequest {
 
 /// A Gloas signed execution payload bid.
 pub fn signed_bid<E: EthSpec>(b: &SignedExecutionPayloadBidGloas<E>) -> ev1::SignedExecutionPayloadBid {
-    let m = &b.message;
+    bid(&b.message, hex0x(&b.signature.serialize()))
+}
+
+/// A PQ signed execution payload bid, whose signature is an XMSS signature.
+pub fn signed_bid_pq<E: EthSpec>(b: &SignedExecutionPayloadBidPq<E>) -> ev1::SignedExecutionPayloadBid {
+    bid(&b.message, hex0x(b.signature.as_bytes()))
+}
+
+fn bid<E: EthSpec>(m: &ExecutionPayloadBidGloas<E>, signature: String) -> ev1::SignedExecutionPayloadBid {
     ev1::SignedExecutionPayloadBid {
         message: Some(ev1::ExecutionPayloadBid {
             parent_block_hash: root(&m.parent_block_hash.into_root()),
@@ -302,7 +317,7 @@ pub fn signed_bid<E: EthSpec>(b: &SignedExecutionPayloadBidGloas<E>) -> ev1::Sig
             blob_kzg_commitments: commitments(&m.blob_kzg_commitments),
             execution_requests_root: root(&m.execution_requests_root),
         }),
-        signature: hex0x(&b.signature.serialize()),
+        signature,
     }
 }
 
@@ -482,6 +497,110 @@ fn payload_attestations<E: EthSpec>(a: &[PayloadAttestation<E>]) -> Vec<ev1::Pay
         .collect()
 }
 
+fn hex0x_or_empty(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        String::new()
+    } else {
+        hex0x(bytes)
+    }
+}
+
+#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
+fn pq_header(h: &SignedBeaconBlockHeaderPq) -> Option<ev1::SignedBeaconBlockHeader> {
+    Some(ev1::SignedBeaconBlockHeader {
+        message: Some(ev1::BeaconBlockHeader {
+            slot: h.message.slot.as_u64(),
+            proposer_index: h.message.proposer_index,
+            parent_root: root(&h.message.parent_root),
+            state_root: root(&h.message.state_root),
+            body_root: root(&h.message.body_root),
+        }),
+        signature: hex0x(h.signature.as_bytes()),
+    })
+}
+
+#[expect(clippy::unnecessary_wraps, reason = "builds optional proto message fields")]
+fn pq_indexed<E: EthSpec>(a: &IndexedAttestationPq<E>) -> Option<ev2::IndexedAttestationPq> {
+    Some(ev2::IndexedAttestationPq {
+        attesting_indices: a.attesting_indices.iter().copied().collect(),
+        data: att_data(&a.data),
+        proof: hex0x_or_empty(&a.proof),
+    })
+}
+
+/// PQ execution requests: the Gloas requests plus the PQ preregistrations and voluntary exits.
+pub fn pq_execution_requests<E: EthSpec>(r: &ExecutionRequestsPq<E>) -> ev2::ExecutionRequestsPq {
+    let shared = gloas_execution_requests(&r.common_requests());
+    ev2::ExecutionRequestsPq {
+        deposits: shared.deposits,
+        withdrawals: shared.withdrawals,
+        consolidations: shared.consolidations,
+        builder_deposits: shared.builder_deposits,
+        builder_exits: shared.builder_exits,
+        validator_preregistrations: r
+            .validator_preregistrations
+            .iter()
+            .map(|p| ev2::ValidatorPreregistrationRequestPq {
+                pubkey: sv(hex0x(p.pubkey.as_bytes())),
+                withdrawal_credentials: sv(root(&p.withdrawal_credentials)),
+                vrf_root: sv(root(&p.vrf_root)),
+            })
+            .collect(),
+        builder_preregistrations: r
+            .builder_preregistrations
+            .iter()
+            .map(|p| ev2::BuilderPreregistrationRequestPq {
+                pubkey: sv(hex0x(p.pubkey.as_bytes())),
+                withdrawal_credentials: sv(root(&p.withdrawal_credentials)),
+            })
+            .collect(),
+        voluntary_exits: r
+            .voluntary_exits
+            .iter()
+            .map(|e| ev2::VoluntaryExitRequestPq {
+                pubkey: sv(hex0x(e.pubkey.as_bytes())),
+            })
+            .collect(),
+    }
+}
+
+fn pq_body<E: EthSpec>(b: &BeaconBlockBodyPq<E>) -> ev2::BeaconBlockBodyPq {
+    ev2::BeaconBlockBodyPq {
+        randao_reveal: hex0x(&b.randao_reveal.as_ssz_bytes()),
+        eth1_data: eth1(&b.eth1_data),
+        graffiti: hex0x(&b.graffiti.0),
+        proposer_slashings: b
+            .proposer_slashings
+            .iter()
+            .map(|s| ev1::ProposerSlashing {
+                signed_header_1: pq_header(&s.signed_header_1),
+                signed_header_2: pq_header(&s.signed_header_2),
+            })
+            .collect(),
+        attester_slashings: b
+            .attester_slashings
+            .iter()
+            .map(|s| ev2::AttesterSlashingPq {
+                attestation_1: pq_indexed(&s.attestation_1),
+                attestation_2: pq_indexed(&s.attestation_2),
+            })
+            .collect(),
+        attestations: b
+            .attestations
+            .iter()
+            .map(|a| ev1::Attestation {
+                aggregation_bits: hex0x(&a.aggregation_bits.as_ssz_bytes()),
+                signature: String::new(),
+                data: att_data(&a.data),
+            })
+            .collect(),
+        deposits: deposits(&b.deposits),
+        signed_execution_payload_bid: Some(signed_bid_pq(&b.signed_execution_payload_bid)),
+        parent_execution_requests: Some(pq_execution_requests(&b.parent_execution_requests)),
+        proof: hex0x_or_empty(&b.proof),
+    }
+}
+
 fn heze_body<E: EthSpec>(b: &heze::BeaconBlockBody<E>) -> ev2::BeaconBlockBodyGloas {
     ev2::BeaconBlockBodyGloas {
         randao_reveal: hex0x(&b.randao_reveal.serialize()),
@@ -543,6 +662,7 @@ pub fn message<E: EthSpec>(block: BeaconBlockRef<'_, E>) -> Result<(BlockVersion
         BeaconBlockRef::Electra(m) => block!(m, Electra, ElectraBlock, ev2::BeaconBlockElectra, electra_body),
         BeaconBlockRef::Fulu(m) => block!(m, Fulu, FuluBlock, ev2::BeaconBlockFulu, fulu_body),
         BeaconBlockRef::Gloas(m) => block!(m, Gloas, GloasBlock, ev2::BeaconBlockGloas, gloas_body),
+        BeaconBlockRef::Pq(m) => block!(m, Pq, PqBlock, ev2::BeaconBlockPq, pq_body),
         other @ BeaconBlockRef::Heze(_) => {
             bail!("unsupported block version: {}", other.fork_name_unchecked())
         }
@@ -555,7 +675,7 @@ pub fn event_block_v2<E: EthSpec>(block: &SignedBlock<E>) -> Result<ev2::EventBl
         SignedBlock::Lighthouse(b) => message(b.message())?,
         SignedBlock::Heze(b) => heze_message(&b.message),
     };
-    let signature = block.signature().serialize();
+    let signature = block.signature_bytes();
     Ok(ev2::EventBlockV2 {
         signature: if signature.iter().all(|b| *b == 0) {
             String::new()

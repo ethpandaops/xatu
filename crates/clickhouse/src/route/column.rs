@@ -114,7 +114,18 @@ macro_rules! native_elem {
     };
 }
 
-native_elem!(u8, u16, u32, u64, i32, i64);
+native_elem!(u8, u16, u32, u64, i32, i64, f64);
+
+impl<T: NativeElem + Default> NativeElem for Option<T> {
+    fn native(items: &[&Self]) -> NativeData {
+        let fallback = T::default();
+        let values: Vec<&T> = items.iter().map(|v| v.as_ref().unwrap_or(&fallback)).collect();
+        NativeData::Nullable {
+            nulls: items.iter().map(|v| u8::from(v.is_none())).collect(),
+            inner: Box::new(T::native(&values)),
+        }
+    }
+}
 
 impl NativeElem for String {
     fn native(items: &[&Self]) -> NativeData {
@@ -580,6 +591,10 @@ impl<const P: u8> DateTime64<P> {
         let ticks = nanos / 10_i128.pow(9 - u32::from(P.min(9)));
         i64::try_from(ticks).unwrap_or(if ticks < 0 { i64::MIN } else { i64::MAX })
     }
+
+    fn scale_from_nanos(nanos: i64) -> i64 {
+        nanos / 10_i64.pow(9 - u32::from(P.min(9)))
+    }
 }
 
 impl<const P: u8> Column for DateTime64<P> {
@@ -611,6 +626,17 @@ impl<const P: u8> Push<Option<&Timestamp>> for DateTime64<P> {
 impl<const P: u8> Push<&Option<Timestamp>> for DateTime64<P> {
     fn push(&mut self, ts: &Option<Timestamp>) {
         self.push(ts.as_ref());
+    }
+}
+
+/// Nanoseconds since the Unix epoch, as telemetry events carry their times.
+/// Values beyond `i64::MAX` wrap, so routes reject them before appending.
+#[derive(Debug, Clone, Copy)]
+pub struct UnixNanos(pub u64);
+
+impl<const P: u8> Push<UnixNanos> for DateTime64<P> {
+    fn push(&mut self, ns: UnixNanos) {
+        self.0.push(Self::scale_from_nanos(ns.0 as i64));
     }
 }
 
@@ -954,6 +980,15 @@ impl Push<&std::collections::HashMap<String, String>> for MapCol<String, String>
     fn push(&mut self, value: &std::collections::HashMap<String, String>) {
         self.0
             .push(value.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    }
+}
+
+impl Push<Option<&std::collections::HashMap<String, String>>> for MapCol<String, String> {
+    fn push(&mut self, value: Option<&std::collections::HashMap<String, String>>) {
+        match value {
+            Some(map) => self.push(map),
+            None => self.push_default(),
+        }
     }
 }
 

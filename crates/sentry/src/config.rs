@@ -24,6 +24,7 @@ pub struct Config {
     pub proposer_duty: EnabledConfig,
     pub validator_block: ScheduleConfig,
     pub beacon_blob: EnabledConfig,
+    pub otlp: crate::otlp::Config,
     pub tracing: TracingConfig,
 }
 
@@ -46,6 +47,7 @@ impl Default for Config {
             proposer_duty: EnabledConfig { enabled: true },
             validator_block: ScheduleConfig::default(),
             beacon_blob: EnabledConfig { enabled: false },
+            otlp: crate::otlp::Config::default(),
             tracing: TracingConfig::default(),
         }
     }
@@ -256,6 +258,9 @@ impl Config {
                 .validate()
                 .map_err(|e| anyhow!("invalid execution config: {e}"))?;
         }
+        self.otlp
+            .validate()
+            .map_err(|e| anyhow!("invalid otlp config: {e}"))?;
         self.tracing
             .validate()
             .map_err(|e| anyhow!("invalid tracing config: {e}"))?;
@@ -511,6 +516,47 @@ mod tests {
         assert!(
             err.to_string()
                 .starts_with("invalid tracing config: sampling.rate")
+        );
+    }
+
+    #[test]
+    fn otlp_defaults_and_validation() {
+        let base = "ethereum:\n  beaconNodeAddress: http://a\n";
+        for doc in [
+            base.to_string(),
+            format!("{base}otlp:\n"),
+            format!("{base}otlp: {{}}\n"),
+        ] {
+            let (cfg, _) = load(&doc, &Overrides::default()).unwrap();
+            let otlp = cfg.otlp;
+            assert!(!otlp.enabled);
+            assert_eq!(
+                (otlp.grpc_addr.as_str(), otlp.http_addr.as_str()),
+                (":4317", ":4318")
+            );
+            assert_eq!(otlp.metric_name_prefixes, Vec::<String>::new());
+            assert!(!otlp.omit_event_ids);
+        }
+        let (cfg, _) = load(
+            &format!(
+                "{base}otlp:\n  enabled: true\n  httpAddr: \"\"\n  omitEventIds: true\n  metricNamePrefixes:\n    - eth.cl.gossip.\n"
+            ),
+            &Overrides::default(),
+        )
+        .unwrap();
+        let otlp = cfg.otlp;
+        assert!(otlp.enabled);
+        assert_eq!((otlp.grpc_addr.as_str(), otlp.http_addr.as_str()), (":4317", ""));
+        assert_eq!(otlp.metric_name_prefixes, ["eth.cl.gossip."]);
+        assert!(otlp.omit_event_ids);
+        let err = load(
+            &format!("{base}otlp:\n  enabled: true\n  grpcAddr: \"\"\n  httpAddr: \"\"\n"),
+            &Overrides::default(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "invalid otlp config: otlp: grpcAddr or httpAddr is required when enabled"
         );
     }
 

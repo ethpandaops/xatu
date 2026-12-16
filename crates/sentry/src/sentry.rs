@@ -1,6 +1,7 @@
 mod dispatch;
 mod fetchers;
 mod lifecycle;
+mod otlp;
 
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ pub(crate) struct Sentry {
     dispatcher: Dispatcher,
     fetchers: Fetchers,
     lifecycle: Lifecycle,
+    otlp: parking_lot::Mutex<Option<Arc<crate::otlp::Receiver>>>,
 }
 
 impl Sentry {
@@ -34,6 +36,7 @@ impl Sentry {
             lifecycle: Lifecycle::new(preset_name),
             fork_choice: ForkChoice::new(),
             execution: crate::execution::Execution::default(),
+            otlp: parking_lot::Mutex::new(None),
         })
     }
 }
@@ -45,16 +48,20 @@ mod tests {
     use anyhow::{Result, anyhow};
     use parking_lot::Mutex;
     use tokio::sync::mpsc;
+    use tokio_util::sync::CancellationToken;
     use types::Hash256;
     use xatu_common::{
         filter::EventFilterConfig,
-        output::BatchSink,
+        output::{Admission, BatchSink},
         processor::{ItemExporter, Options, ShippingMethod},
     };
 
     use xatu_proto::xatu::{DecoratedEvent, decorated_event::Data};
 
-    use crate::config::{EnabledConfig, EthereumConfig};
+    use crate::{
+        config::{EnabledConfig, EthereumConfig},
+        otlp,
+    };
 
     use super::{
         dispatch::{Attempt, Overflow},
@@ -83,6 +90,111 @@ mod tests {
             self.0.lock().extend(events);
             Ok(())
         }
+    }
+
+    struct Admits(Admission, Option<xatu_common::processor::WriteError>);
+
+    #[async_trait::async_trait]
+    impl Sink for Admits {
+        async fn start(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn stop(&self) -> Result<()> {
+            Ok(())
+        }
+        fn sink_type(&self) -> &'static str {
+            "admits"
+        }
+        fn name(&self) -> &'static str {
+            "admits"
+        }
+        async fn handle_new_decorated_events(&self, _: Vec<xatu_common::output::Event>) -> Result<()> {
+            Ok(())
+        }
+        async fn admit_decorated_event(&self, _: xatu_common::output::Event) -> (Admission, Result<()>) {
+            let result = match (self.0, self.1) {
+                (_, Some(e)) => Err(e.into()),
+                (Admission::Rejected, None) => Err(anyhow!("export failed")),
+                _ => Ok(()),
+            };
+            (self.0, result)
+        }
+    }
+
+    #[tokio::test]
+    async fn otlp_admission_combines_every_sink() {
+        use xatu_common::processor::WriteError::{QueueFull, ShuttingDown};
+        let config = Config {
+            ethereum: EthereumConfig {
+                beacon_node_address: "http://127.0.0.1:1".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (beacon, _) = BeaconNode::new(&config.ethereum, false, false).unwrap();
+        let sink = |a, e| Arc::new(Admits(a, e)) as Arc<dyn Sink>;
+        let cases = [
+            (vec![], otlp::Admission::Unknown),
+            (vec![sink(Admission::Admitted, None)], otlp::Admission::Admitted),
+            (
+                vec![sink(Admission::Admitted, None), sink(Admission::Filtered, None)],
+                otlp::Admission::Admitted,
+            ),
+            (vec![sink(Admission::Filtered, None)], otlp::Admission::Filtered),
+            (
+                vec![sink(Admission::Admitted, None), sink(Admission::Unknown, None)],
+                otlp::Admission::Unknown,
+            ),
+            (vec![sink(Admission::Rejected, None)], otlp::Admission::Rejected),
+            (
+                vec![
+                    sink(Admission::Rejected, Some(QueueFull)),
+                    sink(Admission::Filtered, None),
+                ],
+                otlp::Admission::Unavailable,
+            ),
+            (
+                vec![sink(Admission::Rejected, Some(ShuttingDown))],
+                otlp::Admission::Unavailable,
+            ),
+            (
+                vec![
+                    sink(Admission::Rejected, Some(QueueFull)),
+                    sink(Admission::Admitted, None),
+                ],
+                otlp::Admission::Incomplete,
+            ),
+            (
+                vec![sink(Admission::Unknown, None), sink(Admission::Rejected, None)],
+                otlp::Admission::Incomplete,
+            ),
+        ];
+        for (sinks, want) in cases {
+            let n = sinks.len();
+            let sentry = Sentry::new(config.clone(), String::new(), beacon.clone(), sinks);
+            let got = sentry
+                .admit_otlp_event(
+                    DecoratedEvent::default(),
+                    Arc::default(),
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(got, want, "{n} sinks");
+        }
+        let sentry = Sentry::new(
+            config.clone(),
+            String::new(),
+            beacon.clone(),
+            vec![sink(Admission::Admitted, None)],
+        );
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        assert_eq!(
+            sentry
+                .admit_otlp_event(DecoratedEvent::default(), Arc::default(), cancelled)
+                .await,
+            otlp::Admission::Unavailable
+        );
     }
 
     async fn serve(reply: &'static [u8]) -> u16 {
@@ -157,7 +269,7 @@ mod tests {
         let recorder = Arc::new(Recorder::default());
         let sentry = Sentry::new(config, String::new(), beacon, vec![recorder.clone()]);
 
-        sentry.fetch_and_emit_block(Hash256::ZERO, sentry.stamp()).await;
+        Box::pin(sentry.fetch_and_emit_block(Hash256::ZERO, sentry.stamp())).await;
 
         let blocks: Vec<_> = recorder
             .0
@@ -202,9 +314,7 @@ mod tests {
             crate::beacon::tests::HEZE_BLOCK_WITH_HEADER,
             crate::beacon::tests::HEZE_BLOCK_WITHOUT_HEADER,
         ] {
-            sentry
-                .fetch_and_emit_block(root.parse().unwrap(), sentry.stamp())
-                .await;
+            Box::pin(sentry.fetch_and_emit_block(root.parse().unwrap(), sentry.stamp())).await;
         }
 
         let events = recorder.0.lock();

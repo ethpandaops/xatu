@@ -143,6 +143,33 @@ pub(crate) fn nonzero_string(v: u64) -> String {
     if v == 0 { String::new() } else { v.to_string() }
 }
 
+pub(crate) fn sum_value(sum: &xatu_proto::xatu::telemetry::metrics::Sum) -> f64 {
+    use xatu_proto::xatu::telemetry::metrics::sum::Value;
+    match sum.value {
+        Some(Value::AsInt(v)) => v as f64,
+        Some(Value::AsDouble(v)) => v,
+        None => 0.0,
+    }
+}
+
+pub(crate) fn sum_value_int(sum: &xatu_proto::xatu::telemetry::metrics::Sum) -> Option<i64> {
+    use xatu_proto::xatu::telemetry::metrics::sum::Value;
+
+    match sum.value {
+        Some(Value::AsInt(v)) => Some(v),
+        _ => None,
+    }
+}
+
+pub(crate) fn gauge_value(gauge: &xatu_proto::xatu::telemetry::metrics::Gauge) -> f64 {
+    use xatu_proto::xatu::telemetry::metrics::gauge::Value;
+    match gauge.value {
+        Some(Value::AsInt(v)) => v as f64,
+        Some(Value::AsDouble(v)) => v,
+        None => 0.0,
+    }
+}
+
 pub(crate) struct Multiaddr<'a> {
     pub(crate) protocol: &'a str,
     pub(crate) ip: Option<std::net::Ipv6Addr>,

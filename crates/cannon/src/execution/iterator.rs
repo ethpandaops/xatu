@@ -827,7 +827,6 @@ pub(crate) mod tests {
     };
 
     use axum::{Json, Router, routing::get};
-    use bls::Signature;
     use serde_json::json;
     use ssz::Encode;
     use tonic::{
@@ -974,7 +973,7 @@ pub(crate) mod tests {
             panic!("expected a bellatrix block");
         };
         bellatrix.body.execution_payload.execution_payload.block_number = execution_block;
-        SignedBeaconBlock::from_block(block, Signature::empty()).as_ssz_bytes()
+        SignedBeaconBlock::with_empty_signature(block).as_ssz_bytes()
     }
 
     pub(crate) async fn beacon(finalized_execution_block: Arc<AtomicU64>) -> Arc<BeaconNode> {

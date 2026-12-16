@@ -17,6 +17,29 @@ use xatu_ethereum::{beacon, wallclock::Wallclock};
 
 use crate::config::EthereumConfig;
 
+// Lighthouse's `ValidatorData` decodes the key as the BLS or PQ key of the build xatu links, so only
+// the fields the relay monitor uses are read, with the key as the beacon node serves it.
+#[derive(Deserialize)]
+struct ActiveValidators {
+    data: Vec<ActiveValidator>,
+}
+
+#[derive(Deserialize)]
+struct ActiveValidator {
+    #[serde(deserialize_with = "quoted_u64")]
+    index: u64,
+    validator: ActiveValidatorKey,
+}
+
+#[derive(Deserialize)]
+struct ActiveValidatorKey {
+    pubkey: String,
+}
+
+fn quoted_u64<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<u64, D::Error> {
+    String::deserialize(d)?.parse().map_err(serde::de::Error::custom)
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Validator {
     pub(crate) index: u64,
@@ -120,18 +143,34 @@ impl BeaconNode {
     }
 
     pub(crate) async fn active_validators(&self) -> Result<Vec<Validator>> {
-        let resp = self
+        let mut url = beacon::endpoint(
+            &self.client,
+            &[
+                "eth",
+                "v1",
+                "beacon",
+                "states",
+                &StateId::Head.to_string(),
+                "validators",
+            ],
+        )
+        .ok_or_else(|| anyhow!("failed to get active validators: invalid beacon node url"))?;
+        url.query_pairs_mut()
+            .append_pair("status", &ValidatorStatus::ActiveOngoing.to_string());
+        let resp: ActiveValidators = self
             .client
-            .get_beacon_states_validators(StateId::Head, None, Some(&[ValidatorStatus::ActiveOngoing]))
+            .get_response(url, |b| b)
             .await
             .map_err(|e| anyhow!("failed to get active validators: {e}"))?
-            .ok_or_else(|| anyhow!("failed to get active validators: state not found"))?;
+            .json()
+            .await
+            .map_err(|e| anyhow!("failed to get active validators: {e}"))?;
         Ok(resp
             .data
             .into_iter()
             .map(|v| Validator {
                 index: v.index,
-                pubkey: v.validator.pubkey.to_string(),
+                pubkey: v.validator.pubkey.to_lowercase(),
             })
             .collect())
     }

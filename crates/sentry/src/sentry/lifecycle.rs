@@ -314,6 +314,7 @@ impl Sentry {
         self.lifecycle.stop_tasks().await;
         self.beacon.stop().await;
         self.execution.shutdown().await;
+        self.stop_otlp_receiver().await;
         tracing::info!(module = "sentry", "Flushing sinks");
         let errs = self.dispatcher.stop_sinks().await;
         for e in &errs {

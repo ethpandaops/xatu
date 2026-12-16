@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package xatu.telemetry.orbit;
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/telemetry/orbit";
+
+import "google/protobuf/wrappers.proto";
+
+import "pkg/proto/telemetry/telemetry.proto";
+
+message Time {
+  string process_id = 1 [ json_name = "process_id" ];
+  google.protobuf.UInt64Value unix_ns = 2 [ json_name = "unix_ns" ];
+  google.protobuf.UInt64Value mono_ns = 3 [ json_name = "mono_ns" ];
+}
+
+message Point {
+  Time time = 1 [ json_name = "time" ];
+  string missing = 2 [ json_name = "missing" ];
+}
+
+message Ref {
+  string process_id = 1 [ json_name = "process_id" ];
+  string id = 2 [ json_name = "id" ];
+}
+
+message RefOrGap {
+  Ref reference = 1 [ json_name = "reference" ];
+  string missing = 2 [ json_name = "missing" ];
+}
+
+message RootOrGap {
+  string root = 1 [ json_name = "root" ];
+  string missing = 2 [ json_name = "missing" ];
+}
+
+message CountOrGap {
+  google.protobuf.UInt64Value count = 1 [ json_name = "count" ];
+  string missing = 2 [ json_name = "missing" ];
+}
+
+message DutyRevisionOrGap {
+  Ref duty = 1 [ json_name = "duty" ];
+  google.protobuf.UInt64Value revision = 2 [ json_name = "revision" ];
+  string missing = 3 [ json_name = "missing" ];
+}
+
+message Closure {
+  Time at = 1 [ json_name = "at" ];
+  string cause = 2 [ json_name = "cause" ];
+}
+
+message Chain {
+  string genesis_validators_root = 1 [ json_name = "genesis_validators_root" ];
+  google.protobuf.UInt64Value genesis_time_unix_seconds = 2 [ json_name = "genesis_time_unix_seconds" ];
+  google.protobuf.UInt64Value slot_duration_ns = 3 [ json_name = "slot_duration_ns" ];
+}
+
+message Clock {
+  string source_process_id = 1 [ json_name = "source_process_id" ];
+  google.protobuf.UInt64Value wall_resolution_ns = 2 [ json_name = "wall_resolution_ns" ];
+  google.protobuf.UInt64Value monotonic_resolution_ns = 3 [ json_name = "monotonic_resolution_ns" ];
+  string monotonic_origin = 4 [ json_name = "monotonic_origin" ];
+}
+
+message Hook {
+  string status = 1 [ json_name = "status" ];
+  string description = 2 [ json_name = "description" ];
+}
+
+message Hooks {
+  Hook duty = 1 [ json_name = "duty" ];
+  Hook packing = 2 [ json_name = "packing" ];
+  Hook verification = 3 [ json_name = "verification" ];
+}
+
+message SignatureLimits {
+  google.protobuf.UInt64Value total = 1 [ json_name = "total" ];
+  google.protobuf.UInt64Value orbit = 2 [ json_name = "orbit" ];
+  google.protobuf.UInt64Value attester_slashing = 3 [ json_name = "attester_slashing" ];
+  google.protobuf.UInt64Value xmss_signature_bytes = 4 [ json_name = "xmss_signature_bytes" ];
+}
+
+message Context {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Chain chain = 2 [ json_name = "chain" ];
+  string fork_digest = 3 [ json_name = "fork_digest" ];
+  string client_revision = 4 [ json_name = "client_revision" ];
+  string instrumentation_revision = 5 [ json_name = "instrumentation_revision" ];
+  string deployment_ref = 6 [ json_name = "deployment_ref" ];
+  Clock clock = 7 [ json_name = "clock" ];
+  Hooks hooks = 8 [ json_name = "hooks" ];
+  SignatureLimits signature_limits = 9 [ json_name = "signature_limits" ];
+}
+
+message DutyScheduled {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref duty = 2 [ json_name = "duty" ];
+  google.protobuf.UInt64Value revision = 3 [ json_name = "revision" ];
+  google.protobuf.UInt64Value slot = 4 [ json_name = "slot" ];
+  google.protobuf.UInt64Value proposer_index = 5 [ json_name = "proposer_index" ];
+  Time known = 6 [ json_name = "known" ];
+  google.protobuf.UInt64Value scheduled_publish_unix_ns = 7 [ json_name = "scheduled_publish_unix_ns" ];
+}
+
+message DutyCompleted {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref duty = 2 [ json_name = "duty" ];
+  google.protobuf.UInt64Value revision = 3 [ json_name = "revision" ];
+  google.protobuf.UInt64Value slot = 4 [ json_name = "slot" ];
+  google.protobuf.UInt64Value proposer_index = 5 [ json_name = "proposer_index" ];
+  Closure closed = 6 [ json_name = "closed" ];
+  string outcome = 7 [ json_name = "outcome" ];
+  string reason = 8 [ json_name = "reason" ];
+  RefOrGap proposal_attempt = 9 [ json_name = "proposal_attempt" ];
+  RootOrGap block_root = 10 [ json_name = "block_root" ];
+  RefOrGap cl_publication = 11 [ json_name = "cl_publication" ];
+  Point published_at = 12 [ json_name = "published_at" ];
+  google.protobuf.UInt64Value deadline_unix_ns = 13 [ json_name = "deadline_unix_ns" ];
+  string error_type = 14 [ json_name = "error_type" ];
+}
+
+message EligibleCounts {
+  string scope = 1 [ json_name = "scope" ];
+  CountOrGap core = 2 [ json_name = "core" ];
+  CountOrGap orbit = 3 [ json_name = "orbit" ];
+}
+
+message SelectedCounts {
+  CountOrGap core = 1 [ json_name = "core" ];
+  CountOrGap orbit = 2 [ json_name = "orbit" ];
+}
+
+message SlashingBudget {
+  CountOrGap selected = 1 [ json_name = "selected" ];
+  CountOrGap reserved = 2 [ json_name = "reserved" ];
+}
+
+message Packing {
+  Point selection_cut = 1 [ json_name = "selection_cut" ];
+  Point started = 2 [ json_name = "started" ];
+  Point finished = 3 [ json_name = "finished" ];
+  string outcome = 4 [ json_name = "outcome" ];
+  EligibleCounts eligible = 5 [ json_name = "eligible" ];
+  SelectedCounts selected = 6 [ json_name = "selected" ];
+  SlashingBudget attester_slashing = 7 [ json_name = "attester_slashing" ];
+  CountOrGap ordinary_limit = 8 [ json_name = "ordinary_limit" ];
+}
+
+message ProposalAttempt {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref attempt = 2 [ json_name = "attempt" ];
+  DutyRevisionOrGap duty = 3 [ json_name = "duty" ];
+  google.protobuf.UInt64Value slot = 4 [ json_name = "slot" ];
+  google.protobuf.UInt64Value proposer_index = 5 [ json_name = "proposer_index" ];
+  Closure closed = 6 [ json_name = "closed" ];
+  string outcome = 7 [ json_name = "outcome" ];
+  string reason = 8 [ json_name = "reason" ];
+  RootOrGap candidate_root = 9 [ json_name = "candidate_root" ];
+  Packing packing = 10 [ json_name = "packing" ];
+  RootOrGap parent_root = 11 [ json_name = "parent_root" ];
+  string error_type = 12 [ json_name = "error_type" ];
+}
+
+message BlockVerification {
+  xatu.telemetry.Envelope envelope = 1 [ json_name = "envelope" ];
+  Ref attempt = 2 [ json_name = "attempt" ];
+  google.protobuf.UInt64Value slot = 3 [ json_name = "slot" ];
+  RootOrGap block_root = 4 [ json_name = "block_root" ];
+  RefOrGap cl_processing = 5 [ json_name = "cl_processing" ];
+  Closure closed = 6 [ json_name = "closed" ];
+  string outcome = 7 [ json_name = "outcome" ];
+  string reason = 8 [ json_name = "reason" ];
+  Point started = 9 [ json_name = "started" ];
+  Point finished = 10 [ json_name = "finished" ];
+  string counts_coverage = 11 [ json_name = "counts_coverage" ];
+  CountOrGap input_signatures = 12 [ json_name = "input_signatures" ];
+  CountOrGap fresh_verifications = 13 [ json_name = "fresh_verifications" ];
+  CountOrGap cache_hits = 14 [ json_name = "cache_hits" ];
+  string error_type = 15 [ json_name = "error_type" ];
+}

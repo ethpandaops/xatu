@@ -441,6 +441,31 @@ message PqAttestationSummaryData {
   google.protobuf.UInt64Value orbit_inclusion_delay_sum = 11 [ json_name = "orbit_inclusion_delay_sum" ];
 }
 
+// PreregistrationData contains one change to the validator or builder
+// preregistrations of the PQ beacon state (EIP-8205,
+// BeaconState.validator_preregistrations and builder_preregistrations): a
+// preregistration that is in the state at the start of an epoch and was not at
+// the start of the previous epoch, or the reverse.
+message PreregistrationData {
+  // Kind is "validator" or "builder".
+  string kind = 1 [ json_name = "kind" ];
+  // Change is "added" for a new preregistration, "expired" for one removed at
+  // or after its expiry epoch, and "consumed" for one removed before it, which
+  // a matching deposit does.
+  string change = 2 [ json_name = "change" ];
+  // Pubkey is the 40-byte XMSS public key.
+  string pubkey = 3 [ json_name = "pubkey" ];
+  // WithdrawalCredentials are the preregistered withdrawal credentials.
+  string withdrawal_credentials = 4 [ json_name = "withdrawal_credentials" ];
+  // VrfRoot is the preregistered 40-byte VRF root. Empty for builders.
+  string vrf_root = 5 [ json_name = "vrf_root" ];
+  // ExpiryEpoch is the epoch at which the preregistration expires.
+  google.protobuf.UInt64Value expiry_epoch = 6 [ json_name = "expiry_epoch" ];
+  // Position is the index of the preregistration in its list, in the state
+  // that holds it.
+  google.protobuf.UInt64Value position = 7 [ json_name = "position" ];
+}
+
 message BlockIdentifier {
   // Epoch contains the epoch information for the block.
   EpochV2 epoch = 1;
@@ -1195,6 +1220,21 @@ message ClientMeta {
   message AdditionalEthV2BeaconBlockPqAttestationSummaryData {
     // Block contains the information about the block.
     BlockIdentifier block = 1;
+  }
+
+  // AdditionalEthV1BeaconStatePreregistrationData contains additional data
+  // about a change to the preregistrations.
+  message AdditionalEthV1BeaconStatePreregistrationData {
+    // Epoch contains the epoch at whose start the change was first seen.
+    EpochV2 epoch = 1;
+
+    // StateID is the state ID the preregistrations were read from, the first
+    // slot of the epoch.
+    string state_id = 2 [ json_name = "state_id" ];
+
+    // PreviousStateID is the state ID they were compared with, the first slot
+    // of the previous epoch. Empty when there is no previous PQ state.
+    string previous_state_id = 3 [ json_name = "previous_state_id" ];
   }
 
   // AdditionalEthV1BeaconStatePtcMemberData contains additional data about a
@@ -2819,6 +2859,9 @@ message ClientMeta {
 
     // PQ (EIP-8558) attestation signatures per block.
     AdditionalEthV2BeaconBlockPqAttestationSummaryData eth_v2_beacon_block_pq_attestation_summary = 149 [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY" ];
+
+    // PQ (EIP-8205) validator and builder preregistrations.
+    AdditionalEthV1BeaconStatePreregistrationData eth_v1_beacon_state_preregistration = 150 [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION" ];
   }
 
   // ModuleName contains the name of the module that sent the event.
@@ -3164,6 +3207,7 @@ message Event {
     OTEL_PQ_AGGREGATE_TRAFFIC = 207;
     BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET = 208;
     BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY = 209;
+    BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION = 210;
     OTEL_CL_CONTEXT = 174;
     OTEL_CL_OBJECT_PUBLISHED = 175;
     OTEL_CL_OBJECT_RECEIVED = 176;
@@ -4324,6 +4368,8 @@ message DecoratedEvent {
         [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_ATTESTING_SET" ];
     PqAttestationSummaryData eth_v2_beacon_block_pq_attestation_summary = 330
         [ json_name = "BEACON_API_ETH_V2_BEACON_BLOCK_PQ_ATTESTATION_SUMMARY" ];
+    PreregistrationData eth_v1_beacon_state_preregistration = 331
+        [ json_name = "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION" ];
     xatu.telemetry.cl.Context otel_cl_context = 295
         [ json_name = "OTEL_CL_CONTEXT" ];
     xatu.telemetry.cl.ObjectPublished otel_cl_object_published = 296

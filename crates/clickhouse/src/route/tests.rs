@@ -922,3 +922,40 @@ fn pq_attestation_signatures_write_their_roles_and_block_summary() {
         }),
     );
 }
+
+#[test]
+fn a_preregistration_change_writes_one_row() {
+    let change = event(json!({
+        "event": {"name": "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION", "date_time": "2027-01-15T09:05:00Z"},
+        "meta": {"client": {
+            "name": "cannon-1",
+            "ethereum": {"network": {"name": "orbnet"}},
+            "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION": {
+                "epoch": {"number": "12", "start_date_time": "2027-01-15T09:04:00Z"},
+                "state_id": "384",
+                "previous_state_id": "352"
+            }
+        }},
+        "BEACON_API_ETH_V1_BEACON_STATE_PREREGISTRATION": {
+            "kind": "builder",
+            "change": "consumed",
+            "pubkey": format!("0x{}", "ab".repeat(40)),
+            "withdrawal_credentials": format!("0x{}", "03".repeat(32)),
+            "expiry_epoch": "8204",
+            "position": "2"
+        }
+    }));
+    assert_columns(
+        &row("canonical_beacon_state_preregistration", &change),
+        &json!({
+            "epoch": 12,
+            "previous_state_id": "352",
+            "kind": "builder",
+            "change": "consumed",
+            "position": 2,
+            "pubkey": format!("0x{}", "ab".repeat(40)),
+            "vrf_root": null,
+            "expiry_epoch": 8204,
+        }),
+    );
+}

@@ -53,6 +53,7 @@ pub(crate) enum Events {
     Slots(SlotEvents),
     Api(EpochEvents),
     GloasState(StateEvents),
+    GloasStateWithPrevious(StateEvents),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -862,6 +863,31 @@ pub(crate) const DERIVERS: &[Spec] = &[
         },
         marker: |data| match data {
             Data::EthV1BeaconStateAttestingSet(d) => d.backfilling_checkpoint_marker,
+            _ => None,
+        },
+    },
+    Spec {
+        config_key: "beaconStatePreregistration",
+        cannon_type: T::BeaconApiEthV1BeaconStatePreregistration,
+        module: "cannon/event/beacon/eth/v1/beacon_state_preregistration",
+        label: None,
+        fork: "pq",
+        iterator_look_ahead: 2,
+        iterator_start: IteratorStart::AtFork,
+        single_epoch: true,
+        logs_failed_epoch: true,
+        start_log_name: None,
+        derive: Derive::Epochs {
+            events: Events::GloasStateWithPrevious(pq::preregistrations),
+            look_ahead: LookAhead::None,
+        },
+        location: |marker| {
+            Data::EthV1BeaconStatePreregistration(x::CannonLocationEthV1BeaconStatePreregistration {
+                backfilling_checkpoint_marker: marker,
+            })
+        },
+        marker: |data| match data {
+            Data::EthV1BeaconStatePreregistration(d) => d.backfilling_checkpoint_marker,
             _ => None,
         },
     },

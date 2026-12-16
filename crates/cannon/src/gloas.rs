@@ -136,6 +136,7 @@ pub(crate) struct StateInput<'a> {
     pub(crate) state: &'a GloasEpochState,
     pub(crate) slots_per_epoch: u64,
     pub(crate) fork_epoch: u64,
+    pub(crate) previous: Option<(&'a str, &'a GloasEpochState)>,
 }
 
 pub(crate) fn ptc_members(ctx: &Ctx, input: &StateInput<'_>) -> Result<Vec<DecoratedEvent>> {

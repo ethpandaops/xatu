@@ -9,6 +9,7 @@ impl Deriver {
         &self,
         epoch: u64,
         events: StateEvents,
+        with_previous: bool,
     ) -> Result<Vec<DecoratedEvent>> {
         let ctx = &*self.ctx;
         let spe = ctx.slots_per_epoch();
@@ -30,12 +31,23 @@ impl Deriver {
             .meta()?
             .fork_epoch("gloas")
             .ok_or_else(|| anyhow!("failed to get gloas fork epoch"))?;
+        let previous_id = epoch.checked_sub(1).map(|e| (e * spe).to_string());
+        let previous = match previous_id.as_deref() {
+            Some(id) if with_previous => Some(
+                ctx.beacon
+                    .gloas_epoch_state(id)
+                    .await
+                    .context("failed to fetch previous beacon state")?,
+            ),
+            _ => None,
+        };
         let input = gloas::StateInput {
             epoch,
             state_id: &state_id,
             state: &state,
             slots_per_epoch: spe,
             fork_epoch,
+            previous: previous_id.as_deref().zip(previous.as_deref()),
         };
         events(ctx, &input)
     }

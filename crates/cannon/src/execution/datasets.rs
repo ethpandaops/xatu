@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Result;
 use xatu_proto::xatu::{self as x, CannonType, decorated_event::Data as D, event::Name};
@@ -151,7 +151,7 @@ pub(crate) static ALL: [Dataset; 26] = [
             ("data", Str),
         ],
         collect: Collect::Scalar,
-        check: None,
+        check: Some(block_log_indexes),
         stamps_internal_index: true,
         payload: |rows, index| {
             D::ExecutionCanonicalLogs(x::ExecutionCanonicalLogs {
@@ -1109,6 +1109,28 @@ fn transaction_lists(rows: &Rows<'_>) -> Result<()> {
     Ok(())
 }
 
+/// A block numbers its logs from 0 with no gaps or repeats. An execution node has answered for a
+/// block with logs of other blocks under its number, which breaks that numbering.
+fn block_log_indexes(rows: &Rows<'_>) -> Result<()> {
+    let mut blocks: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for r in rows.iter() {
+        blocks
+            .entry(r.u("block_number"))
+            .or_default()
+            .push(r.u("log_index"));
+    }
+    for (block, mut indexes) in blocks {
+        indexes.sort_unstable();
+        if let Some((expected, found)) = (0u64..).zip(indexes).find(|(expected, found)| expected != found) {
+            anyhow::bail!(
+                "block {block} has log index {found} where {expected} belongs, so its logs are not \
+                 the block's own"
+            );
+        }
+    }
+    Ok(())
+}
+
 fn check_entries(hash: &str, name: &str, hex: &str, width: usize, expected: usize) -> Result<()> {
     let digits = hex.strip_prefix("0x").unwrap_or(hex).len();
     if digits != expected * width * 2 {
@@ -1697,6 +1719,36 @@ mod tests {
             err.contains("transaction 0xbeef has 64 hex digits of access_list_storage_keys"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn logs_numbered_from_zero_in_each_block_are_accepted_in_any_order() {
+        let rows = rows(vec![
+            (
+                "block_number",
+                ints(&[Some(8), Some(7), Some(7), Some(8), Some(7)]),
+            ),
+            ("log_index", ints(&[Some(1), Some(2), Some(0), Some(0), Some(1)])),
+        ]);
+
+        block_log_indexes(&rows).unwrap();
+    }
+
+    #[test]
+    fn logs_that_repeat_or_skip_an_index_of_their_block_fail_the_range() {
+        let repeated = rows(vec![
+            ("block_number", ints(&[Some(7), Some(7), Some(7), Some(8)])),
+            ("log_index", ints(&[Some(0), Some(1), Some(1), Some(0)])),
+        ]);
+        let err = block_log_indexes(&repeated).unwrap_err().to_string();
+        assert!(err.contains("block 7 has log index 1 where 2 belongs"), "{err}");
+
+        let skipped = rows(vec![
+            ("block_number", ints(&[Some(7), Some(8), Some(8)])),
+            ("log_index", ints(&[Some(0), Some(0), Some(2)])),
+        ]);
+        let err = block_log_indexes(&skipped).unwrap_err().to_string();
+        assert!(err.contains("block 8 has log index 2 where 1 belongs"), "{err}");
     }
 
     #[test]

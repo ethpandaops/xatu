@@ -148,6 +148,7 @@ outputs:
     exportTimeout: 30s
 # - name: xatu-head
 #   type: xatu
+#   shippingMethod: sync
 #   filter:
 #     eventNames:
 #     - EXECUTION_HEAD_BLOCK

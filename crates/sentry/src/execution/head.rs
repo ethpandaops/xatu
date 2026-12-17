@@ -185,7 +185,12 @@ impl Worker {
             },
         )
         .await?;
-        for block in chain.into_iter().rev() {
+        for hash in chain.into_iter().rev() {
+            let Ok(block) = fetch_block(&client, hash, true, 1).await else {
+                self.fail("block");
+                tracing::warn!(module = "sentry", component = COMPONENT, block_hash = %format!("{hash:#x}"), "Skipping execution block the node no longer serves in full");
+                continue;
+            };
             self.send(&client, block).await?;
         }
         Ok(())
@@ -259,8 +264,13 @@ impl Worker {
 
 trait Ancestry {
     fn sent(&self, hash: &B256) -> bool;
-    async fn block(&mut self, hash: B256, attempts: usize) -> Result<Block>;
+    async fn link(&mut self, hash: B256, attempts: usize) -> Result<Link>;
     async fn finalized(&mut self) -> Result<u64>;
+}
+
+struct Link {
+    number: u64,
+    parent: B256,
 }
 
 struct Node<'a> {
@@ -273,9 +283,13 @@ impl Ancestry for Node<'_> {
         self.worker.sent.lock().contains(hash)
     }
 
-    async fn block(&mut self, hash: B256, attempts: usize) -> Result<Block> {
-        fetch_block(self.client, hash, attempts)
+    async fn link(&mut self, hash: B256, attempts: usize) -> Result<Link> {
+        fetch_block::<B256>(self.client, hash, false, attempts)
             .await
+            .map(|b| Link {
+                number: b.header.inner.number,
+                parent: b.header.inner.parent_hash,
+            })
             .inspect_err(|_| self.worker.fail("block"))
     }
 
@@ -286,45 +300,47 @@ impl Ancestry for Node<'_> {
     }
 }
 
-/// The blocks to send for a new block hash, newest first: the block, then its ancestors back to
-/// one whose parent was already sent, to the node's finalized block, or to `MAX_WALK` blocks. A
-/// node without a finalized block leaves `MAX_WALK` as the only bound, and an ancestor the node
-/// cannot serve ends the walk.
+/// The hashes of the blocks to send for a new block hash, newest first: the block, then its
+/// ancestors back to one whose parent was already sent, to the node's finalized block, or to
+/// `MAX_WALK` blocks. A node without a finalized block leaves `MAX_WALK` as the only bound, and an
+/// ancestor the node cannot serve ends the walk.
 /// Sent blocks are keyed by hash, so after a reorg the new branch is sent at heights the old one
 /// already filled.
-async fn walk(start: B256, node: &mut impl Ancestry) -> Result<Vec<Block>> {
+async fn walk(start: B256, node: &mut impl Ancestry) -> Result<Vec<B256>> {
     let mut chain = Vec::new();
     let mut next = start;
     let mut limit = None;
     loop {
-        let block = if chain.is_empty() {
-            node.block(next, BLOCK_ATTEMPTS).await?
+        let link = if chain.is_empty() {
+            node.link(next, BLOCK_ATTEMPTS).await?
         } else {
-            match node.block(next, 1).await {
-                Ok(b) => b,
+            match node.link(next, 1).await {
+                Ok(l) => l,
                 Err(_) => return Ok(chain),
             }
         };
-        let (number, parent) = (block.header.inner.number, block.header.inner.parent_hash);
-        chain.push(block);
-        if chain.len() >= MAX_WALK || node.sent(&parent) {
+        chain.push(next);
+        if chain.len() >= MAX_WALK || node.sent(&link.parent) {
             return Ok(chain);
         }
         let limit = match limit {
             Some(l) => l,
             None => *limit.insert(node.finalized().await.unwrap_or(0)),
         };
-        if number <= limit.saturating_add(1) {
+        if link.number <= limit.saturating_add(1) {
             return Ok(chain);
         }
-        next = parent;
+        next = link.parent;
     }
 }
 
-async fn fetch_block(client: &Client, hash: B256, attempts: usize) -> Result<Block> {
+async fn fetch_block<T>(client: &Client, hash: B256, full: bool, attempts: usize) -> Result<Block<T>>
+where
+    Option<Block<T>>: alloy_json_rpc::RpcRecv,
+{
     for attempt in 1..=attempts {
         if let Some(block) = client
-            .call_quietly::<_, Option<Block>>("eth_getBlockByHash", (hash, true))
+            .call_quietly::<_, Option<Block<T>>>("eth_getBlockByHash", (hash, full))
             .await?
         {
             return Ok(block);
@@ -336,17 +352,18 @@ async fn fetch_block(client: &Client, hash: B256, attempts: usize) -> Result<Blo
     Err(anyhow!("node does not have block {hash:#x}"))
 }
 
-/// `None` when the node serves no receipts for the block, which happens for a block it imported
-/// but never made its head.
+/// `None` when the node serves no receipts for the block after `RECEIPT_ATTEMPTS` tries, which
+/// happens for a block it imported but never made its head.
 async fn fetch_receipts(client: &Client, hash: B256) -> Option<Vec<TransactionReceipt>> {
     for attempt in 1..=RECEIPT_ATTEMPTS {
-        match client
+        if let Ok(Some(receipts)) = client
             .call_quietly::<_, Option<Vec<TransactionReceipt>>>("eth_getBlockReceipts", (hash,))
             .await
         {
-            Ok(Some(receipts)) => return Some(receipts),
-            Ok(None) if attempt < RECEIPT_ATTEMPTS => tokio::time::sleep(RETRY).await,
-            Ok(None) | Err(_) => return None,
+            return Some(receipts);
+        }
+        if attempt < RECEIPT_ATTEMPTS {
+            tokio::time::sleep(RETRY).await;
         }
     }
     None
@@ -365,28 +382,14 @@ async fn fetch_finalized(client: &Client) -> Result<u64> {
 mod tests {
     use std::collections::HashMap;
 
-    use alloy_rpc_types_eth::Header;
-
     use super::*;
 
-    fn block(hash: u8, number: u64, parent: u8) -> Block {
-        Block {
-            header: Header {
-                hash: B256::repeat_byte(hash),
-                inner: alloy_consensus::Header {
-                    number,
-                    parent_hash: B256::repeat_byte(parent),
-                    ..Default::default()
-                },
-                total_difficulty: None,
-                size: None,
-            },
-            ..Default::default()
-        }
+    fn link(hash: u8, number: u64, parent: u8) -> (B256, (u64, B256)) {
+        (B256::repeat_byte(hash), (number, B256::repeat_byte(parent)))
     }
 
     struct Fake {
-        blocks: HashMap<B256, Block>,
+        links: HashMap<B256, (u64, B256)>,
         sent: HashSet<B256>,
         finalized: Option<u64>,
     }
@@ -396,8 +399,13 @@ mod tests {
             self.sent.contains(hash)
         }
 
-        fn block(&mut self, hash: B256, _: usize) -> impl Future<Output = Result<Block>> {
-            std::future::ready(self.blocks.get(&hash).cloned().ok_or_else(|| anyhow!("missing")))
+        fn link(&mut self, hash: B256, _: usize) -> impl Future<Output = Result<Link>> {
+            std::future::ready(
+                self.links
+                    .get(&hash)
+                    .map(|&(number, parent)| Link { number, parent })
+                    .ok_or_else(|| anyhow!("missing")),
+            )
         }
 
         fn finalized(&mut self) -> impl Future<Output = Result<u64>> {
@@ -405,70 +413,54 @@ mod tests {
         }
     }
 
-    async fn chain(blocks: &[Block], start: u8, sent: &[u8], finalized: u64) -> Vec<u8> {
+    async fn walked(
+        links: &[(B256, (u64, B256))],
+        start: u8,
+        sent: &[u8],
+        finalized: Option<u64>,
+    ) -> Vec<u8> {
         let mut fake = Fake {
-            blocks: blocks.iter().map(|b| (b.header.hash, b.clone())).collect(),
+            links: links.iter().copied().collect(),
             sent: sent.iter().map(|b| B256::repeat_byte(*b)).collect(),
-            finalized: Some(finalized),
+            finalized,
         };
         walk(B256::repeat_byte(start), &mut fake)
             .await
             .unwrap()
             .iter()
-            .map(|b| b.header.hash.0[0])
+            .map(|h| h.0[0])
             .collect()
     }
 
     #[tokio::test]
     async fn a_block_whose_parent_was_sent_is_sent_alone() {
-        let blocks = [block(1, 100, 9), block(2, 101, 1)];
-        assert_eq!(chain(&blocks, 2, &[1], 50).await, vec![2]);
+        let links = [link(1, 100, 9), link(2, 101, 1)];
+        assert_eq!(walked(&links, 2, &[1], Some(50)).await, vec![2]);
     }
 
     #[tokio::test]
     async fn after_a_restart_the_walk_stops_above_the_finalized_block() {
-        let blocks = [
-            block(1, 100, 9),
-            block(2, 101, 1),
-            block(3, 102, 2),
-            block(4, 103, 3),
-        ];
-        assert_eq!(chain(&blocks, 4, &[], 100).await, vec![4, 3, 2]);
+        let links = [link(1, 100, 9), link(2, 101, 1), link(3, 102, 2), link(4, 103, 3)];
+        assert_eq!(walked(&links, 4, &[], Some(100)).await, vec![4, 3, 2]);
     }
 
     #[tokio::test]
     async fn a_reorg_sends_the_new_branch_at_heights_the_old_one_filled() {
-        let blocks = [
-            block(1, 100, 9),
-            block(2, 101, 1),
-            block(5, 101, 1),
-            block(6, 102, 5),
-        ];
-        assert_eq!(chain(&blocks, 6, &[1, 2], 50).await, vec![6, 5]);
+        let links = [link(1, 100, 9), link(2, 101, 1), link(5, 101, 1), link(6, 102, 5)];
+        assert_eq!(walked(&links, 6, &[1, 2], Some(50)).await, vec![6, 5]);
     }
 
     #[tokio::test]
     async fn a_node_without_a_finalized_block_still_gets_its_head_sent() {
-        let blocks = [block(1, 100, 9), block(2, 101, 1), block(3, 102, 2)];
-        let mut fake = Fake {
-            blocks: blocks.iter().map(|b| (b.header.hash, b.clone())).collect(),
-            sent: HashSet::new(),
-            finalized: None,
-        };
-        let got: Vec<u8> = walk(B256::repeat_byte(3), &mut fake)
-            .await
-            .unwrap()
-            .iter()
-            .map(|b| b.header.hash.0[0])
-            .collect();
-        assert_eq!(got, vec![3, 2, 1]);
+        let links = [link(1, 100, 9), link(2, 101, 1), link(3, 102, 2)];
+        assert_eq!(walked(&links, 3, &[], None).await, vec![3, 2, 1]);
     }
 
     #[tokio::test]
     async fn the_walk_stops_after_its_limit_while_the_chain_is_not_finalizing() {
-        let blocks: Vec<Block> = (0..=255u8)
-            .map(|i| block(i, 1_000 + u64::from(i), i.wrapping_sub(1)))
+        let links: Vec<_> = (0..=255u8)
+            .map(|i| link(i, 1_000 + u64::from(i), i.wrapping_sub(1)))
             .collect();
-        assert_eq!(chain(&blocks, 255, &[], 0).await.len(), MAX_WALK);
+        assert_eq!(walked(&links, 255, &[], Some(0)).await.len(), MAX_WALK);
     }
 }

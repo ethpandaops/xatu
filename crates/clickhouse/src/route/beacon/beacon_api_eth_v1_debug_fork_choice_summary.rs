@@ -60,7 +60,7 @@ fn blocks(nodes: &[ForkChoiceNodeV2]) -> HashMap<&str, Block<'_>> {
         b.weight = b.weight.max(weight);
         b.parent = b.parent.or(parent_of(n));
         b.invalid &= n.validity == "invalid";
-        b.optimistic |= n.validity == "optimistic";
+        b.optimistic |= matches!(n.validity.as_str(), "optimistic" | "not_yet_revealed");
     }
     let orphans: Vec<&str> = blocks
         .iter()

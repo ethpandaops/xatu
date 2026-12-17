@@ -10,7 +10,7 @@ store:
   secretAccessKey: ${FORKY_S3_ACCESS_SECRET}
   keyPrefix: ""
 
-# Leave out to read all 256 two-character prefixes of the frame IDs. To resume
+# Leave out to read all 4,096 three-character prefixes of the frame IDs. To resume
 # a run, list the prefixes it reported unfinished.
 # prefixes: ["00", "01"]
 

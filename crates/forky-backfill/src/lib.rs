@@ -51,7 +51,7 @@ pub struct Config {
     pub network: String,
     pub store: StoreConfig,
     /// Leading characters of the frame IDs to read, each listed as one unit of
-    /// work. Defaults to the 256 two-character hex prefixes.
+    /// work. Defaults to the 4,096 three-character hex prefixes.
     pub prefixes: Vec<String>,
     /// Reads only frames fetched at or after this time.
     pub from: Option<DateTime<Utc>>,
@@ -72,7 +72,7 @@ impl Default for Config {
             logging_level: "info".into(),
             network: String::new(),
             store: StoreConfig::default(),
-            prefixes: (0..=255u8).map(|b| format!("{b:02x}")).collect(),
+            prefixes: (0..0x1000u16).map(|i| format!("{i:03x}")).collect(),
             from: None,
             to: None,
             prefix_concurrency: 2,

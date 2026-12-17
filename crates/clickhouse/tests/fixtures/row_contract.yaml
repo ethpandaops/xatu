@@ -763,7 +763,7 @@ cases:
               justified_epoch: "250002"
               finalized_epoch: "250001"
               weight: "30"
-              validity: optimistic
+              validity: not_yet_revealed
               execution_block_hash: "0xee00000000000000000000000000000000000000000000000000000000000008"
             - slot: "8000122"
               block_root: "0x000000000000000000000000000000000000000000000000000000000000000f"

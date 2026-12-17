@@ -947,3 +947,217 @@ cases:
           - { slot: "10", block_root: "0x0000000000000000000000000000000000000000000000000000000000000004", parent_root: "0x0000000000000000000000000000000000000000000000000000000000000003", weight: "1", validity: valid }
           - { slot: "11", block_root: "0x0b", parent_root: "0x0000000000000000000000000000000000000000000000000000000000000004", weight: "1", validity: valid }
     invalid: [beacon_api_eth_v1_debug_fork_choice_summary]
+  - name: head execution block whose collector served no receipts
+    event:
+      event:
+        name: EXECUTION_HEAD_BLOCK
+        date_time: "2024-01-15T12:00:01.000Z"
+        id: execution-head-block-1
+      meta:
+        client: *client
+      EXECUTION_HEAD_BLOCK:
+        block:
+          block_number: 21000000
+          block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000001"
+          block_date_time: "2024-01-15T12:00:00Z"
+          author: "0x95222290dd7278aa3ddd389cc1e1d165cc4bafe5"
+          gas_used: 15000000
+          gas_limit: 30000000
+          extra_data: "0x"
+          base_fee_per_gas: 7
+          parent_hash: "0xbb00000000000000000000000000000000000000000000000000000000000000"
+          state_root: "0xcc00000000000000000000000000000000000000000000000000000000000001"
+          transactions_root: "0xdd00000000000000000000000000000000000000000000000000000000000001"
+          receipts_root: "0xee00000000000000000000000000000000000000000000000000000000000001"
+          mix_hash: "0xff00000000000000000000000000000000000000000000000000000000000001"
+          size: 1234
+        transaction_count: 2
+    tables:
+      head_execution_block:
+        - block_date_time: 1705320000000
+          block_number: 21000000
+          block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000001"
+          author: "0x95222290dd7278aa3ddd389cc1e1d165cc4bafe5"
+          gas_used: 15000000
+          gas_limit: 30000000
+          extra_data: null
+          extra_data_string: null
+          base_fee_per_gas: 7
+          parent_hash: "0xbb00000000000000000000000000000000000000000000000000000000000000"
+          state_root: "0xcc00000000000000000000000000000000000000000000000000000000000001"
+          blob_gas_used: null
+          excess_blob_gas: null
+          parent_beacon_block_root: null
+          requests_hash: null
+          block_access_list_hash: null
+          slot_number: null
+          transactions_root: "0xdd00000000000000000000000000000000000000000000000000000000000001"
+          receipts_root: "0xee00000000000000000000000000000000000000000000000000000000000001"
+          logs_bloom: null
+          mix_hash: "0xff00000000000000000000000000000000000000000000000000000000000001"
+          withdrawals_root: null
+          size: 1234
+          transaction_count: 2
+          log_count: null
+          meta_client_name: sentry-ams-1
+          meta_network_name: mainnet
+    readback:
+      head_execution_block:
+        order_by: block_number
+        rows:
+          - block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000001"
+            parent_hash: "0xbb00000000000000000000000000000000000000000000000000000000000000"
+            transaction_count: "2"
+            log_count: "NULL"
+            meta_client_name: sentry-ams-1
+  - name: head execution logs take their block from the chunk, not from the item
+    event:
+      event:
+        name: EXECUTION_HEAD_LOGS
+        date_time: "2024-01-15T12:00:02.000Z"
+        id: execution-head-logs-1
+      meta:
+        client: *client
+      EXECUTION_HEAD_LOGS:
+        block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000002"
+        block_number: 21000000
+        block_date_time: "2024-01-15T12:00:00Z"
+        logs:
+          - transaction_index: 3
+            transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000003"
+            internal_index: 1
+            log_index: 9
+            address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+            topic0: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+            topic1: "0x0000000000000000000000000000000000000000000000000000000000000001"
+            data: "0x"
+    tables:
+      head_execution_logs:
+        - block_date_time: 1705320000000
+          block_number: 21000000
+          block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000002"
+          transaction_index: 3
+          transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000003"
+          internal_index: 1
+          log_index: 9
+          address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+          topic0: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+          topic1: "0x0000000000000000000000000000000000000000000000000000000000000001"
+          topic2: null
+          topic3: null
+          data: null
+          meta_client_name: sentry-ams-1
+          meta_network_name: mainnet
+  - name: head execution transactions take their block from the chunk, without receipt fields
+    event:
+      event:
+        name: EXECUTION_HEAD_TRANSACTION
+        date_time: "2024-01-15T12:00:02.000Z"
+        id: execution-head-transaction-1
+      meta:
+        client: *client
+      EXECUTION_HEAD_TRANSACTION:
+        block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000002"
+        block_number: 21000000
+        block_date_time: "2024-01-15T12:00:00Z"
+        transactions:
+          - block_number: 20999999
+            transaction_index: 0
+            transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000004"
+            nonce: 3
+            from_address: "0xf00d00000000000000000000000000000000000f"
+            to_address: "0x7000000000000000000000000000000000000007"
+            value: "5"
+            input: "0xa9059cbb"
+            gas_limit: 60000
+            gas_used: 1
+            gas_price: 20000000000
+            transaction_type: 2
+            max_priority_fee_per_gas: 1000000000
+            max_fee_per_gas: 30000000000
+            max_priority_fee_per_gas_value: 1000000000
+            max_fee_per_gas_value: 30000000000
+            success: true
+            n_input_bytes: 4
+            n_input_zero_bytes: 0
+            n_input_nonzero_bytes: 4
+    tables:
+      head_execution_transaction:
+        - block_date_time: 1705320000000
+          block_number: 21000000
+          block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000002"
+          transaction_index: 0
+          transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000004"
+          nonce: 3
+          from_address: "0xf00d00000000000000000000000000000000000f"
+          to_address: "0x7000000000000000000000000000000000000007"
+          value: "5"
+          input: "0xa9059cbb"
+          gas_limit: 60000
+          gas_price: "20000000000"
+          transaction_type: 2
+          max_priority_fee_per_gas: 1000000000
+          max_fee_per_gas: 30000000000
+          n_input_bytes: 4
+          n_input_zero_bytes: 0
+          n_input_nonzero_bytes: 4
+          max_priority_fee_per_gas_value: 1000000000
+          max_fee_per_gas_value: 30000000000
+          max_fee_per_blob_gas: null
+          blob_versioned_hashes: []
+          authorization_chain_ids: []
+          authorization_addresses: []
+          authorization_nonces: []
+          authorization_authorities: []
+          n_access_list_addresses: null
+          access_list_addresses: []
+          access_list_storage_key_counts: []
+          access_list_storage_keys: []
+          meta_client_name: sentry-ams-1
+          meta_network_name: mainnet
+    readback:
+      head_execution_transaction:
+        order_by: transaction_index
+        rows:
+          - block_number: "21000000"
+            block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000002"
+            input: "0xa9059cbb"
+            value: "5"
+  - name: head execution block with an empty parent hash is rejected as invalid
+    event:
+      event:
+        name: EXECUTION_HEAD_BLOCK
+        date_time: "2024-01-15T12:00:01.000Z"
+        id: execution-head-block-2
+      meta:
+        client: *client
+      EXECUTION_HEAD_BLOCK:
+        block:
+          block_number: 21000000
+          block_hash: "0xbb00000000000000000000000000000000000000000000000000000000000003"
+          block_date_time: "2024-01-15T12:00:00Z"
+          gas_limit: 30000000
+          parent_hash: ""
+        transaction_count: 0
+    invalid:
+      - head_execution_block
+  - name: head execution receipts without a block hash are rejected as invalid
+    event:
+      event:
+        name: EXECUTION_HEAD_RECEIPTS
+        date_time: "2024-01-15T12:00:03.000Z"
+        id: execution-head-receipts-1
+      meta:
+        client: *client
+      EXECUTION_HEAD_RECEIPTS:
+        block_number: 21000000
+        receipts:
+          - block_number: 21000000
+            transaction_index: 0
+            transaction_hash: "0xaa00000000000000000000000000000000000000000000000000000000000001"
+            cumulative_gas_used: 21000
+            gas_used: 21000
+            logs_bloom: "0x00"
+            transaction_type: 0
+    invalid:
+      - head_execution_receipt

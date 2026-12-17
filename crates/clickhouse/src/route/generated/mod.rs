@@ -118,6 +118,10 @@ pub(crate) mod execution_engine_new_payload;
 pub(crate) mod execution_mpt_depth;
 pub(crate) mod execution_state_size;
 pub(crate) mod execution_state_size_delta;
+pub(crate) mod head_execution_block;
+pub(crate) mod head_execution_logs;
+pub(crate) mod head_execution_receipt;
+pub(crate) mod head_execution_transaction;
 pub(crate) mod libp2p_add_peer;
 pub(crate) mod libp2p_connected;
 pub(crate) mod libp2p_data_column_completed;
@@ -275,6 +279,10 @@ pub(crate) fn routes() -> Vec<Box<dyn crate::route::Route>> {
         execution_mpt_depth::route(),
         execution_state_size_delta::route(),
         execution_state_size::route(),
+        head_execution_block::route(),
+        head_execution_logs::route(),
+        head_execution_receipt::route(),
+        head_execution_transaction::route(),
         libp2p_add_peer::route(),
         libp2p_connected::route(),
         libp2p_data_column_completed::route(),

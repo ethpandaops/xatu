@@ -1,0 +1,172 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains execution blocks collected at chain head, one row per block hash and collector, including blocks later orphaned. canonical_execution_block holds the finalized chain.
+message HeadExecutionBlock {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The block timestamp
+  int64 block_date_time = 12;
+  // The block number
+  uint64 block_number = 13;
+  // The block hash
+  string block_hash = 14;
+  // The block author
+  google.protobuf.StringValue author = 15;
+  // The block gas used, which after EIP-8037 is max(sum of execution gas, sum of state gas) over the transactions rather than the total of their gas_used
+  google.protobuf.UInt64Value gas_used = 16;
+  // The block gas limit
+  uint64 gas_limit = 17;
+  // The block extra data in hex
+  google.protobuf.StringValue extra_data = 18;
+  // The block extra data in UTF-8 string
+  google.protobuf.StringValue extra_data_string = 19;
+  // The block base fee per gas
+  google.protobuf.UInt64Value base_fee_per_gas = 20;
+  // The parent block hash
+  string parent_hash = 21;
+  // The state root after executing the block
+  google.protobuf.StringValue state_root = 22;
+  // The blob gas used by the block (EIP-4844). Null before Cancun
+  google.protobuf.UInt64Value blob_gas_used = 23;
+  // The excess blob gas of the block (EIP-4844). Null before Cancun
+  google.protobuf.UInt64Value excess_blob_gas = 24;
+  // The beacon block root of the parent beacon block (EIP-4788). Null before Cancun
+  google.protobuf.StringValue parent_beacon_block_root = 25;
+  // The hash of the block's execution requests (EIP-7685). Null before Prague
+  google.protobuf.StringValue requests_hash = 26;
+  // The hash of the block's access list (EIP-7928). Null before Glamsterdam
+  google.protobuf.StringValue block_access_list_hash = 27;
+  // The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam
+  google.protobuf.UInt64Value slot_number = 28;
+  // The root of the block's transaction trie
+  google.protobuf.StringValue transactions_root = 29;
+  // The root of the block's receipt trie
+  google.protobuf.StringValue receipts_root = 30;
+  // The bloom filter over the logs of the block, in hex
+  google.protobuf.StringValue logs_bloom = 31;
+  // The header's mixHash. After the merge it carries prevRandao, the beacon chain's randomness for the slot
+  google.protobuf.StringValue mix_hash = 32;
+  // The root of the block's withdrawal trie (EIP-4895). Null before Shanghai
+  google.protobuf.StringValue withdrawals_root = 33;
+  // The size of the block in bytes, as the node reports it
+  google.protobuf.UInt64Value size = 34;
+  // The number of transactions in the block, so a reader can tell when rows of head_execution_transaction are missing
+  uint32 transaction_count = 35;
+  // The number of logs in the block. Null when the collector's node served no receipts for the block, which happens for a block it never adopted
+  google.protobuf.UInt32Value log_count = 36;
+  // Name of the collector that saw the block. Each collector keeps its own row, so one whose node served no receipts cannot replace another's log_count
+  string meta_client_name = 37;
+  // Ethereum network name
+  string meta_network_name = 38;
+}
+
+// Request for listing head_execution_block records
+message ListHeadExecutionBlockRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by block_number - The block number (ORDER BY column 2 - optional)
+  UInt64Filter block_number = 2;
+
+  // Filter by block_hash - The block hash (ORDER BY column 3 - optional)
+  StringFilter block_hash = 3;
+
+  // Filter by meta_client_name - Name of the collector that saw the block. Each collector keeps its own row, so one whose node served no receipts cannot replace another's log_count (ORDER BY column 4 - optional)
+  StringFilter meta_client_name = 4;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by block_date_time - The block timestamp (optional)
+  Int64Filter block_date_time = 6;
+  // Filter by author - The block author (optional)
+  NullableStringFilter author = 7;
+  // Filter by gas_used - The block gas used, which after EIP-8037 is max(sum of execution gas, sum of state gas) over the transactions rather than the total of their gas_used (optional)
+  NullableUInt64Filter gas_used = 8;
+  // Filter by gas_limit - The block gas limit (optional)
+  UInt64Filter gas_limit = 9;
+  // Filter by extra_data - The block extra data in hex (optional)
+  NullableStringFilter extra_data = 10;
+  // Filter by extra_data_string - The block extra data in UTF-8 string (optional)
+  NullableStringFilter extra_data_string = 11;
+  // Filter by base_fee_per_gas - The block base fee per gas (optional)
+  NullableUInt64Filter base_fee_per_gas = 12;
+  // Filter by parent_hash - The parent block hash (optional)
+  StringFilter parent_hash = 13;
+  // Filter by state_root - The state root after executing the block (optional)
+  NullableStringFilter state_root = 14;
+  // Filter by blob_gas_used - The blob gas used by the block (EIP-4844). Null before Cancun (optional)
+  NullableUInt64Filter blob_gas_used = 15;
+  // Filter by excess_blob_gas - The excess blob gas of the block (EIP-4844). Null before Cancun (optional)
+  NullableUInt64Filter excess_blob_gas = 16;
+  // Filter by parent_beacon_block_root - The beacon block root of the parent beacon block (EIP-4788). Null before Cancun (optional)
+  NullableStringFilter parent_beacon_block_root = 17;
+  // Filter by requests_hash - The hash of the block's execution requests (EIP-7685). Null before Prague (optional)
+  NullableStringFilter requests_hash = 18;
+  // Filter by block_access_list_hash - The hash of the block's access list (EIP-7928). Null before Glamsterdam (optional)
+  NullableStringFilter block_access_list_hash = 19;
+  // Filter by slot_number - The consensus slot the block was proposed for (EIP-7843). Null before Glamsterdam (optional)
+  NullableUInt64Filter slot_number = 20;
+  // Filter by transactions_root - The root of the block's transaction trie (optional)
+  NullableStringFilter transactions_root = 21;
+  // Filter by receipts_root - The root of the block's receipt trie (optional)
+  NullableStringFilter receipts_root = 22;
+  // Filter by logs_bloom - The bloom filter over the logs of the block, in hex (optional)
+  NullableStringFilter logs_bloom = 23;
+  // Filter by mix_hash - The header's mixHash. After the merge it carries prevRandao, the beacon chain's randomness for the slot (optional)
+  NullableStringFilter mix_hash = 24;
+  // Filter by withdrawals_root - The root of the block's withdrawal trie (EIP-4895). Null before Shanghai (optional)
+  NullableStringFilter withdrawals_root = 25;
+  // Filter by size - The size of the block in bytes, as the node reports it (optional)
+  NullableUInt64Filter size = 26;
+  // Filter by transaction_count - The number of transactions in the block, so a reader can tell when rows of head_execution_transaction are missing (optional)
+  UInt32Filter transaction_count = 27;
+  // Filter by log_count - The number of logs in the block. Null when the collector's node served no receipts for the block, which happens for a block it never adopted (optional)
+  NullableUInt32Filter log_count = 28;
+
+  // The maximum number of head_execution_block to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListHeadExecutionBlock` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing head_execution_block records
+message ListHeadExecutionBlockResponse {
+  // The list of head_execution_block.
+  repeated HeadExecutionBlock head_execution_block = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single head_execution_block record by primary key
+message GetHeadExecutionBlockRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single head_execution_block record
+message GetHeadExecutionBlockResponse {
+  HeadExecutionBlock item = 1;
+}
+
+// Query head_execution_block data
+service HeadExecutionBlockService {
+  // List records | Contains execution blocks collected at chain head, one row per block hash and collector, including blocks later orphaned. canonical_execution_block holds the finalized chain.
+  rpc List(ListHeadExecutionBlockRequest) returns (ListHeadExecutionBlockResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetHeadExecutionBlockRequest) returns (GetHeadExecutionBlockResponse);
+}

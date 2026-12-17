@@ -1,0 +1,192 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Contains the transactions of execution blocks collected at chain head, keyed by block hash. Success and gas used come from head_execution_receipt.
+message HeadExecutionTransaction {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The block timestamp
+  int64 block_date_time = 12;
+  // The block number
+  uint64 block_number = 13;
+  // The hash of the block that holds the transaction
+  string block_hash = 14;
+  // The transaction index
+  uint64 transaction_index = 15;
+  // The transaction hash
+  string transaction_hash = 16;
+  // The transaction nonce
+  uint64 nonce = 17;
+  // The transaction from address
+  string from_address = 18;
+  // The transaction to address
+  google.protobuf.StringValue to_address = 19;
+  // The transaction value in wei
+  string value = 20;
+  // The transaction input in hex
+  google.protobuf.StringValue input = 21;
+  // The transaction gas limit
+  uint64 gas_limit = 22;
+  // The transaction gas price
+  string gas_price = 23;
+  // The transaction type
+  uint32 transaction_type = 24;
+  // The transaction max priority fee per gas
+  uint64 max_priority_fee_per_gas = 25;
+  // The transaction max fee per gas
+  uint64 max_fee_per_gas = 26;
+  // The transaction input bytes
+  uint32 n_input_bytes = 27;
+  // The transaction input zero bytes
+  uint32 n_input_zero_bytes = 28;
+  // The transaction input nonzero bytes
+  uint32 n_input_nonzero_bytes = 29;
+  // The transaction max priority fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1
+  google.protobuf.UInt64Value max_priority_fee_per_gas_value = 30;
+  // The transaction max fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1
+  google.protobuf.UInt64Value max_fee_per_gas_value = 31;
+  // The transaction max fee per blob gas (EIP-4844). Null on a transaction that carries no blobs
+  google.protobuf.UInt64Value max_fee_per_blob_gas = 32;
+  // The versioned hash of each blob the transaction carries (EIP-4844)
+  repeated string blob_versioned_hashes = 33;
+  // The chain ID of each EIP-7702 authorization in a set code transaction
+  repeated string authorization_chain_ids = 34;
+  // The address each EIP-7702 authorization delegates its authority's code to
+  repeated string authorization_addresses = 35;
+  // The authority nonce of each EIP-7702 authorization
+  repeated uint64 authorization_nonces = 36;
+  // The account that signed each EIP-7702 authorization, recovered from its signature. Empty when the signature does not recover
+  repeated string authorization_authorities = 37;
+  // The number of addresses in the transaction's EIP-2930 access list. Null on a transaction type that signs no access list, which is type 0
+  google.protobuf.UInt32Value n_access_list_addresses = 38;
+  // The addresses of the transaction's EIP-2930 access list, in order
+  repeated string access_list_addresses = 39;
+  // How many storage keys each address of the access list claims, in the same order as access_list_addresses
+  repeated uint32 access_list_storage_key_counts = 40;
+  // The storage keys of the transaction's EIP-2930 access list, belonging to the addresses in order
+  repeated string access_list_storage_keys = 41;
+  // Name of the collector that wrote the row. Not part of the key: copies from several collectors collapse into one row
+  string meta_client_name = 42;
+  // Ethereum network name
+  string meta_network_name = 43;
+}
+
+// Request for listing head_execution_transaction records
+message ListHeadExecutionTransactionRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by block_number - The block number (ORDER BY column 2 - optional)
+  UInt64Filter block_number = 2;
+
+  // Filter by block_hash - The hash of the block that holds the transaction (ORDER BY column 3 - optional)
+  StringFilter block_hash = 3;
+
+  // Filter by transaction_hash - The transaction hash (ORDER BY column 4 - optional)
+  StringFilter transaction_hash = 4;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by block_date_time - The block timestamp (optional)
+  Int64Filter block_date_time = 6;
+  // Filter by transaction_index - The transaction index (optional)
+  UInt64Filter transaction_index = 7;
+  // Filter by nonce - The transaction nonce (optional)
+  UInt64Filter nonce = 8;
+  // Filter by from_address - The transaction from address (optional)
+  StringFilter from_address = 9;
+  // Filter by to_address - The transaction to address (optional)
+  NullableStringFilter to_address = 10;
+  // Filter by value - The transaction value in wei (optional)
+  StringFilter value = 11;
+  // Filter by input - The transaction input in hex (optional)
+  NullableStringFilter input = 12;
+  // Filter by gas_limit - The transaction gas limit (optional)
+  UInt64Filter gas_limit = 13;
+  // Filter by gas_price - The transaction gas price (optional)
+  StringFilter gas_price = 14;
+  // Filter by transaction_type - The transaction type (optional)
+  UInt32Filter transaction_type = 15;
+  // Filter by max_priority_fee_per_gas - The transaction max priority fee per gas (optional)
+  UInt64Filter max_priority_fee_per_gas = 16;
+  // Filter by max_fee_per_gas - The transaction max fee per gas (optional)
+  UInt64Filter max_fee_per_gas = 17;
+  // Filter by n_input_bytes - The transaction input bytes (optional)
+  UInt32Filter n_input_bytes = 18;
+  // Filter by n_input_zero_bytes - The transaction input zero bytes (optional)
+  UInt32Filter n_input_zero_bytes = 19;
+  // Filter by n_input_nonzero_bytes - The transaction input nonzero bytes (optional)
+  UInt32Filter n_input_nonzero_bytes = 20;
+  // Filter by max_priority_fee_per_gas_value - The transaction max priority fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1 (optional)
+  NullableUInt64Filter max_priority_fee_per_gas_value = 21;
+  // Filter by max_fee_per_gas_value - The transaction max fee per gas. Null on a transaction type that signs a gas price instead, which is types 0 and 1 (optional)
+  NullableUInt64Filter max_fee_per_gas_value = 22;
+  // Filter by max_fee_per_blob_gas - The transaction max fee per blob gas (EIP-4844). Null on a transaction that carries no blobs (optional)
+  NullableUInt64Filter max_fee_per_blob_gas = 23;
+  // Filter by blob_versioned_hashes - The versioned hash of each blob the transaction carries (EIP-4844) (optional)
+  ArrayStringFilter blob_versioned_hashes = 24;
+  // Filter by authorization_chain_ids - The chain ID of each EIP-7702 authorization in a set code transaction (optional)
+  ArrayStringFilter authorization_chain_ids = 25;
+  // Filter by authorization_addresses - The address each EIP-7702 authorization delegates its authority's code to (optional)
+  ArrayStringFilter authorization_addresses = 26;
+  // Filter by authorization_nonces - The authority nonce of each EIP-7702 authorization (optional)
+  ArrayUInt64Filter authorization_nonces = 27;
+  // Filter by authorization_authorities - The account that signed each EIP-7702 authorization, recovered from its signature. Empty when the signature does not recover (optional)
+  ArrayStringFilter authorization_authorities = 28;
+  // Filter by n_access_list_addresses - The number of addresses in the transaction's EIP-2930 access list. Null on a transaction type that signs no access list, which is type 0 (optional)
+  NullableUInt32Filter n_access_list_addresses = 29;
+  // Filter by access_list_addresses - The addresses of the transaction's EIP-2930 access list, in order (optional)
+  ArrayStringFilter access_list_addresses = 30;
+  // Filter by access_list_storage_key_counts - How many storage keys each address of the access list claims, in the same order as access_list_addresses (optional)
+  ArrayUInt32Filter access_list_storage_key_counts = 31;
+  // Filter by access_list_storage_keys - The storage keys of the transaction's EIP-2930 access list, belonging to the addresses in order (optional)
+  ArrayStringFilter access_list_storage_keys = 32;
+  // Filter by meta_client_name - Name of the collector that wrote the row. Not part of the key: copies from several collectors collapse into one row (optional)
+  StringFilter meta_client_name = 33;
+
+  // The maximum number of head_execution_transaction to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListHeadExecutionTransaction` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing head_execution_transaction records
+message ListHeadExecutionTransactionResponse {
+  // The list of head_execution_transaction.
+  repeated HeadExecutionTransaction head_execution_transaction = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single head_execution_transaction record by primary key
+message GetHeadExecutionTransactionRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single head_execution_transaction record
+message GetHeadExecutionTransactionResponse {
+  HeadExecutionTransaction item = 1;
+}
+
+// Query head_execution_transaction data
+service HeadExecutionTransactionService {
+  // List records | Contains the transactions of execution blocks collected at chain head, keyed by block hash. Success and gas used come from head_execution_receipt.
+  rpc List(ListHeadExecutionTransactionRequest) returns (ListHeadExecutionTransactionResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetHeadExecutionTransactionRequest) returns (GetHeadExecutionTransactionResponse);
+}

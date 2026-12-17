@@ -57,6 +57,7 @@ const PREFIXES: &[&str] = &[
     "execution_engine_",
     "execution_mpt_depth",
     "execution_state_size",
+    "head_execution_",
     "mempool_transaction",
     "mempool_blob_transaction_announcement",
     "libp2p_",

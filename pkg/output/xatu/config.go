@@ -29,6 +29,10 @@ func (c *Config) Validate() error {
 		return errors.New("address is required")
 	}
 
+	if c.Retry.AttemptTimeout < 0 {
+		return errors.New("retry.attemptTimeout must not be negative")
+	}
+
 	return nil
 }
 
@@ -36,4 +40,7 @@ type RetryConfig struct {
 	Enabled     bool          `yaml:"enabled" default:"true"`
 	Scalar      time.Duration `yaml:"scalar" default:"0.5s"`
 	MaxAttempts int           `yaml:"maxAttempts" default:"3"`
+	// AttemptTimeout bounds each attempt so a stalled call is retried within
+	// exportTimeout instead of using all of it. 0s lets an attempt run until exportTimeout.
+	AttemptTimeout time.Duration `yaml:"attemptTimeout" default:"0s"`
 }

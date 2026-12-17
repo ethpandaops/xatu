@@ -11938,6 +11938,7 @@ dependencies = [
  "pprof",
  "prometheus 0.14.0",
  "prost",
+ "rand 0.9.5",
  "rdkafka",
  "regex",
  "reqwest 0.12.28",

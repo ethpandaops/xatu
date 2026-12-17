@@ -26,6 +26,8 @@ import (
 	pb "github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 )
 
+const retryJitter = 0.2
+
 type ItemExporter struct {
 	config  *Config
 	log     observability.ContextualLogger
@@ -145,6 +147,11 @@ func (e *ItemExporter) sendUpstream(ctx, propagationCtx context.Context, items [
 	startTime := time.Now()
 
 	if e.config.Retry.Enabled {
+		backoff := retry.BackoffExponential(e.config.Retry.Scalar)
+		if e.config.Retry.Scalar > 0 {
+			backoff = retry.BackoffExponentialWithJitter(e.config.Retry.Scalar, retryJitter)
+		}
+
 		opts = append(opts,
 			retry.WithOnRetryCallback(func(ctx context.Context, attempt uint, err error) {
 				duration := time.Since(startTime)
@@ -159,7 +166,8 @@ func (e *ItemExporter) sendUpstream(ctx, propagationCtx context.Context, items [
 				startTime = time.Now()
 			}),
 			retry.WithMax(uint(e.config.Retry.MaxAttempts)),
-			retry.WithBackoff(retry.BackoffExponential(e.config.Retry.Scalar)),
+			retry.WithBackoff(backoff),
+			retry.WithPerRetryTimeout(e.config.Retry.AttemptTimeout),
 			retry.WithCodes(
 				grpc_codes.Unavailable,
 				grpc_codes.Internal,

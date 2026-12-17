@@ -297,6 +297,57 @@ func TestXatuSinkProcessorAttemptsSparseGroupsAfterEarlierGroupFailure(t *testin
 	assert.Equal(t, blockSpan.SpanContext().TraceID(), spanContextFromTraceparent(calls[2].traceparent).TraceID())
 }
 
+func TestXatuSinkRetriesAStalledAttemptWithinTheExportTimeout(t *testing.T) {
+	release := make(chan struct{})
+
+	var (
+		mu       sync.Mutex
+		attempts int
+	)
+
+	addr, ingester := startRecordingIngesterWithError(t, func(recordedCreateEventsCall) error {
+		mu.Lock()
+		attempts++
+		first := attempts == 1
+		mu.Unlock()
+
+		if first {
+			<-release
+		}
+
+		return nil
+	})
+	t.Cleanup(func() { close(release) })
+
+	sink, err := New("test", &Config{
+		Address:            addr,
+		Headers:            map[string]string{},
+		MaxQueueSize:       10,
+		BatchTimeout:       10 * time.Millisecond,
+		ExportTimeout:      5 * time.Second,
+		MaxExportBatchSize: 10,
+		Workers:            1,
+		Retry: RetryConfig{
+			Enabled:        true,
+			MaxAttempts:    3,
+			AttemptTimeout: 500 * time.Millisecond,
+		},
+	}, logrus.New(), &pb.EventFilterConfig{}, processor.ShippingMethodSync)
+	require.NoError(t, err)
+
+	require.NoError(t, sink.Start(context.Background()))
+
+	defer func() {
+		require.NoError(t, sink.Stop(context.Background()))
+	}()
+
+	require.NoError(t, sink.HandleNewDecoratedEvent(context.Background(), newTestEvent(pb.Event_BEACON_API_ETH_V1_EVENTS_BLOCK_V2, "block-1")))
+
+	calls := ingester.snapshotCalls()
+	require.Len(t, calls, 2)
+	assert.Equal(t, []string{"block-1"}, calls[1].eventIDs)
+}
+
 func TestXatuSinkSetAuthorizationReplacesConfiguredHeader(t *testing.T) {
 	tests := map[string]map[string]string{
 		"no headers":                     nil,

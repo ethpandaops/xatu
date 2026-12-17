@@ -25,6 +25,7 @@ tikv-jemalloc-ctl = { workspace = true, optional = true }
 pprof.workspace = true
 prometheus.workspace = true
 prost.workspace = true
+rand.workspace = true
 rdkafka.workspace = true
 regex.workspace = true
 serde.workspace = true

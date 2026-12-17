@@ -9,13 +9,13 @@ use opentelemetry::Context;
 use prometheus::CounterVec;
 use serde::{Deserialize, Serialize};
 use tonic::{
-    Code, Request, Status,
+    Code, Request, Response, Status,
     codec::CompressionEncoding,
     metadata::{AsciiMetadataKey, AsciiMetadataValue, MetadataKey},
     transport::{Channel, ClientTlsConfig, Endpoint},
 };
 use xatu_proto::xatu::{
-    CreateEventsRequest, DecoratedEvent, coordinator_client::CoordinatorClient,
+    CreateEventsRequest, CreateEventsResponse, DecoratedEvent, coordinator_client::CoordinatorClient,
     event_ingester_client::EventIngesterClient,
 };
 
@@ -36,6 +36,10 @@ pub struct RetryConfig {
     #[serde(with = "crate::duration")]
     pub scalar: Duration,
     pub max_attempts: u32,
+    /// Bounds each attempt so a stalled call is retried within `exportTimeout`
+    /// instead of using all of it. Zero, the default, lets an attempt run until `exportTimeout`.
+    #[serde(with = "crate::duration")]
+    pub attempt_timeout: Duration,
 }
 
 impl Default for RetryConfig {
@@ -44,6 +48,7 @@ impl Default for RetryConfig {
             enabled: true,
             scalar: Duration::from_millis(500),
             max_attempts: 3,
+            attempt_timeout: Duration::ZERO,
         }
     }
 }
@@ -263,6 +268,8 @@ pub fn code_name(code: Code) -> &'static str {
     }
 }
 
+const RETRY_JITTER: f64 = 0.2;
+
 const RETRY_CODES: [Code; 5] = [
     Code::Unavailable,
     Code::Internal,
@@ -271,7 +278,35 @@ const RETRY_CODES: [Code; 5] = [
     Code::Cancelled,
 ];
 
+fn jittered(backoff: Duration) -> Duration {
+    let factor = rand::random_range(1.0 - RETRY_JITTER..=1.0 + RETRY_JITTER);
+    Duration::try_from_secs_f64(backoff.as_secs_f64() * factor).unwrap_or(Duration::MAX)
+}
+
 impl Exporter {
+    async fn attempt(
+        &self,
+        req: Request<CreateEventsRequest>,
+    ) -> Result<Response<CreateEventsResponse>, Status> {
+        let mut client = self.client.clone();
+        let call = client.create_events(req);
+        let timeout = self.config.retry.attempt_timeout;
+        if !self.config.retry.enabled || timeout.is_zero() {
+            return call.await;
+        }
+        tokio::time::timeout(timeout, call).await.unwrap_or_else(|_| {
+            Err(Status::deadline_exceeded(format!(
+                "attempt timed out after {}",
+                crate::duration::format(timeout)
+            )))
+        })
+    }
+
+    fn retryable(&self, code: Code) -> bool {
+        RETRY_CODES.contains(&code)
+            || (code == Code::DeadlineExceeded && !self.config.retry.attempt_timeout.is_zero())
+    }
+
     async fn export_group(&self, items: &[Arc<DecoratedEvent>], propagation: Option<&Context>) -> Result<()> {
         let span = ExportSpan::start("XatuItemExporter.ExportItems", items.len());
         let mut call = CallCountedAsDeadlineExceededUnlessHandled::start();
@@ -325,7 +360,7 @@ impl Exporter {
                     }
                 }
             }
-            let res = self.client.clone().create_events(req).await;
+            let res = self.attempt(req).await;
             if client_span.is_some() {
                 let (code, message) = res
                     .as_ref()
@@ -340,11 +375,11 @@ impl Exporter {
             }
             match res {
                 Ok(_) => return Ok(()),
-                Err(status) if attempt < max && RETRY_CODES.contains(&status.code()) => {
+                Err(status) if attempt < max && self.retryable(status.code()) => {
                     tracing::warn!(attempt, error = %status, "Failed to export events. Retrying...");
                     let factor = 1u32.checked_shl(attempt - 1).unwrap_or(u32::MAX);
                     let backoff = self.config.retry.scalar.saturating_mul(factor);
-                    tokio::time::sleep(backoff).await;
+                    tokio::time::sleep(jittered(backoff)).await;
                 }
                 Err(status) => return Err(status),
             }

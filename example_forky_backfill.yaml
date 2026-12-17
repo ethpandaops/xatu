@@ -14,10 +14,10 @@ store:
 # a run, list the prefixes it reported unfinished.
 # prefixes: ["00", "01"]
 
-# Only frames fetched in [from, to). `to` is required: set it to when live
-# events started reaching the table, so backfilled rows do not replace live ones.
+# Only frames fetched in [from, to). `to` is required: the first live row's
+# event_date_time, as docs/forky-backfill.md describes.
 # from: "2023-04-01T00:00:00Z"
-to: "2026-12-18T00:00:00Z"
+to: "${FORKY_BACKFILL_TO}"
 
 prefixConcurrency: 2
 objectConcurrency: 16

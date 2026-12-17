@@ -27,11 +27,11 @@ const SECONDS_PER_SLOT: i64 = 12;
 const SLOTS_PER_EPOCH: i64 = 32;
 const REORG_EVENT_SOURCE: &str = "xatu_reorg_event";
 const REORG_LABEL: &str = "xatu_reorg_event_";
-const EVENT_NAME_LABEL: &str = "xatu_event_name=";
-const TIMING_LABEL: &str = "xatu_reorg_frame_timing=";
-const CONSENSUS_IMPLEMENTATION_LABEL: &str = "consensus_client_implementation=";
-const CONSENSUS_VERSION_LABEL: &str = "consensus_client_version=";
-const REQUEST_DURATION_LABEL: &str = "fetch_request_duration_ms=";
+const EVENT_NAME_LABEL: &str = "xatu_event_name";
+const TIMING_LABEL: &str = "xatu_reorg_frame_timing";
+const CONSENSUS_IMPLEMENTATION_LABEL: &str = "consensus_client_implementation";
+const CONSENSUS_VERSION_LABEL: &str = "consensus_client_version";
+const REQUEST_DURATION_LABEL: &str = "fetch_request_duration_ms";
 
 #[derive(Deserialize)]
 struct Frame {
@@ -168,8 +168,10 @@ impl Chain {
     }
 }
 
-/// A decoded Forky frame and when it was fetched. `event` is `None` for the
-/// dump taken before a reorg, which the sentry already sent as its previous dump.
+/// A decoded Forky frame and when it was fetched. `event` is `None` for a reorg
+/// frame that is not the dump after the reorg: the dump before it, which the
+/// sentry already sent as its previous dump, and reorg frames from before
+/// Forky labelled which side they hold.
 pub struct Converted {
     pub fetched_at: DateTime<Utc>,
     pub event: Option<DecoratedEvent>,
@@ -191,25 +193,24 @@ pub fn decode(gzipped: &[u8], chain: &Chain) -> Result<Converted> {
         bail!("frame {} has no node", m.id);
     }
     let labels = m.labels.unwrap_or_default();
-    let label = |prefix: &str| {
+    let label = |name: &str| {
         labels
             .iter()
-            .find_map(|l| l.strip_prefix(prefix))
-            .map(str::to_string)
+            .find_map(|l| l.strip_prefix(name))
+            .map(|v| v.strip_prefix('=').unwrap_or(v).to_string())
     };
     let timing = label(TIMING_LABEL);
     let reorg = m.event_source == REORG_EVENT_SOURCE
-        || labels
-            .iter()
-            .any(|l| l.starts_with(REORG_LABEL) || l.starts_with(TIMING_LABEL))
+        || labels.iter().any(|l| l.starts_with(REORG_LABEL))
+        || timing.is_some()
         || label(EVENT_NAME_LABEL).is_some_and(|n| n.contains("REORG"));
-    if reorg && timing.as_deref() == Some("before") {
+    if reorg && timing.as_deref() != Some("after") {
         return Ok(Converted {
             fetched_at: m.fetched_at,
             event: None,
         });
     }
-    let reorg_number = |key: &str| label(&format!("{REORG_LABEL}{key}=")).and_then(|v| v.parse::<u64>().ok());
+    let reorg_number = |key: &str| label(&format!("{REORG_LABEL}{key}")).and_then(|v| v.parse::<u64>().ok());
 
     let slot_start = chain.start(m.wall_clock_slot);
     let fetched_ms = m.fetched_at.timestamp_millis();
@@ -251,10 +252,10 @@ pub fn decode(gzipped: &[u8], chain: &Chain) -> Result<Converted> {
                     slot: reorg_number("slot").map(uint64),
                     depth: reorg_number("depth").map(uint64),
                     epoch: reorg_number("epoch").map(uint64),
-                    old_head_block: label(&format!("{REORG_LABEL}old_head_block=")).unwrap_or_default(),
-                    new_head_block: label(&format!("{REORG_LABEL}new_head_block=")).unwrap_or_default(),
-                    old_head_state: label(&format!("{REORG_LABEL}old_head_state=")).unwrap_or_default(),
-                    new_head_state: label(&format!("{REORG_LABEL}new_head_state=")).unwrap_or_default(),
+                    old_head_block: label(&format!("{REORG_LABEL}old_head_block")).unwrap_or_default(),
+                    new_head_block: label(&format!("{REORG_LABEL}new_head_block")).unwrap_or_default(),
+                    old_head_state: label(&format!("{REORG_LABEL}old_head_state")).unwrap_or_default(),
+                    new_head_state: label(&format!("{REORG_LABEL}new_head_state")).unwrap_or_default(),
                     ..Default::default()
                 }),
             }),

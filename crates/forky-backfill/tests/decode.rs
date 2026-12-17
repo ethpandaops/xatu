@@ -132,35 +132,61 @@ fn reorg_frames_keep_the_dump_after_the_reorg_and_the_reorg_event() {
 
 #[test]
 fn frames_from_before_forky_stored_the_client_take_it_from_the_labels() {
-    let raw = gzip(&frame(&serde_json::json!({
-        "id": "6243f8c3-b36b-49be-9987-80b643620dc1",
-        "node": "xatu-sentry-ams3-mainnet-prysm-001",
-        "fetched_at": "2023-04-15T00:00:03Z",
-        "wall_clock_slot": 6_224_398,
-        "wall_clock_epoch": 194_512,
-        "labels": [
-            "xatu_event_name=BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_REORG",
+    let chain = Chain::by_name("mainnet").unwrap();
+    let april_2023 = |labels: serde_json::Value| {
+        gzip(&frame(&serde_json::json!({
+            "id": "6243f8c3-b36b-49be-9987-80b643620dc1",
+            "node": "xatu-sentry-ams3-mainnet-prysm-001",
+            "fetched_at": "2023-04-15T00:00:03Z",
+            "wall_clock_slot": 6_224_398,
+            "wall_clock_epoch": 194_512,
+            "labels": labels
+        })))
+    };
+
+    for labels in [
+        serde_json::json!([
+            "xatu_event_name=BEACON_API_ETH_V1_DEBUG_FORK_CHOICE",
             "consensus_client_implementation=prysm",
             "fetch_request_duration_ms=812"
-        ]
-    })));
+        ]),
+        serde_json::json!([
+            "xatu_event_nameBEACON_API_ETH_V1_DEBUG_FORK_CHOICE",
+            "consensus_client_implementationprysm",
+            "fetch_request_duration_ms812"
+        ]),
+    ] {
+        let event = decode(&april_2023(labels.clone()), &chain)
+            .unwrap()
+            .event
+            .unwrap();
 
-    let event = decode(&raw, &Chain::by_name("mainnet").unwrap())
-        .unwrap()
-        .event
-        .unwrap();
+        assert_eq!(
+            event.event.as_ref().unwrap().name,
+            Name::BeaconApiEthV1DebugForkChoiceV2 as i32,
+            "{labels}"
+        );
+        let client = event.meta.unwrap().client.unwrap();
+        assert_eq!(
+            client.ethereum.unwrap().consensus.unwrap().implementation,
+            "prysm",
+            "{labels}"
+        );
+        let Some(AdditionalData::EthV1DebugForkChoiceV2(a)) = client.additional_data else {
+            panic!("additional data");
+        };
+        assert_eq!(
+            a.snapshot.unwrap().request_duration_ms.unwrap().value,
+            812,
+            "{labels}"
+        );
+    }
 
-    assert_eq!(
-        event.event.as_ref().unwrap().name,
-        Name::BeaconApiEthV1DebugForkChoiceReorgV2 as i32
-    );
-    let client = event.meta.unwrap().client.unwrap();
-    assert_eq!(
-        client.ethereum.unwrap().consensus.unwrap().implementation,
-        "prysm"
-    );
-    let Some(AdditionalData::EthV1DebugForkChoiceReorgV2(a)) = client.additional_data else {
-        panic!("additional data");
-    };
-    assert_eq!(a.after.unwrap().request_duration_ms.unwrap().value, 812);
+    for name in [
+        "xatu_event_name=BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_REORG",
+        "xatu_event_nameBEACON_API_ETH_V1_DEBUG_FORK_CHOICE_REORG",
+    ] {
+        let skipped = decode(&april_2023(serde_json::json!([name])), &chain).unwrap();
+        assert!(skipped.event.is_none(), "{name}");
+    }
 }

@@ -28,6 +28,12 @@ use crate::frame::Chain;
 const MODULE: &str = "forky-backfill";
 const BATCH_NODES: usize = 200_000;
 const UPLOAD_SLACK: Duration = Duration::minutes(10);
+const MAX_EMPTY_PAGES: usize = 10;
+
+enum ReadError {
+    Fetch(anyhow::Error),
+    Decode(anyhow::Error),
+}
 
 #[derive(Debug, Clone, clap::Args)]
 pub struct Args {
@@ -148,6 +154,7 @@ struct Counts {
     written: AtomicU64,
     skipped: AtomicU64,
     failed: AtomicU64,
+    undecodable: AtomicU64,
 }
 
 impl Counts {
@@ -157,6 +164,7 @@ impl Counts {
             (&self.written, &other.written),
             (&self.skipped, &other.skipped),
             (&self.failed, &other.failed),
+            (&self.undecodable, &other.undecodable),
         ] {
             a.fetch_add(b.load(Ordering::Relaxed), Ordering::Relaxed);
         }
@@ -199,10 +207,11 @@ struct Backfill {
 }
 
 impl Backfill {
-    async fn read(&self, key: &Path) -> Result<Option<Event>> {
+    async fn read(&self, key: &Path) -> Result<Option<Event>, ReadError> {
         self.pacer.wait().await;
-        let bytes = self.store.get(key).await?.bytes().await?;
-        let converted = frame::decode(&bytes, &self.chain)?;
+        let fetched = async { anyhow::Ok(self.store.get(key).await?.bytes().await?) };
+        let bytes = fetched.await.map_err(ReadError::Fetch)?;
+        let converted = frame::decode(&bytes, &self.chain).map_err(ReadError::Decode)?;
         if !self.cfg.in_range(converted.fetched_at) {
             return Ok(None);
         }
@@ -222,9 +231,10 @@ impl Backfill {
         let counts = Counts::default();
         let mut page_token = None;
         let mut last_key: Option<Path> = None;
+        let mut empty_pages = 0;
         loop {
             let opts = PaginatedListOptions {
-                page_token,
+                page_token: page_token.clone(),
                 ..PaginatedListOptions::default()
             };
             self.pacer.wait().await;
@@ -239,6 +249,15 @@ impl Backfill {
             }
             if let Some(last) = page.result.objects.last() {
                 last_key = Some(last.location.clone());
+                empty_pages = 0;
+            } else {
+                empty_pages += 1;
+            }
+            if page.page_token.is_some() && (page.page_token == page_token || empty_pages >= MAX_EMPTY_PAGES)
+            {
+                bail!(
+                    "listing {key_prefix} did not advance: its next page token repeats or its pages are empty"
+                );
             }
             let mut keys = Vec::new();
             for m in page.result.objects {
@@ -273,9 +292,13 @@ impl Backfill {
                     Ok(None) => {
                         counts.skipped.fetch_add(1, Ordering::Relaxed);
                     }
-                    Err(e) => {
+                    Err(ReadError::Fetch(e)) => {
                         counts.failed.fetch_add(1, Ordering::Relaxed);
                         tracing::warn!(module = MODULE, key = %key, error = %format!("{e:#}"), "Failed to read frame");
+                    }
+                    Err(ReadError::Decode(e)) => {
+                        counts.undecodable.fetch_add(1, Ordering::Relaxed);
+                        tracing::warn!(module = MODULE, key = %key, error = %format!("{e:#}"), "Failed to decode frame");
                     }
                 }
             }
@@ -294,6 +317,7 @@ impl Backfill {
             written = counts.written.load(Ordering::Relaxed),
             skipped = counts.skipped.load(Ordering::Relaxed),
             failed = counts.failed.load(Ordering::Relaxed),
+            undecodable = counts.undecodable.load(Ordering::Relaxed),
             "Finished prefix"
         );
         self.total.add(&counts);
@@ -315,7 +339,9 @@ fn nodes(event: &Event) -> usize {
 
 /// Reads every Forky frame under the configured prefixes and sends each as
 /// the fork choice event a sentry sends for it. Fails when a frame could not
-/// be read or an output failed, naming the prefixes left to run again.
+/// be fetched or an output failed, naming the prefixes left to run again, and
+/// when a frame could not be decoded, which does not leave its prefix to run
+/// again.
 pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
     let cfg: Config = xatu_common::config::load(&args.config)?;
     xatu_common::logging::init(&log, &cfg.logging_level, "");
@@ -357,7 +383,6 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
             tracing::error!(module = MODULE, sink = sink.name(), error = %e, "Failed to stop sink");
         }
     }
-    let failed_exports: u64 = backfill.sinks.iter().map(|s| s.failed_items()).sum();
     let t = &backfill.total;
     let unfinished: Vec<String> = backfill.unfinished.lock().iter().cloned().collect();
     tracing::info!(
@@ -366,14 +391,11 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         written = t.written.load(Ordering::Relaxed),
         skipped = t.skipped.load(Ordering::Relaxed),
         failed = t.failed.load(Ordering::Relaxed),
-        failed_exports,
+        undecodable = t.undecodable.load(Ordering::Relaxed),
         unfinished = %xatu_common::logging::list(&unfinished),
         "Forky backfill stopped"
     );
     result?;
-    if failed_exports > 0 {
-        bail!("{failed_exports} events failed to export");
-    }
     if !unfinished.is_empty() {
         bail!(
             "{} frames could not be read; prefixes to run again: {}",
@@ -381,8 +403,15 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
             unfinished.join(",")
         );
     }
+    let undecodable = t.undecodable.load(Ordering::Relaxed);
+    if undecodable > 0 {
+        bail!("{undecodable} frames could not be decoded; the Failed to decode frame lines name them");
+    }
     if t.frames.load(Ordering::Relaxed) == 0 {
         bail!("no frames found under {}", backfill.frames_dir);
+    }
+    if t.written.load(Ordering::Relaxed) == 0 {
+        bail!("no frames fell between from and to");
     }
     Ok(())
 }

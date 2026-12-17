@@ -383,6 +383,7 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
             tracing::error!(module = MODULE, sink = sink.name(), error = %e, "Failed to stop sink");
         }
     }
+    let failed_exports: u64 = backfill.sinks.iter().map(|s| s.failed_items()).sum();
     let t = &backfill.total;
     let unfinished: Vec<String> = backfill.unfinished.lock().iter().cloned().collect();
     tracing::info!(
@@ -392,10 +393,14 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         skipped = t.skipped.load(Ordering::Relaxed),
         failed = t.failed.load(Ordering::Relaxed),
         undecodable = t.undecodable.load(Ordering::Relaxed),
+        failed_exports,
         unfinished = %xatu_common::logging::list(&unfinished),
         "Forky backfill stopped"
     );
     result?;
+    if failed_exports > 0 {
+        bail!("{failed_exports} events failed to export");
+    }
     if !unfinished.is_empty() {
         bail!(
             "{} frames could not be read; prefixes to run again: {}",

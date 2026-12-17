@@ -194,10 +194,11 @@ pub fn decode(gzipped: &[u8], chain: &Chain) -> Result<Converted> {
     }
     let labels = m.labels.unwrap_or_default();
     let label = |name: &str| {
-        labels
-            .iter()
-            .find_map(|l| l.strip_prefix(name))
-            .map(|v| v.strip_prefix('=').unwrap_or(v).to_string())
+        let suffixes = || labels.iter().filter_map(|l| l.strip_prefix(name));
+        suffixes()
+            .find_map(|v| v.strip_prefix('='))
+            .or_else(|| suffixes().find(|v| !v.is_empty() && !v.starts_with('_')))
+            .map(str::to_string)
     };
     let timing = label(TIMING_LABEL);
     let reorg = m.event_source == REORG_EVENT_SOURCE

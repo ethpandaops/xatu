@@ -146,7 +146,9 @@ fn frames_from_before_forky_stored_the_client_take_it_from_the_labels() {
 
     for labels in [
         serde_json::json!([
+            "xatu_event_name_v2=BEACON_API_ETH_V1_DEBUG_FORK_CHOICE_REORG",
             "xatu_event_name=BEACON_API_ETH_V1_DEBUG_FORK_CHOICE",
+            "consensus_client_implementation_version=v1",
             "consensus_client_implementation=prysm",
             "fetch_request_duration_ms=812"
         ]),

@@ -1211,6 +1211,13 @@ pub(crate) mod tests {
                         }
                         answer
                     }
+                    "eth_getLogs" => {
+                        let from = request["params"][0]["fromBlock"]
+                            .as_str()
+                            .and_then(|n| u64::from_str_radix(n.trim_start_matches("0x"), 16).ok())
+                            .unwrap_or_default();
+                        answer_for(from)
+                    }
                     "debug_traceBlockByNumber" => {
                         slow.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                         std::future::pending::<()>().await;

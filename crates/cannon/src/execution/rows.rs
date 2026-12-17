@@ -140,13 +140,13 @@ fn column_values<'a>(name: &str, series: &'a Series, kind: Kind) -> Result<Col<'
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use cryo_freeze::polars::prelude::{Column, DataFrame, NamedFrom};
 
     use super::*;
     use crate::execution::datasets::{ALL, Dataset};
 
-    fn frame(columns: Vec<Series>) -> Frame {
+    pub(crate) fn frame(columns: Vec<Series>) -> Frame {
         let height = columns.first().map_or(0, |series| series.len());
         let columns = columns.into_iter().map(Column::from).collect();
         Frame::new(DataFrame::new(height, columns).unwrap())

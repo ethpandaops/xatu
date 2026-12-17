@@ -65,6 +65,8 @@ const PREFIXES: &[&str] = &[
 ];
 
 const EXCLUDED_TABLES: &[&str] = &[
+    "beacon_api_eth_v1_events_head_observation",
+    "beacon_api_eth_v1_events_head_observation_mv",
     "canonical_execution_four_byte_counts_migrate_bak",
     "canonical_execution_transaction_structlog",
     "canonical_execution_transaction_structlog_agg",

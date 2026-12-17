@@ -1,0 +1,107 @@
+syntax = "proto3";
+
+package clickhouse.v1;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu/v2/pkg/proto/clickhouse";
+
+// Head observation history: every time each observer received a head event for a block, with the first and last. Unlike beacon_api_eth_v1_events_head, it keeps the original time when an observer leaves a head and returns to it. Rows land on the shard the head table chose, and rows for one observer and block can be split across parts and shards until merged, so read with GROUP BY meta_network_name, slot_start_date_time, meta_client_name, block and min(first_seen_date_time), max(last_seen_date_time), groupUniqArrayArray(seen_date_times), whose length is the number of head events. Filled by a materialized view on inserts into the head table, starting when the view was created. Partition: monthly by `slot_start_date_time`.
+message BeaconApiEthV1EventsHeadObservation {
+  // Slot number of the head block
+  uint32 slot = 11;
+  // The wall clock time when the slot started
+  uint32 slot_start_date_time = 12;
+  // Epoch number of the head block
+  uint32 epoch = 13;
+  // The wall clock time when the epoch started
+  uint32 epoch_start_date_time = 14;
+  // The beacon block root the observer selected as its head
+  string block = 15;
+  // When the client first received a head event for this block from its beacon node (event_date_time of the head table)
+  string first_seen_date_time = 16;
+  // When the client last received a head event for this block from its beacon node (event_date_time of the head table)
+  string last_seen_date_time = 17;
+  // Every distinct time the client received a head event for this block, unordered. Its length is the number of head events: above 1 when the observer returned to the block after another head, or its beacon node sent the block again with a changed field such as execution_optimistic. Replayed inserts of the same event add nothing
+  string seen_date_times = 18;
+  // Name of the client that generated the event
+  string meta_client_name = 19;
+  // Implementation of the client that generated the event
+  string meta_client_implementation = 20;
+  // Version of the client that generated the event. Xatu sentry and Contributoor releases that drop a head event repeated within seven minutes do not report a return to an earlier head
+  string meta_client_version = 21;
+  // Ethereum network name
+  string meta_network_name = 22;
+}
+
+// Request for listing beacon_api_eth_v1_events_head_observation records
+message ListBeaconApiEthV1EventsHeadObservationRequest {
+  // Filter by meta_network_name - Ethereum network name (PRIMARY KEY - required)
+  StringFilter meta_network_name = 1;
+
+  // Filter by slot_start_date_time - The wall clock time when the slot started (ORDER BY column 2 - optional)
+  UInt32Filter slot_start_date_time = 2;
+
+  // Filter by meta_client_name - Name of the client that generated the event (ORDER BY column 3 - optional)
+  StringFilter meta_client_name = 3;
+
+  // Filter by block - The beacon block root the observer selected as its head (ORDER BY column 4 - optional)
+  StringFilter block = 4;
+
+  // Filter by slot - Slot number of the head block (optional)
+  UInt32Filter slot = 5;
+  // Filter by epoch - Epoch number of the head block (optional)
+  UInt32Filter epoch = 6;
+  // Filter by epoch_start_date_time - The wall clock time when the epoch started (optional)
+  UInt32Filter epoch_start_date_time = 7;
+  // Filter by first_seen_date_time - When the client first received a head event for this block from its beacon node (event_date_time of the head table) (optional)
+  StringFilter first_seen_date_time = 8;
+  // Filter by last_seen_date_time - When the client last received a head event for this block from its beacon node (event_date_time of the head table) (optional)
+  StringFilter last_seen_date_time = 9;
+  // Filter by seen_date_times - Every distinct time the client received a head event for this block, unordered. Its length is the number of head events: above 1 when the observer returned to the block after another head, or its beacon node sent the block again with a changed field such as execution_optimistic. Replayed inserts of the same event add nothing (optional)
+  StringFilter seen_date_times = 10;
+  // Filter by meta_client_implementation - Implementation of the client that generated the event (optional)
+  StringFilter meta_client_implementation = 11;
+  // Filter by meta_client_version - Version of the client that generated the event. Xatu sentry and Contributoor releases that drop a head event repeated within seven minutes do not report a return to an earlier head (optional)
+  StringFilter meta_client_version = 12;
+
+  // The maximum number of beacon_api_eth_v1_events_head_observation to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListBeaconApiEthV1EventsHeadObservation` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing beacon_api_eth_v1_events_head_observation records
+message ListBeaconApiEthV1EventsHeadObservationResponse {
+  // The list of beacon_api_eth_v1_events_head_observation.
+  repeated BeaconApiEthV1EventsHeadObservation beacon_api_eth_v1_events_head_observation = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single beacon_api_eth_v1_events_head_observation record by primary key
+message GetBeaconApiEthV1EventsHeadObservationRequest {
+  // Ethereum network name
+  string meta_network_name = 1; // Primary key (required)
+}
+
+// Response for getting a single beacon_api_eth_v1_events_head_observation record
+message GetBeaconApiEthV1EventsHeadObservationResponse {
+  BeaconApiEthV1EventsHeadObservation item = 1;
+}
+
+// Query beacon_api_eth_v1_events_head_observation data
+service BeaconApiEthV1EventsHeadObservationService {
+  // List records | Head observation history: every time each observer received a head event for a block, with the first and last. Unlike beacon_api_eth_v1_events_head, it keeps the original time when an observer leaves a head and returns to it. Rows land on the shard the head table chose, and rows for one observer and block can be split across parts and shards until merged, so read with GROUP BY meta_network_name, slot_start_date_time, meta_client_name, block and min(first_seen_date_time), max(last_seen_date_time), groupUniqArrayArray(seen_date_times), whose length is the number of head events. Filled by a materialized view on inserts into the head table, starting when the view was created. Partition: monthly by `slot_start_date_time`.
+  rpc List(ListBeaconApiEthV1EventsHeadObservationRequest) returns (ListBeaconApiEthV1EventsHeadObservationResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetBeaconApiEthV1EventsHeadObservationRequest) returns (GetBeaconApiEthV1EventsHeadObservationResponse);
+}

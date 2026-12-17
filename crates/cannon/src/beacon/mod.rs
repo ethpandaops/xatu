@@ -342,7 +342,17 @@ impl BeaconNode {
 
     fn advance_finalized(&self, checkpoint: Checkpoint) {
         self.finalized.send_if_modified(|current| {
-            if current.is_some_and(|c| c.epoch >= checkpoint.epoch) {
+            if let Some(c) = current
+                && c.epoch >= checkpoint.epoch
+            {
+                if c.epoch > checkpoint.epoch + 2 {
+                    tracing::warn!(
+                        module = BEACON_MODULE,
+                        finalized_epoch = %c.epoch,
+                        reported_epoch = %checkpoint.epoch,
+                        "Beacon node reports finality far behind the checkpoint already seen, keeping it"
+                    );
+                }
                 return false;
             }
             *current = Some(checkpoint);

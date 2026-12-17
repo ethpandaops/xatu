@@ -1,5 +1,7 @@
 mod breaker;
 mod client;
+mod head;
+mod head_rows;
 mod mempool;
 mod metrics;
 mod removals;
@@ -32,6 +34,7 @@ use xatu_proto::{
 
 use self::{
     client::Client,
+    head::HeadCollector,
     mempool::{MempoolWatcher, PendingTxRecord},
     metrics::Metrics,
     removals::RemovedTx,
@@ -85,6 +88,7 @@ struct Shared {
 pub(crate) struct Execution {
     shared: tokio::sync::Mutex<Shared>,
     state_size: Mutex<Option<Arc<StateSizeWatcher>>>,
+    head: Mutex<Option<Arc<HeadCollector>>>,
     state_roots: Mutex<HashMap<String, (SystemTime, Instant)>>,
     cancel: CancellationToken,
     supervisor: Mutex<Option<JoinHandle<()>>>,
@@ -114,6 +118,10 @@ pub(crate) fn start(sentry: &Arc<Sentry>) {
             "Shutdown already started, not starting execution watchers"
         );
         return;
+    }
+    if config.head.enabled {
+        let collector = HeadCollector::start(sentry, &network, sentry.execution.cancel.child_token());
+        *sentry.execution.head.lock() = Some(collector);
     }
     for spec in &specs {
         sentry.set_execution_watcher_up(spec, false);
@@ -328,6 +336,16 @@ impl Execution {
         match watcher {
             Some(w) => w.on_head_event().await,
             None => Ok(()),
+        }
+    }
+
+    /// Hands an execution block hash to the head collector, when it runs.
+    pub(crate) fn on_execution_block(&self, hash: alloy_primitives::B256) {
+        if hash.is_zero() {
+            return;
+        }
+        if let Some(head) = self.head.lock().as_ref() {
+            head.on_execution_block(hash);
         }
     }
 

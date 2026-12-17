@@ -83,6 +83,15 @@ pub struct ExecutionConfig {
     pub circuit_breaker_failure_threshold: i64,
     pub circuit_breaker_reset_timeout: i64,
     pub state_size: StateSizeConfig,
+    pub head: HeadConfig,
+}
+
+/// `execution.head`: collect execution blocks at chain head by hash and send them as
+/// `EXECUTION_HEAD_*` events.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HeadConfig {
+    pub enabled: bool,
 }
 
 impl Default for ExecutionConfig {
@@ -106,6 +115,7 @@ impl Default for ExecutionConfig {
             circuit_breaker_failure_threshold: 5,
             circuit_breaker_reset_timeout: 30,
             state_size: StateSizeConfig::default(),
+            head: HeadConfig::default(),
         }
     }
 }
@@ -255,6 +265,8 @@ impl Config {
             self.execution
                 .validate()
                 .map_err(|e| anyhow!("invalid execution config: {e}"))?;
+        } else if self.execution.head.enabled {
+            bail!("invalid execution config: head needs execution.enabled");
         }
         self.tracing
             .validate()
@@ -543,6 +555,15 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "invalid execution config: stateSize: triggerMode \"block\" needs websocketEnabled"
+        );
+        let err = load(
+            &format!("{base}execution:\n  enabled: false\n  head:\n    enabled: true\n"),
+            &Overrides::default(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "invalid execution config: head needs execution.enabled"
         );
     }
 }

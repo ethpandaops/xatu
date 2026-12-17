@@ -137,6 +137,7 @@ alloy-transport-http = { version = "2.7", default-features = false, features = [
 alloy-transport = "2.7"
 alloy-provider = { version = "2.7", default-features = false }
 alloy-pubsub = "2.7"
+alloy-rpc-types-eth = { version = "2.7", default-features = false, features = ["serde"] }
 alloy-json-rpc = "2.7"
 moka = { version = "0.12.16", features = ["future"] }
 parking_lot = "0.12.5"

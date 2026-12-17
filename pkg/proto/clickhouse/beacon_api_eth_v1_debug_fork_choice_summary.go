@@ -472,189 +472,91 @@ func BuildListBeaconApiEthV1DebugForkChoiceSummaryQuery(req *ListBeaconApiEthV1D
 		}
 	}
 
-	// Add filter for column: head_block_root
-	if req.HeadBlockRoot != nil {
-		switch filter := req.HeadBlockRoot.Filter.(type) {
+	// Add filter for column: heaviest_block_root
+	if req.HeaviestBlockRoot != nil {
+		switch filter := req.HeaviestBlockRoot.Filter.(type) {
 		case *StringFilter_Eq:
-			qb.AddCondition("head_block_root", "=", filter.Eq)
+			qb.AddCondition("heaviest_block_root", "=", filter.Eq)
 		case *StringFilter_Ne:
-			qb.AddCondition("head_block_root", "!=", filter.Ne)
+			qb.AddCondition("heaviest_block_root", "!=", filter.Ne)
 		case *StringFilter_Contains:
-			qb.AddLikeCondition("head_block_root", "%" + filter.Contains + "%")
+			qb.AddLikeCondition("heaviest_block_root", "%" + filter.Contains + "%")
 		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("head_block_root", filter.StartsWith + "%")
+			qb.AddLikeCondition("heaviest_block_root", filter.StartsWith + "%")
 		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("head_block_root", "%" + filter.EndsWith)
+			qb.AddLikeCondition("heaviest_block_root", "%" + filter.EndsWith)
 		case *StringFilter_Like:
-			qb.AddLikeCondition("head_block_root", filter.Like)
+			qb.AddLikeCondition("heaviest_block_root", filter.Like)
 		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("head_block_root", filter.NotLike)
+			qb.AddNotLikeCondition("heaviest_block_root", filter.NotLike)
 		case *StringFilter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("head_block_root", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("heaviest_block_root", StringSliceToInterface(filter.In.Values))
 			}
 		case *StringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("head_block_root", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("heaviest_block_root", StringSliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
 		}
 	}
 
-	// Add filter for column: head_slot
-	if req.HeadSlot != nil {
-		switch filter := req.HeadSlot.Filter.(type) {
+	// Add filter for column: heaviest_slot
+	if req.HeaviestSlot != nil {
+		switch filter := req.HeaviestSlot.Filter.(type) {
 		case *UInt32Filter_Eq:
-			qb.AddCondition("head_slot", "=", filter.Eq)
+			qb.AddCondition("heaviest_slot", "=", filter.Eq)
 		case *UInt32Filter_Ne:
-			qb.AddCondition("head_slot", "!=", filter.Ne)
+			qb.AddCondition("heaviest_slot", "!=", filter.Ne)
 		case *UInt32Filter_Lt:
-			qb.AddCondition("head_slot", "<", filter.Lt)
+			qb.AddCondition("heaviest_slot", "<", filter.Lt)
 		case *UInt32Filter_Lte:
-			qb.AddCondition("head_slot", "<=", filter.Lte)
+			qb.AddCondition("heaviest_slot", "<=", filter.Lte)
 		case *UInt32Filter_Gt:
-			qb.AddCondition("head_slot", ">", filter.Gt)
+			qb.AddCondition("heaviest_slot", ">", filter.Gt)
 		case *UInt32Filter_Gte:
-			qb.AddCondition("head_slot", ">=", filter.Gte)
+			qb.AddCondition("heaviest_slot", ">=", filter.Gte)
 		case *UInt32Filter_Between:
-			qb.AddBetweenCondition("head_slot", filter.Between.Min, filter.Between.Max.GetValue())
+			qb.AddBetweenCondition("heaviest_slot", filter.Between.Min, filter.Between.Max.GetValue())
 		case *UInt32Filter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("head_slot", UInt32SliceToInterface(filter.In.Values))
+				qb.AddInCondition("heaviest_slot", UInt32SliceToInterface(filter.In.Values))
 			}
 		case *UInt32Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("head_slot", UInt32SliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("heaviest_slot", UInt32SliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
 		}
 	}
 
-	// Add filter for column: head_weight
-	if req.HeadWeight != nil {
-		switch filter := req.HeadWeight.Filter.(type) {
+	// Add filter for column: heaviest_weight
+	if req.HeaviestWeight != nil {
+		switch filter := req.HeaviestWeight.Filter.(type) {
 		case *UInt64Filter_Eq:
-			qb.AddCondition("head_weight", "=", filter.Eq)
+			qb.AddCondition("heaviest_weight", "=", filter.Eq)
 		case *UInt64Filter_Ne:
-			qb.AddCondition("head_weight", "!=", filter.Ne)
+			qb.AddCondition("heaviest_weight", "!=", filter.Ne)
 		case *UInt64Filter_Lt:
-			qb.AddCondition("head_weight", "<", filter.Lt)
+			qb.AddCondition("heaviest_weight", "<", filter.Lt)
 		case *UInt64Filter_Lte:
-			qb.AddCondition("head_weight", "<=", filter.Lte)
+			qb.AddCondition("heaviest_weight", "<=", filter.Lte)
 		case *UInt64Filter_Gt:
-			qb.AddCondition("head_weight", ">", filter.Gt)
+			qb.AddCondition("heaviest_weight", ">", filter.Gt)
 		case *UInt64Filter_Gte:
-			qb.AddCondition("head_weight", ">=", filter.Gte)
+			qb.AddCondition("heaviest_weight", ">=", filter.Gte)
 		case *UInt64Filter_Between:
-			qb.AddBetweenCondition("head_weight", filter.Between.Min, filter.Between.Max.GetValue())
+			qb.AddBetweenCondition("heaviest_weight", filter.Between.Min, filter.Between.Max.GetValue())
 		case *UInt64Filter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("head_weight", UInt64SliceToInterface(filter.In.Values))
+				qb.AddInCondition("heaviest_weight", UInt64SliceToInterface(filter.In.Values))
 			}
 		case *UInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("head_weight", UInt64SliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("heaviest_weight", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: head_execution_block_hash
-	if req.HeadExecutionBlockHash != nil {
-		switch filter := req.HeadExecutionBlockHash.Filter.(type) {
-		case *StringFilter_Eq:
-			qb.AddCondition("head_execution_block_hash", "=", filter.Eq)
-		case *StringFilter_Ne:
-			qb.AddCondition("head_execution_block_hash", "!=", filter.Ne)
-		case *StringFilter_Contains:
-			qb.AddLikeCondition("head_execution_block_hash", "%" + filter.Contains + "%")
-		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("head_execution_block_hash", filter.StartsWith + "%")
-		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("head_execution_block_hash", "%" + filter.EndsWith)
-		case *StringFilter_Like:
-			qb.AddLikeCondition("head_execution_block_hash", filter.Like)
-		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("head_execution_block_hash", filter.NotLike)
-		case *StringFilter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("head_execution_block_hash", StringSliceToInterface(filter.In.Values))
-			}
-		case *StringFilter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("head_execution_block_hash", StringSliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: head_justified_epoch
-	if req.HeadJustifiedEpoch != nil {
-		switch filter := req.HeadJustifiedEpoch.Filter.(type) {
-		case *NullableUInt32Filter_Eq:
-			qb.AddCondition("head_justified_epoch", "=", filter.Eq)
-		case *NullableUInt32Filter_Ne:
-			qb.AddCondition("head_justified_epoch", "!=", filter.Ne)
-		case *NullableUInt32Filter_Lt:
-			qb.AddCondition("head_justified_epoch", "<", filter.Lt)
-		case *NullableUInt32Filter_Lte:
-			qb.AddCondition("head_justified_epoch", "<=", filter.Lte)
-		case *NullableUInt32Filter_Gt:
-			qb.AddCondition("head_justified_epoch", ">", filter.Gt)
-		case *NullableUInt32Filter_Gte:
-			qb.AddCondition("head_justified_epoch", ">=", filter.Gte)
-		case *NullableUInt32Filter_Between:
-			qb.AddBetweenCondition("head_justified_epoch", filter.Between.Min, filter.Between.Max.GetValue())
-		case *NullableUInt32Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("head_justified_epoch", UInt32SliceToInterface(filter.In.Values))
-			}
-		case *NullableUInt32Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("head_justified_epoch", UInt32SliceToInterface(filter.NotIn.Values))
-			}
-		case *NullableUInt32Filter_IsNull:
-			qb.AddIsNullCondition("head_justified_epoch")
-		case *NullableUInt32Filter_IsNotNull:
-			qb.AddIsNotNullCondition("head_justified_epoch")
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: head_finalized_epoch
-	if req.HeadFinalizedEpoch != nil {
-		switch filter := req.HeadFinalizedEpoch.Filter.(type) {
-		case *NullableUInt32Filter_Eq:
-			qb.AddCondition("head_finalized_epoch", "=", filter.Eq)
-		case *NullableUInt32Filter_Ne:
-			qb.AddCondition("head_finalized_epoch", "!=", filter.Ne)
-		case *NullableUInt32Filter_Lt:
-			qb.AddCondition("head_finalized_epoch", "<", filter.Lt)
-		case *NullableUInt32Filter_Lte:
-			qb.AddCondition("head_finalized_epoch", "<=", filter.Lte)
-		case *NullableUInt32Filter_Gt:
-			qb.AddCondition("head_finalized_epoch", ">", filter.Gt)
-		case *NullableUInt32Filter_Gte:
-			qb.AddCondition("head_finalized_epoch", ">=", filter.Gte)
-		case *NullableUInt32Filter_Between:
-			qb.AddBetweenCondition("head_finalized_epoch", filter.Between.Min, filter.Between.Max.GetValue())
-		case *NullableUInt32Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("head_finalized_epoch", UInt32SliceToInterface(filter.In.Values))
-			}
-		case *NullableUInt32Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("head_finalized_epoch", UInt32SliceToInterface(filter.NotIn.Values))
-			}
-		case *NullableUInt32Filter_IsNull:
-			qb.AddIsNullCondition("head_finalized_epoch")
-		case *NullableUInt32Filter_IsNotNull:
-			qb.AddIsNotNullCondition("head_finalized_epoch")
 		default:
 			// Unsupported filter type
 		}
@@ -904,65 +806,65 @@ func BuildListBeaconApiEthV1DebugForkChoiceSummaryQuery(req *ListBeaconApiEthV1D
 		}
 	}
 
-	// Add filter for column: branch_head_roots
-	if req.BranchHeadRoots != nil {
-		switch filter := req.BranchHeadRoots.Filter.(type) {
+	// Add filter for column: branch_tip_roots
+	if req.BranchTipRoots != nil {
+		switch filter := req.BranchTipRoots.Filter.(type) {
 		case *ArrayStringFilter_Has:
-			qb.AddArrayHasCondition("branch_head_roots", filter.Has)
+			qb.AddArrayHasCondition("branch_tip_roots", filter.Has)
 		case *ArrayStringFilter_HasAll:
 			if len(filter.HasAll.Values) > 0 {
-				qb.AddArrayHasAllCondition("branch_head_roots", StringSliceToInterface(filter.HasAll.Values))
+				qb.AddArrayHasAllCondition("branch_tip_roots", StringSliceToInterface(filter.HasAll.Values))
 			}
 		case *ArrayStringFilter_HasAny:
 			if len(filter.HasAny.Values) > 0 {
-				qb.AddArrayHasAnyCondition("branch_head_roots", StringSliceToInterface(filter.HasAny.Values))
+				qb.AddArrayHasAnyCondition("branch_tip_roots", StringSliceToInterface(filter.HasAny.Values))
 			}
 		case *ArrayStringFilter_LengthEq:
-			qb.AddArrayLengthCondition("branch_head_roots", "=", filter.LengthEq)
+			qb.AddArrayLengthCondition("branch_tip_roots", "=", filter.LengthEq)
 		case *ArrayStringFilter_LengthGt:
-			qb.AddArrayLengthCondition("branch_head_roots", ">", filter.LengthGt)
+			qb.AddArrayLengthCondition("branch_tip_roots", ">", filter.LengthGt)
 		case *ArrayStringFilter_LengthGte:
-			qb.AddArrayLengthCondition("branch_head_roots", ">=", filter.LengthGte)
+			qb.AddArrayLengthCondition("branch_tip_roots", ">=", filter.LengthGte)
 		case *ArrayStringFilter_LengthLt:
-			qb.AddArrayLengthCondition("branch_head_roots", "<", filter.LengthLt)
+			qb.AddArrayLengthCondition("branch_tip_roots", "<", filter.LengthLt)
 		case *ArrayStringFilter_LengthLte:
-			qb.AddArrayLengthCondition("branch_head_roots", "<=", filter.LengthLte)
+			qb.AddArrayLengthCondition("branch_tip_roots", "<=", filter.LengthLte)
 		case *ArrayStringFilter_IsEmpty:
-			qb.AddArrayIsEmptyCondition("branch_head_roots")
+			qb.AddArrayIsEmptyCondition("branch_tip_roots")
 		case *ArrayStringFilter_IsNotEmpty:
-			qb.AddArrayIsNotEmptyCondition("branch_head_roots")
+			qb.AddArrayIsNotEmptyCondition("branch_tip_roots")
 		default:
 			// Unsupported filter type
 		}
 	}
 
-	// Add filter for column: branch_head_slots
-	if req.BranchHeadSlots != nil {
-		switch filter := req.BranchHeadSlots.Filter.(type) {
+	// Add filter for column: branch_tip_slots
+	if req.BranchTipSlots != nil {
+		switch filter := req.BranchTipSlots.Filter.(type) {
 		case *ArrayUInt32Filter_Has:
-			qb.AddArrayHasCondition("branch_head_slots", filter.Has)
+			qb.AddArrayHasCondition("branch_tip_slots", filter.Has)
 		case *ArrayUInt32Filter_HasAll:
 			if len(filter.HasAll.Values) > 0 {
-				qb.AddArrayHasAllCondition("branch_head_slots", UInt32SliceToInterface(filter.HasAll.Values))
+				qb.AddArrayHasAllCondition("branch_tip_slots", UInt32SliceToInterface(filter.HasAll.Values))
 			}
 		case *ArrayUInt32Filter_HasAny:
 			if len(filter.HasAny.Values) > 0 {
-				qb.AddArrayHasAnyCondition("branch_head_slots", UInt32SliceToInterface(filter.HasAny.Values))
+				qb.AddArrayHasAnyCondition("branch_tip_slots", UInt32SliceToInterface(filter.HasAny.Values))
 			}
 		case *ArrayUInt32Filter_LengthEq:
-			qb.AddArrayLengthCondition("branch_head_slots", "=", filter.LengthEq)
+			qb.AddArrayLengthCondition("branch_tip_slots", "=", filter.LengthEq)
 		case *ArrayUInt32Filter_LengthGt:
-			qb.AddArrayLengthCondition("branch_head_slots", ">", filter.LengthGt)
+			qb.AddArrayLengthCondition("branch_tip_slots", ">", filter.LengthGt)
 		case *ArrayUInt32Filter_LengthGte:
-			qb.AddArrayLengthCondition("branch_head_slots", ">=", filter.LengthGte)
+			qb.AddArrayLengthCondition("branch_tip_slots", ">=", filter.LengthGte)
 		case *ArrayUInt32Filter_LengthLt:
-			qb.AddArrayLengthCondition("branch_head_slots", "<", filter.LengthLt)
+			qb.AddArrayLengthCondition("branch_tip_slots", "<", filter.LengthLt)
 		case *ArrayUInt32Filter_LengthLte:
-			qb.AddArrayLengthCondition("branch_head_slots", "<=", filter.LengthLte)
+			qb.AddArrayLengthCondition("branch_tip_slots", "<=", filter.LengthLte)
 		case *ArrayUInt32Filter_IsEmpty:
-			qb.AddArrayIsEmptyCondition("branch_head_slots")
+			qb.AddArrayIsEmptyCondition("branch_tip_slots")
 		case *ArrayUInt32Filter_IsNotEmpty:
-			qb.AddArrayIsNotEmptyCondition("branch_head_slots")
+			qb.AddArrayIsNotEmptyCondition("branch_tip_slots")
 		default:
 			// Unsupported filter type
 		}
@@ -1032,33 +934,33 @@ func BuildListBeaconApiEthV1DebugForkChoiceSummaryQuery(req *ListBeaconApiEthV1D
 		}
 	}
 
-	// Add filter for column: branch_head_chain_weights
-	if req.BranchHeadChainWeights != nil {
-		switch filter := req.BranchHeadChainWeights.Filter.(type) {
+	// Add filter for column: branch_heaviest_chain_weights
+	if req.BranchHeaviestChainWeights != nil {
+		switch filter := req.BranchHeaviestChainWeights.Filter.(type) {
 		case *ArrayUInt64Filter_Has:
-			qb.AddArrayHasCondition("branch_head_chain_weights", filter.Has)
+			qb.AddArrayHasCondition("branch_heaviest_chain_weights", filter.Has)
 		case *ArrayUInt64Filter_HasAll:
 			if len(filter.HasAll.Values) > 0 {
-				qb.AddArrayHasAllCondition("branch_head_chain_weights", UInt64SliceToInterface(filter.HasAll.Values))
+				qb.AddArrayHasAllCondition("branch_heaviest_chain_weights", UInt64SliceToInterface(filter.HasAll.Values))
 			}
 		case *ArrayUInt64Filter_HasAny:
 			if len(filter.HasAny.Values) > 0 {
-				qb.AddArrayHasAnyCondition("branch_head_chain_weights", UInt64SliceToInterface(filter.HasAny.Values))
+				qb.AddArrayHasAnyCondition("branch_heaviest_chain_weights", UInt64SliceToInterface(filter.HasAny.Values))
 			}
 		case *ArrayUInt64Filter_LengthEq:
-			qb.AddArrayLengthCondition("branch_head_chain_weights", "=", filter.LengthEq)
+			qb.AddArrayLengthCondition("branch_heaviest_chain_weights", "=", filter.LengthEq)
 		case *ArrayUInt64Filter_LengthGt:
-			qb.AddArrayLengthCondition("branch_head_chain_weights", ">", filter.LengthGt)
+			qb.AddArrayLengthCondition("branch_heaviest_chain_weights", ">", filter.LengthGt)
 		case *ArrayUInt64Filter_LengthGte:
-			qb.AddArrayLengthCondition("branch_head_chain_weights", ">=", filter.LengthGte)
+			qb.AddArrayLengthCondition("branch_heaviest_chain_weights", ">=", filter.LengthGte)
 		case *ArrayUInt64Filter_LengthLt:
-			qb.AddArrayLengthCondition("branch_head_chain_weights", "<", filter.LengthLt)
+			qb.AddArrayLengthCondition("branch_heaviest_chain_weights", "<", filter.LengthLt)
 		case *ArrayUInt64Filter_LengthLte:
-			qb.AddArrayLengthCondition("branch_head_chain_weights", "<=", filter.LengthLte)
+			qb.AddArrayLengthCondition("branch_heaviest_chain_weights", "<=", filter.LengthLte)
 		case *ArrayUInt64Filter_IsEmpty:
-			qb.AddArrayIsEmptyCondition("branch_head_chain_weights")
+			qb.AddArrayIsEmptyCondition("branch_heaviest_chain_weights")
 		case *ArrayUInt64Filter_IsNotEmpty:
-			qb.AddArrayIsNotEmptyCondition("branch_head_chain_weights")
+			qb.AddArrayIsNotEmptyCondition("branch_heaviest_chain_weights")
 		default:
 			// Unsupported filter type
 		}
@@ -1755,7 +1657,7 @@ func BuildListBeaconApiEthV1DebugForkChoiceSummaryQuery(req *ListBeaconApiEthV1D
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "event_date_time", "trigger", "wallclock_slot", "wallclock_slot_start_date_time", "wallclock_epoch", "wallclock_epoch_start_date_time", "requested_at_slot_start_diff_ms", "request_duration_ms", "justified_epoch", "justified_root", "finalized_epoch", "finalized_root", "head_block_root", "head_slot", "head_weight", "head_execution_block_hash", "head_justified_epoch", "head_finalized_epoch", "client_head_block_root", "newest_slot", "node_count", "block_count", "oldest_slot", "optimistic_block_count", "invalid_block_count", "branch_count", "branch_head_roots", "branch_head_slots", "branch_fork_slots", "branch_weights", "branch_head_chain_weights", "reorg_slot", "reorg_depth", "reorg_old_head_block", "reorg_new_head_block", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+		validFields := []string{"updated_date_time", "event_date_time", "trigger", "wallclock_slot", "wallclock_slot_start_date_time", "wallclock_epoch", "wallclock_epoch_start_date_time", "requested_at_slot_start_diff_ms", "request_duration_ms", "justified_epoch", "justified_root", "finalized_epoch", "finalized_root", "heaviest_block_root", "heaviest_slot", "heaviest_weight", "client_head_block_root", "newest_slot", "node_count", "block_count", "oldest_slot", "optimistic_block_count", "invalid_block_count", "branch_count", "branch_tip_roots", "branch_tip_slots", "branch_fork_slots", "branch_weights", "branch_heaviest_chain_weights", "reorg_slot", "reorg_depth", "reorg_old_head_block", "reorg_new_head_block", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1767,7 +1669,7 @@ func BuildListBeaconApiEthV1DebugForkChoiceSummaryQuery(req *ListBeaconApiEthV1D
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "trigger", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "requested_at_slot_start_diff_ms", "request_duration_ms", "justified_epoch", "NULLIF(`justified_root`, repeat('\x00', 66)) AS `justified_root`", "finalized_epoch", "NULLIF(`finalized_root`, repeat('\x00', 66)) AS `finalized_root`", "NULLIF(`head_block_root`, repeat('\x00', 66)) AS `head_block_root`", "head_slot", "head_weight", "NULLIF(`head_execution_block_hash`, repeat('\x00', 66)) AS `head_execution_block_hash`", "head_justified_epoch", "head_finalized_epoch", "NULLIF(`client_head_block_root`, repeat('\x00', 66)) AS `client_head_block_root`", "newest_slot", "node_count", "block_count", "oldest_slot", "optimistic_block_count", "invalid_block_count", "branch_count", "branch_head_roots", "branch_head_slots", "branch_fork_slots", "branch_weights", "branch_head_chain_weights", "reorg_slot", "toUInt32(`reorg_depth`) AS `reorg_depth`", "NULLIF(`reorg_old_head_block`, repeat('\x00', 66)) AS `reorg_old_head_block`", "NULLIF(`reorg_new_head_block`, repeat('\x00', 66)) AS `reorg_new_head_block`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "trigger", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "requested_at_slot_start_diff_ms", "request_duration_ms", "justified_epoch", "NULLIF(`justified_root`, repeat('\x00', 66)) AS `justified_root`", "finalized_epoch", "NULLIF(`finalized_root`, repeat('\x00', 66)) AS `finalized_root`", "NULLIF(`heaviest_block_root`, repeat('\x00', 66)) AS `heaviest_block_root`", "heaviest_slot", "heaviest_weight", "NULLIF(`client_head_block_root`, repeat('\x00', 66)) AS `client_head_block_root`", "newest_slot", "node_count", "block_count", "oldest_slot", "optimistic_block_count", "invalid_block_count", "branch_count", "branch_tip_roots", "branch_tip_slots", "branch_fork_slots", "branch_weights", "branch_heaviest_chain_weights", "reorg_slot", "toUInt32(`reorg_depth`) AS `reorg_depth`", "NULLIF(`reorg_old_head_block`, repeat('\x00', 66)) AS `reorg_old_head_block`", "NULLIF(`reorg_new_head_block`, repeat('\x00', 66)) AS `reorg_new_head_block`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	return BuildParameterizedQuery("beacon_api_eth_v1_debug_fork_choice_summary", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1787,7 +1689,7 @@ func BuildGetBeaconApiEthV1DebugForkChoiceSummaryQuery(req *GetBeaconApiEthV1Deb
 	orderByClause := " ORDER BY meta_network_name, wallclock_slot_start_date_time, meta_client_name, event_date_time, trigger"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "trigger", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "requested_at_slot_start_diff_ms", "request_duration_ms", "justified_epoch", "NULLIF(`justified_root`, repeat('\x00', 66)) AS `justified_root`", "finalized_epoch", "NULLIF(`finalized_root`, repeat('\x00', 66)) AS `finalized_root`", "NULLIF(`head_block_root`, repeat('\x00', 66)) AS `head_block_root`", "head_slot", "head_weight", "NULLIF(`head_execution_block_hash`, repeat('\x00', 66)) AS `head_execution_block_hash`", "head_justified_epoch", "head_finalized_epoch", "NULLIF(`client_head_block_root`, repeat('\x00', 66)) AS `client_head_block_root`", "newest_slot", "node_count", "block_count", "oldest_slot", "optimistic_block_count", "invalid_block_count", "branch_count", "branch_head_roots", "branch_head_slots", "branch_fork_slots", "branch_weights", "branch_head_chain_weights", "reorg_slot", "toUInt32(`reorg_depth`) AS `reorg_depth`", "NULLIF(`reorg_old_head_block`, repeat('\x00', 66)) AS `reorg_old_head_block`", "NULLIF(`reorg_new_head_block`, repeat('\x00', 66)) AS `reorg_new_head_block`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp64Micro(`event_date_time`) AS `event_date_time`", "trigger", "wallclock_slot", "toUnixTimestamp(`wallclock_slot_start_date_time`) AS `wallclock_slot_start_date_time`", "wallclock_epoch", "toUnixTimestamp(`wallclock_epoch_start_date_time`) AS `wallclock_epoch_start_date_time`", "requested_at_slot_start_diff_ms", "request_duration_ms", "justified_epoch", "NULLIF(`justified_root`, repeat('\x00', 66)) AS `justified_root`", "finalized_epoch", "NULLIF(`finalized_root`, repeat('\x00', 66)) AS `finalized_root`", "NULLIF(`heaviest_block_root`, repeat('\x00', 66)) AS `heaviest_block_root`", "heaviest_slot", "heaviest_weight", "NULLIF(`client_head_block_root`, repeat('\x00', 66)) AS `client_head_block_root`", "newest_slot", "node_count", "block_count", "oldest_slot", "optimistic_block_count", "invalid_block_count", "branch_count", "branch_tip_roots", "branch_tip_slots", "branch_fork_slots", "branch_weights", "branch_heaviest_chain_weights", "reorg_slot", "toUInt32(`reorg_depth`) AS `reorg_depth`", "NULLIF(`reorg_old_head_block`, repeat('\x00', 66)) AS `reorg_old_head_block`", "NULLIF(`reorg_new_head_block`, repeat('\x00', 66)) AS `reorg_new_head_block`", "meta_client_name", "meta_client_version", "meta_client_implementation", "meta_client_os", "meta_client_ip", "meta_client_geo_city", "meta_client_geo_country", "meta_client_geo_country_code", "meta_client_geo_continent_code", "meta_client_geo_longitude", "meta_client_geo_latitude", "meta_client_geo_autonomous_system_number", "meta_client_geo_autonomous_system_organization", "meta_client_clock_drift", "meta_network_name", "meta_consensus_version", "meta_consensus_version_major", "meta_consensus_version_minor", "meta_consensus_version_patch", "meta_consensus_implementation"}
 
 	// Return single record
 	return BuildParameterizedQuery("beacon_api_eth_v1_debug_fork_choice_summary", columns, qb, orderByClause, 1, 0, options...)

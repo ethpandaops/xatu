@@ -23,23 +23,20 @@ struct Block<'a> {
     weight: u64,
     invalid: bool,
     optimistic: bool,
-    execution_block_hash: &'a str,
-    justified_epoch: Option<u64>,
-    finalized_epoch: Option<u64>,
 }
 
 struct Branch<'a> {
-    head: &'a str,
-    head_slot: u64,
+    tip: &'a str,
+    tip_slot: u64,
     fork_slot: u64,
     weight: u64,
-    head_chain_weight: u64,
+    heaviest_chain_weight: u64,
 }
 
 struct Summary<'a> {
     node_count: usize,
     blocks: HashMap<&'a str, Block<'a>>,
-    head: &'a str,
+    heaviest: &'a str,
     branch_count: usize,
     branches: Vec<Branch<'a>>,
 }
@@ -59,9 +56,6 @@ fn blocks(nodes: &[ForkChoiceNodeV2]) -> HashMap<&str, Block<'_>> {
             weight,
             invalid: true,
             optimistic: false,
-            execution_block_hash: n.execution_block_hash.as_str(),
-            justified_epoch: n.justified_epoch.map(|v| v.value),
-            finalized_epoch: n.finalized_epoch.map(|v| v.value),
         });
         b.weight = b.weight.max(weight);
         b.parent = b.parent.or(parent_of(n));
@@ -84,7 +78,7 @@ fn blocks(nodes: &[ForkChoiceNodeV2]) -> HashMap<&str, Block<'_>> {
     blocks
 }
 
-fn heaviest<'a>(
+fn heaviest_of<'a>(
     blocks: &HashMap<&'a str, Block<'a>>,
     roots: impl Iterator<Item = &'a str>,
 ) -> Option<&'a str> {
@@ -122,20 +116,20 @@ fn summarize(fc: &ForkChoiceV2) -> Option<Summary<'_>> {
         .map(|(r, _)| *r)
         .collect();
 
-    let mut head = justified
+    let mut heaviest = justified
         .or(finalized)
-        .or_else(|| heaviest(&blocks, tops.iter().copied()))?;
+        .or_else(|| heaviest_of(&blocks, tops.iter().copied()))?;
     while let Some(next) = children
-        .get(head)
-        .and_then(|c| heaviest(&blocks, c.iter().copied()))
+        .get(heaviest)
+        .and_then(|c| heaviest_of(&blocks, c.iter().copied()))
     {
-        head = next;
+        heaviest = next;
     }
 
-    let mut next_on_head_chain: HashMap<&str, &str> = HashMap::new();
-    let mut cur = head;
+    let mut next_on_heaviest_chain: HashMap<&str, &str> = HashMap::new();
+    let mut cur = heaviest;
     while let Some(p) = blocks[cur].parent {
-        next_on_head_chain.insert(p, cur);
+        next_on_heaviest_chain.insert(p, cur);
         cur = p;
     }
 
@@ -154,22 +148,22 @@ fn summarize(fc: &ForkChoiceV2) -> Option<Summary<'_>> {
             None => leaves.push(r),
         }
     }
-    if !leaves.contains(&head) {
-        leaves.push(head);
+    if !leaves.contains(&heaviest) {
+        leaves.push(heaviest);
     }
 
-    let hb = &blocks[head];
+    let hw = &blocks[heaviest];
     let mut branches: Vec<Branch<'_>> = leaves
         .iter()
         .map(|&leaf| {
             let lb = &blocks[leaf];
-            let (fork_slot, weight, head_chain_weight) = if leaf == head {
-                (hb.slot, hb.weight, hb.weight)
+            let (fork_slot, weight, heaviest_chain_weight) = if leaf == heaviest {
+                (hw.slot, hw.weight, hw.weight)
             } else {
                 let mut first = leaf;
                 let mut fork = lb.parent;
                 while let Some(f) = fork {
-                    if f == head || next_on_head_chain.contains_key(f) {
+                    if f == heaviest || next_on_heaviest_chain.contains_key(f) {
                         break;
                     }
                     first = f;
@@ -179,22 +173,27 @@ fn summarize(fc: &ForkChoiceV2) -> Option<Summary<'_>> {
                     Some(f) => (
                         blocks[f].slot,
                         blocks[first].weight,
-                        next_on_head_chain.get(f).map_or(0, |c| blocks[c].weight),
+                        next_on_heaviest_chain.get(f).map_or(0, |c| blocks[c].weight),
                     ),
                     None => (0, blocks[first].weight, 0),
                 }
             };
             Branch {
-                head: leaf,
-                head_slot: lb.slot,
+                tip: leaf,
+                tip_slot: lb.slot,
                 fork_slot,
                 weight,
-                head_chain_weight,
+                heaviest_chain_weight,
             }
         })
         .collect();
     branches.sort_by(|a, b| {
-        (b.head == head, b.weight, b.head_slot, b.head).cmp(&(a.head == head, a.weight, a.head_slot, a.head))
+        (b.tip == heaviest, b.weight, b.tip_slot, b.tip).cmp(&(
+            a.tip == heaviest,
+            a.weight,
+            a.tip_slot,
+            a.tip,
+        ))
     });
     let branch_count = branches.len();
     branches.truncate(MAX_BRANCHES);
@@ -202,7 +201,7 @@ fn summarize(fc: &ForkChoiceV2) -> Option<Summary<'_>> {
     Some(Summary {
         node_count: fc.fork_choice_nodes.len(),
         blocks,
-        head,
+        heaviest,
         branch_count,
         branches,
     })
@@ -224,7 +223,7 @@ impl Batch {
         };
         let (slot, slot_start) = slot_v2(snapshot.request_slot.as_ref());
         let (epoch, epoch_start) = epoch_v2(snapshot.request_epoch.as_ref());
-        let head = &s.blocks[s.head];
+        let heaviest = &s.blocks[s.heaviest];
 
         self.updated_date_time.push(now_secs());
         self.event_date_time
@@ -243,14 +242,9 @@ impl Batch {
         self.justified_root.push(&justified.root);
         self.finalized_epoch.push(u64v(finalized.epoch.as_ref()) as u32);
         self.finalized_root.push(&finalized.root);
-        self.head_block_root.push(s.head);
-        self.head_slot.push(head.slot as u32);
-        self.head_weight.push(head.weight);
-        self.head_execution_block_hash.push(head.execution_block_hash);
-        self.head_justified_epoch
-            .push(head.justified_epoch.map(|v| v as u32));
-        self.head_finalized_epoch
-            .push(head.finalized_epoch.map(|v| v as u32));
+        self.heaviest_block_root.push(s.heaviest);
+        self.heaviest_slot.push(heaviest.slot as u32);
+        self.heaviest_weight.push(heaviest.weight);
         self.client_head_block_root
             .push(client_head(&fc.extra_data).as_deref());
         self.newest_slot
@@ -264,16 +258,20 @@ impl Batch {
         self.invalid_block_count
             .push(s.blocks.values().filter(|b| b.invalid).count() as u32);
         self.branch_count.push(s.branch_count as u32);
-        self.branch_head_roots
-            .push(s.branches.iter().map(|b| b.head.to_string()).collect::<Vec<_>>());
-        self.branch_head_slots
-            .push(s.branches.iter().map(|b| b.head_slot as u32).collect::<Vec<_>>());
+        self.branch_tip_roots
+            .push(s.branches.iter().map(|b| b.tip.to_string()).collect::<Vec<_>>());
+        self.branch_tip_slots
+            .push(s.branches.iter().map(|b| b.tip_slot as u32).collect::<Vec<_>>());
         self.branch_fork_slots
             .push(s.branches.iter().map(|b| b.fork_slot as u32).collect::<Vec<_>>());
         self.branch_weights
             .push(s.branches.iter().map(|b| b.weight).collect::<Vec<_>>());
-        self.branch_head_chain_weights
-            .push(s.branches.iter().map(|b| b.head_chain_weight).collect::<Vec<_>>());
+        self.branch_heaviest_chain_weights.push(
+            s.branches
+                .iter()
+                .map(|b| b.heaviest_chain_weight)
+                .collect::<Vec<_>>(),
+        );
         self.reorg_slot
             .push(reorg.and_then(|r| r.slot).map(|v| v.value as u32));
         self.reorg_depth

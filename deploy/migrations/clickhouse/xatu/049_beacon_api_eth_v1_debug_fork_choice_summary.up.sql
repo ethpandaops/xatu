@@ -13,25 +13,22 @@ CREATE TABLE IF NOT EXISTS beacon_api_eth_v1_debug_fork_choice_summary_local ON 
     `justified_root` FixedString(66) COMMENT 'Block root of the justified checkpoint in the node''s fork choice store' CODEC(ZSTD(1)),
     `finalized_epoch` UInt32 COMMENT 'Epoch of the finalized checkpoint in the node''s fork choice store' CODEC(DoubleDelta, ZSTD(1)),
     `finalized_root` FixedString(66) COMMENT 'Block root of the finalized checkpoint in the node''s fork choice store' CODEC(ZSTD(1)),
-    `head_block_root` FixedString(66) COMMENT 'Head derived from the dump: from the justified checkpoint block, the heaviest child at each step, ties to the newer slot and then the higher root, skipping invalid blocks. It does not check viability. Lighthouse, Grandine and at times Teku leave proposer boost out of the weights they report, so it can trail a boosted block early in a slot. client_head_block_root and reorg_new_head_block hold the node''s own head where known' CODEC(ZSTD(1)),
-    `head_slot` UInt32 COMMENT 'Slot of the derived head block' CODEC(DoubleDelta, ZSTD(1)),
-    `head_weight` UInt64 COMMENT 'Fork choice weight of the derived head block as the client reports it, in Gwei. It may include proposer boost' CODEC(ZSTD(1)),
-    `head_execution_block_hash` FixedString(66) COMMENT 'Execution block hash of the derived head block' CODEC(ZSTD(1)),
-    `head_justified_epoch` Nullable(UInt32) COMMENT 'Justified epoch recorded on the derived head block, NULL when the client does not report it' CODEC(ZSTD(1)),
-    `head_finalized_epoch` Nullable(UInt32) COMMENT 'Finalized epoch recorded on the derived head block, NULL when the client does not report it' CODEC(ZSTD(1)),
-    `client_head_block_root` Nullable(FixedString(66)) COMMENT 'Head the client reports in its dump: head_root from Prysm, current_slot_head from Nimbus, NULL for clients that report none' CODEC(ZSTD(1)),
-    `newest_slot` UInt32 COMMENT 'Highest block slot in the dump. Above head_slot, the node holds a newer block off the derived head, as when a boosted block is not yet weighted' CODEC(DoubleDelta, ZSTD(1)),
+    `heaviest_block_root` FixedString(66) COMMENT 'Heaviest block in the dump, which is not necessarily the node''s head: from the justified checkpoint block, the heaviest child at each step, ties to the newer slot and then the higher root, skipping invalid blocks, without the viability check. Lighthouse, Grandine and at times Teku leave proposer boost out of the weights they report, so during a slot whose block has a competing sibling it can be the block the node is about to leave. The node''s own head is in beacon_api_eth_v1_events_head' CODEC(ZSTD(1)),
+    `heaviest_slot` UInt32 COMMENT 'Slot of heaviest_block_root' CODEC(DoubleDelta, ZSTD(1)),
+    `heaviest_weight` UInt64 COMMENT 'Fork choice weight of heaviest_block_root as the client reports it, in Gwei. It may include proposer boost' CODEC(ZSTD(1)),
+    `client_head_block_root` Nullable(FixedString(66)) COMMENT 'Head the client reports in its dump: head_root from Prysm, current_slot_head from Nimbus, NULL for clients that report none. For every client the head is also in beacon_api_eth_v1_events_head' CODEC(ZSTD(1)),
+    `newest_slot` UInt32 COMMENT 'Highest block slot in the dump. Above heaviest_slot, the node holds a newer block off the heaviest chain, as when a boosted block is not yet weighted' CODEC(DoubleDelta, ZSTD(1)),
     `node_count` UInt32 COMMENT 'Fork choice nodes in the dump. After Gloas a block can have several nodes, one per payload status' CODEC(ZSTD(1)),
     `block_count` UInt32 COMMENT 'Distinct blocks in the dump' CODEC(ZSTD(1)),
     `oldest_slot` UInt32 COMMENT 'Lowest block slot in the dump, which shows how far back the client keeps blocks' CODEC(DoubleDelta, ZSTD(1)),
     `optimistic_block_count` UInt32 COMMENT 'Blocks in the dump whose execution payload is not yet verified' CODEC(ZSTD(1)),
     `invalid_block_count` UInt32 COMMENT 'Blocks in the dump whose execution payload is invalid' CODEC(ZSTD(1)),
     `branch_count` UInt32 COMMENT 'Branches the node still holds: blocks without children that descend from its finalized checkpoint block, or from the oldest blocks when the dump does not hold that block' CODEC(ZSTD(1)),
-    `branch_head_roots` Array(FixedString(66)) COMMENT 'Block root of each branch''s newest block, at most 32 branches: the branch holding the derived head first, then by branch_weights descending and slot descending' CODEC(ZSTD(1)),
-    `branch_head_slots` Array(UInt32) COMMENT 'Slot of each branch''s newest block' CODEC(ZSTD(1)),
-    `branch_fork_slots` Array(UInt32) COMMENT 'Slot of the block where each branch leaves the chain to the derived head, head_slot for the branch holding the head, and 0 when the branch does not meet that chain within the dump' CODEC(ZSTD(1)),
-    `branch_weights` Array(UInt64) COMMENT 'Fork choice weight, as the client reports it, of each branch''s first block after it leaves the chain to the derived head, in Gwei. head_weight for the branch holding the head' CODEC(ZSTD(1)),
-    `branch_head_chain_weights` Array(UInt64) COMMENT 'Fork choice weight, as the client reports it, of the block on the chain to the derived head that follows each branch''s fork point, in Gwei: what the branch competes with. head_weight for the branch holding the head' CODEC(ZSTD(1)),
+    `branch_tip_roots` Array(FixedString(66)) COMMENT 'Block root of each branch''s newest block, at most 32 branches: the branch holding heaviest_block_root first, then by branch_weights descending and slot descending' CODEC(ZSTD(1)),
+    `branch_tip_slots` Array(UInt32) COMMENT 'Slot of each branch''s newest block' CODEC(ZSTD(1)),
+    `branch_fork_slots` Array(UInt32) COMMENT 'Slot of the block where each branch leaves the heaviest chain, heaviest_slot for the branch holding heaviest_block_root, and 0 when the branch does not meet that chain within the dump' CODEC(ZSTD(1)),
+    `branch_weights` Array(UInt64) COMMENT 'Fork choice weight, as the client reports it, of each branch''s first block after it leaves the heaviest chain, in Gwei. heaviest_weight for the branch holding heaviest_block_root' CODEC(ZSTD(1)),
+    `branch_heaviest_chain_weights` Array(UInt64) COMMENT 'Fork choice weight, as the client reports it, of the block on the heaviest chain that follows each branch''s fork point, in Gwei: what the branch competes with. heaviest_weight for the branch holding heaviest_block_root' CODEC(ZSTD(1)),
     `reorg_slot` Nullable(UInt32) COMMENT 'Slot of the chain reorg event a reorg dump was taken for, NULL for other dumps' CODEC(ZSTD(1)),
     `reorg_depth` Nullable(UInt16) COMMENT 'Depth of the chain reorg event' CODEC(ZSTD(1)),
     `reorg_old_head_block` Nullable(FixedString(66)) COMMENT 'Head block the node left in the chain reorg event' CODEC(ZSTD(1)),
@@ -60,9 +57,9 @@ CREATE TABLE IF NOT EXISTS beacon_api_eth_v1_debug_fork_choice_summary_local ON 
 ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}', updated_date_time)
 PARTITION BY (meta_network_name, toYYYYMM(wallclock_slot_start_date_time))
 ORDER BY (meta_network_name, wallclock_slot_start_date_time, meta_client_name, event_date_time, trigger)
-COMMENT 'One summary row per beacon node fork choice dump: the checkpoints, the derived head and the branches the node held.';
+COMMENT 'One summary row per beacon node fork choice dump: the checkpoints, the heaviest block and the branches the node held.';
 
 CREATE TABLE IF NOT EXISTS beacon_api_eth_v1_debug_fork_choice_summary ON CLUSTER '{cluster}'
 AS beacon_api_eth_v1_debug_fork_choice_summary_local
 ENGINE = Distributed('{cluster}', currentDatabase(), 'beacon_api_eth_v1_debug_fork_choice_summary_local', cityHash64(wallclock_slot_start_date_time, meta_network_name, meta_client_name, event_date_time, trigger))
-COMMENT 'One summary row per beacon node fork choice dump: the checkpoints, the derived head and the branches the node held.';
+COMMENT 'One summary row per beacon node fork choice dump: the checkpoints, the heaviest block and the branches the node held.';

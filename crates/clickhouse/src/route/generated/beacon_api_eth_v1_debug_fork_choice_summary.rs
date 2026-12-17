@@ -27,12 +27,9 @@ pub(crate) struct Batch {
     pub(crate) justified_root: FixedStr<66>,
     pub(crate) finalized_epoch: Col<u32>,
     pub(crate) finalized_root: FixedStr<66>,
-    pub(crate) head_block_root: FixedStr<66>,
-    pub(crate) head_slot: Col<u32>,
-    pub(crate) head_weight: Col<u64>,
-    pub(crate) head_execution_block_hash: FixedStr<66>,
-    pub(crate) head_justified_epoch: Nullable<Col<u32>>,
-    pub(crate) head_finalized_epoch: Nullable<Col<u32>>,
+    pub(crate) heaviest_block_root: FixedStr<66>,
+    pub(crate) heaviest_slot: Col<u32>,
+    pub(crate) heaviest_weight: Col<u64>,
     pub(crate) client_head_block_root: Nullable<FixedStr<66>>,
     pub(crate) newest_slot: Col<u32>,
     pub(crate) node_count: Col<u32>,
@@ -41,11 +38,11 @@ pub(crate) struct Batch {
     pub(crate) optimistic_block_count: Col<u32>,
     pub(crate) invalid_block_count: Col<u32>,
     pub(crate) branch_count: Col<u32>,
-    pub(crate) branch_head_roots: Arr<FixedOwned<66>>,
-    pub(crate) branch_head_slots: Arr<u32>,
+    pub(crate) branch_tip_roots: Arr<FixedOwned<66>>,
+    pub(crate) branch_tip_slots: Arr<u32>,
     pub(crate) branch_fork_slots: Arr<u32>,
     pub(crate) branch_weights: Arr<u64>,
-    pub(crate) branch_head_chain_weights: Arr<u64>,
+    pub(crate) branch_heaviest_chain_weights: Arr<u64>,
     pub(crate) reorg_slot: Nullable<Col<u32>>,
     pub(crate) reorg_depth: Nullable<Col<u16>>,
     pub(crate) reorg_old_head_block: Nullable<FixedStr<66>>,
@@ -143,12 +140,9 @@ impl crate::route::GeneratedBatch for Batch {
         "justified_root",
         "finalized_epoch",
         "finalized_root",
-        "head_block_root",
-        "head_slot",
-        "head_weight",
-        "head_execution_block_hash",
-        "head_justified_epoch",
-        "head_finalized_epoch",
+        "heaviest_block_root",
+        "heaviest_slot",
+        "heaviest_weight",
         "client_head_block_root",
         "newest_slot",
         "node_count",
@@ -157,11 +151,11 @@ impl crate::route::GeneratedBatch for Batch {
         "optimistic_block_count",
         "invalid_block_count",
         "branch_count",
-        "branch_head_roots",
-        "branch_head_slots",
+        "branch_tip_roots",
+        "branch_tip_slots",
         "branch_fork_slots",
         "branch_weights",
-        "branch_head_chain_weights",
+        "branch_heaviest_chain_weights",
         "reorg_slot",
         "reorg_depth",
         "reorg_old_head_block",
@@ -210,15 +204,10 @@ impl crate::route::GeneratedBatch for Batch {
         self.justified_root.encode_into(&mut b, "justified_root")?;
         self.finalized_epoch.encode_into(&mut b, "finalized_epoch")?;
         self.finalized_root.encode_into(&mut b, "finalized_root")?;
-        self.head_block_root.encode_into(&mut b, "head_block_root")?;
-        self.head_slot.encode_into(&mut b, "head_slot")?;
-        self.head_weight.encode_into(&mut b, "head_weight")?;
-        self.head_execution_block_hash
-            .encode_into(&mut b, "head_execution_block_hash")?;
-        self.head_justified_epoch
-            .encode_into(&mut b, "head_justified_epoch")?;
-        self.head_finalized_epoch
-            .encode_into(&mut b, "head_finalized_epoch")?;
+        self.heaviest_block_root
+            .encode_into(&mut b, "heaviest_block_root")?;
+        self.heaviest_slot.encode_into(&mut b, "heaviest_slot")?;
+        self.heaviest_weight.encode_into(&mut b, "heaviest_weight")?;
         self.client_head_block_root
             .encode_into(&mut b, "client_head_block_root")?;
         self.newest_slot.encode_into(&mut b, "newest_slot")?;
@@ -230,12 +219,12 @@ impl crate::route::GeneratedBatch for Batch {
         self.invalid_block_count
             .encode_into(&mut b, "invalid_block_count")?;
         self.branch_count.encode_into(&mut b, "branch_count")?;
-        self.branch_head_roots.encode_into(&mut b, "branch_head_roots")?;
-        self.branch_head_slots.encode_into(&mut b, "branch_head_slots")?;
+        self.branch_tip_roots.encode_into(&mut b, "branch_tip_roots")?;
+        self.branch_tip_slots.encode_into(&mut b, "branch_tip_slots")?;
         self.branch_fork_slots.encode_into(&mut b, "branch_fork_slots")?;
         self.branch_weights.encode_into(&mut b, "branch_weights")?;
-        self.branch_head_chain_weights
-            .encode_into(&mut b, "branch_head_chain_weights")?;
+        self.branch_heaviest_chain_weights
+            .encode_into(&mut b, "branch_heaviest_chain_weights")?;
         self.reorg_slot.encode_into(&mut b, "reorg_slot")?;
         self.reorg_depth.encode_into(&mut b, "reorg_depth")?;
         self.reorg_old_head_block
@@ -309,15 +298,9 @@ impl crate::route::GeneratedBatch for Batch {
                 r.insert("justified_root".into(), self.justified_root.snap(i));
                 r.insert("finalized_epoch".into(), self.finalized_epoch.snap(i));
                 r.insert("finalized_root".into(), self.finalized_root.snap(i));
-                r.insert("head_block_root".into(), self.head_block_root.snap(i));
-                r.insert("head_slot".into(), self.head_slot.snap(i));
-                r.insert("head_weight".into(), self.head_weight.snap(i));
-                r.insert(
-                    "head_execution_block_hash".into(),
-                    self.head_execution_block_hash.snap(i),
-                );
-                r.insert("head_justified_epoch".into(), self.head_justified_epoch.snap(i));
-                r.insert("head_finalized_epoch".into(), self.head_finalized_epoch.snap(i));
+                r.insert("heaviest_block_root".into(), self.heaviest_block_root.snap(i));
+                r.insert("heaviest_slot".into(), self.heaviest_slot.snap(i));
+                r.insert("heaviest_weight".into(), self.heaviest_weight.snap(i));
                 r.insert(
                     "client_head_block_root".into(),
                     self.client_head_block_root.snap(i),
@@ -332,13 +315,13 @@ impl crate::route::GeneratedBatch for Batch {
                 );
                 r.insert("invalid_block_count".into(), self.invalid_block_count.snap(i));
                 r.insert("branch_count".into(), self.branch_count.snap(i));
-                r.insert("branch_head_roots".into(), self.branch_head_roots.snap(i));
-                r.insert("branch_head_slots".into(), self.branch_head_slots.snap(i));
+                r.insert("branch_tip_roots".into(), self.branch_tip_roots.snap(i));
+                r.insert("branch_tip_slots".into(), self.branch_tip_slots.snap(i));
                 r.insert("branch_fork_slots".into(), self.branch_fork_slots.snap(i));
                 r.insert("branch_weights".into(), self.branch_weights.snap(i));
                 r.insert(
-                    "branch_head_chain_weights".into(),
-                    self.branch_head_chain_weights.snap(i),
+                    "branch_heaviest_chain_weights".into(),
+                    self.branch_heaviest_chain_weights.snap(i),
                 );
                 r.insert("reorg_slot".into(), self.reorg_slot.snap(i));
                 r.insert("reorg_depth".into(), self.reorg_depth.snap(i));

@@ -29,12 +29,9 @@ type BeaconApiEthV1DebugForkChoiceSummaryRow struct {
 	JustifiedRoot *string `ch:"justified_root" json:"justified_root"`
 	FinalizedEpoch uint32 `ch:"finalized_epoch" json:"finalized_epoch"`
 	FinalizedRoot *string `ch:"finalized_root" json:"finalized_root"`
-	HeadBlockRoot *string `ch:"head_block_root" json:"head_block_root"`
-	HeadSlot uint32 `ch:"head_slot" json:"head_slot"`
-	HeadWeight uint64 `ch:"head_weight" json:"head_weight"`
-	HeadExecutionBlockHash *string `ch:"head_execution_block_hash" json:"head_execution_block_hash"`
-	HeadJustifiedEpoch *uint32 `ch:"head_justified_epoch" json:"head_justified_epoch"`
-	HeadFinalizedEpoch *uint32 `ch:"head_finalized_epoch" json:"head_finalized_epoch"`
+	HeaviestBlockRoot *string `ch:"heaviest_block_root" json:"heaviest_block_root"`
+	HeaviestSlot uint32 `ch:"heaviest_slot" json:"heaviest_slot"`
+	HeaviestWeight uint64 `ch:"heaviest_weight" json:"heaviest_weight"`
 	ClientHeadBlockRoot *string `ch:"client_head_block_root" json:"client_head_block_root"`
 	NewestSlot uint32 `ch:"newest_slot" json:"newest_slot"`
 	NodeCount uint32 `ch:"node_count" json:"node_count"`
@@ -43,11 +40,11 @@ type BeaconApiEthV1DebugForkChoiceSummaryRow struct {
 	OptimisticBlockCount uint32 `ch:"optimistic_block_count" json:"optimistic_block_count"`
 	InvalidBlockCount uint32 `ch:"invalid_block_count" json:"invalid_block_count"`
 	BranchCount uint32 `ch:"branch_count" json:"branch_count"`
-	BranchHeadRoots []string `ch:"branch_head_roots" json:"branch_head_roots"`
-	BranchHeadSlots []uint32 `ch:"branch_head_slots" json:"branch_head_slots"`
+	BranchTipRoots []string `ch:"branch_tip_roots" json:"branch_tip_roots"`
+	BranchTipSlots []uint32 `ch:"branch_tip_slots" json:"branch_tip_slots"`
 	BranchForkSlots []uint32 `ch:"branch_fork_slots" json:"branch_fork_slots"`
 	BranchWeights []uint64 `ch:"branch_weights" json:"branch_weights"`
-	BranchHeadChainWeights []uint64 `ch:"branch_head_chain_weights" json:"branch_head_chain_weights"`
+	BranchHeaviestChainWeights []uint64 `ch:"branch_heaviest_chain_weights" json:"branch_heaviest_chain_weights"`
 	ReorgSlot *uint32 `ch:"reorg_slot" json:"reorg_slot"`
 	ReorgDepth *uint32 `ch:"reorg_depth" json:"reorg_depth"`
 	ReorgOldHeadBlock *string `ch:"reorg_old_head_block" json:"reorg_old_head_block"`
@@ -102,20 +99,11 @@ func (r *BeaconApiEthV1DebugForkChoiceSummaryRow) ToProto() *BeaconApiEthV1Debug
 	if r.FinalizedRoot != nil {
 		p.FinalizedRoot = *r.FinalizedRoot
 	}
-	if r.HeadBlockRoot != nil {
-		p.HeadBlockRoot = *r.HeadBlockRoot
+	if r.HeaviestBlockRoot != nil {
+		p.HeaviestBlockRoot = *r.HeaviestBlockRoot
 	}
-	p.HeadSlot = r.HeadSlot
-	p.HeadWeight = r.HeadWeight
-	if r.HeadExecutionBlockHash != nil {
-		p.HeadExecutionBlockHash = *r.HeadExecutionBlockHash
-	}
-	if r.HeadJustifiedEpoch != nil {
-		p.HeadJustifiedEpoch = wrapperspb.UInt32(*r.HeadJustifiedEpoch)
-	}
-	if r.HeadFinalizedEpoch != nil {
-		p.HeadFinalizedEpoch = wrapperspb.UInt32(*r.HeadFinalizedEpoch)
-	}
+	p.HeaviestSlot = r.HeaviestSlot
+	p.HeaviestWeight = r.HeaviestWeight
 	if r.ClientHeadBlockRoot != nil {
 		p.ClientHeadBlockRoot = wrapperspb.String(*r.ClientHeadBlockRoot)
 	}
@@ -126,11 +114,11 @@ func (r *BeaconApiEthV1DebugForkChoiceSummaryRow) ToProto() *BeaconApiEthV1Debug
 	p.OptimisticBlockCount = r.OptimisticBlockCount
 	p.InvalidBlockCount = r.InvalidBlockCount
 	p.BranchCount = r.BranchCount
-	p.BranchHeadRoots = r.BranchHeadRoots
-	p.BranchHeadSlots = r.BranchHeadSlots
+	p.BranchTipRoots = r.BranchTipRoots
+	p.BranchTipSlots = r.BranchTipSlots
 	p.BranchForkSlots = r.BranchForkSlots
 	p.BranchWeights = r.BranchWeights
-	p.BranchHeadChainWeights = r.BranchHeadChainWeights
+	p.BranchHeaviestChainWeights = r.BranchHeaviestChainWeights
 	if r.ReorgSlot != nil {
 		p.ReorgSlot = wrapperspb.UInt32(*r.ReorgSlot)
 	}

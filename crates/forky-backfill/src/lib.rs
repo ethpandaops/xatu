@@ -8,7 +8,7 @@ use std::{
 
 use anyhow::{Result, anyhow, bail};
 use chrono::{DateTime, Duration, Utc};
-use futures::StreamExt as _;
+use futures::{StreamExt as _, TryStreamExt as _};
 use object_store::{
     ObjectStoreExt as _,
     aws::{AmazonS3, AmazonS3Builder},
@@ -345,12 +345,10 @@ pub async fn run(args: Args, log: xatu_common::logging::Flags) -> Result<()> {
         "Starting Xatu in forky backfill mode"
     );
 
-    let work = futures::stream::iter(backfill.cfg.prefixes.iter())
-        .map(|p| backfill.prefix(p))
-        .buffer_unordered(backfill.cfg.prefix_concurrency)
-        .collect::<Vec<Result<()>>>();
+    let work = futures::stream::iter(backfill.cfg.prefixes.iter().map(Ok))
+        .try_for_each_concurrent(backfill.cfg.prefix_concurrency, |p| backfill.prefix(p));
     let result = tokio::select! {
-        r = work => r.into_iter().find_map(Result::err).map_or(Ok(()), Err),
+        r = work => r,
         signal = xatu_common::signal::wait() => Err(anyhow!("stopped by {signal}")),
     };
 
